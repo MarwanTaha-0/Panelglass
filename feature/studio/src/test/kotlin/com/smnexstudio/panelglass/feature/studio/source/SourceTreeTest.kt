@@ -2,12 +2,11 @@ package com.smnexstudio.panelglass.feature.studio.source
 
 import com.smnexstudio.panelglass.core.model.ComicInfo
 import kotlinx.coroutines.runBlocking
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertThrows
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Test
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
@@ -128,7 +127,8 @@ class SourceTreeTest {
 
     @Test fun aMissingGrantReadsAsGoneRatherThanAsAnEmptyLibrary() {
         tree.gone = true
-        assertThrows(SourceGone::class.java) { scan() }
+        val thrown = runCatching { scan() }.exceptionOrNull()
+        assertTrue(thrown is SourceGone, "a revoked grant reads as gone, not as an empty library: $thrown")
     }
 
     @Test fun aFolderThatHoldsNoSeriesHoldsNone() {
