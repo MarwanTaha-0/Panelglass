@@ -286,8 +286,11 @@ class StudioTranslator @Inject constructor(
         }
 
         // ---- translate: in page order, each page carrying the end of the one before --------------------------
+        // One read of the chapter for both the translating and the cleaning that follows: the stages the read pass
+        // just saved are what both of them filter on, and neither pass changes the other's filter.
         val pages = repo.pageList(chapterId)
         val toTranslate = pages.count { StudioStage.TRANSLATED !in it.stages }
+        val toClean = pages.filter { StudioStage.DETECTED in it.stages && StudioStage.CLEANED !in it.stages }
         var context = emptyList<ContextPair>()
         var done = 0
         var failedPages = 0
@@ -312,7 +315,6 @@ class StudioTranslator @Inject constructor(
             done++
         }
         // ---- clean: every read page whose clean layer is missing or out of date -------------------------------
-        val toClean = repo.pageList(chapterId).filter { StudioStage.DETECTED in it.stages && StudioStage.CLEANED !in it.stages }
         for ((i, page) in toClean.withIndex()) {
             ready(ChapterRun(chapterId, RunPhase.CLEANING, i, toClean.size, last, failedPages))
             cleanOff(page) // already off the main thread, at the run's low priority
