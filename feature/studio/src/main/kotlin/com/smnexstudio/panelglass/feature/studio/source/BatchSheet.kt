@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -28,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,6 +42,9 @@ import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.R as UiR
+
+/** How much of the screen the sheet takes: three quarters, and what does not fit scrolls inside it. */
+private const val SHEET_HEIGHT = 0.75f
 
 /** The batch sheet's chapter choice: the whole series, or one chapter number to another. */
 internal enum class BatchPick { ALL, RANGE }
@@ -161,9 +166,16 @@ internal fun BatchSheet(
 
 /** One row of the sheet: what it is, what it is set to, and a line saying when a change takes effect. */
 @Composable
-private fun SheetRow(label: String, value: String, note: String? = null, onClick: () -> Unit) {
+private fun SheetRow(
+    label: String,
+    value: String,
+    note: String? = null,
+    noteEnd: String? = null,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).background(Tokens.Bg)
+        modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).background(Tokens.Bg)
             .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -173,8 +185,15 @@ private fun SheetRow(label: String, value: String, note: String? = null, onClick
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        if (note != null) {
-            Text(note, fontSize = 12.sp, color = Tokens.InkFaint, modifier = Modifier.padding(top = 2.dp))
+        if (note != null || noteEnd != null) {
+            Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (note != null) {
+                    Text(note, fontSize = 12.sp, color = Tokens.InkFaint, modifier = Modifier.weight(1f))
+                }
+                if (noteEnd != null) {
+                    Text(noteEnd, fontSize = 12.sp, color = Tokens.InkFaint, textAlign = TextAlign.End)
+                }
+            }
         }
     }
 }
@@ -196,7 +215,7 @@ internal fun BatchSheetBody(
     onStart: () -> Unit,
 ) {
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        Modifier.fillMaxWidth().fillMaxHeight(SHEET_HEIGHT).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
@@ -211,19 +230,24 @@ internal fun BatchSheetBody(
                 BatchPick.RANGE -> stringResource(UiR.string.studio_batch_range_summary, chapterNumber(numbers[from]), chapterNumber(numbers[to]))
             },
             note = pluralStringResource(UiR.plurals.studio_batch_selected, count, count),
+            noteEnd = pluralStringResource(UiR.plurals.studio_batch_total, numbers.size, numbers.size),
             onClick = { onRow("pick") },
         )
         if (pick == BatchPick.RANGE) {
-            SheetRow(
-                label = stringResource(UiR.string.studio_batch_from),
-                value = chapterNumber(numbers[from]),
-                onClick = { onRow("from") },
-            )
-            SheetRow(
-                label = stringResource(UiR.string.studio_batch_to),
-                value = chapterNumber(numbers[to]),
-                onClick = { onRow("to") },
-            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SheetRow(
+                    label = stringResource(UiR.string.studio_batch_from),
+                    value = chapterNumber(numbers[from]),
+                    onClick = { onRow("from") },
+                    modifier = Modifier.weight(1f),
+                )
+                SheetRow(
+                    label = stringResource(UiR.string.studio_batch_to),
+                    value = chapterNumber(numbers[to]),
+                    onClick = { onRow("to") },
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
 
         SheetRow(

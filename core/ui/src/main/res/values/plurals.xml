@@ -4,6 +4,10 @@
         <item quantity="one">%1$d chapter selected</item>
         <item quantity="other">%1$d chapters selected</item>
     </plurals>
+    <plurals name="studio_batch_total">
+        <item quantity="one">%1$d chapter in the series</item>
+        <item quantity="other">%1$d chapters in the series</item>
+    </plurals>
     <plurals name="studio_batch_start">
         <item quantity="one">Translate %1$d chapter</item>
         <item quantity="other">Translate %1$d chapters</item>
