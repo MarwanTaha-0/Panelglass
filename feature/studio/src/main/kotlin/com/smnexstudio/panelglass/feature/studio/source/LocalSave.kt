@@ -65,14 +65,15 @@ class LocalSave(private val target: ExportTarget) {
         val created = ArrayList<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>()
         try {
             if (!reusedChapter) created += com.smnexstudio.panelglass.feature.studio.export.ExportEntry(dir, chapter.name, true)
+            // A chapter folder this tool created carries a marker, so a later batch can tell its own output from the
+            // user's own rips without a database: only what carries the marker may be replaced.
+            if (!reusedChapter) write(dir, OURS, "application/octet-stream", created) { }
             // The series folder gets Mihon's marker once, and an existing one is never touched.
             if (existing.none { it.name.equals(NOMEDIA, ignoreCase = true) }) {
                 target.write(seriesDir, NOMEDIA, "application/octet-stream") { }
             }
             pages.forEachIndexed { index, name ->
-                val before = runCatching { target.list(dir).map { it.id } }.getOrDefault(emptyList())
-                target.write(dir, name, mimeOf(name)) { out -> body(index, out) }
-                runCatching { target.list(dir).firstOrNull { it.id !in before } }.getOrNull()?.let { created += it }
+                write(dir, name, mimeOf(name), created) { out -> body(index, out) }
             }
         } catch (e: SaveFailed) {
             undo(created)
@@ -85,6 +86,19 @@ class LocalSave(private val target: ExportTarget) {
             throw SaveFailed(SaveFailed.Reason.WRITE_FAILED, dir, e)
         }
         return Written(seriesDir, dir, pages.size, reusedSeries, reusedChapter)
+    }
+
+    /** Writes [name] into [dir] and records the entry it created, so a failure can take it back. */
+    private suspend fun write(
+        dir: String,
+        name: String,
+        mime: String,
+        created: MutableList<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>,
+        body: suspend (OutputStream) -> Unit,
+    ) {
+        val before = runCatching { target.list(dir).map { it.id } }.getOrDefault(emptyList())
+        target.write(dir, name, mime, body)
+        runCatching { target.list(dir).firstOrNull { it.id !in before } }.getOrNull()?.let { created += it }
     }
 
     /** Removes what this call created, newest first; a folder goes only once its own contents are gone. */
@@ -100,8 +114,36 @@ class LocalSave(private val target: ExportTarget) {
         else -> "image/jpeg"
     }
 
+    /**
+     * What the series folder already holds, in the shape the pre-flight asks its questions about: its chapter folders
+     * with their numbers, whether one is this tool's own output (it carries the marker), and whether the folder is
+     * marked `.nomedia`. Null when there is no series folder yet, which is the new-series path.
+     */
+    fun destination(series: String): BatchPreflight.Destination? {
+        val local = runCatching { target.list(local()) }.getOrDefault(emptyList())
+        val folder = local.firstOrNull { it.isDir && FolderName.key(it.name) == FolderName.key(series) } ?: return null
+        val children = runCatching { target.list(folder.id) }.getOrDefault(emptyList())
+        val chapters = children.filter { it.isDir }.map { entry ->
+            val inside = runCatching { target.list(entry.id) }.getOrDefault(emptyList())
+            BatchPreflight.ExistingChapter(
+                name = entry.name,
+                number = ChapterNumber.read(entry.name).number,
+                ours = inside.any { it.name == OURS },
+            )
+        }
+        return BatchPreflight.Destination(
+            folderName = folder.name,
+            chapters = chapters,
+            hasNomedia = children.any { it.name.equals(NOMEDIA, ignoreCase = true) },
+            cover = BatchPreflight.CoverState.NONE,
+        )
+    }
+
     private companion object {
         const val LOCAL = "local"
         const val NOMEDIA = ".nomedia"
+
+        /** The marker a chapter folder this tool created carries; nothing else in the library has one. */
+        const val OURS = ".panelglass"
     }
 }

@@ -72,6 +72,22 @@ class LocalSaveTest {
     }
 
     @Test
+    fun aChapterThisToolWroteIsMarkedAndAnOlderOneIsNot() = runBlocking<Unit> {
+        val (save, root) = rig()
+        File(root, "local/Solo Leveling/Chapter 1").mkdirs()
+        save.chapter("Solo Leveling", chapter(2f, "Chapter 2"), listOf("001.jpg")) { i, out -> body(i, out) }
+        val destination = save.destination("Solo Leveling")!!
+        assertEquals(listOf("Chapter 1" to false, "Chapter 2" to true), destination.chapters.map { it.name to it.ours })
+        assertTrue(destination.hasNomedia)
+    }
+
+    @Test
+    fun aSeriesWithNoFolderYetHasNoDestinationToAskAbout() = runBlocking<Unit> {
+        val (save, _) = rig()
+        assertEquals(null, save.destination("Solo Leveling"))
+    }
+
+    @Test
     fun aFailureLeavesNothingBehind() = runBlocking<Unit> {
         val (save, root) = rig()
         val thrown = runCatching {
