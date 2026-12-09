@@ -47,6 +47,10 @@ class SettingsViewModelTest {
 
     @After fun tearDown() {
         rig.close()
+        // Everything the rig started is cancelled, but a continuation already queued on the main looper still has to
+        // run. Draining it here keeps it from dispatching into a dispatcher that is being swapped back, which is the
+        // race that made this class fail now and then on the runner.
+        shadowOf(android.os.Looper.getMainLooper()).idle()
         Dispatchers.resetMain()
     }
 

@@ -36,7 +36,14 @@ class ExportScreenTest {
      * Closes the database only after the compose rule has disposed the screen (rules wrap `@After`): a screen still
      * collecting from a closed database would fail a later test.
      */
-    @get:Rule val rules: RuleChain = RuleChain.outerRule(object : ExternalResource() { override fun after() = rig.close() }).around(compose)
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(object : ExternalResource() {
+        override fun after() {
+            // The screen is disposed by the compose rule below this one, but work it queued on the main looper can
+            // still be pending when the rig closes; draining it first leaves nothing running into the next test.
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            rig.close()
+        }
+    }).around(compose)
     private val context: Context = ApplicationProvider.getApplicationContext()
     private lateinit var rig: ExportRig
     private var backs = 0
