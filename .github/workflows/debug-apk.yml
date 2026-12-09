@@ -13,9 +13,11 @@ permissions:
   contents: read
 
 concurrency:
-  # A push queues behind the run in flight instead of cancelling it: every commit on this branch gets its own verdict,
-  # and a cancelled run never leaves a commit unverified. Runner minutes are free on a public repository.
-  group: debug-apk-${{ github.ref }}
+  # One group per commit, so a push can neither cancel nor displace another commit's run: every commit on this branch
+  # gets its own verdict. A group per branch was not enough, because GitHub cancels a *pending* run when a newer one is
+  # queued in the same group, even with cancel-in-progress false, which left commits cancelled rather than verified.
+  # Runner minutes are free on a public repository, so running them side by side costs nothing.
+  group: debug-apk-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
