@@ -310,11 +310,10 @@ internal fun BatchSheetBody(
 @Composable
 internal fun GateSheet(
     questions: List<BatchPreflight.Question>,
-    onStart: () -> Unit,
-    onDismiss: () -> Unit,
+    onChoice: (MihonViewModel.GateChoice) -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Tokens.Card) {
-        GateSheetBody(questions = questions, onStart = onStart, onDismiss = onDismiss)
+    ModalBottomSheet(onDismissRequest = { onChoice(MihonViewModel.GateChoice.CANCEL) }, containerColor = Tokens.Card) {
+        GateSheetBody(questions = questions, onChoice = onChoice)
     }
 }
 
@@ -322,8 +321,7 @@ internal fun GateSheet(
 @Composable
 internal fun GateSheetBody(
     questions: List<BatchPreflight.Question>,
-    onStart: () -> Unit = {},
-    onDismiss: () -> Unit = {},
+    onChoice: (MihonViewModel.GateChoice) -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Text(
@@ -344,16 +342,45 @@ internal fun GateSheetBody(
                 }
             }
             Spacer(Modifier.height(12.dp))
-            PrimaryPill(
-                text = stringResource(UiR.string.studio_gate_start),
-                onClick = onStart,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(6.dp))
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                TextAction(stringResource(UiR.string.studio_gate_cancel), onClick = onDismiss)
+            // The choices, each saying what happens to the chapters it is about and to the rest. What can be offered
+            // is the questions' call, not this sheet's: a folder only the user can choose blocks everything, and
+            // leaving chapters out is only offered when there are chapters to leave out.
+            val result = BatchPreflight.Result(questions)
+            if (result.hasSkippable) {
+                PrimaryPill(
+                    text = stringResource(UiR.string.studio_gate_skip_start),
+                    onClick = { onChoice(MihonViewModel.GateChoice.SKIP_PROBLEMS) },
+                    enabled = !result.blocking,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    stringResource(UiR.string.studio_gate_skip_note), fontSize = 12.sp, color = Tokens.InkFaint,
+                    modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                )
+                Spacer(Modifier.height(10.dp))
             }
-            Spacer(Modifier.height(16.dp))
+            if (!result.hasSkippable) {
+                PrimaryPill(
+                    text = stringResource(UiR.string.studio_gate_start),
+                    onClick = { onChoice(MihonViewModel.GateChoice.START_ALL) },
+                    enabled = !result.blocking,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    stringResource(UiR.string.studio_gate_start_note), fontSize = 12.sp, color = Tokens.InkFaint,
+                    modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                )
+                Spacer(Modifier.height(10.dp))
+            }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                TextAction(stringResource(UiR.string.studio_gate_cancel), onClick = { onChoice(MihonViewModel.GateChoice.CANCEL) })
+            }
+            Text(
+                stringResource(UiR.string.studio_gate_cancel_note), fontSize = 12.sp, color = Tokens.InkFaint,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(8.dp))
     }
 }
 

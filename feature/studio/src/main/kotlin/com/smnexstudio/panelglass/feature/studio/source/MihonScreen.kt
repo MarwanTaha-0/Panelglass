@@ -125,7 +125,7 @@ fun MihonScreen(
 
         // The pre-flight's questions come after the sheet closes: the batch it would start is held until they are answered.
         if (gate.isNotEmpty()) {
-            GateSheet(questions = gate, onStart = vm::confirmGate, onDismiss = vm::cancelGate)
+            GateSheet(questions = gate, onChoice = vm::confirmGate)
         }
 
         if (batching && open != null) {

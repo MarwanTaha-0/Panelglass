@@ -41,9 +41,54 @@ object BatchPreflight {
         data class TooManyChapters(val count: Int, val cap: Int) : Question
     }
 
+    /**
+     * What the batch can do about a question, so the sheet can offer the user a choice rather than a policy.
+     *
+     * [SAFE] means the batch may go ahead and nothing on disk is replaced: the question is there to be read, and the
+     * risk it names (a slow chapter, a series folder that holds a cover we did not write and will not touch) is one
+     * the user can accept. [SKIPPABLE] means that chapter is left out and the rest runs: its pages cannot be read, or
+     * it would replace a chapter this tool did not write. [BLOCKING] means no default is safe, because the answer is a
+     * folder only the user can choose.
+     */
+    enum class Handling { SAFE, SKIPPABLE, BLOCKING }
+
+    fun handling(question: Question): Handling = when (question) {
+        is Question.SeriesFolderAmbiguous -> Handling.BLOCKING
+        is Question.ChapterExists -> Handling.SKIPPABLE
+        is Question.ChapterUnreadable -> Handling.SKIPPABLE
+        is Question.ChapterEmpty -> Handling.SKIPPABLE
+        // These change nothing that is already on disk, and each names its own cost: a folder that will carry the same
+        // number as another, a chapter with no number in its name, a chapter longer than the page cap, a batch longer
+        // than the chapter cap, a cover we did not write and will not replace.
+        is Question.NumberUsedTwice, is Question.ChapterWithoutNumber, is Question.ChapterTooLong,
+        is Question.TooManyChapters, is Question.CoverNotOurs,
+        -> Handling.SAFE
+    }
+
     /** The questions, in the order they should be shown; empty means the batch can start on its own. */
     data class Result(val questions: List<Question>) {
         val clean: Boolean get() = questions.isEmpty()
+
+        /** No answer but the user's folder choice exists; nothing can start until it is made. */
+        val blocking: Boolean get() = questions.any { handling(it) == Handling.BLOCKING }
+
+        /** Whether leaving chapters out is what would let the rest run. */
+        val hasSkippable: Boolean get() = questions.any { handling(it) == Handling.SKIPPABLE }
+
+        /**
+         * [chosen] without the chapters these questions say cannot be written: one whose pages cannot be read or that
+         * has none, and one that would replace a chapter in the folder that this tool did not write.
+         */
+        fun withoutProblems(chosen: List<SourceChapter>): List<SourceChapter> = chosen.filterNot { chapter ->
+            questions.any { question ->
+                when (question) {
+                    is Question.ChapterUnreadable -> question.name == chapter.name
+                    is Question.ChapterEmpty -> question.name == chapter.name
+                    is Question.ChapterExists -> question.number != null && question.number == chapter.number
+                    else -> false
+                }
+            }
+        }
     }
 
     /** The most chapters one batch will start with before it asks. */

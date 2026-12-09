@@ -917,7 +917,11 @@
     <string name="studio_gate_title">Before this batch starts</string>
     <string name="studio_gate_note">Nothing has been written yet.</string>
     <string name="studio_gate_start">Start anyway</string>
-    <string name="studio_gate_cancel">Cancel</string>
+    <string name="studio_gate_start_note">Every chapter runs. Nothing already in the folder is replaced.</string>
+    <string name="studio_gate_skip_start">Skip the problem chapters and start</string>
+    <string name="studio_gate_skip_note">The chapters named above are left out. The rest run as usual.</string>
+    <string name="studio_gate_cancel">Stop, I will fix them first</string>
+    <string name="studio_gate_cancel_note">Nothing runs and nothing is written.</string>
     <string name="studio_gate_series_ambiguous">More than one folder matches this series: %1$s</string>
     <string name="studio_gate_cover_not_ours">The folder already holds a cover this app did not write: %1$s</string>
     <string name="studio_gate_chapter_exists">Chapter %1$s is already in the folder as %2$s</string>

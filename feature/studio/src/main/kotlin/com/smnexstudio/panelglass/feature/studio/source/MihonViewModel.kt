@@ -187,20 +187,28 @@ class MihonViewModel @Inject constructor(
         }
     }
 
-    /** The user's yes behind the gate: the batch they asked for, now that they have seen what it found. */
-    fun confirmGate() {
+    /** What the user chose behind the gate. The gate states what it found; the choice is his. */
+    enum class GateChoice { START_ALL, SKIP_PROBLEMS, CANCEL }
+
+    /**
+     * The user's answer: run everything it found a question about, run the rest without the chapters that cannot be
+     * written, or run nothing at all. A batch never starts on a choice the questions do not allow.
+     */
+    fun confirmGate(choice: GateChoice) {
         val (series, indexes) = held ?: return
         held = null
+        val questions = gate.value
         gate.value = emptyList()
+        if (choice == GateChoice.CANCEL) return
         val chosen = indexes.mapNotNull { series.chapters.getOrNull(it) }
         if (chosen.isEmpty()) return
-        viewModelScope.launch { runBatch(series, chosen) }
-    }
-
-    /** The user's no: nothing is copied, nothing is written, and the folder is exactly as it was. */
-    fun cancelGate() {
-        held = null
-        gate.value = emptyList()
+        val run = when (choice) {
+            GateChoice.START_ALL -> chosen
+            GateChoice.SKIP_PROBLEMS -> BatchPreflight.Result(questions).withoutProblems(chosen)
+            GateChoice.CANCEL -> return
+        }
+        if (run.isEmpty()) return
+        viewModelScope.launch { runBatch(series, run) }
     }
 
     /**
