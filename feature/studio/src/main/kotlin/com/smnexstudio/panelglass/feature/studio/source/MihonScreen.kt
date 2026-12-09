@@ -36,6 +36,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,7 +83,9 @@ fun MihonScreen(
         if (picked != null) vm.adopt(picked)
     }
     val open = (ui as? MihonUi.Chapters)?.series
-    BackHandler(enabled = open != null) { vm.close() }
+    val settings by vm.current.collectAsStateWithLifecycle()
+    var batching by remember { mutableStateOf(false) }
+    BackHandler(enabled = open != null && !batching) { vm.close() }
 
     Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current)) {
         Row(
@@ -95,6 +100,10 @@ fun MihonScreen(
                 fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 22.sp, color = Tokens.Ink,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
+            if (open != null) {
+                TextAction(stringResource(UiR.string.studio_batch_chapters), onClick = { batching = true })
+                Spacer(Modifier.width(8.dp))
+            }
             IconButton(onClick = vm::refresh) {
                 Icon(Icons.Filled.Refresh, contentDescription = stringResource(UiR.string.mihon_refresh), tint = Tokens.Ink)
             }
@@ -111,6 +120,22 @@ fun MihonScreen(
             MihonUi.Empty -> Note(stringResource(UiR.string.mihon_empty))
             is MihonUi.Library -> SeriesList(state.series, onOpen = vm::open)
             is MihonUi.Chapters -> ChapterList(state.series)
+        }
+
+        if (batching && open != null) {
+            BatchSheet(
+                series = open,
+                settings = settings,
+                onSetSfx = vm::setSfxMode,
+                onSetContext = vm::setContextMode,
+                onSetQuality = vm::setPatchQuality,
+                onSetBudget = vm::setPagePixelBudget,
+                onStart = { chosen ->
+                    batching = false
+                    vm.startBatch(open, chosen)
+                },
+                onDismiss = { batching = false },
+            )
         }
     }
 }

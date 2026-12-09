@@ -810,6 +810,14 @@
     <string name="set_page_budget_title">Page size limit</string>
     <string name="set_page_budget_note">A page bigger than this is shrunk before it is read. A lower limit can lose very small text on long strips. A change applies from the next chapter.</string>
     <string name="set_megapixels">%1$d MP</string>
+
+    <string name="studio_batch_chapters">Chapters</string>
+    <string name="studio_batch_all">All chapters</string>
+    <string name="studio_batch_range">A range</string>
+    <string name="studio_batch_range_summary">%1$s to %2$s</string>
+    <string name="studio_batch_from">From</string>
+    <string name="studio_batch_to">To</string>
+    <string name="studio_batch_next_chapter">Applies from the next chapter</string>
     <string name="set_on_phone">On this phone</string>
     <string name="set_used_free">%1$s used · %2$s free</string>
     <string name="set_models_translation">Translation models</string>

@@ -4,6 +4,20 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.data.repo.ImportTarget
+import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.model.Chapter
+import com.smnexstudio.panelglass.core.model.ContextMode
+import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.Manga
+import com.smnexstudio.panelglass.core.model.MangaStatus
+import com.smnexstudio.panelglass.core.model.Settings
+import com.smnexstudio.panelglass.core.model.SfxMode
+import com.smnexstudio.panelglass.feature.studio.importer.StudioImporter
+import com.smnexstudio.panelglass.feature.studio.translate.StudioBatchRunner
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import com.smnexstudio.panelglass.core.data.source.SourceFolders
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -44,7 +58,21 @@ class MihonViewModel @Inject constructor(
     private val scan: MihonScan,
     private val folders: SourceFolders,
     private val settings: SettingsRepository,
+    private val repo: StudioRepository,
+    private val importer: StudioImporter,
+    private val runner: StudioBatchRunner,
 ) : ViewModel() {
+
+    /** The settings the batch sheet shows; every row writes straight back through its setter. */
+    val current: StateFlow<Settings> = settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Settings())
+
+    fun setSfxMode(v: SfxMode) = viewModelScope.launch { settings.setSfxMode(v) }
+    fun setContextMode(v: ContextMode) = viewModelScope.launch { settings.setContextMode(v) }
+    fun setPatchQuality(v: Int) = viewModelScope.launch { settings.setPatchQuality(v) }
+    fun setPagePixelBudget(v: Int) = viewModelScope.launch { settings.setPagePixelBudget(v) }
+
+    /** What a started batch is doing, for the screen to show: null until one starts. */
+    val batch get() = runner.queue
     val ui = MutableStateFlow<MihonUi>(MihonUi.Loading)
 
     /** The picked folder's own name for the screen; null until one is picked. */
@@ -124,4 +152,52 @@ class MihonViewModel @Inject constructor(
     fun close() {
         ui.value = if (library.isEmpty()) MihonUi.Empty else MihonUi.Library(library)
     }
+
+    /**
+     * Copies [indexes] of [series]' chapters into the Studio, in numeric order, then starts a batch over them.
+     *
+     * A chapter is copied in when the batch reaches it rather than all of them up front: a whole series copied into app
+     * storage is what a phone short of room cannot hold. A manga with the series' title is reused when the Studio
+     * already has one, so translating a series twice does not make two mangas.
+     */
+    fun startBatch(series: SourceSeries, indexes: List<Int>) {
+        if (indexes.isEmpty()) return
+        viewModelScope.launch {
+            val chosen = indexes.mapNotNull { series.chapters.getOrNull(it) }
+            if (chosen.isEmpty()) return@launch
+            val base = settings.settings.first()
+            val info = series.info
+            val template = Manga(
+                title = series.name.trim(),
+                altTitle = info?.localizedSeries.orEmpty().trim(),
+                summary = info?.summary.orEmpty().trim(),
+                author = info?.writer.orEmpty(),
+                artist = info?.penciller.orEmpty(),
+                genres = info?.genre.orEmpty(),
+                status = info?.status ?: MangaStatus.UNKNOWN,
+                srcLang = Lang.entries.firstOrNull { info != null && it.code.equals(info.languageIso, ignoreCase = true) } ?: base.defaultSourceLang,
+                tgtLang = base.defaultTargetLang,
+            )
+            val existing = repo.allMangas().firstOrNull { it.title.trim().equals(template.title, ignoreCase = true) }
+            var mangaId = existing?.id
+            val chapterIds = ArrayList<Long>()
+            for (chapter in chosen) {
+                val pages = when (chapter.format) {
+                    ChapterFormat.FOLDER -> importer.images(scan.pages(chapter)) { _, _ -> }.pages
+                    else -> importer.archive(chapter.uri) { _, _ -> }.pages
+                }.map { it.page }
+                if (pages.isEmpty()) continue
+                val row = Chapter(mangaId = 0, number = chapter.number, title = chapter.title)
+                val open = mangaId
+                val id = if (open == null) {
+                    repo.import(ImportTarget.NewManga(template, row), pages).also { mangaId = repo.getChapter(it)?.mangaId }
+                } else {
+                    repo.import(ImportTarget.NewChapter(open, row), pages)
+                }
+                chapterIds += id
+            }
+            if (chapterIds.isNotEmpty()) runner.start(chapterIds)
+        }
+    }
+
 }
