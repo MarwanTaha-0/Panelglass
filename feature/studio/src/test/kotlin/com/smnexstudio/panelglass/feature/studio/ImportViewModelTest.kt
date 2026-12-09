@@ -64,8 +64,9 @@ class ImportViewModelTest {
     private val pagesDir get() = File(root, StudioFiles.PAGES)
     private val models = TestViewModels()
 
+    private val main = UnconfinedTestDispatcher()
     @Before fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
+        Dispatchers.setMain(main)
         root = File(context.filesDir, "import-vm-test").apply { deleteRecursively(); mkdirs() }
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
         val files = StudioFiles(root)
@@ -82,6 +83,11 @@ class ImportViewModelTest {
         models.clear()
         db.close()
         root.deleteRecursively()
+        // A continuation already queued on the test dispatcher has to run before Main is swapped back: otherwise it
+        // dispatches into a dispatcher that is being replaced and fails with "Dispatchers.Main is used concurrently
+        // with setting it", which is the race that made this class fail now and then on the runner.
+        main.scheduler.runCurrent()
+        main.scheduler.advanceUntilIdle()
         Dispatchers.resetMain()
     }
 

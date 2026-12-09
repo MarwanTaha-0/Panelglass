@@ -41,14 +41,20 @@ class SettingsBackupTest {
     private lateinit var rig: SettingsRig
     private lateinit var file: File
 
+    private val main = UnconfinedTestDispatcher()
     @Before fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
+        Dispatchers.setMain(main)
         rig = SettingsRig(context)
         file = File(rig.root, "backup.json")
     }
 
     @After fun tearDown() {
         rig.close()
+        // A continuation already queued on the test dispatcher has to run before Main is swapped back: otherwise it
+        // dispatches into a dispatcher that is being replaced and fails with "Dispatchers.Main is used concurrently
+        // with setting it", which is the race that made this class fail now and then on the runner.
+        main.scheduler.runCurrent()
+        main.scheduler.advanceUntilIdle()
         Dispatchers.resetMain()
     }
 

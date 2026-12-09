@@ -87,8 +87,9 @@ class ReviewSavingTest {
     private lateinit var settings: SettingsRepository
     private val store = ViewModelStore()
 
+    private val main = UnconfinedTestDispatcher(scheduler)
     @Before fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher(scheduler))
+        Dispatchers.setMain(main)
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).build()
         root = File(context.filesDir, "review-test").apply { deleteRecursively(); mkdirs() }
         repo = StudioRepository(db, StudioFiles(File(root, "studio")))
@@ -100,6 +101,11 @@ class ReviewSavingTest {
         db.close()
         scope.cancel()
         root.deleteRecursively()
+        // A continuation already queued on the test dispatcher has to run before Main is swapped back: otherwise it
+        // dispatches into a dispatcher that is being replaced and fails with "Dispatchers.Main is used concurrently
+        // with setting it", which is the race that made these tests fail now and then on the runner.
+        scheduler.runCurrent()
+        scheduler.advanceUntilIdle()
         Dispatchers.resetMain()
     }
 

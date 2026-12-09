@@ -40,16 +40,21 @@ class SettingsViewModelTest {
     private val registry get() = rig.registry
     private val attempted get() = rig.attempted
 
+    private val main = UnconfinedTestDispatcher()
+
     @Before fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
+        Dispatchers.setMain(main)
         rig = SettingsRig(context)
     }
 
     @After fun tearDown() {
         rig.close()
-        // Everything the rig started is cancelled, but a continuation already queued on the main looper still has to
-        // run. Draining it here keeps it from dispatching into a dispatcher that is being swapped back, which is the
-        // race that made this class fail now and then on the runner.
+        // Everything the rig started is cancelled, but a continuation already queued still has to run: the test
+        // dispatcher's queue first (that is where a ViewModel's scope dispatches), then the Android main looper. Left
+        // queued, either one dispatches into a dispatcher that is being swapped back and fails with "Dispatchers.Main
+        // is used concurrently with setting it", which is the race that made this class fail now and then.
+        main.scheduler.runCurrent()
+        main.scheduler.advanceUntilIdle()
         shadowOf(android.os.Looper.getMainLooper()).idle()
         Dispatchers.resetMain()
     }

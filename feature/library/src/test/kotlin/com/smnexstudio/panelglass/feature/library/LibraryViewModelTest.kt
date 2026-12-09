@@ -45,8 +45,9 @@ class LibraryViewModelTest {
     private lateinit var sites: SiteRepository
     private lateinit var settings: SettingsRepository
 
+    private val main = UnconfinedTestDispatcher()
     @Before fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
+        Dispatchers.setMain(main)
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).build()
         sites = SiteRepository(db)
         settings = SettingsRepository(object : DataStore<Preferences> {
@@ -58,6 +59,11 @@ class LibraryViewModelTest {
 
     @After fun tearDown() {
         db.close()
+        // A continuation already queued on the test dispatcher has to run before Main is swapped back: otherwise it
+        // dispatches into a dispatcher that is being replaced and fails with "Dispatchers.Main is used concurrently
+        // with setting it", which is the race that made this class fail now and then on the runner.
+        main.scheduler.runCurrent()
+        main.scheduler.advanceUntilIdle()
         Dispatchers.resetMain()
     }
 
