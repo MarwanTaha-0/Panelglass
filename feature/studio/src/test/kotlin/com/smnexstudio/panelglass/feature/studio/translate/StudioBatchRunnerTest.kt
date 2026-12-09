@@ -112,8 +112,8 @@ class StudioBatchRunnerTest {
         assertTrue(translated(first))
         assertTrue(translated(second))
         // The first chapter's pages are all done before the second chapter's first page is even read.
-        val order = stages.log.map { it.substringAfterLast(' ') }
-        assertEquals(listOf("p1", "p2", "p1", "p2"), order.filter { it.startsWith("p") }.distinct())
+        val order = stages.log.filter { it.startsWith("detect") }.map { it.substringAfterLast(' ') }
+        assertEquals("the first chapter's pages, then the second's", listOf("p1", "p2", "p1", "p2"), order)
         assertEquals(listOf(BatchStatus.DONE, BatchStatus.DONE), runner.queue.value!!.items.map { it.status })
     }
 
@@ -169,8 +169,11 @@ class StudioBatchRunnerTest {
         val runner = StudioBatchRunner(translator, repo, settings)
         runner.start(listOf(ch))
         withTimeout(10_000) { translator.runs.first { it[ch]?.paused == PauseReason.USER } }
+        runner.pause()
+        withTimeout(5_000) { while (runner.queue.value?.paused != true) delay(10) }
         assertTrue("the batch says it is paused", runner.queue.value!!.paused)
         assertTrue("no page is read while it is held", stages.log.isEmpty())
+        runner.resume()
         gate.open.complete(Unit)
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
         assertTrue(translated(ch))
