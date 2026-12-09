@@ -30,6 +30,8 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -43,6 +45,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -58,6 +61,8 @@ import com.smnexstudio.panelglass.feature.library.HistoryScreen
 import com.smnexstudio.panelglass.feature.library.LibraryScreen
 import com.smnexstudio.panelglass.feature.settings.SettingsScreen
 import com.smnexstudio.panelglass.feature.studio.ChapterScreen
+import com.smnexstudio.panelglass.feature.studio.translate.BatchResumeDialog
+import com.smnexstudio.panelglass.feature.studio.translate.StudioBatchPromptViewModel
 import com.smnexstudio.panelglass.feature.studio.ImportScreen
 import com.smnexstudio.panelglass.feature.studio.MangaScreen
 import com.smnexstudio.panelglass.feature.studio.StudioHomeScreen
@@ -332,6 +337,13 @@ private fun PanelglassMain(startUrl: String? = null, startEngine: String? = null
             // Only the tab screens sit above the pill bar. The reader pads its own bottom bar for the nav bar, and
             // padding the whole host would resize the WebView (a full page relayout) when the pill bar finishes sliding out.
             val tabPadding = Modifier.statusBarsPadding().padding(bottom = padding.calculateBottomPadding())
+            // A batch the system stopped is offered here, once the app is open, and starts only if the user says so.
+            val batchPrompt = hiltViewModel<StudioBatchPromptViewModel>()
+            val pendingBatch by batchPrompt.prompt.collectAsState()
+            LaunchedEffect(Unit) { batchPrompt.check() }
+            pendingBatch?.let { state ->
+                BatchResumeDialog(state = state, onContinue = batchPrompt::resume, onNotNow = batchPrompt::dismiss)
+            }
             NavHost(
                 nav, startDestination = Routes.SITES,
                 modifier = Modifier.fillMaxSize(),

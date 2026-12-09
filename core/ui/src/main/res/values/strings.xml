@@ -889,4 +889,9 @@
     <string name="studio_batch_chapter">Chapter %1$d of %2$d</string>
     <string name="studio_batch_pages">%1$d of %2$d pages · %3$d%%</string>
     <string name="studio_batch_left">%1$s left</string>
+    <string name="batch_resume_title">A batch stopped partway</string>
+    <string name="batch_resume_body">Chapter %1$d of %2$d, %3$d of %4$d pages done. Continue it?</string>
+    <string name="batch_resume_body_series">%1$s: chapter %2$d of %3$d, %4$d of %5$d pages done. Continue it?</string>
+    <string name="batch_resume_continue">Continue</string>
+    <string name="batch_resume_later">Not now</string>
 </resources>
