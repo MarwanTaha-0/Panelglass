@@ -77,7 +77,8 @@ class LocalSaveTest {
         File(root, "local/Solo Leveling/Chapter 1").mkdirs()
         save.chapter("Solo Leveling", chapter(2f, "Chapter 2"), listOf("001.jpg")) { i, out -> body(i, out) }
         val destination = save.destination("Solo Leveling")!!
-        assertEquals(listOf("Chapter 1" to false, "Chapter 2" to true), destination.chapters.map { it.name to it.ours })
+        // A directory listing has no promised order, so the pair is compared as a map rather than a list.
+        assertEquals(mapOf("Chapter 1" to false, "Chapter 2" to true), destination.chapters.associate { it.name to it.ours })
         assertTrue(destination.hasNomedia)
     }
 
