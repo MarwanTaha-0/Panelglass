@@ -886,4 +886,7 @@
         <item quantity="one">%d page</item>
         <item quantity="other">%d pages</item>
     </plurals>
+    <string name="studio_batch_chapter">Chapter %1$d of %2$d</string>
+    <string name="studio_batch_pages">%1$d of %2$d pages · %3$d%%</string>
+    <string name="studio_batch_left">%1$s left</string>
 </resources>
