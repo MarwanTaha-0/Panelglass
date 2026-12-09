@@ -73,6 +73,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.widthIn
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
 import com.smnexstudio.panelglass.core.data.export.ExportFolders
+import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.CustomProvider
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.FontRole
@@ -364,6 +365,56 @@ private fun LanguagesPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack:
                 )
                 Text(
                     stringResource(if (s.sfxMode == SfxMode.SKIP) UiR.string.studio_sfx_keep_note else UiR.string.set_sfx_replace_note),
+                    style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(top = 10.dp),
+                )
+            }
+        }
+
+        SectionLabel(stringResource(UiR.string.set_context_title))
+        TokenCard(Modifier.padding(horizontal = 16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                SegmentedChoice(
+                    ContextMode.entries, s.contextMode,
+                    label = {
+                        stringResource(
+                            if (it == ContextMode.BATCHED) UiR.string.set_context_batched else UiR.string.set_context_sequential,
+                        )
+                    },
+                    onPick = { vm.setContextMode(it) },
+                )
+                Text(
+                    stringResource(UiR.string.set_context_note),
+                    style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(top = 10.dp),
+                )
+            }
+        }
+
+        SectionLabel(stringResource(UiR.string.set_patch_quality_title))
+        TokenCard(Modifier.padding(horizontal = 16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                val qualities = listOf(100, 90, 75, 60)
+                // A stored value the row does not offer (an older build, a hand-set value) shows as the nearest choice.
+                val shown = qualities.minByOrNull { kotlin.math.abs(it - s.patchQuality) } ?: 100
+                SegmentedChoice(qualities, shown, label = { "$it" }, onPick = { vm.setPatchQuality(it) })
+                Text(
+                    stringResource(UiR.string.set_patch_quality_note),
+                    style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(top = 10.dp),
+                )
+            }
+        }
+
+        SectionLabel(stringResource(UiR.string.set_page_budget_title))
+        TokenCard(Modifier.padding(horizontal = 16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                val budgets = listOf(8, 12, 18, 24)
+                val shown = budgets.minByOrNull { kotlin.math.abs(it - s.pagePixelBudget / 1_000_000) } ?: 18
+                SegmentedChoice(
+                    budgets, shown,
+                    label = { stringResource(UiR.string.set_megapixels, it) },
+                    onPick = { vm.setPagePixelBudget(it * 1_000_000) },
+                )
+                Text(
+                    stringResource(UiR.string.set_page_budget_note),
                     style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(top = 10.dp),
                 )
             }

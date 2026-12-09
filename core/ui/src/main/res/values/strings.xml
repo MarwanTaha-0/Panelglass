@@ -800,6 +800,16 @@
     <string name="set_glossary_title">Glossary &amp; pronouns</string>
     <string name="set_glossary_summary">Kept per series · series: %1$d, terms: %2$d</string>
     <string name="set_sfx_replace_note">Each sound effect is erased and drawn again in the target language.</string>
+
+    <string name="set_context_title">Translation context</string>
+    <string name="set_context_batched">Batched</string>
+    <string name="set_context_sequential">Sequential</string>
+    <string name="set_context_note">Batched sends one call per page; sequential sends each region with the two before it. A change applies from the next chapter.</string>
+    <string name="set_patch_quality_title">Patch quality</string>
+    <string name="set_patch_quality_note">How sharp the redrawn bubbles are, 100 being lossless. A change applies from the next chapter.</string>
+    <string name="set_page_budget_title">Page size limit</string>
+    <string name="set_page_budget_note">A page bigger than this is shrunk before it is read. A lower limit can lose very small text on long strips. A change applies from the next chapter.</string>
+    <string name="set_megapixels">%1$d MP</string>
     <string name="set_on_phone">On this phone</string>
     <string name="set_used_free">%1$s used · %2$s free</string>
     <string name="set_models_translation">Translation models</string>
