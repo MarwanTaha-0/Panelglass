@@ -1,0 +1,107 @@
+package com.smnexstudio.panelglass.feature.studio.source
+
+import com.smnexstudio.panelglass.core.model.ChapterNumber
+import com.smnexstudio.panelglass.core.model.FolderName
+import com.smnexstudio.panelglass.feature.studio.export.ExportTarget
+import java.io.IOException
+import java.io.OutputStream
+
+/**
+ * Writing a finished chapter back into Mihon's own library, merged into whatever is already there.
+ *
+ * Mihon's local source reads `local/<series>/<chapter>/`, so that is where a batch writes. An existing series folder
+ * is found by its name key rather than its exact string ([FolderName]), and an existing chapter folder by its number
+ * rather than its name, so a series is never split in two and chapter 7 never becomes a second folder beside `007`.
+ * Nothing the folder already holds is rewritten: an existing `.nomedia` is left alone, a file this tool did not write
+ * is never replaced, and a chapter that fails halfway leaves nothing behind, because everything it created is removed
+ * again before the failure is reported.
+ */
+class LocalSave(private val target: ExportTarget) {
+
+    /** What a chapter's save produced: the folders it landed in, and whether the series folder was already there. */
+    data class Written(
+        val seriesFolder: String,
+        val chapterFolder: String,
+        val pages: Int,
+        val reusedSeriesFolder: Boolean,
+        val reusedChapterFolder: Boolean,
+    )
+
+    /** Why a save failed, in a form the report can print: a typed reason and the folder it was about. */
+    class SaveFailed(val reason: Reason, val about: String, cause: Throwable? = null) : IOException("${reason.name}: $about", cause) {
+        enum class Reason { NO_LOCAL, NO_SERIES_FOLDER, NO_CHAPTER_FOLDER, WRITE_FAILED, PAGE_FAILED }
+    }
+
+    /** The `local` folder of the picked Mihon root, created when the root does not have one yet. */
+    fun local(): String = target.folder(target.root, LOCAL)
+
+    /** The series folder for [series], reusing the one already there when its name matches by key. */
+    fun seriesFolder(series: String): Pair<String, Boolean> {
+        val local = local()
+        val existing = runCatching { target.list(local) }.getOrElse { throw SaveFailed(SaveFailed.Reason.NO_LOCAL, local, it) }
+            .firstOrNull { it.isDir && FolderName.key(it.name) == FolderName.key(series) }
+        if (existing != null) return existing.id to true
+        return target.folder(local, series.trim()) to false
+    }
+
+    /**
+     * Writes [pages] into the series' chapter folder, one page per [body] call, and returns where they landed. A
+     * failure removes everything this call created, so a half-written chapter is never left on disk.
+     */
+    suspend fun chapter(
+        series: String,
+        chapter: SourceChapter,
+        pages: List<String>,
+        body: suspend (index: Int, out: OutputStream) -> Unit,
+    ): Written {
+        if (pages.isEmpty()) throw SaveFailed(SaveFailed.Reason.PAGE_FAILED, chapter.name)
+        val (seriesDir, reusedSeries) = seriesFolder(series)
+        val existing = runCatching { target.list(seriesDir) }.getOrDefault(emptyList())
+        val chapterDir = chapter.number?.let { number ->
+            existing.firstOrNull { it.isDir && ChapterNumber.read(it.name).number == number }?.id
+        }
+        val dir = chapterDir ?: target.folder(seriesDir, chapter.name.trim())
+        val reusedChapter = chapterDir != null
+        val created = ArrayList<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>()
+        try {
+            if (!reusedChapter) created += com.smnexstudio.panelglass.feature.studio.export.ExportEntry(dir, chapter.name, true)
+            // The series folder gets Mihon's marker once, and an existing one is never touched.
+            if (existing.none { it.name.equals(NOMEDIA, ignoreCase = true) }) {
+                target.write(seriesDir, NOMEDIA, "application/octet-stream") { }
+            }
+            pages.forEachIndexed { index, name ->
+                val before = runCatching { target.list(dir).map { it.id } }.getOrDefault(emptyList())
+                target.write(dir, name, mimeOf(name)) { out -> body(index, out) }
+                runCatching { target.list(dir).firstOrNull { it.id !in before } }.getOrNull()?.let { created += it }
+            }
+        } catch (e: SaveFailed) {
+            undo(created)
+            throw e
+        } catch (e: IOException) {
+            undo(created)
+            throw SaveFailed(SaveFailed.Reason.WRITE_FAILED, dir, e)
+        } catch (e: SecurityException) {
+            undo(created)
+            throw SaveFailed(SaveFailed.Reason.WRITE_FAILED, dir, e)
+        }
+        return Written(seriesDir, dir, pages.size, reusedSeries, reusedChapter)
+    }
+
+    /** Removes what this call created, newest first; a folder goes only once its own contents are gone. */
+    private fun undo(created: List<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>) {
+        created.asReversed().forEach { runCatching { target.delete(it) } }
+    }
+
+    private fun mimeOf(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
+        "png" -> "image/png"
+        "webp" -> "image/webp"
+        "gif" -> "image/gif"
+        "avif" -> "image/avif"
+        else -> "image/jpeg"
+    }
+
+    private companion object {
+        const val LOCAL = "local"
+        const val NOMEDIA = ".nomedia"
+    }
+}

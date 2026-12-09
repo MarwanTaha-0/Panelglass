@@ -1,0 +1,85 @@
+package com.smnexstudio.panelglass.feature.studio.source
+
+import android.net.Uri
+import com.smnexstudio.panelglass.feature.studio.export.DirTargets
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+/** A finished chapter written into Mihon's local library: where it lands, what it must not touch, and what a failure leaves. */
+class LocalSaveTest {
+
+    @get:Rule val tmp = TemporaryFolder()
+
+    private fun rig(): Pair<LocalSave, File> {
+        val root = tmp.newFolder("Mihon")
+        val targets = DirTargets().apply { dirs[null] = root }
+        return LocalSave(targets.open(null)!!) to root
+    }
+
+    private fun chapter(number: Float?, name: String) =
+        SourceChapter(name, Uri.EMPTY, ChapterFormat.FOLDER, number, name, 2, 10L, null)
+
+    private fun body(index: Int, out: java.io.OutputStream) = out.write("page$index".toByteArray())
+
+    @Test
+    fun aNewSeriesGetsItsFolderUnderLocalWithAMarker() = runBlocking<Unit> {
+        val (save, root) = rig()
+        val written = save.chapter("Solo Leveling", chapter(1f, "Chapter 1"), listOf("001.jpg", "002.jpg")) { i, out -> body(i, out) }
+        assertFalse(written.reusedSeriesFolder)
+        assertEquals(2, written.pages)
+        assertTrue(File(root, "local/Solo Leveling/.nomedia").exists())
+        assertTrue(File(root, "local/Solo Leveling/Chapter 1/001.jpg").exists())
+    }
+
+    @Test
+    fun anExistingSeriesFolderIsReusedByNameEvenWhenItIsWrittenDifferently() = runBlocking<Unit> {
+        val (save, root) = rig()
+        File(root, "local/solo-leveling").mkdirs()
+        val written = save.chapter("Solo Leveling", chapter(1f, "Chapter 1"), listOf("001.jpg")) { i, out -> body(i, out) }
+        assertTrue(written.reusedSeriesFolder)
+        assertTrue(File(root, "local/solo-leveling/Chapter 1/001.jpg").exists())
+        assertFalse(File(root, "local/Solo Leveling").exists())
+    }
+
+    @Test
+    fun anExistingNomediaIsLeftExactlyAsItWas() = runBlocking<Unit> {
+        val (save, root) = rig()
+        val series = File(root, "local/Solo Leveling").apply { mkdirs() }
+        val marker = File(series, ".nomedia").apply { writeText("mine") }
+        save.chapter("Solo Leveling", chapter(1f, "Chapter 1"), listOf("001.jpg")) { i, out -> body(i, out) }
+        assertEquals("mine", marker.readText())
+    }
+
+    @Test
+    fun aChapterFolderWithTheSameNumberIsReusedRatherThanDuplicated() = runBlocking<Unit> {
+        val (save, root) = rig()
+        File(root, "local/Solo Leveling/Chapter 007").mkdirs()
+        val written = save.chapter("Solo Leveling", chapter(7f, "Chapter 7"), listOf("001.jpg")) { i, out -> body(i, out) }
+        assertTrue(written.reusedChapterFolder)
+        assertEquals("Chapter 007", File(written.chapterFolder).name)
+        assertEquals(1, File(root, "local/Solo Leveling").listFiles()!!.count { it.isDirectory })
+    }
+
+    @Test
+    fun aFailureLeavesNothingBehind() = runBlocking<Unit> {
+        val (save, root) = rig()
+        val thrown = runCatching {
+            save.chapter("Solo Leveling", chapter(1f, "Chapter 1"), listOf("001.jpg", "002.jpg")) { i, out ->
+                if (i == 1) throw java.io.IOException("disk full") else body(i, out)
+            }
+        }.exceptionOrNull()
+        assertTrue(thrown is LocalSave.SaveFailed)
+        assertFalse(File(root, "local/Solo Leveling/Chapter 1").exists())
+    }
+}
