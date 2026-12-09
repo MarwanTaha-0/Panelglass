@@ -314,7 +314,18 @@ internal fun GateSheet(
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Tokens.Card) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        GateSheetBody(questions = questions, onStart = onStart, onDismiss = onDismiss)
+    }
+}
+
+/** The sheet's content on its own, so it can be rendered without a sheet around it (the batch sheet's body does the same). */
+@Composable
+internal fun GateSheetBody(
+    questions: List<BatchPreflight.Question>,
+    onStart: () -> Unit = {},
+    onDismiss: () -> Unit = {},
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Text(
                 stringResource(UiR.string.studio_gate_title), fontFamily = Jakarta, fontWeight = FontWeight.W800,
                 fontSize = 20.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
@@ -343,7 +354,6 @@ internal fun GateSheet(
                 TextAction(stringResource(UiR.string.studio_gate_cancel), onClick = onDismiss)
             }
             Spacer(Modifier.height(16.dp))
-        }
     }
 }
 
