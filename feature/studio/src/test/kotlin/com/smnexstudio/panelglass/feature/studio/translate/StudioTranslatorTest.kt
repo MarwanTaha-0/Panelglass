@@ -417,10 +417,14 @@ class StudioTranslatorTest {
         val readFlags = mutableListOf<Boolean>()
         val failOn = mutableMapOf<String, EngineFailure>()
 
+        /** Every config a stage was called with, so a test can pin what a run actually used. */
+        val configs = mutableListOf<TranslateConfig>()
+
         private fun name(b: Bitmap) = "p${b.density}"
 
         override suspend fun detect(bitmap: Bitmap, cfg: TranslateConfig): List<TextRegion> {
             val n = name(bitmap)
+            configs += cfg
             log += "detect $n"
             val read = !cfg.engineId.readsCrops
             readFlags += read
@@ -469,4 +473,13 @@ class StudioTranslatorTest {
             })
         }
     }
+
+    @Test fun theStudiosTranslationUsesTheStoredPatchQuality() = runBlocking {
+        settings.setPatchQuality(60)
+        val ch = chapter(2)
+        translator().run(ch)
+        assertTrue(stages.configs.isNotEmpty())
+        assertEquals(setOf(60), stages.configs.map { it.patchQuality }.toSet())
+    }
+
 }

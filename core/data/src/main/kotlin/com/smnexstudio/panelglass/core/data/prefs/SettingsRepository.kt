@@ -204,6 +204,9 @@ class SettingsRepository @Inject constructor(
     suspend fun studioExportQuality(): String? = dataStore.data.first()[K.studioExportQuality]
     suspend fun setStudioExportQuality(name: String) { dataStore.edit { it[K.studioExportQuality] = name } }
 
+    /** The rendered patch quality, 0..100 (100 is lossless); the value a chapter's run reads when it starts. */
+    suspend fun setPatchQuality(v: Int) { dataStore.edit { it[K.quality] = v.coerceIn(0, 100) } }
+
     suspend fun setStudioOnlyWhileCharging(v: Boolean) { dataStore.edit { it[K.studioOnlyWhileCharging] = v } }
 
     /** The Studio's default export folder (a persisted tree URI); null goes back to `Download/Panelglass`. */

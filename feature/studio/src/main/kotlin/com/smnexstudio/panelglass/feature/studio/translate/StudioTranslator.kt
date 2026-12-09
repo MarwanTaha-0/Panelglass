@@ -172,6 +172,8 @@ class StudioTranslator @Inject constructor(
             TranslateConfig(
                 src = manga.srcLang, tgt = chapter.language ?: manga.tgtLang, engineId = s.engineId,
                 sfxMode = s.sfxMode, freeTextMode = s.freeTextMode, fontId = s.readerFontId, contextMode = s.contextMode,
+                // The stored quality, which the Studio used to drop and always render at the default 100.
+                patchQuality = s.patchQuality,
                 // The manga's own glossary (the "Remember this effect" entries, later).
                 seriesKey = seriesKey(manga.id),
                 notes = s.translationNotes,
