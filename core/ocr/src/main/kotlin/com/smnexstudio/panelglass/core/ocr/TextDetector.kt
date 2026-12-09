@@ -1,5 +1,7 @@
 package com.smnexstudio.panelglass.core.ocr
 
+import com.smnexstudio.panelglass.core.model.WarmOnce
+
 import android.graphics.Bitmap
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
@@ -65,6 +67,9 @@ class MlKitTextDetector @Inject constructor() : TextDetector {
 
     private val clients = HashMap<Script, TextRecognizer>()
 
+    /** The warm-up is owed once per cached recognizer, and again after [close] drops them. */
+    private val warm = WarmOnce()
+
     private fun scriptFor(lang: Lang) = when (lang) {
         Lang.JA -> Script.JAPANESE
         Lang.KO -> Script.KOREAN
@@ -84,9 +89,13 @@ class MlKitTextDetector @Inject constructor() : TextDetector {
     }
 
     override suspend fun warmUp(lang: Lang) {
+        val script = scriptFor(lang)
+        // Once per script: the recognizer is cached, so a second probe on the same one reads nothing new.
+        if (!warm.needed(script)) return
         // Running a tiny image through the recognizer forces model load.
         val probe = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
-        try { client(lang).process(InputImage.fromBitmap(probe, 0)).await() } catch (_: Exception) { }
+        val ran = runCatching { client(lang).process(InputImage.fromBitmap(probe, 0)).await() }
+        if (ran.isSuccess) warm.done(script)
     }
 
     override suspend fun detect(bitmap: Bitmap, lang: Lang): List<TextLine> {
@@ -117,6 +126,8 @@ class MlKitTextDetector @Inject constructor() : TextDetector {
 
     override fun close() {
         synchronized(clients) { clients.values.forEach { it.close() }; clients.clear() }
+        // The recognizers are gone, so the next page owes a warm-up again.
+        warm.reset()
     }
 }
 

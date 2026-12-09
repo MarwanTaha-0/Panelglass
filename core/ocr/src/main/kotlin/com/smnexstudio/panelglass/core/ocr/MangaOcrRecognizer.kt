@@ -1,5 +1,7 @@
 package com.smnexstudio.panelglass.core.ocr
 
+import com.smnexstudio.panelglass.core.model.WarmOnce
+
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
@@ -43,6 +45,9 @@ class MangaOcrRecognizer @Inject constructor(private val store: MangaOcrStore) :
     private var vocab: List<String> = emptyList()
     private var loadedFrom: Long = 0
 
+    /** The warm-up is owed once per session, and again after the sessions are released or rebuilt. */
+    private val warm = WarmOnce()
+
     val isAvailable: Boolean get() = store.isReady
 
     /**
@@ -53,11 +58,16 @@ class MangaOcrRecognizer @Inject constructor(private val store: MangaOcrStore) :
         if (!isAvailable) return
         withContext(Dispatchers.Default) {
             mutex.withLock {
-                runCatching {
-                    ensureLoaded()
+                runCatching { ensureLoaded() }
+                val stamp = loadedFrom
+                // Once per session: every page of a chapter would otherwise pay for the same throwaway read.
+                if (!warm.needed(stamp)) return@withLock
+                val probe = runCatching {
                     val blank = Bitmap.createBitmap(IMG, IMG, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.WHITE) }
                     try { read(preprocess(blank), WARM_STEPS) } finally { blank.recycle() }
                 }
+                // Only a warm-up that ran counts: a failure leaves the next page to try again.
+                if (probe.isSuccess) warm.done(stamp)
             }
         }
     }
@@ -175,6 +185,8 @@ class MangaOcrRecognizer @Inject constructor(private val store: MangaOcrStore) :
     fun close() {
         runCatching { encoder?.close() }; runCatching { decoder?.close() }
         encoder = null; decoder = null; vocab = emptyList(); loadedFrom = 0
+        // The session is gone, so the next page owes a warm-up again.
+        warm.reset()
     }
 
     /** Memory pressure: drop the ~140 MB of sessions unless a recognition is running; they reload on next use. */
