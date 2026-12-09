@@ -1,0 +1,97 @@
+package com.smnexstudio.panelglass.core.model
+
+import kotlinx.serialization.Serializable
+
+/** Where one chapter of a batch stands. */
+@Serializable
+enum class BatchStatus {
+    /** Still to be done. */
+    QUEUED,
+    /** Being read and translated now. */
+    RUNNING,
+    /** Read and translated, every page. */
+    DONE,
+    /** Stopped by a failure that would fail every page the same way (no key, no model, no network). */
+    FAILED,
+    /** Stopped by the user. */
+    CANCELLED,
+}
+
+/** One chapter in a batch: which chapter, and how far it got. */
+@Serializable
+data class BatchItem(val chapterId: Long, val status: BatchStatus = BatchStatus.QUEUED)
+
+/**
+ * A whole batch, as it is remembered between processes: the chapters in the order they were picked, the chapter being
+ * worked on, and the pages done so far. It lives in DataStore rather than in the database so a batch survives a crash,
+ * a process kill or a reboot without a schema change, and it carries page counts because the notification has to say
+ * how far along the batch is, not only how far along the chapter.
+ *
+ * [pagesDone] counts finished pages across the whole batch (the chapters before [current] plus the current chapter's
+ * own progress), so [percent] and [etaSeconds] describe the batch, and the resume point is [current] plus the page
+ * stages already saved in the database.
+ */
+@Serializable
+data class BatchQueue(
+    val items: List<BatchItem> = emptyList(),
+    /** Index into [items] of the chapter the batch is on. */
+    val current: Int = 0,
+    /** Pages of the current chapter finished so far. */
+    val pagesInCurrent: Int = 0,
+    /** Pages the current chapter has; 0 until it is known. */
+    val pagesInChapter: Int = 0,
+    /** Finished pages of the chapters before [current]. */
+    val pagesBefore: Int = 0,
+    /** Pages the whole batch has; 0 until every chapter has been counted. */
+    val pagesTotal: Int = 0,
+    /** The user's pause, so a batch paused before a process kill stays paused when it comes back. */
+    val paused: Boolean = false,
+    /** When the batch started, in wall-clock milliseconds: the base of [etaSeconds]. */
+    val startedAt: Long = 0,
+    /** When this record was last written, so a stale batch can be recognised. */
+    val updatedAt: Long = 0,
+) {
+    val size: Int get() = items.size
+
+    /** The chapter the batch is on, 1-based, for "chapter X of Y". */
+    val position: Int get() = (current + 1).coerceIn(1, size.coerceAtLeast(1))
+
+    /** Pages done across the batch. */
+    val pagesDone: Int get() = (pagesBefore + pagesInCurrent).coerceAtMost(pagesTotal.coerceAtLeast(0))
+
+    /** Whether any chapter is still to be done. */
+    val active: Boolean get() = items.any { it.status == BatchStatus.RUNNING || it.status == BatchStatus.QUEUED }
+
+    /** How much of the batch is done, 0–100. */
+    fun percent(): Int = when {
+        pagesTotal > 0 -> (pagesDone * 100 / pagesTotal).coerceIn(0, 100)
+        else -> if (size > 0) items.count { it.status == BatchStatus.DONE } * 100 / size else 0
+    }
+
+    /**
+     * A rough time left, from how long the pages so far took: null until a page is done (nothing to estimate from), and
+     * null when the batch has no page count yet.
+     */
+    fun etaSeconds(now: Long): Long? {
+        if (pagesTotal <= 0 || pagesDone <= 0 || startedAt <= 0L) return null
+        val left = pagesTotal - pagesDone
+        if (left <= 0) return 0
+        val perPageMs = (now - startedAt).coerceAtLeast(0L) / pagesDone
+        return perPageMs * left / 1000
+    }
+
+    /** This record with [item] replaced, so a status change cannot lose the rest of the queue. */
+    fun withStatus(index: Int, status: BatchStatus): BatchQueue =
+        if (index !in items.indices) this else copy(items = items.toMutableList().also { it[index] = it[index].copy(status = status) })
+
+    /** The first chapter still to be done: where a resumed batch starts. */
+    fun resumeIndex(): Int? = items
+        .indexOfFirst { it.status == BatchStatus.QUEUED || it.status == BatchStatus.RUNNING }
+        .takeIf { it >= 0 }
+
+    companion object {
+        /** A batch of [chapterIds] in the order given, every chapter still to do. */
+        fun of(chapterIds: List<Long>, now: Long): BatchQueue =
+            BatchQueue(items = chapterIds.map { BatchItem(it) }, startedAt = now, updatedAt = now)
+    }
+}

@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.model.BubbleFont
+import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.FreeTextMode
@@ -17,6 +18,7 @@ import com.smnexstudio.panelglass.core.model.QwenBackend
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.model.TranslationNotes
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -69,6 +71,8 @@ class SettingsRepository @Inject constructor(
         /** The Mihon library folder (a tree URI with a read-only grant). */
         val mihonTree = stringPreferencesKey("mihonTreeUri")
         val studioRunChapter = longPreferencesKey("studioRunChapter")
+        /** The chapter batch being worked through; JSON, so it can grow without a schema change. */
+        val studioBatch = stringPreferencesKey("studioBatch")
         /** The user's own OpenAI-compatible server for the "Custom AI" engine; an address, not a secret. */
         val customBaseUrl = stringPreferencesKey("customBaseUrl")
         /** The language pairs last set in Settings, newest first (`JA>EN KO>EN`). */
@@ -221,6 +225,21 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { if (id == null) it.remove(K.studioRunChapter) else it[K.studioRunChapter] = id }
     }
 
+    /**
+     * The chapter batch the Studio is working through, or null when there is none. Stored as JSON in DataStore so a
+     * batch outlives the process without a database schema change, and so the queue can gain fields later.
+     */
+    suspend fun studioBatch(): BatchQueue? = dataStore.data.first()[K.studioBatch]?.let(::batchOf)
+
+    suspend fun setStudioBatch(queue: BatchQueue?) {
+        dataStore.edit { p ->
+            if (queue == null) p.remove(K.studioBatch) else p[K.studioBatch] = batchJson.encodeToString(BatchQueue.serializer(), queue)
+        }
+    }
+
+    /** [studioBatch] as it changes: the run service follows it to know whether a batch is still going. */
+    val studioBatchFlow: Flow<BatchQueue?> = dataStore.data.map { it[K.studioBatch]?.let(::batchOf) }
+
     /** What the Studio last exported: the translated pages or the clean ones (`ExportContent` name). */
     suspend fun studioExportContent(): String? = dataStore.data.first()[K.studioExportContent]
     suspend fun setStudioExportContent(name: String) { dataStore.edit { it[K.studioExportContent] = name } }
@@ -285,6 +304,12 @@ class SettingsRepository @Inject constructor(
     suspend fun setCustomBaseUrl(v: String) {
         dataStore.edit { p -> v.trim().let { if (it.isEmpty()) p.remove(K.customBaseUrl) else p[K.customBaseUrl] = it } }
     }
+
+    private val batchJson = Json { ignoreUnknownKeys = true }
+
+    /** A batch record that cannot be read (an older or corrupt write) reads as no batch rather than failing the app. */
+    private fun batchOf(raw: String): BatchQueue? =
+        runCatching { batchJson.decodeFromString(BatchQueue.serializer(), raw) }.getOrNull()
 
     private inline fun <reified T : Enum<T>> enumOrNull(name: String): T? =
         enumValues<T>().firstOrNull { it.name == name }

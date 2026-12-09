@@ -1,0 +1,272 @@
+package com.smnexstudio.panelglass.feature.studio.translate
+
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.data.db.PanelglassDb
+import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.data.repo.ImportTarget
+import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.data.studio.StudioFiles
+import com.smnexstudio.panelglass.core.engine.EngineResolution
+import com.smnexstudio.panelglass.core.engine.EngineResolver
+import com.smnexstudio.panelglass.core.engine.TranslationEngine
+import com.smnexstudio.panelglass.core.model.BatchItem
+import com.smnexstudio.panelglass.core.model.BatchQueue
+import com.smnexstudio.panelglass.core.model.BatchStatus
+import com.smnexstudio.panelglass.core.model.Chapter
+import com.smnexstudio.panelglass.core.model.ContextPair
+import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.IntRect
+import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.Manga
+import com.smnexstudio.panelglass.core.model.RegionKind
+import com.smnexstudio.panelglass.core.model.StudioPage
+import com.smnexstudio.panelglass.core.model.StudioStage
+import com.smnexstudio.panelglass.core.model.TextLine
+import com.smnexstudio.panelglass.core.model.TextRegion
+import com.smnexstudio.panelglass.core.model.TranslateConfig
+import com.smnexstudio.panelglass.core.model.TranslateRequest
+import com.smnexstudio.panelglass.core.model.TranslatedItem
+import com.smnexstudio.panelglass.core.pipeline.TranslationPipeline
+import com.smnexstudio.panelglass.feature.studio.MemoryDataStore
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+/** A batch of chapters: the order it works in, where it comes back after a kill, and its pause and cancel. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class StudioBatchRunnerTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private lateinit var db: PanelglassDb
+    private lateinit var repo: StudioRepository
+    private lateinit var root: File
+    private val stages = BatchStages()
+    private val resolver = BatchResolver()
+    private val settings = SettingsRepository(MemoryDataStore())
+
+    @Before fun setUp() {
+        db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
+        root = File(context.filesDir, "batch-test").apply { deleteRecursively(); mkdirs() }
+        repo = StudioRepository(db, StudioFiles(File(root, "studio")))
+    }
+
+    @After fun tearDown() {
+        db.close()
+        root.deleteRecursively()
+    }
+
+    private fun translator() = StudioTranslator(repo, stages, BatchLoader, resolver, settings)
+
+    /** A chapter of [n] pages named p1..pn, each with two bubbles. */
+    private suspend fun chapter(n: Int): Long {
+        val pages = (1..n).map { i ->
+            val (rel, dir) = repo.files.newPageDir()
+            File(dir, "original.png").writeText("p$i")
+            StudioPage(chapterId = 0, index = 0, file = "$rel/original.png", width = 100, height = 150)
+        }
+        return repo.import(ImportTarget.NewManga(Manga(title = "M", srcLang = Lang.JA, tgtLang = Lang.EN), Chapter(mangaId = 0)), pages)
+    }
+
+    private suspend fun translated(ch: Long) = repo.pageList(ch).all { StudioStage.TRANSLATED in it.stages }
+
+    /** A gate that holds every page until it is opened, and reports the reason while it does. */
+    private class HoldingGate : RunGate {
+        val open = CompletableDeferred<Unit>()
+        override val userPaused = MutableStateFlow(false)
+        override fun setUserPaused(paused: Boolean) { userPaused.value = paused }
+        override suspend fun await(engine: EngineId, paused: suspend (PauseReason?) -> Unit) {
+            if (open.isCompleted) return
+            paused(PauseReason.USER)
+            open.await()
+            paused(null)
+        }
+    }
+
+    @Test fun chaptersAreTranslatedInTheOrderTheyWerePicked() = runBlocking<Unit> {
+        val first = chapter(2)
+        val second = chapter(2)
+        val runner = StudioBatchRunner(translator(), repo, settings)
+        runner.start(listOf(first, second))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertTrue(translated(first))
+        assertTrue(translated(second))
+        // The first chapter's pages are all done before the second chapter's first page is even read.
+        val order = stages.log.map { it.substringAfterLast(' ') }
+        assertEquals(listOf("p1", "p2", "p1", "p2"), order.filter { it.startsWith("p") }.distinct())
+        assertEquals(listOf(BatchStatus.DONE, BatchStatus.DONE), runner.queue.value!!.items.map { it.status })
+    }
+
+    @Test fun theNextChapterIsNotStartedWhileTheOneBeforeItIsStillRunning() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(2)
+        val gate = HoldingGate()
+        val translator = translator().also { it.gate = gate }
+        val runner = StudioBatchRunner(translator, repo, settings)
+        runner.start(listOf(first, second))
+        withTimeout(10_000) { translator.runs.first { it[first]?.paused == PauseReason.USER } }
+        assertEquals("nothing of the second chapter is touched yet", emptyList<StudioStage>(), repo.pageList(second)[0].stages.toList())
+        gate.open.complete(Unit)
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertTrue(translated(first))
+        assertTrue(translated(second))
+    }
+
+    @Test fun aBatchComesBackAtItsChapterAfterTheProcessIsKilled() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(2)
+        // A batch cut short: chapter 1 finished, chapter 2 recorded as the one in progress.
+        val saved = BatchQueue(
+            items = listOf(
+                BatchItem(first, BatchStatus.DONE),
+                BatchItem(second, BatchStatus.RUNNING),
+            ),
+            current = 1, pagesBefore = 1, pagesTotal = 3, startedAt = 1_000L,
+        )
+        settings.setStudioBatch(saved)
+        stages.log.clear()
+        val runner = StudioBatchRunner(translator(), repo, settings)
+        runner.resumeInterrupted()
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertTrue(translated(second))
+        // The finished chapter is not read again: only the second chapter's two pages are logged.
+        assertEquals(listOf("p1", "p2"), stages.log.map { it.substringAfterLast(' ') }.distinct())
+        assertEquals(1, runner.queue.value!!.current)
+    }
+
+    @Test fun nothingIsResumedWhenNoBatchWasCutShort() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val runner = StudioBatchRunner(translator(), repo, settings)
+        runner.resumeInterrupted()
+        assertNull(runner.queue.value)
+        assertTrue(repo.pageList(ch)[0].stages.isEmpty())
+    }
+
+    @Test fun pausingTheBatchHoldsItBeforeTheNextPageAndResumingCarriesOn() = runBlocking<Unit> {
+        val ch = chapter(2)
+        val gate = HoldingGate()
+        val translator = translator().also { it.gate = gate }
+        val runner = StudioBatchRunner(translator, repo, settings)
+        runner.start(listOf(ch))
+        withTimeout(10_000) { translator.runs.first { it[ch]?.paused == PauseReason.USER } }
+        assertTrue("the batch says it is paused", runner.queue.value!!.paused)
+        assertTrue("no page is read while it is held", stages.log.isEmpty())
+        gate.open.complete(Unit)
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertTrue(translated(ch))
+    }
+
+    @Test fun pauseIsRememberedSoAKilledBatchComesBackPaused() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val gate = HoldingGate()
+        val translator = translator().also { it.gate = gate }
+        val runner = StudioBatchRunner(translator, repo, settings)
+        runner.start(listOf(ch))
+        withTimeout(10_000) { translator.runs.first { it[ch]?.paused == PauseReason.USER } }
+        runner.pause()
+        withTimeout(5_000) { while (settings.studioBatch()?.paused != true) delay(10) }
+        assertTrue(settings.studioBatch()!!.paused)
+        runner.cancel()
+        gate.open.complete(Unit)
+    }
+
+    @Test fun cancellingStopsTheChapterInProgressAndTheRestOfTheBatch() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        val gate = HoldingGate()
+        val translator = translator().also { it.gate = gate }
+        val runner = StudioBatchRunner(translator, repo, settings)
+        runner.start(listOf(first, second))
+        withTimeout(10_000) { translator.runs.first { it[first]?.paused == PauseReason.USER } }
+        runner.cancel()
+        withTimeout(5_000) { runner.queue.first { it != null && !it.active } }
+        assertEquals(listOf(BatchStatus.CANCELLED, BatchStatus.CANCELLED), runner.queue.value!!.items.map { it.status })
+        assertFalse("nothing of the second chapter was started", repo.pageList(second).any { it.stages.isNotEmpty() })
+    }
+
+    @Test fun theRunServiceStaysUpBetweenTwoChaptersOfABatch() = runBlocking<Unit> {
+        // The moment between two chapters: chapter 1 is done, chapter 2 is still to do, and no chapter run is active.
+        val between = BatchQueue.of(listOf(1L, 2L), now = 1_000L).withStatus(0, BatchStatus.DONE).copy(current = 1)
+        assertTrue("a batch still going keeps the service up", keepsRunning(null, between))
+        assertFalse("no run and no batch: the service stops", keepsRunning(null, null))
+        val finished = between.withStatus(1, BatchStatus.DONE)
+        assertFalse("a finished batch stops it too", keepsRunning(null, finished))
+        val run = ChapterRun(chapterId = 2L, phase = RunPhase.READING, done = 0, total = 3)
+        assertTrue("a chapter run keeps it up on its own", keepsRunning(run, null))
+    }
+
+    @Test fun theBatchLineSaysWhichChapterHowManyPagesAndHowLongIsLeft() {
+        val queue = BatchQueue(items = List(3) { BatchItem(1L + it) }, current = 1, pagesTotal = 30, pagesBefore = 10, startedAt = 1_000L)
+        val line = RunNotifications.batchText(context, queue, now = 61_000L)
+        assertTrue("which chapter of how many: $line", line.contains("2") && line.contains("3"))
+        assertTrue("the batch's pages and percentage: $line", line.contains("10") && line.contains("30") && line.contains("33"))
+        assertTrue("a rough time left: $line", line.contains("2:00"))
+    }
+
+    private object BatchLoader : PageLoader {
+        override fun load(file: File) = LoadedPage(
+            Bitmap.createBitmap(100, 150, Bitmap.Config.ARGB_8888).also { it.density = file.readText().drop(1).toInt() }, 1f,
+        )
+    }
+
+    /** Two bubbles a page, translated with an "EN:" prefix; pages are told apart by the number the loader writes. */
+    private class BatchStages : StudioStages {
+        val log = mutableListOf<String>()
+        private fun name(b: Bitmap) = "p${b.density}"
+
+        override suspend fun detect(bitmap: Bitmap, cfg: TranslateConfig): List<TextRegion> {
+            val n = name(bitmap)
+            log += "detect $n"
+            return listOf("a", "b").mapIndexed { i, s ->
+                val box = IntRect(10, 10 + i * 60, 90, 60 + i * 60)
+                TextRegion(bbox = box, kind = RegionKind.ENCLOSED, text = "$n-$s", lines = listOf(TextLine(box, "$n-$s")))
+            }
+        }
+
+        override fun clean(bitmap: Bitmap, bubbles: List<com.smnexstudio.panelglass.core.model.Bubble>, strokes: List<com.smnexstudio.panelglass.core.model.BrushStroke>): Bitmap =
+            bitmap.copy(Bitmap.Config.ARGB_8888, false)
+
+        override suspend fun read(bitmap: Bitmap, rect: IntRect, cfg: TranslateConfig, kind: RegionKind): TextRegion {
+            log += "read ${name(bitmap)}"
+            return TextRegion(bbox = rect, kind = kind, text = "boxed", lines = listOf(TextLine(rect, "boxed")), container = rect)
+        }
+
+        override suspend fun translate(
+            bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, prior: List<ContextPair>,
+        ): TranslationPipeline.StudioTranslation {
+            val n = name(bitmap)
+            log += "translate $n"
+            val out = regions.map { "EN:" + it.text }
+            return TranslationPipeline.StudioTranslation(regions, out, regions.zip(out) { r, t -> ContextPair(r.text, t) }.takeLast(2))
+        }
+    }
+
+    private class BatchResolver : EngineResolver {
+        override suspend fun resolveSelected() = error("the Studio resolves the engine it was given")
+        override suspend fun resolve(id: EngineId): EngineResolution = EngineResolution.Ready(object : TranslationEngine {
+            override val id = id
+            override val acceptsImages = false
+            override suspend fun translate(req: TranslateRequest): List<TranslatedItem> = error("not called")
+        })
+    }
+}

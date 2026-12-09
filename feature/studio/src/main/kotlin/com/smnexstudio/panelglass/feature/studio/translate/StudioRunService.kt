@@ -11,10 +11,12 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.text.format.DateUtils
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.feature.studio.R
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -33,12 +35,17 @@ import com.smnexstudio.panelglass.core.ui.R as UiR
  * Keeps a Studio run alive while the app is in the background: a foreground service for as long as a chapter run is
  * active, with its progress in a notification (Pause or Resume, Cancel; a tap opens the chapter). It holds a partial
  * wake lock while the run works, so it goes on with the screen off, and lets it go while the run waits. It only hosts
- * the run: [StudioTranslator] does the work, and the service stops itself when no run is active.
+ * the run: [StudioTranslator] does the work.
+ *
+ * A batch ([StudioBatchRunner]) is what it stays up for as well: between two chapters of a batch there is a moment with
+ * no chapter run at all, and stopping there would drop the notification, the wake lock and the foreground state in the
+ * middle of the user's batch. The service therefore stops only when neither a chapter run nor a batch is going.
  */
 @AndroidEntryPoint
 class StudioRunService : Service() {
     @Inject lateinit var translator: StudioTranslator
     @Inject lateinit var repo: StudioRepository
+    @Inject lateinit var batch: StudioBatchRunner
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var wakeLock: PowerManager.WakeLock? = null
@@ -57,34 +64,40 @@ class StudioRunService : Service() {
         val run = translator.runs.value.values.firstOrNull { it.active }
         ServiceCompat.startForeground(
             this, RunNotifications.ID,
-            RunNotifications.build(this, run, titles[run?.chapterId].orEmpty(), translator.userPaused.value), FOREGROUND_TYPE,
+            RunNotifications.build(this, run, titles[run?.chapterId].orEmpty(), translator.userPaused.value, batch.queue.value),
+            FOREGROUND_TYPE,
         )
         val chapterId = run?.chapterId
         when (intent?.action) {
             ACTION_PAUSE -> translator.pause()
             ACTION_RESUME -> translator.resume()
-            ACTION_CANCEL -> chapterId?.let(translator::cancel)
+            ACTION_CANCEL -> if (chapterId != null) translator.cancel(chapterId) else batch.cancel()
         }
         if (!watching) {
             watching = true
             scope.launch {
-                combine(translator.runs, translator.userPaused) { runs, paused -> runs.values.firstOrNull { it.active } to paused }
-                    .distinctUntilChanged().collect { (run, paused) -> show(run, paused) }
+                combine(translator.runs, translator.userPaused, batch.queue) { runs, paused, queue ->
+                    Triple(runs.values.firstOrNull { it.active }, paused, queue)
+                }.distinctUntilChanged().collect { (run, paused, queue) -> show(run, paused, queue) }
             }
         }
         return START_NOT_STICKY
     }
 
-    private suspend fun show(run: ChapterRun?, userPaused: Boolean) {
-        if (run == null) {
+    private suspend fun show(run: ChapterRun?, userPaused: Boolean, queue: BatchQueue?) {
+        // Between two chapters of a batch there is no chapter run, and the batch is exactly what the user asked to keep
+        // going: the service stays up for it, with the batch's own progress, instead of stopping and starting again.
+        if (!keepsRunning(run, queue)) {
             releaseWakeLock()
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
             return
         }
-        if (run.paused == null) holdWakeLock() else releaseWakeLock()
-        val title = titles.getOrPut(run.chapterId) { titleOf(run.chapterId) }
-        getSystemService(NotificationManager::class.java).notify(RunNotifications.ID, RunNotifications.build(this, run, title, userPaused))
+        val working = if (run != null) run.paused == null else queue?.paused != true
+        if (working) holdWakeLock() else releaseWakeLock()
+        val title = if (run != null) titles.getOrPut(run.chapterId) { titleOf(run.chapterId) } else getString(UiR.string.studio_run_channel)
+        getSystemService(NotificationManager::class.java)
+            .notify(RunNotifications.ID, RunNotifications.build(this, run, title, userPaused, queue))
     }
 
     private suspend fun titleOf(chapterId: Long): String {
@@ -123,6 +136,12 @@ class StudioRunService : Service() {
     }
 }
 
+/**
+ * Whether [StudioRunService] has something to stay up for: a chapter run, or a batch that is still working through its
+ * chapters. A batch outlives each of its chapter runs, and that is the gap the service must not mistake for the end.
+ */
+internal fun keepsRunning(run: ChapterRun?, batch: BatchQueue?): Boolean = run != null || batch?.active == true
+
 /** Starts [StudioRunService] when a run starts: the user just tapped Translate, so the app is in the foreground. */
 @Singleton
 class StudioRunStarter @Inject constructor(@ApplicationContext private val context: Context) : RunHost {
@@ -143,7 +162,10 @@ internal object RunNotifications {
     }
 
     /** The line under the title: the page in progress, why the run waits, or that it pauses after this page. */
-    fun status(context: Context, run: ChapterRun?, userPaused: Boolean = false): String = when {
+    fun status(
+        context: Context, run: ChapterRun?, userPaused: Boolean = false, batch: BatchQueue? = null, now: Long = System.currentTimeMillis(),
+    ): String = when {
+        run == null && batch != null && batch.active -> batchText(context, batch, now)
         run == null -> context.getString(UiR.string.studio_waiting)
         run.paused != null -> pausedText(context, run.paused)
         userPaused -> context.getString(UiR.string.studio_pausing)
@@ -152,6 +174,16 @@ internal object RunNotifications {
         run.phase == RunPhase.CLEANING -> context.getString(UiR.string.studio_cleaning_progress, run.done + 1, run.total)
         else -> context.getString(UiR.string.studio_waiting)
     }
+
+    /**
+     * The batch's line: which chapter of how many, the pages done of the batch's pages with the percentage, and a rough
+     * time left once a page has been timed. It is the line shown between two chapters of a batch.
+     */
+    fun batchText(context: Context, batch: BatchQueue, now: Long = System.currentTimeMillis()): String = buildList {
+        add(context.getString(UiR.string.studio_batch_chapter, batch.position, batch.size))
+        add(context.getString(UiR.string.studio_batch_pages, batch.pagesDone, batch.pagesTotal, batch.percent()))
+        batch.etaSeconds(now)?.let { add(context.getString(UiR.string.studio_batch_left, DateUtils.formatElapsedTime(it))) }
+    }.joinToString(" · ")
 
     fun pausedText(context: Context, reason: PauseReason): String = when (reason) {
         PauseReason.USER -> context.getString(UiR.string.studio_paused)
@@ -163,13 +195,16 @@ internal object RunNotifications {
         PauseReason.READER -> context.getString(UiR.string.studio_paused_reader)
     }
 
-    fun build(context: Context, run: ChapterRun?, title: String, userPaused: Boolean = false): Notification {
+    fun build(
+        context: Context, run: ChapterRun?, title: String, userPaused: Boolean = false, batch: BatchQueue? = null,
+        now: Long = System.currentTimeMillis(),
+    ): Notification {
         val open = context.packageManager.getLaunchIntentForPackage(context.packageName)
             ?.apply { run?.let { putExtra(StudioRunService.EXTRA_CHAPTER, it.chapterId) }; addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP) }
         val builder = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_studio_run)
             .setContentTitle(title.ifBlank { context.getString(UiR.string.studio_run_channel) })
-            .setContentText(status(context, run, userPaused))
+            .setContentText(status(context, run, userPaused, batch, now))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
@@ -179,6 +214,14 @@ internal object RunNotifications {
         if (run != null) {
             if (run.total > 0) builder.setProgress(run.total, run.done, false) else builder.setProgress(0, 0, true)
             val paused = userPaused || run.paused == PauseReason.USER
+            builder.addAction(
+                0, context.getString(if (paused) UiR.string.action_resume else UiR.string.action_pause),
+                action(context, if (paused) StudioRunService.ACTION_RESUME else StudioRunService.ACTION_PAUSE, 1),
+            )
+            builder.addAction(0, context.getString(UiR.string.action_cancel), action(context, StudioRunService.ACTION_CANCEL, 2))
+        } else if (batch != null && batch.active) {
+            if (batch.pagesTotal > 0) builder.setProgress(batch.pagesTotal, batch.pagesDone, false) else builder.setProgress(0, 0, true)
+            val paused = batch.paused
             builder.addAction(
                 0, context.getString(if (paused) UiR.string.action_resume else UiR.string.action_pause),
                 action(context, if (paused) StudioRunService.ACTION_RESUME else StudioRunService.ACTION_PAUSE, 1),

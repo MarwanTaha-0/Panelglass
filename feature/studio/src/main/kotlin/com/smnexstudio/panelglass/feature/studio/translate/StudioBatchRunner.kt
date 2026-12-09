@@ -1,0 +1,193 @@
+package com.smnexstudio.panelglass.feature.studio.translate
+
+import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.model.BatchQueue
+import com.smnexstudio.panelglass.core.model.BatchStatus
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Translates a list of chapters one after another, in the order they were picked.
+ *
+ * It owns no translation work of its own: each chapter is handed to [StudioTranslator], which already runs one chapter
+ * at a time behind its own mutex, and the runner only waits for that chapter's run to leave the active phases before
+ * starting the next. That is what keeps a batch from starting a second run behind the editor's back and from holding
+ * the translator's mutex itself, which would starve the editor's own actions ([StudioTranslator.retranslateBubble],
+ * [StudioTranslator.cleanPage]) for as long as a whole batch lasted.
+ *
+ * The queue lives in [SettingsRepository] (DataStore, JSON), so a batch survives a crash, a process kill or a reboot:
+ * it comes back at the same chapter, and that chapter's run resumes at the first page missing a stage. Pause is the
+ * translator's own gate (effective at the next page), so a batch pauses inside a page's work and never mid-page.
+ */
+@Singleton
+class StudioBatchRunner @Inject constructor(
+    private val translator: StudioTranslator,
+    private val repo: StudioRepository,
+    private val settings: SettingsRepository,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private val _queue = MutableStateFlow<BatchQueue?>(null)
+
+    /** The batch as it is going: the run service reads it to stay up between chapters, the UI to show progress. */
+    val queue: StateFlow<BatchQueue?> = _queue.asStateFlow()
+
+    /** Guards starting and stopping; the translator's own mutex is never taken here. */
+    private val one = Mutex()
+    private var job: Job? = null
+
+    /** The clock, so a test can place the batch's start and read its estimate. */
+    internal var now: () -> Long = System::currentTimeMillis
+
+    /** The chapters the batch is working through, in order; empty when there is no batch. */
+    fun start(chapterIds: List<Long>) {
+        if (chapterIds.isEmpty()) return
+        val queue = BatchQueue.of(chapterIds, now())
+        _queue.value = queue
+        launchDrive(queue, resume = false)
+    }
+
+    private fun launchDrive(queue: BatchQueue, resume: Boolean) {
+        // A batch already going is replaced, never run beside: two drivers would hand the translator two chapters.
+        job?.cancel()
+        job = scope.launch {
+            one.withLock {
+                val saved = if (resume) settings.studioBatch() else null
+                val from = saved?.takeIf { it.active } ?: queue
+                _queue.value = from
+                settings.setStudioBatch(from)
+                if (from.paused) translator.pause()
+                drive(from)
+            }
+        }
+    }
+
+    /**
+     * Carries on a batch the system stopped (the app killed, the phone rebooted): the record in DataStore, from its
+     * first unfinished chapter. That chapter's own run resumes at the first page missing a stage, so no finished page
+     * is done twice. Nothing when no batch was cut short.
+     */
+    suspend fun resumeInterrupted() {
+        val saved = settings.studioBatch() ?: return
+        if (!saved.active || _queue.value?.active == true) return
+        _queue.value = saved
+        launchDrive(saved, resume = true)
+    }
+
+    /** The user's pause: the chapter in progress stops before its next page, and the batch stays where it is. */
+    fun pause() {
+        translator.pause()
+        write { it.copy(paused = true) }
+    }
+
+    fun resume() {
+        translator.resume()
+        write { it.copy(paused = false) }
+    }
+
+    /** Stops the batch: the chapter in progress is cancelled at its next suspension point, the rest are not started. */
+    fun cancel() {
+        val queue = _queue.value ?: return
+        job?.cancel()
+        translator.cancel(queue.items.getOrNull(queue.current)?.chapterId ?: return)
+        val stopped = queue.items.indices.fold(queue) { q, i ->
+            when (q.items[i].status) {
+                BatchStatus.QUEUED, BatchStatus.RUNNING -> q.withStatus(i, BatchStatus.CANCELLED)
+                else -> q
+            }
+        }
+        _queue.value = stopped.copy(paused = false, updatedAt = now())
+        scope.launch { settings.setStudioBatch(_queue.value) }
+    }
+
+    /** Forgets a finished batch (the user closed the summary). */
+    fun dismiss() {
+        if (_queue.value?.active == true) return
+        _queue.value = null
+        scope.launch { settings.setStudioBatch(null) }
+    }
+
+    /**
+     * Works through [queue] chapter by chapter. Each chapter is started and then watched until its run leaves the
+     * active phases, so the next one never starts while this one is still reading or translating.
+     */
+    private suspend fun drive(queue: BatchQueue) {
+        var q = queue
+        val start = q.resumeIndex() ?: return finish(q)
+        for (index in start until q.items.size) {
+            if (q.items[index].status == BatchStatus.DONE) continue
+            val chapterId = q.items[index].chapterId
+            val pages = repo.pageList(chapterId).size
+            q = q.copy(current = index, pagesInCurrent = 0, pagesInChapter = pages, updatedAt = now())
+                .withStatus(index, BatchStatus.RUNNING)
+            q = q.copy(pagesTotal = q.pagesBefore + pages + pagesAfter(q, index))
+            write(q)
+
+            translator.start(chapterId)
+            // Watch the chapter's run: report its page progress, then take its last state once it is no longer active.
+            val end = translator.runs
+                .map { it[chapterId] }
+                .onEach { run ->
+                    if (run != null && run.active && run.done != q.pagesInCurrent) {
+                        q = q.copy(pagesInCurrent = run.done, updatedAt = now())
+                        publish(q)
+                    }
+                }
+                .first { it != null && !it.active } ?: break
+
+            q = q.copy(pagesBefore = q.pagesBefore + end.done, pagesInCurrent = 0, updatedAt = now())
+                .withStatus(index, statusOf(end.phase))
+            write(q)
+            if (end.phase == RunPhase.CANCELLED) break
+        }
+        finish(q)
+    }
+
+    private fun finish(q: BatchQueue) {
+        val done = q.items.indices.fold(q) { acc, i ->
+            if (acc.items[i].status == BatchStatus.QUEUED) acc.withStatus(i, BatchStatus.CANCELLED) else acc
+        }
+        _queue.value = done.copy(paused = false, updatedAt = now())
+        scope.launch { settings.setStudioBatch(_queue.value) }
+    }
+
+    /** The pages the chapters after [index] still hold, so the batch's total is known from its first chapter on. */
+    private suspend fun pagesAfter(q: BatchQueue, index: Int): Int =
+        q.items.drop(index + 1).filter { it.status != BatchStatus.DONE }.sumOf { repo.pageList(it.chapterId).size }
+
+    private fun statusOf(phase: RunPhase): BatchStatus = when (phase) {
+        RunPhase.DONE -> BatchStatus.DONE
+        RunPhase.FAILED -> BatchStatus.FAILED
+        RunPhase.CANCELLED -> BatchStatus.CANCELLED
+        else -> BatchStatus.RUNNING
+    }
+
+    /** Writes [q] to the record and to the flow: the record is what survives a process kill, the flow is the UI. */
+    private suspend fun write(q: BatchQueue) {
+        publish(q)
+        settings.setStudioBatch(q)
+    }
+
+    private fun publish(q: BatchQueue) { _queue.value = q }
+
+    private fun write(change: (BatchQueue) -> BatchQueue) {
+        val q = _queue.value ?: return
+        val next = change(q)
+        publish(next)
+        scope.launch { settings.setStudioBatch(next) }
+    }
+}
