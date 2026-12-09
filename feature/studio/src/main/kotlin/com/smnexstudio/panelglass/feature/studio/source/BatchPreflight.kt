@@ -1,0 +1,90 @@
+package com.smnexstudio.panelglass.feature.studio.source
+
+/**
+ * What a batch would have to decide before it writes anything.
+ *
+ * The batch reads both sides first, the chapters it would take and the folder it would write into, and turns every
+ * thing it cannot decide on its own into a question. Nothing is written until the questions are answered: a folder
+ * this tool did not create is never replaced, a cover it did not write is never overwritten, and a chapter whose pages
+ * disagree with the scan is never guessed at. The answers are the user's, so they are asked once, together, up front,
+ * rather than discovered one at a time halfway through a run.
+ */
+object BatchPreflight {
+
+    /** How many pages one chapter may hold before the batch asks, rather than starting a run that cannot finish. */
+    const val PAGE_CAP = 400
+
+    /** The series folder the batch would write into, as it is on disk now. [chapters] is everything it already holds. */
+    data class Destination(
+        val folderName: String,
+        val chapters: List<ExistingChapter> = emptyList(),
+        val hasNomedia: Boolean = false,
+        val cover: CoverState = CoverState.NONE,
+    )
+
+    /** A chapter folder already in the destination. [ours] is true only when this tool wrote it in an earlier batch. */
+    data class ExistingChapter(val name: String, val number: Float?, val ours: Boolean)
+
+    /** What cover the destination holds: none, ours, the first page Mihon borrows when nothing was chosen, or one we did not write. */
+    enum class CoverState { NONE, OURS, BORROWED_FIRST_PAGE, NOT_OURS }
+
+    /** One thing that needs the user's word before the batch starts. Every one of them names what it found. */
+    sealed interface Question {
+        data class SeriesFolderAmbiguous(val candidates: List<String>) : Question
+        data class CoverNotOurs(val folder: String) : Question
+        data class ChapterExists(val number: Float?, val folder: String) : Question
+        data class NumberUsedTwice(val number: Float, val names: List<String>) : Question
+        data class ChapterWithoutNumber(val name: String) : Question
+        data class ChapterUnreadable(val name: String, val format: ChapterFormat) : Question
+        data class ChapterEmpty(val name: String) : Question
+        data class ChapterTooLong(val name: String, val pages: Int) : Question
+        data class TooManyChapters(val count: Int, val cap: Int) : Question
+    }
+
+    /** The questions, in the order they should be shown; empty means the batch can start on its own. */
+    data class Result(val questions: List<Question>) {
+        val clean: Boolean get() = questions.isEmpty()
+    }
+
+    /** The most chapters one batch will start with before it asks. */
+    const val CHAPTER_CAP = 200
+
+    /**
+     * Every question the two sides raise. [chosen] are the chapters the sheet selected, in the order they would run;
+     * [destination] is null when the series folder does not exist yet, which is the new-series path and asks nothing
+     * about what is already there.
+     */
+    fun run(chosen: List<SourceChapter>, destination: Destination?, folderCandidates: List<String> = emptyList()): Result {
+        val questions = ArrayList<Question>()
+        if (folderCandidates.size > 1) questions += Question.SeriesFolderAmbiguous(folderCandidates)
+        if (chosen.size > CHAPTER_CAP) questions += Question.TooManyChapters(chosen.size, CHAPTER_CAP)
+        chosen.forEach { chapter ->
+            if (chapter.pages == 0) questions += Question.ChapterEmpty(chapter.name)
+            if (chapter.pages > PAGE_CAP) questions += Question.ChapterTooLong(chapter.name, chapter.pages)
+            if (!chapter.readable) questions += Question.ChapterUnreadable(chapter.name, chapter.format)
+            if (chapter.number == null) questions += Question.ChapterWithoutNumber(chapter.name)
+        }
+        chosen.groupBy { it.number }.forEach { (number, same) ->
+            if (number != null && same.size > 1) questions += Question.NumberUsedTwice(number, same.map { it.name })
+        }
+        if (destination != null) {
+            if (destination.cover == CoverState.NOT_OURS) questions += Question.CoverNotOurs(destination.folderName)
+            // A chapter the folder already holds under the same number: our own output follows the sheet's choice, but
+            // one we did not write is never replaced without being asked about first.
+            chosen.mapNotNull { it.number }.distinct().forEach { number ->
+                destination.chapters
+                    .filter { !it.ours && it.number != null && it.number == number }
+                    .forEach { questions += Question.ChapterExists(number, it.name) }
+            }
+        }
+        return Result(questions)
+    }
+
+    /**
+     * Whether a cover file is Mihon's borrowed first page rather than one the user chose. Mihon writes the first page
+     * of the first chapter when a series has no cover, so a byte-identical copy is that fallback and not a choice.
+     * Anything else cannot be told apart from a cover another tool wrote, and is asked about instead of assumed.
+     */
+    fun borrowedCover(coverBytes: ByteArray?, firstPageBytes: ByteArray?): Boolean =
+        coverBytes != null && firstPageBytes != null && coverBytes.contentEquals(firstPageBytes)
+}
