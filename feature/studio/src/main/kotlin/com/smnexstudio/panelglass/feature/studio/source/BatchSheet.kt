@@ -43,6 +43,7 @@ import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
+import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
@@ -305,6 +306,7 @@ internal fun BatchSheetBody(
  * cannot decide on its own comes here as one list rather than as a surprise halfway through a run. The list is shown
  * whole: what was found, in the order it was found, and the two answers there are, start anyway or not at all.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun GateSheet(
     questions: List<BatchPreflight.Question>,
