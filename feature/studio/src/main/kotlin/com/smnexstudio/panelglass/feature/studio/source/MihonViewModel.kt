@@ -61,6 +61,7 @@ class MihonViewModel @Inject constructor(
     private val repo: StudioRepository,
     private val importer: StudioImporter,
     private val runner: StudioBatchRunner,
+    private val saveDestination: SaveDestination,
 ) : ViewModel() {
 
     /** The settings the batch sheet shows; every row writes straight back through its setter. */
@@ -73,6 +74,15 @@ class MihonViewModel @Inject constructor(
 
     /** What a started batch is doing, for the screen to show: null until one starts. */
     val batch get() = runner.queue
+
+    /**
+     * The pre-flight's questions, waiting for the user's word: empty when there is nothing to ask. A batch does not
+     * start while this is not empty, and nothing is written until it is answered, which is the point of asking first.
+     */
+    val gate = MutableStateFlow<List<BatchPreflight.Question>>(emptyList())
+
+    /** The chapters waiting behind the gate, in the order the sheet picked them. */
+    private var held: Pair<SourceSeries, List<Int>>? = null
     val ui = MutableStateFlow<MihonUi>(MihonUi.Loading)
 
     /** The picked folder's own name for the screen; null until one is picked. */
@@ -165,6 +175,48 @@ class MihonViewModel @Inject constructor(
         viewModelScope.launch {
             val chosen = indexes.mapNotNull { series.chapters.getOrNull(it) }
             if (chosen.isEmpty()) return@launch
+            // Both sides are read before anything is copied or written, so a question about what is already in the
+            // folder is asked while the folder is still untouched.
+            val questions = preflight(series, chosen)
+            if (questions.isNotEmpty()) {
+                held = series to indexes
+                gate.value = questions
+                return@launch
+            }
+            runBatch(series, chosen)
+        }
+    }
+
+    /** The user's yes behind the gate: the batch they asked for, now that they have seen what it found. */
+    fun confirmGate() {
+        val (series, indexes) = held ?: return
+        held = null
+        gate.value = emptyList()
+        val chosen = indexes.mapNotNull { series.chapters.getOrNull(it) }
+        if (chosen.isEmpty()) return
+        viewModelScope.launch { runBatch(series, chosen) }
+    }
+
+    /** The user's no: nothing is copied, nothing is written, and the folder is exactly as it was. */
+    fun cancelGate() {
+        held = null
+        gate.value = emptyList()
+    }
+
+    /**
+     * What the pre-flight has to ask about this series before its batch starts. The destination is read from the
+     * folder a batch would write into; with no save folder picked there is nothing there to ask about, and the batch
+     * runs without writing back, which is what the save step reports for every chapter anyway.
+     */
+    private suspend fun preflight(series: SourceSeries, chosen: List<SourceChapter>): List<BatchPreflight.Question> {
+        val now = settings.current()
+        val ready = saveDestination.ready(now.studioSaveTreeUri, now.studioSaveFormat)
+        val destination = (ready as? SaveDestination.Ready.Ok)?.save?.destination(series.name)
+        return BatchPreflight.run(chosen, destination).questions
+    }
+
+    /** Copies the chosen chapters in and starts the batch over them. */
+    private suspend fun runBatch(series: SourceSeries, chosen: List<SourceChapter>) {
             val base = settings.settings.first()
             val info = series.info
             val template = Manga(
@@ -197,7 +249,6 @@ class MihonViewModel @Inject constructor(
                 chapterIds += id
             }
             if (chapterIds.isNotEmpty()) runner.start(chapterIds)
-        }
     }
 
 }

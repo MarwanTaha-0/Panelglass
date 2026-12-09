@@ -914,4 +914,17 @@
     <string name="batch_resume_body_series">%1$s: chapter %2$d of %3$d, %4$d of %5$d pages done. Continue it?</string>
     <string name="batch_resume_continue">Continue</string>
     <string name="batch_resume_later">Not now</string>
+    <string name="studio_gate_title">Before this batch starts</string>
+    <string name="studio_gate_note">Nothing has been written yet.</string>
+    <string name="studio_gate_start">Start anyway</string>
+    <string name="studio_gate_cancel">Cancel</string>
+    <string name="studio_gate_series_ambiguous">More than one folder matches this series: %1$s</string>
+    <string name="studio_gate_cover_not_ours">The folder already holds a cover this app did not write: %1$s</string>
+    <string name="studio_gate_chapter_exists">Chapter %1$s is already in the folder as %2$s</string>
+    <string name="studio_gate_number_twice">Chapter %1$s appears twice: %2$s</string>
+    <string name="studio_gate_no_number">%1$s has no chapter number</string>
+    <string name="studio_gate_unreadable">%1$s cannot be read as %2$s</string>
+    <string name="studio_gate_empty">%1$s has no pages</string>
+    <string name="studio_gate_too_long">%1$s has %2$d pages</string>
+    <string name="studio_gate_too_many">%1$d chapters, more than the %2$d a batch starts with</string>
 </resources>

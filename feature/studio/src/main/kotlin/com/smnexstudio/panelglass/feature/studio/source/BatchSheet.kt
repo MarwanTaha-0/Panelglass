@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.feature.studio.source
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -295,6 +296,76 @@ internal fun BatchSheetBody(
         )
         Spacer(Modifier.height(16.dp))
     }
+}
+
+/**
+ * The pre-flight's questions, before anything is written.
+ *
+ * A batch reads both sides first, the chapters it would take and the folder it would write into, and every thing it
+ * cannot decide on its own comes here as one list rather than as a surprise halfway through a run. The list is shown
+ * whole: what was found, in the order it was found, and the two answers there are, start anyway or not at all.
+ */
+@Composable
+internal fun GateSheet(
+    questions: List<BatchPreflight.Question>,
+    onStart: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Tokens.Card) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Text(
+                stringResource(UiR.string.studio_gate_title), fontFamily = Jakarta, fontWeight = FontWeight.W800,
+                fontSize = 20.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+            )
+            Text(
+                stringResource(UiR.string.studio_gate_note), fontSize = 12.sp, color = Tokens.InkFaint,
+                modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+            )
+            Spacer(Modifier.height(10.dp))
+            Column(
+                Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                questions.forEach { question ->
+                    Text(gateLine(question), fontSize = 14.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp))
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            PrimaryPill(
+                text = stringResource(UiR.string.studio_gate_start),
+                onClick = onStart,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(6.dp))
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                TextAction(stringResource(UiR.string.studio_gate_cancel), onClick = onDismiss)
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+/** One question as the sentence it is; the strings carry the names, so a question never reads as a bare code. */
+@Composable
+private fun gateLine(question: BatchPreflight.Question): String = when (question) {
+    is BatchPreflight.Question.SeriesFolderAmbiguous ->
+        stringResource(UiR.string.studio_gate_series_ambiguous, question.candidates.joinToString(", "))
+    is BatchPreflight.Question.CoverNotOurs ->
+        stringResource(UiR.string.studio_gate_cover_not_ours, question.folder)
+    is BatchPreflight.Question.ChapterExists ->
+        stringResource(UiR.string.studio_gate_chapter_exists, question.number?.let(::chapterNumber) ?: "", question.folder)
+    is BatchPreflight.Question.NumberUsedTwice ->
+        stringResource(UiR.string.studio_gate_number_twice, chapterNumber(question.number), question.names.joinToString(", "))
+    is BatchPreflight.Question.ChapterWithoutNumber ->
+        stringResource(UiR.string.studio_gate_no_number, question.name)
+    is BatchPreflight.Question.ChapterUnreadable ->
+        stringResource(UiR.string.studio_gate_unreadable, question.name, question.format.name)
+    is BatchPreflight.Question.ChapterEmpty ->
+        stringResource(UiR.string.studio_gate_empty, question.name)
+    is BatchPreflight.Question.ChapterTooLong ->
+        stringResource(UiR.string.studio_gate_too_long, question.name, question.pages)
+    is BatchPreflight.Question.TooManyChapters ->
+        stringResource(UiR.string.studio_gate_too_many, question.count, question.cap)
 }
 
 /** One row that turns something on: the label on the left, a switch on the right, the whole row tappable. */

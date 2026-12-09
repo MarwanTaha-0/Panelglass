@@ -84,6 +84,7 @@ fun MihonScreen(
     }
     val open = (ui as? MihonUi.Chapters)?.series
     val settings by vm.current.collectAsStateWithLifecycle()
+    val gate by vm.gate.collectAsStateWithLifecycle()
     var batching by remember { mutableStateOf(false) }
     BackHandler(enabled = open != null && !batching) { vm.close() }
 
@@ -120,6 +121,11 @@ fun MihonScreen(
             MihonUi.Empty -> Note(stringResource(UiR.string.mihon_empty))
             is MihonUi.Library -> SeriesList(state.series, onOpen = vm::open)
             is MihonUi.Chapters -> ChapterList(state.series)
+        }
+
+        // The pre-flight's questions come after the sheet closes: the batch it would start is held until they are answered.
+        if (gate.isNotEmpty()) {
+            GateSheet(questions = gate, onStart = vm::confirmGate, onDismiss = vm::cancelGate)
         }
 
         if (batching && open != null) {
