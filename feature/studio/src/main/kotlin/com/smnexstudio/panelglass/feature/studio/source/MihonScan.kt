@@ -176,6 +176,18 @@ class MihonScan @Inject constructor(private val tree: SourceTree) {
         )
     }
 
+    /**
+     * A chapter's page files, in reading order: a folder's image files, or nothing for an archive, which the importer
+     * reads whole from [SourceChapter.uri]. Only a batch needs this; a scan counts pages without listing them.
+     */
+    suspend fun pages(chapter: SourceChapter): List<Uri> = withContext(Dispatchers.IO) {
+        if (chapter.format != ChapterFormat.FOLDER) return@withContext emptyList()
+        visible(tree.children(chapter.uri))
+            .filter { !it.directory && isPage(it.name) }
+            .sortedWith(Comparator { a, b -> NaturalOrder.compare(a.name, b.name) })
+            .map { it.uri }
+    }
+
     private fun title(name: String): String = ChapterNumber.read(name).title
 
     /** A chapter: a folder of images, or one archive. Anything else a series folder holds is not a chapter. */
