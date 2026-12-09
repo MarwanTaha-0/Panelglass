@@ -1,0 +1,313 @@
+package com.smnexstudio.panelglass.feature.studio.source
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.text.format.Formatter
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.ui.Jakarta
+import com.smnexstudio.panelglass.core.ui.LocalAppTheme
+import com.smnexstudio.panelglass.core.ui.PrimaryPill
+import com.smnexstudio.panelglass.core.ui.TextAction
+import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.themeBackground
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.smnexstudio.panelglass.core.ui.R as UiR
+
+/**
+ * The Mihon folder: pick it once, then see the series it holds and, inside a series, its chapters in the order they
+ * are read. Read-only throughout — the screen names the folder, rescans it, and can forget it, and the grant it holds
+ * is read-only, so nothing here can change a file.
+ */
+@Composable
+fun MihonScreen(
+    onBack: () -> Unit,
+    vm: MihonViewModel = hiltViewModel(),
+) {
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    val folder by vm.folder.collectAsStateWithLifecycle()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { picked ->
+        if (picked != null) vm.adopt(picked)
+    }
+    val open = (ui as? MihonUi.Chapters)?.series
+    BackHandler(enabled = open != null) { vm.close() }
+
+    Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = { if (open != null) vm.close() else onBack() }) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(UiR.string.mihon_back), tint = Tokens.Ink)
+            }
+            Text(
+                text = open?.title ?: stringResource(UiR.string.mihon_title),
+                fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 22.sp, color = Tokens.Ink,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = vm::refresh) {
+                Icon(Icons.Filled.Refresh, contentDescription = stringResource(UiR.string.mihon_refresh), tint = Tokens.Ink)
+            }
+        }
+
+        val state = ui
+        if (folder != null && state !is MihonUi.NeedsFolder) {
+            FolderRow(folder.orEmpty(), onChange = { picker.launch(null) }, onForget = vm::forget)
+        }
+
+        when (state) {
+            MihonUi.Loading, MihonUi.Scanning -> Note(stringResource(UiR.string.mihon_scanning))
+            is MihonUi.NeedsFolder -> NeedsFolder(lost = state.lost, onPick = { picker.launch(null) })
+            MihonUi.Empty -> Note(stringResource(UiR.string.mihon_empty))
+            is MihonUi.Library -> SeriesList(state.series, onOpen = vm::open)
+            is MihonUi.Chapters -> ChapterList(state.series)
+        }
+    }
+}
+
+/** The Studio home's way in: a tile beside the new-manga one, saying what it does and that it changes nothing. */
+@Composable
+internal fun MihonTile(onClick: () -> Unit) {
+    Column(
+        Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(Tokens.YellowTint.copy(alpha = 0.5f))
+            .border(1.dp, Tokens.YellowDeep, RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(Icons.Filled.AutoStories, contentDescription = null, tint = Tokens.YellowDeep)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            stringResource(UiR.string.mihon_tile),
+            fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.sp,
+            color = Tokens.Ink, textAlign = TextAlign.Center,
+        )
+        Text(
+            stringResource(UiR.string.mihon_tile_note),
+            fontSize = 10.sp, color = Tokens.InkFaint, textAlign = TextAlign.Center,
+            maxLines = 3, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun FolderRow(folder: String, onChange: () -> Unit, onForget: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(folder, fontSize = 14.sp, fontWeight = FontWeight.W700, color = Tokens.Ink, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            TextAction(stringResource(UiR.string.mihon_change), onClick = onChange)
+            Spacer(Modifier.width(12.dp))
+            TextAction(stringResource(UiR.string.mihon_forget), color = Tokens.InkFaint, onClick = onForget)
+        }
+        Text(stringResource(UiR.string.mihon_read_only), fontSize = 12.sp, color = Tokens.InkFaint)
+    }
+}
+
+@Composable
+private fun NeedsFolder(lost: Boolean, onPick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            stringResource(if (lost) UiR.string.mihon_gone else UiR.string.mihon_no_folder),
+            fontSize = 14.sp, color = Tokens.InkSoft, textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(16.dp))
+        PrimaryPill(stringResource(UiR.string.mihon_choose), onClick = onPick)
+        Spacer(Modifier.height(10.dp))
+        Text(stringResource(UiR.string.mihon_read_only), fontSize = 12.sp, color = Tokens.InkFaint, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun Note(text: String) {
+    Text(text, fontSize = 14.sp, color = Tokens.InkSoft, modifier = Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center)
+}
+
+@Composable
+private fun SeriesList(series: List<SourceSeries>, onOpen: (SourceSeries) -> Unit) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        items(series, key = { it.key }) { one ->
+            Row(
+                Modifier.fillMaxWidth().clickable { onOpen(one) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Cover(one.cover, Modifier.size(width = 44.dp, height = 66.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(one.title, fontSize = 15.sp, fontWeight = FontWeight.W700, color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(seriesLine(one), fontSize = 12.sp, color = Tokens.InkFaint)
+                }
+            }
+            HorizontalDivider(thickness = 1.dp, color = Tokens.Border)
+        }
+    }
+}
+
+@Composable
+private fun seriesLine(series: SourceSeries): String =
+    pluralStringResource(UiR.plurals.mihon_chapters, series.chapters.size, series.chapters.size) + " · " +
+        pluralStringResource(UiR.plurals.mihon_pages, series.pages, series.pages) + " · " + shortSize(series.size)
+
+@Composable
+private fun ChapterList(series: SourceSeries) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item(key = "meta") { SeriesMeta(series) }
+        items(series.chapters, key = { it.uri.toString() }) { chapter ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    chapter.numberLabel ?: stringResource(UiR.string.mihon_no_number),
+                    fontSize = 13.sp, fontWeight = FontWeight.W700, color = Tokens.SkyDeep,
+                    textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(52.dp),
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        chapter.title.ifBlank { chapter.name },
+                        fontSize = 15.sp, color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(chapterLine(chapter), fontSize = 12.sp, color = Tokens.InkFaint)
+                }
+            }
+            HorizontalDivider(thickness = 1.dp, color = Tokens.Border)
+        }
+    }
+}
+
+@Composable
+private fun chapterLine(chapter: SourceChapter): String {
+    val pages = pluralStringResource(UiR.plurals.mihon_pages, chapter.pages, chapter.pages)
+    val format = if (chapter.readable) formatName(chapter.format) else formatName(chapter.format) + " · " + stringResource(UiR.string.mihon_not_readable)
+    return pages + " · " + format + " · " + shortSize(chapter.size)
+}
+
+@Composable
+private fun SeriesMeta(series: SourceSeries) {
+    val info = series.info
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        info?.writer?.trim()?.takeIf { it.isNotEmpty() }?.let { MetaLine(stringResource(UiR.string.mihon_author), it) }
+        info?.penciller?.trim()?.takeIf { it.isNotEmpty() }?.let { MetaLine(stringResource(UiR.string.mihon_artist), it) }
+        info?.genre?.trim()?.takeIf { it.isNotEmpty() }?.let { MetaLine(stringResource(UiR.string.mihon_genres), it) }
+        info?.publishingStatus?.trim()?.takeIf { it.isNotEmpty() }?.let { MetaLine(stringResource(UiR.string.mihon_status), it) }
+        info?.languageIso?.trim()?.takeIf { it.isNotEmpty() }?.let { MetaLine(stringResource(UiR.string.mihon_language), languageName(it)) }
+        info?.summary?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            Text(stringResource(UiR.string.mihon_summary), fontSize = 11.sp, fontWeight = FontWeight.W700, color = Tokens.InkFaint, modifier = Modifier.padding(top = 8.dp))
+            Text(it, fontSize = 13.sp, color = Tokens.InkSoft, maxLines = 6, overflow = TextOverflow.Ellipsis)
+        }
+        Text(seriesLine(series), fontSize = 12.sp, color = Tokens.InkFaint, modifier = Modifier.padding(top = 8.dp))
+    }
+    HorizontalDivider(thickness = 1.dp, color = Tokens.Border)
+}
+
+@Composable
+private fun MetaLine(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Text(label, fontSize = 11.sp, fontWeight = FontWeight.W700, color = Tokens.InkFaint, modifier = Modifier.width(84.dp))
+        Text(value, fontSize = 13.sp, color = Tokens.InkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun languageName(iso: String): String =
+    Lang.entries.firstOrNull { it.code.equals(iso, ignoreCase = true) }?.displayName ?: iso
+
+@Composable
+private fun formatName(format: ChapterFormat): String = when (format) {
+    ChapterFormat.FOLDER -> stringResource(UiR.string.mihon_format_folder)
+    ChapterFormat.CBZ -> "CBZ"
+    ChapterFormat.ZIP -> "ZIP"
+    ChapterFormat.CB7 -> "CB7"
+    ChapterFormat.SEVEN_Z -> "7z"
+    ChapterFormat.RAR -> "RAR"
+    ChapterFormat.OTHER -> "?"
+}
+
+@Composable
+private fun shortSize(n: Long): String = Formatter.formatShortFileSize(LocalContext.current, n)
+
+/** A series' cover, decoded small so a shelf of them costs little; a placeholder when there is none. */
+@Composable
+private fun Cover(uri: Uri?, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val bitmap by produceState<ImageBitmap?>(null, uri) {
+        value = uri?.let { withContext(Dispatchers.IO) { decodeSmall(context, it) } }
+    }
+    Box(
+        modifier.clip(RoundedCornerShape(6.dp)).background(Tokens.Card).border(1.dp, Tokens.Border, RoundedCornerShape(6.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        val image = bitmap
+        if (image != null) {
+            Image(image, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else {
+            Icon(Icons.Filled.AutoStories, contentDescription = null, tint = Tokens.InkFaint, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+/** [uri] decoded to about [max] pixels wide: a cover is shown small, so decoding it whole would be wasteful. */
+private fun decodeSmall(context: Context, uri: Uri, max: Int = 120): ImageBitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    runCatching { context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } }
+    if (bounds.outWidth <= 0) return null
+    var sample = 1
+    while (bounds.outWidth / (sample * 2) >= max) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    return runCatching {
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options)?.asImageBitmap() }
+    }.getOrNull()
+}

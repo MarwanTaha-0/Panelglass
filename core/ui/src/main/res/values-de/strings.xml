@@ -826,4 +826,35 @@
     <string name="error_secure">Sichere Verbindung zu %1$s nicht möglich</string>
     <string name="error_model_not_found">%1$s bietet dieses Modell für deinen Schlüssel nicht an; wähle ein anderes</string>
     <string name="action_try_model">%1$s versuchen</string>
+    <!-- Mihon folder: the read-only tree of series and chapters a Mihon install keeps on the card. -->
+    <string name="mihon_title">Mihon folder</string>
+    <string name="mihon_back">Back</string>
+    <string name="mihon_tile">From Mihon folder</string>
+    <string name="mihon_tile_note">Read-only: your Mihon files are never changed</string>
+    <string name="mihon_choose">Choose the Mihon folder</string>
+    <string name="mihon_change">Change</string>
+    <string name="mihon_forget">Forget</string>
+    <string name="mihon_read_only">Read-only: your Mihon files are never changed</string>
+    <string name="mihon_scanning">Reading the folder…</string>
+    <string name="mihon_no_folder">Pick your Mihon folder once. It is remembered, and nothing in it is ever changed.</string>
+    <string name="mihon_gone">This folder can no longer be read. Pick it again.</string>
+    <string name="mihon_empty">No series in this folder. Pick the one that holds local/ and downloads/.</string>
+    <string name="mihon_refresh">Scan again</string>
+    <string name="mihon_no_number">No number</string>
+    <string name="mihon_not_readable">not supported</string>
+    <string name="mihon_author">Author</string>
+    <string name="mihon_artist">Artist</string>
+    <string name="mihon_genres">Genres</string>
+    <string name="mihon_status">Status</string>
+    <string name="mihon_summary">Summary</string>
+    <string name="mihon_language">Language</string>
+    <string name="mihon_format_folder">Folder of images</string>
+    <plurals name="mihon_chapters">
+        <item quantity="one">%d chapter</item>
+        <item quantity="other">%d chapters</item>
+    </plurals>
+    <plurals name="mihon_pages">
+        <item quantity="one">%d page</item>
+        <item quantity="other">%d pages</item>
+    </plurals>
 </resources>

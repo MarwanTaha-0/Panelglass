@@ -81,6 +81,7 @@ import com.smnexstudio.panelglass.core.ui.uiName
 import com.smnexstudio.panelglass.feature.studio.cover.CoverSource
 import com.smnexstudio.panelglass.feature.studio.cover.Covers
 import com.smnexstudio.panelglass.feature.studio.importer.ImportSource
+import com.smnexstudio.panelglass.feature.studio.source.MihonTile
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -211,6 +212,8 @@ fun StudioHomeScreen(
     onOpenManga: (Long) -> Unit,
     onImport: (ImportSource) -> Unit,
     onOpenFonts: () -> Unit,
+    /** The Mihon folder: the series it holds, read-only. */
+    onOpenMihon: () -> Unit = {},
     /** The review editor at a chapter's page (0-based), from "Continue reviewing". */
     onReview: (chapterId: Long, page: Int) -> Unit = { _, _ -> },
     vm: StudioHomeViewModel = hiltViewModel(),
@@ -261,6 +264,7 @@ fun StudioHomeScreen(
                 ContinueStrip(continueItems, onReview)
             }
             if (query.isBlank()) item(key = "new") { NewMangaTile { creating = true } }
+            if (query.isBlank()) item(key = "mihon") { MihonTile(onOpenMihon) }
             val list = mangas
             if (list != null && list.isEmpty()) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                 Text(

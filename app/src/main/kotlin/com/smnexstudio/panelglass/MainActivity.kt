@@ -65,6 +65,7 @@ import com.smnexstudio.panelglass.feature.studio.export.ExportScreen
 import com.smnexstudio.panelglass.feature.studio.fonts.FontsScreen
 import com.smnexstudio.panelglass.feature.studio.importer.ImportSource
 import com.smnexstudio.panelglass.feature.studio.review.ReviewScreen
+import com.smnexstudio.panelglass.feature.studio.source.MihonScreen
 import com.smnexstudio.panelglass.feature.studio.translate.StudioRunService
 import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import android.content.Context
@@ -234,6 +235,9 @@ private object Routes {
     const val STUDIO_IMPORT = "studio/import?source={source}&manga={manga}&chapter={chapter}"
     const val STUDIO_REVIEW = "studio/review/{chapterId}?page={page}"
     const val STUDIO_FONTS = "studio/fonts"
+
+    /** The Mihon folder: the series and chapters a Mihon install holds on the card, read-only. */
+    const val STUDIO_MIHON = "studio/mihon"
     const val STUDIO_EXPORT = "studio/export/{id}?chapter={chapter}"
     fun studioExport(mangaId: Long, chapterId: Long? = null) = "studio/export/$mangaId" + (chapterId?.let { "?chapter=$it" } ?: "")
     fun studioManga(id: Long) = "studio/manga/$id"
@@ -351,6 +355,7 @@ private fun PanelglassMain(startUrl: String? = null, startEngine: String? = null
                             onOpenManga = { nav.navigate(Routes.studioManga(it)) },
                             onImport = { nav.navigate(Routes.studioImport(it)) },
                             onOpenFonts = { nav.navigate(Routes.STUDIO_FONTS) },
+                            onOpenMihon = { nav.navigate(Routes.STUDIO_MIHON) },
                             onReview = { chapterId, page -> nav.navigate(Routes.studioReview(chapterId, page)) },
                         )
                     }
@@ -397,6 +402,7 @@ private fun PanelglassMain(startUrl: String? = null, startEngine: String? = null
                     Column(Modifier.statusBarsPadding()) { ExportScreen(onBack = { nav.popBackStack() }) }
                 }
                 composable(Routes.STUDIO_FONTS) { Column(tabPadding) { FontsScreen(onBack = { nav.popBackStack() }) } }
+                composable(Routes.STUDIO_MIHON) { Column(tabPadding) { MihonScreen(onBack = { nav.popBackStack() }) } }
                 composable(
                     Routes.STUDIO_IMPORT,
                     arguments = listOf(
