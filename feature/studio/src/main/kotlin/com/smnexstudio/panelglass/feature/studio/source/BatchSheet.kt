@@ -42,7 +42,7 @@ import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /** The batch sheet's chapter choice: the whole series, or one chapter number to another. */
-private enum class BatchPick { ALL, RANGE }
+internal enum class BatchPick { ALL, RANGE }
 
 /**
  * Everything a batch needs, in one sheet: which chapters, and the four translation settings that a chapter's run reads
@@ -84,73 +84,17 @@ internal fun BatchSheet(
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Tokens.Card) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                series.name, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
-                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp),
-            )
-
-            SheetRow(
-                label = stringResource(UiR.string.studio_batch_chapters),
-                value = when (pick) {
-                    BatchPick.ALL -> stringResource(UiR.string.studio_batch_all)
-                    BatchPick.RANGE -> stringResource(UiR.string.studio_batch_range_summary, chapterNumber(numbers[from]), chapterNumber(numbers[to]))
-                },
-                note = pluralStringResource(UiR.plurals.studio_batch_selected, chosen.size, chosen.size),
-                onClick = { choosing = "pick" },
-            )
-            if (pick == BatchPick.RANGE) {
-                SheetRow(
-                    label = stringResource(UiR.string.studio_batch_from),
-                    value = chapterNumber(numbers[from]),
-                    onClick = { choosing = "from" },
-                )
-                SheetRow(
-                    label = stringResource(UiR.string.studio_batch_to),
-                    value = chapterNumber(numbers[to]),
-                    onClick = { choosing = "to" },
-                )
-            }
-
-            SheetRow(
-                label = stringResource(UiR.string.studio_role_sfx),
-                value = stringResource(if (settings.sfxMode == SfxMode.SKIP) UiR.string.studio_sfx_keep else UiR.string.studio_sfx_replace),
-                note = stringResource(UiR.string.studio_batch_next_chapter),
-                onClick = { choosing = "sfx" },
-            )
-            SheetRow(
-                label = stringResource(UiR.string.set_context_title),
-                value = stringResource(
-                    if (settings.contextMode == ContextMode.BATCHED) UiR.string.set_context_batched else UiR.string.set_context_sequential,
-                ),
-                note = stringResource(UiR.string.studio_batch_next_chapter),
-                onClick = { choosing = "context" },
-            )
-            SheetRow(
-                label = stringResource(UiR.string.set_patch_quality_title),
-                value = settings.patchQuality.toString(),
-                note = stringResource(UiR.string.studio_batch_next_chapter),
-                onClick = { choosing = "quality" },
-            )
-            SheetRow(
-                label = stringResource(UiR.string.set_page_budget_title),
-                value = stringResource(UiR.string.set_megapixels, settings.pagePixelBudget / 1_000_000),
-                note = stringResource(UiR.string.studio_batch_next_chapter),
-                onClick = { choosing = "budget" },
-            )
-
-            Spacer(Modifier.height(2.dp))
-            PrimaryPill(
-                text = pluralStringResource(UiR.plurals.studio_batch_start, chosen.size, chosen.size),
-                onClick = { onStart(chosen) },
-                enabled = chosen.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(20.dp))
-        }
+        BatchSheetBody(
+            name = series.name,
+            numbers = numbers,
+            pick = pick,
+            from = from,
+            to = to,
+            count = chosen.size,
+            settings = settings,
+            onRow = { choosing = it },
+            onStart = { onStart(chosen) },
+        )
     }
 
     when (choosing) {
@@ -232,6 +176,91 @@ private fun SheetRow(label: String, value: String, note: String? = null, onClick
         if (note != null) {
             Text(note, fontSize = 12.sp, color = Tokens.InkFaint, modifier = Modifier.padding(top = 2.dp))
         }
+    }
+}
+
+/**
+ * The sheet's contents, without the sheet around them: the same column the bottom sheet shows, so it can be laid out
+ * and looked at on its own (a render, a screenshot) without a window over it.
+ */
+@Composable
+internal fun BatchSheetBody(
+    name: String,
+    numbers: List<Float?>,
+    pick: BatchPick,
+    from: Int,
+    to: Int,
+    count: Int,
+    settings: Settings,
+    onRow: (String) -> Unit,
+    onStart: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            name, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
+            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp),
+        )
+
+        SheetRow(
+            label = stringResource(UiR.string.studio_batch_chapters),
+            value = when (pick) {
+                BatchPick.ALL -> stringResource(UiR.string.studio_batch_all)
+                BatchPick.RANGE -> stringResource(UiR.string.studio_batch_range_summary, chapterNumber(numbers[from]), chapterNumber(numbers[to]))
+            },
+            note = pluralStringResource(UiR.plurals.studio_batch_selected, count, count),
+            onClick = { onRow("pick") },
+        )
+        if (pick == BatchPick.RANGE) {
+            SheetRow(
+                label = stringResource(UiR.string.studio_batch_from),
+                value = chapterNumber(numbers[from]),
+                onClick = { onRow("from") },
+            )
+            SheetRow(
+                label = stringResource(UiR.string.studio_batch_to),
+                value = chapterNumber(numbers[to]),
+                onClick = { onRow("to") },
+            )
+        }
+
+        SheetRow(
+            label = stringResource(UiR.string.studio_role_sfx),
+            value = stringResource(if (settings.sfxMode == SfxMode.SKIP) UiR.string.studio_sfx_keep else UiR.string.studio_sfx_replace),
+            note = stringResource(UiR.string.studio_batch_next_chapter),
+            onClick = { onRow("sfx") },
+        )
+        SheetRow(
+            label = stringResource(UiR.string.set_context_title),
+            value = stringResource(
+                if (settings.contextMode == ContextMode.BATCHED) UiR.string.set_context_batched else UiR.string.set_context_sequential,
+            ),
+            note = stringResource(UiR.string.studio_batch_next_chapter),
+            onClick = { onRow("context") },
+        )
+        SheetRow(
+            label = stringResource(UiR.string.set_patch_quality_title),
+            value = settings.patchQuality.toString(),
+            note = stringResource(UiR.string.studio_batch_next_chapter),
+            onClick = { onRow("quality") },
+        )
+        SheetRow(
+            label = stringResource(UiR.string.set_page_budget_title),
+            value = stringResource(UiR.string.set_megapixels, settings.pagePixelBudget / 1_000_000),
+            note = stringResource(UiR.string.studio_batch_next_chapter),
+            onClick = { onRow("budget") },
+        )
+
+        Spacer(Modifier.height(2.dp))
+        PrimaryPill(
+            text = pluralStringResource(UiR.plurals.studio_batch_start, count, count),
+            onClick = onStart,
+            enabled = count > 0,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(20.dp))
     }
 }
 
