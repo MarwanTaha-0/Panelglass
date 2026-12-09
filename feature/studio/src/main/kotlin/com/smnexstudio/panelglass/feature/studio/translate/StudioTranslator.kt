@@ -174,6 +174,7 @@ class StudioTranslator @Inject constructor(
                 sfxMode = s.sfxMode, freeTextMode = s.freeTextMode, fontId = s.readerFontId, contextMode = s.contextMode,
                 // The stored quality, which the Studio used to drop and always render at the default 100.
                 patchQuality = s.patchQuality,
+                pagePixelBudget = s.pagePixelBudget,
                 // The manga's own glossary (the "Remember this effect" entries, later).
                 seriesKey = seriesKey(manga.id),
                 notes = s.translationNotes,
@@ -194,7 +195,7 @@ class StudioTranslator @Inject constructor(
             is Setup.Refused -> return@withLock s.failure
             null -> return@withLock null
         }
-        val loaded = loader.load(repo.files.file(page.file))
+        val loaded = loader.load(repo.files.file(page.file), cfg.pagePixelBudget)
             ?: return@withLock EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)
         try {
             val out = stages.translate(loaded.bitmap, listOf(RegionScale.scale(regionOf(bubble), loaded.scale)), cfg, contextOf(all.takeWhile { it.id != bubbleId }))
@@ -219,7 +220,7 @@ class StudioTranslator @Inject constructor(
             is Setup.Refused -> return@withLock addUnread(page, rect, kind) to s.failure
             null -> return@withLock null to null
         }
-        val loaded = loader.load(repo.files.file(page.file))
+        val loaded = loader.load(repo.files.file(page.file), cfg.pagePixelBudget)
             ?: return@withLock addUnread(page, rect, kind) to EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)
         try {
             val region = RegionScale.scale(stages.read(loaded.bitmap, RegionScale.rect(rect, loaded.scale), cfg, kind), 1f / loaded.scale)
@@ -344,7 +345,7 @@ class StudioTranslator @Inject constructor(
     private suspend fun cleanNow(page: StudioPage): Boolean = withContext(Dispatchers.Default) { cleanOff(page) }
 
     private suspend fun cleanOff(page: StudioPage): Boolean {
-        val loaded = loader.load(repo.files.file(page.file)) ?: return false
+        val loaded = loader.load(repo.files.file(page.file), settings.current().pagePixelBudget) ?: return false
         try {
             // Speech balloons still shaped as their detected box take the balloon's own outline first: fill, border,
             // cleaning and text then all follow the bubble, not the rectangle around it.
@@ -396,7 +397,7 @@ class StudioTranslator @Inject constructor(
 
     /** Detects and reads one page and saves its bubbles; later stages are cleared (they belonged to the old ones). */
     private suspend fun readPage(page: StudioPage, cfg: TranslateConfig, read: Boolean) {
-        val loaded = loader.load(repo.files.file(page.file))
+        val loaded = loader.load(repo.files.file(page.file), cfg.pagePixelBudget)
         if (loaded == null) {
             repo.updatePage(page.copy(failed = encode(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE))))
             return
@@ -418,7 +419,7 @@ class StudioTranslator @Inject constructor(
             repo.updatePage(page.copy(stages = done, failed = null))
             return prior
         }
-        val loaded = loader.load(repo.files.file(page.file))
+        val loaded = loader.load(repo.files.file(page.file), cfg.pagePixelBudget)
             ?: throw EngineException(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE))
         val out = try {
             val regions = bubbles.map { RegionScale.scale(regionOf(it), loaded.scale) }

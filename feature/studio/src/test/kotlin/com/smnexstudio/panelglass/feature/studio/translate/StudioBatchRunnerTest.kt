@@ -229,7 +229,7 @@ class StudioBatchRunnerTest {
     }
 
     private object BatchLoader : PageLoader {
-        override fun load(file: File) = LoadedPage(
+        override fun load(file: File, budgetPixels: Int) = LoadedPage(
             Bitmap.createBitmap(100, 150, Bitmap.Config.ARGB_8888).also { it.density = file.readText().drop(1).toInt() }, 1f,
         )
     }

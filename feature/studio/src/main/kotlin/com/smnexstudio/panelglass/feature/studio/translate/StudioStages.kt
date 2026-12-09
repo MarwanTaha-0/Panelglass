@@ -79,21 +79,22 @@ class LoadedPage(val bitmap: Bitmap, val scale: Float)
 
 /** Decodes a page file. A seam for the same reason as [StudioStages]. */
 interface PageLoader {
-    fun load(file: File): LoadedPage?
+    /** [budgetPixels] is how much a page may decode to before it is halved: the chapter's, not a constant. */
+    fun load(file: File, budgetPixels: Int = BitmapPageLoader.MAX_PIXELS.toInt()): LoadedPage?
 }
 
 /**
- * Decodes a page in full unless it is bigger than [MAX_PIXELS]: then by powers of two until it fits, and the regions
+ * Decodes a page in full unless it is bigger than the budget it is given: then by powers of two until it fits, and the regions
  * found are scaled back to page pixels (a strip is read in tiles, so its text stays large enough).
  */
 @Singleton
 class BitmapPageLoader @Inject constructor() : PageLoader {
-    override fun load(file: File): LoadedPage? {
+    override fun load(file: File, budgetPixels: Int): LoadedPage? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sample = 1
-        while (bounds.outWidth.toLong() / sample * (bounds.outHeight.toLong() / sample) > MAX_PIXELS) sample *= 2
+        while (bounds.outWidth.toLong() / sample * (bounds.outHeight.toLong() / sample) > budgetPixels) sample *= 2
         val opts = BitmapFactory.Options().apply {
             inSampleSize = sample
             inPreferredConfig = Bitmap.Config.ARGB_8888
@@ -104,6 +105,7 @@ class BitmapPageLoader @Inject constructor() : PageLoader {
 
     companion object {
         /** ~96 MB as ARGB: a 1000 × 24000 strip decodes whole; anything larger is halved until it fits. */
+        /** The ceiling a page is ever decoded at, whatever a stored budget says. */
         const val MAX_PIXELS = 24_000_000L
     }
 }

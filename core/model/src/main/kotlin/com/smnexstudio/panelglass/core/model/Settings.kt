@@ -83,6 +83,7 @@ data class Settings(
         freeTextMode = freeTextMode,
         fontId = readerFontId,
         patchQuality = patchQuality,
+        pagePixelBudget = pagePixelBudget,
         contextMode = contextMode,
         notes = translationNotes,
     )

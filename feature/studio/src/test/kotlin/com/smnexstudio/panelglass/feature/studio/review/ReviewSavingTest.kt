@@ -209,7 +209,7 @@ class ReviewSavingTest {
     }
 
     private object NoLoader : PageLoader {
-        override fun load(file: File) = LoadedPage(Bitmap.createBitmap(120, 180, Bitmap.Config.ARGB_8888), 1f)
+        override fun load(file: File, budgetPixels: Int) = LoadedPage(Bitmap.createBitmap(120, 180, Bitmap.Config.ARGB_8888), 1f)
     }
 
     private object NoEngines : EngineResolver {

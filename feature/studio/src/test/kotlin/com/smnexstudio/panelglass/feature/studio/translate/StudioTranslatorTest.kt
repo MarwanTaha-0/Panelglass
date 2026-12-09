@@ -407,7 +407,7 @@ class StudioTranslatorTest {
     }
 
     private object FakeLoader : PageLoader {
-        override fun load(file: File) = LoadedPage(Bitmap.createBitmap(100, 150, Bitmap.Config.ARGB_8888).also { it.density = file.readText().drop(1).toInt() }, 1f)
+        override fun load(file: File, budgetPixels: Int) = LoadedPage(Bitmap.createBitmap(100, 150, Bitmap.Config.ARGB_8888).also { it.density = file.readText().drop(1).toInt() }, 1f)
     }
 
     /** Pages are told apart by the number the loader writes into the bitmap's density. */

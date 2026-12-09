@@ -16,6 +16,8 @@ data class TranslateConfig(
     val fontId: String? = null,
     /** 0..100; 100 means lossless WEBP patches. */
     val patchQuality: Int = 100,
+    /** How many pixels a page may decode to before it is halved; the chapter's run reads it once, at its start. */
+    val pagePixelBudget: Int = 18_000_000,
     val seriesKey: String = "",
     val glossary: Map<String, String> = emptyMap(),
     val contextMode: ContextMode = ContextMode.BATCHED,
