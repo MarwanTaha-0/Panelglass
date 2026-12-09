@@ -7,6 +7,10 @@ workflow publishes the version's section as the GitHub Release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **Mihon folder** (Studio): pick your Mihon folder once and see every series it holds and, inside a series, its chapters in reading order with their numbers, titles and page counts, read from `ComicInfo.xml` first and the folder name after it. The folder is remembered between visits, the screen can forget it, and the grant it keeps is read-only, so nothing in your Mihon folder is ever changed.
+
 ## [0.7.0] - 2026-11-23
 
 ### Added

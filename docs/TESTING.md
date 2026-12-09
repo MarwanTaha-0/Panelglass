@@ -13,14 +13,14 @@ For architectural components under test, see [ARCHITECTURE.md](ARCHITECTURE.md).
 - [CI Reporting & Pull Request Integration](#ci-reporting--pull-request-integration)
 - [Test Harness Architecture & Seams](#test-harness-architecture--seams)
 - [Unit Test Catalog by Module](#unit-test-catalog-by-module)
-  - [core:model (73 tests)](#coremodel-73-tests)
+  - [core:model (84 tests)](#coremodel-84-tests)
   - [core:data (100 tests)](#coredata-100-tests)
   - [core:engine (151 tests)](#coreengine-151-tests)
   - [core:ocr (45 tests)](#coreocr-45-tests)
   - [core:render (62 tests)](#corerender-62-tests)
   - [core:pipeline (27 tests)](#corepipeline-27-tests)
   - [feature:browser (67 tests)](#featurebrowser-67-tests)
-  - [feature:studio (241 tests)](#featurestudio-241-tests)
+  - [feature:studio (259 tests)](#featurestudio-259-tests)
   - [feature:settings (58 tests)](#featuresettings-58-tests)
   - [feature:library (16 tests)](#featurelibrary-16-tests)
   - [app (21 tests)](#app-21-tests)
@@ -37,7 +37,7 @@ For architectural components under test, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
-│  TOTAL JVM UNIT TESTS: 879 tests across 118 test classes (all passing) │
+│  TOTAL JVM UNIT TESTS: 897 tests across 120 test classes (all passing) │
 │  INSTRUMENTED TESTS:   2 on-device hardware tests                      │
 │  CODE COVERAGE (from the last 690-test run, not yet re-measured):      │
 │  56.9% Line / 41.7% Branch; logic 66.9%, Compose UI 41.8%              │
@@ -93,7 +93,7 @@ Panelglass adheres to strict testing constraints to keep unit tests deterministi
 
 ## Unit Test Catalog by Module
 
-### core:model (73 tests)
+### core:model (84 tests)
 | Test Class | Tests | Scope & Key Behaviors Verified |
 |---|---|---|
 | `BubbleFontTest` | 4 | Font identifier serialization; migration of legacy font names; Studio catalog ID mapping. |
@@ -108,6 +108,7 @@ Panelglass adheres to strict testing constraints to keep unit tests deterministi
 | `CustomProviderTest` | 6 | Custom AI provider presets; host extraction; preservation of custom paths. |
 | `CustomEndpointTest` | 18 | Custom endpoint normalization; strips `/chat/completions`; rejects insecure or credentialed URLs. |
 | `ModelSizeHintTest` | 3 | Parses small-model parameter hints (e.g. `1.5B`, `0.5B`) from model identifiers. |
+| `ChapterNumberTest` | 11 | Chapter numbers as Mihon writes them: `ComicInfo` `Number` first, the folder name as fallback, decimals and zero padding, the `_ab12f3` hash suffix dropped, a scanlator (`C1_`) not read as the number, and numeric order with unnumbered chapters last. |
 
 ### core:data (100 tests)
 | Test Class | Tests | Scope & Key Behaviors Verified |
@@ -198,7 +199,7 @@ Panelglass adheres to strict testing constraints to keep unit tests deterministi
 | `NavigationPolicyTest` | 11 | WebView security policy: blocks non-web schemes; handles mailto/tel; prevents ad redirects. |
 | `BlockListRepositoryTest`| 7 | Blocklist download, merging, and fallback mechanisms (AdGuard to StevenBlack). |
 
-### feature:studio (241 tests)
+### feature:studio (259 tests)
 | Test Class | Tests | Scope & Key Behaviors Verified |
 |---|---|---|
 | `CanvasTransformTest` | 10 | Review canvas zoom/pan maths (1×–8×); selection tracking; keyboard resize handling. |
@@ -212,6 +213,7 @@ Panelglass adheres to strict testing constraints to keep unit tests deterministi
 | `LibraryOrderTest` | 2 | Studio library search filtering and sorting (title A–Z, date modified). |
 | `WidthClassTest` | 1 | Adaptive UI layout switching at 600 dp and 840 dp breakpoints. |
 | `FolderChaptersTest` | 6 | Auto-detects multi-chapter archives and parses folder naming conventions. |
+| `SourceTreeTest` | 18 | Reads a Mihon folder through an in-memory tree: both layouts (`local/<series>`, `downloads/<source>/<series>`), the source level skipped, chapters as folders or archives with page counts, `ComicInfo` numbers before folder names, hidden and `_tmp` entries skipped, a lost grant read as gone, and nothing but `ComicInfo.xml` ever read. |
 | `PeopleTest` | 2 | Parses author and artist metadata strings into distinct structured entities. |
 | `ColorMathTest` | 5 | HSV color conversions; hex color validation (`#RGB`, `#RRGGBB`, `#AARRGGBB`). |
 | `TileCacheTest` | 6 | Multi-resolution bitmap tile caching for ultra-smooth 8× zooming. |
