@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -46,8 +48,8 @@ import com.smnexstudio.panelglass.core.ui.R as UiR
 /** How much of the screen the sheet takes: three quarters, and what does not fit scrolls inside it. */
 private const val SHEET_HEIGHT = 0.75f
 
-/** The batch sheet's chapter choice: the whole series, or one chapter number to another. */
-internal enum class BatchPick { ALL, RANGE }
+/** How far a row fades when it is not in use yet: visible, plainly not tappable. */
+private const val DISABLED_ALPHA = 0.38f
 
 /**
  * Everything a batch needs, in one sheet: which chapters, and the four translation settings that a chapter's run reads
@@ -68,14 +70,12 @@ internal fun BatchSheet(
 ) {
     val numbers = series.chapters.map { it.number }
     val numbered = ChapterSelection.order(numbers).filter { numbers[it] != null }
-    var pick by rememberSaveable { mutableStateOf(BatchPick.ALL) }
+    var rangeOn by rememberSaveable { mutableStateOf(false) }
     var from by rememberSaveable { mutableStateOf(numbered.firstOrNull() ?: 0) }
     var to by rememberSaveable { mutableStateOf(numbered.lastOrNull() ?: 0) }
     var choosing by rememberSaveable { mutableStateOf<String?>(null) }
 
     // ChoiceSheet's render is a plain function, so the strings it shows are read here, in the composition.
-    val allLabel = stringResource(UiR.string.studio_batch_all)
-    val rangeLabel = stringResource(UiR.string.studio_batch_range)
     val keepLabel = stringResource(UiR.string.studio_sfx_keep)
     val replaceLabel = stringResource(UiR.string.studio_sfx_replace)
     val batchedLabel = stringResource(UiR.string.set_context_batched)
@@ -83,19 +83,24 @@ internal fun BatchSheet(
     val budgets = listOf(8, 12, 18, 24)
     val budgetLabels = budgets.associateWith { stringResource(UiR.string.set_megapixels, it) }
 
-    val chosen = when (pick) {
-        BatchPick.ALL -> ChapterSelection.pick(numbers)
-        BatchPick.RANGE -> ChapterSelection.pick(numbers, numbers[from], numbers[to])
-    }
+    val chosen = if (rangeOn) ChapterSelection.pick(numbers, numbers[from], numbers[to]) else ChapterSelection.pick(numbers)
 
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Tokens.Card) {
         BatchSheetBody(
             name = series.name,
             numbers = numbers,
-            pick = pick,
+            rangeOn = rangeOn,
             from = from,
             to = to,
             count = chosen.size,
+            onToggleRange = { on ->
+                rangeOn = on
+                // A range opens on the whole series, so the two ends it shows are the ones that were listed.
+                if (on && numbered.isNotEmpty()) {
+                    from = numbered.first()
+                    to = numbered.last()
+                }
+            },
             settings = settings,
             onRow = { choosing = it },
             onStart = { onStart(chosen) },
@@ -103,21 +108,6 @@ internal fun BatchSheet(
     }
 
     when (choosing) {
-        "pick" -> ChoiceSheet(
-            title = stringResource(UiR.string.studio_batch_chapters),
-            options = BatchPick.entries, selected = pick,
-            render = { if (it == BatchPick.ALL) allLabel else rangeLabel },
-            onPick = { p ->
-                pick = p
-                // A range opens on the whole series, so the two ends it shows are the ones that were listed.
-                if (p == BatchPick.RANGE && numbered.isNotEmpty()) {
-                    from = numbered.first()
-                    to = numbered.last()
-                }
-            },
-            onDismiss = { choosing = null },
-        )
-
         "from", "to" -> ChoiceSheet(
             title = stringResource(if (choosing == "from") UiR.string.studio_batch_from else UiR.string.studio_batch_to),
             options = numbered, selected = if (choosing == "from") from else to,
@@ -171,12 +161,13 @@ private fun SheetRow(
     value: String,
     note: String? = null,
     noteEnd: String? = null,
-    onClick: () -> Unit,
+    enabled: Boolean = true,
+    onClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).background(Tokens.Bg)
-            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, fontSize = 14.sp, color = Tokens.InkSoft, modifier = Modifier.weight(1f))
@@ -206,85 +197,116 @@ private fun SheetRow(
 internal fun BatchSheetBody(
     name: String,
     numbers: List<Float?>,
-    pick: BatchPick,
+    rangeOn: Boolean,
     from: Int,
     to: Int,
     count: Int,
     settings: Settings,
     onRow: (String) -> Unit,
+    onToggleRange: (Boolean) -> Unit,
     onStart: () -> Unit,
 ) {
-    Column(
-        Modifier.fillMaxWidth().fillMaxHeight(SHEET_HEIGHT).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(
-            name, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
-            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp),
-        )
+    Column(Modifier.fillMaxWidth().fillMaxHeight(SHEET_HEIGHT).padding(horizontal = 16.dp)) {
+        // The rows scroll in the space above the pill; the pill itself never scrolls, so it stays at the bottom of the
+        // sheet and within a thumb's reach however long the list gets.
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                name, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp),
+            )
 
-        SheetRow(
-            label = stringResource(UiR.string.studio_batch_chapters),
-            value = when (pick) {
-                BatchPick.ALL -> stringResource(UiR.string.studio_batch_all)
-                BatchPick.RANGE -> stringResource(UiR.string.studio_batch_range_summary, chapterNumber(numbers[from]), chapterNumber(numbers[to]))
-            },
-            note = pluralStringResource(UiR.plurals.studio_batch_selected, count, count),
-            noteEnd = pluralStringResource(UiR.plurals.studio_batch_total, numbers.size, numbers.size),
-            onClick = { onRow("pick") },
-        )
-        if (pick == BatchPick.RANGE) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SheetRow(
+                label = stringResource(UiR.string.studio_batch_chapters),
+                value = if (rangeOn) {
+                    stringResource(UiR.string.studio_batch_range_summary, chapterNumber(numbers[from]), chapterNumber(numbers[to]))
+                } else {
+                    stringResource(UiR.string.studio_batch_all)
+                },
+                note = pluralStringResource(UiR.plurals.studio_batch_selected, count, count),
+                noteEnd = pluralStringResource(UiR.plurals.studio_batch_total, numbers.size, numbers.size),
+            )
+            SheetSwitchRow(
+                label = stringResource(UiR.string.studio_batch_range_switch),
+                checked = rangeOn,
+                onChecked = onToggleRange,
+            )
+            // Faded and inert until the switch is on: no tap, no picker, nothing that suggests it works.
+            Row(Modifier.fillMaxWidth().alpha(if (rangeOn) 1f else DISABLED_ALPHA), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SheetRow(
                     label = stringResource(UiR.string.studio_batch_from),
                     value = chapterNumber(numbers[from]),
+                    enabled = rangeOn,
                     onClick = { onRow("from") },
                     modifier = Modifier.weight(1f),
                 )
                 SheetRow(
                     label = stringResource(UiR.string.studio_batch_to),
                     value = chapterNumber(numbers[to]),
+                    enabled = rangeOn,
                     onClick = { onRow("to") },
                     modifier = Modifier.weight(1f),
                 )
             }
+            // The two ends the wrong way round still read as the range between them, so say so rather than swapping
+            // the numbers under him: he set 10 and 2, and 10 and 2 are what stay on screen.
+            if (rangeOn && from > to) {
+                Text(
+                    stringResource(UiR.string.studio_batch_range_read_as, chapterNumber(numbers[to]), chapterNumber(numbers[from])),
+                    fontSize = 12.sp, color = Tokens.InkFaint, modifier = Modifier.padding(start = 4.dp),
+                )
+            }
+
+            SheetRow(
+                label = stringResource(UiR.string.studio_role_sfx),
+                value = stringResource(if (settings.sfxMode == SfxMode.SKIP) UiR.string.studio_sfx_keep else UiR.string.studio_sfx_replace),
+                note = stringResource(UiR.string.studio_batch_next_chapter),
+                onClick = { onRow("sfx") },
+            )
+            SheetRow(
+                label = stringResource(UiR.string.set_context_title),
+                value = stringResource(
+                    if (settings.contextMode == ContextMode.BATCHED) UiR.string.set_context_batched else UiR.string.set_context_sequential,
+                ),
+                note = stringResource(UiR.string.studio_batch_next_chapter),
+                onClick = { onRow("context") },
+            )
+            SheetRow(
+                label = stringResource(UiR.string.set_patch_quality_title),
+                value = settings.patchQuality.toString(),
+                note = stringResource(UiR.string.studio_batch_next_chapter),
+                onClick = { onRow("quality") },
+            )
+            SheetRow(
+                label = stringResource(UiR.string.set_page_budget_title),
+                value = stringResource(UiR.string.set_megapixels, settings.pagePixelBudget / 1_000_000),
+                note = stringResource(UiR.string.studio_batch_next_chapter),
+                onClick = { onRow("budget") },
+            )
         }
-
-        SheetRow(
-            label = stringResource(UiR.string.studio_role_sfx),
-            value = stringResource(if (settings.sfxMode == SfxMode.SKIP) UiR.string.studio_sfx_keep else UiR.string.studio_sfx_replace),
-            note = stringResource(UiR.string.studio_batch_next_chapter),
-            onClick = { onRow("sfx") },
-        )
-        SheetRow(
-            label = stringResource(UiR.string.set_context_title),
-            value = stringResource(
-                if (settings.contextMode == ContextMode.BATCHED) UiR.string.set_context_batched else UiR.string.set_context_sequential,
-            ),
-            note = stringResource(UiR.string.studio_batch_next_chapter),
-            onClick = { onRow("context") },
-        )
-        SheetRow(
-            label = stringResource(UiR.string.set_patch_quality_title),
-            value = settings.patchQuality.toString(),
-            note = stringResource(UiR.string.studio_batch_next_chapter),
-            onClick = { onRow("quality") },
-        )
-        SheetRow(
-            label = stringResource(UiR.string.set_page_budget_title),
-            value = stringResource(UiR.string.set_megapixels, settings.pagePixelBudget / 1_000_000),
-            note = stringResource(UiR.string.studio_batch_next_chapter),
-            onClick = { onRow("budget") },
-        )
-
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(10.dp))
         PrimaryPill(
             text = pluralStringResource(UiR.plurals.studio_batch_start, count, count),
             onClick = onStart,
             enabled = count > 0,
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** One row that turns something on: the label on the left, a switch on the right, the whole row tappable. */
+@Composable
+private fun SheetSwitchRow(label: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).background(Tokens.Bg)
+            .clickable { onChecked(!checked) }.padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, fontSize = 14.sp, color = Tokens.InkSoft, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChecked)
     }
 }
 
