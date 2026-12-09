@@ -6,6 +6,9 @@ import com.smnexstudio.panelglass.core.model.FolderName
 import com.smnexstudio.panelglass.feature.studio.export.ExportTarget
 import java.io.IOException
 import java.io.OutputStream
+import java.util.zip.Deflater
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /**
  * Writing a finished chapter back into Mihon's own library, merged into whatever is already there.
@@ -127,6 +130,49 @@ class LocalSave(private val target: ExportTarget) {
     }
 
     /**
+     * Writes the chapter as one archive, `<chapter>.cbz`, beside the folder chapters of its series. The archive holds
+     * the pages, the chapter's `ComicInfo.xml` and the marker this tool leaves in what it wrote, so a later batch can
+     * tell it apart. A failed write leaves no file behind: the archive is only kept once it is complete.
+     */
+    suspend fun archive(
+        series: String,
+        chapter: SourceChapter,
+        pages: List<String>,
+        body: suspend (index: Int, out: OutputStream) -> Unit,
+    ): Written {
+        if (pages.isEmpty()) throw SaveFailed(SaveFailed.Reason.PAGE_FAILED, chapter.name)
+        val (seriesDir, reusedSeries) = seriesFolder(series)
+        val name = chapter.name.trim() + ".cbz"
+        val created = ArrayList<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>()
+        try {
+            write(seriesDir, name, "application/vnd.comicbook+zip", created) { out ->
+                val zip = ZipOutputStream(out).apply { setLevel(Deflater.BEST_SPEED) }
+                pages.forEachIndexed { index, page ->
+                    zip.putNextEntry(ZipEntry(page))
+                    body(index, zip)
+                    zip.closeEntry()
+                }
+                zip.putNextEntry(ZipEntry(COMIC_INFO))
+                zip.write(
+                    ComicInfo(series = series.trim(), number = chapter.numberLabel.orEmpty(), title = chapter.title, pageCount = pages.size)
+                        .toXml().toByteArray(),
+                )
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry(OURS))
+                zip.closeEntry()
+                zip.finish()
+            }
+        } catch (e: SaveFailed) {
+            undo(created)
+            throw e
+        } catch (e: IOException) {
+            undo(created)
+            throw SaveFailed(SaveFailed.Reason.WRITE_FAILED, seriesDir, e)
+        }
+        return Written(seriesDir, "$seriesDir/$name", pages.size, reusedSeries, reusedChapterFolder = false)
+    }
+
+    /**
      * What the series folder already holds, in the shape the pre-flight asks its questions about: its chapter folders
      * with their numbers, whether one is this tool's own output (it carries the marker), and whether the folder is
      * marked `.nomedia`. Null when there is no series folder yet, which is the new-series path.
@@ -135,13 +181,22 @@ class LocalSave(private val target: ExportTarget) {
         val local = runCatching { target.list(local()) }.getOrDefault(emptyList())
         val folder = local.firstOrNull { it.isDir && FolderName.key(it.name) == FolderName.key(series) } ?: return null
         val children = runCatching { target.list(folder.id) }.getOrDefault(emptyList())
-        val chapters = children.filter { it.isDir }.map { entry ->
-            val inside = runCatching { target.list(entry.id) }.getOrDefault(emptyList())
-            BatchPreflight.ExistingChapter(
-                name = entry.name,
-                number = ChapterNumber.read(entry.name).number,
-                ours = inside.any { it.name == OURS },
-            )
+        val chapters = children.mapNotNull { entry ->
+            when {
+                entry.isDir -> {
+                    val inside = runCatching { target.list(entry.id) }.getOrDefault(emptyList())
+                    BatchPreflight.ExistingChapter(entry.name, ChapterNumber.read(entry.name).number, ours = inside.any { it.name == OURS })
+                }
+                // An archive this tool wrote carries the same marker inside it, but the destination side cannot read
+                // an archive yet, so it is reported as not ours: the pre-flight then asks before replacing it, which
+                // is the safe side of not knowing.
+                entry.name.substringAfterLast('.', "").lowercase() in ARCHIVES -> BatchPreflight.ExistingChapter(
+                    name = entry.name.substringBeforeLast('.'),
+                    number = ChapterNumber.read(entry.name.substringBeforeLast('.')).number,
+                    ours = false,
+                )
+                else -> null
+            }
         }
         return BatchPreflight.Destination(
             folderName = folder.name,
@@ -159,5 +214,8 @@ class LocalSave(private val target: ExportTarget) {
         const val OURS = ".panelglass"
 
         const val COMIC_INFO = "ComicInfo.xml"
+
+        /** Archive formats a chapter may be written as, and that the destination side counts as chapters. */
+        val ARCHIVES = setOf("cbz", "zip", "cb7", "7z")
     }
 }

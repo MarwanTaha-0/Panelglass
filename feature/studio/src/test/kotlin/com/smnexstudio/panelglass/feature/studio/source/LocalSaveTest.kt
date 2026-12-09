@@ -98,6 +98,30 @@ class LocalSaveTest {
     }
 
     @Test
+    fun anArchiveHoldsThePagesTheComicInfoAndTheMarker() = runBlocking<Unit> {
+        val (save, root) = rig()
+        val written = save.archive("Solo Leveling", chapter(3f, "Chapter 3"), listOf("001.jpg", "002.jpg")) { i, out -> body(i, out) }
+        val file = File(written.chapterFolder)
+        assertTrue(file.isFile)
+        assertEquals("Chapter 3.cbz", file.name)
+        java.util.zip.ZipFile(file).use { zip ->
+            val names = zip.entries().toList().map { it.name }
+            assertTrue(names.containsAll(listOf("001.jpg", "002.jpg", "ComicInfo.xml", ".panelglass")))
+        }
+    }
+
+    @Test
+    fun anArchiveAlreadyThereIsReportedAsAChapterWeDoNotOwn() = runBlocking<Unit> {
+        val (save, root) = rig()
+        File(root, "local/Solo Leveling").mkdirs()
+        java.util.zip.ZipOutputStream(File(root, "local/Solo Leveling/Chapter 4.cbz").outputStream()).use { zip ->
+            zip.putNextEntry(java.util.zip.ZipEntry("001.jpg")); zip.write(byteArrayOf(1)); zip.closeEntry()
+        }
+        val destination = save.destination("Solo Leveling")!!
+        assertEquals(mapOf("Chapter 4" to false), destination.chapters.associate { it.name to it.ours })
+    }
+
+    @Test
     fun aFailureLeavesNothingBehind() = runBlocking<Unit> {
         val (save, root) = rig()
         val thrown = runCatching {
