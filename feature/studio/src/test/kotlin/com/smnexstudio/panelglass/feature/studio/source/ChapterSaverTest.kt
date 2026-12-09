@@ -1,0 +1,126 @@
+package com.smnexstudio.panelglass.feature.studio.source
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.data.db.PanelglassDb
+import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.data.repo.ImportTarget
+import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.data.studio.StudioFiles
+import com.smnexstudio.panelglass.core.model.Chapter
+import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.Manga
+import com.smnexstudio.panelglass.core.model.SaveFormat
+import com.smnexstudio.panelglass.core.model.StudioPage
+import com.smnexstudio.panelglass.feature.studio.MemoryDataStore
+import com.smnexstudio.panelglass.feature.studio.export.DirTargets
+import com.smnexstudio.panelglass.feature.studio.export.FakeComposer
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+/**
+ * A finished chapter written back into the library: the folder it lands in, the archive it becomes instead, and the
+ * three ways it does not get written, each said plainly rather than left as a half-written chapter.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class ChapterSaverTest {
+
+    @get:Rule val tmp = TemporaryFolder()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private lateinit var db: PanelglassDb
+    private lateinit var repo: StudioRepository
+    private lateinit var studioRoot: File
+    private lateinit var mihon: File
+    private val settings = SettingsRepository(MemoryDataStore())
+    private val targets = DirTargets()
+
+    @Before fun setUp() {
+        db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
+        studioRoot = File(context.filesDir, "saver-test").apply { deleteRecursively(); mkdirs() }
+        repo = StudioRepository(db, StudioFiles(File(studioRoot, "studio")))
+        mihon = tmp.newFolder("Mihon")
+        targets.dirs["content://mihon"] = mihon
+    }
+
+    @After fun tearDown() {
+        db.close()
+        studioRoot.deleteRecursively()
+    }
+
+    /** A chapter of [n] pages, in a series titled M, with the save folder and shape the user picked. */
+    private suspend fun chapter(n: Int, format: SaveFormat = SaveFormat.FOLDER, folder: String? = "content://mihon"): Long {
+        val pages = (1..n).map { i ->
+            val (rel, dir) = repo.files.newPageDir()
+            File(dir, "original.png").writeText("p$i")
+            StudioPage(chapterId = 0, index = 0, file = "$rel/original.png", width = 100, height = 150)
+        }
+        settings.setStudioSaveTreeUri(folder)
+        settings.setStudioSaveFormat(format)
+        return repo.import(ImportTarget.NewManga(Manga(title = "M", srcLang = Lang.JA, tgtLang = Lang.EN), Chapter(mangaId = 0)), pages)
+    }
+
+    private fun saver(failOn: String? = null) = ChapterSaver(
+        repo,
+        settings,
+        SaveDestination(targets),
+        FakeComposer { page -> page.file.substringAfterLast('/') }.apply { this.failOn = failOn },
+    )
+
+    @Test
+    fun aFinishedChapterLandsInItsSeriesFolder() = runBlocking<Unit> {
+        val id = chapter(2)
+        val saved = saver().save(id)
+        assertTrue("$saved", saved is ChapterSave.Saved)
+        assertEquals(2, (saved as ChapterSave.Saved).pages)
+        val pages = File(mihon, "local/M").walkTopDown().filter { it.isFile && it.name.startsWith("00") }.toList()
+        assertEquals("two pages written", 2, pages.size)
+        assertTrue(File(mihon, "local/M/.nomedia").exists())
+    }
+
+    @Test
+    fun theArchiveShapeWritesOneFileBesideTheSeries() = runBlocking<Unit> {
+        val id = chapter(2, format = SaveFormat.CBZ)
+        val saved = saver().save(id)
+        assertTrue("$saved", saved is ChapterSave.Saved)
+        val archives = File(mihon, "local/M").listFiles().orEmpty().filter { it.name.endsWith(".cbz") }
+        assertEquals(1, archives.size)
+        assertTrue("an archive holds both pages", archives[0].length() > 0)
+    }
+
+    @Test
+    fun aBatchWithNoSaveFolderWritesNothingAndSaysSo() = runBlocking<Unit> {
+        val id = chapter(2, folder = null)
+        assertEquals(ChapterSave.NotChosen, saver().save(id))
+        assertFalse(File(mihon, "local").exists())
+    }
+
+    @Test
+    fun aSaveFolderWhoseGrantIsGoneIsReportedRatherThanWrittenTo() = runBlocking<Unit> {
+        val id = chapter(2)
+        targets.dirs.remove("content://mihon")
+        assertEquals(ChapterSave.FolderGone, saver().save(id))
+    }
+
+    @Test
+    fun aPageThatCannotBeDrawnLeavesNothingBehind() = runBlocking<Unit> {
+        val id = chapter(2)
+        val failed = saver(failOn = "original.png").save(id)
+        assertTrue("$failed", failed is ChapterSave.Failed)
+        val left = File(mihon, "local/M").walkTopDown().filter { it.isFile }.toList()
+        assertEquals("a half-written chapter is taken back", emptyList<File>(), left)
+    }
+}

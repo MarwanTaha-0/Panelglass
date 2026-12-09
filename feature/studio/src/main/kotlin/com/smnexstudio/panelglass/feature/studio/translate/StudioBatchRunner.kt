@@ -4,6 +4,8 @@ import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.BatchStatus
+import com.smnexstudio.panelglass.feature.studio.source.ChapterSave
+import com.smnexstudio.panelglass.feature.studio.source.ChapterWriter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,6 +40,7 @@ class StudioBatchRunner @Inject constructor(
     private val translator: StudioTranslator,
     private val repo: StudioRepository,
     private val settings: SettingsRepository,
+    private val saver: ChapterWriter = ChapterWriter.None,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -170,10 +173,29 @@ class StudioBatchRunner @Inject constructor(
 
             q = q.copy(pagesBefore = q.pagesBefore + end.done, pagesInCurrent = 0, updatedAt = now())
                 .withStatus(index, statusOf(end.phase))
+            // A chapter that was read and translated is written back before it counts as done: a chapter the library
+            // never got is not finished, however well its pages came out.
+            if (end.phase == RunPhase.DONE) {
+                val saved = saver.save(chapterId)
+                q = q.withStatus(index, statusOf(saved))
+                write(q)
+                // Nothing later would go differently: the save folder's access is gone for every chapter, so the batch
+                // stops here rather than failing each remaining chapter the same way.
+                if (saved == ChapterSave.FolderGone) break
+                continue
+            }
             write(q)
             if (end.phase == RunPhase.CANCELLED) break
         }
         finish(q)
+    }
+
+    /** A save's outcome as the batch records it: written or nothing to write into is done, a failure is a failure. */
+    private fun statusOf(save: ChapterSave): BatchStatus = when (save) {
+        is ChapterSave.Saved -> BatchStatus.DONE
+        ChapterSave.NotChosen -> BatchStatus.DONE
+        ChapterSave.FolderGone -> BatchStatus.FAILED
+        is ChapterSave.Failed -> BatchStatus.FAILED
     }
 
     private fun finish(q: BatchQueue) {

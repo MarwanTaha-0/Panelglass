@@ -1,0 +1,103 @@
+package com.smnexstudio.panelglass.feature.studio.source
+
+import android.net.Uri
+import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.model.SaveFormat
+import com.smnexstudio.panelglass.feature.studio.export.ExportContent
+import com.smnexstudio.panelglass.feature.studio.export.ExportNames
+import com.smnexstudio.panelglass.feature.studio.export.PageComposer
+import com.smnexstudio.panelglass.feature.studio.export.PageQuality
+import java.io.OutputStream
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** What became of a finished chapter's save. */
+sealed interface ChapterSave {
+    /** Written into the library: [folder] holds [pages] pages. */
+    data class Saved(val folder: String, val pages: Int) : ChapterSave
+
+    /** No save folder has been picked: the chapter is finished and nothing is written back. */
+    data object NotChosen : ChapterSave
+
+    /** The save folder was picked and the app can no longer write to it (the grant is gone, the card is out). */
+    data object FolderGone : ChapterSave
+
+    /** The write itself failed, and nothing of the chapter was left behind. */
+    data class Failed(val reason: String) : ChapterSave
+}
+
+/**
+ * Writes a finished chapter back into the Mihon library. A seam: the batch runner decides what a save's outcome means
+ * for the batch, and its own tests need no library folder, no composer and no database to say so.
+ */
+interface ChapterWriter {
+    suspend fun save(chapterId: Long): ChapterSave
+
+    /** A batch with nothing to write into: every chapter finishes, none is written back. */
+    object None : ChapterWriter {
+        override suspend fun save(chapterId: Long): ChapterSave = ChapterSave.NotChosen
+    }
+}
+
+/**
+ * The save a batch actually performs: the chapter as the Studio has it now (the translated page, exactly what an export
+ * would write) into the folder and shape the user picked.
+ *
+ * It reads everything at the moment of saving rather than when the batch started, because a batch can run for an hour
+ * and a phone changes under it: the save folder's access can be revoked, and the chapter's pages are only all there
+ * once the chapter's run has finished. The name on disk is the export's own chapter name, so a saved chapter and an
+ * exported one are found the same way, and the series folder is found by name key rather than by exact string.
+ */
+@Singleton
+class ChapterSaver @Inject constructor(
+    private val repo: StudioRepository,
+    private val settings: SettingsRepository,
+    private val destination: SaveDestination,
+    private val composer: PageComposer,
+) : ChapterWriter {
+
+    override suspend fun save(chapterId: Long): ChapterSave {
+        val chapter = repo.getChapter(chapterId) ?: return ChapterSave.Failed("chapter $chapterId is gone")
+        val manga = repo.getManga(chapter.mangaId) ?: return ChapterSave.Failed("the chapter's series is gone")
+        val pages = repo.pageList(chapterId)
+        if (pages.isEmpty()) return ChapterSave.Failed("chapter ${chapter.id} has no pages")
+        val ready = destination.ready(settings.current().studioSaveTreeUri, settings.current().studioSaveFormat)
+        val ok = when (ready) {
+            is SaveDestination.Ready.Ok -> ready
+            SaveDestination.Ready.NotChosen -> return ChapterSave.NotChosen
+            SaveDestination.Ready.PermissionLost -> return ChapterSave.FolderGone
+        }
+        val order = repo.chapterList(manga.id)
+        val source = SourceChapter(
+            name = ExportNames.chapterFolder(chapter, order.indexOfFirst { it.id == chapter.id } + 1),
+            uri = Uri.EMPTY,
+            format = ChapterFormat.FOLDER,
+            number = chapter.number,
+            title = chapter.title,
+            pages = pages.size,
+            size = 0L,
+            info = null,
+        )
+        val names = pages.indices.map { ExportNames.pageFile(it, pages.size) }
+        val lang = chapter.language ?: manga.tgtLang
+        // The page is drawn into the destination as it is written: a batch holds one page in memory, never a chapter.
+        val body: suspend (Int, OutputStream) -> Unit = { index, out ->
+            val drawn = composer.write(pages[index], lang, out, PageQuality.PNG, ExportContent.TRANSLATED)
+            if (!drawn) throw LocalSave.SaveFailed(LocalSave.SaveFailed.Reason.PAGE_FAILED, names[index])
+        }
+        return try {
+            val written = when (ok.format) {
+                SaveFormat.FOLDER -> ok.save.chapter(manga.title, source, names, body)
+                SaveFormat.CBZ -> ok.save.archive(manga.title, source, names, body)
+            }
+            ChapterSave.Saved(written.chapterFolder, written.pages)
+        } catch (e: LocalSave.SaveFailed) {
+            ChapterSave.Failed("${e.reason} ${e.about}")
+        } catch (e: java.io.IOException) {
+            ChapterSave.Failed(e.message.orEmpty())
+        } catch (e: SecurityException) {
+            ChapterSave.Failed(e.message.orEmpty())
+        }
+    }
+}

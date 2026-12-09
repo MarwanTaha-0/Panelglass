@@ -133,4 +133,6 @@ class SystemSourceTree @Inject constructor(@ApplicationContext private val conte
 abstract class SourceTreeModule {
     @Binds
     abstract fun sourceTree(impl: SystemSourceTree): SourceTree
+    @Binds
+    abstract fun chapterWriter(impl: ChapterSaver): ChapterWriter
 }
