@@ -1,0 +1,220 @@
+package com.smnexstudio.panelglass.feature.studio.source
+
+import android.net.Uri
+import com.smnexstudio.panelglass.core.model.ChapterNumber
+import com.smnexstudio.panelglass.core.model.ComicInfo
+import com.smnexstudio.panelglass.core.model.NaturalOrder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** How a chapter is stored: a folder of images, or one archive. */
+enum class ChapterFormat {
+    FOLDER, CBZ, ZIP, SEVEN_Z, CB7,
+
+    /** A RAR archive: recognised, listed, and refused by the importer, exactly as a single pick refuses it. */
+    RAR,
+
+    /** Anything else a series folder may hold (a tar, an epub): listed, never read. */
+    OTHER,
+    ;
+
+    /** Whether the importer can read a chapter in this format. */
+    val readable: Boolean get() = this == FOLDER || this == CBZ || this == ZIP || this == SEVEN_Z || this == CB7
+}
+
+/**
+ * One chapter of a series on disk: its number as printed, its own title, how many pages it holds and how it is stored.
+ * Nothing here is a path: [uri] is the folder or the archive itself, and [name] is only ever used to label and order.
+ */
+data class SourceChapter(
+    val name: String,
+    val uri: Uri,
+    val format: ChapterFormat,
+    /** From the chapter's `ComicInfo.xml` `Number`, else from its folder name; null when it has neither. */
+    val number: Float?,
+    /** The chapter's own title: `ComicInfo` `Title`, else what the name says after the number. */
+    val title: String,
+    val pages: Int,
+    val size: Long,
+    val info: ComicInfo?,
+    /** The first page, when the chapter is a folder of images; a series without a cover file borrows it. */
+    val cover: Uri? = null,
+) {
+    /** The number as it is printed (`12`, `12.5`); null when the chapter has none. */
+    val numberLabel: String? get() = ChapterNumber.label(number)
+
+    val readable: Boolean get() = format.readable
+}
+
+/**
+ * One series found under the picked folder, with every chapter it holds. [key] is its path under the picked folder
+ * (`local/Blue Box`, `downloads/MangaDex/Blue Box`), which is what a second scan recognises it by.
+ */
+data class SourceSeries(
+    val name: String,
+    val uri: Uri,
+    val key: String,
+    /** The series' own `ComicInfo.xml`, else the first chapter's (Mihon's own fallback order). */
+    val info: ComicInfo?,
+    val chapters: List<SourceChapter>,
+    /** The series' `cover.*` file when it has one, else the first page of the first folder chapter. */
+    val cover: Uri? = null,
+) {
+    val pages: Int get() = chapters.sumOf { it.pages }
+
+    val size: Long get() = chapters.sumOf { it.size }
+
+    /** The title to show: the one `ComicInfo` names, else the folder's (a folder name may be sanitised). */
+    val title: String get() = info?.series?.trim().orEmpty().ifEmpty { name }
+}
+
+/**
+ * What a Mihon folder holds, read without writing anything. Both layouts are read the same way: a series is
+ * `<picked>/local/<series>/` or `<picked>/downloads/<source>/<series>/`, its chapters are folders of images or single
+ * archives, and the folder above a series (Mihon's source name) is recognised and skipped rather than listed as a
+ * series itself. The picked folder may be any of the three levels — `Mihon`, `Mihon/local`, or one series — and the
+ * same walk finds what is below it.
+ *
+ * Chapters come back in numeric order (`10`, `10.5`, `11`), from the numbers the chapters carry, never from the order
+ * the folders sort in as text. Hidden entries (`.nomedia`, `.noxml`) and Mihon's `_tmp` leftovers are skipped, as
+ * Mihon itself skips them. The scan only lists names and sizes: no page is read, so a series costs one listing per
+ * folder and one archive index per archive.
+ */
+@Singleton
+class MihonScan @Inject constructor(private val tree: SourceTree) {
+
+    /** Every series under [root], by name; empty when it holds none. Throws [SourceGone] when it cannot be read. */
+    suspend fun library(root: Uri): List<SourceSeries> = withContext(Dispatchers.IO) {
+        val found = ArrayList<SourceSeries>()
+        val children = visible(tree.children(root))
+        when (classify(children)) {
+            Kind.SERIES -> found += series(tree.name(root), root, children, tree.name(root))
+            Kind.SOURCE -> children.filter { it.directory }.forEach { walk(it, it.name, 1, found) }
+            Kind.OTHER -> Unit
+        }
+        found.sortedWith(Comparator { a, b -> NaturalOrder.compare(a.name, b.name) })
+    }
+
+    private suspend fun walk(dir: SourceEntry, key: String, depth: Int, into: MutableList<SourceSeries>) {
+        currentCoroutineContext().ensureActive()
+        if (depth > MAX_DEPTH) return
+        val children = visible(tree.children(dir.uri))
+        when (classify(children)) {
+            Kind.SERIES -> into += series(dir.name, dir.uri, children, key)
+            Kind.SOURCE -> children.filter { it.directory }.forEach { walk(it, "$key/${it.name}", depth + 1, into) }
+            Kind.OTHER -> Unit
+        }
+    }
+
+    /**
+     * What a folder is: a series when its chapters are directly inside it, the folder above series when its own
+     * children are series, or neither. Told apart by one level of evidence: the first few child folders either hold
+     * pages (so they are chapters, and this folder is a series) or hold folders or archives (so they are series, and
+     * this one is the source level Mihon puts above them).
+     */
+    private suspend fun classify(children: List<SourceEntry>): Kind {
+        if (children.isEmpty()) return Kind.OTHER
+        val folders = children.filter { it.directory }
+        if (folders.isEmpty()) return if (children.any { archiveFormat(it.name) != null }) Kind.SERIES else Kind.OTHER
+        for (folder in folders.take(EVIDENCE)) {
+            val inner = visible(tree.children(folder.uri))
+            // A folder holding folders or archives holds series: a chapter is a folder of pages or one archive file.
+            if (inner.any { it.directory || archiveFormat(it.name) != null }) return Kind.SOURCE
+            if (inner.any { isPage(it.name) }) return Kind.SERIES
+        }
+        return Kind.OTHER
+    }
+
+    private suspend fun series(name: String, uri: Uri, children: List<SourceEntry>, key: String): SourceSeries {
+        val chapters = children.filter { isChapter(it) }
+            .map { chapter(it) }
+            .sortedWith(Comparator { a, b -> ChapterNumber.compare(a.number, a.name, b.number, b.name) })
+        val own = children.firstOrNull { !it.directory && it.name.equals(COMIC_INFO, ignoreCase = true) }
+        val info = own?.let { tree.read(it.uri, ComicInfo.MAX_BYTES) }?.let(ComicInfo::parse)
+            ?: chapters.firstNotNullOfOrNull { it.info }
+        val cover = children.firstOrNull { !it.directory && isCover(it.name) }?.uri
+            ?: chapters.firstNotNullOfOrNull { it.cover }
+        return SourceSeries(name, uri, key, info, chapters, cover)
+    }
+
+    private suspend fun chapter(entry: SourceEntry): SourceChapter {
+        val name = if (entry.directory) entry.name else entry.name.substringBeforeLast('.', entry.name)
+        if (!entry.directory) {
+            val format = archiveFormat(entry.name) ?: ChapterFormat.OTHER
+            if (!format.readable) return SourceChapter(name, entry.uri, format, ChapterNumber.parse(null, name), title(name), 0, entry.size, null)
+            val archive = tree.archive(entry.uri)
+            val info = archive?.info
+            return SourceChapter(
+                name = name,
+                uri = entry.uri,
+                format = format,
+                number = ChapterNumber.parse(info?.number, name),
+                title = info?.title?.trim().orEmpty().ifEmpty { title(name) },
+                pages = archive?.names?.count { isPage(it) } ?: 0,
+                size = entry.size,
+                info = info,
+            )
+        }
+        val children = visible(tree.children(entry.uri))
+        val pages = children.filter { !it.directory && isPage(it.name) }.sortedWith(Comparator { a, b -> NaturalOrder.compare(a.name, b.name) })
+        val info = children.firstOrNull { !it.directory && it.name.equals(COMIC_INFO, ignoreCase = true) }
+            ?.let { tree.read(it.uri, ComicInfo.MAX_BYTES) }?.let(ComicInfo::parse)
+        return SourceChapter(
+            name = name,
+            uri = entry.uri,
+            format = ChapterFormat.FOLDER,
+            number = ChapterNumber.parse(info?.number, name),
+            title = info?.title?.trim().orEmpty().ifEmpty { title(name) },
+            pages = pages.size,
+            size = children.sumOf { it.size },
+            info = info,
+            cover = pages.firstOrNull()?.uri,
+        )
+    }
+
+    private fun title(name: String): String = ChapterNumber.read(name).title
+
+    /** A chapter: a folder of images, or one archive. Anything else a series folder holds is not a chapter. */
+    private fun isChapter(entry: SourceEntry): Boolean = entry.directory || archiveFormat(entry.name) != null
+
+    /** What the scan reads, as opposed to the series' own metadata and cover files. */
+    private fun visible(entries: List<SourceEntry>): List<SourceEntry> = entries.filter { entry ->
+        !entry.name.startsWith(".") &&
+            !entry.name.endsWith("_tmp", ignoreCase = true) &&
+            !entry.name.equals("Thumbs.db", ignoreCase = true)
+    }
+
+    private fun isCover(name: String): Boolean = name.substringBeforeLast('.', name).equals("cover", ignoreCase = true) && isPage(name)
+
+    private enum class Kind { SERIES, SOURCE, OTHER }
+
+    companion object {
+        private const val COMIC_INFO = "ComicInfo.xml"
+
+        /** How far below the picked folder a series can sit: `downloads/<source>/<series>` is three. */
+        private const val MAX_DEPTH = 4
+
+        /** How many child folders are looked into before a folder is given up on (an empty chapter, a stray one). */
+        private const val EVIDENCE = 3
+
+        /** Extensions a page can have, as Mihon's own page loaders accept them. */
+        private val PAGE_EXT = setOf("jpg", "jpeg", "png", "webp", "gif", "avif", "bmp", "jxl", "jp2", "heic", "heif", "jfif")
+
+        fun isPage(name: String): Boolean = name.substringAfterLast('.', "").lowercase() in PAGE_EXT
+
+        /** The chapter format an archive's name promises; null for a name that is not an archive. */
+        fun archiveFormat(name: String): ChapterFormat? = when (name.substringAfterLast('.', "").lowercase()) {
+            "cbz" -> ChapterFormat.CBZ
+            "zip" -> ChapterFormat.ZIP
+            "cb7" -> ChapterFormat.CB7
+            "7z" -> ChapterFormat.SEVEN_Z
+            "rar", "cbr" -> ChapterFormat.RAR
+            "tar", "cbt", "epub" -> ChapterFormat.OTHER
+            else -> null
+        }
+    }
+}

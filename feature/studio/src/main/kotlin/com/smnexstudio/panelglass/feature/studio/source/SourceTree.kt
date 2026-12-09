@@ -1,0 +1,136 @@
+package com.smnexstudio.panelglass.feature.studio.source
+
+import android.content.Context
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.provider.DocumentsContract
+import com.smnexstudio.panelglass.core.model.ComicInfo
+import com.smnexstudio.panelglass.feature.studio.importer.ArchiveReader
+import com.smnexstudio.panelglass.feature.studio.importer.ImportLimits
+import com.smnexstudio.panelglass.feature.studio.importer.readAtMost
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** One entry of a Mihon folder: a folder, or a file inside one. [size] is 0 when the provider does not say. */
+data class SourceEntry(val name: String, val uri: Uri, val directory: Boolean, val size: Long = 0)
+
+/** What a chapter archive holds: every entry a page can come from, and its `ComicInfo.xml` when it has one. */
+data class SourceArchive(val names: List<String>, val info: ComicInfo?)
+
+/**
+ * The picked Mihon folder, as the scan needs it: read a folder's entries, read a text file, read an archive. Written
+ * as a seam so the layout rules above it are testable on the JVM against a fake, exactly like `ExportTarget` is for
+ * the other direction.
+ *
+ * There is deliberately **no write method**: the grant is read-only and nothing in the feature can even ask for one.
+ * Every call throws [SourceGone] when the folder can no longer be read, which is what a revoked permission or a
+ * removed SD card looks like.
+ */
+interface SourceTree {
+    /** [uri]'s own display name. */
+    suspend fun name(uri: Uri): String
+
+    /** [uri]'s direct children, hidden ones included (the scan skips them). */
+    suspend fun children(uri: Uri): List<SourceEntry>
+
+    /** A text file's bytes as UTF-8, at most [maxBytes]; null when it cannot be read. */
+    suspend fun read(uri: Uri, maxBytes: Int): String?
+
+    /** An archive's page candidates and its `ComicInfo.xml`; null when it cannot be opened or is not an archive. */
+    suspend fun archive(uri: Uri): SourceArchive?
+}
+
+/** The picked folder, or a folder inside it, can no longer be read: the grant is gone or the folder was removed. */
+class SourceGone(message: String, cause: Throwable? = null) : IOException(message, cause)
+
+@Singleton
+class SystemSourceTree @Inject constructor(@ApplicationContext private val context: Context) : SourceTree {
+    private val resolver get() = context.contentResolver
+
+    /** Where an archive inside an archive is unpacked while it is read; the scan's own, so no import shares it. */
+    private val scratch = File(context.cacheDir, "source-scan")
+
+    override suspend fun name(uri: Uri): String = withContext(Dispatchers.IO) {
+        runCatching {
+            resolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast(':').orEmpty()
+    }
+
+    override suspend fun children(uri: Uri): List<SourceEntry> = withContext(Dispatchers.IO) {
+        val children = runCatching {
+            DocumentsContract.buildChildDocumentsUriUsingTree(uri, DocumentsContract.getDocumentId(uri))
+        }.getOrElse { throw SourceGone("the folder cannot be listed", it) }
+        val cursor = try {
+            resolver.query(children, PROJECTION, null, null, null)
+        } catch (e: SecurityException) {
+            throw SourceGone("the folder's permission is gone", e)
+        } catch (e: IllegalArgumentException) {
+            throw SourceGone("the folder is gone", e)
+        } ?: throw SourceGone("the folder is gone")
+        cursor.use { c ->
+            val entries = ArrayList<SourceEntry>(c.count)
+            while (c.moveToNext()) {
+                val name = c.getString(1) ?: continue
+                entries += SourceEntry(
+                    name = name,
+                    uri = DocumentsContract.buildDocumentUriUsingTree(uri, c.getString(0)),
+                    directory = c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR,
+                    size = if (c.isNull(3)) 0L else c.getLong(3),
+                )
+            }
+            entries
+        }
+    }
+
+    override suspend fun read(uri: Uri, maxBytes: Int): String? = withContext(Dispatchers.IO) {
+        runCatching { resolver.openInputStream(uri)?.use { String(it.readAtMost(maxBytes), Charsets.UTF_8) } }.getOrNull()
+    }
+
+    override suspend fun archive(uri: Uri): SourceArchive? = withContext(Dispatchers.IO) {
+        val pfd = runCatching { resolver.openFileDescriptor(uri, "r") }.getOrNull() ?: return@withContext null
+        try {
+            ParcelFileDescriptor.AutoCloseInputStream(pfd).use { stream ->
+                stream.channel.use { channel ->
+                    val names = ArrayList<String>()
+                    val info = ArchiveReader(ImportLimits(), scratch.apply { mkdirs() })
+                        .read(channel, onImage = { name, _ -> names += name })
+                    SourceArchive(names, info)
+                }
+            }
+        } catch (e: IOException) {
+            // An archive the importer refuses (RAR, encrypted, a lie about its own sizes) is a chapter with no page
+            // count, not a scan that fails: the row says so and the rest of the series still lists.
+            null
+        } catch (e: RuntimeException) {
+            // commons-compress throws its own unchecked exceptions (a 7z header needing more memory than allowed).
+            null
+        }
+    }
+
+    private companion object {
+        val PROJECTION = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+        )
+    }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class SourceTreeModule {
+    @Binds
+    abstract fun sourceTree(impl: SystemSourceTree): SourceTree
+}
