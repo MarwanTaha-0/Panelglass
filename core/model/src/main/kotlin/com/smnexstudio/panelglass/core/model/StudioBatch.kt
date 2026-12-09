@@ -15,6 +15,13 @@ enum class BatchStatus {
     FAILED,
     /** Stopped by the user. */
     CANCELLED,
+    /**
+     * Its copies are gone, or a copy was cut short: the chapter has to be copied from the folder again before it can
+     * run. A batch keeps its chapter copies only while it works on that chapter (a whole series copied into app storage
+     * is exactly what a phone short of room cannot hold), so a crash between saving a chapter's output and marking it
+     * done leaves it here rather than done, and a resume copies it again.
+     */
+    NEEDS_COPY,
 }
 
 /** One chapter in a batch: which chapter, and how far it got. */
@@ -59,8 +66,10 @@ data class BatchQueue(
     /** Pages done across the batch. */
     val pagesDone: Int get() = (pagesBefore + pagesInCurrent).coerceAtMost(pagesTotal.coerceAtLeast(0))
 
-    /** Whether any chapter is still to be done. */
-    val active: Boolean get() = items.any { it.status == BatchStatus.RUNNING || it.status == BatchStatus.QUEUED }
+    /** Whether any chapter is still to be done. A chapter waiting to be copied again is still to be done. */
+    val active: Boolean get() = items.any {
+        it.status == BatchStatus.RUNNING || it.status == BatchStatus.QUEUED || it.status == BatchStatus.NEEDS_COPY
+    }
 
     /** How much of the batch is done, 0–100. */
     fun percent(): Int = when {
@@ -84,9 +93,9 @@ data class BatchQueue(
     fun withStatus(index: Int, status: BatchStatus): BatchQueue =
         if (index !in items.indices) this else copy(items = items.toMutableList().also { it[index] = it[index].copy(status = status) })
 
-    /** The first chapter still to be done: where a resumed batch starts. */
+    /** The first chapter still to be done: where a resumed batch starts, and where one waiting to be copied again does. */
     fun resumeIndex(): Int? = items
-        .indexOfFirst { it.status == BatchStatus.QUEUED || it.status == BatchStatus.RUNNING }
+        .indexOfFirst { it.status == BatchStatus.QUEUED || it.status == BatchStatus.RUNNING || it.status == BatchStatus.NEEDS_COPY }
         .takeIf { it >= 0 }
 
     companion object {

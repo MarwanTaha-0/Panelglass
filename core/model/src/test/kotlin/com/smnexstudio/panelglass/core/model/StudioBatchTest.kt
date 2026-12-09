@@ -55,4 +55,12 @@ class StudioBatchTest {
         assertFalse(done.active)
         assertNull(done.resumeIndex())
     }
+
+    @Test fun aChapterWhoseCopiesAreGoneIsNotDoneAndIsWhereTheBatchCarriesOn() {
+        val q = BatchQueue.of(listOf(11L, 22L, 33L), now = 0)
+            .withStatus(0, BatchStatus.DONE).withStatus(1, BatchStatus.NEEDS_COPY)
+        assertTrue(q.active)
+        assertEquals(1, q.resumeIndex())
+        assertEquals(2, q.items.count { it.status != BatchStatus.DONE })
+    }
 }
