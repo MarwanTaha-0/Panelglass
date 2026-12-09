@@ -68,13 +68,16 @@ class LocalSave(private val target: ExportTarget) {
         val reusedChapter = chapterDir != null
         val created = ArrayList<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>()
         try {
+            // A series folder this call created is this call's to take back: a failed chapter must not leave an empty
+            // series behind in the library, which is what the user would see as a series with nothing in it.
+            if (!reusedSeries) created += com.smnexstudio.panelglass.feature.studio.export.ExportEntry(seriesDir, series.trim(), true)
             if (!reusedChapter) created += com.smnexstudio.panelglass.feature.studio.export.ExportEntry(dir, chapter.name, true)
             // A chapter folder this tool created carries a marker, so a later batch can tell its own output from the
             // user's own rips without a database: only what carries the marker may be replaced.
             if (!reusedChapter) write(dir, OURS, "application/octet-stream", created) { }
             // The series folder gets Mihon's marker once, and an existing one is never touched.
             if (existing.none { it.name.equals(NOMEDIA, ignoreCase = true) }) {
-                target.write(seriesDir, NOMEDIA, "application/octet-stream") { }
+                write(seriesDir, NOMEDIA, "application/octet-stream", created) { }
             }
             pages.forEachIndexed { index, name ->
                 write(dir, name, mimeOf(name), created) { out -> body(index, out) }
@@ -145,6 +148,7 @@ class LocalSave(private val target: ExportTarget) {
         val name = chapter.name.trim() + ".cbz"
         val created = ArrayList<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>()
         try {
+            if (!reusedSeries) created += com.smnexstudio.panelglass.feature.studio.export.ExportEntry(seriesDir, series.trim(), true)
             write(seriesDir, name, "application/vnd.comicbook+zip", created) { out ->
                 val zip = ZipOutputStream(out).apply { setLevel(Deflater.BEST_SPEED) }
                 pages.forEachIndexed { index, page ->
