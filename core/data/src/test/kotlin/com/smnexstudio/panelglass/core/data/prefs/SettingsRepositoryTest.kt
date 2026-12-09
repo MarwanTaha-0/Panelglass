@@ -210,4 +210,16 @@ class SettingsRepositoryTest {
         repo.setPageTranslateTarget("de")
         assertEquals("de", repo.pageTranslateTargetFlow.first())
     }
+
+    /** The Mihon folder is remembered until it is forgotten; forgetting it leaves no folder behind at all. */
+    @Test fun theMihonFolderIsRememberedUntilItIsForgotten() = runBlocking {
+        assertNull(repo.current().mihonTreeUri)
+        val tree = "content://com.android.externalstorage.documents/tree/primary%3AMihon"
+        repo.setMihonTreeUri(tree)
+        assertEquals(tree, repo.current().mihonTreeUri)
+        repo.setMihonTreeUri(null)
+        assertNull(repo.current().mihonTreeUri)
+        repo.setMihonTreeUri("")
+        assertNull(repo.current().mihonTreeUri, "a blank folder is no folder")
+    }
 }

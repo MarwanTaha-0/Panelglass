@@ -44,6 +44,11 @@ data class Settings(
      * null for `Download/Panelglass`.
      */
     val studioExportFolder: String? = null,
+    /**
+     * The folder the user picked as their Mihon library (a persisted tree URI, read-only), remembered so a second
+     * visit needs no picker; null until the first pick.
+     */
+    val mihonTreeUri: String? = null,
     /** Models and language packs download over Wi-Fi only (Settings › Models & downloads); off allows mobile data too. */
     val downloadWifiOnly: Boolean = true,
     /** Server address for Custom AI; not a secret. */

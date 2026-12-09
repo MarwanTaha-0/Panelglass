@@ -66,6 +66,8 @@ class SettingsRepository @Inject constructor(
         val autoUpdateCheck = booleanPreferencesKey("autoUpdateCheck")
         val studioOnlyWhileCharging = booleanPreferencesKey("studioOnlyWhileCharging")
         val studioExportFolder = stringPreferencesKey("studioExportFolder")
+        /** The Mihon library folder (a tree URI with a read-only grant). */
+        val mihonTree = stringPreferencesKey("mihonTreeUri")
         val studioRunChapter = longPreferencesKey("studioRunChapter")
         /** The user's own OpenAI-compatible server for the "Custom AI" engine; an address, not a secret. */
         val customBaseUrl = stringPreferencesKey("customBaseUrl")
@@ -102,6 +104,7 @@ class SettingsRepository @Inject constructor(
             autoUpdateCheck = p[K.autoUpdateCheck] ?: d.autoUpdateCheck,
             studioOnlyWhileCharging = p[K.studioOnlyWhileCharging] ?: d.studioOnlyWhileCharging,
             studioExportFolder = p[K.studioExportFolder]?.takeIf { it.isNotBlank() },
+            mihonTreeUri = p[K.mihonTree]?.takeIf { it.isNotBlank() },
             downloadWifiOnly = p[K.downloadWifiOnly] ?: d.downloadWifiOnly,
             customBaseUrl = p[K.customBaseUrl] ?: d.customBaseUrl,
         )
@@ -202,6 +205,11 @@ class SettingsRepository @Inject constructor(
     /** The Studio's default export folder (a persisted tree URI); null goes back to `Download/Panelglass`. */
     suspend fun setStudioExportFolder(uri: String?) {
         dataStore.edit { p -> if (uri.isNullOrBlank()) p.remove(K.studioExportFolder) else p[K.studioExportFolder] = uri }
+    }
+
+    /** The Mihon library folder the user picked; null forgets it (the grant is dropped separately). */
+    suspend fun setMihonTreeUri(uri: String?) {
+        dataStore.edit { p -> if (uri.isNullOrBlank()) p.remove(K.mihonTree) else p[K.mihonTree] = uri }
     }
 
     /**
