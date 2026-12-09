@@ -76,16 +76,35 @@ class StudioBatchRunner @Inject constructor(
         }
     }
 
+    /** The batch a killed process left part-done, held back for the user to decide on; null when there is nothing. */
+    private var pending: BatchQueue? = null
+
     /**
-     * Carries on a batch the system stopped (the app killed, the phone rebooted): the record in DataStore, from its
-     * first unfinished chapter. That chapter's own run resumes at the first page missing a stage, so no finished page
-     * is done twice. Nothing when no batch was cut short.
+     * The batch the system stopped (the app killed, the phone rebooted), for the prompt on app open. It only reads:
+     * nothing is started, nothing is written, and the batch stays exactly where it stopped until [resumePending]. Null
+     * when no batch was cut short, or when one is already going.
      */
-    suspend fun resumeInterrupted() {
-        val saved = settings.studioBatch() ?: return
-        if (!saved.active || _queue.value?.active == true) return
+    suspend fun pendingResume(): BatchQueue? {
+        val saved = settings.studioBatch() ?: return null
+        if (!saved.active || _queue.value?.active == true || job?.isActive == true) return null
+        pending = saved
+        return saved
+    }
+
+    /**
+     * Carries on the batch [pendingResume] offered, and only after the user said yes. It starts at the record's first
+     * unfinished chapter, whose own run resumes at the first page missing a stage, so no finished page is done twice.
+     */
+    fun resumePending() {
+        val saved = pending ?: return
+        pending = null
         _queue.value = saved
         launchDrive(saved, resume = true)
+    }
+
+    /** Leaves the batch where it stopped (the user said not now); it can be picked up again from the studio. */
+    fun dismissPending() {
+        pending = null
     }
 
     /** The user's pause: the chapter in progress stops before its next page, and the batch stays where it is. */

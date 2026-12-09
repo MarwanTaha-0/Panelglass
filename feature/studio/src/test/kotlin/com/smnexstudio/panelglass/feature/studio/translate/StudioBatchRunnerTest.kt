@@ -146,7 +146,9 @@ class StudioBatchRunnerTest {
         settings.setStudioBatch(saved)
         stages.log.clear()
         val runner = StudioBatchRunner(translator(), repo, settings)
-        runner.resumeInterrupted()
+        assertNotNull("the cut-short batch is offered for a prompt", runner.pendingResume())
+        assertTrue("and nothing starts until the user answers", stages.log.isEmpty())
+        runner.resumePending()
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
         assertTrue(translated(second))
         // The finished chapter is not read again: only the second chapter's two pages are logged.
@@ -157,7 +159,7 @@ class StudioBatchRunnerTest {
     @Test fun nothingIsResumedWhenNoBatchWasCutShort() = runBlocking<Unit> {
         val ch = chapter(1)
         val runner = StudioBatchRunner(translator(), repo, settings)
-        runner.resumeInterrupted()
+        assertNull("nothing is offered when no batch was cut short", runner.pendingResume())
         assertNull(runner.queue.value)
         assertTrue(repo.pageList(ch)[0].stages.isEmpty())
     }
