@@ -13,8 +13,10 @@ permissions:
   contents: read
 
 concurrency:
+  # A push queues behind the run in flight instead of cancelling it: every commit on this branch gets its own verdict,
+  # and a cancelled run never leaves a commit unverified. Runner minutes are free on a public repository.
   group: debug-apk-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   apk:
