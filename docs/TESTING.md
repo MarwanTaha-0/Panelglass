@@ -64,6 +64,7 @@ For architectural components under test, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## CI Reporting & Pull Request Integration
 
+- **Branch workflow (`.github/workflows/debug-apk.yml`):** Runs on every push to `mihon-batch`: the JVM unit tests beside a debug APK. Its concurrency group is the commit sha, so a push can never cancel or displace another commit's run and every commit ends with its own verdict.
 - **Automated Workflow (`.github/workflows/ci.yml`):** Runs on every pull request and push to `main`. Executes all JVM tests with `--continue`, calculates JaCoCo coverage, generates the HTML report, and builds the debug APK.
 - **Sticky Pull Request Comments:** A dedicated GitHub Actions job parses JUnit XML and posts a single unified comment summarizing verdicts, module-level coverage, and assertion deltas. Updates automatically on subsequent pushes.
 - **Artifact Preservation:** The interactive `test-report.html` and raw JUnit/JaCoCo XML are archived as build artifacts (retained for 30 days).
