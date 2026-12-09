@@ -26,6 +26,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
+/** The page pixel budget the app offers: 8 MP at the floor, 24 MP at the ceiling, 18 MP by default. */
+const val PAGE_BUDGET_MIN = 8_000_000
+const val PAGE_BUDGET_MAX = 24_000_000
+
 class SettingsRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>,
 ) {
@@ -48,6 +52,7 @@ class SettingsRepository @Inject constructor(
         val sfx = stringPreferencesKey("sfxMode")
         val free = stringPreferencesKey("freeTextMode")
         val quality = intPreferencesKey("patchQuality")
+        val pageBudget = intPreferencesKey("pagePixelBudget")
         val translateOnOpen = booleanPreferencesKey("translateOnOpen")
         val blockListUpdatedAt = longPreferencesKey("blockListUpdatedAt")
         val contextMode = stringPreferencesKey("contextMode")
@@ -100,6 +105,7 @@ class SettingsRepository @Inject constructor(
             sfxMode = p[K.sfx]?.let { enumOrNull<SfxMode>(it) } ?: d.sfxMode,
             freeTextMode = p[K.free]?.let { enumOrNull<FreeTextMode>(it) } ?: d.freeTextMode,
             patchQuality = p[K.quality] ?: d.patchQuality,
+            pagePixelBudget = (p[K.pageBudget] ?: d.pagePixelBudget).coerceIn(PAGE_BUDGET_MIN, PAGE_BUDGET_MAX),
             translateOnOpen = p[K.translateOnOpen] ?: d.translateOnOpen,
             blockListUpdatedAt = p[K.blockListUpdatedAt] ?: d.blockListUpdatedAt,
             appTheme = p[K.theme]?.let { AppTheme.fromId(it) } ?: d.appTheme,
@@ -206,6 +212,15 @@ class SettingsRepository @Inject constructor(
 
     /** The rendered patch quality, 0..100 (100 is lossless); the value a chapter's run reads when it starts. */
     suspend fun setPatchQuality(v: Int) { dataStore.edit { it[K.quality] = v.coerceIn(0, 100) } }
+
+    /** How much context a translation call carries; a chapter's run reads it when the chapter starts. */
+    suspend fun setContextMode(v: ContextMode) { dataStore.edit { it[K.contextMode] = v.name } }
+
+    /**
+     * The page pixel budget: a page bigger than this is halved before detection. Clamped to what the app allows, so a
+     * value can never be set high enough to decode a page the phone cannot hold.
+     */
+    suspend fun setPagePixelBudget(v: Int) { dataStore.edit { it[K.pageBudget] = v.coerceIn(PAGE_BUDGET_MIN, PAGE_BUDGET_MAX) } }
 
     suspend fun setStudioOnlyWhileCharging(v: Boolean) { dataStore.edit { it[K.studioOnlyWhileCharging] = v } }
 

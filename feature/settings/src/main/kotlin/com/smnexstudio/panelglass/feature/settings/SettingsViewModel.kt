@@ -42,6 +42,7 @@ import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.QwenBackend
 import com.smnexstudio.panelglass.core.model.RegionItem
 import com.smnexstudio.panelglass.core.model.RegionKind
+import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.TranslateRequest
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -309,6 +310,12 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setSfxMode(v: SfxMode) = viewModelScope.launch { repo.setSfxMode(v) }
+
+    fun setContextMode(v: ContextMode) = viewModelScope.launch { repo.setContextMode(v) }
+
+    fun setPatchQuality(v: Int) = viewModelScope.launch { repo.setPatchQuality(v) }
+
+    fun setPagePixelBudget(v: Int) = viewModelScope.launch { repo.setPagePixelBudget(v) }
 
     /** Settings › About: the installed version, and a check for a newer release (shown by the app-wide dialog). */
     val appVersion: String get() = updates.currentVersion

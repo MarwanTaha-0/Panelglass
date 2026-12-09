@@ -28,6 +28,11 @@ data class Settings(
     val sfxMode: SfxMode = SfxMode.REPLACE,
     val freeTextMode: FreeTextMode = FreeTextMode.ERASE,
     val patchQuality: Int = 100,
+    /**
+     * How many pixels a page may decode to before it is halved (18 MP, about 72 MB as ARGB). Lower shrinks oversized
+     * strips before detection, which costs very small text on very long pages; the app allows 8 to 24.
+     */
+    val pagePixelBudget: Int = 18_000_000,
     val translateOnOpen: Boolean = false,
     val blockListUpdatedAt: Long = 0L,
     val appTheme: AppTheme = AppTheme.DEFAULT,
