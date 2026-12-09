@@ -37,8 +37,8 @@ class SourceTreeTest {
         tree.folder("downloads/Asura Scans/Paper Moons").archive("downloads/Asura Scans/Paper Moons/Chapter 3.cbz", pages = 9)
         val library = scan()
         assertEquals(listOf("Blue Box", "Paper Moons"), library.map { it.name }.sorted())
-        assertTrue(library.none { it.name == "MangaDex" || it.name == "Asura Scans" }, "a source is not a series")
-        assertTrue(library.none { it.name == "downloads" }, "the layout folder is not a series either")
+        assertTrue("a source is not a series", library.none { it.name == "MangaDex" || it.name == "Asura Scans" })
+        assertTrue("the layout folder is not a series either", library.none { it.name == "downloads" })
     }
 
     @Test fun chaptersComeBackInNumericOrderNotFolderOrder() {
@@ -128,7 +128,7 @@ class SourceTreeTest {
     @Test fun aMissingGrantReadsAsGoneRatherThanAsAnEmptyLibrary() {
         tree.gone = true
         val thrown = runCatching { scan() }.exceptionOrNull()
-        assertTrue(thrown is SourceGone, "a revoked grant reads as gone, not as an empty library: $thrown")
+        assertTrue("a revoked grant reads as gone, not as an empty library: $thrown", thrown is SourceGone)
     }
 
     @Test fun aFolderThatHoldsNoSeriesHoldsNone() {
@@ -149,8 +149,8 @@ class SourceTreeTest {
             .text("local/Blue Box/Chapter 1/ComicInfo.xml", ComicInfo(number = "1").toXml())
         tree.text("local/Blue Box/ComicInfo.xml", ComicInfo(series = "Invented Stars").toXml())
         scan()
-        assertTrue(tree.read.isNotEmpty(), "the scan read the metadata it needs")
-        assertTrue(tree.read.all { it.endsWith("ComicInfo.xml") }, "and nothing else: ${tree.read}")
+        assertTrue("the scan read the metadata it needs", tree.read.isNotEmpty())
+        assertTrue("and nothing else: ${tree.read}", tree.read.all { it.endsWith("ComicInfo.xml") })
     }
 
     @Test fun aCoverIsFoundAndASeriesWithoutOneBorrowsItsFirstPage() {
