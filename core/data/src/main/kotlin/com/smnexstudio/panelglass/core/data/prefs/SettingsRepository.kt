@@ -15,6 +15,7 @@ import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.FreeTextMode
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.QwenBackend
+import com.smnexstudio.panelglass.core.model.SaveFormat
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.model.TranslationNotes
@@ -75,6 +76,10 @@ class SettingsRepository @Inject constructor(
         val studioExportFolder = stringPreferencesKey("studioExportFolder")
         /** The Mihon library folder (a tree URI with a read-only grant). */
         val mihonTree = stringPreferencesKey("mihonTreeUri")
+        /** Where a batch writes a finished chapter (a tree URI with a read and write grant). */
+        val studioSaveTree = stringPreferencesKey("studioSaveTreeUri")
+        /** Whether a finished chapter is a folder or one archive ([SaveFormat] name). */
+        val studioSaveFormat = stringPreferencesKey("studioSaveFormat")
         val studioRunChapter = longPreferencesKey("studioRunChapter")
         /** The chapter batch being worked through; JSON, so it can grow without a schema change. */
         val studioBatch = stringPreferencesKey("studioBatch")
@@ -115,6 +120,8 @@ class SettingsRepository @Inject constructor(
             studioOnlyWhileCharging = p[K.studioOnlyWhileCharging] ?: d.studioOnlyWhileCharging,
             studioExportFolder = p[K.studioExportFolder]?.takeIf { it.isNotBlank() },
             mihonTreeUri = p[K.mihonTree]?.takeIf { it.isNotBlank() },
+            studioSaveTreeUri = p[K.studioSaveTree]?.takeIf { it.isNotBlank() },
+            studioSaveFormat = p[K.studioSaveFormat]?.let { enumOrNull<SaveFormat>(it) } ?: d.studioSaveFormat,
             downloadWifiOnly = p[K.downloadWifiOnly] ?: d.downloadWifiOnly,
             customBaseUrl = p[K.customBaseUrl] ?: d.customBaseUrl,
         )
@@ -232,6 +239,20 @@ class SettingsRepository @Inject constructor(
     /** The Mihon library folder the user picked; null forgets it (the grant is dropped separately). */
     suspend fun setMihonTreeUri(uri: String?) {
         dataStore.edit { p -> if (uri.isNullOrBlank()) p.remove(K.mihonTree) else p[K.mihonTree] = uri }
+    }
+
+    /**
+     * Where a batch writes a finished chapter, as a tree URI the app holds read and write access to; null until the
+     * user picks one. Kept apart from [setMihonTreeUri] because that grant is read-only, so a batch never writes into
+     * a folder it was only allowed to read.
+     */
+    suspend fun setStudioSaveTreeUri(uri: String?) {
+        dataStore.edit { p -> if (uri.isNullOrBlank()) p.remove(K.studioSaveTree) else p[K.studioSaveTree] = uri }
+    }
+
+    /** Whether a finished chapter is written as a folder or as one archive. */
+    suspend fun setStudioSaveFormat(format: SaveFormat) {
+        dataStore.edit { it[K.studioSaveFormat] = format.name }
     }
 
     /**

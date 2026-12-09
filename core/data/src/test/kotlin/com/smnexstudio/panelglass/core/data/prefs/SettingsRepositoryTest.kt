@@ -10,6 +10,7 @@ import com.smnexstudio.panelglass.core.model.BubbleFont
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.QwenBackend
+import com.smnexstudio.panelglass.core.model.SaveFormat
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.model.TranslationNotes
@@ -221,5 +222,23 @@ class SettingsRepositoryTest {
         assertNull(repo.current().mihonTreeUri)
         repo.setMihonTreeUri("")
         assertNull(repo.current().mihonTreeUri, "a blank folder is no folder")
+    }
+
+    /**
+     * The save folder and the save format are their own two values: the folder a batch writes into is not the folder it
+     * scans (that grant is read-only), and a format nobody chose reads as a folder, which is what Mihon opens by default.
+     */
+    @Test fun theSaveFolderAndFormatAreRememberedAndDefaultToAFolder() = runBlocking {
+        assertNull(repo.current().studioSaveTreeUri)
+        assertEquals(SaveFormat.FOLDER, repo.current().studioSaveFormat)
+        val tree = "content://com.android.externalstorage.documents/tree/primary%3AMihon"
+        repo.setStudioSaveTreeUri(tree)
+        repo.setStudioSaveFormat(SaveFormat.CBZ)
+        assertEquals(tree, repo.current().studioSaveTreeUri)
+        assertEquals(SaveFormat.CBZ, repo.current().studioSaveFormat)
+        assertNull(repo.current().mihonTreeUri, "a save folder never writes the scan folder")
+        repo.setStudioSaveTreeUri(null)
+        assertNull(repo.current().studioSaveTreeUri)
+        assertNull(repo.current().mihonTreeUri, "setting a save folder never wrote the scan folder either")
     }
 }
