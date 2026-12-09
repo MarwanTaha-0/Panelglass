@@ -88,6 +88,15 @@ class LocalSaveTest {
     }
 
     @Test
+    fun aNewChapterFolderGetsTheComicInfoMihonReads() = runBlocking<Unit> {
+        val (save, root) = rig()
+        val written = save.chapter("Solo Leveling", chapter(7f, "Chapter 7"), listOf("001.jpg")) { i, out -> body(i, out) }
+        val xml = File(written.chapterFolder, "ComicInfo.xml").readText()
+        assertTrue(xml.contains("<Number>7</Number>"))
+        assertTrue(xml.contains("<Series>Solo Leveling</Series>"))
+    }
+
+    @Test
     fun aFailureLeavesNothingBehind() = runBlocking<Unit> {
         val (save, root) = rig()
         val thrown = runCatching {

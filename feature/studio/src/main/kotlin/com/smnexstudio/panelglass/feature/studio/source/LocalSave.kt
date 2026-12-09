@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.feature.studio.source
 
 import com.smnexstudio.panelglass.core.model.ChapterNumber
+import com.smnexstudio.panelglass.core.model.ComicInfo
 import com.smnexstudio.panelglass.core.model.FolderName
 import com.smnexstudio.panelglass.feature.studio.export.ExportTarget
 import java.io.IOException
@@ -75,6 +76,17 @@ class LocalSave(private val target: ExportTarget) {
             pages.forEachIndexed { index, name ->
                 write(dir, name, mimeOf(name), created) { out -> body(index, out) }
             }
+            // Mihon's local source reads a chapter's number and title from this file; only a folder this call created
+            // gets one, so a folder that was already there keeps whatever it had.
+            if (!reusedChapter) {
+                val info = ComicInfo(
+                    series = series.trim(),
+                    number = chapter.numberLabel.orEmpty(),
+                    title = chapter.title,
+                    pageCount = pages.size,
+                ).toXml()
+                write(dir, COMIC_INFO, "text/xml", created) { out -> out.write(info.toByteArray()) }
+            }
         } catch (e: SaveFailed) {
             undo(created)
             throw e
@@ -145,5 +157,7 @@ class LocalSave(private val target: ExportTarget) {
 
         /** The marker a chapter folder this tool created carries; nothing else in the library has one. */
         const val OURS = ".panelglass"
+
+        const val COMIC_INFO = "ComicInfo.xml"
     }
 }
