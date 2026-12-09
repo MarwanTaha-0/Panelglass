@@ -1,0 +1,49 @@
+# Builds an unsigned debug APK of the mihon-batch branch and uploads it as a downloadable artifact.
+# Needs no signing secrets: the debug build is signed with the standard Android debug keystore.
+# The repository's ci.yml is unchanged; this workflow is separate.
+name: Debug APK (mihon-batch)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [mihon-batch]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: debug-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      # The Gradle daemon must run on JDK 21 (gradle/gradle-daemon-jvm.properties).
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --no-configuration-cache --stacktrace
+
+      - name: Show the APK
+        run: |
+          ls -l app/build/outputs/apk/debug/
+          sha256sum app/build/outputs/apk/debug/*.apk | tee app/build/outputs/apk/debug/SHA256SUMS.txt
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: panelglass-debug-apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/debug/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
