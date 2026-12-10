@@ -29,7 +29,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -69,6 +68,7 @@ import com.smnexstudio.panelglass.core.ui.SectionLabel
 import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.feature.studio.PageThumb
+import com.smnexstudio.panelglass.feature.studio.source.SheetScroller
 import com.smnexstudio.panelglass.feature.studio.source.StudioSheet
 import com.smnexstudio.panelglass.feature.studio.source.sheetCap
 import kotlinx.coroutines.Dispatchers
@@ -107,7 +107,7 @@ internal fun CoverSheet(
         Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
             // The picture, the ways to pick another and the pages of a chapter can be more than three quarters of the
             // screen between them, so they scroll inside the sheet; the way out of the sheet, "Save", stays at its foot.
-            Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())) {
+            SheetScroller(Modifier.weight(1f, fill = false).fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(UiR.string.studio_cover_title), style = MaterialTheme.typography.titleLarge, color = Tokens.Ink, modifier = Modifier.weight(1f))
                     TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onDismiss)

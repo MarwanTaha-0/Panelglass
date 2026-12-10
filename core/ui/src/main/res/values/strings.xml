@@ -919,6 +919,10 @@
     <string name="studio_start_cancel_note">Stops the copy. The chapters already copied are removed again.</string>
     <string name="studio_gate_title">Before this batch starts</string>
     <string name="studio_gate_note">Nothing has been written yet.</string>
+    <plurals name="studio_gate_questions">
+        <item quantity="one">%1$d thing to decide before this batch can start.</item>
+        <item quantity="other">%1$d things to decide before this batch can start.</item>
+    </plurals>
     <plurals name="studio_problems_item">
         <item quantity="one">%1$d chapter could not be finished</item>
         <item quantity="other">%1$d chapters could not be finished</item>

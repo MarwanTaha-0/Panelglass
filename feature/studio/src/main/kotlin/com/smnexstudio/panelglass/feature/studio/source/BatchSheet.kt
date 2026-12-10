@@ -14,9 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -216,9 +214,9 @@ internal fun BatchSheetBody(
     // a short sheet, and a long one scrolls in the space above the pill. `fill = false` is what lets the list keep its
     // own height instead of stretching to the cap, and the pill never scrolls, so it stays at the foot of the sheet.
     Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
-        Column(
-            Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        SheetScroller(
+            Modifier.weight(1f, fill = false).fillMaxWidth(),
+            arrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
                 name, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
@@ -321,7 +319,7 @@ internal fun StartingSheetBody(starting: MihonViewModel.Starting, onCancel: () -
     Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
         // A copy-in of a big series names a long title, so the words scroll if they must while the way out stays at
         // the foot of the sheet, under the thumb, and the sheet is only as tall as what it has to say.
-        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())) {
+        SheetScroller(Modifier.weight(1f, fill = false).fillMaxWidth()) {
             Text(
                 starting.series, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
@@ -379,7 +377,7 @@ internal fun BatchProgressSheetBody(
     Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
         // Where the batch is can carry several notes at once; they scroll, and the two things he can do about it stay
         // at the foot of the sheet where his thumb is.
-        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())) {
+        SheetScroller(Modifier.weight(1f, fill = false).fillMaxWidth()) {
             Text(
                 stringResource(UiR.string.studio_batch_chapter, progress.position, progress.size),
                 fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
@@ -468,7 +466,7 @@ internal fun CancelAskSheetBody(
     Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
         // The question and its answers scroll if they have to; "Keep it running" stays at the foot of the sheet, which
         // is where a thumb already is, and the sheet is only as tall as what it holds.
-        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())) {
+        SheetScroller(Modifier.weight(1f, fill = false).fillMaxWidth()) {
             Text(
                 stringResource(UiR.string.studio_cancel_ask_title), fontFamily = Jakarta, fontWeight = FontWeight.W800,
                 fontSize = 20.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
@@ -589,9 +587,9 @@ internal fun ProblemsSheetBody(
             modifier = Modifier.padding(start = 4.dp, top = 2.dp),
         )
         Spacer(Modifier.height(10.dp))
-        Column(
-            Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        SheetScroller(
+            Modifier.weight(1f, fill = false).fillMaxWidth(),
+            arrangement = Arrangement.spacedBy(12.dp),
         ) {
             problems.forEach { problem ->
                 Column(Modifier.fillMaxWidth()) {
@@ -687,10 +685,8 @@ internal fun GateSheetBody(
     onChooseFolder: (String?) -> Unit = {},
     folder: BatchPreflight.FolderChoice? = null,
 ) {
-    // Three quarters of the sheet's height, with the questions at the top and the answers at the foot of it: the
-    // primary button lands near the bottom of the screen where a thumb already is, and the sheet still shows the
-    // screen behind it rather than covering it. A content-height sheet put the button wherever the questions ended,
-    // which for one question was the middle of the screen.
+    // As tall as the questions need and no taller, up to the sheet's cap: the questions scroll inside the sheet and the
+    // answers stay at its foot, so the primary button lands in the same place whether there is one question or twenty.
     Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
             Text(
                 stringResource(UiR.string.studio_gate_title), fontFamily = Jakarta, fontWeight = FontWeight.W800,
@@ -700,10 +696,16 @@ internal fun GateSheetBody(
                 stringResource(UiR.string.studio_gate_note), fontSize = 12.sp, color = Tokens.InkFaint,
                 modifier = Modifier.padding(start = 4.dp, top = 2.dp),
             )
+            // How many there are, in the sheet's own words: with the list scrolling at the cap, the count is what tells
+            // him the list he can see is not the whole of it.
+            Text(
+                pluralStringResource(UiR.plurals.studio_gate_questions, questions.size, questions.size),
+                fontSize = 12.sp, color = Tokens.InkSoft, modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+            )
             Spacer(Modifier.height(10.dp))
-            Column(
-                Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            SheetScroller(
+                Modifier.weight(1f, fill = false).fillMaxWidth(),
+                arrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // Where the batch writes is the first thing on the sheet when the series already has a folder, because
                 // every other answer is about chapters that land in it.

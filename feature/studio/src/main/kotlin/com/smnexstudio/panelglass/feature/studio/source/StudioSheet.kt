@@ -3,18 +3,23 @@ package com.smnexstudio.panelglass.feature.studio.source
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
@@ -50,5 +55,33 @@ internal fun StudioSheet(onDismiss: () -> Unit, content: @Composable ColumnScope
                 .heightIn(max = cap),
             content = content,
         )
+    }
+}
+
+/**
+ * The part of a sheet that scrolls, with a fade at its foot while there is more below.
+ *
+ * A list that stops exactly at the sheet's cap looks finished: the last item it shows sits flush with the edge, so a
+ * sheet holding twenty questions reads as a sheet holding eight, and the button underneath then asks about questions
+ * the reader never saw. The fade is shown only while there is something left to reach, so it is a signal rather than
+ * decoration, and it fades into the sheet's own colour so it never looks like a cut-off panel.
+ */
+@Composable
+internal fun SheetScroller(
+    modifier: Modifier = Modifier,
+    arrangement: Arrangement.Vertical = Arrangement.Top,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val scroll = rememberScrollState()
+    // The maximum is zero until the content has been measured, so the first frame that knows shows the fade.
+    val more = scroll.value < scroll.maxValue
+    Box(modifier) {
+        Column(Modifier.fillMaxWidth().verticalScroll(scroll), verticalArrangement = arrangement, content = content)
+        if (more) {
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(28.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Tokens.Card))),
+            )
+        }
     }
 }
