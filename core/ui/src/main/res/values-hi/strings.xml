@@ -572,6 +572,7 @@
     <string name="studio_stat_pages">पेज</string>
     <string name="studio_stat_reviewed">समीक्षा हो चुकी</string>
     <string name="studio_summary_empty">अभी कोई सारांश नहीं।</string>
+    <string name="studio_summary_from_file">फ़ोल्डर की ComicInfo.xml से</string>
     <string name="studio_no_chapters">अभी कोई अध्याय नहीं। शुरू करने के लिए एक इंपोर्ट करें।</string>
     <string name="studio_export_which">कौन से अध्याय?</string>
     <string name="studio_export_which_note">जिन अध्यायों में अभी कुछ अनुवाद नहीं हुआ, वे चुने हुए नहीं होते।</string>

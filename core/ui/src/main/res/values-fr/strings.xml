@@ -572,6 +572,7 @@
     <string name="studio_stat_pages">Pages</string>
     <string name="studio_stat_reviewed">Relues</string>
     <string name="studio_summary_empty">Pas encore de résumé.</string>
+    <string name="studio_summary_from_file">Depuis le ComicInfo.xml du dossier</string>
     <string name="studio_no_chapters">Aucun chapitre pour l\'instant. Importez-en un pour commencer.</string>
     <string name="studio_export_which">Quels chapitres ?</string>
     <string name="studio_export_which_note">Les chapitres sans rien de traduit ne sont pas cochés.</string>

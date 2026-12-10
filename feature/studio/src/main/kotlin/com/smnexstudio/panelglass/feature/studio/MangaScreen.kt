@@ -75,6 +75,7 @@ import androidx.lifecycle.viewModelScope
 import com.smnexstudio.panelglass.core.data.db.ChapterSummary
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.model.Chapter
+import com.smnexstudio.panelglass.core.model.ComicInfo
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
@@ -83,6 +84,7 @@ import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.numberedPlural
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
+import com.smnexstudio.panelglass.core.ui.bidiIsolated
 import com.smnexstudio.panelglass.core.ui.StickerDialog
 import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
@@ -111,6 +113,7 @@ import android.net.Uri
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.source.SourceFolders
 import com.smnexstudio.panelglass.feature.studio.source.MihonScan
+import com.smnexstudio.panelglass.feature.studio.source.SeriesInfoFile
 import com.smnexstudio.panelglass.feature.studio.source.SourceTree
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -140,12 +143,31 @@ class MangaViewModel @Inject constructor(
     private val folders: SourceFolders,
     private val tree: SourceTree,
     private val scan: MihonScan,
+    private val seriesInfo: SeriesInfoFile,
     private val settings: SettingsRepository,
     handle: SavedStateHandle,
 ) : ViewModel() {
     val mangaId: Long = handle.get<String>("id")?.toLongOrNull() ?: 0L
 
     val manga: StateFlow<Manga?> = repo.manga(mangaId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * The series' own `ComicInfo.xml`, read from the folder when this screen opens: null when the library is not
+     * picked, the folder cannot be read, or the series has no file. The screen shows the file's words when it has them
+     * and the database copy when it does not, and says which one it is showing.
+     */
+    val fileInfo = MutableStateFlow<ComicInfo?>(null)
+
+    init {
+        viewModelScope.launch {
+            val title = manga.first()?.title?.trim().orEmpty()
+            if (title.isEmpty()) return@launch
+            val saved = settings.settings.first().mihonTreeUri ?: return@launch
+            if (!withContext(Dispatchers.IO) { folders.granted(saved) }) return@launch
+            val root = runCatching { Uri.parse(saved) }.getOrNull() ?: return@launch
+            fileInfo.value = seriesInfo.read(root, title)
+        }
+    }
 
     /** The chapter order while a drag is in progress; null otherwise (the database order shows). */
     private val dragOrder = MutableStateFlow<List<Long>?>(null)
@@ -421,7 +443,12 @@ fun MangaScreen(
             Hero(m, cover, onChangeCover = { changingCover = true })
             if (m.genres.isNotBlank()) Genres(m.genres)
             Stats(chapters.size, pages, reviewed)
-            SummaryCard(m, onEdit = { editing = true }, onChangeCover = { changingCover = true })
+            SummaryCard(
+                m,
+                fromFile = vm.fileInfo.collectAsStateWithLifecycle().value,
+                onEdit = { editing = true },
+                onChangeCover = { changingCover = true },
+            )
             if (coverFailed) Text(
                 stringResource(UiR.string.studio_cover_failed), style = MaterialTheme.typography.bodySmall, color = Tokens.ErrorText,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
@@ -708,16 +735,29 @@ private fun Stat(value: String, label: String, modifier: Modifier) {
 }
 
 @Composable
-private fun SummaryCard(m: Manga, onEdit: () -> Unit, onChangeCover: () -> Unit) {
+internal fun SummaryCard(m: Manga, fromFile: ComicInfo?, onEdit: () -> Unit, onChangeCover: () -> Unit) {
     Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
         TokenCard {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
                 Text(stringResource(UiR.string.studio_field_summary), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 13.sp, color = Tokens.InkSoft)
+                // The folder's file wins over the app's copy: a summary edited outside the app is the newer truth, and
+                // the line under it says where the words came from so the difference is never silent.
+                val fileSummary = fromFile?.summary?.trim().orEmpty()
+                val shown = fileSummary.ifBlank { m.summary }
                 Text(
-                    m.summary.ifBlank { stringResource(UiR.string.studio_summary_empty) }, style = MaterialTheme.typography.bodyMedium,
-                    color = if (m.summary.isBlank()) Tokens.InkFaint else Tokens.Ink, maxLines = 6, overflow = TextOverflow.Ellipsis,
+                    // Isolated, so a summary written in Latin inside an Arabic screen keeps its full stop at its own end
+                    // instead of letting the paragraph's direction move it to the front of the sentence.
+                    bidiIsolated(shown).ifBlank { stringResource(UiR.string.studio_summary_empty) },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (shown.isBlank()) Tokens.InkFaint else Tokens.Ink, maxLines = 6, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 4.dp),
                 )
+                if (fileSummary.isNotBlank()) {
+                    Text(
+                        stringResource(UiR.string.studio_summary_from_file), fontFamily = Jakarta, fontSize = 11.sp,
+                        color = Tokens.InkFaint, modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
             }
             Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
                 TextAction(stringResource(UiR.string.studio_edit_details), onClick = onEdit)

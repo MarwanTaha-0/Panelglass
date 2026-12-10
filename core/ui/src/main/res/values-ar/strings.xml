@@ -620,6 +620,7 @@
     <string name="studio_stat_pages">الصفحات</string>
     <string name="studio_stat_reviewed">تمت مراجعتها</string>
     <string name="studio_summary_empty">لا يوجد ملخص بعد.</string>
+    <string name="studio_summary_from_file">من ملف ComicInfo في المجلد</string>
     <string name="studio_no_chapters">لا توجد فصول بعد. استورد فصلًا للبدء.</string>
     <string name="studio_export_which">أي الفصول؟</string>
     <string name="studio_export_which_note">الفصول التي لم يُترجم منها شيء بعد تبدأ غير محددة.</string>

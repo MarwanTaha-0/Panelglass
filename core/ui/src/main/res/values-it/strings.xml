@@ -572,6 +572,7 @@
     <string name="studio_stat_pages">Pagine</string>
     <string name="studio_stat_reviewed">Revisionate</string>
     <string name="studio_summary_empty">Ancora nessuna trama.</string>
+    <string name="studio_summary_from_file">Dal ComicInfo.xml della cartella</string>
     <string name="studio_no_chapters">Ancora nessun capitolo. Importane uno per iniziare.</string>
     <string name="studio_export_which">Quali capitoli?</string>
     <string name="studio_export_which_note">I capitoli senza nulla di tradotto partono non selezionati.</string>

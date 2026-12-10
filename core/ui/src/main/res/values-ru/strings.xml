@@ -596,6 +596,7 @@
     <string name="studio_stat_pages">Страницы</string>
     <string name="studio_stat_reviewed">Проверено</string>
     <string name="studio_summary_empty">Описания пока нет.</string>
+    <string name="studio_summary_from_file">Из ComicInfo.xml папки</string>
     <string name="studio_no_chapters">Глав пока нет. Импортируйте первую.</string>
     <string name="studio_export_which">Какие главы?</string>
     <string name="studio_export_which_note">Главы, где ещё ничего не переведено, не отмечены.</string>

@@ -572,6 +572,7 @@
     <string name="studio_stat_pages">Seiten</string>
     <string name="studio_stat_reviewed">Geprüft</string>
     <string name="studio_summary_empty">Noch keine Zusammenfassung.</string>
+    <string name="studio_summary_from_file">Aus der ComicInfo.xml des Ordners</string>
     <string name="studio_no_chapters">Noch keine Kapitel. Importiere eines, um zu beginnen.</string>
     <string name="studio_export_which">Welche Kapitel?</string>
     <string name="studio_export_which_note">Kapitel, in denen noch nichts übersetzt ist, sind nicht angehakt.</string>

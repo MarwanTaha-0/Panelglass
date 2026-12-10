@@ -560,6 +560,7 @@
     <string name="studio_stat_pages">页</string>
     <string name="studio_stat_reviewed">已审校</string>
     <string name="studio_summary_empty">暂无简介。</string>
+    <string name="studio_summary_from_file">来自文件夹的 ComicInfo.xml</string>
     <string name="studio_no_chapters">还没有章节。导入一章开始吧。</string>
     <string name="studio_export_which">导出哪些章节？</string>
     <string name="studio_export_which_note">尚未翻译任何内容的章节默认不勾选。</string>

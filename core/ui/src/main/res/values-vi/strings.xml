@@ -560,6 +560,7 @@
     <string name="studio_stat_pages">Trang</string>
     <string name="studio_stat_reviewed">Đã duyệt</string>
     <string name="studio_summary_empty">Chưa có tóm tắt.</string>
+    <string name="studio_summary_from_file">Từ ComicInfo.xml trong thư mục</string>
     <string name="studio_no_chapters">Chưa có chương nào. Hãy nhập một chương để bắt đầu.</string>
     <string name="studio_export_which">Chương nào?</string>
     <string name="studio_export_which_note">Những chương chưa dịch gì sẽ không được chọn sẵn.</string>
