@@ -16,6 +16,14 @@ import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.feature.studio.MemoryDataStore
 import com.smnexstudio.panelglass.feature.studio.export.DirTargets
 import com.smnexstudio.panelglass.feature.studio.export.FakeComposer
+import com.smnexstudio.panelglass.core.model.StudioPage
+import com.smnexstudio.panelglass.feature.studio.export.ExportContent
+import com.smnexstudio.panelglass.feature.studio.export.PageComposer
+import com.smnexstudio.panelglass.feature.studio.export.PageQuality
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -122,5 +130,34 @@ class ChapterSaverTest {
         assertTrue("$failed", failed is ChapterSave.Failed)
         val left = File(mihon, "local/M").walkTopDown().filter { it.isFile }.toList()
         assertEquals("a half-written chapter is taken back", emptyList<File>(), left)
+    }
+
+    /**
+     * The cancel Marwan asked for: a save that is stopped while it is writing stops, and the chapter it was writing is
+     * taken back rather than left half on disk. The composer is held on the first page, so the cancel lands with the
+     * series folder, the marker and a page's file already written.
+     */
+    @Test
+    fun aCancelWhileAChapterIsBeingWrittenLeavesNothingBehind() = runBlocking<Unit> {
+        val id = chapter(2)
+        val writing = CompletableDeferred<Unit>()
+        val hold = CompletableDeferred<Unit>()
+        val composer = object : PageComposer {
+            override suspend fun write(
+                page: StudioPage, tgt: Lang, out: java.io.OutputStream, quality: PageQuality, content: ExportContent,
+            ): Boolean {
+                writing.complete(Unit)
+                hold.await()
+                out.write("page".toByteArray())
+                return true
+            }
+            override fun estimateBytes(page: StudioPage, quality: PageQuality): Long = 10L
+        }
+        val saver = ChapterSaver(repo, settings, SaveDestination(targets), composer)
+        val job = launch(Dispatchers.IO) { saver.save(id) }
+        writing.await()
+        job.cancelAndJoin()
+        val left = File(mihon, "local").walkTopDown().filter { it.isFile }.toList()
+        assertEquals("a cancelled save leaves no file behind", emptyList<File>(), left)
     }
 }

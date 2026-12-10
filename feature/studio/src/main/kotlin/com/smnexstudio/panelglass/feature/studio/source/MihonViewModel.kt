@@ -62,6 +62,7 @@ class MihonViewModel @Inject constructor(
     private val importer: StudioImporter,
     private val runner: StudioBatchRunner,
     private val saveDestination: SaveDestination,
+    private val chapters: ChapterImport,
 ) : ViewModel() {
 
     /** The settings the batch sheet shows; every row writes straight back through its setter. */
@@ -83,6 +84,20 @@ class MihonViewModel @Inject constructor(
 
     /** The chapters waiting behind the gate, in the order the sheet picked them. */
     private var held: Pair<SourceSeries, List<Int>>? = null
+
+    /**
+     * The copy-in before a batch starts, while it is happening: the series, and how many of its chapters are in. Null
+     * when nothing is being copied. Copying a long series takes minutes, so the screen says so and offers a cancel.
+     */
+    data class Starting(val series: String, val done: Int, val total: Int)
+
+    val starting = MutableStateFlow<Starting?>(null)
+    private var startingJob: Job? = null
+
+    /** Stops the copy-in; the chapters it already imported are taken back, so nothing is left to tidy up. */
+    fun cancelStart() {
+        startingJob?.cancel()
+    }
     val ui = MutableStateFlow<MihonUi>(MihonUi.Loading)
 
     /** The picked folder's own name for the screen; null until one is picked. */
@@ -183,7 +198,7 @@ class MihonViewModel @Inject constructor(
                 gate.value = questions
                 return@launch
             }
-            runBatch(series, chosen)
+            startingJob = viewModelScope.launch { runBatch(series, chosen) }
         }
     }
 
@@ -208,7 +223,7 @@ class MihonViewModel @Inject constructor(
             GateChoice.CANCEL -> return
         }
         if (run.isEmpty()) return
-        viewModelScope.launch { runBatch(series, run) }
+        startingJob = viewModelScope.launch { runBatch(series, run) }
     }
 
     /**
@@ -240,23 +255,28 @@ class MihonViewModel @Inject constructor(
             )
             val existing = repo.allMangas().firstOrNull { it.title.trim().equals(template.title, ignoreCase = true) }
             var mangaId = existing?.id
-            val chapterIds = ArrayList<Long>()
-            for (chapter in chosen) {
-                val pages = when (chapter.format) {
-                    ChapterFormat.FOLDER -> importer.images(scan.pages(chapter)) { _, _ -> }.pages
-                    else -> importer.archive(chapter.uri) { _, _ -> }.pages
-                }.map { it.page }
-                if (pages.isEmpty()) continue
-                val row = Chapter(mangaId = 0, number = chapter.number, title = chapter.title)
-                val open = mangaId
-                val id = if (open == null) {
-                    repo.import(ImportTarget.NewManga(template, row), pages).also { mangaId = repo.getChapter(it)?.mangaId }
-                } else {
-                    repo.import(ImportTarget.NewChapter(open, row), pages)
+            starting.value = Starting(series.name, 0, chosen.size)
+            val copied = try {
+                chapters.copy(madeManga = existing == null, chosen = chosen, onProgress = { done, total ->
+                    starting.value = Starting(series.name, done, total)
+                }) { chapter ->
+                    val pages = when (chapter.format) {
+                        ChapterFormat.FOLDER -> importer.images(scan.pages(chapter)) { _, _ -> }.pages
+                        else -> importer.archive(chapter.uri) { _, _ -> }.pages
+                    }.map { it.page }
+                    if (pages.isEmpty()) return@copy null
+                    val row = Chapter(mangaId = 0, number = chapter.number, title = chapter.title)
+                    val open = mangaId
+                    if (open == null) {
+                        repo.import(ImportTarget.NewManga(template, row), pages).also { mangaId = repo.getChapter(it)?.mangaId }
+                    } else {
+                        repo.import(ImportTarget.NewChapter(open, row), pages)
+                    }
                 }
-                chapterIds += id
+            } finally {
+                starting.value = null
             }
-            if (chapterIds.isNotEmpty()) runner.start(chapterIds)
+            if (copied.chapterIds.isNotEmpty()) runner.start(copied.chapterIds)
     }
 
 }

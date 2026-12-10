@@ -85,6 +85,7 @@ fun MihonScreen(
     val open = (ui as? MihonUi.Chapters)?.series
     val settings by vm.current.collectAsStateWithLifecycle()
     val gate by vm.gate.collectAsStateWithLifecycle()
+    val starting by vm.starting.collectAsStateWithLifecycle()
     var batching by remember { mutableStateOf(false) }
     BackHandler(enabled = open != null && !batching) { vm.close() }
 
@@ -124,6 +125,9 @@ fun MihonScreen(
         }
 
         // The pre-flight's questions come after the sheet closes: the batch it would start is held until they are answered.
+        // Copying a series in can take minutes: it says so, and it can be cancelled.
+        starting?.let { StartingSheet(starting = it, onCancel = vm::cancelStart) }
+
         if (gate.isNotEmpty()) {
             GateSheet(questions = gate, onChoice = vm::confirmGate)
         }

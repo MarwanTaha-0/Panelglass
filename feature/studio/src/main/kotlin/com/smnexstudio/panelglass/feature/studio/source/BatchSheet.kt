@@ -300,6 +300,42 @@ internal fun BatchSheetBody(
 }
 
 /**
+ * The copy-in before a batch starts, with a cancel. Copying a long series takes minutes, and a wait that can last that
+ * long gets a way out of it: cancel stops the copy and takes back the chapters it had already imported, so the Studio
+ * is left exactly as it was.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun StartingSheet(starting: MihonViewModel.Starting, onCancel: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onCancel, containerColor = Tokens.Card) {
+        StartingSheetBody(starting = starting, onCancel = onCancel)
+    }
+}
+
+/** The starting sheet's content on its own, so it can be drawn without a sheet around it. */
+@Composable
+internal fun StartingSheetBody(starting: MihonViewModel.Starting, onCancel: () -> Unit = {}) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Text(
+            starting.series, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
+            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+        )
+        Text(
+            stringResource(UiR.string.studio_start_copying, starting.done, starting.total),
+            fontSize = 14.sp, color = Tokens.InkSoft, modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+        )
+        Spacer(Modifier.height(14.dp))
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            TextAction(stringResource(UiR.string.studio_start_cancel), onClick = onCancel)
+        }
+        Text(
+            stringResource(UiR.string.studio_start_cancel_note), fontSize = 12.sp, color = Tokens.InkFaint,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp), textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/**
  * The pre-flight's questions, before anything is written.
  *
  * A batch reads both sides first, the chapters it would take and the folder it would write into, and every thing it

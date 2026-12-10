@@ -8,6 +8,7 @@ import com.smnexstudio.panelglass.feature.studio.export.ExportContent
 import com.smnexstudio.panelglass.feature.studio.export.ExportNames
 import com.smnexstudio.panelglass.feature.studio.export.PageComposer
 import com.smnexstudio.panelglass.feature.studio.export.PageQuality
+import kotlinx.coroutines.CancellationException
 import java.io.OutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -92,6 +93,10 @@ class ChapterSaver @Inject constructor(
                 SaveFormat.CBZ -> ok.save.archive(manga.title, source, names, body)
             }
             ChapterSave.Saved(written.chapterFolder, written.pages)
+        } catch (e: CancellationException) {
+            // A cancel is the user's, not a save failure: LocalSave has already taken back what it wrote, so the
+            // cancellation goes on to the caller instead of being reported as a problem with the chapter.
+            throw e
         } catch (e: LocalSave.SaveFailed) {
             ChapterSave.Failed("${e.reason} ${e.about}")
         } catch (e: java.io.IOException) {

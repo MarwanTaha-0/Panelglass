@@ -4,6 +4,7 @@ import com.smnexstudio.panelglass.core.model.ChapterNumber
 import com.smnexstudio.panelglass.core.model.ComicInfo
 import com.smnexstudio.panelglass.core.model.FolderName
 import com.smnexstudio.panelglass.feature.studio.export.ExportTarget
+import kotlinx.coroutines.CancellationException
 import java.io.IOException
 import java.io.OutputStream
 import java.util.zip.Deflater
@@ -93,6 +94,11 @@ class LocalSave(private val target: ExportTarget) {
                 ).toXml()
                 write(dir, COMIC_INFO, "text/xml", created) { out -> out.write(info.toByteArray()) }
             }
+        } catch (e: CancellationException) {
+            // The user cancelled while this chapter was being written. Cancellation is not a failure to report, but it
+            // is still a reason to leave nothing half-written behind, so the undo runs and the cancellation carries on.
+            undo(created)
+            throw e
         } catch (e: SaveFailed) {
             undo(created)
             throw e
@@ -166,6 +172,9 @@ class LocalSave(private val target: ExportTarget) {
                 zip.closeEntry()
                 zip.finish()
             }
+        } catch (e: CancellationException) {
+            undo(created)
+            throw e
         } catch (e: SaveFailed) {
             undo(created)
             throw e
