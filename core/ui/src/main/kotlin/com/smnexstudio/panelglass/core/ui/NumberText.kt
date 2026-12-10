@@ -36,6 +36,13 @@ fun numberedPlural(@PluralsRes id: Int, count: Int, vararg args: Any): String {
 private fun isolated(arg: Any): Any = if (arg is String) "\u2068$arg\u2069" else arg
 
 /**
+ * [text] marked as a run of its own for the bidi algorithm, for text whose language the screen does not know: a
+ * `ComicInfo` summary in English inside an Arabic screen ends with its full stop at the wrong end of the line without
+ * this, because the paragraph's direction puts the punctuation where the Arabic sentence would have it.
+ */
+fun bidiIsolated(text: String): String = "\u2068$text\u2069"
+
+/**
  * Digits in [text] turned Western: the platform's own formatters write the digits of the device's language, so a size
  * read ٣١ م.ب in Arabic while every number the app formats itself read 31. Arabic-Indic and Extended Arabic-Indic both.
  */

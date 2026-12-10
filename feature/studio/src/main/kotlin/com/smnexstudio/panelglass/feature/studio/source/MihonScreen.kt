@@ -73,6 +73,7 @@ import com.smnexstudio.panelglass.core.ui.themeBackground
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.smnexstudio.panelglass.core.ui.R as UiR
+import com.smnexstudio.panelglass.core.ui.bidiIsolated
 
 /**
  * The Mihon folder: pick it once, then see the series it holds and, inside a series, its chapters in the order they
@@ -403,7 +404,9 @@ private fun SeriesMeta(series: SourceSeries) {
         info?.languageIso?.trim()?.takeIf { it.isNotEmpty() }?.let { MetaLine(stringResource(UiR.string.mihon_language), languageName(it)) }
         info?.summary?.trim()?.takeIf { it.isNotEmpty() }?.let {
             Text(stringResource(UiR.string.mihon_summary), fontSize = 11.sp, fontWeight = FontWeight.W700, color = Tokens.InkFaint, modifier = Modifier.padding(top = 8.dp))
-            Text(it, fontSize = 13.sp, color = Tokens.InkSoft, maxLines = 6, overflow = TextOverflow.Ellipsis)
+            // The summary is whatever the file says, in whatever language it was written in: isolated, so an English
+            // sentence inside this Arabic screen keeps its full stop at its own end instead of the paragraph's.
+            Text(bidiIsolated(it), fontSize = 13.sp, color = Tokens.InkSoft, maxLines = 6, overflow = TextOverflow.Ellipsis)
         }
         Text(seriesLine(series), fontSize = 12.sp, color = Tokens.InkFaint, modifier = Modifier.padding(top = 8.dp))
     }
