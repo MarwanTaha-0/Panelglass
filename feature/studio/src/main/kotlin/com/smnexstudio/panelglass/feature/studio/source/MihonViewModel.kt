@@ -362,7 +362,11 @@ class MihonViewModel @Inject constructor(
         val now = settings.current()
         val ready = saveDestination.ready(now.studioSaveTreeUri, now.studioSaveFormat)
         val save = (ready as? SaveDestination.Ready.Ok)?.save ?: return emptyList()
-        if (save.destination(series.name)?.cover != BatchPreflight.CoverState.NONE) return emptyList()
+        val state = save.destination(series.name)?.cover
+        // Nothing to choose when a cover of someone else's is already there; a borrowed first page is worth offering.
+        if (state != null && state != BatchPreflight.CoverState.NONE && state != BatchPreflight.CoverState.BORROWED_FIRST_PAGE) {
+            return emptyList()
+        }
         val found = covers.of(series)
         coverChoices.value = found
         chosenCover.value = covers.remembered(settings.studioCover(series.key))

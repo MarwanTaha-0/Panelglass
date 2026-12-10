@@ -36,6 +36,15 @@ interface ExportTarget {
     fun find(dir: String, name: String): ExportEntry? = list(dir).firstOrNull { it.name == name }
     /** The folder [name] in [dir], created when missing (or when first written to). */
     fun folder(dir: String, name: String): String
+    /**
+     * The bytes of the file [name] in [dir], or null when it cannot be read.
+     *
+     * A destination could only be written to until a cover had to be told apart from the first page Mihon borrows, which
+     * is a byte comparison. Null is the honest answer for a destination that cannot read, and every caller treats it as
+     * "cannot tell", never as "empty".
+     */
+    fun read(dir: String, name: String): ByteArray? = null
+
     /** Writes [name] in [dir]. */
     suspend fun write(dir: String, name: String, mime: String, body: suspend (OutputStream) -> Unit)
     fun delete(entry: ExportEntry)
@@ -171,6 +180,12 @@ class SystemExportTargets @Inject constructor(@ApplicationContext private val co
             if (existing == null) resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
         }
 
+        override fun read(dir: String, name: String): ByteArray? =
+            runCatching {
+                val id = find(dir, name)?.takeIf { !it.isDir }?.id ?: return null
+                resolver.openInputStream(Uri.parse(id))?.use { it.readBytes() }
+            }.getOrNull()
+
         override fun delete(entry: ExportEntry) {
             resolver.delete(Uri.parse(entry.id), null, null)
         }
@@ -222,6 +237,11 @@ class SystemExportTargets @Inject constructor(@ApplicationContext private val co
                 throw e
             }
         }
+
+        override fun read(dir: String, name: String): ByteArray? = runCatching {
+            val id = find(dir, name)?.takeIf { !it.isDir }?.id ?: return null
+            resolver.openInputStream(uri(id))?.use { it.readBytes() }
+        }.getOrNull()
 
         override fun delete(entry: ExportEntry) {
             DocumentsContract.deleteDocument(resolver, uri(entry.id))

@@ -33,6 +33,29 @@ class LocalSaveTest {
     private fun body(index: Int, out: java.io.OutputStream) = out.write("page$index".toByteArray())
 
     @Test
+    fun aBorrowedFirstPageIsReplacedByTheChosenCover() = runBlocking<Unit> {
+        val (save, root) = rig()
+        // Mihon borrows chapter one's first page when a series has no cover: the same bytes, so it is a fallback.
+        save.chapter("Solo Leveling", chapter(1f, "Chapter 1"), listOf("001.jpg")) { _, out -> out.write("first".toByteArray()) }
+        val series = File(root, "local/Solo Leveling")
+        File(series, "cover.jpg").writeText("first")
+        assertEquals(BatchPreflight.CoverState.BORROWED_FIRST_PAGE, save.destination("Solo Leveling")?.cover)
+        val written = save.cover("Solo Leveling", "cover.jpg", "chosen".toByteArray())
+        assertTrue("a copy of the first page is not a choice", written)
+        assertEquals("chosen", File(series, "cover.jpg").readText())
+        assertFalse("and no second cover file appears", File(series, "cover.png").exists())
+    }
+
+    @Test
+    fun aCoverThatDiffersFromTheFirstPageIsReportedAsOneWeDidNotWrite() = runBlocking<Unit> {
+        val (save, root) = rig()
+        save.chapter("Solo Leveling", chapter(1f, "Chapter 1"), listOf("001.jpg")) { _, out -> out.write("first".toByteArray()) }
+        File(File(root, "local/Solo Leveling"), "cover.jpg").writeText("a real cover")
+        assertEquals(BatchPreflight.CoverState.NOT_OURS, save.destination("Solo Leveling")?.cover)
+    }
+
+
+    @Test
     fun aChosenCoverIsWrittenBesideTheChapters() = runBlocking<Unit> {
         val (save, root) = rig()
         val written = save.cover("Solo Leveling", "cover.jpg", "picture".toByteArray())
@@ -71,19 +94,6 @@ class LocalSaveTest {
         assertEquals("someone else's", File(series, "cover.png").readText())
         assertFalse("and nothing is written beside it", File(series, "cover.jpg").exists())
     }
-
-    @Test
-    fun aBorrowedFirstPageIsReplacedByTheChosenCover() = runBlocking<Unit> {
-        val (save, root) = rig()
-        // Mihon borrows chapter one's first page as the cover when a series has none: the same bytes, so it is a fallback.
-        save.chapter("Solo Leveling", chapter(1f, "Chapter 1"), listOf("001.jpg")) { _, out -> out.write("first".toByteArray()) }
-        val series = File(root, "local/Solo Leveling")
-        File(series, "cover.jpg").writeText("first")
-        val written = save.cover("Solo Leveling", "cover.jpg", "chosen".toByteArray())
-        assertTrue("a copy of the first page is not a choice", written)
-        assertEquals("chosen", File(series, "cover.jpg").readText())
-    }
-
 
     @Test
     fun aNewSeriesGetsItsFolderUnderLocalWithAMarker() = runBlocking<Unit> {

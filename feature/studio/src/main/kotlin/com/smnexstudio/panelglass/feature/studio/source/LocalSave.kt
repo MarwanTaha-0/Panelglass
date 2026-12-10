@@ -148,13 +148,18 @@ class LocalSave(private val target: ExportTarget) {
      */
     suspend fun cover(series: String, name: String, bytes: ByteArray): Boolean {
         val (dir, _) = seriesFolder(series)
-        val existing = runCatching { target.list(dir) }.getOrDefault(emptyList()).firstOrNull { entry ->
+        val children = runCatching { target.list(dir) }.getOrDefault(emptyList())
+        val existing = children.firstOrNull { entry ->
             !entry.isDir && entry.name.substringBeforeLast('.', "").equals("cover", ignoreCase = true)
         }
-        if (existing != null) return false
+        // Only nothing, or Mihon's borrowed first page, may be replaced; a cover someone chose is never touched.
+        val state = coverState(dir, existing?.name, children)
+        if (state == BatchPreflight.CoverState.NOT_OURS) return false
+        // A borrowed page is replaced in place, under the name it already has, so the folder never ends up with two.
+        val written = existing?.name ?: name
         val created = mutableListOf<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>()
         try {
-            write(dir, name, mimeOf(name), created) { out -> out.write(bytes) }
+            write(dir, written, mimeOf(written), created) { out -> out.write(bytes) }
         } catch (e: java.io.IOException) {
             undo(created)
             throw e
@@ -235,15 +240,35 @@ class LocalSave(private val target: ExportTarget) {
                 else -> null
             }
         }
-        // Any cover file counts as one we did not write: the destination cannot read bytes yet, so it cannot tell
-        // Mihon's borrowed first page from a cover someone chose, and the safe side of not knowing is to leave it alone.
-        val cover = children.any { !it.isDir && it.name.substringBeforeLast('.', "").equals("cover", ignoreCase = true) }
+        val cover = children.firstOrNull { !it.isDir && it.name.substringBeforeLast('.', "").equals("cover", ignoreCase = true) }
         return BatchPreflight.Destination(
             folderName = folder.name,
             chapters = chapters,
             hasNomedia = children.any { it.name.equals(NOMEDIA, ignoreCase = true) },
-            cover = if (cover) BatchPreflight.CoverState.NOT_OURS else BatchPreflight.CoverState.NONE,
+            cover = coverState(folder.id, cover?.name, children),
         )
+    }
+
+    /**
+     * What the cover in the series folder is: none, Mihon's borrowed first page, or one we did not write.
+     *
+     * Mihon writes the first page of the first chapter as a series' cover when nothing else is there, so a byte-identical
+     * copy is that fallback and not a choice, and it can be replaced. Anything else is left alone: a cover could be
+     * someone's work, and a destination that cannot read cannot tell a good one from a bad one, so "cannot tell" is
+     * reported as one we did not write.
+     */
+    private fun coverState(folderId: String, coverName: String?, children: List<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>): BatchPreflight.CoverState {
+        if (coverName == null) return BatchPreflight.CoverState.NONE
+        val coverBytes = target.read(folderId, coverName) ?: return BatchPreflight.CoverState.NOT_OURS
+        val firstChapter = children.firstOrNull { it.isDir } ?: return BatchPreflight.CoverState.NOT_OURS
+        val page = runCatching { target.list(firstChapter.id) }.getOrDefault(emptyList())
+            .firstOrNull { !it.isDir && !it.name.startsWith(".") } ?: return BatchPreflight.CoverState.NOT_OURS
+        val pageBytes = target.read(firstChapter.id, page.name) ?: return BatchPreflight.CoverState.NOT_OURS
+        return if (BatchPreflight.borrowedCover(coverBytes, pageBytes)) {
+            BatchPreflight.CoverState.BORROWED_FIRST_PAGE
+        } else {
+            BatchPreflight.CoverState.NOT_OURS
+        }
     }
 
     private companion object {

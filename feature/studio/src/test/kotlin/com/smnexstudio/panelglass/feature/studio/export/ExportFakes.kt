@@ -47,6 +47,9 @@ internal class DirTargets : ExportTargets {
                 throw e
             }
         }
+        override fun read(dir: String, name: String): ByteArray? =
+            File(dir, name).takeIf { it.isFile }?.let { runCatching { it.readBytes() }.getOrNull() }
+
         override fun delete(entry: ExportEntry) { File(entry.id).delete() }
     }
 }
