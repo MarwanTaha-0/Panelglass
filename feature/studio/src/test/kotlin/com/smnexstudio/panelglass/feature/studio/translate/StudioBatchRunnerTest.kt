@@ -32,6 +32,8 @@ import com.smnexstudio.panelglass.core.model.TranslateRequest
 import com.smnexstudio.panelglass.core.model.TranslatedItem
 import com.smnexstudio.panelglass.core.pipeline.TranslationPipeline
 import com.smnexstudio.panelglass.feature.studio.MemoryDataStore
+import com.smnexstudio.panelglass.feature.studio.source.ChapterSave
+import com.smnexstudio.panelglass.feature.studio.source.ChapterWriter
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -130,6 +132,28 @@ class StudioBatchRunnerTest {
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
         assertTrue(translated(first))
         assertTrue(translated(second))
+    }
+
+    /** A save that refuses one chapter and writes nothing: the case the problem record exists for. */
+    private class FailingSaver(private val on: Long) : ChapterWriter {
+        override suspend fun save(chapterId: Long): ChapterSave =
+            if (chapterId == on) ChapterSave.Failed("the page could not be read", "Ch 002", "M") else ChapterSave.Saved
+    }
+
+    @Test fun aChapterThatCannotBeWrittenIsRecordedAndTheRestOfTheBatchCarriesOn() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        val runner = StudioBatchRunner(translator(), repo, settings, FailingSaver(first))
+        runner.start(listOf(first, second))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertEquals("the second chapter still ran", listOf(BatchStatus.FAILED, BatchStatus.DONE), runner.queue.value!!.items.map { it.status })
+        val problems = settings.studioProblems()
+        assertEquals(1, problems.size)
+        assertEquals(first, problems.single().chapterId)
+        assertEquals("Ch 002", problems.single().chapter)
+        assertEquals("the page could not be read", problems.single().reason)
+        // The batch finishing does not take the record with it: it is what he still has to deal with.
+        assertEquals(1, settings.studioProblems().size)
     }
 
     @Test fun aBatchComesBackAtItsChapterAfterTheProcessIsKilled() = runBlocking<Unit> {

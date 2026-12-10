@@ -414,7 +414,14 @@ private fun PanelglassMain(startUrl: String? = null, startEngine: String? = null
                     Column(Modifier.statusBarsPadding()) { ExportScreen(onBack = { nav.popBackStack() }) }
                 }
                 composable(Routes.STUDIO_FONTS) { Column(tabPadding) { FontsScreen(onBack = { nav.popBackStack() }) } }
-                composable(Routes.STUDIO_MIHON) { Column(tabPadding) { MihonScreen(onBack = { nav.popBackStack() }) } }
+                composable(Routes.STUDIO_MIHON) {
+                    Column(tabPadding) {
+                        MihonScreen(
+                            onBack = { nav.popBackStack() },
+                            onOpenChapter = { id -> nav.navigate(Routes.studioChapter(id)) },
+                        )
+                    }
+                }
                 composable(
                     Routes.STUDIO_IMPORT,
                     arguments = listOf(

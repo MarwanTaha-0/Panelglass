@@ -919,6 +919,17 @@
     <string name="studio_start_cancel_note">Stops the copy. The chapters already copied are removed again.</string>
     <string name="studio_gate_title">Before this batch starts</string>
     <string name="studio_gate_note">Nothing has been written yet.</string>
+    <plurals name="studio_problems_item">
+        <item quantity="one">%1$d chapter could not be finished</item>
+        <item quantity="other">%1$d chapters could not be finished</item>
+    </plurals>
+    <string name="studio_problems_open_list">Open</string>
+    <string name="studio_problems_title">Chapters to deal with</string>
+    <string name="studio_problems_note">The batch carried on without them. Try one again, open it in the Studio to look at it, or skip it.</string>
+    <string name="studio_problems_retry">Try again</string>
+    <string name="studio_problems_open">Open in the Studio</string>
+    <string name="studio_problems_skip">Skip it</string>
+    <string name="studio_problems_done">Done</string>
     <string name="studio_gate_start">Start anyway</string>
     <string name="studio_gate_start_note">Every chapter runs. Nothing already in the folder is replaced.</string>
     <string name="studio_gate_skip_start">Skip the problem chapters and start</string>

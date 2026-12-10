@@ -10,6 +10,7 @@ import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.smnexstudio.panelglass.core.model.AppTheme
+import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.ui.PanelglassTheme
 import org.junit.Rule
 import org.junit.Test
@@ -63,6 +64,22 @@ class GateScreenshotTest {
             }
         }
         capture("gate-one-question")
+    }
+
+    @Test
+    fun theChaptersThatCouldNotBeFinishedAreDrawn() {
+        val problems = listOf(
+            BatchProblem(chapterId = 1, chapter = "Ch 014", series = "Solo Leveling", reason = "the page could not be read", at = 1L),
+            BatchProblem(chapterId = 2, chapter = "Ch 015", series = "Solo Leveling", reason = "the folder was no longer there", at = 2L),
+        )
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
+                    ProblemsSheetBody(problems = problems)
+                }
+            }
+        }
+        capture("problems-list")
     }
 
     @Test

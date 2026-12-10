@@ -75,6 +75,7 @@ import com.smnexstudio.panelglass.core.ui.R as UiR
 @Composable
 fun MihonScreen(
     onBack: () -> Unit,
+    onOpenChapter: (Long) -> Unit = {},
     vm: MihonViewModel = hiltViewModel(),
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -86,6 +87,8 @@ fun MihonScreen(
     val settings by vm.current.collectAsStateWithLifecycle()
     val gate by vm.gate.collectAsStateWithLifecycle()
     val starting by vm.starting.collectAsStateWithLifecycle()
+    val problems by vm.problems.collectAsStateWithLifecycle()
+    val problemsOpen by vm.problemsOpen.collectAsStateWithLifecycle()
     var batching by remember { mutableStateOf(false) }
     BackHandler(enabled = open != null && !batching) { vm.close() }
 
@@ -124,12 +127,28 @@ fun MihonScreen(
             is MihonUi.Chapters -> ChapterList(state.series)
         }
 
+        // A chapter the batch could not finish stays on the screen until he opens it: the record is the only place it
+        // shows, so it cannot be a line that scrolls away with the batch that raised it.
+        if (problems.isNotEmpty() && !problemsOpen) {
+            ProblemsRow(count = problems.size, onOpen = vm::openProblems)
+        }
+
         // The pre-flight's questions come after the sheet closes: the batch it would start is held until they are answered.
         // Copying a series in can take minutes: it says so, and it can be cancelled.
         starting?.let { StartingSheet(starting = it, onCancel = vm::cancelStart) }
 
         if (gate.isNotEmpty()) {
             GateSheet(questions = gate, onChoice = vm::confirmGate)
+        }
+
+        if (problemsOpen && problems.isNotEmpty()) {
+            ProblemsSheet(
+                problems = problems,
+                onRetry = vm::retryProblem,
+                onOpenChapter = { id -> vm.closeProblems(); onOpenChapter(id) },
+                onSkip = vm::dismissProblem,
+                onDismiss = vm::closeProblems,
+            )
         }
 
         if (batching && open != null) {
@@ -345,4 +364,24 @@ private fun decodeSmall(context: Context, uri: Uri, max: Int = 120): ImageBitmap
     return runCatching {
         context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options)?.asImageBitmap() }
     }.getOrNull()
+}
+
+/**
+ * The item that keeps unfinished chapters in front of him: a line with the count that opens the list, shown on both the
+ * series list and inside a series, so leaving the series does not hide the work.
+ */
+@Composable
+private fun ProblemsRow(count: Int, onOpen: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(10.dp)).background(Tokens.Card).clickable(onClick = onOpen)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            pluralStringResource(UiR.plurals.studio_problems_item, count, count),
+            fontSize = 14.sp, color = Tokens.Ink, fontWeight = FontWeight.W600, modifier = Modifier.weight(1f),
+        )
+        TextAction(stringResource(UiR.string.studio_problems_open_list), onClick = onOpen)
+    }
 }

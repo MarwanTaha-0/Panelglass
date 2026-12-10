@@ -98,6 +98,38 @@ class MihonViewModel @Inject constructor(
     fun cancelStart() {
         startingJob?.cancel()
     }
+
+    /**
+     * The chapters a batch could not finish, newest first. They stay until he deals with them: a batch that ends, or is
+     * dismissed, leaves work he still has to answer for, so the record is kept apart from the queue.
+     */
+    val problems = settings.studioProblemsFlow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Whether the problem list is open; the item that opens it stays on the screen while there is one. */
+    val problemsOpen = MutableStateFlow(false)
+
+    fun openProblems() { problemsOpen.value = true }
+    fun closeProblems() { problemsOpen.value = false }
+
+    /** Takes a chapter off the list: the chapter stays in the Studio, it is just no longer waiting to be answered. */
+    fun dismissProblem(chapterId: Long) = viewModelScope.launch {
+        settings.setStudioProblems(settings.studioProblems().filterNot { it.chapterId == chapterId })
+    }
+
+    /**
+     * Tries a chapter again: the reason it failed is cleared and the batch runs that one chapter on its own. Anything
+     * already translated in it is kept, so a retry costs the pages that failed and not the whole chapter.
+     */
+    fun retryProblem(chapterId: Long) = viewModelScope.launch {
+        val chapter = repo.getChapter(chapterId)
+        if (chapter == null) {
+            dismissProblem(chapterId)
+            return@launch
+        }
+        if (chapter.failed != null) repo.updateChapter(chapter.copy(failed = null))
+        dismissProblem(chapterId)
+        runner.start(listOf(chapterId))
+    }
     val ui = MutableStateFlow<MihonUi>(MihonUi.Loading)
 
     /** The picked folder's own name for the screen; null until one is picked. */

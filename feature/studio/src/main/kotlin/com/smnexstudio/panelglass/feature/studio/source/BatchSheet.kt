@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.ChapterSelection
 import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.Settings
@@ -332,6 +333,87 @@ internal fun StartingSheetBody(starting: MihonViewModel.Starting, onCancel: () -
             stringResource(UiR.string.studio_start_cancel_note), fontSize = 12.sp, color = Tokens.InkFaint,
             modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp), textAlign = TextAlign.Center,
         )
+    }
+}
+
+/**
+ * The chapters a batch could not finish, kept where he can open them.
+ *
+ * A chapter that went wrong mid-run does not stop the batch, which is what he asked for, so the record is the only place
+ * it is visible: it has to outlive the batch and stay reachable, and each entry has to offer a way out of the problem
+ * rather than only describe it. Try again re-runs that one chapter; opening it in the Studio is for the case where the
+ * pages themselves are what he needs to look at; skipping takes it off the list without touching the chapter.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ProblemsSheet(
+    problems: List<BatchProblem>,
+    onRetry: (Long) -> Unit,
+    onOpenChapter: (Long) -> Unit,
+    onSkip: (Long) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Tokens.Card) {
+        ProblemsSheetBody(
+            problems = problems,
+            onRetry = onRetry,
+            onOpenChapter = onOpenChapter,
+            onSkip = onSkip,
+            onDismiss = onDismiss,
+        )
+    }
+}
+
+/** The list on its own, so it can be drawn without a sheet around it. */
+@Composable
+internal fun ProblemsSheetBody(
+    problems: List<BatchProblem>,
+    onRetry: (Long) -> Unit = {},
+    onOpenChapter: (Long) -> Unit = {},
+    onSkip: (Long) -> Unit = {},
+    onDismiss: () -> Unit = {},
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Text(
+            stringResource(UiR.string.studio_problems_title), fontFamily = Jakarta, fontWeight = FontWeight.W800,
+            fontSize = 20.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+        )
+        Text(
+            stringResource(UiR.string.studio_problems_note), fontSize = 12.sp, color = Tokens.InkFaint,
+            modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+        )
+        Spacer(Modifier.height(10.dp))
+        Column(
+            Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            problems.forEach { problem ->
+                Column(Modifier.fillMaxWidth()) {
+                    Text(
+                        "${problem.series} · ${problem.chapter}", fontSize = 15.sp, color = Tokens.Ink,
+                        fontWeight = FontWeight.W600, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                    Text(
+                        problem.reason, fontSize = 13.sp, color = Tokens.InkSoft,
+                        modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                    )
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        TextAction(stringResource(UiR.string.studio_problems_retry), onClick = { onRetry(problem.chapterId) })
+                        TextAction(stringResource(UiR.string.studio_problems_open), onClick = { onOpenChapter(problem.chapterId) })
+                        TextAction(stringResource(UiR.string.studio_problems_skip), onClick = { onSkip(problem.chapterId) })
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            TextAction(stringResource(UiR.string.studio_problems_done), onClick = onDismiss)
+        }
+        Spacer(Modifier.height(12.dp))
     }
 }
 
