@@ -47,6 +47,16 @@ data class PanelglassColors(
 
     /** Error as text: the fill error is picked to be seen as a shape, not to be read as a sentence on a pale card. */
     val errorText: Color get() = readableText(error, card)
+
+    /**
+     * The one colour that means a thing cannot be undone, and nothing else in the app uses it.
+     *
+     * It has to be a red, not the theme's error walked into something calmer: deletion is the single action where a
+     * distinct hue earns its place, and an action that reads like one more link is the failure this token exists to
+     * prevent. Derived from the palette's own error so it keeps the theme's temperature, walked only as far as it must
+     * be to clear [TEXT_CONTRAST] on both surfaces it can sit on, so no palette has to name a red of its own.
+     */
+    val danger: Color get() = readableTextOn(error, listOf(card, bg))
 }
 
 /** WCAG 2.1 contrast ratio between two opaque colours. */
@@ -80,6 +90,16 @@ internal fun readableOn(accent: Color): Color {
  * [TEXT_CONTRAST] against [ground]. Walking rather than replacing keeps the hue: a darkened teal still reads as the
  * theme's teal, which a switch to plain ink would not.
  */
+/**
+ * [colour] walked until it clears [TEXT_CONTRAST] against every one of [grounds]. Used where one colour can land on more
+ * than one surface in the same screen, so the harder of the two decides and neither can end up under the line.
+ */
+internal fun readableTextOn(colour: Color, grounds: List<Color>): Color {
+    var out = colour
+    for (ground in grounds) out = readableText(out, ground)
+    return out
+}
+
 internal fun readableText(colour: Color, ground: Color): Color {
     if (contrastRatio(colour, ground) >= TEXT_CONTRAST) return colour
     val toward = if (ground.relativeLuminance() > 0.5f) Color.Black else Color.White
@@ -319,6 +339,7 @@ object Tokens {
     val AccentText: Color @Composable get() = LocalPanelglassColors.current.accentText
     val AccentTextOnYellow: Color @Composable get() = LocalPanelglassColors.current.accentTextOnYellow
     val ErrorText: Color @Composable get() = LocalPanelglassColors.current.errorText
+    val Danger: Color @Composable get() = LocalPanelglassColors.current.danger
     val Tiles: List<Color> @Composable get() = LocalPanelglassColors.current.tiles
 
     @Composable
