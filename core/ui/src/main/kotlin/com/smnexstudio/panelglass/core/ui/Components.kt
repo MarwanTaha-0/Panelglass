@@ -423,6 +423,9 @@ fun ToggleCardRow(label: String, checked: Boolean, secondary: String? = null, on
             Text(label, style = MaterialTheme.typography.bodyLarge, color = Tokens.Ink)
             if (secondary != null) Text(secondary, style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft)
         }
+        // The weighted column takes every pixel the switch does not, so without this the note ended against the switch's
+        // track: "Turn off to" and the yellow edge touching, on the widths where the note fills its column.
+        Spacer(Modifier.width(12.dp))
         Switch(
             checked = checked, onCheckedChange = null,
             colors = SwitchDefaults.colors(
