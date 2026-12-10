@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -85,8 +86,8 @@ internal fun CoverChoicesSheet(
                     CropPreview(bmp, biasX, biasY, onBias = { x, y -> biasX = x; biasY = y }, modifier = Modifier.size(width = 104.dp, height = 156.dp))
                     Spacer(Modifier.width(16.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            stringResource(if (source == null) UiR.string.studio_cover_none_short else UiR.string.studio_cover_a_page),
+                        if (source != null) Text(
+                            stringResource(UiR.string.studio_cover_a_page),
                             fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink,
                         )
                         Text(stringResource(UiR.string.studio_cover_hint), fontFamily = Jakarta, fontSize = 12.sp, color = Tokens.InkSoft)
@@ -106,7 +107,7 @@ internal fun CoverChoicesSheet(
                     ) {
                         web.take(3).forEach { candidate ->
                             val src = CoverSource.Web(candidate.url)
-                            Candidate(src, covers, selected = (source as? CoverSource.Web)?.url == candidate.url, caption = candidate.title, modifier = Modifier.weight(1f)) {
+                            Candidate(src, covers, selected = (source as? CoverSource.Web)?.url == candidate.url, caption = candidate.title, modifier = Modifier.weight(1f).height(CANDIDATE_H)) {
                                 source = src
                                 biasX = 0f
                                 biasY = 0f
@@ -120,7 +121,7 @@ internal fun CoverChoicesSheet(
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         pages.take(3).forEach { (chapter, file) ->
                             val src = CoverSource.Page(file)
-                            Candidate(src, covers, selected = (source as? CoverSource.Page)?.file == file, caption = chapter.numberLabel?.let { stringResource(UiR.string.studio_chapter_short, it) }.orEmpty(), modifier = Modifier.weight(1f)) {
+                            Candidate(src, covers, selected = (source as? CoverSource.Page)?.file == file, caption = chapter.numberLabel?.let { stringResource(UiR.string.studio_chapter_short, it) }.orEmpty(), modifier = Modifier.weight(1f).height(CANDIDATE_H)) {
                                 source = src
                                 biasX = 0f
                                 biasY = -1f
@@ -162,7 +163,7 @@ private fun Candidate(
     val bmp by produceState<Bitmap?>(null, source) { value = covers.preview(source = source, targetPx = THUMB_PX) }
     Column(modifier) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp))
+            Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(10.dp))
                 .border(if (selected) 3.dp else 1.dp, if (selected) Tokens.Yellow else Tokens.Border, RoundedCornerShape(10.dp))
                 .background(Tokens.Border).clickable(onClick = onPick),
         ) {
@@ -174,10 +175,13 @@ private fun Candidate(
         }
         Text(
             caption, modifier = Modifier.padding(top = 5.dp), fontFamily = Jakarta, fontSize = 11.sp, color = Tokens.InkSoft,
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
 private const val PREVIEW_PX = 600
+
+/** Tall enough to read a cover at a glance and short enough that both rows of three sit above the footer. */
+private val CANDIDATE_H = 130.dp
 private const val THUMB_PX = 320
