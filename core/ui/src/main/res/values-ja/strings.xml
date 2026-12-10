@@ -935,6 +935,7 @@
     <string name="studio_gate_start_batch">バッチを開始</string>
     <string name="studio_gate_start_answers_note">上でスキップしたチャプターは実行されません。フォルダーにあるものは置き換えません。</string>
     <string name="studio_gate_unreadable">%1$s を %2$s として読み取れません</string>
+    <string name="studio_format_folder">フォルダー</string>
     <string name="studio_gate_series_ambiguous">このシリーズには複数のフォルダが一致します: %1$s</string>
     <string name="studio_gate_folder_line">保存フォルダには、このシリーズのフォルダがすでにあります: %1$s。どちらもライブラリに残り、既存のものはそのまま変わりません。</string>
     <string name="studio_gate_folder_line_alone">保存フォルダには、このシリーズのフォルダがすでにあります: %1$s。</string>

@@ -1024,6 +1024,7 @@
     <string name="studio_gate_start_batch">ابدأ الدفعة</string>
     <string name="studio_gate_start_answers_note">الفصول اللي سايبها فوق مش هتشتغل. ومفيش حاجة موجودة في المجلد هتتغيّر.</string>
     <string name="studio_gate_unreadable">لا يمكن قراءة %1$s بصفته %2$s</string>
+    <string name="studio_format_folder">مجلد</string>
     <string name="studio_gate_series_ambiguous">أكثر من مجلد يطابق هذه السلسلة: %1$s</string>
     <string name="studio_gate_folder_line">يوجد في مجلد الحفظ مجلد لهذه السلسلة: %1$s. يبقى المجلدان في مكتبتك، ويُترك الموجود منهما كما هو تمامًا.</string>
     <string name="studio_gate_folder_line_alone">يوجد في مجلد الحفظ مجلد لهذه السلسلة: %1$s.</string>

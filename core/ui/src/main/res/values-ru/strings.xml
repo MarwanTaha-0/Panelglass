@@ -986,6 +986,7 @@
     <string name="studio_gate_start_batch">Запустить пакет</string>
     <string name="studio_gate_start_answers_note">Пропущенные выше главы не запускаются. Ничего из уже лежащего в папке не заменяется.</string>
     <string name="studio_gate_unreadable">%1$s нельзя прочитать как %2$s</string>
+    <string name="studio_format_folder">папка</string>
     <string name="studio_gate_series_ambiguous">Этой серии соответствует больше одной папки: %1$s</string>
     <string name="studio_gate_folder_line">В папке сохранения уже есть папка для этой серии: %1$s. Обе остаются в вашей библиотеке, а существующая остаётся точно такой, как есть.</string>
     <string name="studio_gate_folder_line_alone">В папке сохранения уже есть папка для этой серии: %1$s.</string>

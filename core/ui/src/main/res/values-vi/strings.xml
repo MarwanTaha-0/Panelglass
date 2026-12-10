@@ -935,6 +935,7 @@
     <string name="studio_gate_start_batch">Bắt đầu lô</string>
     <string name="studio_gate_start_answers_note">Các chương bị bỏ qua ở trên sẽ không chạy. Không có gì đã có trong thư mục bị thay thế.</string>
     <string name="studio_gate_unreadable">Không đọc được %1$s như %2$s</string>
+    <string name="studio_format_folder">thư mục</string>
     <string name="studio_gate_series_ambiguous">Bộ truyện này khớp với nhiều thư mục: %1$s</string>
     <string name="studio_gate_folder_line">Thư mục lưu đã có thư mục của bộ truyện này: %1$s. Cả hai vẫn ở trong thư viện của bạn, và cái đang có giữ nguyên như cũ.</string>
     <string name="studio_gate_folder_line_alone">Thư mục lưu đã có thư mục của bộ truyện này: %1$s.</string>

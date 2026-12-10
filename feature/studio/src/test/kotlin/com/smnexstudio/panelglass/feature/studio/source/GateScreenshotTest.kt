@@ -117,7 +117,7 @@ class GateScreenshotTest {
                 // Wrap content, so the picture shows the height the sheet itself would take rather than a body
                 // stretched down a whole screen.
                 Box(Modifier.fillMaxWidth().background(Color(0xFFF2F1EC))) {
-                    GateSheetBody(questions = questions)
+                    GateSheetBody(questions = questions, answers = answersFor(questions))
                 }
             }
         }
@@ -558,6 +558,43 @@ class GateScreenshotTest {
             }
         }
         capture("problems-list")
+    }
+
+    /** The rows Marwan asked for, each carrying its own answer: two chips on the rows that have two, none on the rest. */
+    private val answered = listOf(
+        BatchPreflight.Question.NumberUsedTwice(12f, listOf("Ch 012", "Ch 012 - Extra")),
+        BatchPreflight.Question.ChapterUnreadable("Ch 004", ChapterFormat.FOLDER),
+        BatchPreflight.Question.ChapterTooLong("Ch 003 - Long One", 512),
+        BatchPreflight.Question.ChapterExists(7f, "Ch 007 - The Gate"),
+    )
+
+    private fun answersFor(asked: List<BatchPreflight.Question>) =
+        asked.mapIndexed { index, question -> index to BatchPreflight.recommended(question) }.toMap()
+
+    @Test
+    fun everyRowShowsTheAnswerItWillTake() {
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
+                    GateSheetBody(questions = answered, answers = answersFor(answered))
+                }
+            }
+        }
+        capture("gate-answers-en")
+    }
+
+    /** The same frame in Arabic, so the pair reads as one screen in two languages. */
+    @Test
+    @Config(qualifiers = "ar-rEG-ldrtl-w411dp-h914dp-xxhdpi")
+    fun everyRowShowsTheAnswerItWillTakeRightToLeft() {
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
+                    GateSheetBody(questions = answered, answers = answersFor(answered))
+                }
+            }
+        }
+        capture("gate-answers-ar")
     }
 
     private fun capture(name: String) {

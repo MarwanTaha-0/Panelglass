@@ -1060,6 +1060,7 @@
     <string name="studio_gate_number_twice">Chapter %1$s appears twice: %2$s</string>
     <string name="studio_gate_no_number">%1$s has no chapter number</string>
     <string name="studio_gate_unreadable">%1$s cannot be read as %2$s</string>
+    <string name="studio_format_folder">a folder</string>
     <string name="studio_gate_empty">%1$s has no pages</string>
     <string name="studio_gate_too_long">%1$s has %2$d pages</string>
     <string name="studio_gate_too_many">%1$d chapters, more than the %2$d a batch starts with</string>

@@ -691,6 +691,20 @@ private fun fixFor(problem: BatchProblem): ProblemFix = when (problem.kind) {
     ProblemKind.CHAPTER_FAILED -> ProblemFix.RETRY
 }
 
+/**
+ * The format a chapter could not be read as, in a word.
+ *
+ * The enum name leaked onto the screen ("cannot be read as FOLDER"), which reads like a code rather than a sentence. A
+ * folder is the one format whose name means nothing to a reader, so it gets a word; an archive is already known by its
+ * own name, so it is passed as it is.
+ */
+@Composable
+private fun formatWord(format: ChapterFormat): String = when (format) {
+    ChapterFormat.FOLDER -> stringResource(UiR.string.studio_format_folder)
+    ChapterFormat.SEVEN_Z -> "7z"
+    else -> format.name
+}
+
 /** What went wrong with one chapter, in the words the screen shows for its [ProblemKind]. */
 @Composable
 internal fun problemLine(problem: BatchProblem): String = when (problem.kind) {
@@ -1519,7 +1533,7 @@ private fun gateLine(question: BatchPreflight.Question): String = when (question
     is BatchPreflight.Question.ChapterWithoutNumber ->
         stringResource(UiR.string.studio_gate_no_number, question.name)
     is BatchPreflight.Question.ChapterUnreadable ->
-        numberedString(UiR.string.studio_gate_unreadable, question.name, question.format.name)
+        numberedString(UiR.string.studio_gate_unreadable, question.name, formatWord(question.format))
     is BatchPreflight.Question.ChapterEmpty ->
         stringResource(UiR.string.studio_gate_empty, question.name)
     is BatchPreflight.Question.ChapterTooLong ->
