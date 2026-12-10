@@ -28,7 +28,18 @@ android {
     // Release signing comes from the environment only (the release workflow's secrets). Nothing about the key is
     // ever in the repository; without these variables the release APK is built unsigned.
     val releaseKeystore = System.getenv("PANELGLASS_KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.isFile }
+    // The debug build is signed with one key that every CI run shares, when the workflow hands one over: the key AGP
+    // generates for a debug build is made fresh on the runner and dies with it, so two runs sign with two different
+    // keys and the second APK will not install over the first. Nothing about this key is in the repository either; it
+    // arrives as an environment variable, and without it the default key is used exactly as before.
+    val debugKeystore = System.getenv("PANELGLASS_DEBUG_KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.isFile }
     signingConfigs {
+        if (debugKeystore != null) getByName("debug").apply {
+            storeFile = debugKeystore
+            storePassword = System.getenv("PANELGLASS_DEBUG_STORE_PASSWORD")
+            keyAlias = System.getenv("PANELGLASS_DEBUG_KEY_ALIAS")
+            keyPassword = System.getenv("PANELGLASS_DEBUG_KEY_PASSWORD")
+        }
         if (releaseKeystore != null) create("release") {
             storeFile = releaseKeystore
             storePassword = System.getenv("PANELGLASS_KEYSTORE_PASSWORD")

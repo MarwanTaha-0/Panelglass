@@ -24,6 +24,10 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      PANELGLASS_DEBUG_STORE_PASSWORD: ${{ secrets.PANELGLASS_DEBUG_STORE_PASSWORD }}
+      PANELGLASS_DEBUG_KEY_ALIAS: ${{ secrets.PANELGLASS_DEBUG_KEY_ALIAS }}
+      PANELGLASS_DEBUG_KEY_PASSWORD: ${{ secrets.PANELGLASS_DEBUG_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
@@ -34,6 +38,17 @@ jobs:
           java-version: "21"
 
       - uses: gradle/actions/setup-gradle@v4
+
+      # The key that signs the debug APK, restored from repository secrets into a file that dies with the runner.
+      # Without it the build falls back to the key AGP generates per run, which means the APK from one run cannot
+      # install over the APK from the run before it. The key itself is never in the repository.
+      - name: Restore the debug signing key
+        if: env.KEYSTORE_B64 != ''
+        env:
+          KEYSTORE_B64: ${{ secrets.PANELGLASS_DEBUG_KEYSTORE_B64 }}
+        run: |
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/debug.keystore"
+          echo "PANELGLASS_DEBUG_KEYSTORE_FILE=$RUNNER_TEMP/debug.keystore" >> "$GITHUB_ENV"
 
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug --no-configuration-cache --stacktrace
