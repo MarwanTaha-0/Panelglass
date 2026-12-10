@@ -18,11 +18,15 @@ class CachedPage(val width: Int, val height: Int, val regionCount: Int, val patc
 /**
  * Disk LRU of rendered patches, keyed by `sha256(bytes) + src + tgt + engineId + PIPELINE_VERSION`.
  * Back-navigation is served from here with zero engine calls. One file per key; LRU order is the
- * file mtime, which we touch on every hit. Bounded to [maxBytes] (500 MB by default).
+ * file mtime, which we touch on every hit. Bounded to [maxBytes] (50 MB by default).
  */
 class PatchCache(
     private val dir: File,
-    private val maxBytes: Long = 500L * 1024 * 1024,
+    /**
+     * How much of the device the cache may hold: 50 MB, his own number rather than the 500 MB it used to keep. The
+     * oldest pages go first, so the cap costs him the pages he has not opened in a while and never a failure.
+     */
+    private val maxBytes: Long = 50L * 1024 * 1024,
     /** The LRU clock written into each file's mtime; tests step it instead of waiting out the mtime resolution. */
     private val now: () -> Long = System::currentTimeMillis,
 ) {
