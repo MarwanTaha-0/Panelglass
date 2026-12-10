@@ -41,7 +41,7 @@ class GateScreenshotTest {
     @Test
     fun theGatesQuestionsAreDrawn() {
         compose.setContent {
-            PanelglassTheme(AppTheme.PANEL_POP) {
+            PanelglassTheme(AppTheme.DEFAULT) {
                 // Wrap content, so the picture shows the height the sheet itself would take rather than a body
                 // stretched down a whole screen.
                 Box(Modifier.fillMaxWidth().background(Color(0xFFF2F1EC))) {

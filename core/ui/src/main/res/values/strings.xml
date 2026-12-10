@@ -923,7 +923,7 @@
     <string name="studio_gate_cancel">Stop, I will fix them first</string>
     <string name="studio_gate_cancel_note">Nothing runs and nothing is written.</string>
     <string name="studio_gate_series_ambiguous">More than one folder matches this series: %1$s</string>
-    <string name="studio_gate_cover_not_ours">The folder already holds a cover this app did not write: %1$s</string>
+    <string name="studio_gate_cover_not_ours">The folder already holds a cover this app did not write: %1$s. It is left exactly as it is.</string>
     <string name="studio_gate_chapter_exists">Chapter %1$s is already in the folder as %2$s</string>
     <string name="studio_gate_number_twice">Chapter %1$s appears twice: %2$s</string>
     <string name="studio_gate_no_number">%1$s has no chapter number</string>
