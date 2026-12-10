@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.graphics.Bitmap
@@ -392,7 +393,7 @@ class GateScreenshotTest {
                     // capture answers "where does this sit" without a second picture.
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)) {
-                            Text("Studio", fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 22.sp, color = Tokens.Ink)
+                            Text(stringResource(UiR.string.nav_studio), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 22.sp, color = Tokens.Ink)
                             listOf("Solo Leveling", "The Beginning After The End").forEach { title ->
                                 Text(
                                     title, fontFamily = headingFont(), fontWeight = FontWeight.W700, fontSize = 14.sp,

@@ -144,7 +144,7 @@ class CoverArabicScreenshotTest {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)) {
                             Text(
-                                "Studio", fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 22.sp,
+                                stringResource(UiR.string.nav_studio), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 22.sp,
                                 color = Tokens.Ink,
                             )
                             listOf("Solo Leveling", "The Beginning After The End").forEach { title ->
