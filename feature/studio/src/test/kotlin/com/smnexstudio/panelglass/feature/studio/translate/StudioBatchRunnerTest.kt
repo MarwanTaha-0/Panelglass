@@ -151,6 +151,25 @@ class StudioBatchRunnerTest {
             }
     }
 
+    /**
+     * A save that keeps what it wrote, so what a cancel leaves in the library can be checked against the library itself.
+     *
+     * Only the chapters in [own] are this batch's own writing; the others are written into a folder that was already
+     * there, which is what the saver reports by recording no entry for them.
+     */
+    private class KeepingSaver(private val own: Set<Long>) : ChapterWriter {
+        /** The entries in the library right now, as the user would find them in a files app. */
+        val library = linkedSetOf<String>()
+
+        override suspend fun save(chapterId: Long): ChapterSave {
+            val entry = "local/M/Ch $chapterId"
+            library += entry
+            return ChapterSave.Saved(entry, 1, wrote = if (chapterId in own) entry else null)
+        }
+
+        override suspend fun remove(wrote: String): Boolean = library.remove(wrote)
+    }
+
     /** A save whose folder cannot be reached any more: the grant was revoked, or the card it sits on is gone. */
     private class GoneSaver : ChapterWriter {
         override suspend fun save(chapterId: Long): ChapterSave = ChapterSave.FolderGone
@@ -210,6 +229,45 @@ class StudioBatchRunnerTest {
         withTimeout(20_000) { runner.queue.first { it != null && !it.active && it.items.all { item -> item.status == BatchStatus.DONE } } }
         assertTrue(translated(first))
         assertTrue("the chapter behind the cancel was run after all", translated(second))
+    }
+
+    @Test fun aCancelThatRemovesTakesBackOnlyWhatThisBatchWrote() = runBlocking<Unit> {
+        val first = chapter(1)
+        val alreadyThere = chapter(1)
+        val third = chapter(1)
+        val saver = KeepingSaver(own = setOf(first, third))
+        val runner = StudioBatchRunner(translator(), repo, settings, saver)
+        runner.start(listOf(first, alreadyThere, third))
+        withTimeout(20_000) { runner.queue.first { it != null && it.items.all { item -> item.status == BatchStatus.DONE } } }
+        assertEquals("every chapter of the batch reached the library", 3, saver.library.size)
+        runner.cancel(removeSaved = true)
+        withTimeout(10_000) { runner.queue.first { it != null && it.items.all { item -> item.wrote == null } } }
+        assertEquals(
+            "only the chapter that was already in the library is left",
+            setOf("local/M/Ch $alreadyThere"),
+            saver.library,
+        )
+        assertEquals(
+            "the chapters taken back are his to run again, the one that was already there is still done",
+            listOf(BatchStatus.QUEUED, BatchStatus.DONE, BatchStatus.QUEUED),
+            runner.queue.value!!.items.map { it.status },
+        )
+    }
+
+    @Test fun aCancelThatRemovesLeavesAChapterWhoseRecordIsMissing() = runBlocking<Unit> {
+        // Nothing recorded for this chapter means the batch cannot say it wrote it, so it is not taken back: the record
+        // being incomplete is the reason to leave it alone, not to guess.
+        val only = chapter(1)
+        val saver = KeepingSaver(own = emptySet())
+        val runner = StudioBatchRunner(translator(), repo, settings, saver)
+        runner.start(listOf(only))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        runner.cancel(removeSaved = true)
+        // The removal runs on the cancel's own coroutine; with nothing recorded it has nothing to do, so the check is
+        // that the library is untouched after it has had the same moment the test above gives it.
+        delay(500)
+        assertEquals("the chapter stays in the library", setOf("local/M/Ch $only"), saver.library)
+        assertEquals(BatchStatus.DONE, runner.queue.value!!.items.single().status)
     }
 
     @Test fun aBatchThatWasCancelledIsOfferedAgainWhenTheAppOpens() = runBlocking<Unit> {

@@ -23,13 +23,20 @@ import java.util.zip.ZipOutputStream
  */
 class LocalSave(private val target: ExportTarget) {
 
-    /** What a chapter's save produced: the folders it landed in, and whether the series folder was already there. */
+    /**
+     * What a chapter's save produced: the folders it landed in, whether the series folder was already there, and the
+     * entry this save created ([entry], empty when it could not be identified) with [ours] saying whether it was this
+     * save that created it. [ours] is what a later removal is allowed to act on: a folder or file that was already in
+     * the library belongs to the user, however recently it was written to.
+     */
     data class Written(
         val seriesFolder: String,
         val chapterFolder: String,
         val pages: Int,
         val reusedSeriesFolder: Boolean,
         val reusedChapterFolder: Boolean,
+        val entry: String = "",
+        val ours: Boolean = false,
     )
 
     /** Why a save failed, in a form the report can print: a typed reason and the folder it was about. */
@@ -109,7 +116,7 @@ class LocalSave(private val target: ExportTarget) {
             undo(created)
             throw SaveFailed(SaveFailed.Reason.WRITE_FAILED, dir, e)
         }
-        return Written(seriesDir, dir, pages.size, reusedSeries, reusedChapter)
+        return Written(seriesDir, dir, pages.size, reusedSeries, reusedChapter, entry = dir, ours = !reusedChapter)
     }
 
     /** Writes [name] into [dir] and records the entry it created, so a failure can take it back. */
@@ -181,6 +188,9 @@ class LocalSave(private val target: ExportTarget) {
         if (pages.isEmpty()) throw SaveFailed(SaveFailed.Reason.PAGE_FAILED, chapter.name)
         val (seriesDir, reusedSeries) = seriesFolder(series)
         val name = chapter.name.trim() + ".cbz"
+        // An archive that is already there is the user's, so the batch may replace its contents but may never take the
+        // file away again on a cancel: only a file this save created is recorded as removable.
+        val existed = runCatching { target.find(seriesDir, name) }.getOrNull() != null
         val created = ArrayList<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>()
         try {
             if (!reusedSeries) created += com.smnexstudio.panelglass.feature.studio.export.ExportEntry(seriesDir, series.trim(), true)
@@ -211,7 +221,28 @@ class LocalSave(private val target: ExportTarget) {
             undo(created)
             throw SaveFailed(SaveFailed.Reason.WRITE_FAILED, seriesDir, e)
         }
-        return Written(seriesDir, "$seriesDir/$name", pages.size, reusedSeries, reusedChapterFolder = false)
+        return Written(
+            seriesDir, "$seriesDir/$name", pages.size, reusedSeries, reusedChapterFolder = false,
+            entry = created.lastOrNull()?.id.orEmpty(), ours = !existed,
+        )
+    }
+
+    /**
+     * Takes back the entry [entry] this tool created: the chapter folder with everything inside it, or the archive file.
+     *
+     * It goes deepest first because a document provider only deletes a folder once it is empty. Nothing here decides
+     * what is allowed to go: only an entry the batch recorded as this tool's own write ever reaches this call.
+     */
+    fun remove(entry: String): Boolean {
+        if (entry.isBlank()) return false
+        val children = runCatching { target.list(entry) }.getOrDefault(emptyList())
+        var ok = true
+        children.forEach { child ->
+            if (child.isDir) ok = remove(child.id) && ok
+            else if (runCatching { target.delete(child) }.isFailure) ok = false
+        }
+        val gone = runCatching { target.delete(com.smnexstudio.panelglass.feature.studio.export.ExportEntry(entry, "", true)) }.isSuccess
+        return gone && ok
     }
 
     /**

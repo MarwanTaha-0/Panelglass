@@ -146,11 +146,20 @@ class StudioBatchRunner @Inject constructor(
         write { it.copy(paused = false) }
     }
 
-    /** Stops the batch: the chapter in progress is cancelled at its next suspension point, the rest are not started. */
-    fun cancel() {
+    /**
+     * Stops the batch: the chapter in progress is cancelled at its next suspension point, the rest are not started.
+     *
+     * With [removeSaved] set it also takes the batch's own writing back out of the library, and only that: each chapter
+     * remembers the entry its save created, so a chapter that was already in the library, one that was never saved and
+     * one whose record is missing are all left exactly where they are. A chapter taken back goes back in the queue, so
+     * carrying on redoes it instead of skipping something that is no longer on disk.
+     */
+    fun cancel(removeSaved: Boolean = false) {
         val queue = _queue.value ?: return
         job?.cancel()
-        translator.cancel(queue.items.getOrNull(queue.current)?.chapterId ?: return)
+        // The chapter in progress is stopped when there is one; the record below and the removal after it still happen
+        // when there is not, because a cancel that leaves the record saying otherwise is worse than a no-op stop.
+        queue.items.getOrNull(queue.current)?.chapterId?.let { translator.cancel(it) }
         val stopped = queue.items.indices.fold(queue) { q, i ->
             when (q.items[i].status) {
                 BatchStatus.QUEUED, BatchStatus.RUNNING -> q.withStatus(i, BatchStatus.CANCELLED)
@@ -158,7 +167,31 @@ class StudioBatchRunner @Inject constructor(
             }
         }
         _queue.value = stopped.copy(paused = false, updatedAt = now())
-        scope.launch { settings.setStudioBatch(_queue.value) }
+        scope.launch {
+            settings.setStudioBatch(_queue.value)
+            if (removeSaved) removeWritten()
+        }
+    }
+
+    /**
+     * Takes back every chapter this batch recorded as its own write, and leaves the rest of the record as it was.
+     *
+     * A chapter whose removal fails keeps its status and its entry: it is still in the library, and saying otherwise
+     * would leave the user looking for something that is there. Nothing is removed that the batch did not create.
+     */
+    private suspend fun removeWritten() {
+        val queue = _queue.value ?: return
+        var next = queue
+        queue.items.forEachIndexed { index, item ->
+            val wrote = item.wrote ?: return@forEachIndexed
+            if (saver.remove(wrote)) {
+                next = next.withWrote(index, null).withStatus(index, BatchStatus.QUEUED)
+            }
+        }
+        if (next != queue) {
+            _queue.value = next.copy(updatedAt = now())
+            settings.setStudioBatch(_queue.value)
+        }
     }
 
     /** Forgets a finished batch (the user closed the summary). */
@@ -203,6 +236,9 @@ class StudioBatchRunner @Inject constructor(
             if (end.phase == RunPhase.DONE) {
                 val saved = saver.save(chapterId)
                 q = q.withStatus(index, statusOf(saved))
+                // What this save created is remembered against the chapter while it is still the same chapter: a
+                // cancel that removes may take back this batch's own writing, and needs to know which entries those are.
+                if (saved is ChapterSave.Saved && saved.wrote != null) q = q.withWrote(index, saved.wrote)
                 write(q)
                 // A chapter that could not be written is recorded and the batch carries on: the user asked for the rest
                 // of the series, and one chapter he has to deal with should not cost him the others. The record stays

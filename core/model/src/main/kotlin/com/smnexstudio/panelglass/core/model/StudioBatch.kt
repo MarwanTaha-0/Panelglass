@@ -24,9 +24,20 @@ enum class BatchStatus {
     NEEDS_COPY,
 }
 
-/** One chapter in a batch: which chapter, and how far it got. */
+/**
+ * One chapter in a batch: which chapter, how far it got, and the destination entry this batch created for it.
+ *
+ * [wrote] is remembered per chapter so a cancel can take back exactly what this batch wrote: it is recorded only when
+ * the save itself created the entry, so a chapter written into a folder that was already there, or over a file that was
+ * already there, records nothing and is never removed. Null also covers a chapter the batch never reached and one whose
+ * entry id never got written down: no record means no removal, which is the safe side of not knowing.
+ */
 @Serializable
-data class BatchItem(val chapterId: Long, val status: BatchStatus = BatchStatus.QUEUED)
+data class BatchItem(
+    val chapterId: Long,
+    val status: BatchStatus = BatchStatus.QUEUED,
+    val wrote: String? = null,
+)
 
 /**
  * A whole batch, as it is remembered between processes: the chapters in the order they were picked, the chapter being
@@ -92,6 +103,10 @@ data class BatchQueue(
     /** This record with [item] replaced, so a status change cannot lose the rest of the queue. */
     fun withStatus(index: Int, status: BatchStatus): BatchQueue =
         if (index !in items.indices) this else copy(items = items.toMutableList().also { it[index] = it[index].copy(status = status) })
+
+    /** This record with [index]'s written entry set (or cleared), so a removal cannot lose the rest of the queue. */
+    fun withWrote(index: Int, entry: String?): BatchQueue =
+        if (index !in items.indices) this else copy(items = items.toMutableList().also { it[index] = it[index].copy(wrote = entry) })
 
     /** The first chapter still to be done: where a resumed batch starts, and where one waiting to be copied again does. */
     fun resumeIndex(): Int? = items

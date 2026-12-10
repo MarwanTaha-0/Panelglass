@@ -10,14 +10,19 @@ import com.smnexstudio.panelglass.feature.studio.export.ExportNames
 import com.smnexstudio.panelglass.feature.studio.export.PageComposer
 import com.smnexstudio.panelglass.feature.studio.export.PageQuality
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.OutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /** What became of a finished chapter's save. */
 sealed interface ChapterSave {
-    /** Written into the library: [folder] holds [pages] pages. */
-    data class Saved(val folder: String, val pages: Int) : ChapterSave
+    /**
+     * Written into the library: [folder] holds [pages] pages. [wrote] is the entry this save created, when it created
+     * one, so a cancel that removes can take back this batch's own chapters and nothing that was already there.
+     */
+    data class Saved(val folder: String, val pages: Int, val wrote: String? = null) : ChapterSave
 
     /** No save folder has been picked: the chapter is finished and nothing is written back. */
     data object NotChosen : ChapterSave
@@ -45,6 +50,13 @@ sealed interface ChapterSave {
  */
 interface ChapterWriter {
     suspend fun save(chapterId: Long): ChapterSave
+
+    /**
+     * Takes back a chapter this batch wrote, given the entry it recorded; false when it could not, so the batch can
+     * leave that chapter as it stands rather than claim it is gone. The default writes nothing, so a batch with no save
+     * folder has nothing to take back.
+     */
+    suspend fun remove(wrote: String): Boolean = false
 
     /** A batch with nothing to write into: every chapter finishes, none is written back. */
     object None : ChapterWriter {
@@ -106,7 +118,10 @@ class ChapterSaver @Inject constructor(
                 SaveFormat.FOLDER -> ok.save.chapter(manga.title, source, names, body)
                 SaveFormat.CBZ -> ok.save.archive(manga.title, source, names, body)
             }
-            ChapterSave.Saved(written.chapterFolder, written.pages)
+            ChapterSave.Saved(
+                written.chapterFolder, written.pages,
+                wrote = if (written.ours) written.entry.ifEmpty { null } else null,
+            )
         } catch (e: CancellationException) {
             // A cancel is the user's, not a save failure: LocalSave has already taken back what it wrote, so the
             // cancellation goes on to the caller instead of being reported as a problem with the chapter.
@@ -118,6 +133,17 @@ class ChapterSaver @Inject constructor(
         } catch (e: SecurityException) {
             ChapterSave.Failed(e.message.orEmpty(), name, manga.title, failure = SaveFailure.WRITE_FAILED)
         }
+    }
+
+    /**
+     * Takes back a chapter this batch wrote into the picked folder. The destination is read again here, for the same
+     * reason the save is: a cancel can come an hour after the batch started, and the folder's grant can be gone by then,
+     * in which case nothing is removed and the batch says so rather than pretending the chapter is gone.
+     */
+    override suspend fun remove(wrote: String): Boolean {
+        val ready = destination.ready(settings.current().studioSaveTreeUri, settings.current().studioSaveFormat)
+        val ok = ready as? SaveDestination.Ready.Ok ?: return false
+        return withContext(Dispatchers.IO) { ok.save.remove(wrote) }
     }
 }
 

@@ -932,6 +932,19 @@
     <string name="studio_progress_cancel">Cancel the batch</string>
     <string name="studio_progress_cancel_note">Stops after the page it is on. The chapters already saved stay saved, and the rest can be picked up later.</string>
     <string name="studio_progress_paused_note">Paused between pages.</string>
+    <string name="studio_cancel_ask_title">Stop the batch?</string>
+    <string name="studio_cancel_ask_note">It stops after the page it is on.</string>
+    <string name="studio_cancel_ask_only">Stop only</string>
+    <plurals name="studio_cancel_ask_only_note">
+        <item quantity="one">The %d chapter it saved stays in your library.</item>
+        <item quantity="other">The %d chapters it saved stay in your library.</item>
+    </plurals>
+    <string name="studio_cancel_ask_remove">Stop and remove what it saved</string>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="one">Takes back the %d chapter this batch wrote. Anything that was already there stays.</item>
+        <item quantity="other">Takes back the %d chapters this batch wrote. Anything that was already there stays.</item>
+    </plurals>
+    <string name="studio_cancel_ask_keep">Keep it running</string>
     <plurals name="studio_progress_left_out">
         <item quantity="one">%1$d file in these chapters was left out: it could not be read as a page.</item>
         <item quantity="other">%1$d files in these chapters were left out: they could not be read as pages.</item>

@@ -114,6 +114,12 @@ class MihonViewModel @Inject constructor(
          * so a chapter can look complete and still arrive with fewer pages than it holds.
          */
         val leftOut: Int = 0,
+        /**
+         * Chapters of this batch whose writing is still in the library, counted from the entries the batch recorded as
+         * its own. The cancel question says this number, because a cancel that removes is only allowed to take back
+         * what the batch itself wrote.
+         */
+        val saved: Int = 0,
     )
 
     /** Files the copy-in left out of the batch that is running; 0 until a copy-in skips something. */
@@ -130,12 +136,30 @@ class MihonViewModel @Inject constructor(
                 running = it.active,
                 canCarryOn = !it.active && it.items.any { item -> item.status == BatchStatus.CANCELLED },
                 leftOut = skipped,
+                saved = it.items.count { item -> item.wrote != null },
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Stops the batch after the page it is on; the chapters already done stay, and the rest can be carried on later. */
-    fun cancelBatch() = runner.cancel()
+    /**
+     * Whether the cancel is asking first. He asked to be asked every time, so the cancel is a question and not a tap:
+     * stop only, or stop and take back what this batch wrote. No answer is remembered, and no answer is assumed.
+     */
+    val cancelAsk = MutableStateFlow(false)
+
+    fun askCancel() { cancelAsk.value = true }
+
+    /** The question answered with "keep it running": nothing is stopped. */
+    fun keepRunning() { cancelAsk.value = false }
+
+    /**
+     * Stops the batch after the page it is on; the chapters already done stay, and the rest can be carried on later.
+     * With [removeSaved] it first takes back the chapters this batch wrote, and only those.
+     */
+    fun cancelBatch(removeSaved: Boolean = false) {
+        cancelAsk.value = false
+        runner.cancel(removeSaved)
+    }
 
     /** Holds the batch between pages, and lets it go again. */
     fun pauseBatch() = runner.pause()

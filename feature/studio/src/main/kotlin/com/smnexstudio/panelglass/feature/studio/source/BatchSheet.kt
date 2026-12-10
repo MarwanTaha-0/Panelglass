@@ -439,6 +439,80 @@ internal fun BatchProgressSheetBody(
 }
 
 /**
+ * The question a cancel asks, every time it is pressed.
+ *
+ * He asked to be asked rather than given a remembered answer, and the two answers do different things to his library:
+ * one leaves the chapters this batch wrote where they are, the other takes back exactly those and nothing else. So each
+ * answer says what happens to the chapters, and the answer that keeps the batch running is the one under his thumb,
+ * in the place the batch sheet puts its actions.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun CancelAskSheet(saved: Int, onStop: () -> Unit, onStopAndRemove: () -> Unit, onKeep: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onKeep, containerColor = Tokens.Card) {
+        CancelAskSheetBody(saved, onStop, onStopAndRemove, onKeep)
+    }
+}
+
+/** The question's content on its own, so it can be drawn without a sheet around it. */
+@Composable
+internal fun CancelAskSheetBody(
+    saved: Int,
+    onStop: () -> Unit = {},
+    onStopAndRemove: () -> Unit = {},
+    onKeep: () -> Unit = {},
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Text(
+            stringResource(UiR.string.studio_cancel_ask_title), fontFamily = Jakarta, fontWeight = FontWeight.W800,
+            fontSize = 20.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+        )
+        Text(
+            stringResource(UiR.string.studio_cancel_ask_note), fontSize = 14.sp, color = Tokens.InkSoft,
+            modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+        )
+        Spacer(Modifier.height(14.dp))
+        CancelAskRow(
+            stringResource(UiR.string.studio_cancel_ask_only),
+            pluralStringResource(UiR.plurals.studio_cancel_ask_only_note, saved, saved),
+            onStop,
+        )
+        // Nothing to take back is not a choice to offer: with none of this batch's chapters in the library the second
+        // answer would be a button that does nothing.
+        if (saved > 0) {
+            Spacer(Modifier.height(8.dp))
+            CancelAskRow(
+                stringResource(UiR.string.studio_cancel_ask_remove),
+                pluralStringResource(UiR.plurals.studio_cancel_ask_remove_note, saved, saved),
+                onStopAndRemove,
+                error = true,
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        PrimaryPill(
+            text = stringResource(UiR.string.studio_cancel_ask_keep), onClick = onKeep,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+/** One answer of the cancel question: what it does, and what it does to the chapters the batch saved. */
+@Composable
+private fun CancelAskRow(label: String, note: String, onClick: () -> Unit, error: Boolean = false) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Tokens.Bg)
+            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Text(
+            label, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp,
+            color = if (error) Tokens.Error else Tokens.Ink,
+        )
+        Text(note, fontSize = 12.sp, color = Tokens.InkFaint, modifier = Modifier.padding(top = 2.dp))
+    }
+}
+
+/**
  * The chapters a batch could not finish, kept where he can open them.
  *
  * A chapter that went wrong mid-run does not stop the batch, which is what he asked for, so the record is the only place

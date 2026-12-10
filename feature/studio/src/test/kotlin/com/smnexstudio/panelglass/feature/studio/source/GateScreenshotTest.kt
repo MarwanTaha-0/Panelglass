@@ -104,6 +104,19 @@ class GateScreenshotTest {
         capture("gate-cover-none")
     }
 
+    /** The question the cancel asks: two answers that do different things to his library, and the way out. */
+    @Test
+    fun theCancelQuestionIsDrawn() {
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
+                    CancelAskSheetBody(saved = 7, onStop = {}, onStopAndRemove = {}, onKeep = {})
+                }
+            }
+        }
+        capture("cancel-ask")
+    }
+
     @Test
     fun theRunningBatchAndItsCancelAreDrawn() {
         compose.setContent {

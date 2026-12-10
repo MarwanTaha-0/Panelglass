@@ -93,6 +93,7 @@ fun MihonScreen(
     val coverChoices by vm.coverChoices.collectAsStateWithLifecycle()
     val chosenCover by vm.chosenCover.collectAsStateWithLifecycle()
     val problemsOpen by vm.problemsOpen.collectAsStateWithLifecycle()
+    val cancelAsk by vm.cancelAsk.collectAsStateWithLifecycle()
     var batching by remember { mutableStateOf(false) }
     var showProgress by remember { mutableStateOf(true) }
     BackHandler(enabled = open != null && !batching) { vm.close() }
@@ -140,11 +141,20 @@ fun MihonScreen(
         val shown = progress
         if (shown != null) {
             if (showProgress) {
-                BatchProgressSheet(
+                // The cancel asks in place of the progress sheet rather than on top of it: one question at a time, and
+                // the sheet he was looking at comes back if he keeps the batch running.
+                if (cancelAsk) {
+                    CancelAskSheet(
+                        saved = shown.saved,
+                        onStop = { vm.cancelBatch(false) },
+                        onStopAndRemove = { vm.cancelBatch(true) },
+                        onKeep = vm::keepRunning,
+                    )
+                } else BatchProgressSheet(
                     progress = shown,
                     onPause = vm::pauseBatch,
                     onResume = vm::resumeBatch,
-                    onCancel = vm::cancelBatch,
+                    onCancel = vm::askCancel,
                     onCarryOn = vm::carryOnBatch,
                     onDismiss = { vm.dismissBatch(); showProgress = false },
                     onHide = { showProgress = false },
