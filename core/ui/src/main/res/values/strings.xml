@@ -611,6 +611,9 @@
     <string name="studio_stat_reviewed">Reviewed</string>
     <string name="studio_summary_empty">No summary yet.</string>
     <string name="studio_summary_from_file">From the folder\'s ComicInfo.xml</string>
+    <string name="studio_summary_translate">Translate</string>
+    <string name="studio_summary_translating">Translating the summary…</string>
+    <string name="studio_summary_translate_failed">The summary could not be translated. The words above are unchanged.</string>
     <string name="studio_no_chapters">No chapters yet. Import one to start.</string>
     <string name="studio_export_which">Which chapters?</string>
     <string name="studio_export_which_note">Chapters with nothing translated yet start unticked.</string>

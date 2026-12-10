@@ -561,6 +561,9 @@
     <string name="studio_stat_reviewed">ตรวจแล้ว</string>
     <string name="studio_summary_empty">ยังไม่มีเรื่องย่อ</string>
     <string name="studio_summary_from_file">จาก ComicInfo.xml ในโฟลเดอร์</string>
+    <string name="studio_summary_translate">แปล</string>
+    <string name="studio_summary_translating">กำลังแปลเรื่องย่อ…</string>
+    <string name="studio_summary_translate_failed">แปลเรื่องย่อไม่ได้ ข้อความด้านบนยังเหมือนเดิม</string>
     <string name="studio_no_chapters">ยังไม่มีตอน นำเข้าสักตอนเพื่อเริ่มต้น</string>
     <string name="studio_export_which">ตอนไหนบ้าง</string>
     <string name="studio_export_which_note">ตอนที่ยังไม่ได้แปลอะไรเลยจะไม่ถูกเลือกไว้</string>

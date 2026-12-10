@@ -561,6 +561,9 @@
     <string name="studio_stat_reviewed">Ditinjau</string>
     <string name="studio_summary_empty">Belum ada sinopsis.</string>
     <string name="studio_summary_from_file">Dari ComicInfo.xml di folder</string>
+    <string name="studio_summary_translate">Terjemahkan</string>
+    <string name="studio_summary_translating">Menerjemahkan ringkasan…</string>
+    <string name="studio_summary_translate_failed">Ringkasan tidak bisa diterjemahkan. Teks di atas tidak berubah.</string>
     <string name="studio_no_chapters">Belum ada bab. Impor satu untuk mulai.</string>
     <string name="studio_export_which">Bab mana saja?</string>
     <string name="studio_export_which_note">Bab yang belum ada terjemahannya tidak dicentang.</string>

@@ -561,6 +561,9 @@
     <string name="studio_stat_reviewed">確認済み</string>
     <string name="studio_summary_empty">あらすじはまだありません。</string>
     <string name="studio_summary_from_file">フォルダの ComicInfo.xml より</string>
+    <string name="studio_summary_translate">翻訳</string>
+    <string name="studio_summary_translating">あらすじを翻訳しています…</string>
+    <string name="studio_summary_translate_failed">あらすじを翻訳できませんでした。上の文章はそのままです。</string>
     <string name="studio_no_chapters">章はまだありません。インポートして始めましょう。</string>
     <string name="studio_export_which">どの章を書き出しますか？</string>
     <string name="studio_export_which_note">まだ何も翻訳されていない章はチェックされていません。</string>

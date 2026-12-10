@@ -561,6 +561,9 @@
     <string name="studio_stat_reviewed">已審閱</string>
     <string name="studio_summary_empty">尚無簡介。</string>
     <string name="studio_summary_from_file">來自資料夾的 ComicInfo.xml</string>
+    <string name="studio_summary_translate">翻譯</string>
+    <string name="studio_summary_translating">正在翻譯簡介…</string>
+    <string name="studio_summary_translate_failed">無法翻譯簡介。上面的文字保持不變。</string>
     <string name="studio_no_chapters">還沒有章節。匯入一章開始吧。</string>
     <string name="studio_export_which">要匯出哪些章節？</string>
     <string name="studio_export_which_note">尚未翻譯任何內容的章節預設不勾選。</string>

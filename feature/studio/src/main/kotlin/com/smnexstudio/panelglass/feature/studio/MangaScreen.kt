@@ -114,6 +114,7 @@ import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.source.SourceFolders
 import com.smnexstudio.panelglass.feature.studio.source.MihonScan
 import com.smnexstudio.panelglass.feature.studio.source.SeriesInfoFile
+import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import com.smnexstudio.panelglass.feature.studio.source.SourceTree
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -131,6 +132,13 @@ import java.io.File
 import javax.inject.Inject
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
+/** What the summary button is doing: translating, or done, or unable to. Null before he taps it. */
+sealed interface SummaryText {
+    data object Working : SummaryText
+    data class Done(val text: String) : SummaryText
+    data object Failed : SummaryText
+}
+
 /** The manga's cover: the custom one, else the first page of the first chapter; null when there is no page yet. */
 data class MangaCover(val file: File?, val custom: Boolean)
 
@@ -144,6 +152,7 @@ class MangaViewModel @Inject constructor(
     private val tree: SourceTree,
     private val scan: MihonScan,
     private val seriesInfo: SeriesInfoFile,
+    private val translator: StudioTranslator,
     private val settings: SettingsRepository,
     handle: SavedStateHandle,
 ) : ViewModel() {
@@ -186,6 +195,33 @@ class MangaViewModel @Inject constructor(
 
     /** The picture picked for the cover could not be read. */
     val coverFailed = MutableStateFlow(false)
+
+    /**
+     * The summary in the series' own target language, for the button on the card.
+     *
+     * Held for this visit only: a translation kept across visits would need somewhere to live in the database, and a
+     * summary translated once and never again is not worth a schema change. Null until he asks.
+     */
+    val summaryTranslation = MutableStateFlow<SummaryText?>(null)
+
+    /** Translates the summary he is reading - the folder's words when the folder has them - into the series' target. */
+    fun translateSummary() {
+        if (summaryTranslation.value is SummaryText.Working) return
+        summaryTranslation.value = SummaryText.Working
+        viewModelScope.launch {
+            val source = fileInfo.value?.summary?.trim()?.takeIf { it.isNotEmpty() }
+                ?: manga.value?.summary?.trim().orEmpty()
+            val target = manga.value?.tgtLang
+            summaryTranslation.value = if (source.isEmpty() || target == null) {
+                SummaryText.Failed
+            } else {
+                translator.translateText(source, mangaId, target).fold(
+                    onSuccess = { SummaryText.Done(it) },
+                    onFailure = { SummaryText.Failed },
+                )
+            }
+        }
+    }
 
     /** Other manga a chapter can move to, loaded when the sheet opens. */
     val otherMangas = MutableStateFlow<List<Manga>>(emptyList())
@@ -446,8 +482,10 @@ fun MangaScreen(
             SummaryCard(
                 m,
                 fromFile = vm.fileInfo.collectAsStateWithLifecycle().value,
+                translation = vm.summaryTranslation.collectAsStateWithLifecycle().value,
                 onEdit = { editing = true },
                 onChangeCover = { changingCover = true },
+                onTranslate = vm::translateSummary,
             )
             if (coverFailed) Text(
                 stringResource(UiR.string.studio_cover_failed), style = MaterialTheme.typography.bodySmall, color = Tokens.ErrorText,
@@ -735,7 +773,14 @@ private fun Stat(value: String, label: String, modifier: Modifier) {
 }
 
 @Composable
-internal fun SummaryCard(m: Manga, fromFile: ComicInfo?, onEdit: () -> Unit, onChangeCover: () -> Unit) {
+internal fun SummaryCard(
+    m: Manga,
+    fromFile: ComicInfo?,
+    translation: SummaryText?,
+    onEdit: () -> Unit,
+    onChangeCover: () -> Unit,
+    onTranslate: () -> Unit,
+) {
     Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
         TokenCard {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
@@ -758,10 +803,31 @@ internal fun SummaryCard(m: Manga, fromFile: ComicInfo?, onEdit: () -> Unit, onC
                         color = Tokens.InkFaint, modifier = Modifier.padding(top = 4.dp),
                     )
                 }
+                // The translation sits under the words it came from, never in place of them: he asked for the summary
+                // in Arabic, not for the original to disappear.
+                when (translation) {
+                    is SummaryText.Done -> Text(
+                        bidiIsolated(translation.text), style = MaterialTheme.typography.bodyMedium, color = Tokens.Ink,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                    SummaryText.Working -> Text(
+                        stringResource(UiR.string.studio_summary_translating), fontSize = 13.sp, color = Tokens.InkSoft,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                    SummaryText.Failed -> Text(
+                        stringResource(UiR.string.studio_summary_translate_failed), fontSize = 13.sp, color = Tokens.ErrorText,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                    null -> Unit
+                }
             }
-            Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
+            Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextAction(stringResource(UiR.string.studio_edit_details), onClick = onEdit)
                 TextAction(stringResource(UiR.string.studio_cover_title), onClick = onChangeCover)
+                // Quiet while it works, and gone only for that moment: the row must not move under his thumb.
+                if (translation !is SummaryText.Working) {
+                    TextAction(stringResource(UiR.string.studio_summary_translate), onClick = onTranslate)
+                }
             }
         }
     }

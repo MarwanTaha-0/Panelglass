@@ -573,6 +573,9 @@
     <string name="studio_stat_reviewed">Revisadas</string>
     <string name="studio_summary_empty">Ainda sem sinopse.</string>
     <string name="studio_summary_from_file">Do ComicInfo.xml da pasta</string>
+    <string name="studio_summary_translate">Traduzir</string>
+    <string name="studio_summary_translating">A traduzir o resumo…</string>
+    <string name="studio_summary_translate_failed">Não foi possível traduzir o resumo. O texto acima fica igual.</string>
     <string name="studio_no_chapters">Ainda não há capítulos. Importe um para começar.</string>
     <string name="studio_export_which">Quais capítulos?</string>
     <string name="studio_export_which_note">Capítulos sem nada traduzido começam desmarcados.</string>

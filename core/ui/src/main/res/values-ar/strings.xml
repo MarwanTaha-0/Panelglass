@@ -621,6 +621,9 @@
     <string name="studio_stat_reviewed">تمت مراجعتها</string>
     <string name="studio_summary_empty">لا يوجد ملخص بعد.</string>
     <string name="studio_summary_from_file">من ملف ComicInfo في المجلد</string>
+    <string name="studio_summary_translate">ترجمة</string>
+    <string name="studio_summary_translating">بيترجم الملخص…</string>
+    <string name="studio_summary_translate_failed">مقدرناش نترجم الملخص. الكلام اللي فوق زي ما هو.</string>
     <string name="studio_no_chapters">لا توجد فصول بعد. استورد فصلًا للبدء.</string>
     <string name="studio_export_which">أي الفصول؟</string>
     <string name="studio_export_which_note">الفصول التي لم يُترجم منها شيء بعد تبدأ غير محددة.</string>

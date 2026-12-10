@@ -561,6 +561,9 @@
     <string name="studio_stat_reviewed">검토 완료</string>
     <string name="studio_summary_empty">아직 줄거리가 없습니다.</string>
     <string name="studio_summary_from_file">폴더의 ComicInfo.xml에서</string>
+    <string name="studio_summary_translate">번역</string>
+    <string name="studio_summary_translating">줄거리를 번역하는 중…</string>
+    <string name="studio_summary_translate_failed">줄거리를 번역하지 못했습니다. 위의 글은 그대로입니다.</string>
     <string name="studio_no_chapters">아직 화가 없습니다. 가져와서 시작하세요.</string>
     <string name="studio_export_which">어떤 화를 내보낼까요?</string>
     <string name="studio_export_which_note">아직 번역된 것이 없는 화는 선택되지 않은 상태로 시작합니다.</string>
