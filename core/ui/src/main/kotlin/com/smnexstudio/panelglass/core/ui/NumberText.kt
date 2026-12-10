@@ -27,3 +27,23 @@ fun numberedPlural(@PluralsRes id: Int, count: Int, vararg args: Any): String {
     val resources = LocalContext.current.resources
     return String.format(Locale.US, resources.getQuantityString(id, count), *args)
 }
+
+/**
+ * Digits in [text] turned Western: the platform's own formatters write the digits of the device's language, so a size
+ * read ٣١ م.ب in Arabic while every number the app formats itself read 31. Arabic-Indic and Extended Arabic-Indic both.
+ */
+fun westernDigits(text: String): String = buildString(text.length) {
+    for (c in text) {
+        append(
+            when (c) {
+                in '\u0660'..'\u0669' -> '0' + (c - '\u0660')
+                in '\u06F0'..'\u06F9' -> '0' + (c - '\u06F0')
+                else -> c
+            },
+        )
+    }
+}
+
+/** A size for a person to read ([Formatter.formatShortFileSize]), held to Western digits like every other number here. */
+fun westernFileSize(context: android.content.Context, bytes: Long): String =
+    westernDigits(android.text.format.Formatter.formatShortFileSize(context, bytes))

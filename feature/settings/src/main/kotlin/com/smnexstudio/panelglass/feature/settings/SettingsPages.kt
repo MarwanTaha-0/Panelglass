@@ -99,6 +99,7 @@ import com.smnexstudio.panelglass.core.data.backup.BackupSummary
 import com.smnexstudio.panelglass.core.ui.ToggleCardRow
 import com.smnexstudio.panelglass.core.ui.TokenCard
 import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.westernFileSize
 import com.smnexstudio.panelglass.core.ui.ValueRow
 import com.smnexstudio.panelglass.core.ui.fonts.FontField
 import com.smnexstudio.panelglass.core.ui.languageName
@@ -503,8 +504,8 @@ private fun ModelsPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(UiR.string.set_on_phone), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink, modifier = Modifier.weight(1f))
                         Text(
-                            st.free?.let { stringResource(UiR.string.set_used_free, Formatter.formatShortFileSize(context, used), Formatter.formatShortFileSize(context, it)) }
-                                ?: Formatter.formatShortFileSize(context, used),
+                            st.free?.let { stringResource(UiR.string.set_used_free, westernFileSize(context, used), westernFileSize(context, it)) }
+                                ?: westernFileSize(context, used),
                             fontWeight = FontWeight.W700, fontSize = 13.sp, color = Tokens.Ink,
                         )
                     }
@@ -513,7 +514,7 @@ private fun ModelsPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                     if (shown.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            shown.forEachIndexed { i, (name, b) -> LegendItem(colors[i % colors.size], "$name ${Formatter.formatShortFileSize(context, b)}") }
+                            shown.forEachIndexed { i, (name, b) -> LegendItem(colors[i % colors.size], "$name ${westernFileSize(context, b)}") }
                         }
                     }
                 }
@@ -729,7 +730,7 @@ private fun StoragePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: (
     val studioList by vm.studioStorage.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LaunchedEffect(Unit) { vm.loadStorage() }
-    fun size(b: Long) = Formatter.formatShortFileSize(context, b)
+    fun size(b: Long) = westernFileSize(context, b)
     SettingsPageFrame(pageTitle(SettingsPage.STORAGE), onBack) {
         val st = storage
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Tokens.Ink).padding(18.dp)) {
@@ -1002,7 +1003,7 @@ internal fun CacheRows(vm: SettingsViewModel, cacheBytes: Long?) {
     Column(Modifier.fillMaxWidth()) {
         ActionRow(
             stringResource(UiR.string.set_cache_title),
-            stringResource(UiR.string.set_cache_note, cacheBytes?.let { Formatter.formatShortFileSize(context, it) } ?: "…"),
+            stringResource(UiR.string.set_cache_note, cacheBytes?.let { westernFileSize(context, it) } ?: "…"),
             stringResource(UiR.string.action_clear), Tokens.ErrorText, onAction = { vm.clearPageCache() },
         )
         CardDivider()

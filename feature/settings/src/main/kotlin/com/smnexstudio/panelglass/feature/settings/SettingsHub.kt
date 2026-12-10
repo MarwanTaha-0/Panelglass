@@ -41,6 +41,7 @@ import com.smnexstudio.panelglass.core.ui.SearchField
 import com.smnexstudio.panelglass.core.ui.SectionLabel
 import com.smnexstudio.panelglass.core.ui.TokenCard
 import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.westernFileSize
 import com.smnexstudio.panelglass.core.ui.themeName
 import com.smnexstudio.panelglass.core.ui.uiName
 import com.smnexstudio.panelglass.core.ui.R as UiR
@@ -121,7 +122,7 @@ internal fun SettingsHub(
                 selected == SettingsPage.STUDIO) { onOpen(SettingsPage.STUDIO) }
             CardDivider()
             HubRow(Icons.Outlined.Storage, "storage", pageTitle(SettingsPage.STORAGE),
-                storage?.let { stringResource(UiR.string.set_page_storage_sub, Formatter.formatShortFileSize(context, it.total)) }
+                storage?.let { stringResource(UiR.string.set_page_storage_sub, westernFileSize(context, it.total)) }
                     ?: stringResource(UiR.string.set_measuring),
                 selected == SettingsPage.STORAGE) { onOpen(SettingsPage.STORAGE) }
         }

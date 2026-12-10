@@ -106,6 +106,7 @@ import com.smnexstudio.panelglass.core.ui.ToggleCardRow
 import com.smnexstudio.panelglass.core.ui.TokenCard
 import com.smnexstudio.panelglass.core.ui.ThemeChoiceGrid
 import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.westernFileSize
 import com.smnexstudio.panelglass.core.ui.ValueRow
 
 import com.smnexstudio.panelglass.core.model.AppTheme
@@ -458,7 +459,7 @@ internal fun StudioStorage(list: List<MangaStorage>?, onDelete: (MangaStorage) -
             )
             else -> {
                 Text(
-                    stringResource(UiR.string.settings_studio_total, android.text.format.Formatter.formatShortFileSize(context, list.sumOf { it.bytes })),
+                    stringResource(UiR.string.settings_studio_total, westernFileSize(context, list.sumOf { it.bytes })),
                     style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
                 )
                 list.forEachIndexed { i, m ->
@@ -466,7 +467,7 @@ internal fun StudioStorage(list: List<MangaStorage>?, onDelete: (MangaStorage) -
                     ActionRow(
                         m.manga.title,
                         pluralStringResource(UiR.plurals.studio_chapters, m.chapters, m.chapters) + " · " +
-                            android.text.format.Formatter.formatShortFileSize(context, m.bytes),
+                            westernFileSize(context, m.bytes),
                         stringResource(UiR.string.action_delete), Tokens.ErrorText, onAction = { onDelete(m) },
                     )
                 }
@@ -487,7 +488,7 @@ internal fun DeleteMangaDialog(m: MangaStorage, onDismiss: () -> Unit, onConfirm
                 UiR.string.settings_studio_delete_message,
                 pluralStringResource(UiR.plurals.studio_chapters, m.chapters, m.chapters),
                 pluralStringResource(UiR.plurals.studio_pages, m.pages, m.pages),
-                android.text.format.Formatter.formatShortFileSize(context, m.bytes),
+                westernFileSize(context, m.bytes),
             ),
             style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft,
         )
