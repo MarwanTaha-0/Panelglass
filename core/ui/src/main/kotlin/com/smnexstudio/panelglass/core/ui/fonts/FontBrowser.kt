@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.core.ui.fonts
 
+import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.verticalScrollbar
 import android.content.Intent
 import android.net.Uri
