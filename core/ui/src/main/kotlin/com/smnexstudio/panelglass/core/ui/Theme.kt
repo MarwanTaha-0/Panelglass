@@ -2,6 +2,10 @@ package com.smnexstudio.panelglass.core.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -162,8 +166,18 @@ fun PanelglassTheme(theme: AppTheme = AppTheme.DEFAULT, content: @Composable () 
             colorScheme = scheme,
             typography = typographyFor(theme),
             shapes = shapesFor(theme),
-            content = content,
-        )
+        ) {
+            // Every line follows the screen's own direction, not the direction of its first strong word. Compose lays a
+            // paragraph out by its first strong character, so a line that opens with a Latin name - a model, a folder
+            // path, a list of keyboard shortcuts - was laid out left to right inside an Arabic screen and read its list
+            // backwards: the first item sat at the left and an Arabic reader met the last one first. A line whose own
+            // content must decide can still say so, which is what the translation-notes field does.
+            val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextDirection.Rtl else TextDirection.Ltr
+            CompositionLocalProvider(
+                LocalTextStyle provides LocalTextStyle.current.copy(textDirection = direction),
+                content = content,
+            )
+        }
     }
 }
 
