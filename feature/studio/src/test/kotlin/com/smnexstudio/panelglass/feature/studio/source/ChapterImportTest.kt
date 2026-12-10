@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -85,8 +86,14 @@ class ChapterImportTest {
             }
         }
         while (imported < 2) kotlinx.coroutines.delay(10)
+        var cause: Throwable? = null
+        job.invokeOnCompletion { cause = it }
         job.cancelAndJoin()
-        assertEquals("the first chapter is taken back too", emptyList<Long>(), repo.allMangas().map { it.id })
+        // The undo runs after the cancellation: if it threw, that is the answer and not the assertion below.
+        assertNull("the undo threw: $cause", cause?.takeUnless { it is kotlinx.coroutines.CancellationException })
+        val series = repo.allMangas().map { it.id }
+        assertEquals("the first chapter is taken back too", emptyList<Long>(), series)
+        assertEquals("and nothing is left in the series", emptyList<Long>(), series.flatMap { repo.chapterList(it) }.map { it.id })
     }
 
     @Test
