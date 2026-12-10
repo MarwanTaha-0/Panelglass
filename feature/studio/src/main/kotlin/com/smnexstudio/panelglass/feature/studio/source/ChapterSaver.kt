@@ -116,12 +116,14 @@ class ChapterSaver @Inject constructor(
         )
         val names = pages.indices.map { ExportNames.pageFile(it, pages.size) }
         val lang = chapter.language ?: manga.tgtLang
+        // The chapter is marked as this app's own work as it is written, so a folder moved or copied elsewhere still
+        // answers "did Panelglass translate this?" from the chapter itself.
         // The series' own ComicInfo, copied from the folder the batch read rather than rebuilt, so every field this app
         // does not model survives into the library. LanguageISO is set to the language the pages are now in, because
         // that is the one field the copy would otherwise get wrong.
         val seriesInfo = sourceSeries
             ?.let { runCatching { scan.seriesInfo(Uri.parse(it)) }.getOrNull() }
-            ?.let { ComicInfoXml.withLanguage(it, lang.code).toByteArray(Charsets.UTF_8) }
+            ?.let { ComicInfoXml.withMarker(ComicInfoXml.withLanguage(it, lang.code)).toByteArray(Charsets.UTF_8) }
         // The page is drawn into the destination as it is written: a batch holds one page in memory, never a chapter.
         val body: suspend (Int, OutputStream) -> Unit = { index, out ->
             val drawn = composer.write(pages[index], lang, out, PageQuality.PNG, ExportContent.TRANSLATED)

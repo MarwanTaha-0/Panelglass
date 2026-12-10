@@ -28,6 +28,34 @@ object ComicInfoXml {
         return xml.substring(0, close) + "<LanguageISO>$iso</LanguageISO>" + xml.substring(close)
     }
 
+
+    /**
+     * The marker a chapter carries when this app translated it: one element, one constant value.
+     *
+     * Nothing per-chapter is written down, because nothing per-chapter is needed to answer the only question the app
+     * asks of a chapter - did I make this? A constant cannot drift, cannot go stale and costs a few bytes. The element is
+     * prefixed and declares its own namespace, the way the Mihon status field beside it does, so a reader that does not
+     * know it parses the file and skips it.
+     */
+    const val MARKER_NS = "https://panelglass.smnexstudio.com/comicinfo"
+
+    /** What the marker says. Any chapter carrying it was written by this app. */
+    const val MARKER_VALUE = "translated-by-panelglass"
+
+    private val MARKER = Regex("<pg:Panelglass[^>]*>[^<]*</pg:Panelglass>")
+
+    /** [xml] marked as this app's own work, replacing a marker an earlier write left behind. */
+    fun withMarker(xml: String): String {
+        val stripped = MARKER.replace(xml, "")
+        val end = stripped.lastIndexOf("</ComicInfo>")
+        if (end < 0) return stripped
+        val marker = "<pg:Panelglass xmlns:pg=\"$MARKER_NS\">$MARKER_VALUE</pg:Panelglass>"
+        return stripped.substring(0, end) + marker + stripped.substring(end)
+    }
+
+    /** Whether [xml] carries the marker, which is the whole test of whether the chapter came from here. */
+    fun isMarked(xml: String): Boolean = MARKER.find(xml)?.value?.contains(MARKER_VALUE) == true
+
     /**
      * What a series gets when the folder it came from had no `ComicInfo.xml`: its name and the language, and nothing
      * invented. A writer, a year or a genre written here would be the app's guess standing where a fact belongs.

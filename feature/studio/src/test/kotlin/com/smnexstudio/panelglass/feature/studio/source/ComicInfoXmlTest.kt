@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.feature.studio.source
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,5 +41,45 @@ class ComicInfoXmlTest {
         // A writer, a year or a genre here would be the app's guess standing where a fact belongs.
         assertTrue("no invented writer", !minimal.contains("<Writer>"))
         assertTrue("no invented year", !minimal.contains("<Year>"))
+    }
+}
+
+/** A chapter written here says so in one fixed marker, and nothing else about it is written down. */
+class ComicInfoMarkerTest {
+    private val source = """<?xml version="1.0" encoding="utf-8"?>
+<ComicInfo>
+  <Series>Solo Leveling</Series>
+  <Notes>Scanned by hand.</Notes>
+  <LanguageISO>ja</LanguageISO>
+</ComicInfo>
+"""
+
+    @Test fun aChapterWrittenHereIsMarkedAsItsOwn() {
+        val written = ComicInfoXml.withMarker(source)
+        assertTrue("the app can tell its own work", ComicInfoXml.isMarked(written))
+    }
+
+    @Test fun aChapterFromElsewhereIsNotMarked() {
+        assertFalse("a chapter nobody here wrote is not ours", ComicInfoXml.isMarked(source))
+    }
+
+    @Test fun theSourcesOwnFieldsSurviveTheMarker() {
+        val written = ComicInfoXml.withMarker(source)
+        assertTrue("the series is the source's", written.contains("<Series>Solo Leveling</Series>"))
+        assertTrue("and the source's own note is untouched", written.contains("<Notes>Scanned by hand.</Notes>"))
+    }
+
+    @Test fun markingTwiceLeavesOneMarker() {
+        val twice = ComicInfoXml.withMarker(ComicInfoXml.withMarker(source))
+        assertEquals("one marker, not two: an opening and a closing tag", 2, Regex("pg:Panelglass").findAll(twice).count())
+        assertTrue(ComicInfoXml.isMarked(twice))
+    }
+
+    @Test fun theMarkerIsAPrefixedElementThatDeclaresItsOwnNamespace() {
+        val written = ComicInfoXml.withMarker(source)
+        assertTrue(
+            "a reader that does not know the element parses the file and skips it",
+            written.contains("<pg:Panelglass xmlns:pg=\"${ComicInfoXml.MARKER_NS}\">"),
+        )
     }
 }

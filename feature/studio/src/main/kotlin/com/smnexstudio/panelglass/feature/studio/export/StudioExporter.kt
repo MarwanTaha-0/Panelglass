@@ -307,7 +307,7 @@ class StudioExporter @Inject constructor(
         val iso = if (content == ExportContent.CLEAN) manga.srcLang.code else manga.tgtLang.code
         val save = (destination.ready(now.studioSaveTreeUri, now.studioSaveFormat) as? SaveDestination.Ready.Ok)?.save
         val source = runCatching { save?.seriesInfo(manga.title) }.getOrNull()
-        val xml = source?.let { ComicInfoXml.withLanguage(it, iso) } ?: ComicInfoXml.minimal(manga.title, iso)
+        val xml = ComicInfoXml.withMarker(source?.let { ComicInfoXml.withLanguage(it, iso) } ?: ComicInfoXml.minimal(manga.title, iso))
         return xml.toByteArray(Charsets.UTF_8)
     }
 
