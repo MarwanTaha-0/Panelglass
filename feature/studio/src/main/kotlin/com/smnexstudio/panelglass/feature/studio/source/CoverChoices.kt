@@ -1,0 +1,53 @@
+package com.smnexstudio.panelglass.feature.studio.source
+
+import android.content.Context
+import android.net.Uri
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** One picture the user could put in the save folder as the series' cover. */
+data class CoverCandidate(val uri: Uri, val label: String)
+
+/**
+ * The covers a series offers before a batch starts, and the bytes of the one he picks.
+ *
+ * A series in the source folder has at most one cover file, and Mihon's own fallback is to borrow the first page of the
+ * first chapter. Both are offered, plus the opening page of the next few chapters, six in all: the point is that the
+ * cover in the save folder is a picture he chose rather than whichever page happened to come first. A cover that is only
+ * a copy of chapter one's first page is not evidence of a choice, which is why it is one candidate among the six and not
+ * a settled answer.
+ */
+@Singleton
+class CoverChoices @Inject constructor(
+    private val scan: MihonScan,
+    @ApplicationContext private val context: Context,
+) {
+    /** At most [MOST] candidates: the series' own cover file first, then the opening page of its folder chapters. */
+    suspend fun of(series: SourceSeries): List<CoverCandidate> {
+        val found = ArrayList<CoverCandidate>()
+        series.cover?.let { found += CoverCandidate(it, series.title) }
+        for (chapter in series.chapters) {
+            if (found.size >= MOST) break
+            if (chapter.format != ChapterFormat.FOLDER) continue
+            val first = scan.pages(chapter).firstOrNull() ?: continue
+            found += CoverCandidate(first, chapter.title.ifEmpty { chapter.name })
+        }
+        return found.take(MOST)
+    }
+
+    /** The picked picture's own bytes, read the moment they are needed rather than held in memory. */
+    suspend fun bytes(uri: Uri): ByteArray? = withContext(Dispatchers.IO) {
+        runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+    }
+
+    /** The cover as the settings remember it: the picture he picked for this series, if he picked one. */
+    fun remembered(saved: String?): Uri? = saved?.takeIf { it.isNotBlank() }?.let(Uri::parse)
+
+    companion object {
+        /** Six is what fits on one row of thumbnails without scrolling. */
+        const val MOST = 6
+    }
+}

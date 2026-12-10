@@ -139,6 +139,30 @@ class LocalSave(private val target: ExportTarget) {
     }
 
     /**
+     * Writes the series' cover file into its folder in the save destination, and answers whether it did.
+     *
+     * It writes only where the folder has no cover at all. A cover that is already there is left exactly as it is,
+     * including the first page Mihon borrows when a series has none: the destination side cannot read a file's bytes
+     * yet, so it cannot tell a borrowed page from a cover someone chose, and overwriting on a guess would destroy work
+     * that is not ours. Replacing a borrowed page needs a read path on the destination first.
+     */
+    suspend fun cover(series: String, name: String, bytes: ByteArray): Boolean {
+        val (dir, _) = seriesFolder(series)
+        val existing = runCatching { target.list(dir) }.getOrDefault(emptyList()).firstOrNull { entry ->
+            !entry.isDir && entry.name.substringBeforeLast('.', "").equals("cover", ignoreCase = true)
+        }
+        if (existing != null) return false
+        val created = mutableListOf<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>()
+        try {
+            write(dir, name, mimeOf(name), created) { out -> out.write(bytes) }
+        } catch (e: java.io.IOException) {
+            undo(created)
+            throw e
+        }
+        return true
+    }
+
+    /**
      * Writes the chapter as one archive, `<chapter>.cbz`, beside the folder chapters of its series. The archive holds
      * the pages, the chapter's `ComicInfo.xml` and the marker this tool leaves in what it wrote, so a later batch can
      * tell it apart. A failed write leaves no file behind: the archive is only kept once it is complete.

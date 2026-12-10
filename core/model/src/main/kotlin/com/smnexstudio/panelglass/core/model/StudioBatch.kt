@@ -149,3 +149,13 @@ data class BatchProblem(
     val chapterIds: List<Long> = emptyList(),
     val at: Long = 0,
 )
+
+/**
+ * The cover the user picked for each series, by the series' name key.
+ *
+ * It is remembered per series rather than per batch: a cover is a property of the series, and asking again on the next
+ * batch would be asking a question he has already answered. Kept as one JSON map so the preference count does not grow
+ * with the library.
+ */
+@Serializable
+data class StudioCovers(val byKey: Map<String, String> = emptyMap())

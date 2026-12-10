@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.model.BubbleFont
 import com.smnexstudio.panelglass.core.model.BatchProblem
+import com.smnexstudio.panelglass.core.model.StudioCovers
 import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.EngineId
@@ -87,6 +88,8 @@ class SettingsRepository @Inject constructor(
         val studioBatch = stringPreferencesKey("studioBatch")
         /** The chapters a batch could not finish, kept until the user deals with them; JSON, as the queue is. */
         val studioProblems = stringPreferencesKey("studioProblems")
+        /** The cover picked for each series, by the series' name key; one JSON map. */
+        val studioCovers = stringPreferencesKey("studioCovers")
         /** The user's own OpenAI-compatible server for the "Custom AI" engine; an address, not a secret. */
         val customBaseUrl = stringPreferencesKey("customBaseUrl")
         /** The language pairs last set in Settings, newest first (`JA>EN KO>EN`). */
@@ -301,6 +304,26 @@ class SettingsRepository @Inject constructor(
         p[K.studioProblems]?.let { json ->
             runCatching { batchJson.decodeFromString(ListSerializer(BatchProblem.serializer()), json) }.getOrDefault(emptyList())
         } ?: emptyList()
+    }
+
+    /** The cover the user picked for the series whose name key is [key], or null when he has not picked one. */
+    suspend fun studioCover(key: String): String? = studioCovers().byKey[key]
+
+    private suspend fun studioCovers(): StudioCovers =
+        dataStore.data.first()[K.studioCovers]?.let { json ->
+            runCatching { batchJson.decodeFromString(StudioCovers.serializer(), json) }.getOrDefault(StudioCovers())
+        } ?: StudioCovers()
+
+    /** Remembers [uri] as the series' cover, or forgets it when [uri] is null; the rest of the map is left alone. */
+    suspend fun setStudioCover(key: String, uri: String?) {
+        dataStore.edit { p ->
+            val current = p[K.studioCovers]?.let { json ->
+                runCatching { batchJson.decodeFromString(StudioCovers.serializer(), json) }.getOrDefault(StudioCovers())
+            } ?: StudioCovers()
+            val next = if (uri == null) current.byKey - key else current.byKey + (key to uri)
+            if (next.isEmpty()) p.remove(K.studioCovers)
+            else p[K.studioCovers] = batchJson.encodeToString(StudioCovers.serializer(), StudioCovers(next))
+        }
     }
 
     /** [studioBatch] as it changes: the run service follows it to know whether a batch is still going. */
