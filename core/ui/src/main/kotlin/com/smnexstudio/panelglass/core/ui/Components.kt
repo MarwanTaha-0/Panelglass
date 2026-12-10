@@ -66,6 +66,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -389,9 +390,9 @@ fun ActionRow(title: String, subtitle: String, action: String?, actionColor: Col
 
 /** Text button in the token colours (SkyDeep for downloads, Error for delete/clear, InkSoft for cancel). */
 @Composable
-fun TextAction(text: String, color: Color = Tokens.SkyDeep, onClick: () -> Unit) {
+fun TextAction(text: String, color: Color = Tokens.SkyDeep, onClick: () -> Unit, fontSize: TextUnit = 14.sp) {
     Text(
-        text, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = color,
+        text, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = fontSize, color = color,
         modifier = Modifier.clip(RoundedCornerShape(Radii.round)).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
     )
 }

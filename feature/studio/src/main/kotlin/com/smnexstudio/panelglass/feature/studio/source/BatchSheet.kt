@@ -654,8 +654,18 @@ internal fun GateSheetBody(
                     textAlign = TextAlign.Center,
                 )
             } else {
+                // The button says what it will do with the cover, because the tile row alone leaves the question
+                // open: a ring is not an answer, and "Start anyway" talked about the problems instead of the cover.
+                val asks = questions.any { it is BatchPreflight.Question.CoverChoice || it is BatchPreflight.Question.CoverNotOurs }
+                val keepsOurs = questions.any { it is BatchPreflight.Question.CoverNotOurs }
+                val start = when {
+                    chosenCover != null -> stringResource(UiR.string.studio_gate_start_cover)
+                    keepsOurs -> stringResource(UiR.string.studio_gate_start_keep_cover)
+                    asks -> stringResource(UiR.string.studio_gate_start_no_cover)
+                    else -> stringResource(UiR.string.studio_gate_start)
+                }
                 PrimaryPill(
-                    text = stringResource(UiR.string.studio_gate_start),
+                    text = start,
                     onClick = { onChoice(MihonViewModel.GateChoice.START_ALL) },
                     enabled = !result.blocking,
                     modifier = Modifier.fillMaxWidth(),
@@ -691,8 +701,15 @@ private fun CoverPicker(covers: List<CoverCandidate>, chosen: Uri?, onChoose: (U
                 }
             }
         }
+        // Always here, ringed tile or not: with a tile picked it is the way back to no cover, and it is the only
+        // answer that says so in words. One step larger than the sheet's other text actions, because it is the
+        // answer next to the pictures rather than a link at the foot.
         Box(Modifier.padding(top = 4.dp)) {
-            TextAction(stringResource(UiR.string.studio_gate_cover_leave), onClick = { onChoose(null) })
+            TextAction(
+                stringResource(UiR.string.studio_gate_cover_leave),
+                onClick = { onChoose(null) },
+                fontSize = 16.sp,
+            )
         }
     }
 }

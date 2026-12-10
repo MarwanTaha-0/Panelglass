@@ -86,6 +86,24 @@ class GateScreenshotTest {
         capture("gate-cover")
     }
 
+    /** The same question with nothing ringed, which is the state the sheet opens in and a different button. */
+    @Test
+    fun theCoverQuestionWithNothingPickedIsDrawn() {
+        val covers = (1..6).map { CoverCandidate(Uri.parse("content://mihon/cover-$it.jpg"), "Chapter $it") }
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
+                    GateSheetBody(
+                        questions = listOf(BatchPreflight.Question.CoverChoice(6)),
+                        covers = covers,
+                        chosenCover = null,
+                    )
+                }
+            }
+        }
+        capture("gate-cover-none")
+    }
+
     @Test
     fun theRunningBatchAndItsCancelAreDrawn() {
         compose.setContent {

@@ -966,6 +966,9 @@
     </plurals>
     <string name="studio_problems_done">Done</string>
     <string name="studio_gate_start">Start anyway</string>
+    <string name="studio_gate_start_cover">Start with this cover</string>
+    <string name="studio_gate_start_no_cover">Start without a cover</string>
+    <string name="studio_gate_start_keep_cover">Start with the cover already there</string>
     <string name="studio_gate_start_note">Every chapter runs. Nothing already in the folder is replaced.</string>
     <string name="studio_gate_skip_start">Skip the problem chapters and start</string>
     <string name="studio_gate_skip_note">The chapters named above are left out. The rest run as usual.</string>
