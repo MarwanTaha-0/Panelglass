@@ -861,10 +861,10 @@
     <string name="set_updating">جارٍ التحديث…</string>
     <string name="set_update_failed">تعذّر التحديث؛ تبقى القوائم الأخيرة قيد الاستخدام</string>
     <string name="set_history_section">السجل</string>
-    <string name="set_cache_title">ذاكرة الصفحات المترجمة</string>
+    <string name="set_cache_title">التخزين المؤقت للصفحات المترجمة</string>
     <string name="set_cache_note">تُحفظ لتفتح الصفحة التي رأيتها فورًا · %1$s</string>
     <string name="set_cache_cap">أقصى حجم</string>
-    <string name="set_cache_cap_note">أقدم الصفحات بتتمسح الأول لما الكاش يتمتلي</string>
+    <string name="set_cache_cap_note">أقدم الصفحات بتتمسح الأول لما التخزين المؤقت يتمتلي</string>
     <string name="set_cache_cap_value">%1$s م.ب</string>
     <string name="set_cache_cap_less">أقل</string>
     <string name="set_cache_cap_more">أكبر</string>
