@@ -6,7 +6,9 @@ import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.ProblemKind
 import com.smnexstudio.panelglass.core.model.SaveFailure
 import com.smnexstudio.panelglass.core.model.BatchQueue
+import com.smnexstudio.panelglass.core.model.BatchSource
 import com.smnexstudio.panelglass.core.model.BatchStatus
+import com.smnexstudio.panelglass.feature.studio.source.ChapterCopier
 import com.smnexstudio.panelglass.feature.studio.source.ChapterSave
 import com.smnexstudio.panelglass.feature.studio.source.ChapterWriter
 import kotlinx.coroutines.CoroutineScope
@@ -44,6 +46,7 @@ class StudioBatchRunner @Inject constructor(
     private val repo: StudioRepository,
     private val settings: SettingsRepository,
     private val saver: ChapterWriter = ChapterWriter.None,
+    private val copier: ChapterCopier = ChapterCopier.None,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -63,9 +66,9 @@ class StudioBatchRunner @Inject constructor(
      * The chapters the batch is working through, in order; empty when there is no batch. [folder] is the series folder
      * to write into when the gate sent the batch to the " trans" folder beside an existing one.
      */
-    fun start(chapterIds: List<Long>, folder: String? = null) {
+    fun start(chapterIds: List<Long>, folder: String? = null, sources: Map<Long, BatchSource> = emptyMap()) {
         if (chapterIds.isEmpty()) return
-        val queue = BatchQueue.of(chapterIds, now()).copy(folder = folder)
+        val queue = BatchQueue.of(chapterIds, now(), sources).copy(folder = folder)
         _queue.value = queue
         launchDrive(queue, resume = false)
     }
@@ -206,20 +209,28 @@ class StudioBatchRunner @Inject constructor(
     }
 
     /**
-     * Drops the working copy of every chapter a stored batch has already saved: what a process killed between a save
-     * and its delete leaves behind. Runs once when the Studio is first opened, where nothing can be running yet, and
-     * only touches chapters the record itself calls DONE, so a batch that is still to be carried on keeps its copies.
+     * Drops every working copy a stored batch does not need on disk right now, and answers how many it dropped: the
+     * chapter it saved but a kill left behind, and every chapter it has not reached yet.
+     *
+     * A batch keeps one chapter's pages at a time. The chapter the record is on keeps its copy, because that is where a
+     * resume starts page by page; the rest are copied back in from the tree when the batch reaches them, which is what
+     * keeps a whole series from sitting in app storage. Runs on the Studio's first open, where nothing can be running,
+     * and only reads what the record says: a chapter it does not name is not touched.
      */
-    suspend fun sweepSavedCopies(): Int {
+    suspend fun sweepWorkingCopies(): Int {
         if (_queue.value?.active == true || job?.isActive == true) return 0
         val saved = settings.studioBatch() ?: return 0
+        val onDisk = if (saved.active) saved.items.getOrNull(saved.current)?.chapterId else null
         var removed = 0
-        saved.items.filter { it.status == BatchStatus.DONE }.forEach { item ->
-            if (repo.getChapter(item.chapterId) != null) {
-                release(item.chapterId)
-                removed++
-            }
+        var next = saved
+        saved.items.forEachIndexed { index, item ->
+            if (item.chapterId == onDisk || repo.getChapter(item.chapterId) == null) return@forEachIndexed
+            release(item.chapterId)
+            removed++
+            // A chapter that was saved stays done: it is in the library, and its copy was only what a kill left behind.
+            if (item.status != BatchStatus.DONE) next = next.withStatus(index, BatchStatus.NEEDS_COPY)
         }
+        if (next != saved) settings.setStudioBatch(next)
         return removed
     }
 
@@ -254,7 +265,24 @@ class StudioBatchRunner @Inject constructor(
         val start = q.resumeIndex() ?: return finish(q)
         for (index in start until q.items.size) {
             if (q.items[index].status == BatchStatus.DONE) continue
-            val chapterId = q.items[index].chapterId
+            var chapterId = q.items[index].chapterId
+            // A chapter the record names but the Studio no longer holds is copied in from the tree again: a batch keeps
+            // one chapter at a time, so reaching a chapter means copying it rather than finding it still there.
+            if (repo.getChapter(chapterId) == null) {
+                val source = q.items[index].source
+                val series = q.items.firstNotNullOfOrNull { repo.getChapter(it.chapterId)?.mangaId }
+                val fresh = source?.let { copier.copy(it, series) }
+                if (fresh == null) {
+                    // Nothing to run and nothing to say the chapter was ever read: it is recorded and the batch stops,
+                    // because a tree that cannot be read fails every chapter behind this one the same way.
+                    record(chapterId, ProblemKind.CHAPTER_FAILED)
+                    recordStopped(q.items.drop(index).map { it.chapterId }, ProblemKind.RUN_STOPPED)
+                    break
+                }
+                chapterId = fresh
+                q = q.withChapter(index, fresh).withStatus(index, BatchStatus.QUEUED)
+                write(q)
+            }
             val pages = repo.pageList(chapterId).size
             q = q.copy(current = index, pagesInCurrent = 0, pagesInChapter = pages, updatedAt = now())
                 .withStatus(index, BatchStatus.RUNNING)
@@ -408,7 +436,10 @@ class StudioBatchRunner @Inject constructor(
 
     /** The pages the chapters after [index] still hold, so the batch's total is known from its first chapter on. */
     private suspend fun pagesAfter(q: BatchQueue, index: Int): Int =
-        q.items.drop(index + 1).filter { it.status != BatchStatus.DONE }.sumOf { repo.pageList(it.chapterId).size }
+        q.items.drop(index + 1).filter { it.status != BatchStatus.DONE }.sumOf { item ->
+            // A chapter the batch has not copied in yet has no pages in the Studio, and its source still says how many.
+            repo.pageList(item.chapterId).size.takeIf { it > 0 } ?: item.source?.pages ?: 0
+        }
 
     private fun statusOf(phase: RunPhase): BatchStatus = when (phase) {
         RunPhase.DONE -> BatchStatus.DONE

@@ -37,6 +37,30 @@ data class BatchItem(
     val chapterId: Long,
     val status: BatchStatus = BatchStatus.QUEUED,
     val wrote: String? = null,
+    /** Where the chapter came from, so it can be copied back in once its working copy is gone. */
+    val source: BatchSource? = null,
+)
+
+/**
+ * The chapter a batch item was copied from, kept so the copy can be made again.
+ *
+ * A batch holds one chapter's pages at a time: a chapter that has been saved has no working copy, and one the batch has
+ * not reached yet is copied in when it gets there. That makes the library the only place a chapter lives between those
+ * two moments, so the record has to name the chapter it came from - the folder or archive inside the Mihon tree - or a
+ * batch resumed after a kill would have nothing to run.
+ */
+@Serializable
+data class BatchSource(
+    /** The chapter's own document URI inside the Mihon tree, exactly as the scan found it. */
+    val uri: String,
+    val name: String,
+    /** The series it belongs to, so a chapter can be copied back in after the series itself was dropped. */
+    val series: String,
+    /** The chapter's format as [ChapterFormat]'s name: a folder of images, or an archive the importer can open. */
+    val format: String,
+    val number: Float? = null,
+    val title: String = "",
+    val pages: Int = 0,
 )
 
 /**
@@ -113,6 +137,14 @@ data class BatchQueue(
     fun withWrote(index: Int, entry: String?): BatchQueue =
         if (index !in items.indices) this else copy(items = items.toMutableList().also { it[index] = it[index].copy(wrote = entry) })
 
+    /**
+     * This record with [index]'s chapter set to [chapterId]: what a chapter copied back in becomes. The entry a previous
+     * save recorded is cleared with it, because the new chapter has never been written anywhere.
+     */
+    fun withChapter(index: Int, chapterId: Long): BatchQueue =
+        if (index !in items.indices) this
+        else copy(items = items.toMutableList().also { it[index] = it[index].copy(chapterId = chapterId, wrote = null) })
+
     /** The first chapter still to be done: where a resumed batch starts, and where one waiting to be copied again does. */
     fun resumeIndex(): Int? = items
         .indexOfFirst { it.status == BatchStatus.QUEUED || it.status == BatchStatus.RUNNING || it.status == BatchStatus.NEEDS_COPY }
@@ -122,6 +154,17 @@ data class BatchQueue(
         /** A batch of [chapterIds] in the order given, every chapter still to do. */
         fun of(chapterIds: List<Long>, now: Long): BatchQueue =
             BatchQueue(items = chapterIds.map { BatchItem(it) }, startedAt = now, updatedAt = now)
+
+        /**
+         * A batch of [chapterIds] with the chapter each one was copied from, in the same order. A chapter with no source
+         * in [sources] is remembered without one: it can still be run, it just cannot be copied back in.
+         */
+        fun of(chapterIds: List<Long>, now: Long, sources: Map<Long, BatchSource>): BatchQueue =
+            BatchQueue(
+                items = chapterIds.map { BatchItem(it, source = sources[it]) },
+                startedAt = now,
+                updatedAt = now,
+            )
     }
 }
 

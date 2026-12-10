@@ -15,6 +15,7 @@ import com.smnexstudio.panelglass.core.engine.EngineResolver
 import com.smnexstudio.panelglass.core.engine.TranslationEngine
 import com.smnexstudio.panelglass.core.model.BatchItem
 import com.smnexstudio.panelglass.core.model.BatchQueue
+import com.smnexstudio.panelglass.core.model.BatchSource
 import com.smnexstudio.panelglass.core.model.BatchStatus
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.ContextPair
@@ -36,6 +37,7 @@ import com.smnexstudio.panelglass.core.model.TranslateRequest
 import com.smnexstudio.panelglass.core.model.TranslatedItem
 import com.smnexstudio.panelglass.core.pipeline.TranslationPipeline
 import com.smnexstudio.panelglass.feature.studio.MemoryDataStore
+import com.smnexstudio.panelglass.feature.studio.source.ChapterCopier
 import com.smnexstudio.panelglass.feature.studio.source.ChapterSave
 import com.smnexstudio.panelglass.feature.studio.source.ChapterWriter
 import kotlinx.coroutines.CompletableDeferred
@@ -202,18 +204,67 @@ class StudioBatchRunnerTest {
         assertEquals(1, repo.pageList(only).size)
     }
 
-    @Test fun aChapterABatchSavedButDidNotDeleteIsDroppedOnTheNextOpen() = runBlocking<Unit> {
+    @Test fun theStudioKeepsOnlyTheChapterTheBatchIsOn() = runBlocking<Unit> {
         val saved = chapter(1)
-        val waiting = chapter(1)
+        val onIt = chapter(1)
+        val later = chapter(1)
         settings.setStudioBatch(
-            BatchQueue.of(listOf(saved, waiting), 1L)
+            BatchQueue.of(listOf(saved, onIt, later), 1L).copy(current = 1)
                 .withStatus(0, BatchStatus.DONE)
-                .withStatus(1, BatchStatus.NEEDS_COPY),
+                .withStatus(1, BatchStatus.RUNNING)
+                .withStatus(2, BatchStatus.QUEUED),
         )
         val runner = StudioBatchRunner(translator(), repo, settings)
-        assertEquals("one chapter the record calls done is still on disk", 1, runner.sweepSavedCopies())
+        assertEquals("the chapter the batch is on is the only one left", 2, runner.sweepWorkingCopies())
         assertNull("the saved chapter's copy is gone", repo.getChapter(saved))
-        assertNotNull("the chapter still to be copied in keeps what it has", repo.getChapter(waiting))
+        assertNotNull("the chapter the batch is on keeps its pages, page by page", repo.getChapter(onIt))
+        assertNull("the chapter it has not reached is copied in when it gets there", repo.getChapter(later))
+        assertEquals(BatchStatus.NEEDS_COPY, settings.studioBatch()!!.items[2].status)
+        assertEquals("and the saved chapter stays done: it is in the library", BatchStatus.DONE, settings.studioBatch()!!.items[0].status)
+    }
+
+    /** A copier that answers with a real chapter, so the batch that asks for one has something to run. */
+    private class CopyingCopier(private val repo: StudioRepository) : ChapterCopier {
+        val asked = mutableListOf<BatchSource>()
+
+        override suspend fun copy(source: BatchSource, mangaId: Long?): Long? {
+            asked += source
+            val open = mangaId ?: repo.createManga(Manga(title = source.series, srcLang = Lang.JA, tgtLang = Lang.EN))
+            val pages = (1..2).map { i ->
+                val (rel, dir) = repo.files.newPageDir()
+                File(dir, "original.png").writeText("p$i")
+                StudioPage(chapterId = 0, index = 0, file = "$rel/original.png", width = 100, height = 150)
+            }
+            return repo.import(ImportTarget.NewChapter(open, Chapter(mangaId = 0, number = source.number, title = source.title)), pages)
+        }
+    }
+
+    @Test fun aChapterTheBatchDoesNotHoldIsCopiedInFromTheTreeWhenItGetsThere() = runBlocking<Unit> {
+        // What a batch looks like after the Studio dropped a chapter it had not reached: the record names the chapter,
+        // and the chapter itself is nowhere in the app. Reaching it means copying it in, not running an empty one.
+        val source = BatchSource(
+            uri = "content://tree/M/Ch 001", name = "Ch 001", series = "M", format = "FOLDER",
+            number = 1f, title = "", pages = 2,
+        )
+        val copier = CopyingCopier(repo)
+        val runner = StudioBatchRunner(translator(), repo, settings, copier = copier)
+        runner.start(listOf(404L), sources = mapOf(404L to source))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertEquals("the chapter was copied in from where it came from", listOf(source), copier.asked)
+        val id = runner.queue.value!!.items.single().chapterId
+        assertTrue("the id in the record is the chapter that was copied in, not the one that was gone", id != 404L)
+        assertEquals(BatchStatus.DONE, runner.queue.value!!.items.single().status)
+        assertTrue("and it was translated", translated(id))
+    }
+
+    @Test fun aBatchStopsAndSaysSoWhenAChapterCannotBeCopiedIn() = runBlocking<Unit> {
+        // The tree cannot be read any more: every chapter behind this one would fail the same way, so the batch stops
+        // and puts the remainder on the problem list instead of walking the rest of the series into it.
+        val runner = StudioBatchRunner(translator(), repo, settings, copier = ChapterCopier.None)
+        runner.start(listOf(404L, 405L))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertTrue("nothing was run", stages.log.isEmpty())
+        assertTrue("the batch says what it left", settings.studioProblems().any { it.kind == ProblemKind.RUN_STOPPED })
     }
 
     @Test fun aSaveFolderThatCannotBeReachedStopsTheBatchAndNamesTheChaptersItLeft() = runBlocking<Unit> {

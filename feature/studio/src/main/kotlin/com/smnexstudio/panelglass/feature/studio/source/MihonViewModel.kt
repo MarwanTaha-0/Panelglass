@@ -8,6 +8,7 @@ import com.smnexstudio.panelglass.core.data.studio.CoverSearch
 import com.smnexstudio.panelglass.core.data.studio.OnlineCover
 import com.smnexstudio.panelglass.core.data.studio.OnlineCovers
 import com.smnexstudio.panelglass.core.data.repo.ImportTarget
+import com.smnexstudio.panelglass.core.model.BatchSource
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.BatchStatus
@@ -551,6 +552,9 @@ class MihonViewModel @Inject constructor(
             // What the copy-in had to leave behind, counted as it goes: a chapter whose folder held a file that is not
             // a page still arrives with fewer pages, and without this the batch would say nothing about it.
             var skipped = 0
+            // Where each copied chapter came from, keyed by the chapter it became: a batch drops a chapter's pages once
+            // it is saved and copies it back in only if it has to, so the record has to name the chapter in the tree.
+            val sources = HashMap<Long, BatchSource>()
             val copied = try {
                 chapters.copy(madeManga = existing == null, chosen = chosen, onProgress = { done, total ->
                     starting.value = Starting(series.name, done, total)
@@ -564,11 +568,21 @@ class MihonViewModel @Inject constructor(
                     if (pages.isEmpty()) return@copy null
                     val row = Chapter(mangaId = 0, number = chapter.number, title = chapter.title)
                     val open = mangaId
-                    if (open == null) {
+                    val id = if (open == null) {
                         repo.import(ImportTarget.NewManga(template, row), pages).also { mangaId = repo.getChapter(it)?.mangaId }
                     } else {
                         repo.import(ImportTarget.NewChapter(open, row), pages)
                     }
+                    sources[id] = BatchSource(
+                        uri = chapter.uri.toString(),
+                        name = chapter.name,
+                        series = series.name,
+                        format = chapter.format.name,
+                        number = chapter.number,
+                        title = chapter.title,
+                        pages = chapter.pages,
+                    )
+                    id
                 }
             } finally {
                 starting.value = null
@@ -592,7 +606,7 @@ class MihonViewModel @Inject constructor(
                         runCatching { ready.save.cover(folder ?: series.name, "cover.jpg", bytes) }
                     }
                 }
-                runner.start(copied.chapterIds, folder)
+                runner.start(copied.chapterIds, folder, sources)
             }
     }
 

@@ -158,7 +158,7 @@ class StudioHomeViewModel @Inject constructor(
         viewModelScope.launch { repo.sweepOrphanFiles() }
         // A chapter a killed batch saved but did not get to delete: the save folder holds it, so the working copy goes
         // here, where nothing can be running yet. Chapters the record does not call done are left where they are.
-        viewModelScope.launch { batch.sweepSavedCopies() }
+        viewModelScope.launch { batch.sweepWorkingCopies() }
     }
 
     /** Creates the manga, saves the [cover] picked for it (when any), then opens it. */
