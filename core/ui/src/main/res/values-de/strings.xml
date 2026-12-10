@@ -935,10 +935,10 @@
     <string name="studio_problem_save_no_local">Im Speicherordner gibt es keinen local-Ordner zum Hineinschreiben.</string>
     <string name="studio_problem_save_page">Eine Seite konnte nicht zum Schreiben gezeichnet werden, deshalb blieb das Kapitel außen vor, statt halb fertig gespeichert zu werden.</string>
     <string name="studio_problem_save_write">Das Schreiben konnte nicht abgeschlossen werden. Vielleicht ist kein Platz mehr frei, oder der Ordner ist weg.</string>
-    <string name="studio_progress_cancel">Stapel abbrechen</string>
+    <string name="studio_progress_cancel">Stapel stoppen</string>
     <string name="studio_progress_cancel_note">Hält nach der Seite an, an der er gerade ist. Bereits gespeicherte Kapitel bleiben gespeichert, und der Rest kann später weiterlaufen.</string>
     <string name="studio_progress_pause">Pause</string>
-    <string name="studio_progress_resume">Weiter</string>
+    <string name="studio_progress_resume">Stapel fortsetzen</string>
     <string name="studio_progress_paused_note">Zwischen zwei Seiten angehalten.</string>
     <string name="studio_progress_stopped_note">Noch offene Kapitel: %1$d.</string>
     <string name="studio_progress_done">Fertig</string>
@@ -996,8 +996,6 @@
     <string name="running_tab">Laufend</string>
     <string name="running_waiting">Wartet</string>
     <string name="running_paused">Pausiert</string>
-    <string name="running_resume_batch">Stapel fortsetzen</string>
-    <string name="running_stop_batch">Stapel stoppen</string>
     <string name="running_empty">Es läuft gerade nichts</string>
     <string name="running_chapter_of">Kapitel %1$d von %2$d</string>
     <string name="running_pages">%1$d/%2$d Seiten</string>

@@ -935,10 +935,10 @@
     <string name="studio_problem_save_no_local">Le dossier d\'enregistrement ne contient pas de dossier local où écrire.</string>
     <string name="studio_problem_save_page">Une page n\'a pas pu être dessinée pour être écrite, donc le chapitre a été laissé de côté plutôt qu\'enregistré à moitié.</string>
     <string name="studio_problem_save_write">L\'écriture n\'a pas pu être terminée. Il n\'y a peut-être plus d\'espace, ou le dossier a peut-être été retiré.</string>
-    <string name="studio_progress_cancel">Annuler le lot</string>
+    <string name="studio_progress_cancel">Arrêter le lot</string>
     <string name="studio_progress_cancel_note">S\'arrête après la page en cours. Les chapitres déjà enregistrés restent enregistrés, et le reste peut être repris plus tard.</string>
     <string name="studio_progress_pause">Pause</string>
-    <string name="studio_progress_resume">Continuer</string>
+    <string name="studio_progress_resume">Reprendre le lot</string>
     <string name="studio_progress_paused_note">En pause entre deux pages.</string>
     <string name="studio_progress_stopped_note">Chapitres restants : %1$d.</string>
     <string name="studio_progress_done">Terminé</string>
@@ -996,8 +996,6 @@
     <string name="running_tab">En cours</string>
     <string name="running_waiting">En attente</string>
     <string name="running_paused">En pause</string>
-    <string name="running_resume_batch">Reprendre le lot</string>
-    <string name="running_stop_batch">Arrêter le lot</string>
     <string name="running_empty">Rien ne tourne pour le moment</string>
     <string name="running_chapter_of">Chapitre %1$d sur %2$d</string>
     <string name="running_pages">%1$d/%2$d pages</string>

@@ -935,10 +935,10 @@
     <string name="studio_problem_save_no_local">La cartella di salvataggio non contiene una cartella local in cui scrivere.</string>
     <string name="studio_problem_save_page">Una pagina non è stata disegnata per essere scritta, quindi il capitolo è stato lasciato fuori invece di essere salvato a metà.</string>
     <string name="studio_problem_save_write">La scrittura non è stata completata. Potrebbe non esserci più spazio, o la cartella potrebbe essere stata rimossa.</string>
-    <string name="studio_progress_cancel">Annulla il lotto</string>
+    <string name="studio_progress_cancel">Ferma il lotto</string>
     <string name="studio_progress_cancel_note">Si ferma dopo la pagina su cui è. I capitoli già salvati restano salvati, e il resto può essere ripreso più tardi.</string>
     <string name="studio_progress_pause">Pausa</string>
-    <string name="studio_progress_resume">Continua</string>
+    <string name="studio_progress_resume">Riprendi il lotto</string>
     <string name="studio_progress_paused_note">In pausa tra una pagina e l\'altra.</string>
     <string name="studio_progress_stopped_note">Capitoli che restano: %1$d.</string>
     <string name="studio_progress_done">Fatto</string>
@@ -996,8 +996,6 @@
     <string name="running_tab">In corso</string>
     <string name="running_waiting">In attesa</string>
     <string name="running_paused">In pausa</string>
-    <string name="running_resume_batch">Riprendi il lotto</string>
-    <string name="running_stop_batch">Ferma il lotto</string>
     <string name="running_empty">Ora non c\'è niente in corso</string>
     <string name="running_chapter_of">Capitolo %1$d di %2$d</string>
     <string name="running_pages">%1$d/%2$d pagine</string>

@@ -935,10 +935,10 @@
     <string name="studio_problem_save_no_local">La carpeta de guardado no tiene dentro una carpeta local donde escribir.</string>
     <string name="studio_problem_save_page">No se pudo dibujar una página para escribirla, así que el capítulo se quedó fuera en vez de guardarse a medias.</string>
     <string name="studio_problem_save_write">No se pudo terminar de escribir. Puede que no quede espacio, o que la carpeta se haya ido.</string>
-    <string name="studio_progress_cancel">Cancelar el lote</string>
+    <string name="studio_progress_cancel">Parar el lote</string>
     <string name="studio_progress_cancel_note">Se detiene después de la página en la que está. Los capítulos ya guardados siguen guardados, y el resto se puede retomar luego.</string>
     <string name="studio_progress_pause">Pausar</string>
-    <string name="studio_progress_resume">Continuar</string>
+    <string name="studio_progress_resume">Continuar el lote</string>
     <string name="studio_progress_paused_note">En pausa entre páginas.</string>
     <string name="studio_progress_stopped_note">Capítulos por hacer: %1$d.</string>
     <string name="studio_progress_done">Hecho</string>
@@ -996,8 +996,6 @@
     <string name="running_tab">En curso</string>
     <string name="running_waiting">En espera</string>
     <string name="running_paused">En pausa</string>
-    <string name="running_resume_batch">Continuar el lote</string>
-    <string name="running_stop_batch">Parar el lote</string>
     <string name="running_empty">Ahora mismo no hay nada en marcha</string>
     <string name="running_chapter_of">Capítulo %1$d de %2$d</string>
     <string name="running_pages">%1$d/%2$d páginas</string>

@@ -60,9 +60,9 @@ class OperationsScreenshotTest {
     @Test
     fun threeKindsOfBatchReadApartAndFiveTabsStillFit() {
         val rows = listOf(
-            OperationsRow(1L, "سولو ليفلينغ", chapter = 3, chapters = 12, pagesDone = 118, pagesTotal = 240, state = OperationsState.RUNNING),
-            OperationsRow(2L, "بداية النهاية", chapter = 7, chapters = 32, pagesDone = 96, pagesTotal = 640, state = OperationsState.PAUSED),
-            OperationsRow(3L, "أومنسنت ريدر", chapter = 1, chapters = 8, pagesDone = 0, pagesTotal = 160, state = OperationsState.WAITING),
+            OperationsRow(1L, "Solo Leveling", chapter = 3, chapters = 12, pagesDone = 118, pagesTotal = 240, state = OperationsState.RUNNING),
+            OperationsRow(2L, "The Beginning After The End", chapter = 7, chapters = 32, pagesDone = 96, pagesTotal = 640, state = OperationsState.PAUSED),
+            OperationsRow(3L, "Omniscient Reader", chapter = 1, chapters = 8, pagesDone = 0, pagesTotal = 160, state = OperationsState.WAITING),
         )
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -91,8 +91,8 @@ class OperationsScreenshotTest {
     private fun tabs(): List<NavTab> = listOf(
         NavTab("sites", stringResource(UiR.string.nav_sites), Icons.AutoMirrored.Filled.ViewList),
         NavTab("history", stringResource(UiR.string.nav_history), Icons.Filled.History),
-        NavTab("studio", stringResource(UiR.string.nav_studio), Icons.Filled.AutoStories),
         NavTab("running", stringResource(UiR.string.running_tab), Icons.Filled.Autorenew),
+        NavTab("studio", stringResource(UiR.string.nav_studio), Icons.Filled.AutoStories),
         NavTab("settings", stringResource(UiR.string.nav_settings), Icons.Filled.Settings),
     )
 

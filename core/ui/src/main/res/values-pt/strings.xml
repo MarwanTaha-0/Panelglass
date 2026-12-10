@@ -935,10 +935,10 @@
     <string name="studio_problem_save_no_local">A pasta de salvamento não tem uma pasta local onde escrever.</string>
     <string name="studio_problem_save_page">Uma página não pôde ser desenhada para ser escrita, então o capítulo ficou de fora em vez de ser salvo pela metade.</string>
     <string name="studio_problem_save_write">A gravação não pôde ser concluída. Pode não haver espaço, ou a pasta pode ter sido removida.</string>
-    <string name="studio_progress_cancel">Cancelar o lote</string>
+    <string name="studio_progress_cancel">Parar o lote</string>
     <string name="studio_progress_cancel_note">Para depois da página em que está. Os capítulos já salvos ficam salvos, e o resto pode ser retomado depois.</string>
     <string name="studio_progress_pause">Pausar</string>
-    <string name="studio_progress_resume">Continuar</string>
+    <string name="studio_progress_resume">Continuar o lote</string>
     <string name="studio_progress_paused_note">Em pausa entre páginas.</string>
     <string name="studio_progress_stopped_note">Capítulos que faltam: %1$d.</string>
     <string name="studio_progress_done">Pronto</string>
@@ -996,8 +996,6 @@
     <string name="running_tab">Em curso</string>
     <string name="running_waiting">Em espera</string>
     <string name="running_paused">Em pausa</string>
-    <string name="running_resume_batch">Continuar o lote</string>
-    <string name="running_stop_batch">Parar o lote</string>
     <string name="running_empty">Nada está a decorrer agora</string>
     <string name="running_chapter_of">Capítulo %1$d de %2$d</string>
     <string name="running_pages">%1$d/%2$d páginas</string>

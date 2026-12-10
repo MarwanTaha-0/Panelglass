@@ -918,10 +918,10 @@
     <string name="studio_problem_save_no_local">保存フォルダに書き込み先の local フォルダがありません。</string>
     <string name="studio_problem_save_page">書き出すページを描画できなかったため、章は半分だけ保存せずに外しました。</string>
     <string name="studio_problem_save_write">書き込みを終えられませんでした。空き容量が尽きたか、フォルダが見つからない可能性があります。</string>
-    <string name="studio_progress_cancel">バッチを中止</string>
+    <string name="studio_progress_cancel">バッチを停止</string>
     <string name="studio_progress_cancel_note">今のページのあとで止まります。保存済みの章は残り、残りはあとで続けられます。</string>
     <string name="studio_progress_pause">一時停止</string>
-    <string name="studio_progress_resume">再開</string>
+    <string name="studio_progress_resume">バッチを再開</string>
     <string name="studio_progress_paused_note">ページの合間で一時停止しています。</string>
     <string name="studio_progress_stopped_note">残り %1$d 章。</string>
     <string name="studio_progress_done">完了</string>
@@ -972,8 +972,6 @@
     <string name="running_tab">実行中</string>
     <string name="running_waiting">待機中</string>
     <string name="running_paused">一時停止中</string>
-    <string name="running_resume_batch">バッチを再開</string>
-    <string name="running_stop_batch">バッチを停止</string>
     <string name="running_empty">いま実行中のものはありません</string>
     <string name="running_chapter_of">%1$d / %2$d章</string>
     <string name="running_pages">%1$d/%2$d ページ</string>

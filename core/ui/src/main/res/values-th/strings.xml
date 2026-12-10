@@ -918,10 +918,10 @@
     <string name="studio_problem_save_no_local">ในโฟลเดอร์บันทึกไม่มีโฟลเดอร์ local ให้เขียนลง</string>
     <string name="studio_problem_save_page">วาดหน้านี้เป็นไฟล์เพื่อบันทึกไม่ได้ บทนี้จึงถูกกันออกแทนที่จะบันทึกไว้ครึ่งเดียว</string>
     <string name="studio_problem_save_write">เขียนไม่สำเร็จ อาจเป็นเพราะพื้นที่หมดหรือโฟลเดอร์หายไป</string>
-    <string name="studio_progress_cancel">ยกเลิกชุดงาน</string>
+    <string name="studio_progress_cancel">หยุดชุดงาน</string>
     <string name="studio_progress_cancel_note">จะหยุดหลังหน้าที่กำลังทำอยู่ บทที่บันทึกแล้วจะอยู่ต่อ และที่เหลือทำต่อได้ภายหลัง</string>
     <string name="studio_progress_pause">หยุดชั่วคราว</string>
-    <string name="studio_progress_resume">ทำต่อ</string>
+    <string name="studio_progress_resume">ทำชุดงานต่อ</string>
     <string name="studio_progress_paused_note">หยุดชั่วคราวระหว่างหน้า</string>
     <string name="studio_progress_stopped_note">เหลืออีก %1$d บท</string>
     <string name="studio_progress_done">เสร็จ</string>
@@ -972,8 +972,6 @@
     <string name="running_tab">กำลังทำงาน</string>
     <string name="running_waiting">กำลังรอ</string>
     <string name="running_paused">หยุดชั่วคราว</string>
-    <string name="running_resume_batch">ทำชุดงานต่อ</string>
-    <string name="running_stop_batch">หยุดชุดงาน</string>
     <string name="running_empty">ตอนนี้ไม่มีอะไรทำงาน</string>
     <string name="running_chapter_of">บทที่ %1$d จาก %2$d</string>
     <string name="running_pages">%1$d/%2$d หน้า</string>

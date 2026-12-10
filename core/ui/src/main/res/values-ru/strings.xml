@@ -969,10 +969,10 @@
     <string name="studio_problem_save_no_local">В папке сохранения нет папки local, куда писать.</string>
     <string name="studio_problem_save_page">Страницу не удалось нарисовать для записи, поэтому глава осталась в стороне, а не была сохранена наполовину.</string>
     <string name="studio_problem_save_write">Запись не удалось завершить. Возможно, кончилось место или папка исчезла.</string>
-    <string name="studio_progress_cancel">Отменить пакет</string>
+    <string name="studio_progress_cancel">Остановить пакет</string>
     <string name="studio_progress_cancel_note">Останавливается после страницы, на которой сейчас. Уже сохранённые главы остаются, а остальные можно продолжить позже.</string>
     <string name="studio_progress_pause">Пауза</string>
-    <string name="studio_progress_resume">Продолжить</string>
+    <string name="studio_progress_resume">Продолжить пакет</string>
     <string name="studio_progress_paused_note">Пауза между страницами.</string>
     <string name="studio_progress_stopped_note">Осталось глав: %1$d.</string>
     <string name="studio_progress_done">Готово</string>
@@ -1044,8 +1044,6 @@
     <string name="running_tab">В работе</string>
     <string name="running_waiting">Ожидает</string>
     <string name="running_paused">Приостановлено</string>
-    <string name="running_resume_batch">Продолжить пакет</string>
-    <string name="running_stop_batch">Остановить пакет</string>
     <string name="running_empty">Сейчас ничего не выполняется</string>
     <string name="running_chapter_of">Глава %1$d из %2$d</string>
     <string name="running_pages">%1$d/%2$d стр.</string>

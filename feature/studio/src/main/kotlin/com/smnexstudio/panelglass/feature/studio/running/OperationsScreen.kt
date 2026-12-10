@@ -175,14 +175,15 @@ private fun OperationsCard(
             when (row.state) {
                 OperationsState.RUNNING -> {
                     RowChip(stringResource(UiR.string.studio_progress_pause), filled = true, onClick = onPause)
-                    RowChip(stringResource(UiR.string.running_stop_batch), filled = false, onClick = onStop)
+                    RowChip(stringResource(UiR.string.studio_progress_cancel), filled = false, onClick = onStop)
                 }
                 OperationsState.PAUSED -> {
-                    RowChip(stringResource(UiR.string.running_resume_batch), filled = true, onClick = onResume)
-                    RowChip(stringResource(UiR.string.running_stop_batch), filled = false, onClick = onStop)
+                    RowChip(stringResource(UiR.string.studio_progress_resume), filled = true, onClick = onResume)
+                    RowChip(stringResource(UiR.string.studio_progress_cancel), filled = false, onClick = onStop)
                 }
-                // Nothing to pause or carry on: a waiting batch has not started, so it gets no controls at all.
-                OperationsState.WAITING -> Unit
+                // Nothing to pause or carry on, but the quiet way out stays: a batch he queued by mistake must not sit
+                // there until its turn only to be droppable once it has started.
+                OperationsState.WAITING -> RowChip(stringResource(UiR.string.studio_progress_cancel), filled = false, onClick = onStop)
             }
         }
     }

@@ -918,10 +918,10 @@
     <string name="studio_problem_save_no_local">保存文件夹里没有可写入的 local 文件夹。</string>
     <string name="studio_problem_save_page">这一页无法绘制成要写入的文件，所以这章被排除，而不是只存一半。</string>
     <string name="studio_problem_save_write">写入没能完成。可能是空间用完了，或文件夹不见了。</string>
-    <string name="studio_progress_cancel">取消批处理</string>
+    <string name="studio_progress_cancel">停止批处理</string>
     <string name="studio_progress_cancel_note">会在当前这页之后停下。已保存的章节会留下，其余的可以稍后继续。</string>
     <string name="studio_progress_pause">暂停</string>
-    <string name="studio_progress_resume">继续</string>
+    <string name="studio_progress_resume">继续批处理</string>
     <string name="studio_progress_paused_note">在页面之间暂停。</string>
     <string name="studio_progress_stopped_note">还剩 %1$d 章。</string>
     <string name="studio_progress_done">完成</string>
@@ -972,8 +972,6 @@
     <string name="running_tab">进行中</string>
     <string name="running_waiting">等待中</string>
     <string name="running_paused">已暂停</string>
-    <string name="running_resume_batch">继续批处理</string>
-    <string name="running_stop_batch">停止批处理</string>
     <string name="running_empty">现在没有正在运行的任务</string>
     <string name="running_chapter_of">第 %1$d 章，共 %2$d 章</string>
     <string name="running_pages">%1$d/%2$d 页</string>

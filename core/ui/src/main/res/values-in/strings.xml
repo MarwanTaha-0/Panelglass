@@ -918,10 +918,10 @@
     <string name="studio_problem_save_no_local">Folder simpan tidak punya folder local untuk ditulisi.</string>
     <string name="studio_problem_save_page">Halaman ini tidak bisa digambar menjadi file untuk disimpan, jadi babnya dikecualikan daripada disimpan setengah.</string>
     <string name="studio_problem_save_write">Penulisan tidak selesai. Mungkin ruangnya habis atau foldernya hilang.</string>
-    <string name="studio_progress_cancel">Batalkan batch</string>
+    <string name="studio_progress_cancel">Hentikan batch</string>
     <string name="studio_progress_cancel_note">Berhenti setelah halaman yang sedang dikerjakan. Bab yang sudah disimpan tetap ada, dan sisanya bisa dilanjutkan nanti.</string>
     <string name="studio_progress_pause">Jeda</string>
-    <string name="studio_progress_resume">Lanjutkan</string>
+    <string name="studio_progress_resume">Lanjutkan batch</string>
     <string name="studio_progress_paused_note">Jeda di antara halaman.</string>
     <string name="studio_progress_stopped_note">Sisa %1$d bab.</string>
     <string name="studio_progress_done">Selesai</string>
@@ -970,8 +970,6 @@
     <string name="running_tab">Berjalan</string>
     <string name="running_waiting">Menunggu</string>
     <string name="running_paused">Dijeda</string>
-    <string name="running_resume_batch">Lanjutkan batch</string>
-    <string name="running_stop_batch">Hentikan batch</string>
     <string name="running_empty">Tidak ada yang berjalan sekarang</string>
     <string name="running_chapter_of">Bab %1$d dari %2$d</string>
     <string name="running_pages">%1$d/%2$d halaman</string>

@@ -918,10 +918,10 @@
     <string name="studio_problem_save_no_local">Thư mục lưu không có thư mục local để ghi vào.</string>
     <string name="studio_problem_save_page">Không vẽ được trang này thành tệp để lưu, nên chương bị để ngoài thay vì chỉ lưu một nửa.</string>
     <string name="studio_problem_save_write">Không ghi xong được. Có thể đã hết chỗ hoặc thư mục biến mất.</string>
-    <string name="studio_progress_cancel">Hủy lô</string>
+    <string name="studio_progress_cancel">Dừng lô</string>
     <string name="studio_progress_cancel_note">Nó dừng sau trang đang làm. Các chương đã lưu vẫn còn, phần còn lại làm tiếp sau được.</string>
     <string name="studio_progress_pause">Tạm dừng</string>
-    <string name="studio_progress_resume">Tiếp tục</string>
+    <string name="studio_progress_resume">Tiếp tục lô</string>
     <string name="studio_progress_paused_note">Tạm dừng giữa các trang.</string>
     <string name="studio_progress_stopped_note">Còn %1$d chương.</string>
     <string name="studio_progress_done">Xong</string>
@@ -972,8 +972,6 @@
     <string name="running_tab">Đang chạy</string>
     <string name="running_waiting">Đang chờ</string>
     <string name="running_paused">Tạm dừng</string>
-    <string name="running_resume_batch">Tiếp tục lô</string>
-    <string name="running_stop_batch">Dừng lô</string>
     <string name="running_empty">Hiện không có gì đang chạy</string>
     <string name="running_chapter_of">Chương %1$d / %2$d</string>
     <string name="running_pages">%1$d/%2$d trang</string>

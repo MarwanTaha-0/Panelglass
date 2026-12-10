@@ -947,8 +947,8 @@
     <string name="studio_cover_none">Nothing found under %1$s. These are the folder&#8217;s own pages.</string>
     <string name="studio_gate_cover_choice">The save folder has no cover for this series yet. Pick one of these, or leave it as it is.</string>
     <string name="studio_gate_cover_leave">Leave it as it is</string>
-    <string name="studio_progress_resume">Carry on</string>
-    <string name="studio_progress_cancel">Cancel the batch</string>
+    <string name="studio_progress_resume">Carry on the batch</string>
+    <string name="studio_progress_cancel">Stop the batch</string>
     <string name="studio_progress_cancel_note">Stops after the page it is on. The chapters already saved stay saved, and the rest can be picked up later.</string>
     <string name="studio_progress_paused_note">Paused between pages.</string>
     <string name="studio_gate_folder_line">The save folder already has a folder for this series: %1$s. Both folders stay in your library, and the one that is already there is left exactly as it is.</string>
@@ -1030,8 +1030,6 @@
     <string name="running_tab">Running</string>
     <string name="running_waiting">Waiting</string>
     <string name="running_paused">Paused</string>
-    <string name="running_resume_batch">Carry on the batch</string>
-    <string name="running_stop_batch">Stop the batch</string>
     <string name="running_empty">Nothing is running right now</string>
     <string name="running_chapter_of">Chapter %1$d of %2$d</string>
     <string name="running_pages">%1$d/%2$d pages</string>

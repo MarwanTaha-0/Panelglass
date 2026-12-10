@@ -935,10 +935,10 @@
     <string name="studio_problem_save_no_local">सेव फ़ोल्डर में लिखने के लिए local फ़ोल्डर नहीं है।</string>
     <string name="studio_problem_save_page">यह पेज सेव करने के लिए फ़ाइल के रूप में नहीं बनाया जा सका, इसलिए अध्याय आधा सेव होने के बजाय छोड़ दिया गया।</string>
     <string name="studio_problem_save_write">लिखना पूरा नहीं हो सका। हो सकता है जगह खत्म हो गई हो या फ़ोल्डर चला गया हो।</string>
-    <string name="studio_progress_cancel">बैच रद्द करें</string>
+    <string name="studio_progress_cancel">बैच रोकें</string>
     <string name="studio_progress_cancel_note">यह उस पेज के बाद रुकता है जो अभी चल रहा है। सेव हुए अध्याय रहते हैं, और बाकी बाद में जारी किए जा सकते हैं।</string>
     <string name="studio_progress_pause">ठहराएँ</string>
-    <string name="studio_progress_resume">जारी रखें</string>
+    <string name="studio_progress_resume">बैच जारी रखें</string>
     <string name="studio_progress_paused_note">पेजों के बीच ठहराव।</string>
     <string name="studio_progress_stopped_note">%1$d अध्याय बाकी हैं।</string>
     <string name="studio_progress_done">हो गया</string>
@@ -996,8 +996,6 @@
     <string name="running_tab">चल रहे काम</string>
     <string name="running_waiting">प्रतीक्षा में</string>
     <string name="running_paused">रुका हुआ</string>
-    <string name="running_resume_batch">बैच जारी रखें</string>
-    <string name="running_stop_batch">बैच रोकें</string>
     <string name="running_empty">अभी कुछ नहीं चल रहा</string>
     <string name="running_chapter_of">अध्याय %1$d / %2$d</string>
     <string name="running_pages">%1$d/%2$d पेज</string>

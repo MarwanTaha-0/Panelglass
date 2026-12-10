@@ -918,10 +918,10 @@
     <string name="studio_problem_save_no_local">저장 폴더에 쓸 local 폴더가 없습니다.</string>
     <string name="studio_problem_save_page">기록할 쪽을 그리지 못해 장을 반쯤 저장하는 대신 제외했습니다.</string>
     <string name="studio_problem_save_write">쓰기를 마치지 못했습니다. 공간이 부족하거나 폴더가 사라졌을 수 있습니다.</string>
-    <string name="studio_progress_cancel">일괄 작업 취소</string>
+    <string name="studio_progress_cancel">일괄 작업 중지</string>
     <string name="studio_progress_cancel_note">지금 쪽 다음에 멈춥니다. 저장된 장은 남고 나머지는 나중에 이어서 할 수 있습니다.</string>
     <string name="studio_progress_pause">일시정지</string>
-    <string name="studio_progress_resume">재개</string>
+    <string name="studio_progress_resume">일괄 작업 계속</string>
     <string name="studio_progress_paused_note">쪽 사이에서 일시정지했습니다.</string>
     <string name="studio_progress_stopped_note">%1$d장 남았습니다.</string>
     <string name="studio_progress_done">완료</string>
@@ -972,8 +972,6 @@
     <string name="running_tab">진행 중</string>
     <string name="running_waiting">대기 중</string>
     <string name="running_paused">일시정지됨</string>
-    <string name="running_resume_batch">일괄 작업 계속</string>
-    <string name="running_stop_batch">일괄 작업 중지</string>
     <string name="running_empty">지금 실행 중인 작업이 없습니다</string>
     <string name="running_chapter_of">%2$d장 중 %1$d장</string>
     <string name="running_pages">%1$d/%2$d페이지</string>

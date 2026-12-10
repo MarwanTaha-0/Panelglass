@@ -310,8 +310,8 @@ private fun PanelglassMain(startUrl: String? = null, startEngine: String? = null
     val tabs = listOf(
         NavTab(Routes.SITES, stringResource(UiR.string.nav_sites), Icons.AutoMirrored.Filled.ViewList),
         NavTab(Routes.HISTORY, stringResource(UiR.string.nav_history), Icons.Filled.History),
-        NavTab(Routes.STUDIO, stringResource(UiR.string.nav_studio), Icons.Filled.AutoStories),
         NavTab(Routes.RUNNING, stringResource(UiR.string.running_tab), Icons.Filled.Autorenew),
+        NavTab(Routes.STUDIO, stringResource(UiR.string.nav_studio), Icons.Filled.AutoStories),
         NavTab("settings", stringResource(UiR.string.nav_settings), Icons.Filled.Settings),
     )
     val selectedTab = if (route?.startsWith(Routes.STUDIO) == true) Routes.STUDIO else route?.substringBefore('?')
