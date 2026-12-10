@@ -5,12 +5,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import com.smnexstudio.panelglass.core.ui.widthClass
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,7 +24,9 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -47,10 +44,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -60,12 +59,8 @@ import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore
 import com.smnexstudio.panelglass.core.model.Bubble
-import com.smnexstudio.panelglass.core.model.EngineId
-import com.smnexstudio.panelglass.feature.studio.translate.ChapterRun
-import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import com.smnexstudio.panelglass.core.model.Chapter
+import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
@@ -73,22 +68,28 @@ import com.smnexstudio.panelglass.core.ui.ChoiceSheet
 import com.smnexstudio.panelglass.core.ui.DashedRow
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
+import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.themeBackground
+import com.smnexstudio.panelglass.core.ui.widthClass
+import com.smnexstudio.panelglass.feature.studio.translate.ChapterRun
+import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.File
+import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.io.File
-import javax.inject.Inject
-import com.smnexstudio.panelglass.core.ui.R as UiR
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -233,7 +234,7 @@ fun ChapterScreen(
                 if (pages.isNotEmpty()) TextAction(stringResource(UiR.string.studio_select), onClick = vm::startSelecting)
             } else {
                 IconButton(onClick = vm::stopSelecting) { Icon(Icons.Filled.Close, stringResource(UiR.string.action_cancel), tint = Tokens.Ink) }
-                Text(stringResource(UiR.string.studio_selected_count, sel.size), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink, modifier = Modifier.weight(1f))
+                Text(numberedString(UiR.string.studio_selected_count, sel.size), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink, modifier = Modifier.weight(1f))
                 if (sel.isNotEmpty()) {
                     TextAction(stringResource(UiR.string.studio_move_to_chapter), onClick = { vm.loadOtherChapters(); moving = true })
                     TextAction(stringResource(UiR.string.action_delete), Tokens.Error, onClick = { deleting = true })

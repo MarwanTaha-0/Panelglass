@@ -1,21 +1,13 @@
 package com.smnexstudio.panelglass.feature.studio.review
 
-import com.smnexstudio.panelglass.core.ui.verticalScrollbar
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import com.smnexstudio.panelglass.feature.studio.ConfirmDialog
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.automirrored.filled.ViewList
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,9 +28,15 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,11 +45,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,8 +66,12 @@ import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.ui.Jakarta
-import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.R as UiR
+import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.numberedPlural
+import com.smnexstudio.panelglass.core.ui.numberedString
+import com.smnexstudio.panelglass.core.ui.verticalScrollbar
+import com.smnexstudio.panelglass.feature.studio.ConfirmDialog
 
 enum class EditorTab { BUBBLE, PROOFREAD }
 
@@ -107,7 +109,7 @@ internal fun EditorHeader(tab: EditorTab, onTab: (EditorTab) -> Unit, index: Int
                 }
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    if (index >= 0) stringResource(UiR.string.studio_bubble_of, index + 1, count) else pluralStringResource(UiR.plurals.studio_bubbles, count, count),
+                    if (index >= 0) numberedString(UiR.string.studio_bubble_of, index + 1, count) else numberedPlural(UiR.plurals.studio_bubbles, count, count),
                     fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink, maxLines = 1,
                 )
                 kind?.let {
@@ -123,7 +125,7 @@ internal fun EditorHeader(tab: EditorTab, onTab: (EditorTab) -> Unit, index: Int
             }
         } else {
             Text(
-                stringResource(UiR.string.studio_tab_proofread) + " · " + pluralStringResource(UiR.plurals.studio_bubbles, count, count),
+                stringResource(UiR.string.studio_tab_proofread) + " · " + numberedPlural(UiR.plurals.studio_bubbles, count, count),
                 fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 15.sp, color = Tokens.Ink,
                 modifier = Modifier.weight(1f).padding(start = 12.dp),
             )

@@ -1,12 +1,5 @@
 package com.smnexstudio.panelglass.feature.studio.review
 
-import com.smnexstudio.panelglass.core.ui.verticalScrollbar
-import com.smnexstudio.panelglass.core.ui.fonts.FontBrowserSheet
-import com.smnexstudio.panelglass.core.ui.fonts.fontBrowserInSheet
-import com.smnexstudio.panelglass.core.ui.fonts.FontBrowser
-import com.smnexstudio.panelglass.core.ui.fonts.FontField
-import com.smnexstudio.panelglass.core.ui.fonts.FontChoices
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,8 +37,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -70,11 +64,18 @@ import com.smnexstudio.panelglass.core.model.BubbleStyle
 import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.ui.Jakarta
+import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.ui.SectionLabel
 import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.fonts.FontBrowser
+import com.smnexstudio.panelglass.core.ui.fonts.FontBrowserSheet
+import com.smnexstudio.panelglass.core.ui.fonts.FontChoices
+import com.smnexstudio.panelglass.core.ui.fonts.FontField
+import com.smnexstudio.panelglass.core.ui.fonts.fontBrowserInSheet
+import com.smnexstudio.panelglass.core.ui.numberedPlural
+import com.smnexstudio.panelglass.core.ui.verticalScrollbar
 import kotlin.math.roundToInt
-import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /** Text colours offered for lettering (ARGB); "Auto" (null) picks ink that reads on what is under the text. */
 private val TEXT_COLOURS = listOf(0xFF000000, 0xFFFFFFFF, 0xFF1F3A93, 0xFFC0392B, 0xFF27AE60, 0xFF8E44AD, 0xFFF39C12, 0xFF7F8C8D).map { it.toInt() }
@@ -254,7 +255,7 @@ internal fun BrushPanel(
         checked = !lamaHint, enabled = false, onChange = {},
     )
     Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(pluralStringResource(UiR.plurals.studio_brush_strokes, strokes, strokes), fontFamily = Jakarta, fontSize = 13.sp, color = Tokens.InkSoft, modifier = Modifier.weight(1f))
+        Text(numberedPlural(UiR.plurals.studio_brush_strokes, strokes, strokes), fontFamily = Jakarta, fontSize = 13.sp, color = Tokens.InkSoft, modifier = Modifier.weight(1f))
         if (strokes > 0) TextAction(stringResource(UiR.string.studio_undo_last), onClick = onUndo)
     }
     Spacer(Modifier.height(8.dp))

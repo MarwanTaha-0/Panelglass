@@ -117,7 +117,7 @@ internal fun BatchSheet(
     val batchedLabel = stringResource(UiR.string.set_context_batched)
     val sequentialLabel = stringResource(UiR.string.set_context_sequential)
     val budgets = listOf(8, 12, 18, 24)
-    val budgetLabels = budgets.associateWith { stringResource(UiR.string.set_megapixels, it) }
+    val budgetLabels = budgets.associateWith { numberedString(UiR.string.set_megapixels, it) }
 
     val chosen = if (rangeOn) ChapterSelection.pick(numbers, numbers[from], numbers[to]) else ChapterSelection.pick(numbers)
 
@@ -339,7 +339,7 @@ internal fun BatchSheetBody(
             )
             SheetRow(
                 label = stringResource(UiR.string.set_page_budget_title),
-                value = stringResource(UiR.string.set_megapixels, settings.pagePixelBudget / 1_000_000),
+                value = numberedString(UiR.string.set_megapixels, settings.pagePixelBudget / 1_000_000),
                 note = stringResource(UiR.string.studio_batch_next_chapter),
                 onClick = { onRow("budget") },
             )

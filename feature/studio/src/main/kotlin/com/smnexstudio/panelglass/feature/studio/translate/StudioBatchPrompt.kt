@@ -10,12 +10,13 @@ import androidx.lifecycle.viewModelScope
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.ui.R as UiR
+import com.smnexstudio.panelglass.core.ui.numberedString
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /** What the prompt tells the user about the batch the system stopped: which series, which chapter, how far it got. */
 data class BatchPromptState(
@@ -85,9 +86,9 @@ fun BatchResumeDialog(state: BatchPromptState, onContinue: () -> Unit, onNotNow:
         text = {
             Text(
                 if (state.series.isBlank()) {
-                    stringResource(UiR.string.batch_resume_body, state.position, state.size, state.pagesDone, state.pagesTotal)
+                    numberedString(UiR.string.batch_resume_body, state.position, state.size, state.pagesDone, state.pagesTotal)
                 } else {
-                    stringResource(UiR.string.batch_resume_body_series, state.series, state.position, state.size, state.pagesDone, state.pagesTotal)
+                    numberedString(UiR.string.batch_resume_body_series, state.series, state.position, state.size, state.pagesDone, state.pagesTotal)
                 },
             )
         },

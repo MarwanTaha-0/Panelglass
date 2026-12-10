@@ -1,48 +1,24 @@
 package com.smnexstudio.panelglass.feature.studio.review
 
-import com.smnexstudio.panelglass.core.ui.fonts.FontChoices
-import androidx.compose.material.icons.filled.ZoomIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.material.icons.filled.FitScreen
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.outlined.Keyboard
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEvent
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isAltPressed
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.isShiftPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
-import com.smnexstudio.panelglass.core.ui.WidthClass
-import com.smnexstudio.panelglass.core.ui.widthClass
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -52,6 +28,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -62,14 +43,19 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FitScreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.outlined.AddBox
 import androidx.compose.material.icons.outlined.Brush
 import androidx.compose.material.icons.outlined.FormatColorFill
+import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Pentagon
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Visibility
@@ -78,6 +64,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -102,6 +89,15 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -109,6 +105,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -125,11 +122,16 @@ import com.smnexstudio.panelglass.core.render.PolygonFit
 import com.smnexstudio.panelglass.core.render.SfxRenderer
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
-import com.smnexstudio.panelglass.core.ui.Tokens
-import com.smnexstudio.panelglass.feature.studio.failureText
-import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 import com.smnexstudio.panelglass.core.ui.R as UiR
+import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.WidthClass
+import com.smnexstudio.panelglass.core.ui.fonts.FontChoices
+import com.smnexstudio.panelglass.core.ui.numberedPlural
+import com.smnexstudio.panelglass.core.ui.numberedString
+import com.smnexstudio.panelglass.core.ui.widthClass
+import com.smnexstudio.panelglass.feature.studio.failureText
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /**
  * The tool that is open: its options replace the bubble editor under the page. Add, reshape and brush also own
@@ -472,13 +474,13 @@ private fun TopBar(
     ) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(UiR.string.cd_back), tint = Tokens.Ink) }
         Column(Modifier.weight(1f)) {
-            val pageOf = if (count > 0) stringResource(UiR.string.studio_page_of, index + 1, count) else ""
+            val pageOf = if (count > 0) numberedString(UiR.string.studio_page_of, index + 1, count) else ""
             Text(
                 chapterNumber?.let { stringResource(UiR.string.studio_chapter_short, it) + " · " + pageOf } ?: pageOf,
                 fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 16.sp, color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Text(
-                stageName(page) + " · " + pluralStringResource(UiR.plurals.studio_bubbles, bubbles, bubbles),
+                stageName(page) + " · " + numberedPlural(UiR.plurals.studio_bubbles, bubbles, bubbles),
                 fontFamily = Jakarta, fontSize = 12.sp, color = Tokens.InkSoft, maxLines = 1,
             )
         }
@@ -677,7 +679,7 @@ private fun PageBar(index: Int, count: Int, reviewed: Boolean, onPrev: () -> Uni
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(UiR.string.studio_previous_page), tint = if (index > 0) Tokens.Ink else Tokens.InkFaint)
             }
             Text(
-                if (count > 0) stringResource(UiR.string.studio_page_of, index + 1, count) else "",
+                if (count > 0) numberedString(UiR.string.studio_page_of, index + 1, count) else "",
                 fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 13.sp, color = Tokens.Ink,
                 textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
             )
@@ -769,8 +771,8 @@ private fun StatusBar(index: Int, pages: List<StudioPage>) {
         Row(Modifier.fillMaxWidth().background(Tokens.Card).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             val count = pages.size
             Text(
-                (if (count > 0) stringResource(UiR.string.studio_page_of, index + 1, count) + " · " else "") +
-                    stringResource(UiR.string.studio_reviewed, pages.count { it.reviewed }, count),
+                (if (count > 0) numberedString(UiR.string.studio_page_of, index + 1, count) + " · " else "") +
+                    numberedString(UiR.string.studio_reviewed, pages.count { it.reviewed }, count),
                 fontFamily = Jakarta, fontSize = 12.sp, color = Tokens.InkSoft,
             )
             Spacer(Modifier.weight(1f))

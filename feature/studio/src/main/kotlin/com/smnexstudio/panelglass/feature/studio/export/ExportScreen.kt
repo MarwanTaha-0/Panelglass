@@ -1,6 +1,5 @@
 package com.smnexstudio.panelglass.feature.studio.export
 
-import androidx.compose.foundation.layout.widthIn
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.net.Uri
@@ -26,6 +25,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -39,9 +39,9 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.FormatClear
-import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -77,13 +77,16 @@ import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.ui.CheckDisc
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
 import com.smnexstudio.panelglass.core.ui.Jakarta
-import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
+import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.ui.StickerDialog
 import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.TokenCard
 import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.headingFont
+import com.smnexstudio.panelglass.core.ui.numberedPlural
+import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.themeBackground
 import com.smnexstudio.panelglass.feature.studio.Badge
 import com.smnexstudio.panelglass.feature.studio.PageThumb
@@ -93,6 +96,8 @@ import com.smnexstudio.panelglass.feature.studio.StudioTopBar
 import com.smnexstudio.panelglass.feature.studio.chapterName
 import com.smnexstudio.panelglass.feature.studio.noSpaceText
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.File
+import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -102,9 +107,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.io.File
-import javax.inject.Inject
-import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /** A chapter in the export list, with what decides whether it starts ticked and how big it is. */
 data class ExportChapter(val summary: ChapterSummary, val translated: Int, val pngBytes: Long, val jpegBytes: Long) {
@@ -372,7 +374,7 @@ private fun ChooseChapters(vm: ExportViewModel, m: Manga, onBack: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 val pages = picked.sumOf { it.summary.pageCount }
                 Text(
-                    pluralStringResource(UiR.plurals.studio_chapters, picked.size, picked.size) + " · " + pluralStringResource(UiR.plurals.studio_pages, pages, pages),
+                    numberedPlural(UiR.plurals.studio_chapters, picked.size, picked.size) + " · " + numberedPlural(UiR.plurals.studio_pages, pages, pages),
                     fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink,
                 )
                 Text(
@@ -411,7 +413,7 @@ private fun ChapterChoice(c: ExportChapter, on: Boolean, file: (String) -> File,
         Column(Modifier.weight(1f)) {
             Text(chapterName(s.chapter), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = if (enabled) Tokens.Ink else Tokens.InkFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                pluralStringResource(UiR.plurals.studio_pages, s.pageCount, s.pageCount) + " · " + stringResource(UiR.string.studio_reviewed, s.reviewedCount, s.pageCount),
+                numberedPlural(UiR.plurals.studio_pages, s.pageCount, s.pageCount) + " · " + numberedString(UiR.string.studio_reviewed, s.reviewedCount, s.pageCount),
                 fontFamily = Jakarta, fontSize = 12.5.sp, color = Tokens.InkSoft, maxLines = 1,
             )
         }
@@ -433,7 +435,7 @@ private fun ContentDialog(vm: ExportViewModel, chapters: Int, pages: Int) {
     val content by vm.content.collectAsStateWithLifecycle()
     StickerDialog(onDismiss = vm::close) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            StepHeader(2, stringResource(UiR.string.studio_export_what), pluralStringResource(UiR.plurals.studio_chapters, chapters, chapters) + " · " + pluralStringResource(UiR.plurals.studio_pages, pages, pages))
+            StepHeader(2, stringResource(UiR.string.studio_export_what), numberedPlural(UiR.plurals.studio_chapters, chapters, chapters) + " · " + numberedPlural(UiR.plurals.studio_pages, pages, pages))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChoiceOption(
                     contentName(ExportContent.TRANSLATED), stringResource(UiR.string.studio_export_translated_note), Icons.Outlined.Translate,
@@ -465,7 +467,7 @@ private fun FormatDialog(vm: ExportViewModel, chapters: Int, pages: Int) {
     val quality by vm.quality.collectAsStateWithLifecycle()
     StickerDialog(onDismiss = vm::close) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            StepHeader(3, stringResource(UiR.string.studio_export_as), pluralStringResource(UiR.plurals.studio_chapters, chapters, chapters) + " · " + pluralStringResource(UiR.plurals.studio_pages, pages, pages))
+            StepHeader(3, stringResource(UiR.string.studio_export_as), numberedPlural(UiR.plurals.studio_chapters, chapters, chapters) + " · " + numberedPlural(UiR.plurals.studio_pages, pages, pages))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FormatOption(ExportFormat.ZIP, Icons.Outlined.FolderZip, stringResource(UiR.string.studio_export_zip_note), format, vm::setFormat)
                 FormatOption(ExportFormat.IMAGES, Icons.Outlined.Image, stringResource(UiR.string.studio_export_images_note), format, vm::setFormat)
@@ -564,14 +566,14 @@ private fun ConfirmStep(vm: ExportViewModel) {
                 CircularProgressIndicator(Modifier.size(24.dp), color = Tokens.Ink, strokeWidth = 2.dp)
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SummaryRow(stringResource(UiR.string.studio_stat_chapters), pluralStringResource(UiR.plurals.studio_chapters, p.files.size, p.files.size) + " · " + pluralStringResource(UiR.plurals.studio_pages, p.pages, p.pages))
+                    SummaryRow(stringResource(UiR.string.studio_stat_chapters), numberedPlural(UiR.plurals.studio_chapters, p.files.size, p.files.size) + " · " + numberedPlural(UiR.plurals.studio_pages, p.pages, p.pages))
                     SummaryRow(stringResource(UiR.string.studio_export_row_content), contentName(content))
                     SummaryRow(stringResource(UiR.string.studio_export_row_format), formatName(format) + " · " + quality.name)
                     SummaryRow(stringResource(UiR.string.studio_export_row_size), stringResource(UiR.string.studio_export_about, bytes(p.bytes)))
                 }
                 val warnings = buildList {
-                    if (p.unreviewed > 0) add(pluralStringResource(UiR.plurals.studio_export_unreviewed, p.unreviewed, p.unreviewed))
-                    if (p.existing.isNotEmpty()) add(pluralStringResource(UiR.plurals.studio_export_overwrite, p.existing.size, p.existing.size))
+                    if (p.unreviewed > 0) add(numberedPlural(UiR.plurals.studio_export_unreviewed, p.unreviewed, p.unreviewed))
+                    if (p.existing.isNotEmpty()) add(numberedPlural(UiR.plurals.studio_export_overwrite, p.existing.size, p.existing.size))
                     if (!fits) add(noSpaceText(p.bytes, p.freeBytes ?: 0))
                 }
                 if (warnings.isNotEmpty()) Row(
@@ -621,7 +623,7 @@ private fun ConfirmStep(vm: ExportViewModel) {
 private fun tree(p: ExportPlan): String {
     val shown = if (p.files.size > MAX_TREE) p.files.take(MAX_TREE - 1) else p.files
     val more = p.files.size - shown.size
-    val lines = shown.map { it } + if (more > 0) listOf(pluralStringResource(UiR.plurals.studio_export_more, more, more)) else emptyList()
+    val lines = shown.map { it } + if (more > 0) listOf(numberedPlural(UiR.plurals.studio_export_more, more, more)) else emptyList()
     return p.mangaFolder + "/\n" + lines.mapIndexed { i, l -> (if (i == lines.lastIndex) "└─ " else "├─ ") + l }.joinToString("\n")
 }
 
@@ -641,7 +643,7 @@ private fun SummaryRow(label: String, value: String) {
 @Composable
 private fun StepHeader(n: Int, title: String, subtitle: String?) {
     Column {
-        Text(stringResource(UiR.string.studio_export_step, n, STEPS).uppercase(), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.sp, letterSpacing = 1.4.sp, color = Tokens.InkFaint)
+        Text(numberedString(UiR.string.studio_export_step, n, STEPS).uppercase(), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.sp, letterSpacing = 1.4.sp, color = Tokens.InkFaint)
         Text(title, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 21.sp, color = Tokens.Ink, modifier = Modifier.padding(top = 4.dp))
         subtitle?.let { Text(it, fontFamily = Jakarta, fontSize = 13.sp, color = Tokens.InkSoft, modifier = Modifier.padding(top = 4.dp)) }
     }
@@ -691,10 +693,10 @@ private fun ColumnScope.Progress(vm: ExportViewModel, run: ExportRun, onBack: ()
                     Text("${(fraction * 100).toInt()}%", fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 32.sp, color = Tokens.Ink)
                 }
                 Spacer(Modifier.height(14.dp))
-                Text(stringResource(UiR.string.studio_export_pages_of, run.written, run.total), fontFamily = headingFont(), fontWeight = FontWeight.W700, fontSize = 16.sp, color = Tokens.Ink)
+                Text(numberedString(UiR.string.studio_export_pages_of, run.written, run.total), fontFamily = headingFont(), fontWeight = FontWeight.W700, fontSize = 16.sp, color = Tokens.Ink)
                 val current = run.chapterIds.getOrNull(run.chapter)?.let(byId::get)
                 if (current != null) Text(
-                    stringResource(UiR.string.studio_export_chapter_of, run.chapter + 1, run.chapterIds.size) + " · " + chapterName(current.summary.chapter),
+                    numberedString(UiR.string.studio_export_chapter_of, run.chapter + 1, run.chapterIds.size) + " · " + chapterName(current.summary.chapter),
                     fontFamily = Jakarta, fontSize = 13.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 run.remainingMs(now)?.let {
@@ -711,7 +713,7 @@ private fun ColumnScope.Progress(vm: ExportViewModel, run: ExportRun, onBack: ()
                         Text(chapterName(c.summary.chapter), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val status = when {
                             done != null -> bytes(done.bytes)
-                            i == run.chapter -> stringResource(UiR.string.studio_export_working, minOf(run.page + 1, run.pages), run.pages)
+                            i == run.chapter -> numberedString(UiR.string.studio_export_working, minOf(run.page + 1, run.pages), run.pages)
                             else -> stringResource(UiR.string.studio_export_waiting)
                         }
                         Text(status, fontFamily = Jakarta, fontSize = 12.sp, color = Tokens.InkSoft)
@@ -756,7 +758,7 @@ private fun ColumnScope.Finished(vm: ExportViewModel, run: ExportRun, onDone: ()
                 Spacer(Modifier.height(12.dp))
                 Text(
                     when (run.phase) {
-                        ExportPhase.DONE -> pluralStringResource(UiR.plurals.studio_export_done_title, run.files.size, run.files.size)
+                        ExportPhase.DONE -> numberedPlural(UiR.plurals.studio_export_done_title, run.files.size, run.files.size)
                         ExportPhase.CANCELLED -> stringResource(UiR.string.studio_export_cancelled)
                         else -> stringResource(UiR.string.studio_export_stopped)
                     },
@@ -765,7 +767,7 @@ private fun ColumnScope.Finished(vm: ExportViewModel, run: ExportRun, onDone: ()
                 val pages = run.files.sumOf { it.pages }
                 val took = DateUtils.formatElapsedTime(maxOf(0, (run.finishedAt - run.startedAt) / 1000))
                 Text(
-                    pluralStringResource(UiR.plurals.studio_pages, pages, pages) + " · " + bytes(run.bytes) + " · " + took,
+                    numberedPlural(UiR.plurals.studio_pages, pages, pages) + " · " + bytes(run.bytes) + " · " + took,
                     fontFamily = Jakarta, fontSize = 13.sp, color = Tokens.InkSoft, modifier = Modifier.padding(top = 4.dp),
                 )
                 if (run.phase == ExportPhase.FAILED) Text(

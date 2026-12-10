@@ -1,20 +1,10 @@
 package com.smnexstudio.panelglass.feature.studio
 
-import com.smnexstudio.panelglass.core.ui.ToggleCardRow
-import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
-import com.smnexstudio.panelglass.core.ui.Jakarta
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import com.smnexstudio.panelglass.core.ui.widthClass
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +13,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,12 +21,16 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
@@ -55,28 +50,35 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.ui.CardDivider
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
+import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
+import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.ui.SectionLabel
 import com.smnexstudio.panelglass.core.ui.TextAction
+import com.smnexstudio.panelglass.core.ui.ToggleCardRow
 import com.smnexstudio.panelglass.core.ui.TokenCard
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.ValueRow
+import com.smnexstudio.panelglass.core.ui.numberedPlural
+import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.themeBackground
 import com.smnexstudio.panelglass.core.ui.uiName
+import com.smnexstudio.panelglass.core.ui.widthClass
 import com.smnexstudio.panelglass.feature.studio.importer.ImportRefused
 import com.smnexstudio.panelglass.feature.studio.importer.ImportSource
 import com.smnexstudio.panelglass.feature.studio.importer.SkipReason
 import com.smnexstudio.panelglass.feature.studio.importer.StagedPage
-import com.smnexstudio.panelglass.core.ui.R as UiR
 
 private val IMAGE_TYPES = arrayOf("image/png", "image/jpeg", "image/webp", "image/avif", "image/gif", "image/*")
 private val PDF_TYPES = arrayOf("application/pdf")
@@ -139,11 +141,11 @@ private fun Reading(s: ImportUi.Reading, onCancel: () -> Unit) {
         if (s.total > 0) {
             LinearProgressIndicator(progress = { s.done.toFloat() / s.total }, modifier = Modifier.fillMaxWidth(), color = Tokens.Ink, trackColor = Tokens.Border)
             Spacer(Modifier.height(12.dp))
-            Text(stringResource(UiR.string.studio_import_reading, s.done, s.total), color = Tokens.InkSoft, style = MaterialTheme.typography.bodyMedium)
+            Text(numberedString(UiR.string.studio_import_reading, s.done, s.total), color = Tokens.InkSoft, style = MaterialTheme.typography.bodyMedium)
         } else {
             CircularProgressIndicator(color = Tokens.Ink)
             Spacer(Modifier.height(12.dp))
-            Text(stringResource(UiR.string.studio_import_reading_count, s.done), color = Tokens.InkSoft, style = MaterialTheme.typography.bodyMedium)
+            Text(numberedString(UiR.string.studio_import_reading_count, s.done), color = Tokens.InkSoft, style = MaterialTheme.typography.bodyMedium)
         }
         Spacer(Modifier.height(20.dp))
         TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onCancel)
@@ -162,7 +164,7 @@ private fun Failed(reason: ImportRefused.Reason, needed: Long, free: Long, onBac
         ImportRefused.Reason.NOT_A_PDF -> stringResource(UiR.string.studio_error_not_pdf)
         ImportRefused.Reason.TOO_LARGE -> stringResource(UiR.string.studio_error_too_large)
         ImportRefused.Reason.TOO_MANY_ENTRIES -> stringResource(UiR.string.studio_error_too_many_entries)
-        ImportRefused.Reason.TOO_MANY_PAGES -> stringResource(UiR.string.studio_error_too_many_pages, limits.maxPages)
+        ImportRefused.Reason.TOO_MANY_PAGES -> numberedString(UiR.string.studio_error_too_many_pages, limits.maxPages)
         ImportRefused.Reason.NO_PAGES -> stringResource(UiR.string.studio_error_no_pages)
         ImportRefused.Reason.UNREADABLE -> stringResource(UiR.string.studio_error_unreadable)
         ImportRefused.Reason.NO_SPACE -> noSpaceText(needed, free)
@@ -239,7 +241,7 @@ private fun Review(vm: ImportViewModel, saving: Boolean) {
                     if (folders.size < 2 || !split) ChapterNumberFields(draft) { vm.chapter.value = it }
                 }
             }
-            SectionLabel(pluralStringResource(UiR.plurals.studio_pages, pages.size, pages.size), inset = 0.dp)
+            SectionLabel(numberedPlural(UiR.plurals.studio_pages, pages.size, pages.size), inset = 0.dp)
             if (pages.size > 1) Text(stringResource(UiR.string.studio_import_order_hint), style = MaterialTheme.typography.bodySmall, color = Tokens.InkFaint)
             if (skipped.isNotEmpty()) {
                 val reasons = SkipReason.entries.associateWith { skipReason(it) }
@@ -272,7 +274,7 @@ private fun Review(vm: ImportViewModel, saving: Boolean) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(Tokens.Border))
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    pluralStringResource(UiR.plurals.studio_pages, pages.size, pages.size), fontFamily = Jakarta, fontWeight = FontWeight.W700,
+                    numberedPlural(UiR.plurals.studio_pages, pages.size, pages.size), fontFamily = Jakarta, fontWeight = FontWeight.W700,
                     fontSize = 14.sp, color = Tokens.Ink, modifier = Modifier.weight(1f),
                 )
                 if (saving) CircularProgressIndicator(color = Tokens.Ink, modifier = Modifier.size(32.dp))
@@ -324,14 +326,14 @@ private fun StagedTile(p: StagedPage, vm: ImportViewModel, number: Int, enabled:
 @Composable
 private fun SeriesSplit(series: List<SeriesGroup>, on: Boolean, onChange: (Boolean) -> Unit) {
     TokenCard {
-        ToggleCardRow(stringResource(UiR.string.studio_import_series), on, secondary = stringResource(UiR.string.studio_import_series_note, series.size), onChange = onChange)
+        ToggleCardRow(stringResource(UiR.string.studio_import_series), on, secondary = numberedString(UiR.string.studio_import_series_note, series.size), onChange = onChange)
         if (on) series.forEach { s ->
             CardDivider()
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(s.title, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink, modifier = Modifier.weight(1f))
                 Text(
-                    pluralStringResource(UiR.plurals.studio_chapters, s.chapters.size, s.chapters.size) + " · " +
-                        pluralStringResource(UiR.plurals.studio_pages, s.pages, s.pages),
+                    numberedPlural(UiR.plurals.studio_chapters, s.chapters.size, s.chapters.size) + " · " +
+                        numberedPlural(UiR.plurals.studio_pages, s.pages, s.pages),
                     fontFamily = Jakarta, fontSize = 12.5.sp, color = Tokens.InkSoft,
                 )
             }
@@ -344,7 +346,7 @@ private fun SeriesSplit(series: List<SeriesGroup>, on: Boolean, onChange: (Boole
 @Composable
 private fun FolderSplit(folders: List<FolderChapter>, split: Boolean, onSplit: (Boolean) -> Unit) {
     TokenCard {
-        ToggleCardRow(stringResource(UiR.string.studio_import_split), split, secondary = stringResource(UiR.string.studio_import_split_note, folders.size), onChange = onSplit)
+        ToggleCardRow(stringResource(UiR.string.studio_import_split), split, secondary = numberedString(UiR.string.studio_import_split_note, folders.size), onChange = onSplit)
         if (split) folders.forEach { f ->
             CardDivider()
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -353,7 +355,7 @@ private fun FolderSplit(folders: List<FolderChapter>, split: Boolean, onSplit: (
                         ?: f.folder.substringAfterLast('/'),
                     fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink, modifier = Modifier.weight(1f),
                 )
-                Text(pluralStringResource(UiR.plurals.studio_pages, f.pages, f.pages), fontFamily = Jakarta, fontSize = 12.5.sp, color = Tokens.InkSoft)
+                Text(numberedPlural(UiR.plurals.studio_pages, f.pages, f.pages), fontFamily = Jakarta, fontSize = 12.5.sp, color = Tokens.InkSoft)
             }
         }
     }

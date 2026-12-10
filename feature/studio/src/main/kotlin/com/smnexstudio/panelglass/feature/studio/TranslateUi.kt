@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,16 +37,17 @@ import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.ui.CardDivider
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
+import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.TokenCard
 import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.uiName
 import com.smnexstudio.panelglass.feature.studio.translate.ChapterRun
 import com.smnexstudio.panelglass.feature.studio.translate.RunNotifications
 import com.smnexstudio.panelglass.feature.studio.translate.RunPhase
 import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import java.io.File
-import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /** A Google Translate pack's language, named in the UI's language. */
 private fun packName(tag: String): String =
@@ -119,9 +120,9 @@ internal fun TranslationCard(
                             run.paused != null -> RunNotifications.pausedText(context, run.paused)
                             userPaused -> stringResource(UiR.string.studio_pausing)
                             else -> when (run.phase) {
-                            RunPhase.READING -> stringResource(UiR.string.studio_reading_progress, run.done + 1, run.total)
-                            RunPhase.TRANSLATING -> stringResource(UiR.string.studio_translating_progress, run.done + 1, run.total)
-                            RunPhase.CLEANING -> stringResource(UiR.string.studio_cleaning_progress, run.done + 1, run.total)
+                            RunPhase.READING -> numberedString(UiR.string.studio_reading_progress, run.done + 1, run.total)
+                            RunPhase.TRANSLATING -> numberedString(UiR.string.studio_translating_progress, run.done + 1, run.total)
+                            RunPhase.CLEANING -> numberedString(UiR.string.studio_cleaning_progress, run.done + 1, run.total)
                             else -> stringResource(UiR.string.studio_waiting)
                             }
                         }
@@ -141,8 +142,8 @@ internal fun TranslationCard(
                     }
                     else -> {
                         Text(
-                            stringResource(UiR.string.studio_translated_count, translated, pages.size) + " · " +
-                                stringResource(UiR.string.studio_reviewed, reviewed, pages.size),
+                            numberedString(UiR.string.studio_translated_count, translated, pages.size) + " · " +
+                                numberedString(UiR.string.studio_reviewed, reviewed, pages.size),
                             fontFamily = Jakarta, fontSize = 13.sp, color = Tokens.InkSoft,
                         )
                         val failure = run?.failure
@@ -151,7 +152,7 @@ internal fun TranslationCard(
                                 Text(failureText(failure), style = MaterialTheme.typography.bodyMedium, color = Tokens.ErrorText, modifier = Modifier.padding(top = 6.dp))
                             run?.phase == RunPhase.FAILED && run.failedPages > 0 ->
                                 Text(
-                                    stringResource(UiR.string.studio_pages_failed, run.failedPages) + (failure?.let { "\n" + failureText(it) }.orEmpty()),
+                                    numberedString(UiR.string.studio_pages_failed, run.failedPages) + (failure?.let { "\n" + failureText(it) }.orEmpty()),
                                     style = MaterialTheme.typography.bodyMedium, color = Tokens.ErrorText, modifier = Modifier.padding(top = 6.dp),
                                 )
                             run?.phase == RunPhase.CANCELLED ->

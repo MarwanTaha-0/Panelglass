@@ -1,21 +1,11 @@
 package com.smnexstudio.panelglass.feature.studio.fonts
 
-import com.smnexstudio.panelglass.core.ui.fonts.FindMoreFontsSheet
-import com.smnexstudio.panelglass.core.ui.fonts.fontFamilyOf
-import com.smnexstudio.panelglass.core.ui.fonts.roleName
-import com.smnexstudio.panelglass.core.ui.fonts.scriptName
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.border
-import androidx.compose.foundation.background
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import com.smnexstudio.panelglass.core.ui.widthClass
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,6 +17,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -54,25 +49,31 @@ import com.smnexstudio.panelglass.core.render.StudioFonts
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
 import com.smnexstudio.panelglass.core.ui.DashedRow
 import com.smnexstudio.panelglass.core.ui.Jakarta
-import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.PanelCard
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
+import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.ui.SectionLabel
 import com.smnexstudio.panelglass.core.ui.StickerDialog
 import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.fonts.FindMoreFontsSheet
+import com.smnexstudio.panelglass.core.ui.fonts.fontFamilyOf
+import com.smnexstudio.panelglass.core.ui.fonts.roleName
+import com.smnexstudio.panelglass.core.ui.fonts.scriptName
+import com.smnexstudio.panelglass.core.ui.headingFont
+import com.smnexstudio.panelglass.core.ui.numberedPlural
 import com.smnexstudio.panelglass.core.ui.themeBackground
+import com.smnexstudio.panelglass.core.ui.widthClass
 import com.smnexstudio.panelglass.feature.studio.StudioField
 import com.smnexstudio.panelglass.feature.studio.StudioTopBar
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
-import com.smnexstudio.panelglass.core.ui.R as UiR
 
 @HiltViewModel
 class FontsViewModel @Inject constructor(private val store: UserFontStore) : ViewModel() {
@@ -185,7 +186,7 @@ fun FontsScreen(onBack: () -> Unit, vm: FontsViewModel = hiltViewModel()) {
             Text(stringResource(UiR.string.studio_font_delete_title, f.displayName), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
             Spacer(Modifier.height(10.dp))
             Text(
-                if (used > 0) pluralStringResource(UiR.plurals.studio_font_delete_used, used, used, fallback)
+                if (used > 0) numberedPlural(UiR.plurals.studio_font_delete_used, used, used, fallback)
                 else stringResource(UiR.string.studio_font_delete_unused),
                 style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft,
             )
@@ -204,7 +205,7 @@ fun FontsScreen(onBack: () -> Unit, vm: FontsViewModel = hiltViewModel()) {
 private fun ImportSummary(r: FontImportResult, modifier: Modifier) {
     Column(modifier) {
         if (r.added.isNotEmpty()) Text(
-            pluralStringResource(UiR.plurals.studio_fonts_added, r.added.size, r.added.size),
+            numberedPlural(UiR.plurals.studio_fonts_added, r.added.size, r.added.size),
             style = MaterialTheme.typography.bodyMedium, color = Tokens.Ink,
         )
         r.refused.forEach { (name, why) ->

@@ -1,11 +1,5 @@
 package com.smnexstudio.panelglass.feature.studio
 
-import com.smnexstudio.panelglass.core.model.Chapter
-import com.smnexstudio.panelglass.core.model.StudioStage
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.mapLatest
-import com.smnexstudio.panelglass.core.ui.widthClass
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -31,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.TextFields
@@ -67,36 +62,43 @@ import androidx.lifecycle.viewModelScope
 import com.smnexstudio.panelglass.core.data.db.MangaSummary
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.Settings
+import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
 import com.smnexstudio.panelglass.core.ui.IconTile
 import com.smnexstudio.panelglass.core.ui.Jakarta
-import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
+import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.ui.SearchField
 import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.headingFont
+import com.smnexstudio.panelglass.core.ui.numberedPlural
+import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.themeBackground
 import com.smnexstudio.panelglass.core.ui.uiName
+import com.smnexstudio.panelglass.core.ui.widthClass
 import com.smnexstudio.panelglass.feature.studio.cover.CoverSource
 import com.smnexstudio.panelglass.feature.studio.cover.Covers
 import com.smnexstudio.panelglass.feature.studio.importer.ImportSource
 import com.smnexstudio.panelglass.feature.studio.source.MihonTile
+import com.smnexstudio.panelglass.feature.studio.translate.StudioBatchRunner
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.File
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import com.smnexstudio.panelglass.feature.studio.translate.StudioBatchRunner
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.io.File
-import javax.inject.Inject
-import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /** How the library is ordered. */
 enum class MangaSort { NEWEST, TITLE }
@@ -336,8 +338,8 @@ private fun MangaCard(t: MangaTile, onClick: () -> Unit) {
         }
         CardText(
             m.manga.title,
-            pluralStringResource(UiR.plurals.studio_chapters, m.chapterCount, m.chapterCount),
-            stringResource(UiR.string.studio_reviewed, m.reviewedCount, m.pageCount),
+            numberedPlural(UiR.plurals.studio_chapters, m.chapterCount, m.chapterCount),
+            numberedString(UiR.string.studio_reviewed, m.reviewedCount, m.pageCount),
             if (m.pageCount > 0) m.reviewedCount.toFloat() / m.pageCount else 0f,
         )
     }
@@ -379,7 +381,7 @@ private fun ContinueStrip(items: List<ContinueItem>, onReview: (Long, Int) -> Un
                     Column(Modifier.weight(1f)) {
                         Text(c.manga.title, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            chapterName(c.chapter) + " · " + stringResource(UiR.string.studio_continue_page, c.page + 1, c.pages),
+                            chapterName(c.chapter) + " · " + numberedString(UiR.string.studio_continue_page, c.page + 1, c.pages),
                             fontFamily = Jakarta, fontSize = 12.5.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         if (c.pages > 0) ProgressBar(c.reviewed.toFloat() / c.pages, Modifier.padding(top = 6.dp))
