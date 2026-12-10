@@ -76,6 +76,11 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    # One at a time, and this is why: all three jobs resolve the same Robolectric and Android artefacts, and Maven
+    # Central answers 429 when they ask at once. That rate limit has now failed a run twice - once by parking two jobs
+    # in the warm-up, once by refusing nativeruntime-dist-compat to the tests job - so the jobs queue behind each other
+    # rather than ask simultaneously. It costs wall time and buys a verdict that belongs to the commit.
+    needs: apk
     steps:
       - uses: actions/checkout@v4
 
@@ -133,6 +138,7 @@ jobs:
   screenshots:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    needs: tests
     steps:
       - uses: actions/checkout@v4
 
