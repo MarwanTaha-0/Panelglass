@@ -75,9 +75,9 @@ fun SeriesMemorySheet(
 
     ModalBottomSheet(onDismissRequest = close, containerColor = Tokens.Card, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding()) {
-            Text(stringResource(R.string.memory_title), fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
+            Text(stringResource(R.string.memory_title), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
             Text(
-                stringResource(R.string.memory_scope, scope), fontFamily = Jakarta, fontSize = 12.5.sp, color = Tokens.InkSoft,
+                stringResource(R.string.memory_scope, scope), fontFamily = headingFont(), fontSize = 12.5.sp, color = Tokens.InkSoft,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
 
@@ -146,7 +146,7 @@ private fun TermDialog(entry: GlossaryEntry, onDismiss: () -> Unit, onSave: (Glo
     var target by remember(entry) { mutableStateOf(entry.target) }
     var pronoun by remember(entry) { mutableStateOf(entry.pronoun) }
     StickerDialog(onDismiss) {
-        Text(stringResource(R.string.memory_term_title), fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
+        Text(stringResource(R.string.memory_term_title), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
         Spacer(Modifier.height(14.dp))
         OutlinedTextField(
             value = source, onValueChange = { source = it.take(GlossaryEntry.MAX_CHARS) }, label = { Text(stringResource(R.string.memory_term_source)) },

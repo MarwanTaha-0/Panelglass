@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.RoleFonts
 import com.smnexstudio.panelglass.core.ui.Jakarta
+import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.TextAction
@@ -116,7 +117,7 @@ fun MihonScreen(
             }
             Text(
                 text = open?.title ?: stringResource(UiR.string.mihon_title),
-                fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 22.sp, color = Tokens.Ink,
+                fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 22.sp, color = Tokens.Ink,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
             if (open != null) {

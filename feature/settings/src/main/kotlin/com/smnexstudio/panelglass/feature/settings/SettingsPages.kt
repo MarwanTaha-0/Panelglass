@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -86,6 +87,7 @@ import com.smnexstudio.panelglass.core.ui.AppLocale
 import com.smnexstudio.panelglass.core.ui.CardDivider
 import com.smnexstudio.panelglass.core.ui.CheckDisc
 import com.smnexstudio.panelglass.core.ui.Jakarta
+import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.SectionLabel
 import com.smnexstudio.panelglass.core.ui.TextAction
@@ -252,8 +254,12 @@ private fun EngineOption(
                     .padding(start = 2.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(e.tileTint), contentAlignment = Alignment.Center) {
-                    Text(e.shortName, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 13.sp, color = Tokens.OnAccent)
+                val tint = e.tileTint
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(tint), contentAlignment = Alignment.Center) {
+                    Text(
+                        e.shortName, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 13.sp,
+                        color = if (tint.luminance() > 0.5f) Tokens.OnAccent else Color.White,
+                    )
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -925,7 +931,7 @@ private fun AboutPage(vm: SettingsViewModel, onBack: (() -> Unit)?, onOpen: (Set
                     modifier = Modifier.size(72.dp),
                 )
                 // The name is never translated.
-                Text("Panelglass", fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 22.sp, color = Tokens.Ink, modifier = Modifier.padding(top = 12.dp))
+                Text("Panelglass", fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 22.sp, color = Tokens.Ink, modifier = Modifier.padding(top = 12.dp))
                 Text(stringResource(UiR.string.update_version, vm.appVersion), style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft)
                 Spacer(Modifier.height(14.dp))
                 PrimaryPill(stringResource(UiR.string.update_check), onClick = { vm.checkForUpdates() })

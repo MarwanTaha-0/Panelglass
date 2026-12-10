@@ -53,6 +53,7 @@ import com.smnexstudio.panelglass.core.ui.ChoiceSheet
 import com.smnexstudio.panelglass.core.ui.DashedRow
 import com.smnexstudio.panelglass.core.ui.IconTile
 import com.smnexstudio.panelglass.core.ui.Jakarta
+import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.SearchField
 import com.smnexstudio.panelglass.core.ui.SectionLabel
@@ -136,7 +137,7 @@ fun LibraryScreen(
                     Spacer(Modifier.width(10.dp))
                     Text(
                         "Panelglass",
-                        fontFamily = Jakarta,
+                        fontFamily = headingFont(),
                         fontWeight = FontWeight.W800,
                         fontSize = 22.sp,
                         color = Tokens.Ink,
@@ -274,7 +275,7 @@ private fun AddSiteDialog(
     var pickTgt by remember { mutableStateOf(false) }
 
     StickerDialog(onDismiss) {
-        Text(stringResource(UiR.string.site_add_title), fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
+        Text(stringResource(UiR.string.site_add_title), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
         Spacer(Modifier.height(14.dp))
         TokenField(url, { url = it }, stringResource(UiR.string.site_url))
         Spacer(Modifier.height(8.dp))
@@ -313,8 +314,8 @@ private fun OpenSiteDialog(
     var pickTgt by remember { mutableStateOf(false) }
 
     StickerDialog(onDismiss) {
-        Text(site.name, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(site.host, fontFamily = Jakarta, fontSize = 12.5.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(site.name, fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(site.host, fontFamily = headingFont(), fontSize = 12.5.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(12.dp))
         SectionLabel(stringResource(UiR.string.site_read_in), Modifier.padding(bottom = 4.dp), inset = 0.dp)
         TokenCard {

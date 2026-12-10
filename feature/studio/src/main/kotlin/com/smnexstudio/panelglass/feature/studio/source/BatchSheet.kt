@@ -47,6 +47,7 @@ import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
 import com.smnexstudio.panelglass.core.ui.Jakarta
+import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.Radii
@@ -254,7 +255,7 @@ internal fun BatchSheetBody(
             arrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                name, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
+                name, fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp),
             )
 
@@ -368,7 +369,7 @@ internal fun StartingSheetBody(starting: MihonViewModel.Starting, onCancel: () -
         // the foot of the sheet, under the thumb, and the sheet is only as tall as what it has to say.
         SheetScroller(Modifier.weight(1f, fill = false).fillMaxWidth()) {
             Text(
-                starting.series, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
+                starting.series, fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
             )
             Text(
@@ -427,7 +428,7 @@ internal fun BatchProgressSheetBody(
         SheetScroller(Modifier.weight(1f, fill = false).fillMaxWidth()) {
             Text(
                 stringResource(UiR.string.studio_batch_chapter, progress.position, progress.size),
-                fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
+                fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
                 modifier = Modifier.padding(start = 4.dp, top = 4.dp),
             )
             Text(
@@ -515,7 +516,7 @@ internal fun CancelAskSheetBody(
         // is where a thumb already is, and the sheet is only as tall as what it holds.
         SheetScroller(Modifier.weight(1f, fill = false).fillMaxWidth()) {
             Text(
-                stringResource(UiR.string.studio_cancel_ask_title), fontFamily = Jakarta, fontWeight = FontWeight.W800,
+                stringResource(UiR.string.studio_cancel_ask_title), fontFamily = headingFont(), fontWeight = FontWeight.W800,
                 fontSize = 20.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
             )
             Text(
@@ -626,7 +627,7 @@ internal fun ProblemsSheetBody(
 ) {
     Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
         Text(
-            stringResource(UiR.string.studio_problems_title), fontFamily = Jakarta, fontWeight = FontWeight.W800,
+            stringResource(UiR.string.studio_problems_title), fontFamily = headingFont(), fontWeight = FontWeight.W800,
             fontSize = 20.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
         )
         Text(
@@ -736,7 +737,7 @@ internal fun GateSheetBody(
     // answers stay at its foot, so the primary button lands in the same place whether there is one question or twenty.
     Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
             Text(
-                stringResource(UiR.string.studio_gate_title), fontFamily = Jakarta, fontWeight = FontWeight.W800,
+                stringResource(UiR.string.studio_gate_title), fontFamily = headingFont(), fontWeight = FontWeight.W800,
                 fontSize = 20.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
             )
             Text(

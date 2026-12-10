@@ -72,6 +72,7 @@ import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
 import com.smnexstudio.panelglass.core.ui.IconTile
 import com.smnexstudio.panelglass.core.ui.Jakarta
+import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.SearchField
@@ -232,8 +233,8 @@ fun StudioHomeScreen(
     Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current)) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(UiR.string.nav_studio), fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 22.sp, color = Tokens.Ink)
-                Text(stringResource(UiR.string.studio_subtitle), fontFamily = Jakarta, fontSize = 13.sp, color = Tokens.InkFaint)
+                Text(stringResource(UiR.string.nav_studio), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 22.sp, color = Tokens.Ink)
+                Text(stringResource(UiR.string.studio_subtitle), fontFamily = headingFont(), fontSize = 13.sp, color = Tokens.InkFaint)
             }
             // A wide screen has room for the search in the title row.
             if (wide && (total ?: 0) > 0) {

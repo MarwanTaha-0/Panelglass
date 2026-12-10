@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.ui.Jakarta
+import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.ThemeChoiceGrid
 import com.smnexstudio.panelglass.core.ui.Tokens
@@ -44,7 +45,7 @@ fun ThemeChoiceScreen(onPick: (AppTheme) -> Unit) {
     ) {
         Text(
             text = stringResource(R.string.first_run_theme_title),
-            fontFamily = Jakarta,
+            fontFamily = headingFont(),
             fontWeight = FontWeight.W800,
             fontSize = 24.sp,
             color = Tokens.Ink,

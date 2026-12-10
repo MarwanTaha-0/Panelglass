@@ -370,7 +370,7 @@ private fun FontRow(
 private fun FontDetails(f: FontEntry, onDismiss: () -> Unit) {
     val scriptNames = StudioFonts.SCRIPTS.associateWith { scriptName(it) }
     StickerDialog(onDismiss) {
-        Text(fontName(f), fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
+        Text(fontName(f), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
         Spacer(Modifier.height(8.dp))
         val lines = listOfNotNull(
             stringResource(UiR.string.studio_font_role_line, roleName(f.role)),

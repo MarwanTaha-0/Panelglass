@@ -121,7 +121,7 @@ fun ApiKeyDialog(
     )
     StickerDialog(onDismiss) {
         Text(
-            stringResource(R.string.key_title, engine.uiName()), fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
+            stringResource(R.string.key_title, engine.uiName()), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(16.dp))

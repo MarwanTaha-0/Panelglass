@@ -95,6 +95,7 @@ import com.smnexstudio.panelglass.core.ui.colorsFor
 import com.smnexstudio.panelglass.core.ui.themeName
 import com.smnexstudio.panelglass.core.ui.themeTag
 import com.smnexstudio.panelglass.core.ui.Jakarta
+import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.KeyedEngineState
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.SectionLabel
@@ -479,7 +480,7 @@ internal fun StudioStorage(list: List<MangaStorage>?, onDelete: (MangaStorage) -
 internal fun DeleteMangaDialog(m: MangaStorage, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     val context = LocalContext.current
     StickerDialog(onDismiss) {
-        Text(stringResource(UiR.string.settings_studio_delete_title, m.manga.title), fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
+        Text(stringResource(UiR.string.settings_studio_delete_title, m.manga.title), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
         Spacer(Modifier.height(10.dp))
         Text(
             stringResource(

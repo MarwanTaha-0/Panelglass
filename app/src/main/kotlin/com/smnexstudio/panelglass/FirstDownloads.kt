@@ -36,6 +36,7 @@ import com.smnexstudio.panelglass.core.model.ModelState
 import com.smnexstudio.panelglass.core.ocr.LamaStore
 import com.smnexstudio.panelglass.core.ocr.MangaOcrStore
 import com.smnexstudio.panelglass.core.ui.Jakarta
+import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.StickerDialog
 import com.smnexstudio.panelglass.core.ui.TextAction
@@ -86,7 +87,7 @@ fun FirstDownloadsDialog(items: List<FirstDownload>, onDownload: (wifiOnly: Bool
     val total = items.sumOf { it.bytes }
     StickerDialog(onDismiss = onLater) {
         Text(
-            stringResource(UiR.string.setup_title), fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp,
+            stringResource(UiR.string.setup_title), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp,
             color = Tokens.Ink, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(4.dp))

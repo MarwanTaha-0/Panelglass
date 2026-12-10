@@ -26,6 +26,7 @@ import androidx.core.content.FileProvider
 import com.smnexstudio.panelglass.core.data.update.AppUpdates
 import com.smnexstudio.panelglass.core.data.update.UpdateState
 import com.smnexstudio.panelglass.core.ui.Jakarta
+import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.StickerDialog
 import com.smnexstudio.panelglass.core.ui.TextAction
@@ -119,7 +120,7 @@ private fun Message(text: String, action: Pair<() -> Unit, String>?, onClose: ()
 }
 
 @Composable
-private fun Title(text: String) = Text(text, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
+private fun Title(text: String) = Text(text, fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
 
 @Composable
 private fun Body(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft, modifier = Modifier.fillMaxWidth())

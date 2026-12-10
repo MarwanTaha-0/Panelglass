@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -132,15 +133,25 @@ val EngineId.shortName: String
         EngineId.QWEN15_LOCAL -> "Q"; EngineId.GEMMA4_LOCAL -> "G4"; EngineId.CUSTOM -> "AI"
     }
 
-/** Provider-tinted tile backgrounds. */
+/**
+ * Provider-tinted tile backgrounds.
+ *
+ * The pastels are the daylight tints. In a dark theme a full-brightness pastel reads as a hole in the screen, so the
+ * tint is mixed most of the way into the theme's card: the engine keeps its hue, and the name and mark still say which
+ * engine it is.
+ */
 val EngineId.tileTint: Color
     @Composable
-    get() = when (this) {
-        EngineId.QWEN15_LOCAL -> Tokens.YellowTint
-        EngineId.GEMMA4_LOCAL -> Color(0xFFE6F4EA)
-        EngineId.GOOGLE -> Color(0xFFE2ECFA)
-        EngineId.GEMINI -> Color(0xFFDDE8FF)
-        EngineId.OPENROUTER -> Color(0xFFECE3FA)
-        EngineId.DEEPL -> Color(0xFFD5EEF7)
-        EngineId.CUSTOM -> Color(0xFFE8E4F8)
+    get() {
+        val pastel = when (this) {
+            EngineId.QWEN15_LOCAL -> Tokens.YellowTint
+            EngineId.GEMMA4_LOCAL -> Color(0xFFE6F4EA)
+            EngineId.GOOGLE -> Color(0xFFE2ECFA)
+            EngineId.GEMINI -> Color(0xFFDDE8FF)
+            EngineId.OPENROUTER -> Color(0xFFECE3FA)
+            EngineId.DEEPL -> Color(0xFFD5EEF7)
+            EngineId.CUSTOM -> Color(0xFFE8E4F8)
+        }
+        if (!LocalAppTheme.current.dark) return pastel
+        return lerp(Tokens.Card, pastel, 0.22f)
     }

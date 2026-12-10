@@ -54,6 +54,7 @@ import com.smnexstudio.panelglass.core.render.StudioFonts
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
 import com.smnexstudio.panelglass.core.ui.DashedRow
 import com.smnexstudio.panelglass.core.ui.Jakarta
+import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.PanelCard
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
@@ -181,7 +182,7 @@ fun FontsScreen(onBack: () -> Unit, vm: FontsViewModel = hiltViewModel()) {
     deleting?.let { (f, used) ->
         val fallback = StudioFonts.find(StudioFonts.defaultFor(Lang.EN))?.name.orEmpty()
         StickerDialog(onDismiss = { deleting = null }) {
-            Text(stringResource(UiR.string.studio_font_delete_title, f.displayName), fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
+            Text(stringResource(UiR.string.studio_font_delete_title, f.displayName), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
             Spacer(Modifier.height(10.dp))
             Text(
                 if (used > 0) pluralStringResource(UiR.plurals.studio_font_delete_used, used, used, fallback)
@@ -227,7 +228,7 @@ private fun ImportSummary(r: FontImportResult, modifier: Modifier) {
 private fun RenameDialog(f: UserFont, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var name by remember { mutableStateOf(f.displayName) }
     StickerDialog(onDismiss) {
-        Text(stringResource(UiR.string.studio_font_rename), fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
+        Text(stringResource(UiR.string.studio_font_rename), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
         Spacer(Modifier.height(10.dp))
         StudioField(name, { name = it }, stringResource(UiR.string.studio_font_name))
         Spacer(Modifier.height(16.dp))

@@ -76,6 +76,7 @@ import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
 import com.smnexstudio.panelglass.core.ui.IconTile
 import com.smnexstudio.panelglass.core.ui.Jakarta
+import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.PanelCard
 import com.smnexstudio.panelglass.core.ui.SectionLabel
@@ -327,8 +328,8 @@ private fun Hero(m: Manga, cover: MangaCover, onChangeCover: () -> Unit) {
         }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(m.title, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 22.sp, lineHeight = 27.sp, color = Tokens.Ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            if (m.altTitle.isNotBlank()) Text(m.altTitle, fontFamily = Jakarta, fontSize = 14.sp, color = Tokens.InkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(m.title, fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 22.sp, lineHeight = 27.sp, color = Tokens.Ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (m.altTitle.isNotBlank()) Text(m.altTitle, fontFamily = headingFont(), fontSize = 14.sp, color = Tokens.InkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(12.dp))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Detail(stringResource(UiR.string.studio_field_author), m.author, names = true)
@@ -426,8 +427,8 @@ private fun Stats(chapters: Int, pages: Int, reviewed: Int) {
 @Composable
 private fun Stat(value: String, label: String, modifier: Modifier) {
     Column(modifier) {
-        Text(value, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
-        Text(label, fontFamily = Jakarta, fontSize = 12.sp, color = Tokens.InkSoft)
+        Text(value, fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
+        Text(label, fontFamily = headingFont(), fontSize = 12.sp, color = Tokens.InkSoft)
     }
 }
 
