@@ -27,6 +27,10 @@ import kotlin.math.roundToInt
 object CoverCrop {
     const val RATIO = 2f / 3f
 
+    /** The cover's own size, 2 : 3 at 600 x 900: one place decides it, whatever writes the picture. */
+    const val W = 600
+    const val H = 900
+
     /** The window in [w] × [h] pixels: left, top, right, bottom. */
     fun window(w: Int, h: Int, biasX: Float, biasY: Float): IntArray {
         if (w <= 0 || h <= 0) return intArrayOf(0, 0, 0, 0)
@@ -36,6 +40,24 @@ object CoverCrop {
         val left = ((w - cw) * (biasX.coerceIn(-1f, 1f) + 1f) / 2f).roundToInt()
         val top = ((h - ch) * (biasY.coerceIn(-1f, 1f) + 1f) / 2f).roundToInt()
         return intArrayOf(left, top, left + cw, top + ch)
+    }
+
+    /**
+     * The cover itself: [bmp]'s window drawn into a [w] x [h] tile and encoded as a JPEG. It lives beside [window] so
+     * that every writer of a cover, the store and the batch alike, produces the same picture from the same place.
+     */
+    fun encode(bmp: Bitmap, biasX: Float, biasY: Float, w: Int, h: Int): ByteArray {
+        val (l, t, r, b) = window(bmp.width, bmp.height, biasX, biasY).let { listOf(it[0], it[1], it[2], it[3]) }
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        try {
+            Canvas(out).drawBitmap(bmp, Rect(l, t, r, b), Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG))
+            return java.io.ByteArrayOutputStream().use { bytes ->
+                out.compress(Bitmap.CompressFormat.JPEG, 90, bytes)
+                bytes.toByteArray()
+            }
+        } finally {
+            out.recycle()
+        }
     }
 }
 
@@ -70,26 +92,33 @@ class Covers @Inject constructor(
     suspend fun preview(source: CoverSource, targetPx: Int): Bitmap? = withContext(Dispatchers.IO) { decode(source, targetPx) }
 
     /** Saves [source] cropped at [biasX] / [biasY] as the cover; false when the picture cannot be read. */
-    suspend fun save(mangaId: Long, source: CoverSource, biasX: Float, biasY: Float): Boolean = withContext(Dispatchers.IO) {
-        val bmp = decode(source, H * 2) ?: return@withContext false
+    /**
+     * The cover as bytes, cropped to the 2 : 3 window he chose and encoded the way a saved cover is.
+     *
+     * A batch writes a cover into a folder that holds none, and it has to write the picture he framed on the cover
+     * screen: the window is the whole of that choice, so it belongs here rather than in either caller. A batch and a
+     * saved cover therefore cannot disagree about what a crop means.
+     */
+    suspend fun bytes(source: CoverSource, biasX: Float, biasY: Float): ByteArray? = withContext(Dispatchers.IO) {
+        val bmp = decode(source, H * 2) ?: return@withContext null
         try {
-            val (l, t, r, b) = CoverCrop.window(bmp.width, bmp.height, biasX, biasY).let { listOf(it[0], it[1], it[2], it[3]) }
-            val out = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
-            try {
-                Canvas(out).drawBitmap(bmp, Rect(l, t, r, b), Rect(0, 0, W, H), Paint(Paint.FILTER_BITMAP_FLAG))
-                val target = file(mangaId)
-                target.parentFile?.mkdirs()
-                val tmp = File(target.path + ".part")
-                tmp.outputStream().buffered().use { out.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-                if (!tmp.renameTo(target)) { target.delete(); tmp.renameTo(target) }
-                version.value++
-                true
-            } finally {
-                out.recycle()
-            }
+            crop(bmp, biasX, biasY)
         } finally {
             bmp.recycle()
         }
+    }
+
+    private fun crop(bmp: Bitmap, biasX: Float, biasY: Float): ByteArray = CoverCrop.encode(bmp, biasX, biasY, W, H)
+
+    suspend fun save(mangaId: Long, source: CoverSource, biasX: Float, biasY: Float): Boolean = withContext(Dispatchers.IO) {
+        val bytes = bytes(source, biasX, biasY) ?: return@withContext false
+        val target = file(mangaId)
+        target.parentFile?.mkdirs()
+        val tmp = File(target.path + ".part")
+        tmp.outputStream().buffered().use { it.write(bytes) }
+        if (!tmp.renameTo(target)) { target.delete(); tmp.renameTo(target) }
+        version.value++
+        true
     }
 
     /** Back to the first page. */
@@ -123,7 +152,7 @@ class Covers @Inject constructor(
     }.getOrNull()
 
     companion object {
-        const val W = 600
-        const val H = 900
+        const val W = CoverCrop.W
+        const val H = CoverCrop.H
     }
 }

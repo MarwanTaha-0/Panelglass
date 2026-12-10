@@ -210,6 +210,14 @@ class MihonViewModel @Inject constructor(
     val chosenCover = MutableStateFlow<CoverPick?>(null)
 
     /**
+     * Where the 2 : 3 window sits on the cover he picked, from the cover screen.
+     *
+     * It is kept beside the pick rather than inside it, because a pick is also remembered between batches and a remembered
+     * cover keeps the crop it was written with; the crop for this batch is his choice now.
+     */
+    val coverCrop = MutableStateFlow(0f to 0f)
+
+    /**
      * The catalogue's covers for this series, and whether the search is still running.
      *
      * They are asked for when the sheet opens rather than when it is drawn, because the answer comes over the network
@@ -304,8 +312,9 @@ class MihonViewModel @Inject constructor(
     }
 
     /** Picks a cover, or clears the pick: a second tap on the same picture, and "leave it as it is", both clear it. */
-    fun chooseCover(pick: CoverPick?) {
+    fun chooseCover(pick: CoverPick?, biasX: Float = 0f, biasY: Float = 0f) {
         chosenCover.value = pick
+        coverCrop.value = biasX to biasY
     }
 
     /** A folder picture as a pick, for the callers that still hold a Uri (the sheet's folder tiles). */
@@ -512,7 +521,9 @@ class MihonViewModel @Inject constructor(
                 gate.value = asked
                 return@launch
             }
-            startingJob = viewModelScope.launch { runBatch(series, chosen, chosenCover.value, chosenFolder.value) }
+            startingJob = viewModelScope.launch {
+                runBatch(series, chosen, chosenCover.value, coverCrop.value, chosenFolder.value)
+            }
         }
     }
 
@@ -539,12 +550,13 @@ class MihonViewModel @Inject constructor(
         }
         if (run.isEmpty()) return
         val cover = chosenCover.value
+        val crop = coverCrop.value
         val folder = chosenFolder.value
         viewModelScope.launch { settings.setStudioCover(series.key, cover?.remembered()) }
         coverChoices.value = emptyList()
         chosenCover.value = null
         chosenFolder.value = null
-        startingJob = viewModelScope.launch { runBatch(series, run, cover, folder) }
+        startingJob = viewModelScope.launch { runBatch(series, run, cover, crop, folder) }
     }
 
     /**
@@ -599,7 +611,13 @@ class MihonViewModel @Inject constructor(
     }
 
     /** Copies the chosen chapters in and starts the batch over them. */
-    private suspend fun runBatch(series: SourceSeries, chosen: List<SourceChapter>, cover: CoverPick?, folder: String?) {
+    private suspend fun runBatch(
+        series: SourceSeries,
+        chosen: List<SourceChapter>,
+        cover: CoverPick?,
+        crop: Pair<Float, Float>,
+        folder: String?,
+    ) {
             val base = settings.settings.first()
             val info = series.info
             // Only what the series is, not what the file says about it: the summary, the writer, the artist, the genres
@@ -659,9 +677,13 @@ class MihonViewModel @Inject constructor(
                 if (cover != null) {
                     // A folder picture is read through the resolver; a catalogue one is fetched once, here, and never
                     // kept: the address is all that was remembered, so nothing stale can be written days later.
+                    // The crop goes in here, on the way to the folder: the picture written is the one he framed on the
+                    // cover screen, not the whole image with a default window taken out of it.
                     val bytes = when (cover) {
-                        is CoverPick.FromFolder -> covers.bytes(cover.uri)
-                        is CoverPick.FromCatalogue -> online.image(cover.cover.imageUrl)
+                        is CoverPick.FromFolder -> covers.bytes(cover.uri, crop.first, crop.second)
+                        is CoverPick.FromCatalogue -> online.image(cover.cover.imageUrl)?.let { raw ->
+                            covers.bytes(raw, crop.first, crop.second)
+                        }
                     }
                     val now = settings.current()
                     val ready = saveDestination.ready(now.studioSaveTreeUri, now.studioSaveFormat)

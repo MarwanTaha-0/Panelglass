@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import com.smnexstudio.panelglass.feature.studio.cover.CoverCrop
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -61,6 +62,23 @@ class CoverChoices @Inject constructor(
     /** The picked picture's own bytes, read the moment they are needed rather than held in memory. */
     suspend fun bytes(uri: Uri): ByteArray? = withContext(Dispatchers.IO) {
         runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+    }
+
+    /**
+     * The picked picture as the cover the folder will hold: cropped where he framed it on the cover screen and encoded
+     * at the cover's size, so the batch writes the same picture the cover store would have saved for the series.
+     */
+    suspend fun bytes(uri: Uri, biasX: Float, biasY: Float): ByteArray? =
+        bytes(uri)?.let { bytes(it, biasX, biasY) }
+
+    /** The same crop for a picture that arrived as bytes, which is how a catalogue cover comes in. */
+    suspend fun bytes(image: ByteArray, biasX: Float, biasY: Float): ByteArray? = withContext(Dispatchers.IO) {
+        val bmp = bitmap(image, CoverCrop.H * 2) ?: return@withContext null
+        try {
+            CoverCrop.encode(bmp, biasX, biasY, CoverCrop.W, CoverCrop.H)
+        } finally {
+            bmp.recycle()
+        }
     }
 
     /**
