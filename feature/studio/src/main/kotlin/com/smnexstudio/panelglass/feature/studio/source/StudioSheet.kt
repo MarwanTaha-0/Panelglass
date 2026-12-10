@@ -186,9 +186,10 @@ internal fun SheetScroller(
             if (topPx >= 0f && topPx <= viewport.toFloat()) {
                 Box(
                     Modifier.offset { IntOffset(0, topPx.roundToInt()) }.fillMaxWidth().height(gap)
-                        // Darkest against the row it belongs to, then away to the card's own colour: a shadow that is
-                        // strongest at the edge is clipped at full strength and reads as a line drawn under the card.
-                        .background(Brush.verticalGradient(listOf(cutShadow, Color.Transparent))),
+                        // Darkest exactly at the cut, fading upward into the row it belongs to. The other way round drew
+                        // a grey line floating a few pixels above the edge with a bright sliver under it, which is the
+                        // border look the shadow exists to avoid.
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, cutShadow))),
                 )
             }
         }
