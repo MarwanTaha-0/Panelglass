@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.core.data.studio
 
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
+import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -47,7 +48,7 @@ class OnlineCoversTest {
 
     private suspend fun OnlineCovers.searchHere(name: String) = coversFor(
         name, anilist.url("/").toString(), mangaDex.url("/manga").toString(), kitsu.url("/manga").toString(),
-    )
+    ).covers
 
     @Test fun aFolderNameThatDiffersOnlyByPunctuationIsTheSameName() {
         assertTrue(CoverSearch.matches("Solo_Leveling (Manhwa)", cover(listOf("solo leveling manhwa"))))
@@ -166,4 +167,24 @@ class OnlineCoversTest {
         covers.searchHere("solo_leveling")
         assertEquals(1, anilist.requestCount)
     }
+    /**
+     * Every catalogue refusing is not the same answer as every catalogue saying "no such series": the first must not be
+     * remembered, or one offline minute would make the series look unknown for the rest of the process.
+     */
+    @Test fun aCatalogueThatCannotBeReachedIsNotAnEmptyAnswer() = runBlocking {
+        repeat(2) { round ->
+            anilist.enqueue(MockResponse().setResponseCode(500))
+            mangaDex.enqueue(MockResponse().setResponseCode(500))
+            kitsu.enqueue(MockResponse().setResponseCode(500))
+            val answer = OnlineCovers().coversFor(
+                "Solo Leveling",
+                anilist.url("/").toString(), mangaDex.url("/manga").toString(), kitsu.url("/manga").toString(),
+            )
+            assertTrue(!answer.reached, "round $round reached")
+            assertTrue(answer.covers.isEmpty(), "round $round covers")
+        }
+        // Asked again the second time, because nothing was cached: the catalogues were down, not silent.
+        assertEquals(2, anilist.requestCount)
+    }
+
 }

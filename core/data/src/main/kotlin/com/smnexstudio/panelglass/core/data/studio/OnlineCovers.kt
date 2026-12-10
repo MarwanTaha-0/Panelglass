@@ -13,6 +13,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
 import java.text.Normalizer
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -45,6 +46,16 @@ data class OnlineCover(
      * by showing that this entry is known by a second name rather than by hiding either of them.
      */
     val alias: String? get() = titles.drop(1).firstOrNull { it.isNotBlank() && CoverSearch.normalise(it) != CoverSearch.normalise(display) }
+}
+
+/**
+ * What the catalogues said, and whether any of them was reached at all.
+ *
+ * [reached] is false only when every request failed, and the screen says so: a phone with no signal must not be told the
+ * series does not exist, which is the one thing a cover search can get wrong about the world.
+ */
+data class CoverAnswer(val covers: List<OnlineCover>, val cataloguesAsked: Int, val cataloguesAnswered: Int) {
+    val reached: Boolean get() = cataloguesAnswered > 0
 }
 
 /**
@@ -229,7 +240,7 @@ class OnlineCovers @Inject constructor() {
     private val remembered = HashMap<String, List<OnlineCover>>()
 
     /** Up to [TILES] covers for a series: AniList, then MangaDex, then Kitsu, stopping as soon as the tiles are full. */
-    suspend fun coversFor(seriesName: String): List<OnlineCover> = coversFor(seriesName, ANILIST, MANGA_DEX, KITSU)
+    suspend fun coversFor(seriesName: String): CoverAnswer = coversFor(seriesName, ANILIST, MANGA_DEX, KITSU)
 
     /**
      * The same chain against given addresses, so a test can answer each step without the network: which catalogue is
@@ -240,9 +251,21 @@ class OnlineCovers @Inject constructor() {
         anilistUrl: String,
         mangaDexUrl: String,
         kitsuUrl: String,
-    ): List<OnlineCover> = withContext(Dispatchers.IO) {
-        remembered[CoverSearch.normalise(seriesName)]?.let { return@withContext it }
+    ): CoverAnswer = withContext(Dispatchers.IO) {
+        remembered[CoverSearch.normalise(seriesName)]?.let {
+            return@withContext CoverAnswer(it, cataloguesAsked = 0, cataloguesAnswered = 1)
+        }
         val found = ArrayList<OnlineCover>()
+        var asked = 0
+        var answered = 0
+        // A catalogue that throws answered nothing: an unreachable catalogue and a catalogue with no such series are
+        // different answers, and the screen has to be able to tell them apart, so the count is kept rather than lost.
+        suspend fun ask(step: suspend () -> List<OnlineCover>): List<OnlineCover> {
+            asked += 1
+            val more = runCatching { step() }.getOrNull() ?: return emptyList()
+            answered += 1
+            return more
+        }
         fun add(more: List<OnlineCover>) {
             for (cover in more) {
                 if (found.size >= TILES) return
@@ -252,13 +275,15 @@ class OnlineCovers @Inject constructor() {
                 if (!sameEntry && !sameTitle) found += cover
             }
         }
-        add(runCatching { anilist(seriesName, anilistUrl) }.getOrDefault(emptyList()))
-        if (found.size < TILES) add(runCatching { mangaDex(seriesName, mangaDexUrl) }.getOrDefault(emptyList()))
-        if (found.size < TILES) add(runCatching { kitsu(seriesName, kitsuUrl) }.getOrDefault(emptyList()))
+        add(ask { anilist(seriesName, anilistUrl) })
+        if (found.size < TILES) add(ask { mangaDex(seriesName, mangaDexUrl) })
+        if (found.size < TILES) add(ask { kitsu(seriesName, kitsuUrl) })
         val answer = found.take(TILES)
-        // An empty answer is remembered too: a series the catalogues do not know should not be asked again on every open.
-        remembered[CoverSearch.normalise(seriesName)] = answer
-        answer
+        // An empty answer from a catalogue that answered is remembered: a series the catalogues do not know should not be
+        // asked again on every open. An answer nobody gave is not remembered, because it would make one offline minute
+        // look like "this series does not exist" for the rest of the process.
+        if (answered > 0) remembered[CoverSearch.normalise(seriesName)] = answer
+        CoverAnswer(answer, asked, answered)
     }
 
     private fun anilist(seriesName: String, anilistUrl: String): List<OnlineCover> {
@@ -269,7 +294,9 @@ class OnlineCovers @Inject constructor() {
             .build()
         http.newCall(request).execute().use { response ->
             // A search that found nothing answers 404 with an error body; that is an empty result, not a failure.
-            if (!response.isSuccessful && response.code != 404) return emptyList()
+            // AniList answers "no such series" with 404, which is a real answer; every other refusal is the catalogue
+            // not answering, and must not be read as "this series does not exist".
+            if (!response.isSuccessful && response.code != 404) throw IOException("AniList ${response.code}")
             return CoverSearch.parseAniList(response.body?.string().orEmpty())
         }
     }
@@ -281,7 +308,7 @@ class OnlineCovers @Inject constructor() {
             .addQueryParameter("includes[]", "cover_art")
             .build()
         http.newCall(Request.Builder().url(url).header("Accept", "application/json").build()).execute().use { response ->
-            if (!response.isSuccessful) return emptyList()
+            if (!response.isSuccessful) throw IOException("MangaDex ${response.code}")
             return CoverSearch.parseMangaDex(response.body?.string().orEmpty())
         }
     }
@@ -292,7 +319,7 @@ class OnlineCovers @Inject constructor() {
             .addQueryParameter("page[limit]", "5")
             .build()
         http.newCall(Request.Builder().url(url).header("Accept", "application/vnd.api+json").build()).execute().use { response ->
-            if (!response.isSuccessful) return emptyList()
+            if (!response.isSuccessful) throw IOException("Kitsu ${response.code}")
             return CoverSearch.parseKitsu(response.body?.string().orEmpty())
         }
     }

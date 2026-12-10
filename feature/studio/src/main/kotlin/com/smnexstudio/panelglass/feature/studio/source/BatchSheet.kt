@@ -714,6 +714,7 @@ internal fun GateSheet(
     onlineThumbs: Map<String, Bitmap> = emptyMap(),
     onlineLoading: Boolean = false,
     onlineAsked: Boolean = false,
+    onlineReached: Boolean = true,
     onlineQuery: String = "",
     chosenCover: CoverPick? = null,
     onChooseCover: (CoverPick?) -> Unit = {},
@@ -750,6 +751,7 @@ internal fun GateSheetBody(
     onlineThumbs: Map<String, Bitmap> = emptyMap(),
     onlineLoading: Boolean = false,
     onlineAsked: Boolean = false,
+    onlineReached: Boolean = true,
     onlineQuery: String = "",
     chosenCover: CoverPick? = null,
     onChooseCover: (CoverPick?) -> Unit = {},
@@ -818,6 +820,7 @@ internal fun GateSheetBody(
                             thumbs = onlineThumbs,
                             loading = onlineLoading,
                             asked = onlineAsked,
+                            reached = onlineReached,
                             query = onlineQuery,
                             chosen = chosenCover,
                             onChoose = onChooseCover,
@@ -958,6 +961,7 @@ private fun CoverGrid(
     thumbs: Map<String, Bitmap>,
     loading: Boolean,
     asked: Boolean,
+    reached: Boolean,
     query: String,
     chosen: CoverPick?,
     onChoose: (CoverPick?) -> Unit,
@@ -971,8 +975,12 @@ private fun CoverGrid(
                 modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
             )
         } else if (asked && online.isEmpty()) {
+            // Two different facts, two different sentences: a catalogue that answered with nothing, and a catalogue
+            // nobody could reach. Saying "nothing found" for the second would blame the series for a dead network.
             Text(
-                stringResource(UiR.string.studio_cover_none, query), fontSize = 12.sp, color = Tokens.InkSoft,
+                if (reached) stringResource(UiR.string.studio_cover_none, query)
+                else stringResource(UiR.string.studio_cover_unreachable),
+                fontSize = 12.sp, color = Tokens.InkSoft,
                 modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
             )
         }

@@ -217,6 +217,8 @@ class MihonViewModel @Inject constructor(
     val onlineLoading = MutableStateFlow(false)
     /** True once a search has answered, so the sheet can tell "nothing found" from "not asked yet". */
     val onlineAsked = MutableStateFlow(false)
+    /** False when no catalogue could be reached: the sheet then says it could not check, not that nothing exists. */
+    val onlineReached = MutableStateFlow(true)
     /** The name the catalogue was asked about: the series' own, which is what the folder is named after. */
     val onlineQuery = MutableStateFlow("")
 
@@ -243,10 +245,15 @@ class MihonViewModel @Inject constructor(
     private fun searchOnline(series: SourceSeries) {
         onlineQuery.value = series.name
         onlineAsked.value = false
+        onlineReached.value = true
         onlineCovers.value = emptyList()
         onlineLoading.value = true
         viewModelScope.launch {
-            val found = runCatching { online.coversFor(series.name) }.getOrDefault(emptyList())
+            val answer = runCatching { online.coversFor(series.name) }.getOrNull()
+            // A failure here is the phone being offline or a catalogue being down, which is not an answer about the
+            // series; the sheet is told which of the two happened so it never says "nothing found" for a dead network.
+            onlineReached.value = answer?.reached ?: false
+            val found = answer?.covers.orEmpty()
             onlineCovers.value = found
             // The three pictures are fetched here rather than while the grid draws: a tile that loaded its own image
             // would hit the network on every recomposition and show nothing the first time it was looked at.

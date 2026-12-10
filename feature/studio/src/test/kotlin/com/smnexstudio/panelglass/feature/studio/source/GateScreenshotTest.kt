@@ -30,7 +30,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.data.studio.CoverService
 import com.smnexstudio.panelglass.core.data.studio.OnlineCover
 import com.smnexstudio.panelglass.core.model.AppTheme
@@ -144,6 +147,35 @@ class GateScreenshotTest {
                 chosenCover = null,
             )
         }
+    }
+
+    /**
+     * An offline phone is not an empty catalogue. The two states are drawn with different sentences, and this pins the
+     * one that matters: a request that never got an answer must not read as "nothing found under that name".
+     */
+    @Test
+    fun aTransportFailureIsNotDrawnAsAnEmptySearch() {
+        val folder = (1..3).map {
+            CoverCandidate(Uri.parse("content://mihon/p$it.jpg"), "Chapter $it", page = 1, chapter = "00$it")
+        }
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
+                    GateSheetBody(
+                        questions = listOf(BatchPreflight.Question.CoverChoice(6)),
+                        covers = folder,
+                        online = emptyList(),
+                        onlineAsked = true,
+                        onlineReached = false,
+                        onlineQuery = "Solo Leveling",
+                    )
+                }
+            }
+        }
+        val unreachable = compose.activity.getString(UiR.string.studio_cover_unreachable)
+        val empty = compose.activity.getString(UiR.string.studio_cover_none, "Solo Leveling")
+        compose.onNodeWithText(unreachable).assertExists()
+        compose.onNodeWithText(empty).assertDoesNotExist()
     }
 
     /**
