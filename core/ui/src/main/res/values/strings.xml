@@ -943,7 +943,7 @@
     <string name="studio_problem_save_failed">Could not be written into the save folder.</string>
     <string name="studio_problem_save_no_local">The save folder has no local folder inside it to write into.</string>
     <string name="studio_problem_save_no_series">The series folder could not be made in the save folder.</string>
-    <string name="studio_problem_save_no_chapter">The chapter's folder could not be made in the series folder.</string>
+    <string name="studio_problem_save_no_chapter">The folder for this chapter could not be made in the series folder.</string>
     <string name="studio_problem_save_write">The phone could not finish writing it. It may be out of space, or the folder may have been taken away.</string>
     <string name="studio_problem_save_page">A page could not be drawn to be written, so the chapter was left out rather than saved half-finished.</string>
     <string name="studio_problems_and_more">and %1$d more</string>
