@@ -95,7 +95,6 @@ import com.smnexstudio.panelglass.core.ui.themeBackground
 import com.smnexstudio.panelglass.feature.studio.cover.CoverSource
 import com.smnexstudio.panelglass.feature.studio.cover.AniListCovers
 import com.smnexstudio.panelglass.feature.studio.cover.CoverCandidate
-import com.smnexstudio.panelglass.feature.studio.cover.CoverChoicesSheet
 import com.smnexstudio.panelglass.feature.studio.cover.CoverOption
 import com.smnexstudio.panelglass.core.data.studio.OnlineCovers
 import com.smnexstudio.panelglass.core.data.studio.CoverAnswer

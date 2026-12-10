@@ -66,6 +66,14 @@ internal class CoverOption(
 )
 
 /**
+ * What the web search has to say right now, so the row of three is never silently blank.
+ *
+ * It lives beside the screen that draws it rather than beside the search that fills it: every state here is a sentence
+ * on that screen, and the sheet this used to sit in is gone.
+ */
+enum class WebState { Loading, Ready, Empty, Failed, Stopped }
+
+/**
  * The cover screen: what the cover will show, the pictures to choose from, and the caller's own footer.
  *
  * There is one of these and two callers. Starting a batch asks it before anything is written, and opening a series and
