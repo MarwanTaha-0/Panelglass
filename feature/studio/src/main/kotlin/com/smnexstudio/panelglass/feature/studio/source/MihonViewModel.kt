@@ -92,6 +92,25 @@ internal fun afterCancelScan(previous: MihonUi?, library: List<SourceSeries>): M
 }
 
 /**
+ * Says when the list below the bar is out of date because a batch just stopped.
+ *
+ * The save folder is the folder a batch changes, so the moment the batch stops is the moment the save side of the bar
+ * is stale: the screen that wrote the chapters would otherwise show what was there before it wrote them, and "asked
+ * for" would look the same as "done". It is its own object rather than three lines inside a collector so the edge
+ * (running to not running, on the save side only) can be tested without standing up the whole view model.
+ */
+internal class BatchEndWatch(private val side: () -> MihonSide, private val rescan: () -> Unit) {
+    private var wasActive = false
+
+    /** Called with the queue's own `active` for every change; [active] is null when there is no batch at all. */
+    fun onQueue(active: Boolean?) {
+        val running = active == true
+        if (wasActive && !running && side() == MihonSide.SAVE) rescan()
+        wasActive = running
+    }
+}
+
+/**
  * The folder a scan reads, given the half of the bar that is picked.
  *
  * It is one line and it is still a function, because the two folder settings look alike enough that swapping them would
@@ -454,8 +473,13 @@ class MihonViewModel @Inject constructor(
     private var uri: String? = null
     private var job: Job? = null
 
+    private val batchEnd = BatchEndWatch(side = { side.value }, rescan = { refresh() })
+
     init {
         refresh()
+        // A batch that stops is the one moment the save folder's list changes without the user doing anything on this
+        // screen: it is read again then, so what he sees is what the batch wrote.
+        viewModelScope.launch { runner.queue.collect { batchEnd.onQueue(it?.active) } }
     }
 
     /** Keeps the folder the system picker returned (read-only) and scans it. */
