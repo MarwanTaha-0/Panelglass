@@ -349,7 +349,7 @@ internal fun StartingSheetBody(starting: MihonViewModel.Starting, onCancel: () -
 @Composable
 internal fun ProblemsSheet(
     problems: List<BatchProblem>,
-    onRetry: (Long) -> Unit,
+    onRetry: (BatchProblem) -> Unit,
     onOpenChapter: (Long) -> Unit,
     onSkip: (Long) -> Unit,
     onDismiss: () -> Unit,
@@ -372,13 +372,15 @@ internal fun problemLine(problem: BatchProblem): String = when (problem.kind) {
     ProblemKind.CHAPTER_FAILED -> stringResource(UiR.string.studio_problem_chapter_failed)
     ProblemKind.PAGES_FAILED ->
         pluralStringResource(UiR.plurals.studio_problem_pages_failed, problem.pages, problem.pages)
+    ProblemKind.RUN_STOPPED ->
+        pluralStringResource(UiR.plurals.studio_problem_run_stopped, problem.pages, problem.pages)
 }
 
 /** The list on its own, so it can be drawn without a sheet around it. */
 @Composable
 internal fun ProblemsSheetBody(
     problems: List<BatchProblem>,
-    onRetry: (Long) -> Unit = {},
+    onRetry: (BatchProblem) -> Unit = {},
     onOpenChapter: (Long) -> Unit = {},
     onSkip: (Long) -> Unit = {},
     onDismiss: () -> Unit = {},
@@ -400,7 +402,8 @@ internal fun ProblemsSheetBody(
             problems.forEach { problem ->
                 Column(Modifier.fillMaxWidth()) {
                     Text(
-                        "${problem.series} · ${problem.chapter}", fontSize = 15.sp, color = Tokens.Ink,
+                        listOf(problem.series, problem.chapter).filter { it.isNotEmpty() }.joinToString(" · "),
+                        fontSize = 15.sp, color = Tokens.Ink,
                         fontWeight = FontWeight.W600, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = 4.dp),
                     )
@@ -412,8 +415,11 @@ internal fun ProblemsSheetBody(
                         Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        TextAction(stringResource(UiR.string.studio_problems_retry), onClick = { onRetry(problem.chapterId) })
-                        TextAction(stringResource(UiR.string.studio_problems_open), onClick = { onOpenChapter(problem.chapterId) })
+                        TextAction(stringResource(UiR.string.studio_problems_retry), onClick = { onRetry(problem) })
+                        // Nothing to look at in the Studio for chapters that were never started.
+                        if (problem.kind != ProblemKind.RUN_STOPPED) {
+                            TextAction(stringResource(UiR.string.studio_problems_open), onClick = { onOpenChapter(problem.chapterId) })
+                        }
                         TextAction(stringResource(UiR.string.studio_problems_skip), onClick = { onSkip(problem.chapterId) })
                     }
                 }

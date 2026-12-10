@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.feature.studio.translate
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.model.BatchProblem
+import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.ProblemKind
 import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.BatchStatus
@@ -200,7 +201,12 @@ class StudioBatchRunner @Inject constructor(
             // the batch stops instead of walking the rest of the series into it.
             if (end.phase == RunPhase.FAILED) {
                 val failure = end.failure
-                if (failure != null && StudioTranslator.stopsTheRun(failure)) break
+                if (failure != null && StudioTranslator.stopsTheRun(failure)) {
+                    // The chapters behind this one are not abandoned: the whole remainder goes on the problem list as
+                    // one entry that can be started again, so fixing the key or the connection brings them back.
+                    recordStopped(q.items.drop(index).map { it.chapterId }, failure)
+                    break
+                }
                 if (end.failedPages > 0) {
                     record(chapterId, ProblemKind.PAGES_FAILED, pages = end.failedPages)
                 } else {
@@ -239,6 +245,30 @@ class StudioBatchRunner @Inject constructor(
         )
         // One record per chapter: a chapter that fails again replaces what was said about it before.
         settings.setStudioProblems(listOf(problem) + known.filterNot { it.chapterId == chapterId })
+    }
+
+    /**
+     * Puts the chapters a batch-wide failure left behind on the problem list as one entry.
+     *
+     * One entry and not one per chapter: what happened is a single thing (the key, the quota, the network), and a
+     * series of two hundred chapters would otherwise bury the list under two hundred copies of the same sentence.
+     */
+    private suspend fun recordStopped(chapterIds: List<Long>, failure: EngineFailure) {
+        val first = chapterIds.firstOrNull() ?: return
+        val row = repo.getChapter(first)
+        val manga = row?.let { repo.getManga(it.mangaId) }
+        val problem = BatchProblem(
+            chapterId = first,
+            chapter = row?.title.orEmpty(),
+            series = manga?.title.orEmpty(),
+            kind = ProblemKind.RUN_STOPPED,
+            pages = chapterIds.size,
+            detail = failure::class.simpleName.orEmpty(),
+            chapterIds = chapterIds,
+            at = now(),
+        )
+        val known = settings.studioProblems()
+        settings.setStudioProblems(listOf(problem) + known.filterNot { it.kind == ProblemKind.RUN_STOPPED })
     }
 
     /** A save's outcome as the batch records it: written or nothing to write into is done, a failure is a failure. */

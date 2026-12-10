@@ -116,6 +116,13 @@ enum class ProblemKind {
 
     /** The chapter's run stopped before it finished, for a reason that belonged to the chapter and not the batch. */
     CHAPTER_FAILED,
+
+    /**
+     * The batch stopped because of a failure every chapter would hit (no key, no quota, no network). [BatchProblem.
+     * chapterIds] holds the chapters that were left, so the whole remainder can be started again once the cause is
+     * fixed; leaving them cancelled with no way back is what this kind exists to prevent.
+     */
+    RUN_STOPPED,
 }
 
 /**
@@ -138,5 +145,7 @@ data class BatchProblem(
     val pages: Int = 0,
     /** The technical detail underneath, shown small: a failed write's own words. */
     val detail: String = "",
+    /** For [ProblemKind.RUN_STOPPED]: the chapters left to run, in the order the batch would have taken them. */
+    val chapterIds: List<Long> = emptyList(),
     val at: Long = 0,
 )

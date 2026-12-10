@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.ImportTarget
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.Lang
@@ -131,17 +132,18 @@ class MihonViewModel @Inject constructor(
     }
 
     /**
-     * Tries a chapter again: it comes off the list and the batch runs that one chapter on its own. The run resumes at
-     * the first page without its translation, so a retry costs the pages that failed and not the whole chapter.
+     * Tries a problem again: it comes off the list and the batch runs what it covers. One chapter for a chapter that
+     * went wrong on its own (the run resumes at the first page without its translation, so a retry costs the pages that
+     * failed, not the whole chapter), and the whole remainder for a batch that stopped on a shared failure, which is
+     * what brings those chapters back once the key or the connection is fixed.
      */
-    fun retryProblem(chapterId: Long) = viewModelScope.launch {
-        if (repo.getChapter(chapterId) == null) {
-            // The chapter is gone from the Studio: there is nothing left to try, only the record to clear.
-            dismissProblem(chapterId)
-            return@launch
-        }
-        dismissProblem(chapterId)
-        runner.start(listOf(chapterId))
+    fun retryProblem(problem: BatchProblem) = viewModelScope.launch {
+        dismissProblem(problem.chapterId)
+        val ids = if (problem.chapterIds.isNotEmpty()) problem.chapterIds else listOf(problem.chapterId)
+        val still = ids.filter { repo.getChapter(it) != null }
+        // Nothing left to run means the chapters are gone from the Studio: there is only the record to clear.
+        if (still.isEmpty()) return@launch
+        runner.start(still)
     }
     val ui = MutableStateFlow<MihonUi>(MihonUi.Loading)
 

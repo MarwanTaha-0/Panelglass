@@ -933,6 +933,10 @@
     <string name="studio_problems_skip">Skip it</string>
     <string name="studio_problem_save_failed">Could not be written into the save folder.</string>
     <string name="studio_problem_chapter_failed">Stopped before it was finished.</string>
+    <plurals name="studio_problem_run_stopped">
+        <item quantity="one">%1$d chapter was not started: the batch stopped on a failure every chapter would hit.</item>
+        <item quantity="other">%1$d chapters were not started: the batch stopped on a failure every chapter would hit.</item>
+    </plurals>
     <plurals name="studio_problem_pages_failed">
         <item quantity="one">%1$d page could not be read.</item>
         <item quantity="other">%1$d pages could not be read.</item>

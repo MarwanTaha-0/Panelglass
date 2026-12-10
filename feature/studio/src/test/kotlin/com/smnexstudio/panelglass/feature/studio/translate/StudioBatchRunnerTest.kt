@@ -156,6 +156,11 @@ class StudioBatchRunnerTest {
             runner.queue.value!!.items.map { it.status },
         )
         assertTrue("no page was read at all", stages.log.isEmpty())
+        // The chapters behind it are not lost: they are on the problem list as one entry that can be started again.
+        val stopped = settings.studioProblems().single()
+        assertEquals(ProblemKind.RUN_STOPPED, stopped.kind)
+        assertEquals(listOf(first, second), stopped.chapterIds)
+        assertEquals(2, stopped.pages)
     }
 
     @Test fun aChapterWithAPageThatCannotBeTranslatedIsRecordedAndTheNextOneStillRuns() = runBlocking<Unit> {
