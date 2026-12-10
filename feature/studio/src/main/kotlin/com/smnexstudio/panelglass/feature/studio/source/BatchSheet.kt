@@ -27,12 +27,18 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -719,6 +725,7 @@ internal fun GateSheet(
     onlineQuery: String = "",
     chosenCover: CoverPick? = null,
     onChooseCover: (CoverPick?) -> Unit = {},
+    initialScroll: Int = 0,
     chosenFolder: String? = null,
     onChooseFolder: (String?) -> Unit = {},
     folder: BatchPreflight.FolderChoice? = null,
@@ -759,12 +766,16 @@ internal fun GateSheetBody(
     chosenFolder: String? = null,
     onChooseFolder: (String?) -> Unit = {},
     folder: BatchPreflight.FolderChoice? = null,
+    initialScroll: Int = 0,
 ) {
     // As tall as the questions need and no taller, up to the sheet's cap: the questions scroll inside the sheet and the
     // answers stay at its foot, so the primary button lands in the same place whether there is one question or twenty.
     // The cover is a screen of its own when it is the only thing to decide, with the words Marwan approved for it: a
     // count of "1 thing to decide" over a picture grid reads like a warning about the grid, which is not what it is.
     val coverOnly = folder == null && questions.size == 1 && questions[0] is BatchPreflight.Question.CoverChoice
+    // The grid records where its rows end so the scroll can stop in a gap rather than through a picture. A new record per
+    // content, because clearing it in an effect would wipe the edges the layout had just written.
+    val gridRows = remember(questions, covers, online) { SheetRows() }
     Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
             Text(
                 stringResource(if (coverOnly) UiR.string.studio_cover_screen_title else UiR.string.studio_gate_title),
@@ -788,6 +799,8 @@ internal fun GateSheetBody(
             SheetScroller(
                 Modifier.weight(1f, fill = false).fillMaxWidth(),
                 arrangement = Arrangement.spacedBy(8.dp),
+                rows = gridRows,
+                initialScroll = initialScroll,
             ) {
                 // Where the batch writes is the first thing on the sheet when the series already has a folder, because
                 // every other answer is about chapters that land in it.
@@ -825,6 +838,7 @@ internal fun GateSheetBody(
                             query = onlineQuery,
                             chosen = chosenCover,
                             onChoose = onChooseCover,
+                            rowEdges = gridRows,
                         )
                     }
                 }
@@ -966,10 +980,18 @@ private fun CoverGrid(
     query: String,
     chosen: CoverPick?,
     onChoose: (CoverPick?) -> Unit,
+    rowEdges: SheetRows? = null,
 ) {
+    val gapPx = with(LocalDensity.current) { 8.dp.toPx() }
     val pickedCatalogue = (chosen as? CoverPick.FromCatalogue)?.cover?.catalogueId
     val pickedFolder = (chosen as? CoverPick.FromFolder)?.uri
-    Column(Modifier.fillMaxWidth().padding(top = 2.dp)) {
+    // Where this grid sits inside the scrolling content. The rows measure against the grid, so without this their edges
+    // would all start at the grid's top and the scroll would stop in the wrong place.
+    var gridTop by remember { mutableFloatStateOf(0f) }
+    Column(
+        Modifier.fillMaxWidth().padding(top = 2.dp)
+            .onGloballyPositioned { gridTop = it.positionInParent().y },
+    ) {
         if (loading) {
             Text(
                 stringResource(UiR.string.studio_cover_searching), fontSize = 12.sp, color = Tokens.InkSoft,
@@ -994,7 +1016,10 @@ private fun CoverGrid(
             // Every card in a row ends on the same line: a row of pictures whose bottoms stair-step reads as a
             // loading glitch, and the third name in a row is often the one that wraps.
             Row(
-                Modifier.fillMaxWidth().padding(bottom = 8.dp).height(IntrinsicSize.Max),
+                Modifier.fillMaxWidth().padding(bottom = 8.dp).height(IntrinsicSize.Max)
+                    .onGloballyPositioned { box ->
+                        rowEdges?.record(gridTop + box.positionInParent().y + box.size.height + gapPx)
+                    },
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 row.forEach { item ->

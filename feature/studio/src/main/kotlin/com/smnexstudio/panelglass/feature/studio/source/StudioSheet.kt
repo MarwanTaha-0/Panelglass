@@ -23,6 +23,24 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import com.smnexstudio.panelglass.core.ui.Tokens
 
@@ -59,29 +77,83 @@ internal fun StudioSheet(onDismiss: () -> Unit, content: @Composable ColumnScope
 }
 
 /**
- * The part of a sheet that scrolls, with a fade at its foot while there is more below.
+ * Where the rows inside a scrolling sheet end, in the content's own coordinates.
+ *
+ * A sheet that scrolls holds rows of cards, and a scroll that stops anywhere cuts one of them in half: the reader sees
+ * half a picture and cannot tell whether the list goes on. The rows record their own edges, the scroll settles on one of
+ * them, and the shadow that says "there is more" is drawn in the gap under the last whole row, where it covers nothing.
+ */
+@Stable
+internal class SheetRows {
+    // The content's own coordinates, so an edge keeps its meaning while the list scrolls: a root position moves with
+    // every scroll and leaves a trail of stale edges behind it.
+    private val ends = mutableStateListOf<Float>()
+
+    fun reset() { ends.clear() }
+
+    /** The bottom of a row plus the gap under it: the line a scroll may stop on without cutting the row above. */
+    fun record(end: Float) {
+        if (ends.none { abs(it - end) < 0.5f }) {
+            ends.add(end)
+            ends.sort()
+        }
+    }
+
+    /** Scroll positions that put a row edge exactly at the foot of the viewport. */
+    fun positions(viewport: Int, max: Int): List<Int> =
+        ends.map { (it - viewport).roundToInt() }.filter { it in 0..max }
+
+    /** The last row edge inside the viewport, or null when none is. */
+    fun lastEdgeInside(scroll: Int, viewport: Int): Float? = ends.lastOrNull { it <= scroll + viewport }
+}
+
+/**
+ * The part of a sheet that scrolls, with a shadow at its foot while there is more below.
  *
  * A list that stops exactly at the sheet's cap looks finished: the last item it shows sits flush with the edge, so a
  * sheet holding twenty questions reads as a sheet holding eight, and the button underneath then asks about questions
- * the reader never saw. The fade is shown only while there is something left to reach, so it is a signal rather than
- * decoration, and it fades into the sheet's own colour so it never looks like a cut-off panel.
+ * the reader never saw. The old signal was a wash of the sheet's own colour, which on a white card is white on white and
+ * tells nobody anything; this is an edge instead, drawn in the border colour so it reads the same on the white card and
+ * on the dark one, and placed in the gap under the last whole row so it never dims a card, a picture or an option.
  */
 @Composable
 internal fun SheetScroller(
     modifier: Modifier = Modifier,
     arrangement: Arrangement.Vertical = Arrangement.Top,
+    rows: SheetRows? = null,
+    initialScroll: Int = 0,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val scroll = rememberScrollState()
-    // The maximum is zero until the content has been measured, so the first frame that knows shows the fade.
+    // Zero in the app: a sheet opens at its top. A capture passes a position inside a row, which is how the settle gets
+    // looked at without a finger.
+    val scroll = rememberScrollState(initialScroll)
+    var viewport by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val gap = 8.dp
+    val gapPx = with(density) { gap.toPx() }
+    // The maximum is zero until the content has been measured, so the first frame that knows shows the shadow.
     val more = scroll.value < scroll.maxValue
-    Box(modifier) {
+
+    // Settle on a row edge once the finger is off: a stop anywhere else cuts a card in half.
+    LaunchedEffect(rows, scroll.isScrollInProgress, scroll.value, viewport) {
+        if (rows == null || scroll.isScrollInProgress || scroll.maxValue <= 0 || viewport <= 0) return@LaunchedEffect
+        val target = rows.positions(viewport, scroll.maxValue).minByOrNull { abs(it - scroll.value) }
+        if (target != null && target != scroll.value) scroll.animateScrollTo(target)
+    }
+
+    Box(modifier.onSizeChanged { viewport = it.height }) {
         Column(Modifier.fillMaxWidth().verticalScroll(scroll), verticalArrangement = arrangement, content = content)
         if (more) {
-            Box(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(28.dp)
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Tokens.Card))),
-            )
+            // With rows recorded the edge goes in the gap under the last whole row. Without them (a sheet of text) it
+            // goes at the very foot of the viewport, which is the only line that sheet knows about.
+            val edge = rows?.lastEdgeInside(scroll.value, viewport)
+            val topPx = if (edge != null) edge - gapPx - scroll.value else (viewport - gapPx).toFloat()
+            if (topPx >= 0f && topPx <= viewport.toFloat()) {
+                Box(
+                    Modifier.offset { IntOffset(0, topPx.roundToInt()) }.fillMaxWidth().height(gap)
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, Tokens.Border.copy(alpha = 0.9f)))),
+                )
+            }
         }
     }
 }

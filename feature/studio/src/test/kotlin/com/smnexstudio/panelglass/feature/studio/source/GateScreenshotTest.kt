@@ -33,6 +33,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.onRoot
 import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.data.studio.CoverService
 import com.smnexstudio.panelglass.core.data.studio.OnlineCover
@@ -150,6 +153,63 @@ class GateScreenshotTest {
     }
 
     /**
+     * The scroll stops on a row edge, and the shadow that says there is more sits in the gap under the last whole row,
+     * where it cannot dim a picture.
+     *
+     * The sheet is opened 190px down, which is inside the first row: a swipe cannot be used here because the test
+     * harness does not move this sheet's scroll, and a capture that shows an untouched screen proves nothing.
+     */
+    @Test
+    fun theCoverScreenSettlesOnARowEdgeAndTheShadowFallsInTheGap() {
+        val folder = (1..6).map {
+            CoverCandidate(Uri.parse("content://mihon/p$it.jpg"), "Chapter $it", page = 1, chapter = "00$it")
+        }
+        val catalogue = (1..3).map {
+            OnlineCover(listOf("Catalogue $it"), 2020, CoverService.ANILIST, "$it", "https://s4.anilist.co/$it.jpg")
+        }
+        val thumb = Bitmap.createBitmap(60, 90, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFB9C4D6.toInt()) }
+        captureAboveTheBar("cover-snap-light") {
+            GateSheetBody(
+                questions = listOf(BatchPreflight.Question.CoverChoice(6)),
+                initialScroll = 190,
+                covers = folder,
+                online = catalogue,
+                onlineThumbs = catalogue.associate { it.catalogueId to thumb },
+                onlineAsked = true,
+                onlineQuery = "Solo Leveling",
+                chosenCover = CoverPick.FromCatalogue(catalogue[0]),
+            )
+        }
+    }
+
+    /**
+     * The same stop on the dark card. A cut that only reads on a white sheet is not a cut: the card at night is the
+     * ground most of these sheets are read on, and the edge has to be visible there without being a line.
+     */
+    @Test
+    fun theShadowEdgeReadsOnTheDarkCardToo() {
+        val folder = (1..6).map {
+            CoverCandidate(Uri.parse("content://mihon/p$it.jpg"), "Chapter $it", page = 1, chapter = "00$it")
+        }
+        val catalogue = (1..3).map {
+            OnlineCover(listOf("Catalogue $it"), 2020, CoverService.ANILIST, "$it", "https://s4.anilist.co/$it.jpg")
+        }
+        val thumb = Bitmap.createBitmap(60, 90, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFB9C4D6.toInt()) }
+        captureAboveTheBar("cover-snap-dark", theme = AppTheme.DEFAULT_DARK) {
+            GateSheetBody(
+                questions = listOf(BatchPreflight.Question.CoverChoice(6)),
+                initialScroll = 190,
+                covers = folder,
+                online = catalogue,
+                onlineThumbs = catalogue.associate { it.catalogueId to thumb },
+                onlineAsked = true,
+                onlineQuery = "Solo Leveling",
+                chosenCover = CoverPick.FromCatalogue(catalogue[0]),
+            )
+        }
+    }
+
+    /**
      * An offline phone is not an empty catalogue. The two states are drawn with different sentences, and this pins the
      * one that matters: a request that never got an answer must not read as "nothing found under that name".
      */
@@ -228,7 +288,11 @@ class GateScreenshotTest {
      * The sheet the way the screen draws it: the app's own bar at the foot, the sheet sitting above it, and the sheet
      * only as tall as what it has to say.
      */
-    private fun captureAboveTheBar(name: String, content: @Composable ColumnScope.() -> Unit) {
+    private fun captureAboveTheBar(
+        name: String,
+        theme: AppTheme = AppTheme.DEFAULT,
+        content: @Composable ColumnScope.() -> Unit,
+    ) {
         val tabs = listOf(
             NavTab("sites", "Sites", Icons.AutoMirrored.Filled.ViewList),
             NavTab("history", "History", Icons.Filled.History),
@@ -236,7 +300,7 @@ class GateScreenshotTest {
             NavTab("settings", "Settings", Icons.Filled.Settings),
         )
         compose.setContent {
-            PanelglassTheme(AppTheme.DEFAULT) {
+            PanelglassTheme(theme) {
                 Column(Modifier.fillMaxSize().background(Tokens.Bg)) {
                     // The system's own status bar is not part of a Robolectric window, so it is drawn here: without it
                     // a capture reads as a full screen with no phone around it.
