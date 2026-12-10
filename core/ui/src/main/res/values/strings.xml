@@ -992,7 +992,7 @@
     <string name="studio_progress_done">Done</string>
     <string name="mihon_scan_cancel_note">Stops the scan. What it had found is dropped; the list goes back to what it was.</string>
     <string name="studio_problems_title">Chapters to deal with</string>
-    <string name="studio_problems_note">The batch carried on without them. Try one again, open it in the Studio to look at it, or skip it.</string>
+    <string name="studio_problems_note">The batch carried on without them.</string>
     <string name="studio_problems_retry">Try again</string>
     <string name="studio_problems_open">Open in the Studio</string>
     <string name="studio_problems_skip">Skip it</string>
@@ -1002,6 +1002,8 @@
     <string name="studio_problem_save_no_chapter">The folder for this chapter could not be made in the series folder.</string>
     <string name="studio_problem_save_write">The phone could not finish writing it. It may be out of space, or the folder may have been taken away.</string>
     <string name="studio_problem_save_space">The phone ran out of space, so the chapter was not saved. Free some space and start it again.</string>
+    <string name="studio_problem_pick_folder">Pick the folder again</string>
+    <string name="studio_problem_pages_source">These pages could not be read from the file. Open the chapter and check it.</string>
     <string name="studio_problem_save_page">A page could not be drawn to be written, so the chapter was left out rather than saved half-finished.</string>
     <string name="studio_problems_and_more">and %1$d more</string>
     <string name="studio_problem_chapter_failed">Stopped before it was finished.</string>

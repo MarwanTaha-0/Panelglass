@@ -970,7 +970,7 @@
     <string name="studio_cancel_ask_remove">Остановить и убрать сохранённое</string>
     <string name="studio_cancel_ask_keep">Пусть продолжает</string>
     <string name="studio_problems_title">Главы, с которыми нужно разобраться</string>
-    <string name="studio_problems_note">Пакет продолжился без них. Повторите одну из них, откройте её в Studio, чтобы посмотреть, или пропустите.</string>
+    <string name="studio_problems_note">Пакет продолжился без них.</string>
     <string name="studio_problems_retry">Повторить</string>
     <string name="studio_problems_open">Открыть в Studio</string>
     <string name="studio_problems_open_list">Открыть</string>
@@ -985,6 +985,8 @@
     <string name="studio_problem_save_page">Страницу не удалось нарисовать для записи, поэтому глава осталась в стороне, а не была сохранена наполовину.</string>
     <string name="studio_problem_save_write">Запись не удалось завершить. Возможно, кончилось место или папка исчезла.</string>
     <string name="studio_problem_save_space">На устройстве закончилось место, поэтому глава не сохранена. Освободите место и запустите её снова.</string>
+    <string name="studio_problem_pick_folder">Выбрать папку снова</string>
+    <string name="studio_problem_pages_source">Эти страницы не удалось прочитать из файла. Откройте главу и проверьте её.</string>
     <string name="studio_progress_cancel">Остановить пакет</string>
     <string name="studio_progress_cancel_note">Останавливается после страницы, на которой сейчас. Уже сохранённые главы остаются, а остальные можно продолжить позже.</string>
     <string name="studio_progress_pause">Пауза</string>

@@ -936,7 +936,7 @@
     <string name="studio_cancel_ask_remove">Arrêter et retirer ce qu\'il a enregistré</string>
     <string name="studio_cancel_ask_keep">Le laisser continuer</string>
     <string name="studio_problems_title">Chapitres à traiter</string>
-    <string name="studio_problems_note">Le lot a continué sans eux. Réessayez-en un, ouvrez-le dans le Studio pour le regarder, ou ignorez-le.</string>
+    <string name="studio_problems_note">Le lot a continué sans eux.</string>
     <string name="studio_problems_retry">Réessayer</string>
     <string name="studio_problems_open">Ouvrir dans le Studio</string>
     <string name="studio_problems_open_list">Ouvrir</string>
@@ -951,6 +951,8 @@
     <string name="studio_problem_save_page">Une page n\'a pas pu être dessinée pour être écrite, donc le chapitre a été laissé de côté plutôt qu\'enregistré à moitié.</string>
     <string name="studio_problem_save_write">L\'écriture n\'a pas pu être terminée. Il n\'y a peut-être plus d\'espace, ou le dossier a peut-être été retiré.</string>
     <string name="studio_problem_save_space">L’appareil est plein, le chapitre n’a donc pas été enregistré. Libérez de l’espace et relancez-le.</string>
+    <string name="studio_problem_pick_folder">Choisir le dossier à nouveau</string>
+    <string name="studio_problem_pages_source">Ces pages n’ont pas pu être lues dans le fichier. Ouvrez le chapitre et vérifiez-le.</string>
     <string name="studio_progress_cancel">Arrêter le lot</string>
     <string name="studio_progress_cancel_note">S\'arrête après la page en cours. Les chapitres déjà enregistrés restent enregistrés, et le reste peut être repris plus tard.</string>
     <string name="studio_progress_pause">Pause</string>

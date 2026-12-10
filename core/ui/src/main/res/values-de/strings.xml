@@ -936,7 +936,7 @@
     <string name="studio_cancel_ask_remove">Anhalten und entfernen, was er gespeichert hat</string>
     <string name="studio_cancel_ask_keep">Weiterlaufen lassen</string>
     <string name="studio_problems_title">Kapitel, um die du dich kümmern musst</string>
-    <string name="studio_problems_note">Der Stapel lief ohne sie weiter. Versuche eines erneut, öffne es im Studio zum Ansehen, oder überspringe es.</string>
+    <string name="studio_problems_note">Der Stapel lief ohne sie weiter.</string>
     <string name="studio_problems_retry">Erneut versuchen</string>
     <string name="studio_problems_open">Im Studio öffnen</string>
     <string name="studio_problems_open_list">Öffnen</string>
@@ -951,6 +951,8 @@
     <string name="studio_problem_save_page">Eine Seite konnte nicht zum Schreiben gezeichnet werden, deshalb blieb das Kapitel außen vor, statt halb fertig gespeichert zu werden.</string>
     <string name="studio_problem_save_write">Das Schreiben konnte nicht abgeschlossen werden. Vielleicht ist kein Platz mehr frei, oder der Ordner ist weg.</string>
     <string name="studio_problem_save_space">Der Speicher des Geräts ist voll, deshalb wurde das Kapitel nicht gespeichert. Schaffe Platz und starte es erneut.</string>
+    <string name="studio_problem_pick_folder">Ordner erneut wählen</string>
+    <string name="studio_problem_pages_source">Diese Seiten ließen sich nicht aus der Datei lesen. Öffne das Kapitel und sieh es dir an.</string>
     <string name="studio_progress_cancel">Stapel stoppen</string>
     <string name="studio_progress_cancel_note">Hält nach der Seite an, an der er gerade ist. Bereits gespeicherte Kapitel bleiben gespeichert, und der Rest kann später weiterlaufen.</string>
     <string name="studio_progress_pause">Pause</string>

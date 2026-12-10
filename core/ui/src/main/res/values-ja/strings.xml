@@ -919,7 +919,7 @@
     <string name="studio_cancel_ask_remove">止めて保存した分を削除</string>
     <string name="studio_cancel_ask_keep">続行する</string>
     <string name="studio_problems_title">対応が必要な章</string>
-    <string name="studio_problems_note">バッチはこれらを除いて続きました。1つを再試行するか、Studio で開いて確認するか、飛ばしてください。</string>
+    <string name="studio_problems_note">バッチはこれらを除いて続行しました。</string>
     <string name="studio_problems_retry">再試行</string>
     <string name="studio_problems_open">Studio で開く</string>
     <string name="studio_problems_open_list">開く</string>
@@ -934,6 +934,8 @@
     <string name="studio_problem_save_page">書き出すページを描画できなかったため、章は半分だけ保存せずに外しました。</string>
     <string name="studio_problem_save_write">書き込みを終えられませんでした。空き容量が尽きたか、フォルダが見つからない可能性があります。</string>
     <string name="studio_problem_save_space">端末の空き容量が足りないため、この章は保存されませんでした。空きを作ってからやり直してください。</string>
+    <string name="studio_problem_pick_folder">フォルダーを選び直す</string>
+    <string name="studio_problem_pages_source">このページはファイルから読み取れませんでした。章を開いて確認してください。</string>
     <string name="studio_progress_cancel">バッチを停止</string>
     <string name="studio_progress_cancel_note">今のページのあとで止まります。保存済みの章は残り、残りはあとで続けられます。</string>
     <string name="studio_progress_pause">一時停止</string>

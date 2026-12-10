@@ -936,7 +936,7 @@
     <string name="studio_cancel_ask_remove">Parar e remover o que ele salvou</string>
     <string name="studio_cancel_ask_keep">Deixá-lo continuar</string>
     <string name="studio_problems_title">Capítulos para resolver</string>
-    <string name="studio_problems_note">O lote seguiu sem eles. Tente um de novo, abra-o no Estúdio para olhar, ou ignore-o.</string>
+    <string name="studio_problems_note">O lote continuou sem eles.</string>
     <string name="studio_problems_retry">Tentar de novo</string>
     <string name="studio_problems_open">Abrir no Estúdio</string>
     <string name="studio_problems_open_list">Abrir</string>
@@ -951,6 +951,8 @@
     <string name="studio_problem_save_page">Uma página não pôde ser desenhada para ser escrita, então o capítulo ficou de fora em vez de ser salvo pela metade.</string>
     <string name="studio_problem_save_write">A gravação não pôde ser concluída. Pode não haver espaço, ou a pasta pode ter sido removida.</string>
     <string name="studio_problem_save_space">O espaço do aparelho acabou, por isso o capítulo não foi salvo. Libere espaço e comece de novo.</string>
+    <string name="studio_problem_pick_folder">Escolher a pasta de novo</string>
+    <string name="studio_problem_pages_source">Estas páginas não puderam ser lidas do arquivo. Abra o capítulo e verifique.</string>
     <string name="studio_progress_cancel">Parar o lote</string>
     <string name="studio_progress_cancel_note">Para depois da página em que está. Os capítulos já salvos ficam salvos, e o resto pode ser retomado depois.</string>
     <string name="studio_progress_pause">Pausar</string>

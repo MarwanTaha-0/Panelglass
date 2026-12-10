@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.RoleFonts
 import com.smnexstudio.panelglass.core.ui.Jakarta
@@ -96,6 +97,14 @@ fun MihonScreen(
     val gate by vm.gate.collectAsStateWithLifecycle()
     val starting by vm.starting.collectAsStateWithLifecycle()
     val problems by vm.problems.collectAsStateWithLifecycle()
+    // The save folder picker for the problems sheet: the row asks, the system picker answers, and the chapters that
+    // could not be written run into the folder it returned.
+    var folderProblem by remember { mutableStateOf<BatchProblem?>(null) }
+    val saveFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { picked ->
+        val waiting = folderProblem
+        folderProblem = null
+        if (picked != null && waiting != null) vm.repickSaveFolder(waiting, picked)
+    }
     val progress by vm.progress.collectAsStateWithLifecycle()
     val coverChoices by vm.coverChoices.collectAsStateWithLifecycle()
     val chosenCover by vm.chosenCover.collectAsStateWithLifecycle()
@@ -218,6 +227,7 @@ fun MihonScreen(
                 onOpenChapter = { id -> vm.closeProblems(); onOpenChapter(id) },
                 onSkip = vm::dismissProblem,
                 onDismiss = vm::closeProblems,
+                onPickFolder = { p -> folderProblem = p; saveFolderPicker.launch(null) },
             )
         }
 

@@ -41,6 +41,7 @@ import com.smnexstudio.panelglass.core.data.studio.CoverService
 import com.smnexstudio.panelglass.core.data.studio.OnlineCover
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.model.BatchProblem
+import com.smnexstudio.panelglass.core.model.PageFailure
 import com.smnexstudio.panelglass.core.model.ProblemKind
 import com.smnexstudio.panelglass.core.model.SaveFailure
 import com.smnexstudio.panelglass.core.model.EngineId
@@ -545,15 +546,25 @@ class GateScreenshotTest {
     @Test
     @Config(qualifiers = "ar-rEG-ldrtl-w411dp-h914dp-xxhdpi")
     fun theChaptersThatCouldNotBeFinishedReadInArabic() {
+        // One row of every kind of answer the sheet now gives: pages the file itself could not give up (no action),
+        // a save folder that went away (pick it again), a full phone (no action, the sentence says what to do), and a
+        // batch that stopped on the folder (pick it again).
         val problems = listOf(
-            BatchProblem(chapterId = 1, chapter = "Ch 014", series = "Solo Leveling", kind = ProblemKind.PAGES_FAILED, pages = 3, at = 1L),
             BatchProblem(
-                chapterId = 2, chapter = "Ch 015", series = "Solo Leveling", kind = ProblemKind.SAVE_FAILED,
-                detail = "local/Solo Leveling/Ch 015", failure = SaveFailure.WRITE_FAILED, at = 2L,
+                chapterId = 1, chapter = "Ch 014", series = "Solo Leveling", kind = ProblemKind.PAGES_FAILED, pages = 3,
+                pageFailure = PageFailure.SOURCE, at = 1L,
             ),
             BatchProblem(
-                chapterId = 3, chapter = "Ch 016", series = "Solo Leveling", kind = ProblemKind.SAVE_STOPPED, pages = 4,
-                chapterIds = listOf(3L, 4L, 5L, 6L), at = 3L,
+                chapterId = 2, chapter = "Ch 015", series = "Solo Leveling", kind = ProblemKind.SAVE_FAILED,
+                detail = "local/Solo Leveling/Ch 015", failure = SaveFailure.NO_SERIES_FOLDER, at = 2L,
+            ),
+            BatchProblem(
+                chapterId = 3, chapter = "Ch 016", series = "Solo Leveling", kind = ProblemKind.SAVE_FAILED,
+                detail = "local/Solo Leveling/Ch 016", failure = SaveFailure.NO_SPACE, at = 3L,
+            ),
+            BatchProblem(
+                chapterId = 4, chapter = "Ch 017", series = "Solo Leveling", kind = ProblemKind.SAVE_STOPPED, pages = 4,
+                chapterIds = listOf(4L, 5L, 6L, 7L), at = 4L,
             ),
         )
         compose.setContent {

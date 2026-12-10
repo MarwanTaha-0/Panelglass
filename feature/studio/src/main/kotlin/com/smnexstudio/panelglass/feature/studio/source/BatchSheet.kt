@@ -54,6 +54,7 @@ import com.smnexstudio.panelglass.core.model.ChapterSelection
 import com.smnexstudio.panelglass.core.data.studio.CoverService
 import com.smnexstudio.panelglass.core.data.studio.OnlineCover
 import com.smnexstudio.panelglass.core.model.ProblemKind
+import com.smnexstudio.panelglass.core.model.PageFailure
 import com.smnexstudio.panelglass.core.model.SaveFailure
 import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.Settings
@@ -630,6 +631,7 @@ internal fun ProblemsSheet(
     onOpenChapter: (Long) -> Unit,
     onSkip: (Long) -> Unit,
     onDismiss: () -> Unit,
+    onPickFolder: (BatchProblem) -> Unit = {},
 ) {
     StudioSheet(onDismiss = onDismiss) {
         ProblemsSheetBody(
@@ -638,8 +640,46 @@ internal fun ProblemsSheet(
             onOpenChapter = onOpenChapter,
             onSkip = onSkip,
             onDismiss = onDismiss,
+            onPickFolder = onPickFolder,
         )
     }
+}
+
+/** The single action a problem row offers, chosen so that it can actually fix that problem. */
+private enum class ProblemFix {
+    /** Ask again: the failure was one that can end differently the next time. */
+    RETRY,
+
+    /** Choose the save folder again: the destination is what went wrong, and a retry writes into the same dead folder. */
+    PICK_FOLDER,
+
+    /** Start the chapters the batch left, once the shared cause is fixed. */
+    CARRY_ON,
+
+    /** Nothing the app can do: the fix is outside it, and the row says what it is. */
+    NOTHING,
+}
+
+/**
+ * What this problem's row can offer.
+ *
+ * A retry is only offered where it can end differently: a folder that is gone, a full phone, and a page that could not be
+ * read from the file all fail the same way every time, so those rows carry the action that fits instead - the folder
+ * picker, or nothing but the sentence and the way to open the chapter.
+ */
+private fun fixFor(problem: BatchProblem): ProblemFix = when (problem.kind) {
+    ProblemKind.RUN_STOPPED -> ProblemFix.CARRY_ON
+    // The batch stopped because the destination went away: the folder has to come back before the remainder can run,
+    // and the picker's answer runs it.
+    ProblemKind.SAVE_STOPPED -> ProblemFix.PICK_FOLDER
+    ProblemKind.SAVE_FAILED -> when (problem.failure) {
+        SaveFailure.NO_LOCAL, SaveFailure.NO_SERIES_FOLDER, SaveFailure.NO_CHAPTER_FOLDER -> ProblemFix.PICK_FOLDER
+        SaveFailure.NO_SPACE -> ProblemFix.NOTHING
+        SaveFailure.WRITE_FAILED, SaveFailure.PAGE_FAILED -> ProblemFix.RETRY
+        null -> ProblemFix.RETRY
+    }
+    ProblemKind.PAGES_FAILED -> if (problem.pageFailure == PageFailure.SOURCE) ProblemFix.NOTHING else ProblemFix.RETRY
+    ProblemKind.CHAPTER_FAILED -> ProblemFix.RETRY
 }
 
 /** What went wrong with one chapter, in the words the screen shows for its [ProblemKind]. */
@@ -648,8 +688,13 @@ internal fun problemLine(problem: BatchProblem): String = when (problem.kind) {
     ProblemKind.SAVE_FAILED -> problem.failure?.let { stringResource(saveFailureLine(it)) }
         ?: stringResource(UiR.string.studio_problem_save_failed)
     ProblemKind.CHAPTER_FAILED -> stringResource(UiR.string.studio_problem_chapter_failed)
-    ProblemKind.PAGES_FAILED ->
+    // A page the app could not read from the file will fail the same way every time, so that row says what is wrong
+    // instead of counting pages that a retry would lose again.
+    ProblemKind.PAGES_FAILED -> if (problem.pageFailure == PageFailure.SOURCE) {
+        stringResource(UiR.string.studio_problem_pages_source)
+    } else {
         numberedPlural(UiR.plurals.studio_problem_pages_failed, problem.pages, problem.pages)
+    }
     ProblemKind.RUN_STOPPED ->
         numberedPlural(UiR.plurals.studio_problem_run_stopped, problem.pages, problem.pages)
     ProblemKind.SAVE_STOPPED ->
@@ -674,6 +719,7 @@ internal fun ProblemsSheetBody(
     onOpenChapter: (Long) -> Unit = {},
     onSkip: (Long) -> Unit = {},
     onDismiss: () -> Unit = {},
+    onPickFolder: (BatchProblem) -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
         Text(
@@ -725,7 +771,17 @@ internal fun ProblemsSheetBody(
                         Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        TextAction(stringResource(UiR.string.studio_problems_retry), onClick = { onRetry(problem) })
+                        // One action that can actually fix this problem, in the words for what it does. A row whose
+                        // fix is outside the app carries no action at all: a link that cannot work is worse than none.
+                        when (fixFor(problem)) {
+                            ProblemFix.RETRY ->
+                                TextAction(stringResource(UiR.string.studio_problems_retry), onClick = { onRetry(problem) })
+                            ProblemFix.PICK_FOLDER ->
+                                TextAction(stringResource(UiR.string.studio_problem_pick_folder), onClick = { onPickFolder(problem) })
+                            ProblemFix.CARRY_ON ->
+                                TextAction(stringResource(UiR.string.studio_progress_resume), onClick = { onRetry(problem) })
+                            ProblemFix.NOTHING -> Unit
+                        }
                         // Nothing to look at in the Studio for chapters that were never started, nor for a batch that
                         // stopped on the save folder: the chapter to look at is not the point there, the folder is.
                         if (problem.kind != ProblemKind.RUN_STOPPED && problem.kind != ProblemKind.SAVE_STOPPED) {

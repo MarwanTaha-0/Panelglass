@@ -327,6 +327,16 @@ class MihonViewModel @Inject constructor(
         if (still.isEmpty()) return@launch
         runner.start(still)
     }
+    /**
+     * The problems sheet's folder action: keep the folder the system picker returned as the save folder and run what
+     * could not be written into the one before it. A retry without this would write into the same dead folder, which is
+     * why the row offers the picker instead of a retry.
+     */
+    fun repickSaveFolder(problem: BatchProblem, picked: Uri) = viewModelScope.launch {
+        settings.setStudioSaveTreeUri(picked.toString())
+        retryProblem(problem)
+    }
+
     val ui = MutableStateFlow<MihonUi>(MihonUi.Loading)
 
     /** The picked folder's own name for the screen; null until one is picked. */

@@ -239,6 +239,21 @@ enum class SaveFailure {
 }
 
 /**
+ * Why a chapter's pages could not be finished, as far as the run could tell.
+ *
+ * The row's action depends on it: a page the engine could not answer for is worth asking again, while a page the app
+ * could not read from the file will fail the same way every time, and offering a retry there is offering a loop.
+ */
+@Serializable
+enum class PageFailure {
+    /** No engine failure was reported: the pages themselves could not be read or drawn from the source file. */
+    SOURCE,
+
+    /** The engine could not answer for one of the pages; asking it again can end differently. */
+    ENGINE,
+}
+
+/**
  * A chapter that went wrong while it was being worked on, kept until the user deals with it.
  *
  * It is deliberately not a status on the queue: the batch carries on past it, and the record has to outlive the batch
@@ -258,6 +273,9 @@ data class BatchProblem(
     val pages: Int = 0,
     /** The technical detail underneath, shown small: the folder or page a failed write was about. */
     val detail: String = "",
+
+    /** For [ProblemKind.PAGES_FAILED]: whether the file or the engine was the cause, so the row knows what to offer. */
+    val pageFailure: PageFailure? = null,
 
     /** Why a write failed, for [ProblemKind.SAVE_FAILED]; null when the chapter failed before any write. */
     val failure: SaveFailure? = null,

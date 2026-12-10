@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.feature.studio.translate
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.model.BatchProblem
+import com.smnexstudio.panelglass.core.model.PageFailure
 import com.smnexstudio.panelglass.core.model.ProblemKind
 import com.smnexstudio.panelglass.core.model.SaveFailure
 import com.smnexstudio.panelglass.core.model.BatchQueue
@@ -374,7 +375,10 @@ class StudioBatchRunner @Inject constructor(
                     break
                 }
                 if (end.failedPages > 0) {
-                    record(chapterId, ProblemKind.PAGES_FAILED, pages = end.failedPages)
+                    // With no engine failure behind it, the pages are what could not be read: that is the one case where
+                    // "try again" cannot help, so the record keeps the difference for the row to act on.
+                    val cause = if (failure == null) PageFailure.SOURCE else PageFailure.ENGINE
+                    record(chapterId, ProblemKind.PAGES_FAILED, pages = end.failedPages, pageFailure = cause)
                 } else {
                     record(chapterId, ProblemKind.CHAPTER_FAILED)
                 }
@@ -397,6 +401,7 @@ class StudioBatchRunner @Inject constructor(
         chapter: String = "",
         series: String = "",
         failure: SaveFailure? = null,
+        pageFailure: PageFailure? = null,
     ) {
         val known = settings.studioProblems()
         val row = repo.getChapter(chapterId)
@@ -409,6 +414,7 @@ class StudioBatchRunner @Inject constructor(
             pages = pages,
             detail = detail,
             failure = failure,
+            pageFailure = pageFailure,
             at = now(),
         )
         // One record per chapter: a chapter that fails again replaces what was said about it before.

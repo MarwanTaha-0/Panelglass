@@ -936,7 +936,7 @@
     <string name="studio_cancel_ask_remove">Ferma e rimuovi ciò che ha salvato</string>
     <string name="studio_cancel_ask_keep">Lascialo continuare</string>
     <string name="studio_problems_title">Capitoli da gestire</string>
-    <string name="studio_problems_note">Il lotto è andato avanti senza di loro. Riprova con uno, aprilo nello Studio per guardarlo, o saltalo.</string>
+    <string name="studio_problems_note">Il lotto è proseguito senza.</string>
     <string name="studio_problems_retry">Riprova</string>
     <string name="studio_problems_open">Apri nello Studio</string>
     <string name="studio_problems_open_list">Apri</string>
@@ -951,6 +951,8 @@
     <string name="studio_problem_save_page">Una pagina non è stata disegnata per essere scritta, quindi il capitolo è stato lasciato fuori invece di essere salvato a metà.</string>
     <string name="studio_problem_save_write">La scrittura non è stata completata. Potrebbe non esserci più spazio, o la cartella potrebbe essere stata rimossa.</string>
     <string name="studio_problem_save_space">Lo spazio del dispositivo è finito, quindi il capitolo non è stato salvato. Libera spazio e riavvialo.</string>
+    <string name="studio_problem_pick_folder">Scegli di nuovo la cartella</string>
+    <string name="studio_problem_pages_source">Queste pagine non sono leggibili dal file. Apri il capitolo e controllalo.</string>
     <string name="studio_progress_cancel">Ferma il lotto</string>
     <string name="studio_progress_cancel_note">Si ferma dopo la pagina su cui è. I capitoli già salvati restano salvati, e il resto può essere ripreso più tardi.</string>
     <string name="studio_progress_pause">Pausa</string>

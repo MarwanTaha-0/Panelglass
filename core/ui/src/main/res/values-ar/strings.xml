@@ -1004,7 +1004,7 @@
     <string name="studio_cancel_ask_remove">إيقاف مع حذف ما حفظته</string>
     <string name="studio_cancel_ask_keep">إبقاؤها تعمل</string>
     <string name="studio_problems_title">فصول بحاجة إلى إجراء</string>
-    <string name="studio_problems_note">تابعت الدفعة بدونها. جرّب إحداها مرة أخرى، أو افتحها في الاستوديو لتنظر فيها، أو تخطَّها.</string>
+    <string name="studio_problems_note">الدفعة تابعت بدونها.</string>
     <string name="studio_problems_retry">جرّب مرة أخرى</string>
     <string name="studio_problems_open">افتح في الاستوديو</string>
     <string name="studio_problems_open_list">افتح</string>
@@ -1019,6 +1019,8 @@
     <string name="studio_problem_save_page">تعذّر رسم صفحة لتُكتب، فاستُثني الفصل بدلًا من حفظه ناقصًا.</string>
     <string name="studio_problem_save_write">تعذّر إكمال كتابته. قد تكون المساحة ممتلئة، أو ربما أُزيل المجلد.</string>
     <string name="studio_problem_save_space">المساحة على الجهاز خلصت، فالفصل ما اتحفظش. فضّي مساحة وابدأه تاني.</string>
+    <string name="studio_problem_pick_folder">اختر مجلد الحفظ تاني</string>
+    <string name="studio_problem_pages_source">الصفحات دي مش قابلة للقراءة من الملف. افتح الفصل وشوفه.</string>
     <string name="studio_progress_cancel">إيقاف الدفعة</string>
     <string name="studio_progress_cancel_note">تتوقف بعد الصفحة التي هي فيها. تبقى الفصول المحفوظة محفوظة، ويمكن متابعة البقية لاحقًا.</string>
     <string name="studio_progress_pause">إيقاف مؤقت</string>

@@ -936,7 +936,7 @@
     <string name="studio_cancel_ask_remove">रोकें और जो सेव हुआ है हटाएँ</string>
     <string name="studio_cancel_ask_keep">इसे चलने दें</string>
     <string name="studio_problems_title">जिन अध्यायों को संभालना है</string>
-    <string name="studio_problems_note">बैच इन्हें छोड़कर आगे बढ़ा। किसी एक को फिर आज़माएँ, Studio में खोलकर देखें, या छोड़ दें।</string>
+    <string name="studio_problems_note">बैच इनके बिना आगे बढ़ गया।</string>
     <string name="studio_problems_retry">फिर आज़माएँ</string>
     <string name="studio_problems_open">Studio में खोलें</string>
     <string name="studio_problems_open_list">खोलें</string>
@@ -951,6 +951,8 @@
     <string name="studio_problem_save_page">यह पेज सेव करने के लिए फ़ाइल के रूप में नहीं बनाया जा सका, इसलिए अध्याय आधा सेव होने के बजाय छोड़ दिया गया।</string>
     <string name="studio_problem_save_write">लिखना पूरा नहीं हो सका। हो सकता है जगह खत्म हो गई हो या फ़ोल्डर चला गया हो।</string>
     <string name="studio_problem_save_space">फ़ोन की जगह खत्म हो गई, इसलिए अध्याय सहेजा नहीं गया। जगह खाली करके इसे फिर से शुरू करें।</string>
+    <string name="studio_problem_pick_folder">फ़ोल्डर फिर से चुनें</string>
+    <string name="studio_problem_pages_source">ये पेज फ़ाइल से पढ़े नहीं जा सके। अध्याय खोलकर देखें।</string>
     <string name="studio_progress_cancel">बैच रोकें</string>
     <string name="studio_progress_cancel_note">यह उस पेज के बाद रुकता है जो अभी चल रहा है। सेव हुए अध्याय रहते हैं, और बाकी बाद में जारी किए जा सकते हैं।</string>
     <string name="studio_progress_pause">ठहराएँ</string>
