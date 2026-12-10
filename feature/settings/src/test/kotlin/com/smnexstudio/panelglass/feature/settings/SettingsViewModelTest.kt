@@ -10,6 +10,7 @@ import com.smnexstudio.panelglass.core.model.Lang
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -56,6 +57,19 @@ class SettingsViewModelTest {
         main.scheduler.runCurrent()
         main.scheduler.advanceUntilIdle()
         shadowOf(android.os.Looper.getMainLooper()).idle()
+        // A cancellation is not an end. A coroutine the rig started can be suspended on a background dispatcher and
+        // come back to Main afterwards; if Main is swapped back to the real one before it does, the swap itself throws
+        // "Dispatchers.Main is used concurrently with setting it", which is how this class failed now and then on a
+        // different test every time. So the queue keeps running until every scope has actually finished.
+        runBlocking {
+            var waited = 0L
+            while (rig.anyRunning() && waited < 5_000L) {
+                main.scheduler.runCurrent()
+                shadowOf(android.os.Looper.getMainLooper()).idle()
+                delay(2)
+                waited += 2
+            }
+        }
         Dispatchers.resetMain()
     }
 

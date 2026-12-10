@@ -1,6 +1,8 @@
 package com.smnexstudio.panelglass.feature.settings
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 
@@ -10,6 +12,7 @@ import androidx.lifecycle.ViewModelStore
  */
 internal class TestViewModels {
     private val store = ViewModelStore()
+    private val kept = mutableListOf<ViewModel>()
     private var n = 0
 
     fun <T : ViewModel> keep(vm: T): T {
@@ -17,8 +20,22 @@ internal class TestViewModels {
             @Suppress("UNCHECKED_CAST")
             override fun <V : ViewModel> create(modelClass: Class<V>): V = vm as V
         }
-        return ViewModelProvider(store, factory)["vm" + n++, vm.javaClass]
+        val vm = ViewModelProvider(store, factory)["vm" + n++, vm.javaClass]
+        // The scope is created here, while the view model is alive: after clear() it is cancelled, and asking a cleared
+        // view model for it would build a second one that nobody cancels.
+        vm.viewModelScope
+        kept += vm
+        return vm
     }
 
     fun clear() = store.clear()
+
+    /**
+     * Whether a scope this rig handed out is still running.
+     *
+     * Clearing cancels them, but a cancellation is not an end: a coroutine suspended on a background dispatcher still
+     * has to come back to Main to finish, and if Main is swapped back to the real one before it does, the swap throws
+     * "Dispatchers.Main is used concurrently with setting it". Waiting on these is what makes the swap safe.
+     */
+    fun anyRunning(): Boolean = kept.any { it.viewModelScope.coroutineContext[Job]?.isActive == true }
 }

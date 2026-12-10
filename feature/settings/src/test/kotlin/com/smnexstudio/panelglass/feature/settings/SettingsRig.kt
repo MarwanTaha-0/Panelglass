@@ -85,6 +85,9 @@ internal class SettingsRig(private val context: Context) {
         ))
     }
 
+    /** Whether a view model this rig made is still finishing; the screen's tests wait on this before resetting Main. */
+    fun anyRunning() = models.anyRunning()
+
     /** Clears the view models first: their scopes must not outlive the database. */
     fun close() {
         models.clear()
