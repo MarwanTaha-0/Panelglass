@@ -368,7 +368,8 @@ internal fun MangaCard(t: MangaTile, modifier: Modifier = Modifier, onClick: () 
                 Box(Modifier.matchParentSize().background(Tokens.Bg.copy(alpha = 0.62f)))
                 BatchRing(running, Modifier.align(Alignment.Center))
             }
-            if (t.cover != null && !t.custom && running == null) Badge(stringResource(UiR.string.studio_cover_page_badge), Modifier.align(Alignment.BottomStart).padding(5.dp))
+            // No cover-source badge on the list card: he approved a card of cover, name and chapter count, and a label
+            // saying which picture the cover is does not belong on the screen whose job is to be recognised and opened.
         }
         // The card says what the series is - its name and how many chapters it holds - and nothing else. The review
         // count and the progress bar that used to sit here were the Studio's own bookkeeping on a card whose job is to

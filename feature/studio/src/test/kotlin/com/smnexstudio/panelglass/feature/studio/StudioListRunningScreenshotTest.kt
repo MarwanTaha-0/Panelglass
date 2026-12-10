@@ -145,7 +145,7 @@ class StudioListRunningScreenshotTest {
                             // Three columns: what GridCells.Adaptive(100.dp) gives a 411dp phone.
                             MangaCard(tile("Solo Leveling", 1L, 12, 240, 96, 0.42f), Modifier.weight(1f)) { }
                             MangaCard(tile("The Beginning After The End", 2L, 32, 640, 210, null), Modifier.weight(1f)) { }
-                            MangaCard(tile("سولو ليفلينغ", 3L, 8, 160, 160, null), Modifier.weight(1f)) { }
+                            MangaCard(tile("Tomb Raider King", 3L, 8, 160, 160, null), Modifier.weight(1f)) { }
                         }
                         Spacer(Modifier.weight(1f))
                         PillNavBar(tabs = tabs(), selected = "studio", onSelect = {})
