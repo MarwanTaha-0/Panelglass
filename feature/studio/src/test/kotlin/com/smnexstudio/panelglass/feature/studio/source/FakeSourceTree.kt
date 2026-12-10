@@ -31,6 +31,12 @@ class FakeSourceTree : SourceTree {
     /** Called before each folder is listed, so a test can hold a scan in the middle of one. */
     var onChildren: suspend (String) -> Unit = {}
 
+    /** Whether the folder's grant can write, the way a read-only grant answers. */
+    var writable: Boolean = true
+
+    /** Every cover written into a series folder, in order: the folder's path and the bytes' size. */
+    val written = ArrayList<Pair<String, Int>>()
+
     fun folder(path: String): FakeSourceTree = apply { put(path, Node(directory = true)) }
 
     fun image(path: String, size: Long = 1_000): FakeSourceTree = apply { put(path, Node(directory = false, size = size)) }
@@ -82,6 +88,17 @@ class FakeSourceTree : SourceTree {
     override suspend fun archive(uri: Uri): SourceArchive? {
         failIfGone()
         return nodes[pathOf(uri)]?.archive
+    }
+
+    override suspend fun writeCover(directory: Uri, bytes: ByteArray): Boolean {
+        failIfGone()
+        if (!writable) return false
+        val path = pathOf(directory)
+        val cover = if (path.isEmpty()) "cover.jpg" else "$path/cover.jpg"
+        if (nodes.containsKey(cover)) return false
+        put(cover, Node(directory = false, size = bytes.size.toLong()))
+        written += path to bytes.size
+        return true
     }
 
     private fun failIfGone() {

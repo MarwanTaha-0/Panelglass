@@ -31,9 +31,10 @@ data class SourceArchive(val names: List<String>, val info: ComicInfo?)
  * as a seam so the layout rules above it are testable on the JVM against a fake, exactly like `ExportTarget` is for
  * the other direction.
  *
- * There is deliberately **no write method**: the grant is read-only and nothing in the feature can even ask for one.
- * Every call throws [SourceGone] when the folder can no longer be read, which is what a revoked permission or a
- * removed SD card looks like.
+ * The only write is [writeCover]: one file, one name, inside one series folder, and only when the user granted writing
+ * on the tree ([com.smnexstudio.panelglass.core.data.source.SourceFolders.adoptWriting]). Every read throws
+ * [SourceGone] when the folder can no longer be read, which is what a revoked permission or a removed SD card looks
+ * like; a refused write answers false and leaves the folder exactly as it was.
  */
 interface SourceTree {
     /** [uri]'s own display name. */
@@ -47,6 +48,13 @@ interface SourceTree {
 
     /** An archive's page candidates and its `ComicInfo.xml`; null when it cannot be opened or is not an archive. */
     suspend fun archive(uri: Uri): SourceArchive?
+
+    /**
+     * Writes [bytes] as `cover.jpg` inside the series folder [directory], and only that: a `cover.jpg` already there
+     * belongs to Mihon or to an earlier pick, so it is left alone and this answers false rather than replacing it.
+     * False too when the grant cannot write or the folder is gone.
+     */
+    suspend fun writeCover(directory: Uri, bytes: ByteArray): Boolean
 }
 
 /** The picked folder, or a folder inside it, can no longer be read: the grant is gone or the folder was removed. */
@@ -118,7 +126,21 @@ class SystemSourceTree @Inject constructor(@ApplicationContext private val conte
         }
     }
 
+    override suspend fun writeCover(directory: Uri, bytes: ByteArray): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            // A name already taken is answered by the provider with a second file ("cover (1).jpg"), so the folder is
+            // asked first: an existing cover.jpg is never replaced.
+            if (children(directory).any { it.name.equals(COVER_NAME, ignoreCase = true) }) return@runCatching false
+            val doc = DocumentsContract.createDocument(resolver, directory, "image/jpeg", COVER_NAME)
+                ?: return@runCatching false
+            resolver.openOutputStream(doc, "wt")?.use { it.write(bytes) } ?: return@runCatching false
+            true
+        }.getOrElse { false }
+    }
+
     private companion object {
+        const val COVER_NAME = "cover.jpg"
+
         val PROJECTION = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
