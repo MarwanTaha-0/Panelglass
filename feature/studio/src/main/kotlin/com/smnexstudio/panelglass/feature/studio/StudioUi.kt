@@ -112,15 +112,26 @@ internal fun StudioField(
 @Composable
 internal fun ConfirmDialog(title: String, message: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     StickerDialog(onDismiss) {
-        Text(title, fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
-        Spacer(Modifier.height(10.dp))
-        Text(message, style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft)
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onDismiss)
-            Spacer(Modifier.width(8.dp))
-            PrimaryPill(confirm.uppercase(), letterSpaced = true, onClick = { onConfirm(); onDismiss() })
-        }
+        ConfirmDialogBody(title, message, confirm, onDismiss, onConfirm)
+    }
+}
+
+/**
+ * The dialog's own content, so a render can draw it on a page.
+ *
+ * A dialog is a window of its own, and this box cannot capture one: the frames that prove a confirmation says what it
+ * means are drawn from here, inside the sheet's own surface, which is the same composables the window shows.
+ */
+@Composable
+internal fun ConfirmDialogBody(title: String, message: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    Text(title, fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
+    Spacer(Modifier.height(10.dp))
+    Text(message, style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft)
+    Spacer(Modifier.height(16.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onDismiss)
+        Spacer(Modifier.width(8.dp))
+        PrimaryPill(confirm.uppercase(), letterSpaced = true, onClick = { onConfirm(); onDismiss() })
     }
 }
 

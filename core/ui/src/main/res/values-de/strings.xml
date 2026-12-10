@@ -950,6 +950,13 @@
     <string name="studio_gate_answer_run_first">Nur %1$s ausführen</string>
     <string name="studio_gate_answer_keep_name">Unter eigenem Namen speichern</string>
     <string name="studio_gate_answer_copy_beside">Unsere daneben schreiben</string>
+    <!-- The one answer on this sheet that cannot be taken back: what the chip says, what it asks again before
+         the row takes it, and the word for a folder that would not go. -->
+    <string name="studio_gate_answer_delete">Endgültig löschen</string>
+    <string name="studio_gate_delete_title">Endgültig löschen?</string>
+    <string name="studio_gate_delete_ask">%1$s wird endgültig gelöscht. Es landet nicht im Papierkorb der App, und nichts holt es zurück.</string>
+    <string name="studio_gate_delete_confirm">Löschen</string>
+    <string name="studio_problem_delete_failed">%1$s konnte nicht gelöscht werden, deshalb hat der Stapel nicht begonnen.</string>
     <string name="studio_gate_start_batch">Stapel starten</string>
     <string name="studio_gate_start_answers_note">Die oben ausgelassenen Kapitel laufen nicht. Nichts im Ordner Vorhandenes wird ersetzt.</string>
     <string name="studio_retranslate_chapter">Dieses Kapitel neu übersetzen</string>

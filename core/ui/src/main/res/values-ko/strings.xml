@@ -933,6 +933,13 @@
     <string name="studio_gate_answer_run_first">%1$s만 실행</string>
     <string name="studio_gate_answer_keep_name">원래 이름으로 저장</string>
     <string name="studio_gate_answer_copy_beside">우리 것을 옆에 저장</string>
+    <!-- The one answer on this sheet that cannot be taken back: what the chip says, what it asks again before
+         the row takes it, and the word for a folder that would not go. -->
+    <string name="studio_gate_answer_delete">완전히 삭제</string>
+    <string name="studio_gate_delete_title">완전히 삭제할까요?</string>
+    <string name="studio_gate_delete_ask">%1$s이(가) 완전히 삭제됩니다. 앱의 휴지통으로 가지 않으며 되돌릴 방법이 없습니다.</string>
+    <string name="studio_gate_delete_confirm">삭제</string>
+    <string name="studio_problem_delete_failed">%1$s을(를) 삭제하지 못해 배치가 시작되지 않았습니다.</string>
     <string name="studio_gate_start_batch">배치 시작</string>
     <string name="studio_gate_start_answers_note">위에서 건너뛴 챕터는 실행되지 않습니다. 폴더에 이미 있는 것은 바뀌지 않습니다.</string>
     <string name="studio_retranslate_chapter">이 챕터 다시 번역</string>

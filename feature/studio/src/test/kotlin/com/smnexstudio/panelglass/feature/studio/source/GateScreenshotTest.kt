@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.feature.studio.source
 
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.Icons
@@ -16,6 +18,7 @@ import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.text.font.FontWeight
+import com.smnexstudio.panelglass.feature.studio.ConfirmDialogBody
 import com.smnexstudio.panelglass.core.ui.NavTab
 import com.smnexstudio.panelglass.core.ui.PillNavBar
 import com.smnexstudio.panelglass.core.ui.headingFont
@@ -36,6 +39,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.onRoot
 import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.data.studio.CoverService
@@ -595,6 +601,65 @@ class GateScreenshotTest {
             }
         }
         capture("gate-answers-ar")
+    }
+
+    /**
+     * The one answer on the sheet that cannot be taken back, asked again by the folder's own name.
+     *
+     * The dialog is the real [ConfirmDialog] the sheet raises, drawn on its own: what the frame is for is the words, and
+     * whether they say plainly that the folder is gone for good rather than "are you sure".
+     */
+    @Test
+    fun theDeleteAnswerAsksByTheFoldersOwnName() {
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2)).padding(20.dp)) {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(20.dp)) {
+                        ConfirmDialogBody(
+                            title = stringResource(UiR.string.studio_gate_delete_title),
+                            message = stringResource(UiR.string.studio_gate_delete_ask, "Ch 007 - The Gate"),
+                            confirm = stringResource(UiR.string.studio_gate_delete_confirm),
+                            onDismiss = {},
+                            onConfirm = {},
+                        )
+                    }
+                }
+            }
+        }
+        capture("gate-delete-ask-en")
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rEG-ldrtl-w411dp-h914dp-xxhdpi")
+    fun theDeleteAnswerAsksByTheFoldersOwnNameRightToLeft() {
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2)).padding(20.dp)) {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(20.dp)) {
+                        ConfirmDialogBody(
+                            title = stringResource(UiR.string.studio_gate_delete_title),
+                            message = stringResource(UiR.string.studio_gate_delete_ask, "Ch 007 - The Gate"),
+                            confirm = stringResource(UiR.string.studio_gate_delete_confirm),
+                            onDismiss = {},
+                            onConfirm = {},
+                        )
+                    }
+                }
+            }
+        }
+        capture("gate-delete-ask-ar")
+    }
+
+    /** A dialog is its own window, so it is drawn from its own root rather than from the activity's. */
+    private fun captureDialog(name: String) {
+        val dir = File("build/screenshots").apply { mkdirs() }
+        runCatching {
+            compose.waitForIdle()
+            val bitmap = compose.onNode(isDialog()).captureToImage().asAndroidBitmap()
+            File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }.onFailure { e ->
+            File(dir, "$name-failure.txt").writeText(e.stackTraceToString())
+        }
     }
 
     private fun capture(name: String) {

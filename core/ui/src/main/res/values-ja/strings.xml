@@ -933,6 +933,13 @@
     <string name="studio_gate_answer_run_first">%1$s だけ実行</string>
     <string name="studio_gate_answer_keep_name">元の名前で保存</string>
     <string name="studio_gate_answer_copy_beside">こちらのを隣に保存</string>
+    <!-- The one answer on this sheet that cannot be taken back: what the chip says, what it asks again before
+         the row takes it, and the word for a folder that would not go. -->
+    <string name="studio_gate_answer_delete">完全に削除</string>
+    <string name="studio_gate_delete_title">完全に削除しますか？</string>
+    <string name="studio_gate_delete_ask">%1$s は完全に削除されます。アプリのゴミ箱には入らず、元に戻す方法はありません。</string>
+    <string name="studio_gate_delete_confirm">削除</string>
+    <string name="studio_problem_delete_failed">%1$s を削除できなかったため、バッチは開始されませんでした。</string>
     <string name="studio_gate_start_batch">バッチを開始</string>
     <string name="studio_gate_start_answers_note">上でスキップしたチャプターは実行されません。フォルダーにあるものは置き換えません。</string>
     <string name="studio_retranslate_chapter">このチャプターを翻訳し直す</string>

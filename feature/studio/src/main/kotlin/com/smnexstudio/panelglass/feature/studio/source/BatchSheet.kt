@@ -79,6 +79,7 @@ import com.smnexstudio.panelglass.core.ui.fonts.FontField
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.data.studio.WebPicture
+import com.smnexstudio.panelglass.feature.studio.ConfirmDialog
 import com.smnexstudio.panelglass.feature.studio.cover.CoverOption
 import com.smnexstudio.panelglass.feature.studio.cover.CoverScreen
 import com.smnexstudio.panelglass.feature.studio.cover.PAGE_KEY
@@ -681,6 +682,9 @@ private fun fixFor(problem: BatchProblem): ProblemFix = when (problem.kind) {
     // The batch stopped because the destination went away: the folder has to come back before the remainder can run,
     // and the picker's answer runs it.
     ProblemKind.SAVE_STOPPED -> ProblemFix.PICK_FOLDER
+    // The batch did not start, and the folder that would not go is the whole story: nothing here can remove it for him,
+    // so the row says which folder it is and offers no action that would fail again.
+    ProblemKind.DELETE_FAILED -> ProblemFix.NOTHING
     ProblemKind.SAVE_FAILED -> when (problem.failure) {
         SaveFailure.NO_LOCAL, SaveFailure.NO_SERIES_FOLDER, SaveFailure.NO_CHAPTER_FOLDER -> ProblemFix.PICK_FOLDER
         SaveFailure.NO_SPACE -> ProblemFix.NOTHING
@@ -722,6 +726,7 @@ internal fun problemLine(problem: BatchProblem): String = when (problem.kind) {
         numberedPlural(UiR.plurals.studio_problem_run_stopped, problem.pages, problem.pages)
     ProblemKind.SAVE_STOPPED ->
         numberedPlural(UiR.plurals.studio_problem_save_stopped, problem.pages, problem.pages)
+    ProblemKind.DELETE_FAILED -> stringResource(UiR.string.studio_problem_delete_failed, problem.detail)
 }
 
 /** Why a write failed, in words: a code on the screen is not a message, and these are the failures he can act on. */
@@ -783,8 +788,11 @@ internal fun ProblemsSheetBody(
                     // The reason the record already holds, in its own words: which folder refused the write, or which
                     // page could not be drawn. Without it every save failure reads as the same sentence, so "no space"
                     // and "the folder is gone" are told apart by nothing. A run stopped for the whole batch is left
-                    // out: its sentence already names the cause, and its detail is only the failure's class name.
-                    if (problem.detail.isNotEmpty() && problem.kind != ProblemKind.RUN_STOPPED) {
+                    // out: its sentence already names the cause, and its detail is only the failure's class name. The
+                    // same goes for a folder that would not be deleted: its sentence already names it.
+                    if (problem.detail.isNotEmpty() && problem.kind != ProblemKind.RUN_STOPPED &&
+                        problem.kind != ProblemKind.DELETE_FAILED
+                    ) {
                         Text(
                             problem.detail, fontSize = 11.sp, color = Tokens.InkFaint,
                             modifier = Modifier.padding(start = 4.dp, top = 1.dp),
@@ -919,6 +927,9 @@ internal fun GateSheetBody(
     pictures: List<WebPicture> = emptyList(),
     pictureThumbs: Map<String, Bitmap> = emptyMap(),
 ) {
+    // The answer that cannot be taken back is asked for twice: the chip picks it, and this holds it until he says yes.
+    // Nothing else on the sheet asks again, because nothing else on it removes a file of his.
+    var asking by remember { mutableStateOf<Pair<Int, BatchPreflight.Option.DeleteForever>?>(null) }
     // As tall as the questions need and no taller, up to the sheet's cap: the questions scroll inside the sheet and the
     // answers stay at its foot, so the primary button lands in the same place whether there is one question or twenty.
     // The cover is a screen of its own when it is the only thing to decide, with the words Marwan approved for it: a
@@ -1012,7 +1023,15 @@ internal fun GateSheetBody(
                                 AnswerChip(
                                     text = answerLabel(option),
                                     picked = picked == option,
-                                    onClick = { onAnswer(index, option) },
+                                    onClick = {
+                                        // Removing a chapter of his is the one answer here that cannot be undone, so it
+                                        // is asked for again by the folder's own name before the row takes it.
+                                        if (option is BatchPreflight.Option.DeleteForever) {
+                                            asking = index to option
+                                        } else {
+                                            onAnswer(index, option)
+                                        }
+                                    },
                                 )
                             }
                         }
@@ -1066,6 +1085,15 @@ internal fun GateSheetBody(
             // is the questions' call, not this sheet's: a folder only the user can choose blocks everything, and
             // leaving chapters out is only offered when there are chapters to leave out.
             val result = BatchPreflight.Result(questions)
+            asking?.let { (index, option) ->
+                ConfirmDialog(
+                    title = stringResource(UiR.string.studio_gate_delete_title),
+                    message = stringResource(UiR.string.studio_gate_delete_ask, option.target),
+                    confirm = stringResource(UiR.string.studio_gate_delete_confirm),
+                    onDismiss = { asking = null },
+                    onConfirm = { onAnswer(index, option) },
+                )
+            }
             // The way out comes first and the primary answer sits at the foot of the sheet, where the thumb already
             // is, which is the shape the batch sheet has: its actions are the last thing above the note. The two
             // sheets are one gesture apart in the same flow, so they answer in the same place.
@@ -1133,6 +1161,7 @@ private fun answerLabel(option: BatchPreflight.Option): String = when (option) {
     is BatchPreflight.Option.RunFirst -> stringResource(UiR.string.studio_gate_answer_run_first, option.name)
     is BatchPreflight.Option.KeepName -> stringResource(UiR.string.studio_gate_answer_keep_name)
     is BatchPreflight.Option.CopyBeside -> stringResource(UiR.string.studio_gate_answer_copy_beside)
+    is BatchPreflight.Option.DeleteForever -> stringResource(UiR.string.studio_gate_answer_delete)
     // Every other answer is kept off the sheet by BatchPreflight.wired until its work exists, so there are no words
     // for it here: a label with nothing behind it would be the failing answer this sheet must not show.
     else -> ""

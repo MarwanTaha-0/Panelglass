@@ -933,6 +933,13 @@
     <string name="studio_gate_answer_run_first">只运行 %1$s</string>
     <string name="studio_gate_answer_keep_name">按它自己的名字保存</string>
     <string name="studio_gate_answer_copy_beside">把我们的写在旁边</string>
+    <!-- The one answer on this sheet that cannot be taken back: what the chip says, what it asks again before
+         the row takes it, and the word for a folder that would not go. -->
+    <string name="studio_gate_answer_delete">永久删除</string>
+    <string name="studio_gate_delete_title">永久删除？</string>
+    <string name="studio_gate_delete_ask">%1$s 将被永久删除。它不会进入应用的回收站，也无法恢复。</string>
+    <string name="studio_gate_delete_confirm">删除</string>
+    <string name="studio_problem_delete_failed">%1$s 无法删除，因此批次没有开始。</string>
     <string name="studio_gate_start_batch">开始批次</string>
     <string name="studio_gate_start_answers_note">上面跳过的章节不会运行。文件夹里已有的内容不会被替换。</string>
     <string name="studio_retranslate_chapter">重新翻译这一话</string>

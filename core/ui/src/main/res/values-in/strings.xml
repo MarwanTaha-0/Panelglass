@@ -933,6 +933,13 @@
     <string name="studio_gate_answer_run_first">Hanya jalankan %1$s</string>
     <string name="studio_gate_answer_keep_name">Simpan dengan namanya sendiri</string>
     <string name="studio_gate_answer_copy_beside">Tulis milik kita di sebelahnya</string>
+    <!-- The one answer on this sheet that cannot be taken back: what the chip says, what it asks again before
+         the row takes it, and the word for a folder that would not go. -->
+    <string name="studio_gate_answer_delete">Hapus permanen</string>
+    <string name="studio_gate_delete_title">Hapus permanen?</string>
+    <string name="studio_gate_delete_ask">%1$s dihapus permanen. Berkas ini tidak masuk ke tempat sampah aplikasi, dan tidak ada yang bisa mengembalikannya.</string>
+    <string name="studio_gate_delete_confirm">Hapus</string>
+    <string name="studio_problem_delete_failed">%1$s tidak bisa dihapus, jadi batch tidak dimulai.</string>
     <string name="studio_gate_start_batch">Mulai batch</string>
     <string name="studio_gate_start_answers_note">Bab yang dilewati di atas tidak dijalankan. Tidak ada yang sudah ada di folder yang diganti.</string>
     <string name="studio_retranslate_chapter">Terjemahkan ulang bab ini</string>

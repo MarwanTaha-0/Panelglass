@@ -950,6 +950,13 @@
     <string name="studio_gate_answer_run_first">Ejecutar solo %1$s</string>
     <string name="studio_gate_answer_keep_name">Guardar con su propio nombre</string>
     <string name="studio_gate_answer_copy_beside">Escribir la nuestra al lado</string>
+    <!-- The one answer on this sheet that cannot be taken back: what the chip says, what it asks again before
+         the row takes it, and the word for a folder that would not go. -->
+    <string name="studio_gate_answer_delete">Borrar del todo</string>
+    <string name="studio_gate_delete_title">¿Borrar del todo?</string>
+    <string name="studio_gate_delete_ask">%1$s se borra del todo. No va a la papelera de la app y nada lo recupera.</string>
+    <string name="studio_gate_delete_confirm">Borrar</string>
+    <string name="studio_problem_delete_failed">No se pudo borrar %1$s, así que el lote no empezó.</string>
     <string name="studio_gate_start_batch">Empezar el lote</string>
     <string name="studio_gate_start_answers_note">Los capítulos omitidos arriba no se ejecutan. Nada de lo que ya está en la carpeta se reemplaza.</string>
     <string name="studio_retranslate_chapter">Volver a traducir este capítulo</string>

@@ -933,6 +933,13 @@
     <string name="studio_gate_answer_run_first">รันเฉพาะ %1$s</string>
     <string name="studio_gate_answer_keep_name">บันทึกด้วยชื่อของมัน</string>
     <string name="studio_gate_answer_copy_beside">เขียนของเราข้าง ๆ</string>
+    <!-- The one answer on this sheet that cannot be taken back: what the chip says, what it asks again before
+         the row takes it, and the word for a folder that would not go. -->
+    <string name="studio_gate_answer_delete">ลบถาวร</string>
+    <string name="studio_gate_delete_title">ลบถาวรหรือไม่?</string>
+    <string name="studio_gate_delete_ask">%1$s จะถูกลบถาวร ไม่ได้ไปอยู่ในถังขยะของแอป และไม่มีอะไรกู้คืนได้</string>
+    <string name="studio_gate_delete_confirm">ลบ</string>
+    <string name="studio_problem_delete_failed">ลบ %1$s ไม่ได้ ชุดงานจึงไม่เริ่ม</string>
     <string name="studio_gate_start_batch">เริ่มชุดนี้</string>
     <string name="studio_gate_start_answers_note">ตอนที่ข้ามไว้ด้านบนจะไม่ถูกรัน และไม่มีอะไรในโฟลเดอร์เดิมถูกแทนที่</string>
     <string name="studio_retranslate_chapter">แปลตอนนี้ใหม่</string>

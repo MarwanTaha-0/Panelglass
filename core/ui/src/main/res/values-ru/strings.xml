@@ -984,6 +984,13 @@
     <string name="studio_gate_answer_run_first">Запустить только %1$s</string>
     <string name="studio_gate_answer_keep_name">Сохранить под своим именем</string>
     <string name="studio_gate_answer_copy_beside">Записать нашу рядом</string>
+    <!-- The one answer on this sheet that cannot be taken back: what the chip says, what it asks again before
+         the row takes it, and the word for a folder that would not go. -->
+    <string name="studio_gate_answer_delete">Удалить навсегда</string>
+    <string name="studio_gate_delete_title">Удалить навсегда?</string>
+    <string name="studio_gate_delete_ask">%1$s удаляется навсегда. Он не попадёт в корзину приложения, и вернуть его нечем.</string>
+    <string name="studio_gate_delete_confirm">Удалить</string>
+    <string name="studio_problem_delete_failed">%1$s не удалось удалить, поэтому пакет не запустился.</string>
     <string name="studio_gate_start_batch">Запустить пакет</string>
     <string name="studio_gate_start_answers_note">Пропущенные выше главы не запускаются. Ничего из уже лежащего в папке не заменяется.</string>
     <string name="studio_retranslate_chapter">Перевести эту главу заново</string>

@@ -1071,6 +1071,13 @@
     <string name="studio_gate_answer_run_first">Run only %1$s</string>
     <string name="studio_gate_answer_keep_name">Save it under its own name</string>
     <string name="studio_gate_answer_copy_beside">Write ours beside it</string>
+    <!-- The one answer on this sheet that cannot be taken back: what the chip says, what it asks again before
+         the row takes it, and the word for a folder that would not go. -->
+    <string name="studio_gate_answer_delete">Delete it for good</string>
+    <string name="studio_gate_delete_title">Delete it for good?</string>
+    <string name="studio_gate_delete_ask">%1$s is deleted for good. It does not go to the app\'s bin, and nothing brings it back.</string>
+    <string name="studio_gate_delete_confirm">Delete it</string>
+    <string name="studio_problem_delete_failed">%1$s could not be deleted, so the batch did not start.</string>
     <string name="studio_gate_start_batch">Start the batch</string>
     <string name="studio_gate_start_answers_note">The chapters left out above do not run. Nothing already in the folder is replaced.</string>
     <string name="studio_retranslate_chapter">Re-translate this chapter</string>

@@ -88,6 +88,40 @@ class StudioBatchRunner @Inject constructor(
         launchDrive(queue, resume = false)
     }
 
+    /**
+     * Carries out the gate's "delete it for good" answers, before a batch copies or writes anything, and returns the
+     * first folder that is still there, or null when they are all gone.
+     *
+     * Asked of the runner rather than done where the sheet is answered, because the answer is about his library and not
+     * about the list: a removal that did not happen has to stop the run before a page is copied, and the batch has to
+     * say which folder it was rather than start and then write where that folder still is.
+     */
+    suspend fun remove(series: String, delete: List<String>): String? {
+        if (delete.isEmpty()) return null
+        val stillThere = delete.firstOrNull { name -> !saver.deleteForever(series, name) }
+        if (stillThere != null) recordDeleteFailed(series, stillThere)
+        return stillThere
+    }
+
+    /**
+     * The folder that refused to go, on the problem list, so the batch that did not start has a word for why.
+     *
+     * One entry, replaced rather than piled up: the same folder failing again says the same thing, and the row's name is
+     * in [BatchProblem.detail] because that is the one thing he needs to find it himself.
+     */
+    private suspend fun recordDeleteFailed(series: String, folder: String) {
+        val problem = BatchProblem(
+            chapterId = 0,
+            chapter = folder,
+            series = series,
+            kind = ProblemKind.DELETE_FAILED,
+            detail = folder,
+            at = now(),
+        )
+        val known = settings.studioProblems()
+        settings.setStudioProblems(listOf(problem) + known.filterNot { it.kind == ProblemKind.DELETE_FAILED })
+    }
+
     private fun launchDrive(queue: BatchQueue, resume: Boolean) {
         // A batch already going is replaced, never run beside: two drivers would hand the translator two chapters.
         job?.cancel()

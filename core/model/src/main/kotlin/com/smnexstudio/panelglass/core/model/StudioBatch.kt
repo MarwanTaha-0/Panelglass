@@ -208,6 +208,15 @@ enum class ProblemKind {
      * used to leave the user with a failed chapter and no word about why.
      */
     SAVE_STOPPED,
+
+    /**
+     * The batch did not start because a chapter he answered "delete it for good" about is still in the save folder.
+     *
+     * Its own kind and not a save failure: nothing was copied and nothing was written, and the fix is outside the batch
+     * (the folder has to be removed, or the answer changed). [BatchProblem.detail] holds the folder's name, because the
+     * one thing he needs to know is which one refused to go.
+     */
+    DELETE_FAILED,
 }
 
 /**

@@ -1022,6 +1022,13 @@
     <string name="studio_gate_answer_run_first">شغّل %1$s بس</string>
     <string name="studio_gate_answer_keep_name">احفظه باسمه</string>
     <string name="studio_gate_answer_copy_beside">اكتب نسختنا جنبه</string>
+    <!-- The one answer on this sheet that cannot be taken back: what the chip says, what it asks again before
+         the row takes it, and the word for a folder that would not go. -->
+    <string name="studio_gate_answer_delete">امسحه خالص</string>
+    <string name="studio_gate_delete_title">تمسحه خالص؟</string>
+    <string name="studio_gate_delete_ask">‏%1$s هيتشال خالص. مش هيروح لسلة التطبيق، ومفيش حاجة ترجّعه.</string>
+    <string name="studio_gate_delete_confirm">امسح</string>
+    <string name="studio_problem_delete_failed">‏%1$s مش اتمسح، فالدفعة مبدأتش.</string>
     <string name="studio_gate_start_batch">ابدأ الدفعة</string>
     <string name="studio_gate_start_answers_note">الفصول اللي سايبها فوق مش هتشتغل. ومفيش حاجة موجودة في المجلد هتتغيّر.</string>
     <string name="studio_retranslate_chapter">ترجم الفصل ده تاني</string>

@@ -257,8 +257,8 @@ object BatchPreflight {
      */
     fun wired(option: Option): Boolean = when (option) {
         is Option.Skip, is Option.RunBoth, is Option.RunFirst, is Option.KeepName, is Option.RunAnyway,
-        is Option.FirstChapters, is Option.CopyBeside -> true
-        is Option.Bin, is Option.DeleteForever, is Option.IntoExisting, is Option.IntoTrans,
+        is Option.FirstChapters, is Option.CopyBeside, is Option.DeleteForever -> true
+        is Option.Bin, is Option.IntoExisting, is Option.IntoTrans,
         is Option.KeepCover, is Option.CoverBeside, is Option.Folder -> false
         Option.Stop -> false
     }

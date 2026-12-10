@@ -950,6 +950,13 @@
     <string name="studio_gate_answer_run_first">सिर्फ़ %1$s चलाएँ</string>
     <string name="studio_gate_answer_keep_name">इसके अपने नाम से सहेजें</string>
     <string name="studio_gate_answer_copy_beside">हमारी इसे बगल में लिखें</string>
+    <!-- The one answer on this sheet that cannot be taken back: what the chip says, what it asks again before
+         the row takes it, and the word for a folder that would not go. -->
+    <string name="studio_gate_answer_delete">हमेशा के लिए मिटाएँ</string>
+    <string name="studio_gate_delete_title">हमेशा के लिए मिटाएँ?</string>
+    <string name="studio_gate_delete_ask">%1$s हमेशा के लिए मिट जाएगा। यह ऐप के बिन में नहीं जाता, और इसे वापस लाने का कोई तरीका नहीं है।</string>
+    <string name="studio_gate_delete_confirm">मिटाएँ</string>
+    <string name="studio_problem_delete_failed">%1$s मिटाया नहीं जा सका, इसलिए बैच शुरू नहीं हुआ।</string>
     <string name="studio_gate_start_batch">बैच शुरू करें</string>
     <string name="studio_gate_start_answers_note">ऊपर छोड़े गए अध्याय नहीं चलेंगे। फ़ोल्डर में पहले से मौजूद कुछ भी बदला नहीं जाएगा।</string>
     <string name="studio_retranslate_chapter">इस अध्याय का अनुवाद फिर से करें</string>

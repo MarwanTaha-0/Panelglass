@@ -67,6 +67,16 @@ interface ChapterWriter {
      */
     suspend fun remove(wrote: String): Boolean = false
 
+    /**
+     * Deletes the save folder's own copy of a chapter for good, by the name the gate's row showed, and says whether it
+     * is gone.
+     *
+     * The default refuses rather than claims: a batch with no save folder has nothing of his to delete, and an answer
+     * that says a folder is gone when it is still there is the one thing this row must never do. A false answer stops
+     * the run before a page is copied.
+     */
+    suspend fun deleteForever(series: String, name: String): Boolean = false
+
     /** A batch with nothing to write into: every chapter finishes, none is written back. */
     object None : ChapterWriter {
         override suspend fun save(
@@ -182,6 +192,16 @@ class ChapterSaver @Inject constructor(
         val ready = destination.ready(settings.current().studioSaveTreeUri, settings.current().studioSaveFormat)
         val ok = ready as? SaveDestination.Ready.Ok ?: return false
         return withContext(Dispatchers.IO) { ok.save.remove(wrote) }
+    }
+
+    /**
+     * Removes a chapter of his from the save folder for good. The destination is read here and not remembered: the
+     * grant can be gone, and a folder that cannot be reached is reported as still there rather than removed.
+     */
+    override suspend fun deleteForever(series: String, name: String): Boolean {
+        val ready = destination.ready(settings.current().studioSaveTreeUri, settings.current().studioSaveFormat)
+        val ok = ready as? SaveDestination.Ready.Ok ?: return false
+        return runCatching { ok.save.deleteForever(series, name) }.getOrDefault(false)
     }
 }
 

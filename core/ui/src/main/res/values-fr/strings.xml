@@ -950,6 +950,13 @@
     <string name="studio_gate_answer_run_first">Exécuter seulement %1$s</string>
     <string name="studio_gate_answer_keep_name">Enregistrer sous son propre nom</string>
     <string name="studio_gate_answer_copy_beside">Écrire la nôtre à côté</string>
+    <!-- The one answer on this sheet that cannot be taken back: what the chip says, what it asks again before
+         the row takes it, and the word for a folder that would not go. -->
+    <string name="studio_gate_answer_delete">Supprimer définitivement</string>
+    <string name="studio_gate_delete_title">Supprimer définitivement ?</string>
+    <string name="studio_gate_delete_ask">%1$s est supprimé définitivement. Il ne va pas dans la corbeille de l\'application et rien ne le ramène.</string>
+    <string name="studio_gate_delete_confirm">Supprimer</string>
+    <string name="studio_problem_delete_failed">%1$s n\'a pas pu être supprimé, donc le lot n\'a pas démarré.</string>
     <string name="studio_gate_start_batch">Lancer le lot</string>
     <string name="studio_gate_start_answers_note">Les chapitres ignorés ci-dessus ne sont pas traités. Aucun élément déjà présent dans le dossier n’est remplacé.</string>
     <string name="studio_retranslate_chapter">Retraduire ce chapitre</string>

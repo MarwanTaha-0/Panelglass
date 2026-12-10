@@ -176,6 +176,14 @@ class StudioBatchRunnerTest {
         override suspend fun remove(wrote: String): Boolean = library.remove(wrote)
     }
 
+    /** A save folder that refuses to delete a chapter, or one that deletes it: what the gate's last answer rests on. */
+    private class DeletingSaver(private val goes: Boolean) : ChapterWriter {
+        override suspend fun save(chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean): ChapterSave =
+            ChapterSave.NotChosen
+
+        override suspend fun deleteForever(series: String, name: String): Boolean = goes
+    }
+
     /** A save whose folder cannot be reached any more: the grant was revoked, or the card it sits on is gone. */
     private class GoneSaver : ChapterWriter {
         override suspend fun save(chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean): ChapterSave = ChapterSave.FolderGone
@@ -637,5 +645,33 @@ class StudioBatchRunnerTest {
             override val acceptsImages = false
             override suspend fun translate(req: TranslateRequest): List<TranslatedItem> = error("not called")
             })
+    }
+
+    @Test fun aFolderThatWillNotGoStopsTheBatchAndIsNamed() = runBlocking<Unit> {
+        // The gate was told "delete it for good" for this folder. It is still there, so nothing may be copied or written:
+        // the batch says which folder it was, and the answer is his to change.
+        val runner = StudioBatchRunner(translator(), repo, settings, DeletingSaver(goes = false))
+
+        val still = runner.remove("M", listOf("Ch 002 - The Gate"))
+
+        assertEquals("Ch 002 - The Gate", still)
+        assertNull("no batch was started", runner.queue.value)
+        val problem = settings.studioProblems().first { it.kind == ProblemKind.DELETE_FAILED }
+        assertEquals("Ch 002 - The Gate", problem.detail)
+    }
+
+    @Test fun aFolderThatGoesLetsTheBatchRun() = runBlocking<Unit> {
+        val runner = StudioBatchRunner(translator(), repo, settings, DeletingSaver(goes = true))
+
+        assertNull(runner.remove("M", listOf("Ch 002 - The Gate", "Ch 003")))
+        assertTrue("nothing to report when it went", settings.studioProblems().none { it.kind == ProblemKind.DELETE_FAILED })
+    }
+
+    @Test fun aBatchWithNoDeletionsAsksTheFolderForNothing() = runBlocking<Unit> {
+        // The default answer on every row leaves his folder alone, so the runner must not touch it at all.
+        val runner = StudioBatchRunner(translator(), repo, settings, DeletingSaver(goes = false))
+
+        assertNull(runner.remove("M", emptyList()))
+        assertTrue(settings.studioProblems().isEmpty())
     }
 }
