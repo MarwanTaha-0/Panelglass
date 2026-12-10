@@ -943,6 +943,14 @@
     <string name="studio_gate_empty">%1$s n\'a aucune page</string>
     <string name="studio_gate_too_long">%1$s a %2$d pages</string>
     <string name="studio_gate_too_many">%1$d chapitres, et la limite pour commencer un lot est de %2$d.</string>
+    <!-- One answer per row on the pre-flight sheet, in the words for what it does to that chapter alone. -->
+    <string name="studio_gate_answer_skip">Ignorer ce chapitre</string>
+    <string name="studio_gate_answer_run_anyway">Exécuter quand même</string>
+    <string name="studio_gate_answer_run_both">Exécuter les deux</string>
+    <string name="studio_gate_answer_run_first">Exécuter seulement %1$s</string>
+    <string name="studio_gate_answer_keep_name">Enregistrer sous son propre nom</string>
+    <string name="studio_gate_start_batch">Lancer le lot</string>
+    <string name="studio_gate_start_answers_note">Les chapitres ignorés ci-dessus ne sont pas traités. Aucun élément déjà présent dans le dossier n’est remplacé.</string>
     <string name="studio_gate_unreadable">%1$s n\'est pas lisible comme %2$s</string>
     <string name="studio_gate_series_ambiguous">Plusieurs dossiers correspondent à cette série : %1$s</string>
     <string name="studio_gate_folder_line">Le dossier d\'enregistrement a déjà un dossier pour cette série : %1$s. Les deux restent dans votre bibliothèque, et celui qui est déjà là est laissé exactement tel quel.</string>

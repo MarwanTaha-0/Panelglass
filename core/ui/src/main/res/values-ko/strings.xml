@@ -926,6 +926,14 @@
     <string name="studio_gate_empty">%1$s에 쪽이 없습니다</string>
     <string name="studio_gate_too_long">%1$s에 %2$d쪽이 있습니다</string>
     <string name="studio_gate_too_many">장이 %1$d개입니다. 일괄 작업을 시작할 수 있는 상한은 %2$d개입니다.</string>
+    <!-- One answer per row on the pre-flight sheet, in the words for what it does to that chapter alone. -->
+    <string name="studio_gate_answer_skip">이 챕터 건너뛰기</string>
+    <string name="studio_gate_answer_run_anyway">그대로 실행</string>
+    <string name="studio_gate_answer_run_both">둘 다 실행</string>
+    <string name="studio_gate_answer_run_first">%1$s만 실행</string>
+    <string name="studio_gate_answer_keep_name">원래 이름으로 저장</string>
+    <string name="studio_gate_start_batch">배치 시작</string>
+    <string name="studio_gate_start_answers_note">위에서 건너뛴 챕터는 실행되지 않습니다. 폴더에 이미 있는 것은 바뀌지 않습니다.</string>
     <string name="studio_gate_unreadable">%1$s을(를) %2$s(으)로 읽을 수 없습니다</string>
     <string name="studio_gate_series_ambiguous">이 시리즈에 폴더가 둘 이상 맞습니다: %1$s</string>
     <string name="studio_gate_folder_line">저장 폴더에 이 시리즈의 폴더가 이미 있습니다: %1$s. 둘 다 라이브러리에 남고 기존 폴더는 그대로 유지됩니다.</string>

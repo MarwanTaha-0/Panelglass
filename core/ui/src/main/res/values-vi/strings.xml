@@ -926,6 +926,14 @@
     <string name="studio_gate_empty">%1$s không có trang</string>
     <string name="studio_gate_too_long">%1$s có %2$d trang</string>
     <string name="studio_gate_too_many">Có %1$d chương, còn giới hạn để bắt đầu một lô là %2$d chương.</string>
+    <!-- One answer per row on the pre-flight sheet, in the words for what it does to that chapter alone. -->
+    <string name="studio_gate_answer_skip">Bỏ qua chương này</string>
+    <string name="studio_gate_answer_run_anyway">Vẫn chạy</string>
+    <string name="studio_gate_answer_run_both">Chạy cả hai</string>
+    <string name="studio_gate_answer_run_first">Chỉ chạy %1$s</string>
+    <string name="studio_gate_answer_keep_name">Lưu bằng tên riêng của nó</string>
+    <string name="studio_gate_start_batch">Bắt đầu lô</string>
+    <string name="studio_gate_start_answers_note">Các chương bị bỏ qua ở trên sẽ không chạy. Không có gì đã có trong thư mục bị thay thế.</string>
     <string name="studio_gate_unreadable">Không đọc được %1$s như %2$s</string>
     <string name="studio_gate_series_ambiguous">Bộ truyện này khớp với nhiều thư mục: %1$s</string>
     <string name="studio_gate_folder_line">Thư mục lưu đã có thư mục của bộ truyện này: %1$s. Cả hai vẫn ở trong thư viện của bạn, và cái đang có giữ nguyên như cũ.</string>

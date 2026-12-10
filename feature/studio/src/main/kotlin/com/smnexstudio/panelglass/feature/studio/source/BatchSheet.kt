@@ -828,6 +828,8 @@ internal fun ProblemsSheetBody(
 internal fun GateSheet(
     questions: List<BatchPreflight.Question>,
     onChoice: (MihonViewModel.GateChoice) -> Unit,
+    answers: Map<Int, BatchPreflight.Option?> = emptyMap(),
+    onAnswer: (Int, BatchPreflight.Option) -> Unit = { _, _ -> },
     covers: List<CoverCandidate> = emptyList(),
     online: List<OnlineCover> = emptyList(),
     onlineThumbs: Map<String, Bitmap> = emptyMap(),
@@ -852,6 +854,8 @@ internal fun GateSheet(
         GateSheetBody(
             questions = questions,
             onChoice = onChoice,
+            answers = answers,
+            onAnswer = onAnswer,
             covers = covers,
             online = online,
             onlineThumbs = onlineThumbs,
@@ -879,6 +883,8 @@ internal fun GateSheet(
 internal fun GateSheetBody(
     questions: List<BatchPreflight.Question>,
     onChoice: (MihonViewModel.GateChoice) -> Unit = {},
+    answers: Map<Int, BatchPreflight.Option?> = emptyMap(),
+    onAnswer: (Int, BatchPreflight.Option) -> Unit = { _, _ -> },
     covers: List<CoverCandidate> = emptyList(),
     online: List<OnlineCover> = emptyList(),
     onlineThumbs: Map<String, Bitmap> = emptyMap(),
@@ -975,8 +981,28 @@ internal fun GateSheetBody(
                         )
                     }
                 }
-                questions.forEach { question ->
+                questions.forEachIndexed { index, question ->
                     Text(gateLine(question), fontSize = 14.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp))
+                    // The answers this row can keep its word about, drawn as chips with the chosen one ringed: the run
+                    // follows the rows now, so a row with two answers has to say which of them it will take. A row
+                    // whose answers are not built yet draws none rather than one that would fail.
+                    val offered = BatchPreflight.options(question).filter { BatchPreflight.wired(it) }
+                    if (offered.size > 1) {
+                        val picked = answers[index]
+                        FlowRow(
+                            Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            offered.forEach { option ->
+                                AnswerChip(
+                                    text = answerLabel(option),
+                                    picked = picked == option,
+                                    onClick = { onAnswer(index, option) },
+                                )
+                            }
+                        }
+                    }
                     if (question is BatchPreflight.Question.CoverChoice) {
                         CoverGrid(
                             covers = covers,
@@ -1004,7 +1030,7 @@ internal fun GateSheetBody(
                     text = stringResource(
                         if (chosenCover != null) UiR.string.studio_gate_start_cover else UiR.string.studio_gate_start_no_cover,
                     ),
-                    onClick = { onChoice(MihonViewModel.GateChoice.START_ALL) },
+                    onClick = { onChoice(MihonViewModel.GateChoice.START) },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 // Marwan's call: the way out keeps the accent colour, so it reads as a real answer and not as small print.
@@ -1038,46 +1064,35 @@ internal fun GateSheetBody(
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(12.dp))
-            if (result.hasSkippable) {
-                PrimaryPill(
-                    text = stringResource(UiR.string.studio_gate_skip_start),
-                    onClick = { onChoice(MihonViewModel.GateChoice.SKIP_PROBLEMS) },
-                    enabled = !result.blocking,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    stringResource(UiR.string.studio_gate_skip_note), fontSize = 12.sp, color = Tokens.InkFaint,
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    textAlign = TextAlign.Center,
-                )
-            } else {
-                // The button says what it will do with the cover, because the tile row alone leaves the question
-                // open: a ring is not an answer, and "Start anyway" talked about the problems instead of the cover.
-                val asks = questions.any { it is BatchPreflight.Question.CoverChoice || it is BatchPreflight.Question.CoverNotOurs }
-                val keepsOurs = questions.any { it is BatchPreflight.Question.CoverNotOurs }
-                val start = when {
-                    // Where the batch writes is the answer that changes what runs, so the button says it before it says
-                    // anything about the cover.
-                    folder != null && chosenFolder != null -> stringResource(UiR.string.studio_gate_start_in, folder.trans)
-                    folder != null -> stringResource(UiR.string.studio_gate_start_in, folder.folder)
-                    chosenCover != null -> stringResource(UiR.string.studio_gate_start_cover)
-                    keepsOurs -> stringResource(UiR.string.studio_gate_start_keep_cover)
-                    // The grid always offers "No cover" now, so an untouched grid is that answer already given.
-                    asks -> stringResource(UiR.string.studio_gate_start_no_cover)
-                    else -> stringResource(UiR.string.studio_gate_start)
-                }
-                PrimaryPill(
-                    text = start,
-                    onClick = { onChoice(MihonViewModel.GateChoice.START_ALL) },
-                    enabled = !result.blocking,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    stringResource(UiR.string.studio_gate_start_note), fontSize = 12.sp, color = Tokens.InkFaint,
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    textAlign = TextAlign.Center,
-                )
+            // One answer for the whole sheet, because every row above already answers for itself: Start runs what the
+            // rows say. The words about the cover and the folder stay, since those two are chosen by their own controls
+            // rather than by a row.
+            val asks = questions.any { it is BatchPreflight.Question.CoverChoice || it is BatchPreflight.Question.CoverNotOurs }
+            val keepsOurs = questions.any { it is BatchPreflight.Question.CoverNotOurs }
+            val start = when {
+                // Where the batch writes is the answer that changes what runs, so the button says it before it says
+                // anything about the cover.
+                folder != null && chosenFolder != null -> stringResource(UiR.string.studio_gate_start_in, folder.trans)
+                folder != null -> stringResource(UiR.string.studio_gate_start_in, folder.folder)
+                chosenCover != null -> stringResource(UiR.string.studio_gate_start_cover)
+                keepsOurs -> stringResource(UiR.string.studio_gate_start_keep_cover)
+                // The grid always offers "No cover" now, so an untouched grid is that answer already given.
+                asks -> stringResource(UiR.string.studio_gate_start_no_cover)
+                else -> stringResource(UiR.string.studio_gate_start_batch)
             }
+            PrimaryPill(
+                text = start,
+                onClick = { onChoice(MihonViewModel.GateChoice.START) },
+                enabled = !result.blocking,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            // The note says what the sheet will do with the rows he left alone, because the chapters named above are
+            // not a warning any more: each one carries the answer the run will take.
+            Text(
+                stringResource(UiR.string.studio_gate_start_answers_note), fontSize = 12.sp, color = Tokens.InkFaint,
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                textAlign = TextAlign.Center,
+            )
             Spacer(Modifier.height(8.dp))
     }
 }
@@ -1092,6 +1107,42 @@ private fun FolderChoice(folder: String, trans: String, chosen: String?, onChoos
     Column(Modifier.fillMaxWidth().padding(start = 4.dp, top = 2.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FolderOption(folder, picked = chosen == null, onClick = { onChoose(null) })
         FolderOption(trans, picked = chosen == trans, onClick = { onChoose(trans) })
+    }
+}
+
+/** The words for one answer, in the row's own terms. Only the answers the sheet draws reach this. */
+@Composable
+private fun answerLabel(option: BatchPreflight.Option): String = when (option) {
+    is BatchPreflight.Option.Skip -> stringResource(UiR.string.studio_gate_answer_skip)
+    is BatchPreflight.Option.RunAnyway -> stringResource(UiR.string.studio_gate_answer_run_anyway)
+    is BatchPreflight.Option.RunBoth -> stringResource(UiR.string.studio_gate_answer_run_both)
+    is BatchPreflight.Option.RunFirst -> stringResource(UiR.string.studio_gate_answer_run_first, option.name)
+    is BatchPreflight.Option.KeepName -> stringResource(UiR.string.studio_gate_answer_keep_name)
+    // Every other answer is kept off the sheet by BatchPreflight.wired until its work exists, so there are no words
+    // for it here: a label with nothing behind it would be the failing answer this sheet must not show.
+    else -> ""
+}
+
+/**
+ * One answer to one row, ringed when it is the one the run will take.
+ *
+ * The ring is what makes Start predictable: with every row carrying its own answer, a row with two chips and no mark
+ * would leave him guessing which one runs.
+ */
+@Composable
+private fun AnswerChip(text: String, picked: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.clip(RoundedCornerShape(20.dp))
+            .border(if (picked) 2.dp else 1.dp, if (picked) Tokens.Ink else Tokens.Border, RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text, fontSize = 13.sp,
+            color = if (picked) Tokens.Ink else Tokens.InkSoft,
+            fontWeight = if (picked) FontWeight.W700 else FontWeight.W500,
+        )
     }
 }
 
@@ -1224,7 +1275,7 @@ private fun GateCoverScreen(
                 text = stringResource(
                     if (chosen != null) UiR.string.studio_gate_start_cover else UiR.string.studio_gate_start_no_cover,
                 ),
-                onClick = { onChoice(MihonViewModel.GateChoice.START_ALL) },
+                onClick = { onChoice(MihonViewModel.GateChoice.START) },
                 enabled = chosen == null || ready,
                 modifier = Modifier.fillMaxWidth(),
             )

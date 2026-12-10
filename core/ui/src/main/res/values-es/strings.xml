@@ -943,6 +943,14 @@
     <string name="studio_gate_empty">%1$s no tiene páginas</string>
     <string name="studio_gate_too_long">%1$s tiene %2$d páginas</string>
     <string name="studio_gate_too_many">%1$d capítulos, y el máximo para empezar un lote es %2$d.</string>
+    <!-- One answer per row on the pre-flight sheet, in the words for what it does to that chapter alone. -->
+    <string name="studio_gate_answer_skip">Saltar este capítulo</string>
+    <string name="studio_gate_answer_run_anyway">Ejecutar de todos modos</string>
+    <string name="studio_gate_answer_run_both">Ejecutar los dos</string>
+    <string name="studio_gate_answer_run_first">Ejecutar solo %1$s</string>
+    <string name="studio_gate_answer_keep_name">Guardar con su propio nombre</string>
+    <string name="studio_gate_start_batch">Empezar el lote</string>
+    <string name="studio_gate_start_answers_note">Los capítulos omitidos arriba no se ejecutan. Nada de lo que ya está en la carpeta se reemplaza.</string>
     <string name="studio_gate_unreadable">%1$s no se puede leer como %2$s</string>
     <string name="studio_gate_series_ambiguous">Más de una carpeta coincide con esta serie: %1$s</string>
     <string name="studio_gate_folder_line">La carpeta de guardado ya tiene una carpeta para esta serie: %1$s. Las dos se quedan en tu biblioteca, y la que ya está se deja exactamente como está.</string>

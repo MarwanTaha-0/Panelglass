@@ -943,6 +943,14 @@
     <string name="studio_gate_empty">%1$s में कोई पेज नहीं है</string>
     <string name="studio_gate_too_long">%1$s में %2$d पेज हैं</string>
     <string name="studio_gate_too_many">%1$d अध्याय हैं, जबकि बैच शुरू करने की सीमा %2$d अध्याय है।</string>
+    <!-- One answer per row on the pre-flight sheet, in the words for what it does to that chapter alone. -->
+    <string name="studio_gate_answer_skip">इस अध्याय को छोड़ें</string>
+    <string name="studio_gate_answer_run_anyway">फिर भी चलाएँ</string>
+    <string name="studio_gate_answer_run_both">दोनों चलाएँ</string>
+    <string name="studio_gate_answer_run_first">सिर्फ़ %1$s चलाएँ</string>
+    <string name="studio_gate_answer_keep_name">इसके अपने नाम से सहेजें</string>
+    <string name="studio_gate_start_batch">बैच शुरू करें</string>
+    <string name="studio_gate_start_answers_note">ऊपर छोड़े गए अध्याय नहीं चलेंगे। फ़ोल्डर में पहले से मौजूद कुछ भी बदला नहीं जाएगा।</string>
     <string name="studio_gate_unreadable">%1$s को %2$s के रूप में नहीं पढ़ा जा सकता</string>
     <string name="studio_gate_series_ambiguous">यह सीरीज़ एक से ज़्यादा फ़ोल्डर से मिलती है: %1$s</string>
     <string name="studio_gate_folder_line">सेव फ़ोल्डर में इस सीरीज़ का फ़ोल्डर पहले से है: %1$s। दोनों आपकी लाइब्रेरी में रहते हैं, और जो पहले से है वह जैसा है वैसा ही रहता है।</string>

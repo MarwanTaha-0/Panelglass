@@ -926,6 +926,14 @@
     <string name="studio_gate_empty">%1$s tidak punya halaman</string>
     <string name="studio_gate_too_long">%1$s punya %2$d halaman</string>
     <string name="studio_gate_too_many">Ada %1$d bab, sedangkan batas untuk memulai batch adalah %2$d bab.</string>
+    <!-- One answer per row on the pre-flight sheet, in the words for what it does to that chapter alone. -->
+    <string name="studio_gate_answer_skip">Lewati bab ini</string>
+    <string name="studio_gate_answer_run_anyway">Jalankan saja</string>
+    <string name="studio_gate_answer_run_both">Jalankan keduanya</string>
+    <string name="studio_gate_answer_run_first">Hanya jalankan %1$s</string>
+    <string name="studio_gate_answer_keep_name">Simpan dengan namanya sendiri</string>
+    <string name="studio_gate_start_batch">Mulai batch</string>
+    <string name="studio_gate_start_answers_note">Bab yang dilewati di atas tidak dijalankan. Tidak ada yang sudah ada di folder yang diganti.</string>
     <string name="studio_gate_unreadable">%1$s tidak bisa dibaca sebagai %2$s</string>
     <string name="studio_gate_series_ambiguous">Seri ini cocok dengan lebih dari satu folder: %1$s</string>
     <string name="studio_gate_folder_line">Folder simpan sudah punya folder untuk seri ini: %1$s. Keduanya tetap di pustaka, dan yang sudah ada tetap apa adanya.</string>

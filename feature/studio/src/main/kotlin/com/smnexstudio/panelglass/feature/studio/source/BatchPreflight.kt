@@ -145,6 +145,9 @@ object BatchPreflight {
         is Question.ChapterExists -> listOf(
             Option.Skip(question.folder),
             Option.CopyBeside(question.folder),
+            // Running it anyway is what the sheet offered for every chapter at once before the rows could answer for
+            // themselves. The folder it is about is named on the row, so the answer stays where the decision is.
+            Option.RunAnyway(question.folder, 0),
             Option.Bin(question.folder),
             Option.DeleteForever(question.folder),
         )
@@ -208,6 +211,22 @@ object BatchPreflight {
             }
         }
         return cap?.let { run.take(it) } ?: run
+    }
+
+    /**
+     * Whether the sheet can offer this answer today.
+     *
+     * An answer is drawn only where the work behind it exists. Copy-beside, the two answers that remove something, the
+     * two folder answers and the cover-beside answer all need the writer and the folder side changed first, so a row
+     * that has them carries only the answers it can keep its word about. An answer that cannot work here is absent
+     * rather than shown and failing.
+     */
+    fun wired(option: Option): Boolean = when (option) {
+        is Option.Skip, is Option.RunBoth, is Option.RunFirst, is Option.KeepName, is Option.RunAnyway,
+        is Option.FirstChapters -> true
+        is Option.CopyBeside, is Option.Bin, is Option.DeleteForever, is Option.IntoExisting, is Option.IntoTrans,
+        is Option.KeepCover, is Option.CoverBeside, is Option.Folder -> false
+        Option.Stop -> false
     }
 
     /** The questions, in the order they should be shown; empty means the batch can start on its own. */

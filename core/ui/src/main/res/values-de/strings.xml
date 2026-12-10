@@ -943,6 +943,14 @@
     <string name="studio_gate_empty">%1$s hat keine Seiten</string>
     <string name="studio_gate_too_long">%1$s hat %2$d Seiten</string>
     <string name="studio_gate_too_many">%1$d Kapitel, und die Grenze zum Starten eines Stapels ist %2$d.</string>
+    <!-- One answer per row on the pre-flight sheet, in the words for what it does to that chapter alone. -->
+    <string name="studio_gate_answer_skip">Dieses Kapitel überspringen</string>
+    <string name="studio_gate_answer_run_anyway">Trotzdem ausführen</string>
+    <string name="studio_gate_answer_run_both">Beide ausführen</string>
+    <string name="studio_gate_answer_run_first">Nur %1$s ausführen</string>
+    <string name="studio_gate_answer_keep_name">Unter eigenem Namen speichern</string>
+    <string name="studio_gate_start_batch">Stapel starten</string>
+    <string name="studio_gate_start_answers_note">Die oben ausgelassenen Kapitel laufen nicht. Nichts im Ordner Vorhandenes wird ersetzt.</string>
     <string name="studio_gate_unreadable">%1$s lässt sich nicht als %2$s lesen</string>
     <string name="studio_gate_series_ambiguous">Mehr als ein Ordner passt zu dieser Serie: %1$s</string>
     <string name="studio_gate_folder_line">Im Speicherordner gibt es schon einen Ordner für diese Serie: %1$s. Beide bleiben in deiner Bibliothek, und der vorhandene bleibt genau so, wie er ist.</string>

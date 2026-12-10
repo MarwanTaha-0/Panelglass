@@ -943,6 +943,14 @@
     <string name="studio_gate_empty">%1$s não tem páginas</string>
     <string name="studio_gate_too_long">%1$s tem %2$d páginas</string>
     <string name="studio_gate_too_many">%1$d capítulos, e o máximo para começar um lote é %2$d.</string>
+    <!-- One answer per row on the pre-flight sheet, in the words for what it does to that chapter alone. -->
+    <string name="studio_gate_answer_skip">Pular este capítulo</string>
+    <string name="studio_gate_answer_run_anyway">Executar mesmo assim</string>
+    <string name="studio_gate_answer_run_both">Executar os dois</string>
+    <string name="studio_gate_answer_run_first">Executar só %1$s</string>
+    <string name="studio_gate_answer_keep_name">Salvar com o próprio nome</string>
+    <string name="studio_gate_start_batch">Iniciar o lote</string>
+    <string name="studio_gate_start_answers_note">Os capítulos ignorados acima não são executados. Nada do que já está na pasta é substituído.</string>
     <string name="studio_gate_unreadable">%1$s não pode ser lido como %2$s</string>
     <string name="studio_gate_series_ambiguous">Mais de uma pasta corresponde a esta série: %1$s</string>
     <string name="studio_gate_folder_line">A pasta de salvamento já tem uma pasta para esta série: %1$s. As duas ficam na sua biblioteca, e a que já está lá é deixada exatamente como está.</string>

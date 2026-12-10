@@ -943,6 +943,14 @@
     <string name="studio_gate_empty">%1$s non ha pagine</string>
     <string name="studio_gate_too_long">%1$s ha %2$d pagine</string>
     <string name="studio_gate_too_many">%1$d capitoli, e il massimo per iniziare un lotto è %2$d.</string>
+    <!-- One answer per row on the pre-flight sheet, in the words for what it does to that chapter alone. -->
+    <string name="studio_gate_answer_skip">Salta questo capitolo</string>
+    <string name="studio_gate_answer_run_anyway">Esegui comunque</string>
+    <string name="studio_gate_answer_run_both">Esegui entrambi</string>
+    <string name="studio_gate_answer_run_first">Esegui solo %1$s</string>
+    <string name="studio_gate_answer_keep_name">Salva con il suo nome</string>
+    <string name="studio_gate_start_batch">Avvia il lotto</string>
+    <string name="studio_gate_start_answers_note">I capitoli saltati sopra non vengono eseguiti. Nulla di ciò che è già nella cartella viene sostituito.</string>
     <string name="studio_gate_unreadable">%1$s non è leggibile come %2$s</string>
     <string name="studio_gate_series_ambiguous">Più di una cartella corrisponde a questa serie: %1$s</string>
     <string name="studio_gate_folder_line">La cartella di salvataggio ha già una cartella per questa serie: %1$s. Restano entrambe nella tua libreria, e quella già presente viene lasciata esattamente com\'è.</string>

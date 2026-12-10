@@ -1063,6 +1063,14 @@
     <string name="studio_gate_empty">%1$s has no pages</string>
     <string name="studio_gate_too_long">%1$s has %2$d pages</string>
     <string name="studio_gate_too_many">%1$d chapters, more than the %2$d a batch starts with</string>
+    <!-- One answer per row on the pre-flight sheet, in the words for what it does to that chapter alone. -->
+    <string name="studio_gate_answer_skip">Skip this chapter</string>
+    <string name="studio_gate_answer_run_anyway">Run it anyway</string>
+    <string name="studio_gate_answer_run_both">Run both</string>
+    <string name="studio_gate_answer_run_first">Run only %1$s</string>
+    <string name="studio_gate_answer_keep_name">Save it under its own name</string>
+    <string name="studio_gate_start_batch">Start the batch</string>
+    <string name="studio_gate_start_answers_note">The chapters left out above do not run. Nothing already in the folder is replaced.</string>
     <string name="studio_cover_screen_title">Cover for this batch</string>
     <string name="studio_cover_screen_note">Pick a cover from the catalogue or from the folder&#8217;s own pages. Nothing is written until you start.</string>
     <string name="studio_cover_cancel">Cancel, nothing gets translated</string>

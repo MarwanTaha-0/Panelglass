@@ -106,6 +106,8 @@ fun MihonScreen(
     val settings by vm.current.collectAsStateWithLifecycle()
     val fontFavourites by vm.fontFavourites.collectAsStateWithLifecycle(initialValue = emptyList())
     val gate by vm.gate.collectAsStateWithLifecycle()
+    // The answers the rows carry: each one starts on what its row recommends, so Start runs the sheet as it is drawn.
+    val gateAnswers by vm.gateAnswers.collectAsStateWithLifecycle()
     val starting by vm.starting.collectAsStateWithLifecycle()
     val problems by vm.problems.collectAsStateWithLifecycle()
     // The save folder picker for the problems sheet: the row asks, the system picker answers, and the chapters that
@@ -233,6 +235,8 @@ fun MihonScreen(
             GateSheet(
                 questions = gate,
                 onChoice = vm::confirmGate,
+                answers = gateAnswers,
+                onAnswer = vm::answerGate,
                 covers = coverChoices,
                 online = onlineCovers,
                 onlineThumbs = onlineThumbs,

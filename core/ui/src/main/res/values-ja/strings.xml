@@ -926,6 +926,14 @@
     <string name="studio_gate_empty">%1$s にページがありません</string>
     <string name="studio_gate_too_long">%1$s は %2$d ページあります</string>
     <string name="studio_gate_too_many">章が %1$d あります。バッチを始められる上限は %2$d です。</string>
+    <!-- One answer per row on the pre-flight sheet, in the words for what it does to that chapter alone. -->
+    <string name="studio_gate_answer_skip">このチャプターをスキップ</string>
+    <string name="studio_gate_answer_run_anyway">そのまま実行</string>
+    <string name="studio_gate_answer_run_both">両方実行</string>
+    <string name="studio_gate_answer_run_first">%1$s だけ実行</string>
+    <string name="studio_gate_answer_keep_name">元の名前で保存</string>
+    <string name="studio_gate_start_batch">バッチを開始</string>
+    <string name="studio_gate_start_answers_note">上でスキップしたチャプターは実行されません。フォルダーにあるものは置き換えません。</string>
     <string name="studio_gate_unreadable">%1$s を %2$s として読み取れません</string>
     <string name="studio_gate_series_ambiguous">このシリーズには複数のフォルダが一致します: %1$s</string>
     <string name="studio_gate_folder_line">保存フォルダには、このシリーズのフォルダがすでにあります: %1$s。どちらもライブラリに残り、既存のものはそのまま変わりません。</string>

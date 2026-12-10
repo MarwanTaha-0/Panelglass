@@ -977,6 +977,14 @@
     <string name="studio_gate_empty">В %1$s нет страниц</string>
     <string name="studio_gate_too_long">В %1$s %2$d страниц</string>
     <string name="studio_gate_too_many">Глав: %1$d, а предел для запуска пакета — %2$d.</string>
+    <!-- One answer per row on the pre-flight sheet, in the words for what it does to that chapter alone. -->
+    <string name="studio_gate_answer_skip">Пропустить эту главу</string>
+    <string name="studio_gate_answer_run_anyway">Всё равно запустить</string>
+    <string name="studio_gate_answer_run_both">Запустить оба</string>
+    <string name="studio_gate_answer_run_first">Запустить только %1$s</string>
+    <string name="studio_gate_answer_keep_name">Сохранить под своим именем</string>
+    <string name="studio_gate_start_batch">Запустить пакет</string>
+    <string name="studio_gate_start_answers_note">Пропущенные выше главы не запускаются. Ничего из уже лежащего в папке не заменяется.</string>
     <string name="studio_gate_unreadable">%1$s нельзя прочитать как %2$s</string>
     <string name="studio_gate_series_ambiguous">Этой серии соответствует больше одной папки: %1$s</string>
     <string name="studio_gate_folder_line">В папке сохранения уже есть папка для этой серии: %1$s. Обе остаются в вашей библиотеке, а существующая остаётся точно такой, как есть.</string>

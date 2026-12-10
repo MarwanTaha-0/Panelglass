@@ -926,6 +926,14 @@
     <string name="studio_gate_empty">%1$s 沒有頁面</string>
     <string name="studio_gate_too_long">%1$s 有 %2$d 頁</string>
     <string name="studio_gate_too_many">共有 %1$d 章，而開始批次處理的上限是 %2$d 章。</string>
+    <!-- One answer per row on the pre-flight sheet, in the words for what it does to that chapter alone. -->
+    <string name="studio_gate_answer_skip">跳過這一話</string>
+    <string name="studio_gate_answer_run_anyway">仍然執行</string>
+    <string name="studio_gate_answer_run_both">兩個都執行</string>
+    <string name="studio_gate_answer_run_first">只執行 %1$s</string>
+    <string name="studio_gate_answer_keep_name">用它的原名儲存</string>
+    <string name="studio_gate_start_batch">開始批次</string>
+    <string name="studio_gate_start_answers_note">上面跳過的章節不會執行。資料夾裡已有的內容不會被取代。</string>
     <string name="studio_gate_unreadable">%1$s 無法以 %2$s 讀取</string>
     <string name="studio_gate_series_ambiguous">這個系列對應多個資料夾：%1$s</string>
     <string name="studio_gate_folder_line">儲存資料夾裡已經有這個系列的資料夾：%1$s。兩者都會留在你的書庫裡，既有的那個保持原樣。</string>

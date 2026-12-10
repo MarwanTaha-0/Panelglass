@@ -251,6 +251,20 @@ class MihonViewModel @Inject constructor(
      */
     val gate = MutableStateFlow<List<BatchPreflight.Question>>(emptyList())
 
+    /**
+     * What each row on the sheet is set to, by the question's place in the list.
+     *
+     * Every row starts on the answer it recommends, so a batch can start without him touching a row he agrees with, and
+     * only the rows he changes are his answers rather than the sheet's. The list is indexed rather than keyed by the
+     * question itself because two rows can be about the same thing in different words.
+     */
+    val gateAnswers = MutableStateFlow<Map<Int, BatchPreflight.Option?>>(emptyMap())
+
+    /** His answer for one row: the one the row draws as chosen, and the one the run follows. */
+    fun answerGate(index: Int, option: BatchPreflight.Option?) {
+        gateAnswers.value = gateAnswers.value + (index to option)
+    }
+
     /** The cover pictures the gate offers, and the one he picked; empty and null when there is nothing to choose. */
     val coverChoices = MutableStateFlow<List<CoverCandidate>>(emptyList())
     val chosenCover = MutableStateFlow<CoverPick?>(null)
@@ -655,6 +669,9 @@ class MihonViewModel @Inject constructor(
             if (asked.isNotEmpty() || where != null) {
                 held = series to indexes
                 gate.value = asked
+                gateAnswers.value = asked.mapIndexed { index, question ->
+                    index to BatchPreflight.recommended(question)
+                }.toMap()
                 return@launch
             }
             startingJob = viewModelScope.launch {
@@ -664,26 +681,26 @@ class MihonViewModel @Inject constructor(
     }
 
     /** What the user chose behind the gate. The gate states what it found; the choice is his. */
-    enum class GateChoice { START_ALL, SKIP_PROBLEMS, CANCEL }
+    enum class GateChoice { START, CANCEL }
 
     /**
-     * The user's answer: run everything it found a question about, run the rest without the chapters that cannot be
-     * written, or run nothing at all. A batch never starts on a choice the questions do not allow.
+     * The user's answer to the sheet: run what the rows say, or run nothing at all. Every row already carries its own
+     * answer - the recommended one unless he changed it - so there is no longer one answer for all of them.
      */
     fun confirmGate(choice: GateChoice) {
         val (series, indexes) = held ?: return
         held = null
         val questions = gate.value
+        val answers = gateAnswers.value
         gate.value = emptyList()
+        gateAnswers.value = emptyMap()
         folderChoice.value = null
         if (choice == GateChoice.CANCEL) return
         val chosen = indexes.mapNotNull { series.chapters.getOrNull(it) }
         if (chosen.isEmpty()) return
-        val run = when (choice) {
-            GateChoice.START_ALL -> chosen
-            GateChoice.SKIP_PROBLEMS -> BatchPreflight.Result(questions).withoutProblems(chosen)
-            GateChoice.CANCEL -> return
-        }
+        // The rows decide which chapters run; a row he did not touch runs the answer it recommends, so nothing here
+        // can start on an answer nobody gave.
+        val run = BatchPreflight.plan(questions, questions.indices.map { answers[it] }, chosen)
         if (run.isEmpty()) return
         val cover = chosenCover.value
         val crop = coverCrop.value
