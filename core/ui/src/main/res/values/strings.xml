@@ -1051,8 +1051,8 @@
     <string name="running_chapter_of">Chapter %1$d of %2$d</string>
     <string name="running_pages">%1$d/%2$d pages</string>
     <string name="running_working">Working</string>
-    <string name="cover_write_title">Save the cover into the library folder?</string>
-    <string name="cover_write_body">The cover you picked goes into the %1$s folder in your Mihon library, so Mihon shows it too. You pick the folder once.</string>
-    <string name="cover_write_allow">Pick the folder</string>
+    <string name="cover_write_title">Allow writing in Mihon\'s local folder?</string>
+    <string name="cover_write_body">The cover goes into the series folder inside Mihon\'s local folder. The permission is for the local folder as a whole, covers every series in it, and is asked for once.</string>
+    <string name="cover_write_allow">Choose the local folder</string>
     <string name="cover_write_later">Not now</string>
 </resources>

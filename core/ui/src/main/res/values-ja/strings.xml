@@ -993,8 +993,8 @@
     <string name="running_chapter_of">%1$d / %2$d章</string>
     <string name="running_pages">%1$d/%2$d ページ</string>
     <string name="running_working">作業中</string>
-    <string name="cover_write_title">表紙をライブラリのフォルダーに保存しますか？</string>
-    <string name="cover_write_body">選んだ表紙はMihonライブラリの%1$sフォルダーに保存され、Mihonでも表示されます。フォルダーを選ぶのは一度だけです。</string>
-    <string name="cover_write_allow">フォルダーを選ぶ</string>
+    <string name="cover_write_title">Mihonのlocalフォルダーへの書き込みを許可しますか？</string>
+    <string name="cover_write_body">表紙はMihonのlocalフォルダー内のシリーズフォルダーに保存されます。許可はlocalフォルダー全体に対するもので、その中のすべてのシリーズが対象になり、尋ねるのは一度だけです。</string>
+    <string name="cover_write_allow">localフォルダーを選ぶ</string>
     <string name="cover_write_later">あとで</string>
 </resources>

@@ -106,6 +106,7 @@ import com.smnexstudio.panelglass.feature.studio.source.MihonScan
 import com.smnexstudio.panelglass.feature.studio.source.SourceTree
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -233,11 +234,34 @@ class MangaViewModel @Inject constructor(
     /** The series name while the one ask for the write grant is up; null when it is not. */
     val coverWriteAsk = MutableStateFlow<String?>(null)
 
-    /** He agreed: the same folder picked again, now with writing, and the cover goes in. */
+    /** The library folder he already picked, so the grant is asked for on that folder rather than a new one. */
+    val libraryTree: StateFlow<String?> = settings.settings
+        .map { it.mihonTreeUri }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * He agreed: the write grant is taken on the library folder as a whole, once, and every series folder inside it is
+     * covered from then on - which is why the pick is checked rather than trusted. The saved tree is the one that
+     * counts; a folder above it (he picked a parent) becomes the tree, since the grant then covers everything the scan
+     * reads; anything else leaves the grant as it was and the cover as the app's own copy.
+     */
     fun allowCoverWrite(picked: Uri) = viewModelScope.launch {
         coverWriteAsk.value = null
-        if (!withContext(Dispatchers.IO) { folders.adoptWriting(picked) }) return@launch
-        librarySeries()?.let { writeCover(it) }
+        val saved = withContext(Dispatchers.IO) { settings.settings.first().mihonTreeUri }
+        val series = librarySeries()
+        when {
+            saved == null || series == null -> Unit
+            picked.toString() == saved -> {
+                if (withContext(Dispatchers.IO) { folders.adoptWriting(picked) }) writeCover(series)
+            }
+            series.toString().startsWith(picked.toString()) -> {
+                if (withContext(Dispatchers.IO) { folders.adoptWriting(picked) }) {
+                    withContext(Dispatchers.IO) { settings.setMihonTreeUri(picked.toString()) }
+                    writeCover(series)
+                }
+            }
+            else -> Unit
+        }
     }
 
     /** Not now: nothing is written and the cover stays the app's own copy. */
@@ -297,7 +321,9 @@ fun MangaScreen(
     val cover by vm.cover.collectAsStateWithLifecycle()
     val coverFailed by vm.coverFailed.collectAsStateWithLifecycle()
     val coverWriteAsk by vm.coverWriteAsk.collectAsStateWithLifecycle()
-    // The write grant is the system picker's to give, on the same folder he already chose as his library.
+    val libraryTree by vm.libraryTree.collectAsStateWithLifecycle()
+    // The write grant is the system picker's to give, and it opens on the library folder he already chose: the grant is
+    // on that folder as a whole, so what he is doing here is confirming it, not choosing a new one.
     val writeGrant = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { picked ->
         if (picked != null) vm.allowCoverWrite(picked)
     }
@@ -398,7 +424,11 @@ fun MangaScreen(
     if (editing) MangaSheet(m, stringResource(UiR.string.studio_edit_manga), onDismiss = { editing = false }) { edited, _ -> editing = false; vm.save(edited) }
     if (choosingSource) ImportSourceSheet(onPick = { onImport(it, m.id) }, onDismiss = { choosingSource = false })
     coverWriteAsk?.let { series ->
-        CoverWriteDialog(series, onAllow = { writeGrant.launch(null) }, onNotNow = vm::skipCoverWrite)
+        CoverWriteDialog(
+            series,
+            onAllow = { writeGrant.launch(libraryTree?.let { runCatching { Uri.parse(it) }.getOrNull() }) },
+            onNotNow = vm::skipCoverWrite,
+        )
     }
     if (deletingManga) ConfirmDialog(
         stringResource(UiR.string.studio_delete_manga), stringResource(UiR.string.studio_delete_manga_confirm),

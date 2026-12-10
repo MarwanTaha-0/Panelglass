@@ -1017,8 +1017,8 @@
     <string name="running_chapter_of">Chapitre %1$d sur %2$d</string>
     <string name="running_pages">%1$d/%2$d pages</string>
     <string name="running_working">En cours</string>
-    <string name="cover_write_title">Enregistrer la couverture dans le dossier de la bibliothèque ?</string>
-    <string name="cover_write_body">La couverture choisie va dans le dossier %1$s de ta bibliothèque Mihon, pour que Mihon l\'affiche aussi. Tu choisis le dossier une seule fois.</string>
-    <string name="cover_write_allow">Choisir le dossier</string>
+    <string name="cover_write_title">Autoriser l\'écriture dans le dossier local de Mihon ?</string>
+    <string name="cover_write_body">La couverture va dans le dossier de la série, dans le dossier local de Mihon. L\'autorisation porte sur le dossier local entier, couvre toutes les séries qu\'il contient et n\'est demandée qu\'une fois.</string>
+    <string name="cover_write_allow">Choisir le dossier local</string>
     <string name="cover_write_later">Pas maintenant</string>
 </resources>

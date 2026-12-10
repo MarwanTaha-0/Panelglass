@@ -1017,8 +1017,8 @@
     <string name="running_chapter_of">Capítulo %1$d de %2$d</string>
     <string name="running_pages">%1$d/%2$d páginas</string>
     <string name="running_working">A trabalhar</string>
-    <string name="cover_write_title">Salvar a capa na pasta da biblioteca?</string>
-    <string name="cover_write_body">A capa escolhida vai para a pasta %1$s da sua biblioteca Mihon, para o Mihon também mostrá-la. Você escolhe a pasta uma vez.</string>
-    <string name="cover_write_allow">Escolher a pasta</string>
+    <string name="cover_write_title">Permitir escrita na pasta local do Mihon?</string>
+    <string name="cover_write_body">A capa vai para a pasta da série dentro da pasta local do Mihon. A permissão é para a pasta local inteira, cobre todas as séries nela e é pedida uma vez.</string>
+    <string name="cover_write_allow">Escolher a pasta local</string>
     <string name="cover_write_later">Agora não</string>
 </resources>
