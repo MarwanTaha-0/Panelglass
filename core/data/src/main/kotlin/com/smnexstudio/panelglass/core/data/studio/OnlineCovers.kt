@@ -37,6 +37,14 @@ data class OnlineCover(
 ) {
     /** What the tile says: the catalogue's own name, not the folder's. */
     val display: String get() = titles.firstOrNull().orEmpty()
+
+    /**
+     * The catalogue's other name for this same entry, when it lists one, for the line under the tile.
+     *
+     * It merges nothing: it is how the screen answers the question a person asks when two tiles look like one series,
+     * by showing that this entry is known by a second name rather than by hiding either of them.
+     */
+    val alias: String? get() = titles.drop(1).firstOrNull { it.isNotBlank() && CoverSearch.normalise(it) != CoverSearch.normalise(display) }
 }
 
 /**

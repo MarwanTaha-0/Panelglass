@@ -149,6 +149,16 @@ class OnlineCoversTest {
         assertEquals(1, found.size)
     }
 
+    @Test fun theAliasIsTheCatalogsOtherNameForTheSameEntry() {
+        val found = CoverSearch.parseAniList("""{"data":{"Page":{"media":[{"id":1,"title":{"romaji":"Na Honjaman Level Up","english":"Solo Leveling"},"coverImage":{"large":"https://s4.anilist.co/1.jpg"}}]}}}""")
+        assertEquals("Solo Leveling", found.single().alias)
+    }
+
+    @Test fun anEntryTheCatalogKnowsByOneNameOnlyHasNoAlias() {
+        assertNull(cover(listOf("Only I Level Up")).alias)
+        assertNull(cover(listOf("Solo Leveling", "solo_leveling")).alias)
+    }
+
     @Test fun aSeriesAlreadyAnsweredIsNotAskedAgain() = runTest {
         anilist.enqueue(MockResponse().setBody(anilistBody(1, 2, 3)))
         val covers = OnlineCovers()
