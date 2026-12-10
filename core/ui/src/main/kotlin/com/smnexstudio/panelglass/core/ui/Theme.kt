@@ -99,6 +99,31 @@ private fun shapesFor(theme: AppTheme): Shapes = when (theme.light) {
     )
 }
 
+/**
+ * The same typography with every style laid out in [direction].
+ *
+ * A Text that is given a `style` uses that style and not [LocalTextStyle], so a theme that set only the local left every
+ * line drawn through `MaterialTheme.typography` laid out by its first strong character: the import sheet's "PNG, JPEG,
+ * WebP or AVIF" note read its list backwards in Arabic. The direction has to sit on the styles too.
+ */
+private fun Typography.directed(direction: TextDirection): Typography = copy(
+    displayLarge = displayLarge.copy(textDirection = direction),
+    displayMedium = displayMedium.copy(textDirection = direction),
+    displaySmall = displaySmall.copy(textDirection = direction),
+    headlineLarge = headlineLarge.copy(textDirection = direction),
+    headlineMedium = headlineMedium.copy(textDirection = direction),
+    headlineSmall = headlineSmall.copy(textDirection = direction),
+    titleLarge = titleLarge.copy(textDirection = direction),
+    titleMedium = titleMedium.copy(textDirection = direction),
+    titleSmall = titleSmall.copy(textDirection = direction),
+    bodyLarge = bodyLarge.copy(textDirection = direction),
+    bodyMedium = bodyMedium.copy(textDirection = direction),
+    bodySmall = bodySmall.copy(textDirection = direction),
+    labelLarge = labelLarge.copy(textDirection = direction),
+    labelMedium = labelMedium.copy(textDirection = direction),
+    labelSmall = labelSmall.copy(textDirection = direction),
+)
+
 /** Theme-aware Material 3 wrapper supporting Default, Panel Pop, Soft Bloom, and Paper & Ink. */
 @Composable
 fun PanelglassTheme(theme: AppTheme = AppTheme.DEFAULT, content: @Composable () -> Unit) {
@@ -158,21 +183,24 @@ fun PanelglassTheme(theme: AppTheme = AppTheme.DEFAULT, content: @Composable () 
         scrim = colors.ink,
     )
 
+    // Every line follows the screen's own direction, not the direction of its first strong word. Compose lays a
+    // paragraph out by its first strong character, so a line that opens with a Latin name - a model, a folder path, a
+    // list of keyboard shortcuts - was laid out left to right inside an Arabic screen and read its list backwards: the
+    // first item sat at the left and an Arabic reader met the last one first. A line whose own content must decide can
+    // still say so, which is what the translation-notes field does.
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextDirection.Rtl else TextDirection.Ltr
+
     CompositionLocalProvider(
         LocalPanelglassColors provides colors,
         LocalAppTheme provides theme,
     ) {
         MaterialTheme(
             colorScheme = scheme,
-            typography = typographyFor(theme),
+            // The styles carry the direction as well as the local, because a Text handed its own `style` - which is what
+            // every line drawn through MaterialTheme.typography does - keeps that style instead of the local one.
+            typography = typographyFor(theme).directed(direction),
             shapes = shapesFor(theme),
         ) {
-            // Every line follows the screen's own direction, not the direction of its first strong word. Compose lays a
-            // paragraph out by its first strong character, so a line that opens with a Latin name - a model, a folder
-            // path, a list of keyboard shortcuts - was laid out left to right inside an Arabic screen and read its list
-            // backwards: the first item sat at the left and an Arabic reader met the last one first. A line whose own
-            // content must decide can still say so, which is what the translation-notes field does.
-            val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextDirection.Rtl else TextDirection.Ltr
             CompositionLocalProvider(
                 LocalTextStyle provides LocalTextStyle.current.copy(textDirection = direction),
                 content = content,
