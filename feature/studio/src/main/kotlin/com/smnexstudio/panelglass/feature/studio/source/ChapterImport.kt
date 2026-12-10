@@ -41,8 +41,12 @@ class ChapterImport @Inject constructor(private val repo: StudioRepository) {
                 }
             }
         } catch (e: CancellationException) {
-            val series = created.firstOrNull()?.let { repo.getChapter(it)?.mangaId }
-            withContext(NonCancellable) { undo(created, series, madeManga) }
+            // Everything the undo needs is read inside [NonCancellable], the series included: a suspending call made
+            // after the cancellation has landed throws before it runs, which would leave the whole undo undone.
+            withContext(NonCancellable) {
+                val series = created.firstOrNull()?.let { repo.getChapter(it)?.mangaId }
+                undo(created, series, madeManga)
+            }
             throw e
         }
         return Copied(created.firstOrNull()?.let { repo.getChapter(it)?.mangaId }, created)
