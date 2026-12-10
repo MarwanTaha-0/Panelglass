@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.smnexstudio.panelglass.core.model.offscreenEntry
 import com.smnexstudio.panelglass.core.model.prefetchEntry
 import com.smnexstudio.panelglass.core.model.prefetchScaleKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -40,6 +41,10 @@ const val PAGE_BUDGET_MAX = 24_000_000
 
 /** How many pages the reader may prepare ahead: the row offers 0 to 10, and 0 is off. */
 const val READER_PREFETCH_MAX = 10
+
+/** The stored words each verdict family writes; a write replaces only its own. */
+private val IDENTITY_VERDICT_WORDS = setOf("pass", "fail")
+private val OFFSCREEN_VERDICT_WORDS = setOf("offscreen-pass", "offscreen-fail")
 
 class SettingsRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>,
@@ -297,7 +302,27 @@ class SettingsRepository @Inject constructor(
         val entry = prefetchEntry(host, engineId, scale, agrees)
         val stale = "$host|$engineId|" + prefetchScaleKey(scale) + "|"
         dataStore.edit { p ->
-            val checks = (p[K.prefetchChecks] ?: emptySet()).filterNot { it.startsWith(stale) }.toSet() + entry
+            // Only this family's words are replaced: the hidden-window verdict is a different answer to a different
+            // question and must survive an identity check landing later on the same config.
+            val checks = (p[K.prefetchChecks] ?: emptySet())
+                .filterNot { it.startsWith(stale) && it.substringAfterLast('|') in IDENTITY_VERDICT_WORDS }
+                .toSet() + entry
+            p[K.prefetchChecks] = checks
+        }
+    }
+
+    /**
+     * Records what the hidden-window check found for [host] on [engineId] at [scale], replacing any earlier one for that
+     * same combination and leaving the identity verdict alone.
+     */
+    suspend fun setOffscreenVerdict(host: String, engineId: String, scale: Float, agrees: Boolean) {
+        if (host.isBlank()) return
+        val entry = offscreenEntry(host, engineId, scale, agrees)
+        val stale = "$host|$engineId|" + prefetchScaleKey(scale) + "|"
+        dataStore.edit { p ->
+            val checks = (p[K.prefetchChecks] ?: emptySet())
+                .filterNot { it.startsWith(stale) && it.substringAfterLast('|') in OFFSCREEN_VERDICT_WORDS }
+                .toSet() + entry
             p[K.prefetchChecks] = checks
         }
     }

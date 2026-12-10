@@ -17,6 +17,12 @@ interface PrefetchRecord {
 
     /** Records the result of a check made in this window. */
     suspend fun record(host: String, engineId: String, scale: Float, agrees: Boolean)
+
+    /** What the app knows about the hidden-window path for [host] on [engineId] at [scale] right now. */
+    fun offscreenVerdict(host: String, engineId: String, scale: Float): PrefetchVerdict
+
+    /** Records what the hidden-window check found. Kept apart from [record] so neither can clear the other. */
+    suspend fun recordOffscreen(host: String, engineId: String, scale: Float, agrees: Boolean)
 }
 
 /**
@@ -31,8 +37,19 @@ class MemoryPrefetchRecord(initial: Set<String> = emptySet()) : PrefetchRecord {
     override suspend fun record(host: String, engineId: String, scale: Float, agrees: Boolean) {
         if (host.isBlank()) return
         val stale = "$host|$engineId|${prefetchScaleKey(scale)}|"
-        entries.removeAll { it.startsWith(stale) }
+        // Only this family's own words are cleared: an offscreen verdict is a different answer to a different question.
+        entries.removeAll { it.startsWith(stale) && it.substringAfterLast('|') in IDENTITY_WORDS }
         entries += prefetchEntry(host, engineId, scale, agrees)
+    }
+
+    override fun offscreenVerdict(host: String, engineId: String, scale: Float): PrefetchVerdict =
+        offscreenVerdict(entries.toSet(), host, engineId, scale)
+
+    override suspend fun recordOffscreen(host: String, engineId: String, scale: Float, agrees: Boolean) {
+        if (host.isBlank()) return
+        val stale = "$host|$engineId|${prefetchScaleKey(scale)}|"
+        entries.removeAll { it.startsWith(stale) && it.substringAfterLast('|') in OFFSCREEN_WORDS }
+        entries += offscreenEntry(host, engineId, scale, agrees)
     }
 }
 
@@ -43,6 +60,7 @@ class MemoryPrefetchRecord(initial: Set<String> = emptySet()) : PrefetchRecord {
 class StoredPrefetchRecord(
     private val checks: () -> Set<String>,
     private val save: suspend (host: String, engineId: String, scale: Float, agrees: Boolean) -> Unit,
+    private val saveOffscreen: suspend (host: String, engineId: String, scale: Float, agrees: Boolean) -> Unit,
 ) : PrefetchRecord {
     override fun verdict(host: String, engineId: String, scale: Float): PrefetchVerdict =
         prefetchVerdict(checks(), host, engineId, scale)
@@ -51,4 +69,16 @@ class StoredPrefetchRecord(
         if (host.isBlank()) return
         save(host, engineId, scale, agrees)
     }
+
+    override fun offscreenVerdict(host: String, engineId: String, scale: Float): PrefetchVerdict =
+        offscreenVerdict(checks(), host, engineId, scale)
+
+    override suspend fun recordOffscreen(host: String, engineId: String, scale: Float, agrees: Boolean) {
+        if (host.isBlank()) return
+        saveOffscreen(host, engineId, scale, agrees)
+    }
 }
+
+/** The words the identity path writes, and the ones the hidden-window path writes: each clears only its own. */
+private val IDENTITY_WORDS = setOf("pass", "fail")
+private val OFFSCREEN_WORDS = setOf("offscreen-pass", "offscreen-fail")
