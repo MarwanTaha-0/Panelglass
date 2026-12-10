@@ -993,4 +993,8 @@
     <string name="running_chapter_of">Chương %1$d / %2$d</string>
     <string name="running_pages">%1$d/%2$d trang</string>
     <string name="running_working">Đang làm</string>
+    <string name="cover_write_title">Lưu bìa vào thư mục thư viện?</string>
+    <string name="cover_write_body">Bìa bạn chọn sẽ được lưu vào thư mục %1$s trong thư viện Mihon của bạn để Mihon cũng hiển thị. Bạn chọn thư mục một lần.</string>
+    <string name="cover_write_allow">Chọn thư mục</string>
+    <string name="cover_write_later">Để sau</string>
 </resources>

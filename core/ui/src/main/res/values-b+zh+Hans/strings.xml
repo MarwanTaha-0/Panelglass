@@ -993,4 +993,8 @@
     <string name="running_chapter_of">第 %1$d 章，共 %2$d 章</string>
     <string name="running_pages">%1$d/%2$d 页</string>
     <string name="running_working">正在处理</string>
+    <string name="cover_write_title">把封面保存到书库文件夹？</string>
+    <string name="cover_write_body">你选的封面会写进 Mihon 书库里的 %1$s 文件夹，Mihon 里也能看到。文件夹只需要选一次。</string>
+    <string name="cover_write_allow">选择文件夹</string>
+    <string name="cover_write_later">以后再说</string>
 </resources>

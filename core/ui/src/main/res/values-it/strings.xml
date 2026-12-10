@@ -1017,4 +1017,8 @@
     <string name="running_chapter_of">Capitolo %1$d di %2$d</string>
     <string name="running_pages">%1$d/%2$d pagine</string>
     <string name="running_working">In corso</string>
+    <string name="cover_write_title">Salvare la copertina nella cartella della libreria?</string>
+    <string name="cover_write_body">La copertina scelta va nella cartella %1$s della tua libreria Mihon, così la mostra anche Mihon. La cartella la scegli una volta.</string>
+    <string name="cover_write_allow">Scegli la cartella</string>
+    <string name="cover_write_later">Non ora</string>
 </resources>

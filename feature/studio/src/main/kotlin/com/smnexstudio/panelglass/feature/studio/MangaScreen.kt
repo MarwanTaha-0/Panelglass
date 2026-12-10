@@ -43,6 +43,8 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -79,6 +81,8 @@ import com.smnexstudio.panelglass.core.ui.IconTile
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.numberedPlural
+import com.smnexstudio.panelglass.core.ui.PrimaryPill
+import com.smnexstudio.panelglass.core.ui.StickerDialog
 import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.PanelCard
@@ -95,7 +99,14 @@ import com.smnexstudio.panelglass.feature.studio.cover.WebState
 import com.smnexstudio.panelglass.feature.studio.cover.Covers
 import com.smnexstudio.panelglass.feature.studio.importer.ImportSource
 import dagger.hilt.android.lifecycle.HiltViewModel
+import android.net.Uri
+import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.data.source.SourceFolders
+import com.smnexstudio.panelglass.feature.studio.source.MihonScan
+import com.smnexstudio.panelglass.feature.studio.source.SourceTree
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -115,6 +126,10 @@ class MangaViewModel @Inject constructor(
     private val repo: StudioRepository,
     val covers: Covers,
     private val anilist: AniListCovers,
+    private val folders: SourceFolders,
+    private val tree: SourceTree,
+    private val scan: MihonScan,
+    private val settings: SettingsRepository,
     handle: SavedStateHandle,
 ) : ViewModel() {
     val mangaId: Long = handle.get<String>("id")?.toLongOrNull() ?: 0L
@@ -173,6 +188,61 @@ class MangaViewModel @Inject constructor(
 
     fun saveCover(source: CoverSource, biasX: Float, biasY: Float) = viewModelScope.launch {
         coverFailed.value = !covers.save(mangaId, source, biasX, biasY)
+        if (!coverFailed.value) placeCover()
+    }
+
+    /**
+     * The series in the Mihon library whose folder takes this manga's cover: the one named like the manga, the same
+     * match a batch uses to find what it already translated. Null when the library is not picked, cannot be read, or
+     * holds no series by that name, which is every case where there is nothing to write into.
+     */
+    private suspend fun librarySeries(): Uri? {
+        val title = manga.value?.title?.trim().orEmpty()
+        if (title.isEmpty()) return null
+        val saved = withContext(Dispatchers.IO) { settings.settings.first().mihonTreeUri } ?: return null
+        if (!withContext(Dispatchers.IO) { folders.granted(saved) }) return null
+        val root = runCatching { Uri.parse(saved) }.getOrNull() ?: return null
+        val found = withContext(Dispatchers.IO) { runCatching { scan.library(root) }.getOrNull() } ?: return null
+        return found.firstOrNull { it.name.trim().equals(title, ignoreCase = true) }?.uri
+    }
+
+    /**
+     * Puts the cover the user just picked into the series folder, so the picture is the one Mihon shows too. The write
+     * needs a grant that can write: when the library's grant is read-only it asks once ([coverWriteAsk]) rather than
+     * taking a permission in the background, and a folder that cannot be written leaves the cover where it is, in the
+     * app's own storage, which is what the screen already shows.
+     */
+    private suspend fun placeCover() {
+        val series = librarySeries() ?: return
+        val saved = withContext(Dispatchers.IO) { settings.settings.first().mihonTreeUri } ?: return
+        if (!withContext(Dispatchers.IO) { folders.canWrite(saved) }) {
+            coverWriteAsk.value = manga.value?.title.orEmpty()
+            return
+        }
+        writeCover(series)
+    }
+
+    /** The app's own copy of the cover, written into the series folder; a folder that refuses keeps the app's copy. */
+    private suspend fun writeCover(series: Uri) {
+        val bytes = withContext(Dispatchers.IO) {
+            covers.file(mangaId).takeIf { it.isFile }?.readBytes()
+        } ?: return
+        withContext(Dispatchers.IO) { tree.writeCover(series, bytes) }
+    }
+
+    /** The series name while the one ask for the write grant is up; null when it is not. */
+    val coverWriteAsk = MutableStateFlow<String?>(null)
+
+    /** He agreed: the same folder picked again, now with writing, and the cover goes in. */
+    fun allowCoverWrite(picked: Uri) = viewModelScope.launch {
+        coverWriteAsk.value = null
+        if (!withContext(Dispatchers.IO) { folders.adoptWriting(picked) }) return@launch
+        librarySeries()?.let { writeCover(it) }
+    }
+
+    /** Not now: nothing is written and the cover stays the app's own copy. */
+    fun skipCoverWrite() {
+        coverWriteAsk.value = null
     }
 
     fun autoCover() = viewModelScope.launch { covers.clear(mangaId) }
@@ -183,6 +253,33 @@ class MangaViewModel @Inject constructor(
     fun deleteManga(then: () -> Unit) = viewModelScope.launch { manga.value?.let { repo.deleteManga(it) }; then() }
     fun loadOthers() = viewModelScope.launch { otherMangas.value = repo.allMangas().filter { it.id != mangaId } }
     fun moveChapter(c: Chapter, to: Manga) = viewModelScope.launch { repo.moveChapter(c.id, to.id) }
+}
+
+/**
+ * The one ask for writing in the library: the cover he picked goes into the series folder so Mihon shows it too, and
+ * the answer is his to give at the picker. No "don't ask again": a folder that keeps its read-only grant simply asks
+ * the next time a cover is picked, which is the only moment the permission would be used.
+ */
+@Composable
+internal fun CoverWriteDialog(series: String, onAllow: () -> Unit, onNotNow: () -> Unit) {
+    StickerDialog(onNotNow) { CoverWriteAsk(series, onAllow, onNotNow) }
+}
+
+/**
+ * The ask itself, in the app's own dialog shape, kept as its own composable so a frame can draw it: a dialog is a
+ * window of its own and the frame test cannot give it a direction, while this can be drawn inside one.
+ */
+@Composable
+internal fun CoverWriteAsk(series: String, onAllow: () -> Unit, onNotNow: () -> Unit) {
+    Text(stringResource(UiR.string.cover_write_title), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
+    Spacer(Modifier.height(10.dp))
+    Text(numberedString(UiR.string.cover_write_body, series), style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft)
+    Spacer(Modifier.height(16.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        TextAction(stringResource(UiR.string.cover_write_later), Tokens.InkSoft, onNotNow)
+        Spacer(Modifier.width(8.dp))
+        PrimaryPill(stringResource(UiR.string.cover_write_allow), onClick = onAllow)
+    }
 }
 
 private enum class ChapterAction { EDIT, MOVE, DELETE }
@@ -199,6 +296,11 @@ fun MangaScreen(
     val chapters by vm.chapters.collectAsStateWithLifecycle()
     val cover by vm.cover.collectAsStateWithLifecycle()
     val coverFailed by vm.coverFailed.collectAsStateWithLifecycle()
+    val coverWriteAsk by vm.coverWriteAsk.collectAsStateWithLifecycle()
+    // The write grant is the system picker's to give, on the same folder he already chose as his library.
+    val writeGrant = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { picked ->
+        if (picked != null) vm.allowCoverWrite(picked)
+    }
     val others by vm.otherMangas.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf(false) }
     var changingCover by remember { mutableStateOf(false) }
@@ -295,6 +397,9 @@ fun MangaScreen(
     }
     if (editing) MangaSheet(m, stringResource(UiR.string.studio_edit_manga), onDismiss = { editing = false }) { edited, _ -> editing = false; vm.save(edited) }
     if (choosingSource) ImportSourceSheet(onPick = { onImport(it, m.id) }, onDismiss = { choosingSource = false })
+    coverWriteAsk?.let { series ->
+        CoverWriteDialog(series, onAllow = { writeGrant.launch(null) }, onNotNow = vm::skipCoverWrite)
+    }
     if (deletingManga) ConfirmDialog(
         stringResource(UiR.string.studio_delete_manga), stringResource(UiR.string.studio_delete_manga_confirm),
         stringResource(UiR.string.action_delete), onDismiss = { deletingManga = false },

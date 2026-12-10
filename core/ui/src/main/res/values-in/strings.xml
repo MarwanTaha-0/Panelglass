@@ -991,4 +991,8 @@
     <string name="running_chapter_of">Bab %1$d dari %2$d</string>
     <string name="running_pages">%1$d/%2$d halaman</string>
     <string name="running_working">Bekerja</string>
+    <string name="cover_write_title">Simpan sampul ke folder pustaka?</string>
+    <string name="cover_write_body">Sampul yang kamu pilih disimpan ke folder %1$s di pustaka Mihon-mu, supaya Mihon juga menampilkannya. Kamu memilih foldernya sekali.</string>
+    <string name="cover_write_allow">Pilih folder</string>
+    <string name="cover_write_later">Nanti saja</string>
 </resources>

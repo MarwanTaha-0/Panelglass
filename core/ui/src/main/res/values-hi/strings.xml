@@ -1017,4 +1017,8 @@
     <string name="running_chapter_of">अध्याय %1$d / %2$d</string>
     <string name="running_pages">%1$d/%2$d पेज</string>
     <string name="running_working">चल रहा है</string>
+    <string name="cover_write_title">कवर को लाइब्रेरी फ़ोल्डर में सेव करें?</string>
+    <string name="cover_write_body">आपका चुना कवर आपकी Mihon लाइब्रेरी के %1$s फ़ोल्डर में जाएगा, ताकि Mihon में भी दिखे। फ़ोल्डर आप एक बार चुनते हैं।</string>
+    <string name="cover_write_allow">फ़ोल्डर चुनें</string>
+    <string name="cover_write_later">अभी नहीं</string>
 </resources>

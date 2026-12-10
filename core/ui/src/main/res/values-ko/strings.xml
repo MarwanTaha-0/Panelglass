@@ -993,4 +993,8 @@
     <string name="running_chapter_of">%2$d장 중 %1$d장</string>
     <string name="running_pages">%1$d/%2$d페이지</string>
     <string name="running_working">작업 중</string>
+    <string name="cover_write_title">표지를 라이브러리 폴더에 저장할까요?</string>
+    <string name="cover_write_body">고른 표지는 Mihon 라이브러리의 %1$s 폴더에 저장되어 Mihon에서도 보입니다. 폴더는 한 번만 고르면 됩니다.</string>
+    <string name="cover_write_allow">폴더 고르기</string>
+    <string name="cover_write_later">나중에</string>
 </resources>
