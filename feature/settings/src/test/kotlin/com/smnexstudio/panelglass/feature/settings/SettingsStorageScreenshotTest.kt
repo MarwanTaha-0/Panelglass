@@ -102,6 +102,28 @@ class SettingsStorageScreenshotTest {
         capture("settings-storage-cache-en")
     }
 
+    /** The settings hub, the screen every other page is reached from. */
+    @Test
+    fun theHubIsDrawnInArabic() = hub("settings-hub-ar")
+
+    /** The same hub in English, in the same state. */
+    @Test
+    @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
+    fun theHubIsDrawnInEnglish() = hub("settings-hub-en")
+
+    private fun hub(name: String) {
+        rig = SettingsRig(ApplicationProvider.getApplicationContext())
+        val vm = rig.vm()
+        compose.setContent {
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) { SettingsScreen(vm = vm) }
+            }
+        }
+        compose.waitForIdle()
+        capture(name)
+    }
+
     /** The reader page in Arabic, the screen most of the reader settings live on. */
     @Test
     fun theReaderPageIsDrawnInArabic() = readerPage("settings-reader-ar")
