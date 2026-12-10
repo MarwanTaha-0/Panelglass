@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -86,6 +86,6 @@ class ChapterImportTest {
         val copied = ChapterImport(repo).copy(madeManga = true, chosen = chosen) { importOne(it.name) }
         assertEquals(2, copied.chapterIds.size)
         assertEquals(2, repo.chapterList(copied.mangaId!!).size)
-        assertNull(repo.getChapter(copied.chapterIds.last())?.failed)
+        assertTrue("both chapters are in the series", repo.getChapter(copied.chapterIds.last()) != null)
     }
 }

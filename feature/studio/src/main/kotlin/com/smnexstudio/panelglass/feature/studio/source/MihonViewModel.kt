@@ -131,16 +131,15 @@ class MihonViewModel @Inject constructor(
     }
 
     /**
-     * Tries a chapter again: the reason it failed is cleared and the batch runs that one chapter on its own. Anything
-     * already translated in it is kept, so a retry costs the pages that failed and not the whole chapter.
+     * Tries a chapter again: it comes off the list and the batch runs that one chapter on its own. The run resumes at
+     * the first page without its translation, so a retry costs the pages that failed and not the whole chapter.
      */
     fun retryProblem(chapterId: Long) = viewModelScope.launch {
-        val chapter = repo.getChapter(chapterId)
-        if (chapter == null) {
+        if (repo.getChapter(chapterId) == null) {
+            // The chapter is gone from the Studio: there is nothing left to try, only the record to clear.
             dismissProblem(chapterId)
             return@launch
         }
-        if (chapter.failed != null) repo.updateChapter(chapter.copy(failed = null))
         dismissProblem(chapterId)
         runner.start(listOf(chapterId))
     }
