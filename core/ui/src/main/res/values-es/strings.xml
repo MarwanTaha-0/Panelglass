@@ -889,6 +889,13 @@
     <string name="set_megapixels">%1$d MP</string>
     <string name="set_page_budget_title">Límite de tamaño de página</string>
     <string name="set_page_budget_note">Una página mayor que esto se reduce antes de leerla. Un límite más bajo puede perder texto muy pequeño en tiras largas. El cambio se aplica desde el próximo capítulo.</string>
+    <!-- The reader's prepare-ahead row: how many pages below the one on screen it translates before he gets there. -->
+    <string name="set_prefetch_title">Páginas por delante</string>
+    <string name="set_prefetch_label">Preparar las páginas de abajo</string>
+    <string name="set_prefetch_note">Traduce las siguientes páginas bajo la que estás leyendo antes de que llegues, así la página está lista en vez de un cargando. Gasta traducciones en páginas que quizá no leas. 0 lo apaga.</string>
+    <string name="set_prefetch_less">Menos páginas por delante</string>
+    <string name="set_prefetch_more">Más páginas por delante</string>
+    <string name="set_prefetch_value">%1$d</string>
     <string name="set_patch_quality_title">Calidad del parche</string>
     <string name="set_patch_quality_note">Lo nítidos que quedan los bocadillos redibujados; 100 es sin pérdida. El cambio se aplica desde el próximo capítulo.</string>
     <string name="studio_batch_all">Todos los capítulos</string>

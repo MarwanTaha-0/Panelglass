@@ -872,6 +872,13 @@
     <string name="set_megapixels">%1$d MP</string>
     <string name="set_page_budget_title">页面大小上限</string>
     <string name="set_page_budget_note">超过此上限的页面会在读取前缩小。上限最低时，长条格中很小的文字可能会丢失。更改从下一章起生效。</string>
+    <!-- The reader's prepare-ahead row: how many pages below the one on screen it translates before he gets there. -->
+    <string name="set_prefetch_title">后面的页</string>
+    <string name="set_prefetch_label">提前准备下面的页</string>
+    <string name="set_prefetch_note">在你读到之前翻译下面几页，翻到那里时就是现成的，不用再等。会为可能读不到的页消耗翻译次数。0 表示关闭。</string>
+    <string name="set_prefetch_less">减少提前页数</string>
+    <string name="set_prefetch_more">增加提前页数</string>
+    <string name="set_prefetch_value">%1$d</string>
     <string name="set_patch_quality_title">绘制质量</string>
     <string name="set_patch_quality_note">重绘对话框的清晰程度；100 表示无损失。更改从下一章起生效。</string>
     <string name="studio_batch_all">全部章节</string>

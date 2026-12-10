@@ -46,6 +46,13 @@ data class Settings(
      * pages go first, so a smaller cap costs the pages he has not opened in a while and never a failure.
      */
     val pageCacheMb: Int = 75,
+    /**
+     * How many pages below the one on screen the reader prepares ahead: 0 to 10, 3 by default, 0 turns it off.
+     *
+     * It is his own setting rather than a constant because it spends translation calls on pages he has not reached:
+     * the point is to meet a finished page instead of a spinner, and the cost is calls he did not ask for page by page.
+     */
+    val readerPrefetch: Int = 3,
     val translateOnOpen: Boolean = false,
     val blockListUpdatedAt: Long = 0L,
     val appTheme: AppTheme = AppTheme.DEFAULT,

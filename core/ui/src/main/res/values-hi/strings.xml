@@ -889,6 +889,13 @@
     <string name="set_megapixels">%1$d MP</string>
     <string name="set_page_budget_title">पेज के आकार की सीमा</string>
     <string name="set_page_budget_note">इस सीमा से बड़ा पेज पढ़ने से पहले छोटा किया जाता है। सबसे कम सीमा पर लंबे पैनल का बहुत छोटा पाठ खो सकता है। बदलाव अगले अध्याय से लागू होता है।</string>
+    <!-- The reader's prepare-ahead row: how many pages below the one on screen it translates before he gets there. -->
+    <string name="set_prefetch_title">आगे के पेज</string>
+    <string name="set_prefetch_label">नीचे के पेज पहले से तैयार करें</string>
+    <string name="set_prefetch_note">जिस पेज को आप पढ़ रहे हैं उसके नीचे के अगले पेज आपके पहुँचने से पहले अनुवाद कर देता है, ताकि लोडिंग की जगह पेज तैयार मिले। यह उन पेजों पर अनुवाद खर्च करता है जिन्हें आप शायद न पढ़ें। 0 इसे बंद करता है।</string>
+    <string name="set_prefetch_less">कम पेज आगे</string>
+    <string name="set_prefetch_more">ज़्यादा पेज आगे</string>
+    <string name="set_prefetch_value">%1$d</string>
     <string name="set_patch_quality_title">चित्रकारी की गुणवत्ता</string>
     <string name="set_patch_quality_note">दोबारा बनाए गए बबल कितने साफ़ आते हैं; 100 का मतलब बिना किसी नुकसान के। बदलाव अगले अध्याय से लागू होता है।</string>
     <string name="studio_batch_all">सभी अध्याय</string>

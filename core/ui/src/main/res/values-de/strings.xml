@@ -889,6 +889,13 @@
     <string name="set_megapixels">%1$d MP</string>
     <string name="set_page_budget_title">Grenze der Seitengröße</string>
     <string name="set_page_budget_note">Eine Seite, die größer ist als diese Grenze, wird vor dem Lesen verkleinert. Bei der kleinsten Grenze kann sehr kleiner Text in einem langen Streifen verloren gehen. Die Änderung gilt ab dem nächsten Kapitel.</string>
+    <!-- The reader's prepare-ahead row: how many pages below the one on screen it translates before he gets there. -->
+    <string name="set_prefetch_title">Seiten voraus</string>
+    <string name="set_prefetch_label">Die Seiten darunter vorbereiten</string>
+    <string name="set_prefetch_note">Übersetzt die nächsten Seiten unter der, die du liest, bevor du sie erreichst, damit eine Seite fertig ist statt eines Ladekreises. Das kostet Übersetzungen für Seiten, die du vielleicht nie liest. 0 schaltet es ab.</string>
+    <string name="set_prefetch_less">Weniger Seiten voraus</string>
+    <string name="set_prefetch_more">Mehr Seiten voraus</string>
+    <string name="set_prefetch_value">%1$d</string>
     <string name="set_patch_quality_title">Zeichnungsqualität</string>
     <string name="set_patch_quality_note">Wie scharf die neu gezeichneten Sprechblasen sind; 100 heißt verlustfrei. Die Änderung gilt ab dem nächsten Kapitel.</string>
     <string name="studio_batch_all">Alle Kapitel</string>

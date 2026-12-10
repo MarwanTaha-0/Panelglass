@@ -872,6 +872,13 @@
     <string name="set_megapixels">%1$d MP</string>
     <string name="set_page_budget_title">Giới hạn kích thước trang</string>
     <string name="set_page_budget_note">Trang lớn hơn giới hạn này được thu nhỏ trước khi đọc. Ở giới hạn thấp nhất, chữ rất nhỏ trong khung dài có thể bị mất. Thay đổi có hiệu lực từ chương sau.</string>
+    <!-- The reader's prepare-ahead row: how many pages below the one on screen it translates before he gets there. -->
+    <string name="set_prefetch_title">Trang phía dưới</string>
+    <string name="set_prefetch_label">Chuẩn bị các trang bên dưới</string>
+    <string name="set_prefetch_note">Dịch các trang tiếp theo bên dưới trang bạn đang đọc trước khi bạn tới, để trang sẵn sàng thay vì chờ tải. Việc này tốn lượt dịch cho những trang bạn có thể không đọc. 0 là tắt.</string>
+    <string name="set_prefetch_less">Chuẩn bị ít hơn</string>
+    <string name="set_prefetch_more">Chuẩn bị nhiều hơn</string>
+    <string name="set_prefetch_value">%1$d</string>
     <string name="set_patch_quality_title">Chất lượng vẽ</string>
     <string name="set_patch_quality_note">Độ nét của bong bóng được vẽ lại; 100 là không mất gì. Thay đổi có hiệu lực từ chương sau.</string>
     <string name="studio_batch_all">Tất cả chương</string>

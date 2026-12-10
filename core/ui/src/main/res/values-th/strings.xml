@@ -872,6 +872,13 @@
     <string name="set_megapixels">%1$d MP</string>
     <string name="set_page_budget_title">ขีดจำกัดขนาดหน้า</string>
     <string name="set_page_budget_note">หน้าที่ใหญ่กว่าขีดจำกัดนี้จะถูกย่อก่อนอ่าน ถ้าตั้งขีดจำกัดต่ำสุด ตัวอักษรเล็กมากในช่องยาวอาจหายไป การเปลี่ยนมีผลตั้งแต่บทถัดไป</string>
+    <!-- The reader's prepare-ahead row: how many pages below the one on screen it translates before he gets there. -->
+    <string name="set_prefetch_title">หน้าถัดไป</string>
+    <string name="set_prefetch_label">เตรียมหน้าด้านล่างไว้ก่อน</string>
+    <string name="set_prefetch_note">แปลหน้าถัดไปใต้หน้าที่คุณอ่านอยู่ก่อนที่คุณจะถึง เพื่อให้หน้าพร้อมแทนการรอโหลด ใช้การแปลกับหน้าที่คุณอาจไม่ได้อ่าน 0 คือปิด</string>
+    <string name="set_prefetch_less">เตรียมน้อยลง</string>
+    <string name="set_prefetch_more">เตรียมมากขึ้น</string>
+    <string name="set_prefetch_value">%1$d</string>
     <string name="set_patch_quality_title">คุณภาพการวาด</string>
     <string name="set_patch_quality_note">ความคมชัดของบอลลูนที่วาดใหม่ 100 คือไม่มีการสูญเสีย การเปลี่ยนมีผลตั้งแต่บทถัดไป</string>
     <string name="studio_batch_all">ทุกบท</string>

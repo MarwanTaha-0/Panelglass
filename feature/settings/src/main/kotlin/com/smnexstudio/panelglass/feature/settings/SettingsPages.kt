@@ -112,6 +112,9 @@ import kotlinx.coroutines.delay
 import com.smnexstudio.panelglass.core.ui.bidiIsolated
 import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.R as UiR
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
+import com.smnexstudio.panelglass.core.data.prefs.READER_PREFETCH_MAX
 
 /** One page of Settings, by [page]; [onBack] is null beside the hub on a wide window. */
 @Composable
@@ -626,6 +629,38 @@ private fun ReaderPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
             ValueRow(stringResource(UiR.string.set_page_translate_into), packName(pageTarget), onClick = { sheets.pageTarget = true })
         }
         PageNote(stringResource(UiR.string.set_page_translate_note))
+
+        SectionLabel(stringResource(UiR.string.set_prefetch_title))
+        TokenCard(Modifier.padding(horizontal = 16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(UiR.string.set_prefetch_label), style = MaterialTheme.typography.bodyLarge, color = Tokens.Ink)
+                    Text(
+                        stringResource(UiR.string.set_prefetch_note),
+                        style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                // Two buttons and the number: eleven choices do not fit a segmented row on a phone, and the value has to
+                // be readable without opening anything.
+                IconButton(onClick = { vm.setReaderPrefetch(s.readerPrefetch - 1) }, enabled = s.readerPrefetch > 0) {
+                    Icon(
+                        Icons.Filled.Remove, contentDescription = stringResource(UiR.string.set_prefetch_less),
+                        tint = if (s.readerPrefetch > 0) Tokens.Ink else Tokens.InkFaint,
+                    )
+                }
+                Text(
+                    numberedString(UiR.string.set_prefetch_value, s.readerPrefetch),
+                    fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 18.sp, color = Tokens.Ink,
+                )
+                IconButton(onClick = { vm.setReaderPrefetch(s.readerPrefetch + 1) }, enabled = s.readerPrefetch < READER_PREFETCH_MAX) {
+                    Icon(
+                        Icons.Filled.Add, contentDescription = stringResource(UiR.string.set_prefetch_more),
+                        tint = if (s.readerPrefetch < READER_PREFETCH_MAX) Tokens.Ink else Tokens.InkFaint,
+                    )
+                }
+            }
+        }
 
         SectionLabel(stringResource(UiR.string.section_browsing))
         TokenCard(Modifier.padding(horizontal = 16.dp)) {

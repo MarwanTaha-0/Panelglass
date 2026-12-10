@@ -923,6 +923,13 @@
     <string name="set_megapixels">%1$d Мп</string>
     <string name="set_page_budget_title">Предел размера страницы</string>
     <string name="set_page_budget_note">Страница больше этого предела уменьшается перед чтением. При самом низком пределе очень мелкий текст на длинной полосе может потеряться. Изменение действует со следующей главы.</string>
+    <!-- The reader's prepare-ahead row: how many pages below the one on screen it translates before he gets there. -->
+    <string name="set_prefetch_title">Страницы вперёд</string>
+    <string name="set_prefetch_label">Готовить страницы ниже</string>
+    <string name="set_prefetch_note">Переводит следующие страницы под той, что вы читаете, заранее: страница будет готова, без ожидания. Тратит переводы на страницы, которые вы можете не прочитать. 0 отключает.</string>
+    <string name="set_prefetch_less">Меньше страниц вперёд</string>
+    <string name="set_prefetch_more">Больше страниц вперёд</string>
+    <string name="set_prefetch_value">%1$d</string>
     <string name="set_patch_quality_title">Качество отрисовки</string>
     <string name="set_patch_quality_note">Насколько чёткими получаются перерисованные пузыри; 100 — без потерь. Изменение действует со следующей главы.</string>
     <string name="studio_batch_all">Все главы</string>

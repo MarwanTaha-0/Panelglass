@@ -889,6 +889,13 @@
     <string name="set_megapixels">%1$d MP</string>
     <string name="set_page_budget_title">Limite di dimensione della pagina</string>
     <string name="set_page_budget_note">Una pagina più grande di questo limite viene ridotta prima di essere letta. Al limite più basso, un testo molto piccolo in una striscia lunga può andare perso. La modifica vale dal prossimo capitolo.</string>
+    <!-- The reader's prepare-ahead row: how many pages below the one on screen it translates before he gets there. -->
+    <string name="set_prefetch_title">Pagine in anticipo</string>
+    <string name="set_prefetch_label">Prepara le pagine sotto</string>
+    <string name="set_prefetch_note">Traduce le pagine successive sotto quella che stai leggendo prima che tu ci arrivi, così la pagina è pronta invece di un caricamento. Consuma traduzioni per pagine che potresti non leggere. 0 lo disattiva.</string>
+    <string name="set_prefetch_less">Meno pagine in anticipo</string>
+    <string name="set_prefetch_more">Più pagine in anticipo</string>
+    <string name="set_prefetch_value">%1$d</string>
     <string name="set_patch_quality_title">Qualità del disegno</string>
     <string name="set_patch_quality_note">Quanto sono nitidi i balloon ridisegnati; 100 significa senza perdita. La modifica vale dal prossimo capitolo.</string>
     <string name="studio_batch_all">Tutti i capitoli</string>

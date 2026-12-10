@@ -316,6 +316,7 @@ class SettingsViewModel @Inject constructor(
     fun setPatchQuality(v: Int) = viewModelScope.launch { repo.setPatchQuality(v) }
 
     fun setPagePixelBudget(v: Int) = viewModelScope.launch { repo.setPagePixelBudget(v) }
+    fun setReaderPrefetch(v: Int) = viewModelScope.launch { repo.setReaderPrefetch(v) }
 
     /** Settings › About: the installed version, and a check for a newer release (shown by the app-wide dialog). */
     val appVersion: String get() = updates.currentVersion

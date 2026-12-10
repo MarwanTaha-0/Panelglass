@@ -872,6 +872,13 @@
     <string name="set_megapixels">%1$d MP</string>
     <string name="set_page_budget_title">ページサイズの上限</string>
     <string name="set_page_budget_note">この上限より大きいページは読み取る前に縮小されます。上限が最も低いと、細長いコマの非常に小さい文字が失われることがあります。変更は次の章から反映されます。</string>
+    <!-- The reader's prepare-ahead row: how many pages below the one on screen it translates before he gets there. -->
+    <string name="set_prefetch_title">先のページ</string>
+    <string name="set_prefetch_label">下のページを先に準備</string>
+    <string name="set_prefetch_note">読んでいるページの下の数ページを、たどり着く前に翻訳しておきます。読み込みの代わりに、すぐ表示されます。読まないページにも翻訳を使います。0 でオフ。</string>
+    <string name="set_prefetch_less">先読みを減らす</string>
+    <string name="set_prefetch_more">先読みを増やす</string>
+    <string name="set_prefetch_value">%1$d</string>
     <string name="set_patch_quality_title">描画の品質</string>
     <string name="set_patch_quality_note">描き直した吹き出しのくっきり具合です。100 で劣化なし。変更は次の章から反映されます。</string>
     <string name="studio_batch_all">すべての章</string>

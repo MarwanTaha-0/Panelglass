@@ -889,6 +889,13 @@
     <string name="set_megapixels">%1$d MP</string>
     <string name="set_page_budget_title">Limite de tamanho da página</string>
     <string name="set_page_budget_note">Uma página maior que este limite é reduzida antes de ser lida. No limite mais baixo, um texto muito pequeno numa tira longa pode perder-se. A mudança vale a partir do próximo capítulo.</string>
+    <!-- The reader's prepare-ahead row: how many pages below the one on screen it translates before he gets there. -->
+    <string name="set_prefetch_title">Páginas à frente</string>
+    <string name="set_prefetch_label">Preparar as páginas abaixo</string>
+    <string name="set_prefetch_note">Traduz as próximas páginas abaixo da que estás a ler antes de lá chegares, para a página estar pronta em vez de um carregamento. Gasta traduções em páginas que podes não ler. 0 desliga.</string>
+    <string name="set_prefetch_less">Menos páginas à frente</string>
+    <string name="set_prefetch_more">Mais páginas à frente</string>
+    <string name="set_prefetch_value">%1$d</string>
     <string name="set_patch_quality_title">Qualidade do desenho</string>
     <string name="set_patch_quality_note">O quanto nítidos ficam os balões redesenhados; 100 significa sem perda. A mudança vale a partir do próximo capítulo.</string>
     <string name="studio_batch_all">Todos os capítulos</string>

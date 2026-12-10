@@ -872,6 +872,13 @@
     <string name="set_megapixels">%1$d MP</string>
     <string name="set_page_budget_title">Batas ukuran halaman</string>
     <string name="set_page_budget_note">Halaman yang lebih besar dari batas ini diperkecil sebelum dibaca. Pada batas terendah, teks yang sangat kecil di panel panjang bisa hilang. Perubahan berlaku mulai bab berikutnya.</string>
+    <!-- The reader's prepare-ahead row: how many pages below the one on screen it translates before he gets there. -->
+    <string name="set_prefetch_title">Halaman di depan</string>
+    <string name="set_prefetch_label">Siapkan halaman di bawah</string>
+    <string name="set_prefetch_note">Menerjemahkan halaman berikutnya di bawah halaman yang kamu baca sebelum kamu sampai, jadi halaman sudah siap, bukan memuat. Ini memakai terjemahan untuk halaman yang mungkin tidak kamu baca. 0 mematikannya.</string>
+    <string name="set_prefetch_less">Kurangi halaman di depan</string>
+    <string name="set_prefetch_more">Tambah halaman di depan</string>
+    <string name="set_prefetch_value">%1$d</string>
     <string name="set_patch_quality_title">Kualitas penggambaran</string>
     <string name="set_patch_quality_note">Seberapa tajam balon yang digambar ulang; 100 berarti tanpa kehilangan. Perubahan berlaku mulai bab berikutnya.</string>
     <string name="studio_batch_all">Semua bab</string>

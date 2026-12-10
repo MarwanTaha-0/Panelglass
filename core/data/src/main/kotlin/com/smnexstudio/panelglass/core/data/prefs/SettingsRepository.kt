@@ -35,6 +35,9 @@ import javax.inject.Singleton
 const val PAGE_BUDGET_MIN = 8_000_000
 const val PAGE_BUDGET_MAX = 24_000_000
 
+/** How many pages the reader may prepare ahead: the row offers 0 to 10, and 0 is off. */
+const val READER_PREFETCH_MAX = 10
+
 class SettingsRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>,
 ) {
@@ -64,6 +67,7 @@ class SettingsRepository @Inject constructor(
         val free = stringPreferencesKey("freeTextMode")
         val quality = intPreferencesKey("patchQuality")
         val pageBudget = intPreferencesKey("pagePixelBudget")
+        val readerPrefetch = intPreferencesKey("readerPrefetch")
         val translateOnOpen = booleanPreferencesKey("translateOnOpen")
         val blockListUpdatedAt = longPreferencesKey("blockListUpdatedAt")
         val contextMode = stringPreferencesKey("contextMode")
@@ -130,6 +134,7 @@ class SettingsRepository @Inject constructor(
             freeTextMode = p[K.free]?.let { enumOrNull<FreeTextMode>(it) } ?: d.freeTextMode,
             patchQuality = p[K.quality] ?: d.patchQuality,
             pagePixelBudget = (p[K.pageBudget] ?: d.pagePixelBudget).coerceIn(PAGE_BUDGET_MIN, PAGE_BUDGET_MAX),
+            readerPrefetch = (p[K.readerPrefetch] ?: d.readerPrefetch).coerceIn(0, READER_PREFETCH_MAX),
             translateOnOpen = p[K.translateOnOpen] ?: d.translateOnOpen,
             blockListUpdatedAt = p[K.blockListUpdatedAt] ?: d.blockListUpdatedAt,
             appTheme = p[K.theme]?.let { AppTheme.fromId(it) } ?: d.appTheme,
@@ -269,6 +274,9 @@ class SettingsRepository @Inject constructor(
      * value can never be set high enough to decode a page the phone cannot hold.
      */
     suspend fun setPagePixelBudget(v: Int) { dataStore.edit { it[K.pageBudget] = v.coerceIn(PAGE_BUDGET_MIN, PAGE_BUDGET_MAX) } }
+
+    /** How many pages the reader prepares ahead; 0 is off, and nothing above 10 is stored. */
+    suspend fun setReaderPrefetch(v: Int) { dataStore.edit { it[K.readerPrefetch] = v.coerceIn(0, READER_PREFETCH_MAX) } }
 
     suspend fun setStudioOnlyWhileCharging(v: Boolean) { dataStore.edit { it[K.studioOnlyWhileCharging] = v } }
 
