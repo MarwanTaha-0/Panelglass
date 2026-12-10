@@ -162,9 +162,15 @@ private fun subtitle(e: TrashEntry, locale: Locale, context: android.content.Con
     return listOf(where, size, deleted, left).joinToString(" · ")
 }
 
-/** Whole days until the entry's fifteenth day, never negative: the sweep may not have run yet today. */
-private fun daysLeft(e: TrashEntry): Int =
-    (((e.expiresAt - System.currentTimeMillis()) / (24L * 60L * 60L * 1000L)).toInt()).coerceAtLeast(0)
+/**
+ * Whole days until the entry's fifteenth day, rounded up and never negative: an entry deleted a moment ago has fifteen
+ * days left, not fourteen, and the sweep may not have run yet today.
+ */
+private fun daysLeft(e: TrashEntry): Int {
+    val ms = e.expiresAt - System.currentTimeMillis()
+    val day = 24L * 60L * 60L * 1000L
+    return (((ms + day - 1) / day).toInt()).coerceAtLeast(0)
+}
 
 /** Names what the limits removed and which limit took it, instead of letting it vanish between visits. */
 @Composable
