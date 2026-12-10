@@ -763,9 +763,14 @@ private fun PageColumn(pages: List<StudioPage>, index: Int, file: (StudioPage) -
     }
 }
 
-/** Laptops: the page count, the review progress and the keyboard shortcuts. */
+/**
+ * Laptops: the page count, the review progress and the keyboard shortcuts.
+ *
+ * Internal rather than private so a frame can be drawn of it: its shortcut line opens with "Alt", a Latin word, which is
+ * the shape that used to lay an Arabic line out left to right and put the shortcuts in the wrong order.
+ */
 @Composable
-private fun StatusBar(index: Int, pages: List<StudioPage>) {
+internal fun StatusBar(index: Int, pages: List<StudioPage>) {
     Column {
         HorizontalDivider(thickness = 1.dp, color = Tokens.Border)
         Row(Modifier.fillMaxWidth().background(Tokens.Card).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -776,6 +781,10 @@ private fun StatusBar(index: Int, pages: List<StudioPage>) {
                 fontFamily = Jakarta, fontSize = 12.sp, color = Tokens.InkSoft,
             )
             Spacer(Modifier.weight(1f))
+            // The weight above takes every spare pixel and collapses to nothing when the shortcut line needs the room, so
+            // the icon sat against the last letter of the progress ("4/9 reviewed" then the icon touching it). This keeps
+            // it off the text at the widths where the row is tight, which is the phone's width.
+            Spacer(Modifier.width(10.dp))
             Icon(Icons.Outlined.Keyboard, null, tint = Tokens.InkSoft, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
             Text(stringResource(UiR.string.studio_shortcuts_hint), fontFamily = Jakarta, fontSize = 12.sp, color = Tokens.InkSoft, maxLines = 1)
