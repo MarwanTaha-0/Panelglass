@@ -339,7 +339,14 @@ class ReaderViewModel @Inject constructor(
                 if (identityVerdict == PrefetchVerdict.UNCHECKED) {
                     prefetchRecord.record(host, cfg.engineId.name, c.scale, result.agrees)
                 }
-                if (drewHidden) prefetchRecord.recordOffscreen(host, cfg.engineId.name, c.scale, result.agrees)
+                // The proof runs once per site and config, so a path that could not even produce an image for it is
+                // answered here too: otherwise every page below the screen would pay for another hidden render that
+                // never helps, and the fetch is what he already has.
+                if (drewHidden) {
+                    prefetchRecord.recordOffscreen(host, cfg.engineId.name, c.scale, result.agrees)
+                } else if (offscreenProofNeeded) {
+                    prefetchRecord.recordOffscreen(host, cfg.engineId.name, c.scale, agrees = false)
+                }
                 logPrefetchVerdict(host, cfg.engineId.name, c.scale, result.agrees, result.agreement, 1)
             } finally {
                 prefetchCheckRunning = false
