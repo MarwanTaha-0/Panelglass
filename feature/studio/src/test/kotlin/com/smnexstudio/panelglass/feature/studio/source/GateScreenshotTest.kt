@@ -40,6 +40,8 @@ import com.smnexstudio.panelglass.core.render.RegionRenderer
 import com.smnexstudio.panelglass.core.render.StudioFonts
 import com.smnexstudio.panelglass.core.render.TextEraser
 import com.smnexstudio.panelglass.core.ui.PanelglassTheme
+import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.themeBackground
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -348,6 +350,42 @@ class GateScreenshotTest {
             File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }.onFailure { e -> File(dir, "$name-failure.txt").writeText(e.stackTraceToString()) }
     }
+
+    /**
+     * The sheet on a dark ground, once per identity, so the four dark palettes can be looked at as a set. The ground is
+     * drawn by the theme itself rather than a plain box, because the ground is half of what a theme is: the comic's dot
+     * grid, the bloom's aura, the flat paper.
+     */
+    private fun captureDark(theme: AppTheme, name: String) {
+        compose.setContent {
+            PanelglassTheme(theme) {
+                Column(Modifier.fillMaxSize().themeBackground(theme)) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        StudioSheet(onDismiss = {}) { GateSheetBody(questions = questions) }
+                    }
+                    Box(Modifier.fillMaxWidth().height(56.dp).background(Tokens.Card)) {
+                        Text(
+                            "Sites    History    Studio    Settings",
+                            modifier = Modifier.align(Alignment.Center), fontSize = 12.sp, color = Tokens.InkSoft,
+                        )
+                    }
+                }
+            }
+        }
+        capture(name)
+    }
+
+    @Test
+    fun theDefaultThemeAtNightIsDrawn() = captureDark(AppTheme.DEFAULT_DARK, "dark-default")
+
+    @Test
+    fun panelPopAtNightIsDrawn() = captureDark(AppTheme.PANEL_POP_DARK, "dark-panel-pop")
+
+    @Test
+    fun softBloomAtNightIsDrawn() = captureDark(AppTheme.SOFT_BLOOM_DARK, "dark-soft-bloom")
+
+    @Test
+    fun paperAndInkAtNightIsDrawn() = captureDark(AppTheme.PAPER_INK_DARK, "dark-paper-ink")
 
     private fun capture(name: String) {
         val dir = File("build/screenshots").apply { mkdirs() }

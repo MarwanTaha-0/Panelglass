@@ -469,7 +469,7 @@ private fun ThemePreviewCard(
 ) {
     val currentTheme = LocalAppTheme.current
     val palette = when (theme.light) {
-        AppTheme.DEFAULT -> listOf(Color(0xFFFCC336), Color(0xFFF7F5EF), Color(0xFF0A1019), Color(0xFF5BA9C7))
+        else -> listOf(Color(0xFFFCC336), Color(0xFFF7F5EF), Color(0xFF0A1019), Color(0xFF5BA9C7))
         AppTheme.PANEL_POP -> listOf(Color(0xFFFFD23F), Color(0xFFFF3B30), Color(0xFF2F6FED), Color(0xFF111318))
         AppTheme.SOFT_BLOOM -> listOf(Color(0xFFB7A8F0), Color(0xFFA6E3C4), Color(0xFFFFC9B3), Color(0xFF2E2140))
         AppTheme.PAPER_INK -> listOf(Color(0xFF3A4562), Color(0xFFF7F5F0), Color(0xFF211E1A), Color(0xFF6B6459))
@@ -554,7 +554,7 @@ private fun ThemePreviewCard(
 
         Text(
             text = when (theme.light) {
-                AppTheme.DEFAULT -> stringResource(UiR.string.theme_tag_default)
+                else -> stringResource(UiR.string.theme_tag_default)
                 AppTheme.PANEL_POP -> stringResource(UiR.string.theme_tag_panel_pop)
                 AppTheme.SOFT_BLOOM -> stringResource(UiR.string.theme_tag_soft_bloom)
                 AppTheme.PAPER_INK -> stringResource(UiR.string.theme_tag_paper_ink)
@@ -804,7 +804,7 @@ private fun MiniThemeScreen(theme: AppTheme) {
                 }
             }
         }
-        AppTheme.DEFAULT -> {
+        else -> {
             Column(
                 Modifier
                     .fillMaxSize()

@@ -86,7 +86,7 @@ private fun shapesFor(theme: AppTheme): Shapes = when (theme.light) {
         large = RoundedCornerShape(6.dp),
         extraLarge = RoundedCornerShape(8.dp),
     )
-    AppTheme.DEFAULT -> Shapes(
+    else -> Shapes(
         extraSmall = RoundedCornerShape(10.dp),
         small = RoundedCornerShape(14.dp),
         medium = RoundedCornerShape(16.dp),
@@ -180,19 +180,19 @@ object Radii {
         AppTheme.PANEL_POP -> 10.dp
         AppTheme.SOFT_BLOOM -> 22.dp
         AppTheme.PAPER_INK -> 2.dp
-        AppTheme.DEFAULT -> 16.dp
+        else -> 16.dp
     }
     val row: Dp @Composable get() = when (LocalAppTheme.current.light) {
         AppTheme.PANEL_POP -> 10.dp
         AppTheme.SOFT_BLOOM -> 18.dp
         AppTheme.PAPER_INK -> 2.dp
-        AppTheme.DEFAULT -> 14.dp
+        else -> 14.dp
     }
     val pill: Dp @Composable get() = when (LocalAppTheme.current.light) {
         AppTheme.PANEL_POP -> 10.dp
         AppTheme.SOFT_BLOOM -> 24.dp
         AppTheme.PAPER_INK -> 4.dp
-        AppTheme.DEFAULT -> 24.dp
+        else -> 24.dp
     }
     val round: Dp = 999.dp
 }

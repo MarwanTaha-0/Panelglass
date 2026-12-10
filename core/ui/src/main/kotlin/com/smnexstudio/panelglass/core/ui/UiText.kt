@@ -45,4 +45,4 @@ fun EngineId.uiName(): String = uiName(LocalContext.current)
 
 /** A theme's name: "Default" is a word and is translated; the others are names and are not. */
 @Composable
-fun AppTheme.uiName(): String = if (this == AppTheme.DEFAULT) stringResource(R.string.theme_default) else label
+fun AppTheme.uiName(): String = themeName(this)

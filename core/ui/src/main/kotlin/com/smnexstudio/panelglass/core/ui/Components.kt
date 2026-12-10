@@ -139,7 +139,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, pinned: Boolean = 
                 modifier = modifier.padding(start = inset, top = 18.dp, end = inset, bottom = 6.dp),
             )
         }
-        AppTheme.DEFAULT -> {
+        else -> {
             Text(
                 text.uppercase(),
                 style = MaterialTheme.typography.labelMedium,
@@ -225,7 +225,7 @@ fun TokenCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
                 content = content,
             )
         }
-        AppTheme.DEFAULT -> {
+        else -> {
             Column(
                 modifier
                     .fillMaxWidth()
@@ -323,7 +323,7 @@ fun PanelCard(
                 HorizontalDivider(thickness = 1.dp, color = Tokens.Border)
             }
         }
-        AppTheme.DEFAULT -> {
+        else -> {
             val shape = RoundedCornerShape(Radii.card)
             Row(
                 modifier
@@ -436,7 +436,7 @@ fun IconTile(name: String, size: Int = 44, radius: Int = 12, tint: Color = Token
         AppTheme.PANEL_POP -> 10
         AppTheme.SOFT_BLOOM -> 16
         AppTheme.PAPER_INK -> 4
-        AppTheme.DEFAULT -> radius
+        else -> radius
     }
     // Letter colour from the tile's own lightness, not the theme: the engine picker's pale provider tints need dark
     // ink in every theme, Panel Pop's red and blue need white.
@@ -539,7 +539,7 @@ fun DashedRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) 
                 HorizontalDivider(thickness = 1.dp, color = Tokens.Border)
             }
         }
-        AppTheme.DEFAULT -> {
+        else -> {
             val strokeColor = Tokens.YellowDeep
             Box(
                 modifier = modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(Radii.card)).clickable(onClick = onClick),
@@ -640,7 +640,7 @@ fun SearchField(value: String, onValueChange: (String) -> Unit, placeholder: Str
                 }
             }
         }
-        AppTheme.DEFAULT -> {
+        else -> {
             Row(
                 modifier = modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(Radii.round)).background(Tokens.Card)
                     .border(1.dp, Tokens.Border, RoundedCornerShape(Radii.round)).padding(start = 14.dp, end = 16.dp),
@@ -842,7 +842,7 @@ fun PillNavBar(tabs: List<NavTab>, selected: String?, onSelect: (String) -> Unit
                 }
             }
         }
-        AppTheme.DEFAULT -> {
+        else -> {
             Column(Modifier.fillMaxWidth().background(Tokens.Card)) {
                 HorizontalDivider(thickness = 1.dp, color = Tokens.Border)
                 Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 8.dp, bottom = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
