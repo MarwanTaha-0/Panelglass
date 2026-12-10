@@ -330,20 +330,26 @@ class StudioBatchRunnerTest {
     /**
      * A cancel, then carrying on: the chapter behind the cancel runs, and both end up translated.
      *
-     * The waits are sixty seconds rather than twenty because this test has timed out on a shared CI runner twice (runs
-     * 222 and 232) while passing on the same code locally and in the runs beside them, and a busy machine is the
-     * likeliest reading of that. They are bounded rather than generous on purpose: a real hang still fails, and the
-     * message now carries the queue's own state, so the next failure says whether the batch was still running, paused,
-     * or stuck on a chapter instead of only saying that twenty seconds passed.
+     * The cancel is given while the batch is held at a page, so the test no longer races the runner for the moment it
+     * is on the second chapter: that race is what timed out on shared runners (runs 222, 232 and 239) while the same
+     * code passed locally and in the runs beside them. The waits that remain are bounded on purpose: a real hang still
+     * fails, and the message carries the queue's own state, so a failure says whether the batch was still running,
+     * paused, or stuck on a chapter instead of only saying that the clock ran out.
      */
     @Test fun aBatchHeCancelledCanBeCarriedOnFromWhereItStopped() = runBlocking<Unit> {
         val first = chapter(1)
         val second = chapter(1)
         val runner = StudioBatchRunner(translator(), repo, settings)
+        // The batch is stopped at a page it cannot pass until this test lets it: the cancel is given from a state the
+        // test put it in, not from one it hopes to catch between two emissions of the queue.
+        val gate = CompletableDeferred<Unit>()
+        stages.hold = gate
         runner.start(listOf(first, second))
-        withTimeout(60_000) { runner.queue.first { it != null && it.current == 1 } }
+        withTimeout(20_000) { stages.held.first { it } }
         runner.cancel()
-        withTimeout(60_000) { runner.queue.first { it != null && !it.active } }
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        stages.hold = null
+        gate.complete(Unit)
         assertTrue("the chapter it did not reach is left for him", runner.queue.value!!.items.any { it.status == BatchStatus.CANCELLED })
         runner.carryOn()
         try {
@@ -573,6 +579,18 @@ class StudioBatchRunnerTest {
     private class BatchStages : StudioStages {
         val log = mutableListOf<String>()
 
+        /**
+         * A page the run cannot get past until the test opens it.
+         *
+         * A cancel has to be given while the batch is working, and polling for "it is on chapter two" is a race: the
+         * state can pass between two emissions, which is what made this test time out on busy runners while the code
+         * was fine. Held here instead, the batch is provably mid-page when the cancel arrives.
+         */
+        var hold: CompletableDeferred<Unit>? = null
+
+        /** Set once a page has reached the gate, so the test can wait for the batch rather than for a clock. */
+        val held = MutableStateFlow(false)
+
         /** Pages whose translation throws, so a chapter can fail on its own content the way a bad page does. */
         val failOn = mutableSetOf<String>()
         private fun name(b: Bitmap) = "p${b.density}"
@@ -580,6 +598,10 @@ class StudioBatchRunnerTest {
         override suspend fun detect(bitmap: Bitmap, cfg: TranslateConfig): List<TextRegion> {
             val n = name(bitmap)
             log += "detect $n"
+            hold?.let {
+                held.value = true
+                it.await()
+            }
             return listOf("a", "b").mapIndexed { i, s ->
                 val box = IntRect(10, 10 + i * 60, 90, 60 + i * 60)
                 TextRegion(bbox = box, kind = RegionKind.ENCLOSED, text = "$n-$s", lines = listOf(TextLine(box, "$n-$s")))
