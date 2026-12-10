@@ -159,7 +159,9 @@ private fun subtitle(e: TrashEntry, locale: Locale, context: android.content.Con
     )
     val left = numberedPlural(UiR.plurals.studio_trash_days_left, daysLeft(e), daysLeft(e))
     val size = pluralStringResource(UiR.plurals.studio_pages, e.pages, e.pages) + " · " + westernFileSize(context, e.bytes)
-    return listOf(where, size, deleted, left).joinToString(" · ")
+    // Two lines on purpose: what it is and how big it is on the first, when it went and how long it has on the second,
+    // so the date is not one more link in a chain of counts and the days count is not left alone at a line's end.
+    return listOf(where, size).joinToString(" · ") + "\n" + listOf(deleted, left).joinToString(" · ")
 }
 
 /**

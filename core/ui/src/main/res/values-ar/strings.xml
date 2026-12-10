@@ -1174,7 +1174,7 @@
         <item quantity="other">%d عنصر</item>
     </plurals>
     <plurals name="studio_trash_days_left">
-        <item quantity="one">باقي %d يوم</item>
-        <item quantity="other">باقي %d يوم</item>
+        <item quantity="one">باقي %d يوم</item>
+        <item quantity="other">باقي %d يوم</item>
     </plurals>
 </resources>
