@@ -10,6 +10,8 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -767,9 +769,13 @@ internal fun ProblemsSheetBody(
                             modifier = Modifier.padding(start = 4.dp, top = 1.dp),
                         )
                     }
-                    Row(
+                    // FlowRow, not Row: three actions whose words are long in one language and short in another
+                    // squeezed the last one onto a broken line ("Ski / p it") in English. Wrapped as units, each
+                    // action keeps its own words whole in every language.
+                    FlowRow(
                         Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         // One action that can actually fix this problem, in the words for what it does. A row whose
                         // fix is outside the app carries no action at all: a link that cannot work is worse than none.
