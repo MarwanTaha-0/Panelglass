@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.Modifier
@@ -90,6 +91,13 @@ class CoverArabicScreenshotTest {
         frame("cover-ar-start", initialScroll = 0)
     }
 
+    /** The same screen in the same state in English, so the pair can be read as one screen in two languages. */
+    @Test
+    @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
+    fun theCoverScreenAtItsStartInEnglishIsTheSameState() {
+        frame("cover-en-start", initialScroll = 0)
+    }
+
     @Test
     fun theCoverScreenMidListSignalsBothCutsInArabic() {
         frame("cover-ar-mid", initialScroll = 1000)
@@ -126,10 +134,12 @@ class CoverArabicScreenshotTest {
 
     private fun frame(name: String, initialScroll: Int, content: (@Composable () -> Unit)? = null) {
         compose.setContent {
-            // The direction is provided here rather than left to the qualifier: Robolectric gives the resources the
-            // Arabic locale, but the activity's window keeps a left-to-right direction, so a capture taken without this
-            // shows Arabic words laid out left to right - a picture of a screen nobody will ever see.
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            // The direction follows the language, as the app's does. Robolectric gives the resources the qualifier's
+            // locale but leaves the activity's window left to right, so an Arabic capture without this shows Arabic
+            // words laid out left to right - a picture of a screen nobody will ever see. It is read from the locale
+            // rather than pinned, so the English capture of the same screen comes out left to right.
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
             PanelglassTheme(AppTheme.DEFAULT) {
                 Column(Modifier.fillMaxSize().background(Tokens.Bg)) {
                     // The system's status bar is not part of a Robolectric window, so it is drawn here.
