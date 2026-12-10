@@ -25,6 +25,8 @@ import com.smnexstudio.panelglass.core.model.ProblemKind
 import com.smnexstudio.panelglass.core.model.SaveFailure
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.IntRect
+import com.smnexstudio.panelglass.core.model.Settings
+import com.smnexstudio.panelglass.core.model.RoleFonts
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.ReadState
 import com.smnexstudio.panelglass.core.model.RegionKind
@@ -168,6 +170,33 @@ class GateScreenshotTest {
                 },
             )
         }
+    }
+
+    /**
+     * The batch sheet's font rows: one per text type, each showing the font it will letter with, in that font's face.
+     *
+     * The catalogue is loaded first, because a name drawn from a missing catalogue would read "Font removed" and the
+     * picture would be a lie about the screen.
+     */
+    @Test
+    fun theBatchSheetAsksForTheFontOfEachTextType() {
+        StudioFonts.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
+                    BatchSheetBody(
+                        name = "Solo Leveling",
+                        numbers = listOf(1f, 2f, 3f, 4f, 5f),
+                        rangeOn = false, from = 0, to = 4, count = 5,
+                        settings = Settings(),
+                        tgt = Lang.AR,
+                        fonts = RoleFonts(dialogue = "cat:tajawal", caption = "cat:almarai", sfx = "cat:rakkas"),
+                        onRow = {}, onFontRow = {}, onToggleRange = {}, onStart = {},
+                    )
+                }
+            }
+        }
+        capture("batch-fonts")
     }
 
     @Test
