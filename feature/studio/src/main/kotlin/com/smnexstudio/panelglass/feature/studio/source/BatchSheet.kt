@@ -622,6 +622,18 @@ internal fun GateSheetBody(
             // is the questions' call, not this sheet's: a folder only the user can choose blocks everything, and
             // leaving chapters out is only offered when there are chapters to leave out.
             val result = BatchPreflight.Result(questions)
+            // The way out comes first and the primary answer sits at the foot of the sheet, where the thumb already
+            // is, which is the shape the batch sheet has: its actions are the last thing above the note. The two
+            // sheets are one gesture apart in the same flow, so they answer in the same place.
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                TextAction(stringResource(UiR.string.studio_gate_cancel), onClick = { onChoice(MihonViewModel.GateChoice.CANCEL) })
+            }
+            Text(
+                stringResource(UiR.string.studio_gate_cancel_note), fontSize = 12.sp, color = Tokens.InkFaint,
+                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(12.dp))
             if (result.hasSkippable) {
                 PrimaryPill(
                     text = stringResource(UiR.string.studio_gate_skip_start),
@@ -631,11 +643,10 @@ internal fun GateSheetBody(
                 )
                 Text(
                     stringResource(UiR.string.studio_gate_skip_note), fontSize = 12.sp, color = Tokens.InkFaint,
-                    modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(10.dp))
-            }
-            if (!result.hasSkippable) {
+            } else {
                 PrimaryPill(
                     text = stringResource(UiR.string.studio_gate_start),
                     onClick = { onChoice(MihonViewModel.GateChoice.START_ALL) },
@@ -644,18 +655,10 @@ internal fun GateSheetBody(
                 )
                 Text(
                     stringResource(UiR.string.studio_gate_start_note), fontSize = 12.sp, color = Tokens.InkFaint,
-                    modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(10.dp))
             }
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                TextAction(stringResource(UiR.string.studio_gate_cancel), onClick = { onChoice(MihonViewModel.GateChoice.CANCEL) })
-            }
-            Text(
-                stringResource(UiR.string.studio_gate_cancel_note), fontSize = 12.sp, color = Tokens.InkFaint,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                textAlign = TextAlign.Center,
-            )
             Spacer(Modifier.height(8.dp))
     }
 }
