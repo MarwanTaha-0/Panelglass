@@ -87,10 +87,9 @@ object ExportNames {
             number = c.numberLabel.orEmpty(),
             volume = c.volume,
             title = c.title,
-            summary = m.summary,
-            writer = m.author,
-            penciller = m.artist,
-            genre = m.genres,
+            // Nothing about the series that the folder's own ComicInfo.xml already says: the summary, the writer, the
+            // artist and the genre are read from that file where they are shown and stored nowhere, so writing them
+            // here would be a second copy that could only drift from the file it came from.
             languageIso = if (clean) "" else tgt.code,
             pageCount = pages,
             year = date?.get(1)?.toIntOrNull(),
@@ -99,24 +98,6 @@ object ExportNames {
             notes = c.notes,
             // The pages keep the original art's reading direction.
             manga = if (m.srcLang.rtlReading) "YesAndRightToLeft" else "",
-            publishingStatus = ComicInfo.publishingStatusOf(m.status),
         )
     }
-
-    /**
-     * The manga folder's own ComicInfo.xml: the series' details without any chapter's. Mihon's local source reads the
-     * series from this file (it copies one out of a chapter only when there is none), so it is written on every export
-     * and a changed status, summary or genre reaches the reader.
-     */
-    fun seriesInfo(m: Manga, clean: Boolean = false): ComicInfo = ComicInfo(
-        series = m.title,
-        localizedSeries = m.altTitle,
-        summary = m.summary,
-        writer = m.author,
-        penciller = m.artist,
-        genre = m.genres,
-        languageIso = if (clean) "" else m.tgtLang.code,
-        manga = if (m.srcLang.rtlReading) "YesAndRightToLeft" else "",
-        publishingStatus = ComicInfo.publishingStatusOf(m.status),
-    )
 }

@@ -1,5 +1,7 @@
 package com.smnexstudio.panelglass.feature.studio.export
 
+import com.smnexstudio.panelglass.feature.studio.source.SaveDestination
+
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.Room
@@ -29,7 +31,7 @@ internal class ExportRig(context: Context) {
     val settings = SettingsRepository(MemoryDataStore())
     val targets = DirTargets().apply { dirs[null] = downloads }
     val composer = FakeComposer { repo.files.file(it.file).readText() }
-    val exporter = StudioExporter(repo, targets, composer, settings)
+    val exporter = StudioExporter(repo, targets, composer, settings, SaveDestination(targets))
     private val models = TestViewModels()
 
     /**

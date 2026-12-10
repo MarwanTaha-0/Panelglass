@@ -3,6 +3,8 @@ package com.smnexstudio.panelglass.feature.studio.export
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.feature.studio.StorageSpace
+import com.smnexstudio.panelglass.feature.studio.source.ComicInfoXml
+import com.smnexstudio.panelglass.feature.studio.source.SaveDestination
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -126,6 +128,7 @@ class StudioExporter @Inject constructor(
     private val targets: ExportTargets,
     private val composer: PageComposer,
     private val settings: SettingsRepository,
+    private val destination: SaveDestination,
 ) {
     /** The clock, swapped in tests. */
     internal var now: () -> Long = System::currentTimeMillis
@@ -277,7 +280,7 @@ class StudioExporter @Inject constructor(
     private suspend fun writeSeriesFiles(
         target: ExportTarget, mangaDir: String, manga: Manga, firstPages: List<StudioPage>, content: ExportContent,
     ) {
-        val info = ExportNames.seriesInfo(manga, clean = content == ExportContent.CLEAN).toXml().toByteArray(Charsets.UTF_8)
+        val info = seriesInfoBytes(manga, content)
         target.write(mangaDir, ExportNames.COMIC_INFO, "text/xml") { it.write(info) }
         val set = repo.files.cover(manga.id)
         val bytes = if (set.isFile && set.length() > 0) {
@@ -290,6 +293,22 @@ class StudioExporter @Inject constructor(
             buf.toByteArray()
         }
         target.write(mangaDir, ExportNames.COVER, PageQuality.JPEG.mime) { it.write(bytes) }
+    }
+
+    /**
+     * The series' `ComicInfo.xml` for an export: the file the save folder holds, copied rather than rebuilt, with its
+     * one wrong field corrected - `LanguageISO`, which has to say what the exported pages are, not what the source was.
+     *
+     * A series with no such file gets only what is actually known, its name and the language. A writer, a year or a
+     * genre written here would be the app's guess standing where a fact belongs.
+     */
+    private suspend fun seriesInfoBytes(manga: Manga, content: ExportContent): ByteArray {
+        val now = settings.current()
+        val iso = if (content == ExportContent.CLEAN) manga.srcLang.code else manga.tgtLang.code
+        val save = (destination.ready(now.studioSaveTreeUri, now.studioSaveFormat) as? SaveDestination.Ready.Ok)?.save
+        val source = runCatching { save?.seriesInfo(manga.title) }.getOrNull()
+        val xml = source?.let { ComicInfoXml.withLanguage(it, iso) } ?: ComicInfoXml.minimal(manga.title, iso)
+        return xml.toByteArray(Charsets.UTF_8)
     }
 
     /** The export itself; tests call it directly. */

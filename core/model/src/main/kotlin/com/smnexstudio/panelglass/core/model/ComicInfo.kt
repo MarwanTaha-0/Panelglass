@@ -16,6 +16,8 @@ data class ComicInfo(
     val writer: String = "",
     val penciller: String = "",
     val genre: String = "",
+    /** The publisher, as the source file names it. Anansi's schema has it and the app models no other home for it. */
+    val publisher: String = "",
     val languageIso: String = "",
     val pageCount: Int? = null,
     val year: Int? = null,
@@ -56,6 +58,7 @@ data class ComicInfo(
         field("Writer", writer)
         field("Penciller", penciller)
         field("Genre", genre)
+        field("Publisher", publisher)
         field("PageCount", pageCount?.toString())
         field("LanguageISO", languageIso)
         field("Manga", manga)
@@ -102,7 +105,7 @@ data class ComicInfo(
         /** The elements [parse] reads; every other one is passed over. */
         private val FIELDS = setOf(
             "Series", "Number", "Volume", "Title", "Summary", "Writer", "Penciller", "Genre", "LanguageISO", "PageCount",
-            "Year", "Month", "Day", "Notes", "Manga", "PublishingStatusTachiyomi", "LocalizedSeries",
+            "Year", "Month", "Day", "Notes", "Manga", "PublishingStatusTachiyomi", "LocalizedSeries", "Publisher",
         )
 
         /**
@@ -124,6 +127,7 @@ data class ComicInfo(
                 writer = f["Writer"].orEmpty(),
                 penciller = f["Penciller"].orEmpty(),
                 genre = f["Genre"].orEmpty(),
+                publisher = f["Publisher"].orEmpty(),
                 languageIso = f["LanguageISO"].orEmpty(),
                 pageCount = f["PageCount"]?.toIntOrNull(),
                 year = f["Year"]?.toIntOrNull(),

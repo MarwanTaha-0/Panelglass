@@ -535,14 +535,12 @@ class MihonViewModel @Inject constructor(
     private suspend fun runBatch(series: SourceSeries, chosen: List<SourceChapter>, cover: CoverPick?, folder: String?) {
             val base = settings.settings.first()
             val info = series.info
+            // Only what the series is, not what the file says about it: the summary, the writer, the artist, the genres
+            // and the status are read from the folder's ComicInfo.xml when a screen shows them, and stored nowhere. A
+            // copy in the row could only ever drift from the file it came from.
             val template = Manga(
                 title = series.name.trim(),
                 altTitle = info?.localizedSeries.orEmpty().trim(),
-                summary = info?.summary.orEmpty().trim(),
-                author = info?.writer.orEmpty(),
-                artist = info?.penciller.orEmpty(),
-                genres = info?.genre.orEmpty(),
-                status = info?.status ?: MangaStatus.UNKNOWN,
                 srcLang = Lang.entries.firstOrNull { info != null && it.code.equals(info.languageIso, ignoreCase = true) } ?: base.defaultSourceLang,
                 tgtLang = base.defaultTargetLang,
             )

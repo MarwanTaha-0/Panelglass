@@ -66,8 +66,10 @@ class ExportNamesTest {
         assertEquals("12", info.number)
         assertEquals(2, info.volume)
         assertEquals("Bread", info.title)
-        assertEquals("A", info.writer)
-        assertEquals("B", info.penciller)
+        // The series' writer, artist, summary and genre live in the folder's ComicInfo.xml and are read from there, so
+        // a chapter file this app writes says nothing about them rather than keeping a second copy that can drift.
+        assertEquals("", info.writer)
+        assertEquals("", info.penciller)
         assertEquals("en", info.languageIso)
         assertEquals(8, info.pageCount)
         assertEquals(2026, info.year)
@@ -79,27 +81,9 @@ class ExportNamesTest {
         assertEquals("fr", ko.languageIso)
         assertEquals("", ko.manga)
         assertNull(ko.year)
-        // Mihon's status field follows the manga; an unknown status writes none.
+        // The status is the source file's, not the row's: a chapter file this app writes carries none.
         assertEquals("", info.publishingStatus)
-        assertEquals("Ongoing", ExportNames.comicInfo(m.copy(status = MangaStatus.ONGOING), c, 1).publishingStatus)
+        assertEquals("", ExportNames.comicInfo(m.copy(status = MangaStatus.ONGOING), c, 1).publishingStatus)
     }
 
-    @Test fun seriesInfoHoldsTheSeriesAndNoChapter() {
-        val m = Manga(title = "Stardust", altTitle = "Hoshikuzu", author = "A", artist = "B", summary = "S", genres = "Drama", status = MangaStatus.HIATUS, srcLang = Lang.JA, tgtLang = Lang.EN)
-        val info = ExportNames.seriesInfo(m)
-        assertEquals("Stardust", info.series)
-        assertEquals("Hoshikuzu", info.localizedSeries)
-        assertEquals("Hoshikuzu", ExportNames.comicInfo(m, Chapter(mangaId = 1, number = 1f), 1).localizedSeries)
-        assertEquals("S", info.summary)
-        assertEquals("A", info.writer)
-        assertEquals("B", info.penciller)
-        assertEquals("Drama", info.genre)
-        assertEquals("On hiatus", info.publishingStatus)
-        assertEquals("en", info.languageIso)
-        assertEquals("YesAndRightToLeft", info.manga)
-        assertEquals("", info.number)
-        assertEquals("", info.title)
-        assertNull(info.pageCount)
-        assertEquals("", ExportNames.seriesInfo(m, clean = true).languageIso)
-    }
 }

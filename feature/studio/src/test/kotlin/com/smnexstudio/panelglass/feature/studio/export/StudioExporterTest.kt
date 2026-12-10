@@ -1,5 +1,7 @@
 package com.smnexstudio.panelglass.feature.studio.export
 
+import com.smnexstudio.panelglass.feature.studio.source.SaveDestination
+
 import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
@@ -62,7 +64,7 @@ class StudioExporterTest {
         root.deleteRecursively()
     }
 
-    private fun exporter() = StudioExporter(repo, targets, composer, settings)
+    private fun exporter() = StudioExporter(repo, targets, composer, settings, SaveDestination(targets))
 
     private fun pages(n: Int, tag: String) = (1..n).map { i ->
         val (rel, dir) = repo.files.newPageDir()
@@ -125,11 +127,14 @@ class StudioExporterTest {
         assertEquals("page:a1:EN", File(dir, "cover.jpg").readText())
         val series = ComicInfo.parse(File(dir, "ComicInfo.xml").readText())
         assertEquals("Stardust", series.series)
-        assertEquals("Invented", series.summary)
-        assertEquals("Ongoing", series.publishingStatus)
+        // The export copies the series' own ComicInfo from the save folder and rebuilds nothing; with no save folder
+        // picked there is no such file, so the export writes what it actually knows and invents nothing. What the row
+        // happens to hold is not a source: it is not where the writer, the summary or the status live any more.
+        assertEquals("", series.summary)
+        assertEquals("", series.publishingStatus)
         assertEquals("", series.number)
         ZipFile(File(dir, "Ch 012 - Bread.cbz")).use { z ->
-            assertEquals("Ongoing", ComicInfo.parse(z.getInputStream(z.getEntry("ComicInfo.xml")).readBytes().decodeToString()).publishingStatus)
+            assertEquals("", ComicInfo.parse(z.getInputStream(z.getEntry("ComicInfo.xml")).readBytes().decodeToString()).publishingStatus)
         }
         assertEquals(ExportPhase.DONE, e.run.value!!.phase)
     }

@@ -255,6 +255,19 @@ class LocalSave(private val target: ExportTarget) {
         return gone && ok
     }
 
+    /**
+     * The series folder's own `ComicInfo.xml`, as it is written, or null when the folder holds none.
+     *
+     * Read, never remembered: the file is the record, and a screen that shows the writer or the year reads them here
+     * each time it opens rather than from a copy that could have drifted.
+     */
+    suspend fun seriesInfo(series: String): String? {
+        val (dir, _) = seriesFolder(series)
+        val entry = runCatching { target.list(dir) }.getOrDefault(emptyList())
+            .firstOrNull { !it.isDir && it.name.equals(COMIC_INFO, ignoreCase = true) } ?: return null
+        return target.read(dir, entry.name)?.toString(Charsets.UTF_8)
+    }
+
     /** Whether the library already holds a folder with this name, matched the way a series folder is matched. */
     fun hasFolder(name: String): Boolean =
         runCatching { target.list(local()) }.getOrDefault(emptyList())
