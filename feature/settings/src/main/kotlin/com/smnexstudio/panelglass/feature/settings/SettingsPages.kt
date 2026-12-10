@@ -1022,7 +1022,7 @@ internal fun CacheRows(vm: SettingsViewModel, cacheBytes: Long?) {
             }
         }
         Text(
-            stringResource(UiR.string.set_cache_cap_note), style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft,
+            stringResource(UiR.string.set_cache_cap_note), style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft,
             modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 12.dp),
         )
     }
