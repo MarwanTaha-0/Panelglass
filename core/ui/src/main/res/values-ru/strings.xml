@@ -571,7 +571,16 @@
     <string name="studio_cover_your_image">Ваше изображение</string>
     <string name="studio_cover_a_page">Страница этой манги</string>
     <string name="studio_cover_hint">Перетащите изображение, чтобы выбрать, что покажет обложка.</string>
-    <string name="studio_cover_choose_image">Выбрать изображение</string>
+        <string name="studio_cover_web">Из сети</string>
+    <string name="studio_cover_pages">Со страниц</string>
+    <string name="studio_cover_none_found">По запросу «%1$s» ничего не найдено. Это страницы из папки.</string>
+    <string name="studio_cover_none">Без обложки</string>
+    <string name="studio_cover_none_short">Обложки пока нет</string>
+    <string name="studio_cover_web_loading">Ищу обложки…</string>
+    <string name="studio_cover_web_failed">AniList недоступен</string>
+    <string name="studio_cover_web_empty">Обложек с таким названием нет</string>
+    <string name="studio_cover_web_retry">Ещё раз</string>
+<string name="studio_cover_choose_image">Выбрать изображение</string>
     <string name="studio_cover_choose_image_note">Из галереи или файлов</string>
     <string name="studio_cover_use_page">Или взять страницу</string>
     <string name="studio_cover_auto">Автоматически брать первую страницу</string>
@@ -1034,7 +1043,6 @@
     <string name="studio_cover_no_cover">Без обложки</string>
     <string name="studio_cover_also">также %1$s</string>
     <string name="studio_cover_searching">Ищу обложку в интернете…</string>
-    <string name="studio_cover_none">По запросу «%1$s» ничего не найдено. Это страницы из папки.</string>
     <string name="studio_cover_screen_title">Обложка для этого пакета</string>
     <string name="studio_cover_screen_note">Выберите обложку из каталога или со страниц папки. Ничего не записывается, пока вы не начнёте.</string>
     <string name="studio_cover_cancel">Отмена, ничего не переводится</string>

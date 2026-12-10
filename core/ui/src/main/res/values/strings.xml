@@ -585,7 +585,16 @@
     <string name="studio_cover_your_image">Your image</string>
     <string name="studio_cover_a_page">A page of this manga</string>
     <string name="studio_cover_hint">Drag the picture to choose what the cover shows.</string>
-    <string name="studio_cover_choose_image">Choose an image</string>
+        <string name="studio_cover_web">From the web</string>
+    <string name="studio_cover_pages">From its pages</string>
+    <string name="studio_cover_none_found">Nothing found under %1$s. These are the folder&#8217;s own pages.</string>
+    <string name="studio_cover_none">No cover</string>
+    <string name="studio_cover_none_short">No cover yet</string>
+    <string name="studio_cover_web_loading">Looking for covers…</string>
+    <string name="studio_cover_web_failed">Could not reach AniList</string>
+    <string name="studio_cover_web_empty">No covers found for this name</string>
+    <string name="studio_cover_web_retry">Try again</string>
+<string name="studio_cover_choose_image">Choose an image</string>
     <string name="studio_cover_choose_image_note">From your gallery or files</string>
     <string name="studio_cover_use_page">Or use a page</string>
     <string name="studio_cover_auto">Use the first page automatically</string>
@@ -949,7 +958,6 @@
     <string name="studio_cover_also">also %1$s</string>
     <string name="studio_cover_searching">Looking for a cover online…</string>
     <string name="studio_cover_unreachable">Could not reach the catalogue. These are the folder&#8217;s own pages.</string>
-    <string name="studio_cover_none">Nothing found under %1$s. These are the folder&#8217;s own pages.</string>
     <string name="studio_gate_cover_choice">The save folder has no cover for this series yet. Pick one of these, or leave it as it is.</string>
     <string name="studio_gate_cover_leave">Leave it as it is</string>
     <string name="studio_progress_resume">Carry on the batch</string>

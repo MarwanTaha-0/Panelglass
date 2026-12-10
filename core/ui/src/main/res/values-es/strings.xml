@@ -547,7 +547,16 @@
     <string name="studio_cover_your_image">Tu imagen</string>
     <string name="studio_cover_a_page">Una página de este manga</string>
     <string name="studio_cover_hint">Arrastra la imagen para elegir qué muestra la portada.</string>
-    <string name="studio_cover_choose_image">Elegir una imagen</string>
+        <string name="studio_cover_web">De la web</string>
+    <string name="studio_cover_pages">De sus páginas</string>
+    <string name="studio_cover_none_found">No se encontró nada con %1$s. Estas son las páginas de la carpeta.</string>
+    <string name="studio_cover_none">Sin portada</string>
+    <string name="studio_cover_none_short">Aún sin portada</string>
+    <string name="studio_cover_web_loading">Buscando portadas…</string>
+    <string name="studio_cover_web_failed">No se pudo conectar con AniList</string>
+    <string name="studio_cover_web_empty">No hay portadas con ese nombre</string>
+    <string name="studio_cover_web_retry">Reintentar</string>
+<string name="studio_cover_choose_image">Elegir una imagen</string>
     <string name="studio_cover_choose_image_note">De tu galería o tus archivos</string>
     <string name="studio_cover_use_page">O usar una página</string>
     <string name="studio_cover_auto">Usar la primera página automáticamente</string>
@@ -986,7 +995,6 @@
     <string name="studio_cover_no_cover">Sin portada</string>
     <string name="studio_cover_also">también %1$s</string>
     <string name="studio_cover_searching">Buscando una portada en línea…</string>
-    <string name="studio_cover_none">No se encontró nada con %1$s. Estas son las páginas de la carpeta.</string>
     <string name="studio_cover_screen_title">Portada para este lote</string>
     <string name="studio_cover_screen_note">Elige una portada del catálogo o de las páginas de la carpeta. No se escribe nada hasta que empieces.</string>
     <string name="studio_cover_cancel">Cancelar, no se traduce nada</string>

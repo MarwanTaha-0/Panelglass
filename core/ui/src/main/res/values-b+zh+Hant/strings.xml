@@ -535,7 +535,16 @@
     <string name="studio_cover_your_image">你的圖片</string>
     <string name="studio_cover_a_page">本漫畫的一頁</string>
     <string name="studio_cover_hint">拖曳圖片，選擇封面顯示的部分。</string>
-    <string name="studio_cover_choose_image">選擇圖片</string>
+        <string name="studio_cover_web">來自網路</string>
+    <string name="studio_cover_pages">來自作品頁面</string>
+    <string name="studio_cover_none_found">找不到名為 %1$s 的條目。以下是資料夾中的頁面。</string>
+    <string name="studio_cover_none">不要封面</string>
+    <string name="studio_cover_none_short">還沒有封面</string>
+    <string name="studio_cover_web_loading">正在尋找封面…</string>
+    <string name="studio_cover_web_failed">無法連線 AniList</string>
+    <string name="studio_cover_web_empty">找不到這個名稱的封面</string>
+    <string name="studio_cover_web_retry">重試</string>
+<string name="studio_cover_choose_image">選擇圖片</string>
     <string name="studio_cover_choose_image_note">來自相簿或檔案</string>
     <string name="studio_cover_use_page">或使用某一頁</string>
     <string name="studio_cover_auto">自動使用第一頁</string>
@@ -962,7 +971,6 @@
     <string name="studio_cover_no_cover">不用封面</string>
     <string name="studio_cover_also">又名 %1$s</string>
     <string name="studio_cover_searching">正在網路上尋找封面…</string>
-    <string name="studio_cover_none">找不到名為 %1$s 的條目。以下是資料夾中的頁面。</string>
     <string name="studio_cover_screen_title">本批次的封面</string>
     <string name="studio_cover_screen_note">從目錄或資料夾自己的頁面中選擇封面。在你開始之前不會寫入任何內容。</string>
     <string name="studio_cover_cancel">取消，什麼都不會翻譯</string>

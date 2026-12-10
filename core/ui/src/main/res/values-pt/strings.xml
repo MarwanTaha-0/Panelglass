@@ -547,7 +547,16 @@
     <string name="studio_cover_your_image">Sua imagem</string>
     <string name="studio_cover_a_page">Uma página deste mangá</string>
     <string name="studio_cover_hint">Arraste a imagem para escolher o que a capa mostra.</string>
-    <string name="studio_cover_choose_image">Escolher uma imagem</string>
+        <string name="studio_cover_web">Da web</string>
+    <string name="studio_cover_pages">Das suas páginas</string>
+    <string name="studio_cover_none_found">Nada encontrado com %1$s. Estas são as páginas da pasta.</string>
+    <string name="studio_cover_none">Sem capa</string>
+    <string name="studio_cover_none_short">Ainda sem capa</string>
+    <string name="studio_cover_web_loading">Procurando capas…</string>
+    <string name="studio_cover_web_failed">Não foi possível alcançar o AniList</string>
+    <string name="studio_cover_web_empty">Nenhuma capa para este nome</string>
+    <string name="studio_cover_web_retry">Tentar de novo</string>
+<string name="studio_cover_choose_image">Escolher uma imagem</string>
     <string name="studio_cover_choose_image_note">Da galeria ou dos arquivos</string>
     <string name="studio_cover_use_page">Ou usar uma página</string>
     <string name="studio_cover_auto">Usar a primeira página automaticamente</string>
@@ -986,7 +995,6 @@
     <string name="studio_cover_no_cover">Sem capa</string>
     <string name="studio_cover_also">também %1$s</string>
     <string name="studio_cover_searching">Procurando uma capa online…</string>
-    <string name="studio_cover_none">Nada encontrado com %1$s. Estas são as páginas da pasta.</string>
     <string name="studio_cover_screen_title">Capa para este lote</string>
     <string name="studio_cover_screen_note">Escolha uma capa do catálogo ou das páginas da pasta. Nada é escrito até você começar.</string>
     <string name="studio_cover_cancel">Cancelar, nada é traduzido</string>

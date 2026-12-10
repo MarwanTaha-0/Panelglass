@@ -547,7 +547,16 @@
     <string name="studio_cover_your_image">Dein Bild</string>
     <string name="studio_cover_a_page">Eine Seite dieses Mangas</string>
     <string name="studio_cover_hint">Ziehe das Bild, um zu wählen, was das Cover zeigt.</string>
-    <string name="studio_cover_choose_image">Bild auswählen</string>
+        <string name="studio_cover_web">Aus dem Netz</string>
+    <string name="studio_cover_pages">Aus den Seiten</string>
+    <string name="studio_cover_none_found">Nichts unter %1$s gefunden. Das sind die Seiten aus dem Ordner.</string>
+    <string name="studio_cover_none">Kein Cover</string>
+    <string name="studio_cover_none_short">Noch kein Cover</string>
+    <string name="studio_cover_web_loading">Suche Cover…</string>
+    <string name="studio_cover_web_failed">AniList nicht erreichbar</string>
+    <string name="studio_cover_web_empty">Keine Cover zu diesem Namen</string>
+    <string name="studio_cover_web_retry">Erneut versuchen</string>
+<string name="studio_cover_choose_image">Bild auswählen</string>
     <string name="studio_cover_choose_image_note">Aus deiner Galerie oder deinen Dateien</string>
     <string name="studio_cover_use_page">Oder eine Seite verwenden</string>
     <string name="studio_cover_auto">Automatisch die erste Seite verwenden</string>
@@ -986,7 +995,6 @@
     <string name="studio_cover_no_cover">Ohne Cover</string>
     <string name="studio_cover_also">auch %1$s</string>
     <string name="studio_cover_searching">Cover wird online gesucht…</string>
-    <string name="studio_cover_none">Nichts unter %1$s gefunden. Das sind die Seiten aus dem Ordner.</string>
     <string name="studio_cover_screen_title">Cover für diesen Stapel</string>
     <string name="studio_cover_screen_note">Wähle ein Cover aus dem Katalog oder aus den Seiten des Ordners. Nichts wird geschrieben, bevor du startest.</string>
     <string name="studio_cover_cancel">Abbrechen, nichts wird übersetzt</string>

@@ -1034,7 +1034,7 @@ private fun CoverGrid(
             // Two different facts, two different sentences: a catalogue that answered with nothing, and a catalogue
             // nobody could reach. Saying "nothing found" for the second would blame the series for a dead network.
             Text(
-                if (reached) stringResource(UiR.string.studio_cover_none, query)
+                if (reached) stringResource(UiR.string.studio_cover_none_found, query)
                 else stringResource(UiR.string.studio_cover_unreachable),
                 fontSize = 12.sp, color = Tokens.InkSoft,
                 modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),

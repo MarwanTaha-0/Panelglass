@@ -535,7 +535,16 @@
     <string name="studio_cover_your_image">선택한 이미지</string>
     <string name="studio_cover_a_page">이 만화의 페이지</string>
     <string name="studio_cover_hint">그림을 드래그해 표지에 보일 부분을 고르세요.</string>
-    <string name="studio_cover_choose_image">이미지 선택</string>
+        <string name="studio_cover_web">웹에서</string>
+    <string name="studio_cover_pages">작품 페이지에서</string>
+    <string name="studio_cover_none_found">%1$s(으)로는 찾지 못했습니다. 아래는 폴더에 있는 페이지입니다.</string>
+    <string name="studio_cover_none">표지 없음</string>
+    <string name="studio_cover_none_short">아직 표지 없음</string>
+    <string name="studio_cover_web_loading">표지를 찾는 중…</string>
+    <string name="studio_cover_web_failed">AniList에 연결할 수 없음</string>
+    <string name="studio_cover_web_empty">이 이름의 표지가 없습니다</string>
+    <string name="studio_cover_web_retry">다시 시도</string>
+<string name="studio_cover_choose_image">이미지 선택</string>
     <string name="studio_cover_choose_image_note">갤러리 또는 파일에서</string>
     <string name="studio_cover_use_page">또는 페이지 사용</string>
     <string name="studio_cover_auto">첫 페이지를 자동으로 사용</string>
@@ -962,7 +971,6 @@
     <string name="studio_cover_no_cover">표지 없음</string>
     <string name="studio_cover_also">다른 이름 %1$s</string>
     <string name="studio_cover_searching">온라인에서 표지를 찾는 중…</string>
-    <string name="studio_cover_none">%1$s(으)로는 찾지 못했습니다. 아래는 폴더에 있는 페이지입니다.</string>
     <string name="studio_cover_screen_title">이 배치의 표지</string>
     <string name="studio_cover_screen_note">카탈로그나 폴더의 페이지에서 표지를 고르세요. 시작하기 전에는 아무것도 기록되지 않습니다.</string>
     <string name="studio_cover_cancel">취소, 아무것도 번역되지 않습니다</string>

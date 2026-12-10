@@ -9,6 +9,8 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.net.Uri
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +43,8 @@ object CoverCrop {
 sealed interface CoverSource {
     data class Page(val file: File) : CoverSource
     data class Picked(val uri: Uri) : CoverSource
+    /** A cover offered from the web (AniList): fetched when it is shown and when it is saved, kept nowhere in between. */
+    data class Web(val url: String) : CoverSource
 }
 
 /**
@@ -52,6 +56,7 @@ sealed interface CoverSource {
 class Covers @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repo: StudioRepository,
+    private val client: OkHttpClient,
 ) {
     /** Bumped on every save or clear: lists showing covers read them again. */
     val version = MutableStateFlow(0)
@@ -101,6 +106,11 @@ class Covers @Inject constructor(
                 var sample = 1
                 while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= targetPx) sample *= 2
                 BitmapFactory.decodeFile(source.file.path, BitmapFactory.Options().apply { inSampleSize = sample })
+            }
+            is CoverSource.Web -> {
+                val request = Request.Builder().url(source.url).build()
+                val bytes = client.newCall(request).execute().use { r -> if (r.isSuccessful) r.body?.bytes() else null }
+                if (bytes == null) null else BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
             }
             is CoverSource.Picked -> ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, source.uri)) { d, info, _ ->
                 d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE

@@ -185,11 +185,12 @@ internal fun CoverSheet(
 
 /** The 2 : 3 window of [bmp] at the bias, drawn into the box; dragging slides it over the picture. */
 @Composable
-private fun CropPreview(bmp: Bitmap?, biasX: Float, biasY: Float, onBias: (Float, Float) -> Unit, modifier: Modifier) {
+internal fun CropPreview(bmp: Bitmap?, biasX: Float, biasY: Float, onBias: (Float, Float) -> Unit, modifier: Modifier, draggable: Boolean = true) {
     val image = remember(bmp) { bmp?.asImageBitmap() }
     Box(
         modifier.clip(RoundedCornerShape(12.dp)).background(Tokens.Border)
-            .pointerInput(bmp) {
+            .pointerInput(bmp, draggable) {
+                if (!draggable) return@pointerInput
                 var bx = biasX
                 var by = biasY
                 detectDragGestures(onDragStart = { bx = biasX; by = biasY }) { change, d ->

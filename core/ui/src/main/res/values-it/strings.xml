@@ -547,7 +547,16 @@
     <string name="studio_cover_your_image">La tua immagine</string>
     <string name="studio_cover_a_page">Una pagina di questo manga</string>
     <string name="studio_cover_hint">Trascina l\'immagine per scegliere cosa mostra la copertina.</string>
-    <string name="studio_cover_choose_image">Scegli un\'immagine</string>
+        <string name="studio_cover_web">Dal web</string>
+    <string name="studio_cover_pages">Dalle sue pagine</string>
+    <string name="studio_cover_none_found">Niente trovato con %1$s. Queste sono le pagine della cartella.</string>
+    <string name="studio_cover_none">Senza copertina</string>
+    <string name="studio_cover_none_short">Ancora nessuna copertina</string>
+    <string name="studio_cover_web_loading">Cerco copertine…</string>
+    <string name="studio_cover_web_failed">AniList non raggiungibile</string>
+    <string name="studio_cover_web_empty">Nessuna copertina per questo nome</string>
+    <string name="studio_cover_web_retry">Riprova</string>
+<string name="studio_cover_choose_image">Scegli un\'immagine</string>
     <string name="studio_cover_choose_image_note">Dalla galleria o dai file</string>
     <string name="studio_cover_use_page">Oppure usa una pagina</string>
     <string name="studio_cover_auto">Usa automaticamente la prima pagina</string>
@@ -986,7 +995,6 @@
     <string name="studio_cover_no_cover">Senza copertina</string>
     <string name="studio_cover_also">anche %1$s</string>
     <string name="studio_cover_searching">Cerco una copertina online…</string>
-    <string name="studio_cover_none">Niente trovato con %1$s. Queste sono le pagine della cartella.</string>
     <string name="studio_cover_screen_title">Copertina per questo lotto</string>
     <string name="studio_cover_screen_note">Scegli una copertina dal catalogo o dalle pagine della cartella. Non si scrive niente finché non inizi.</string>
     <string name="studio_cover_cancel">Annulla, non viene tradotto niente</string>

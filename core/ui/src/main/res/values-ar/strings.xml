@@ -595,7 +595,16 @@
     <string name="studio_cover_your_image">صورتك</string>
     <string name="studio_cover_a_page">صفحة من هذه المانغا</string>
     <string name="studio_cover_hint">اسحب الصورة لتختار ما يظهر في الغلاف.</string>
-    <string name="studio_cover_choose_image">اختر صورة</string>
+        <string name="studio_cover_web">من الأنترنت</string>
+    <string name="studio_cover_pages">من صفحاتها</string>
+    <string name="studio_cover_none_found">لم يُعثر على شيء باسم %1$s. هذه صفحات المجلد نفسه.</string>
+    <string name="studio_cover_none">من غير غلاف</string>
+    <string name="studio_cover_none_short">من غير غلاف</string>
+    <string name="studio_cover_web_loading">بيدور على أغلفة…</string>
+    <string name="studio_cover_web_failed">مش قادر يوصل لـ AniList</string>
+    <string name="studio_cover_web_empty">مفيش أغلفة بالاسم دا</string>
+    <string name="studio_cover_web_retry">جرّب تاني</string>
+<string name="studio_cover_choose_image">اختر صورة</string>
     <string name="studio_cover_choose_image_note">من المعرض أو الملفات</string>
     <string name="studio_cover_use_page">أو استخدم صفحة</string>
     <string name="studio_cover_auto">استخدم الصفحة الأولى تلقائيًا</string>
@@ -1082,7 +1091,6 @@
     <string name="studio_cover_no_cover">بدون غلاف</string>
     <string name="studio_cover_also">أيضًا %1$s</string>
     <string name="studio_cover_searching">جارٍ البحث عن غلاف على الإنترنت…</string>
-    <string name="studio_cover_none">لم يُعثر على شيء باسم %1$s. هذه صفحات المجلد نفسه.</string>
     <string name="studio_cover_screen_title">غلاف هذه الدفعة</string>
     <string name="studio_cover_screen_note">اختر غلافًا من الفهرس أو من صفحات المجلد نفسه. لا يُكتب شيء حتى تبدأ.</string>
     <string name="studio_cover_cancel">إلغاء، لا يُترجم شيء</string>

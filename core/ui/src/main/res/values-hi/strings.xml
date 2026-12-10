@@ -547,7 +547,16 @@
     <string name="studio_cover_your_image">आपकी छवि</string>
     <string name="studio_cover_a_page">इस मंगा का एक पेज</string>
     <string name="studio_cover_hint">कवर में क्या दिखे, यह चुनने के लिए छवि को खींचें।</string>
-    <string name="studio_cover_choose_image">एक छवि चुनें</string>
+        <string name="studio_cover_web">वेब से</string>
+    <string name="studio_cover_pages">इसके पेजों से</string>
+    <string name="studio_cover_none_found">%1$s के नाम से कुछ नहीं मिला। ये फ़ोल्डर के अपने पेज हैं।</string>
+    <string name="studio_cover_none">बिना कवर</string>
+    <string name="studio_cover_none_short">अभी कोई कवर नहीं</string>
+    <string name="studio_cover_web_loading">कवर खोजे जा रहे हैं…</string>
+    <string name="studio_cover_web_failed">AniList तक नहीं पहुँच सके</string>
+    <string name="studio_cover_web_empty">इस नाम पर कोई कवर नहीं</string>
+    <string name="studio_cover_web_retry">फिर कोशिश करें</string>
+<string name="studio_cover_choose_image">एक छवि चुनें</string>
     <string name="studio_cover_choose_image_note">आपकी गैलरी या फ़ाइलों से</string>
     <string name="studio_cover_use_page">या कोई पेज इस्तेमाल करें</string>
     <string name="studio_cover_auto">पहला पेज अपने आप इस्तेमाल करें</string>
@@ -986,7 +995,6 @@
     <string name="studio_cover_no_cover">बिना कवर</string>
     <string name="studio_cover_also">यह भी %1$s</string>
     <string name="studio_cover_searching">कवर ऑनलाइन खोजा जा रहा है…</string>
-    <string name="studio_cover_none">%1$s के नाम से कुछ नहीं मिला। ये फ़ोल्डर के अपने पेज हैं।</string>
     <string name="studio_cover_screen_title">इस बैच के लिए कवर</string>
     <string name="studio_cover_screen_note">कैटलॉग से या फ़ोल्डर के अपने पेजों से कवर चुनें। जब तक आप शुरू नहीं करते, कुछ नहीं लिखा जाता।</string>
     <string name="studio_cover_cancel">रद्द करें, कुछ भी अनुवाद नहीं होगा</string>

@@ -50,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -88,6 +89,10 @@ import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.themeBackground
 import com.smnexstudio.panelglass.feature.studio.cover.CoverSheet
 import com.smnexstudio.panelglass.feature.studio.cover.CoverSource
+import com.smnexstudio.panelglass.feature.studio.cover.AniListCovers
+import com.smnexstudio.panelglass.feature.studio.cover.CoverCandidate
+import com.smnexstudio.panelglass.feature.studio.cover.CoverChoicesSheet
+import com.smnexstudio.panelglass.feature.studio.cover.WebState
 import com.smnexstudio.panelglass.feature.studio.cover.Covers
 import com.smnexstudio.panelglass.feature.studio.importer.ImportSource
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -110,6 +115,7 @@ data class MangaCover(val file: File?, val custom: Boolean)
 class MangaViewModel @Inject constructor(
     private val repo: StudioRepository,
     val covers: Covers,
+    private val anilist: AniListCovers,
     handle: SavedStateHandle,
 ) : ViewModel() {
     val mangaId: Long = handle.get<String>("id")?.toLongOrNull() ?: 0L
@@ -152,6 +158,14 @@ class MangaViewModel @Inject constructor(
             repo.reorderChapters(mangaId, order)
             dragOrder.value = null
         }
+    }
+
+    /** The three covers the web offers for this series: what AniList has under its name, kept only long enough to pick. */
+    suspend fun webCovers(title: String): List<CoverCandidate> = anilist.search(title, limit = 3)
+
+    /** The first page of up to three chapters: the three the cover screen offers from the manga itself. */
+    suspend fun coverPages(): List<Pair<Chapter, File>> = coverChoices().take(3).mapNotNull { (chapter, pages) ->
+        pages.firstOrNull()?.let { chapter to file(it.file) }
     }
 
     /** Every chapter with its pages, for the cover sheet's page picker. */
@@ -259,17 +273,26 @@ fun MangaScreen(
     }
 
     if (changingCover) {
-        val choices by produceState<List<Pair<Chapter, List<StudioPage>>>?>(null) { value = vm.coverChoices() }
-        choices?.let { list ->
-            CoverSheet(
-                covers = vm.covers,
-                current = cover.file?.let { CoverSource.Page(it) },
-                chapters = list, pageFile = vm::file,
-                onSave = { src, bx, by -> changingCover = false; vm.saveCover(src, bx, by) },
-                onAuto = { changingCover = false; vm.autoCover() },
-                onDismiss = { changingCover = false },
+        val title = m.title
+        val pages by produceState<List<Pair<Chapter, File>>?>(null) { value = vm.coverPages() }
+        var retry by remember { mutableIntStateOf(0) }
+        val web by produceState<Pair<WebState, List<CoverCandidate>>>(WebState.Loading to emptyList(), title, retry) {
+            value = runCatching { vm.webCovers(title) }.fold(
+                onSuccess = { if (it.isEmpty()) WebState.Empty to it else WebState.Ready to it },
+                onFailure = { WebState.Failed to emptyList() },
             )
         }
+        CoverChoicesSheet(
+            web = web.second,
+            webState = web.first,
+            pages = pages.orEmpty(),
+            current = cover.file?.let { CoverSource.Page(it) },
+            covers = vm.covers,
+            onSave = { src, bx, by -> changingCover = false; vm.saveCover(src, bx, by) },
+            onNoCover = { changingCover = false; vm.autoCover() },
+            onRetryWeb = { retry++ },
+            onDismiss = { changingCover = false },
+        )
     }
     if (editing) MangaSheet(m, stringResource(UiR.string.studio_edit_manga), onDismiss = { editing = false }) { edited, _ -> editing = false; vm.save(edited) }
     if (choosingSource) ImportSourceSheet(onPick = { onImport(it, m.id) }, onDismiss = { choosingSource = false })

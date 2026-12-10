@@ -291,7 +291,7 @@ class GateScreenshotTest {
             }
         }
         val unreachable = compose.activity.getString(UiR.string.studio_cover_unreachable)
-        val empty = compose.activity.getString(UiR.string.studio_cover_none, "Solo Leveling")
+        val empty = compose.activity.getString(UiR.string.studio_cover_none_found, "Solo Leveling")
         compose.onNodeWithText(unreachable).assertExists()
         compose.onNodeWithText(empty).assertDoesNotExist()
     }

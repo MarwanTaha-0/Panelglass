@@ -6,7 +6,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -72,15 +74,11 @@ class AniListCovers @Inject constructor(
             ?.get("Page")?.jsonObject?.get("media")?.jsonArray ?: return emptyList()
         media.mapNotNull { entry ->
             val obj = entry.jsonObject
-            val id = obj["id"]?.jsonPrimitive?.content?.toIntOrNull() ?: return@mapNotNull null
+            val id = obj.text("id")?.toIntOrNull() ?: return@mapNotNull null
             val titles = obj["title"]?.jsonObject
-            val name = titles?.get("english")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
-                ?: titles?.get("romaji")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
-                ?: titles?.get("native")?.jsonPrimitive?.content.orEmpty()
+            val name = titles?.text("english") ?: titles?.text("romaji") ?: titles?.text("native").orEmpty()
             val cover = obj["coverImage"]?.jsonObject
-            val url = cover?.get("extraLarge")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
-                ?: cover?.get("large")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
-                ?: return@mapNotNull null
+            val url = cover?.text("extraLarge") ?: cover?.text("large") ?: return@mapNotNull null
             CoverCandidate(id, name, url)
         }
     }.getOrDefault(emptyList())
@@ -91,3 +89,7 @@ class AniListCovers @Inject constructor(
         val JSON_TYPE = "application/json; charset=utf-8".toMediaType()
     }
 }
+
+/** A field's text, or null when it is missing, null, or blank: AniList writes null for a name it does not have. */
+private fun JsonObject.text(key: String): String? =
+    (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
