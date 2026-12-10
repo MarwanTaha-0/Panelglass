@@ -91,6 +91,84 @@ object BatchPreflight {
         -> Handling.SAFE
     }
 
+    /**
+     * One answer a row can be given, and what it does to the folder. The row shows every one of them, so the choice is
+     * the user's rather than a policy the sheet applied quietly.
+     *
+     * [Skip] is the answer that leaves the problem alone and runs the rest: Marwan asked for it on every row, because a
+     * problem that cannot be fixed should not be able to stop a batch. [Bin] and [DeleteForever] are the only two that
+     * remove something he already has, which is why neither is ever preselected and neither is ever recommended.
+     */
+    sealed interface Option {
+        /** Leaves this chapter out and runs the rest. */
+        data class Skip(val chapter: String) : Option
+        /** Writes ours under a name of its own, so the folder he has stays exactly as it is. */
+        data class CopyBeside(val chapter: String) : Option
+        /** Writes into the series folder that is already there. */
+        data class IntoExisting(val folder: String) : Option
+        /** Writes into a new folder beside it, named with " trans". */
+        data class IntoTrans(val folder: String) : Option
+        /** Leaves a cover this app did not write exactly as it is. */
+        data class KeepCover(val folder: String) : Option
+        /** Writes our cover beside his, without touching his. */
+        data class CoverBeside(val folder: String) : Option
+        /** Runs both chapters that carry the same number, the second one renamed. */
+        data class RunBoth(val names: List<String>) : Option
+        /** Runs only the first of the chapters that carry the same number. */
+        data class RunFirst(val name: String) : Option
+        /** Saves a chapter with no number under its own name. */
+        data class KeepName(val chapter: String) : Option
+        /** Runs a chapter longer than the page cap anyway. */
+        data class RunAnyway(val chapter: String, val pages: Int) : Option
+        /** Runs the first chapters up to the cap and leaves the rest out. */
+        data class FirstChapters(val cap: Int) : Option
+        /** Stops here: nothing is written, and he fixes the folder himself. */
+        data object Stop : Option
+        /** One of the candidate series folders, when the name matches more than one. */
+        data class Folder(val name: String) : Option
+        /** Moves the file or folder into the app's bin, where it stays for fifteen days. */
+        data class Bin(val target: String) : Option
+        /** Deletes it for good. Never preselected, never recommended, and named by its exact path. */
+        data class DeleteForever(val target: String) : Option
+    }
+
+    /**
+     * The answers this question offers, the recommended one first, or empty when the row is answered by a control of its
+     * own (the cover grid, which is a picture picker rather than a list of options).
+     *
+     * The two removing answers sit last on their row and are only offered where there is something of his to remove: a
+     * chapter folder the folder already holds. A question about a chapter that cannot be read offers only [Option.Skip],
+     * because there is nothing else honest to do with it.
+     */
+    fun options(question: Question): List<Option> = when (question) {
+        is Question.SeriesFolderAmbiguous -> question.candidates.map { Option.Folder(it) }
+        is Question.ChapterExists -> listOf(
+            Option.Skip(question.folder),
+            Option.CopyBeside(question.folder),
+            Option.Bin(question.folder),
+            Option.DeleteForever(question.folder),
+        )
+        is Question.NumberUsedTwice -> listOf(
+            Option.RunBoth(question.names),
+            Option.RunFirst(question.names.firstOrNull().orEmpty()),
+        )
+        is Question.ChapterWithoutNumber -> listOf(Option.KeepName(question.name), Option.Skip(question.name))
+        is Question.ChapterTooLong -> listOf(Option.RunAnyway(question.name, question.pages), Option.Skip(question.name))
+        is Question.TooManyChapters -> listOf(Option.FirstChapters(question.cap), Option.Stop)
+        is Question.CoverNotOurs -> listOf(Option.KeepCover(question.folder), Option.CoverBeside(question.folder))
+        is Question.ChapterUnreadable -> listOf(Option.Skip(question.name))
+        is Question.ChapterEmpty -> listOf(Option.Skip(question.name))
+        // The cover is the grid above this row: the six pictures, or "No cover", are the answers.
+        is Question.CoverChoice -> emptyList()
+    }
+
+    /** The answer that runs the batch without asking again, or null when the row has to be answered by a person. */
+    fun recommended(question: Question): Option? = when (question) {
+        is Question.SeriesFolderAmbiguous -> options(question).firstOrNull()
+        is Question.CoverChoice -> null
+        else -> options(question).firstOrNull()?.takeIf { it !is Option.DeleteForever }
+    }
+
     /** The questions, in the order they should be shown; empty means the batch can start on its own. */
     data class Result(val questions: List<Question>) {
         val clean: Boolean get() = questions.isEmpty()
