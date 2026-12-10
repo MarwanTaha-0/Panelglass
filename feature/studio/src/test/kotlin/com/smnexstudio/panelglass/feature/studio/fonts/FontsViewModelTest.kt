@@ -132,8 +132,13 @@ class FontsViewModelTest {
         val font = imported(vm, serve("ComicNeue-Bold.ttf", bundled("ComicNeue-Bold.ttf"))).added.single()
         assertEquals(0, vm.usage(font))
         vm.rename(font, "  My lettering  ").join()
-        vm.setRole(withTimeout(5_000) { vm.fonts.first { it.single().displayName == "My lettering" } }.single(), FontRole.SFX).join()
-        val renamed = withTimeout(5_000) { vm.fonts.first { it.single().role == FontRole.SFX } }.single()
+        // The flow's first emission can still be the empty list the view model starts with: asking it for `single()`
+        // there throws instead of waiting, which is what failed four runs in a row.
+        vm.setRole(
+            withTimeout(5_000) { vm.fonts.first { list -> list.size == 1 && list.single().displayName == "My lettering" } }.single(),
+            FontRole.SFX,
+        ).join()
+        val renamed = withTimeout(5_000) { vm.fonts.first { list -> list.size == 1 && list.single().role == FontRole.SFX } }.single()
         assertEquals("My lettering", renamed.displayName)
         vm.delete(renamed).join()
         withTimeout(5_000) { vm.fonts.first { it.isEmpty() } }
