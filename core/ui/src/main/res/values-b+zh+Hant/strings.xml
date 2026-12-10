@@ -935,6 +935,8 @@
     <string name="studio_gate_answer_copy_beside">把我們的寫在旁邊</string>
     <string name="studio_gate_start_batch">開始批次</string>
     <string name="studio_gate_start_answers_note">上面跳過的章節不會執行。資料夾裡已有的內容不會被取代。</string>
+    <string name="studio_retranslate_chapter">重新翻譯這一話</string>
+    <string name="studio_retranslate_chapter_confirm">這一話會用它自己的頁面重新翻譯。現在已翻譯的內容會被取代。</string>
     <string name="studio_gate_unreadable">%1$s 無法以 %2$s 讀取</string>
     <string name="studio_format_folder">資料夾</string>
     <string name="studio_gate_series_ambiguous">這個系列對應多個資料夾：%1$s</string>

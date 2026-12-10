@@ -935,6 +935,8 @@
     <string name="studio_gate_answer_copy_beside">Ghi bản của mình bên cạnh</string>
     <string name="studio_gate_start_batch">Bắt đầu lô</string>
     <string name="studio_gate_start_answers_note">Các chương bị bỏ qua ở trên sẽ không chạy. Không có gì đã có trong thư mục bị thay thế.</string>
+    <string name="studio_retranslate_chapter">Dịch lại chương này</string>
+    <string name="studio_retranslate_chapter_confirm">Chương này được dịch lại từ chính các trang của nó. Phần đã dịch hiện tại sẽ bị thay thế.</string>
     <string name="studio_gate_unreadable">Không đọc được %1$s như %2$s</string>
     <string name="studio_format_folder">thư mục</string>
     <string name="studio_gate_series_ambiguous">Bộ truyện này khớp với nhiều thư mục: %1$s</string>

@@ -935,6 +935,8 @@
     <string name="studio_gate_answer_copy_beside">เขียนของเราข้าง ๆ</string>
     <string name="studio_gate_start_batch">เริ่มชุดนี้</string>
     <string name="studio_gate_start_answers_note">ตอนที่ข้ามไว้ด้านบนจะไม่ถูกรัน และไม่มีอะไรในโฟลเดอร์เดิมถูกแทนที่</string>
+    <string name="studio_retranslate_chapter">แปลตอนนี้ใหม่</string>
+    <string name="studio_retranslate_chapter_confirm">ตอนนี้จะถูกแปลใหม่จากหน้าต้นฉบับ สิ่งที่แปลไว้ตอนนี้จะถูกแทนที่</string>
     <string name="studio_gate_unreadable">อ่าน %1$s เป็น %2$s ไม่ได้</string>
     <string name="studio_format_folder">โฟลเดอร์</string>
     <string name="studio_gate_series_ambiguous">ซีรีส์นี้ตรงกับหลายโฟลเดอร์: %1$s</string>

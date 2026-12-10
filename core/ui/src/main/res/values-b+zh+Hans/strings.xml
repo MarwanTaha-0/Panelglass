@@ -935,6 +935,8 @@
     <string name="studio_gate_answer_copy_beside">把我们的写在旁边</string>
     <string name="studio_gate_start_batch">开始批次</string>
     <string name="studio_gate_start_answers_note">上面跳过的章节不会运行。文件夹里已有的内容不会被替换。</string>
+    <string name="studio_retranslate_chapter">重新翻译这一话</string>
+    <string name="studio_retranslate_chapter_confirm">这一话会用它自己的页面重新翻译。现在已翻译的内容会被替换。</string>
     <string name="studio_gate_unreadable">%1$s 无法按 %2$s 读取</string>
     <string name="studio_format_folder">文件夹</string>
     <string name="studio_gate_series_ambiguous">此系列对应多个文件夹：%1$s</string>

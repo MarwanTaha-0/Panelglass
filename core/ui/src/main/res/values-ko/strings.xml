@@ -935,6 +935,8 @@
     <string name="studio_gate_answer_copy_beside">우리 것을 옆에 저장</string>
     <string name="studio_gate_start_batch">배치 시작</string>
     <string name="studio_gate_start_answers_note">위에서 건너뛴 챕터는 실행되지 않습니다. 폴더에 이미 있는 것은 바뀌지 않습니다.</string>
+    <string name="studio_retranslate_chapter">이 챕터 다시 번역</string>
+    <string name="studio_retranslate_chapter_confirm">이 챕터는 원본 페이지에서 다시 번역됩니다. 지금 번역된 내용은 바뀝니다.</string>
     <string name="studio_gate_unreadable">%1$s을(를) %2$s(으)로 읽을 수 없습니다</string>
     <string name="studio_format_folder">폴더</string>
     <string name="studio_gate_series_ambiguous">이 시리즈에 폴더가 둘 이상 맞습니다: %1$s</string>

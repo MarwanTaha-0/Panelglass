@@ -1073,6 +1073,8 @@
     <string name="studio_gate_answer_copy_beside">Write ours beside it</string>
     <string name="studio_gate_start_batch">Start the batch</string>
     <string name="studio_gate_start_answers_note">The chapters left out above do not run. Nothing already in the folder is replaced.</string>
+    <string name="studio_retranslate_chapter">Re-translate this chapter</string>
+    <string name="studio_retranslate_chapter_confirm">This chapter is translated again from its own pages. What is translated in it now is replaced.</string>
     <string name="studio_cover_screen_title">Cover for this batch</string>
     <string name="studio_cover_screen_note">Pick a cover from the catalogue or from the folder&#8217;s own pages. Nothing is written until you start.</string>
     <string name="studio_cover_cancel">Cancel, nothing gets translated</string>

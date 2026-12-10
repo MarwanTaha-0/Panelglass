@@ -952,6 +952,8 @@
     <string name="studio_gate_answer_copy_beside">Escrever a nossa ao lado</string>
     <string name="studio_gate_start_batch">Iniciar o lote</string>
     <string name="studio_gate_start_answers_note">Os capítulos ignorados acima não são executados. Nada do que já está na pasta é substituído.</string>
+    <string name="studio_retranslate_chapter">Traduzir este capítulo de novo</string>
+    <string name="studio_retranslate_chapter_confirm">Este capítulo é traduzido outra vez a partir das suas próprias páginas. O que está traduzido agora é substituído.</string>
     <string name="studio_gate_unreadable">%1$s não pode ser lido como %2$s</string>
     <string name="studio_format_folder">uma pasta</string>
     <string name="studio_gate_series_ambiguous">Mais de uma pasta corresponde a esta série: %1$s</string>

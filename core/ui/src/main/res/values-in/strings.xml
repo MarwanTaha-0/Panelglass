@@ -935,6 +935,8 @@
     <string name="studio_gate_answer_copy_beside">Tulis milik kita di sebelahnya</string>
     <string name="studio_gate_start_batch">Mulai batch</string>
     <string name="studio_gate_start_answers_note">Bab yang dilewati di atas tidak dijalankan. Tidak ada yang sudah ada di folder yang diganti.</string>
+    <string name="studio_retranslate_chapter">Terjemahkan ulang bab ini</string>
+    <string name="studio_retranslate_chapter_confirm">Bab ini diterjemahkan ulang dari halamannya sendiri. Yang sudah diterjemahkan sekarang akan diganti.</string>
     <string name="studio_gate_unreadable">%1$s tidak bisa dibaca sebagai %2$s</string>
     <string name="studio_format_folder">folder</string>
     <string name="studio_gate_series_ambiguous">Seri ini cocok dengan lebih dari satu folder: %1$s</string>

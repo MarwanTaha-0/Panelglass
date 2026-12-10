@@ -952,6 +952,8 @@
     <string name="studio_gate_answer_copy_beside">Unsere daneben schreiben</string>
     <string name="studio_gate_start_batch">Stapel starten</string>
     <string name="studio_gate_start_answers_note">Die oben ausgelassenen Kapitel laufen nicht. Nichts im Ordner Vorhandenes wird ersetzt.</string>
+    <string name="studio_retranslate_chapter">Dieses Kapitel neu übersetzen</string>
+    <string name="studio_retranslate_chapter_confirm">Dieses Kapitel wird erneut aus seinen eigenen Seiten übersetzt. Was jetzt darin übersetzt ist, wird ersetzt.</string>
     <string name="studio_gate_unreadable">%1$s lässt sich nicht als %2$s lesen</string>
     <string name="studio_format_folder">ein Ordner</string>
     <string name="studio_gate_series_ambiguous">Mehr als ein Ordner passt zu dieser Serie: %1$s</string>

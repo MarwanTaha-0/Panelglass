@@ -397,6 +397,14 @@ class MangaViewModel @Inject constructor(
     fun save(m: Manga) = viewModelScope.launch { repo.updateManga(m) }
     fun save(c: Chapter) = viewModelScope.launch { repo.updateChapter(c) }
     fun deleteChapter(c: Chapter) = viewModelScope.launch { repo.deleteChapter(c) }
+
+    /**
+     * Translates the chapter again from its own pages, replacing what is there.
+     *
+     * The same call the chapter screen's own "again" makes, reachable from the row so a chapter does not have to be
+     * opened to be done over. The confirmation is the screen's, not this function's, because the words are the screen's.
+     */
+    fun retranslate(c: Chapter) = translator.start(c.id, redo = true)
     fun deleteManga(then: () -> Unit) = viewModelScope.launch { manga.value?.let { repo.deleteManga(it) }; then() }
     fun loadOthers() = viewModelScope.launch { otherMangas.value = repo.allMangas().filter { it.id != mangaId } }
     fun moveChapter(c: Chapter, to: Manga) = viewModelScope.launch { repo.moveChapter(c.id, to.id) }
@@ -429,7 +437,7 @@ internal fun CoverWriteAsk(series: String, onAllow: () -> Unit, onNotNow: () -> 
     }
 }
 
-private enum class ChapterAction { EDIT, MOVE, DELETE }
+private enum class ChapterAction { RETRANSLATE, EDIT, MOVE, DELETE }
 
 /** Prefixes that keep a picked candidate's key unambiguous between the catalogue and the manga's own pages. */
 @Composable
@@ -460,6 +468,7 @@ fun MangaScreen(
     var editingChapter by remember { mutableStateOf<Chapter?>(null) }
     var movingChapter by remember { mutableStateOf<Chapter?>(null) }
     var deletingChapter by remember { mutableStateOf<Chapter?>(null) }
+    var retranslatingChapter by remember { mutableStateOf<Chapter?>(null) }
     val m = manga ?: return
 
     val grid = rememberLazyGridState()
@@ -615,6 +624,8 @@ fun MangaScreen(
     ) { vm.deleteManga(onBack) }
     menuFor?.let { c ->
         val labels = mapOf(
+            // First, because it is about the chapter's own pages: the rest are about the row.
+            ChapterAction.RETRANSLATE to stringResource(UiR.string.studio_retranslate_chapter),
             ChapterAction.EDIT to stringResource(UiR.string.studio_edit_details),
             ChapterAction.MOVE to stringResource(UiR.string.studio_move_to_manga),
             ChapterAction.DELETE to stringResource(UiR.string.studio_delete_chapter),
@@ -623,6 +634,7 @@ fun MangaScreen(
             chapterName(c), ChapterAction.entries, null, render = { it?.let(labels::getValue).orEmpty() },
             onPick = { a ->
                 when (a) {
+                    ChapterAction.RETRANSLATE -> retranslatingChapter = c
                     ChapterAction.EDIT -> editingChapter = c
                     ChapterAction.MOVE -> { vm.loadOthers(); movingChapter = c }
                     ChapterAction.DELETE -> deletingChapter = c
@@ -638,6 +650,16 @@ fun MangaScreen(
             stringResource(UiR.string.studio_move_to_manga), others, null, render = { it?.title.orEmpty() },
             onPick = { to -> to?.let { vm.moveChapter(c, it) } }, onDismiss = { movingChapter = null },
         )
+    }
+    retranslatingChapter?.let { c ->
+        // Said plainly before it happens: the chapter is translated again from its own pages, so what is there now is
+        // replaced. It is the one action here that undoes work rather than adding to it.
+        ConfirmDialog(
+            stringResource(UiR.string.studio_retranslate_chapter),
+            stringResource(UiR.string.studio_retranslate_chapter_confirm),
+            stringResource(UiR.string.studio_retranslate),
+            onDismiss = { retranslatingChapter = null },
+        ) { vm.retranslate(c) }
     }
     deletingChapter?.let { c ->
         ConfirmDialog(

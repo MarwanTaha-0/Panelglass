@@ -1024,6 +1024,8 @@
     <string name="studio_gate_answer_copy_beside">اكتب نسختنا جنبه</string>
     <string name="studio_gate_start_batch">ابدأ الدفعة</string>
     <string name="studio_gate_start_answers_note">الفصول اللي سايبها فوق مش هتشتغل. ومفيش حاجة موجودة في المجلد هتتغيّر.</string>
+    <string name="studio_retranslate_chapter">ترجم الفصل ده تاني</string>
+    <string name="studio_retranslate_chapter_confirm">الفصل هيتترجم تاني من صفحاته الأصلية. اللي متترجم فيه دلوقتي هيتغيّر.</string>
     <string name="studio_gate_unreadable">لا يمكن قراءة %1$s بصفته %2$s</string>
     <string name="studio_format_folder">مجلد</string>
     <string name="studio_gate_series_ambiguous">أكثر من مجلد يطابق هذه السلسلة: %1$s</string>
