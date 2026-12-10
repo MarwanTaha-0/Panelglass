@@ -66,6 +66,7 @@ import com.smnexstudio.panelglass.core.ui.themeBackground
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -83,6 +84,22 @@ import java.io.File
 class GateScreenshotTest {
 
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    /**
+     * Real pictures behind every picked cover this class draws.
+     *
+     * The cover grid decodes what a URI serves. A made-up URI leaves the decode failing on a worker thread, so the
+     * pictures are empty and the failure outlives the test - it turned a later test red. These are served instead.
+     */
+    @org.junit.Before
+    fun servePickedCovers() {
+        Robolectric.setupContentProvider(FrameCovers::class.java, FrameCovers.AUTHORITY)
+        val colors = listOf(0xFFB9C4D6, 0xFFD6C0B9, 0xFFC0D6C2, 0xFFC2BFD6, 0xFFD6D2B9, 0xFFB9CED6)
+        colors.forEachIndexed { i, color ->
+            FrameCovers.serve(compose.activity, "p${i + 1}.jpg", color.toInt())
+            FrameCovers.serve(compose.activity, "cover-${i + 1}.jpg", color.toInt())
+        }
+    }
 
     private val questions = listOf(
         BatchPreflight.Question.ChapterExists(7f, "Ch 007 - The Gate"),

@@ -2,7 +2,6 @@ package com.smnexstudio.panelglass.feature.studio.source
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -45,6 +44,7 @@ import java.io.File
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -64,8 +64,21 @@ class CoverArabicScreenshotTest {
 
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private val folder = (1..6).map {
-        CoverCandidate(Uri.parse("content://mihon/p$it.jpg"), "الفصل $it", page = 1, chapter = "00$it")
+    /**
+     * Six picked covers the cover screen can actually decode.
+     *
+     * They are served as real pictures rather than made-up URIs: a URI nothing answers makes the decode fail on a worker
+     * thread, which draws empty cards and leaves a failure behind for whichever test runs next.
+     */
+    private lateinit var folder: List<CoverCandidate>
+
+    @org.junit.Before
+    fun servePickedCovers() {
+        Robolectric.setupContentProvider(FrameCovers::class.java, FrameCovers.AUTHORITY)
+        val colors = listOf(0xFFB9C4D6, 0xFFD6C0B9, 0xFFC0D6C2, 0xFFC2BFD6, 0xFFD6D2B9, 0xFFB9CED6)
+        folder = colors.mapIndexed { i, color ->
+            CoverCandidate(FrameCovers.serve(compose.activity, "p${i + 1}.jpg", color.toInt()), "الفصل ${i + 1}", page = 1, chapter = "00${i + 1}")
+        }
     }
     private val catalogue = (1..3).map {
         OnlineCover(listOf("غلاف $it"), 2020, CoverService.ANILIST, "$it", "https://s4.anilist.co/$it.jpg")
