@@ -896,6 +896,8 @@
     <string name="set_prefetch_less">Menos páginas por delante</string>
     <string name="set_prefetch_more">Más páginas por delante</string>
     <string name="set_prefetch_value">%1$d</string>
+    <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
+    <string name="reader_prefetch_off_here">La preparación está desactivada en este sitio</string>
     <string name="set_patch_quality_title">Calidad del parche</string>
     <string name="set_patch_quality_note">Lo nítidos que quedan los bocadillos redibujados; 100 es sin pérdida. El cambio se aplica desde el próximo capítulo.</string>
     <string name="studio_batch_all">Todos los capítulos</string>

@@ -879,6 +879,8 @@
     <string name="set_prefetch_less">เตรียมน้อยลง</string>
     <string name="set_prefetch_more">เตรียมมากขึ้น</string>
     <string name="set_prefetch_value">%1$d</string>
+    <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
+    <string name="reader_prefetch_off_here">ปิดการเตรียมล่วงหน้าในไซต์นี้</string>
     <string name="set_patch_quality_title">คุณภาพการวาด</string>
     <string name="set_patch_quality_note">ความคมชัดของบอลลูนที่วาดใหม่ 100 คือไม่มีการสูญเสีย การเปลี่ยนมีผลตั้งแต่บทถัดไป</string>
     <string name="studio_batch_all">ทุกบท</string>

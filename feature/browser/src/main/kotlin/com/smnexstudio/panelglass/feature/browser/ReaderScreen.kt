@@ -367,35 +367,17 @@ fun ReaderScreen(
             // capture ran at the idle bar's height, the patches showed at the active one's).
             if (screen.active) {
                 // screen session: (status) Translating screen… / N regions on screen   [ Stop ]
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = BAR_ROW_HEIGHT).padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (screen.working) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Tokens.Yellow)
-                    else Icon(
-                        if (screen.error != null) Icons.Filled.Warning else Icons.Filled.Check,
-                        contentDescription = null, modifier = Modifier.size(16.dp),
-                        tint = if (screen.error != null) Tokens.Error else Tokens.Yellow,
-                    )
-                    Spacer(Modifier.size(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            when {
-                                screen.scan != null -> stringResource(UiR.string.reader_scan_progress, screen.scan!!.step, screen.scan!!.steps)
-                                screen.working -> stringResource(UiR.string.reader_translating)
-                                screen.error != null -> screen.error!!
-                                else -> pluralStringResource(UiR.plurals.reader_patches, screen.patches.size, screen.patches.size)
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (screen.error != null && !screen.working) Tokens.Error else Tokens.Bg,
-                        )
-                        Text( vm.engineLabel(), style = MaterialTheme.typography.labelSmall, color = Tokens.InkFaint)
-                    }
-                    // A running scan has its own action: Cancel scan keeps the session and the patches, and scrolls
-                    // the page back to where the scan started. Without a scan the action is the plain Stop.
-                    if (screen.scan != null) TextAction(stringResource(UiR.string.reader_scan_cancel), Tokens.Yellow) { vm.cancelScan() }
-                    else TextAction(stringResource(UiR.string.reader_stop), Tokens.Yellow) { vm.stopScreen() }
-                }
+                ReaderBarActive(
+                    working = screen.working,
+                    error = screen.error,
+                    scanStep = screen.scan?.step,
+                    scanSteps = screen.scan?.steps ?: 0,
+                    patchCount = screen.patches.size,
+                    engineLabel = vm.engineLabel(),
+                    note = vm.prefetchNote(),
+                    onCancelScan = { vm.cancelScan() },
+                    onStop = { vm.stopScreen() },
+                )
             } else {
                 // idle: [ Start ] Gemini 2.5 Flash · JA → EN — the engine is chosen in Settings, the label only reports it.
                 Row(
@@ -419,7 +401,6 @@ fun ReaderScreen(
 }
 
 /** Height of the bottom bar's row in every state (the Start pill's row is the tallest, at about 62 dp). */
-private val BAR_ROW_HEIGHT = 64.dp
 
 /** A thin bar that fills with the page's load progress and fades once the page is in, as in Chrome or Firefox. */
 @Composable

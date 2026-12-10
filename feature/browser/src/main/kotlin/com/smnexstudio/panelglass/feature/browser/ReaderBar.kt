@@ -1,0 +1,79 @@
+package com.smnexstudio.panelglass.feature.browser
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.smnexstudio.panelglass.core.ui.TextAction
+import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.R as UiR
+
+/**
+ * The reader's bar while a screen session is running: what it is doing on top, the engine under it, and the one action
+ * that ends the session.
+ *
+ * It keeps one height whatever it says, because a bar that changes height resizes the WebView, and a reader that centres
+ * its page then moves the art under patches already made. [note] takes the engine label's own slot rather than adding a
+ * third line, so a site where prepare-ahead is off can say so without costing the reader that stability.
+ */
+@Composable
+internal fun ReaderBarActive(
+    working: Boolean,
+    error: String?,
+    scanStep: Int?,
+    scanSteps: Int,
+    patchCount: Int,
+    engineLabel: String,
+    note: String?,
+    onCancelScan: () -> Unit,
+    onStop: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = BAR_ROW_HEIGHT).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (working) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Tokens.Yellow)
+        else Icon(
+            if (error != null) Icons.Filled.Warning else Icons.Filled.Check,
+            contentDescription = null, modifier = Modifier.size(16.dp),
+            tint = if (error != null) Tokens.Error else Tokens.Yellow,
+        )
+        Spacer(Modifier.size(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                when {
+                    scanStep != null -> stringResource(UiR.string.reader_scan_progress, scanStep, scanSteps)
+                    working -> stringResource(UiR.string.reader_translating)
+                    error != null -> error
+                    else -> pluralStringResource(UiR.plurals.reader_patches, patchCount, patchCount)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (error != null && !working) Tokens.Error else Tokens.Bg,
+            )
+            Text(note ?: engineLabel, style = MaterialTheme.typography.labelSmall, color = Tokens.InkFaint)
+        }
+        // A running scan has its own action: Cancel scan keeps the session and the patches, and scrolls the page back to
+        // where the scan started. Without a scan the action is the plain Stop.
+        if (scanStep != null) TextAction(stringResource(UiR.string.reader_scan_cancel), Tokens.Yellow, onCancelScan)
+        else TextAction(stringResource(UiR.string.reader_stop), Tokens.Yellow, onStop)
+    }
+}
+
+/** The bar's minimum height, shared by both states so switching between them cannot resize the WebView. */
+internal val BAR_ROW_HEIGHT = 64.dp

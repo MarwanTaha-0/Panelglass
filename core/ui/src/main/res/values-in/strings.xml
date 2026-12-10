@@ -879,6 +879,8 @@
     <string name="set_prefetch_less">Kurangi halaman di depan</string>
     <string name="set_prefetch_more">Tambah halaman di depan</string>
     <string name="set_prefetch_value">%1$d</string>
+    <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
+    <string name="reader_prefetch_off_here">Persiapan dimatikan di situs ini</string>
     <string name="set_patch_quality_title">Kualitas penggambaran</string>
     <string name="set_patch_quality_note">Seberapa tajam balon yang digambar ulang; 100 berarti tanpa kehilangan. Perubahan berlaku mulai bab berikutnya.</string>
     <string name="studio_batch_all">Semua bab</string>

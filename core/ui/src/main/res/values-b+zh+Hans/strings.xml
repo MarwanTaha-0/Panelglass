@@ -879,6 +879,8 @@
     <string name="set_prefetch_less">减少提前页数</string>
     <string name="set_prefetch_more">增加提前页数</string>
     <string name="set_prefetch_value">%1$d</string>
+    <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
+    <string name="reader_prefetch_off_here">此站点已关闭提前准备</string>
     <string name="set_patch_quality_title">绘制质量</string>
     <string name="set_patch_quality_note">重绘对话框的清晰程度；100 表示无损失。更改从下一章起生效。</string>
     <string name="studio_batch_all">全部章节</string>

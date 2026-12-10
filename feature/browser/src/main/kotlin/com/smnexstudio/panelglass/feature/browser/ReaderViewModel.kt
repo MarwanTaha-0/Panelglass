@@ -346,6 +346,20 @@ class ReaderViewModel @Inject constructor(
         }
     }
 
+    /**
+     * The one quiet line a site says when prepare-ahead is off there, or null when it is not off.
+     *
+     * It is deliberately the same slot as the engine label rather than a third line: the bar keeps one height, so the
+     * reader's art cannot move under patches already made.
+     */
+    fun prefetchNote(): String? {
+        val host = runCatching { java.net.URI(_ui.value.url).host.orEmpty() }.getOrDefault("")
+        if (host.isBlank()) return null
+        val engine = _ui.value.config?.engineId?.name ?: return null
+        if (prefetchRecord.verdict(host, engine, _zoom.value) != PrefetchVerdict.REJECTED) return null
+        return context.getString(UiR.string.reader_prefetch_off_here)
+    }
+
     /** The identity of the page image under the middle of the screen, or null when no image is there. */
     private fun identityAtViewportCentre(c: ViewportCapture): String? {
         val cx = c.bitmap.width / 2

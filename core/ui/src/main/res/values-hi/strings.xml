@@ -896,6 +896,8 @@
     <string name="set_prefetch_less">कम पेज आगे</string>
     <string name="set_prefetch_more">ज़्यादा पेज आगे</string>
     <string name="set_prefetch_value">%1$d</string>
+    <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
+    <string name="reader_prefetch_off_here">इस साइट पर पहले से तैयार करना बंद है</string>
     <string name="set_patch_quality_title">चित्रकारी की गुणवत्ता</string>
     <string name="set_patch_quality_note">दोबारा बनाए गए बबल कितने साफ़ आते हैं; 100 का मतलब बिना किसी नुकसान के। बदलाव अगले अध्याय से लागू होता है।</string>
     <string name="studio_batch_all">सभी अध्याय</string>
