@@ -250,8 +250,11 @@ class StudioBatchRunnerTest {
             runner.queue.value!!.items.map { it.wrote },
         )
         runner.cancel(removeSaved = true)
-        withTimeout(10_000) { while (saver.library.size > 1) delay(20) }
-        delay(50)
+        // The removal runs off the cancel's own coroutine: wait for the queue to say the taken-back chapters are his to
+        // run again, which is the last thing that pass does, rather than for the library, which it changes on the way.
+        withTimeout(10_000) {
+            while (runner.queue.value!!.items.count { it.status == BatchStatus.DONE } > 1) delay(20)
+        }
         assertEquals(
             "only the chapter that was already in the library is left",
             setOf("local/M/Ch $alreadyThere"),
