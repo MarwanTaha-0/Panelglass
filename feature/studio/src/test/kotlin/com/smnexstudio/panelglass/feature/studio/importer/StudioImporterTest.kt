@@ -17,6 +17,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -142,6 +143,11 @@ class StudioImporterTest {
         withTimeout(10_000) { firstDone.await() }
         job.cancel()
         proceed.complete(Unit)
+        // join, not await with a grace period: join returns only once the import has actually stopped, including the
+        // page it was in the middle of, so nothing is still decoding when the test ends and no later test inherits it.
+        job.join()
+        assertTrue("the import should have stopped", job.isCompleted)
+        assertFalse("and it should not still be running", job.isActive)
         try { job.await(); fail("the import should have been cancelled") } catch (_: CancellationException) {}
         assertEquals(emptyList<String>(), leftovers())
     }
