@@ -128,8 +128,13 @@ class ReviewViewModel @Inject constructor(
     val draftSource = MutableStateFlow<Map<Long, String>>(emptyMap())
     val draftTranslation = MutableStateFlow<Map<Long, String>>(emptyMap())
     private val saves = HashMap<Long, Job>()
-    /** Saves and recycling that must finish after the screen is left, when [viewModelScope] is already cancelled. */
-    private val flushScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /**
+     * Saves and recycling that must finish after the screen is left, when [viewModelScope] is already cancelled.
+     * Its job is kept apart from the scope so the scope can be closed once that last work is done: a scope nobody
+     * closes would outlive the screen and keep this view model, its flows and its tiles alive with it.
+     */
+    private val flushJob = SupervisorJob()
+    private val flushScope = CoroutineScope(flushJob + Dispatchers.IO)
     /**
      * A style being changed (slider dragged, colour picked) and a shape whose corner is being dragged, not saved yet:
      * the Final layer previews them at once, and a style is saved as one undo step when the changes pause.
@@ -639,7 +644,18 @@ class ReviewViewModel @Inject constructor(
         flushAll()
         val all = listOfNotNull(tiles.value, cleanTiles.value, finalTiles.value)
         flushScope.launch { delay(RECYCLE_DELAY_MS); all.forEach { it.close() } }
+        // The pending saves and the recycle above are the last work this view model will ever ask for, so once they
+        // have run the scope is closed. Without that the scope stayed open for the life of the process, and a save
+        // that finished after the screen was gone resumed into a screen that no longer existed.
+        flushScope.launch {
+            val self = coroutineContext[Job]
+            flushJob.children.toList().forEach { if (it !== self) it.join() }
+            flushJob.cancel()
+        }
     }
+
+    /** Whether everything this view model asked for after the screen was left has finished and the scope is closed. */
+    internal val flushFinished: Boolean get() = flushJob.isCompleted
 
     companion object {
         const val SAVE_DELAY_MS = 400L

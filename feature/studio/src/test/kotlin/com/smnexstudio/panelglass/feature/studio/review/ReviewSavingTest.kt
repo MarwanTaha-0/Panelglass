@@ -196,6 +196,22 @@ class ReviewSavingTest {
         assertEquals("edited source", stored(b).sourceText)
     }
 
+    /**
+     * The scope that saves after the screen is left is closed once it has nothing left to do. It is not closed before:
+     * the save it was kept for has to land first. A scope left open outlived the test that made the view model, and its
+     * work then resumed into whatever test the runner started next.
+     */
+    @Test fun theScopeThatSavesAfterTheScreenIsLeftClosesOnceThatSaveHasLanded() = runBlocking<Unit> {
+        val vm = vm(chapter(1))
+        val b = bubbleOf(vm)
+        vm.editTranslation(b.id, "typed then left")
+        assertTrue("the scope is open while the screen is up", !vm.flushFinished)
+        store.clear()
+        storedBecomes(b, "typed then left")
+        withTimeout(5_000) { while (!vm.flushFinished) delay(10) }
+        assertTrue("and it is closed once that save has landed", vm.flushFinished)
+    }
+
     @Test fun anEditThatChangesNothingIsNoUndoStep() = runBlocking<Unit> {
         val vm = vm(chapter(1))
         val b = bubbleOf(vm)
