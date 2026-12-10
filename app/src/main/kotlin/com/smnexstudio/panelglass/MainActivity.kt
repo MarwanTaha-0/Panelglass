@@ -185,12 +185,17 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by settingsRepo.settings.collectAsState(initial = Settings())
             PanelglassTheme(theme = settings.appTheme) {
-                PanelglassMain(startUrl, startEngine, startExtras, startChapter)
-                // A newer release from GitHub, over whatever screen is open (AppUpdates; once a day, never in debug).
-                val update by updates.state.collectAsState()
-                UpdateHost(update, updates)
-                firstDownloads?.let { items ->
-                    FirstDownloadsDialog(items, onDownload = ::startFirstDownloads, onLater = { firstDownloads = null })
+                if (!settings.themeChosen) {
+                    // A fresh install picks its look first; nothing else is reachable until it does.
+                    ThemeChoiceScreen(onPick = { picked -> lifecycleScope.launch { settingsRepo.setAppTheme(picked) } })
+                } else {
+                    PanelglassMain(startUrl, startEngine, startExtras, startChapter)
+                    // A newer release from GitHub, over whatever screen is open (AppUpdates; once a day, never in debug).
+                    val update by updates.state.collectAsState()
+                    UpdateHost(update, updates)
+                    firstDownloads?.let { items ->
+                        FirstDownloadsDialog(items, onDownload = ::startFirstDownloads, onLater = { firstDownloads = null })
+                    }
                 }
             }
         }

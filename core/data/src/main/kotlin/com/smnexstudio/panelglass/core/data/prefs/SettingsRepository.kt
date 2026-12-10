@@ -66,6 +66,7 @@ class SettingsRepository @Inject constructor(
         val blockListUpdatedAt = longPreferencesKey("blockListUpdatedAt")
         val contextMode = stringPreferencesKey("contextMode")
         val theme = stringPreferencesKey("appTheme")
+        val themeChosen = booleanPreferencesKey("themeChosen")
         val pageTarget = stringPreferencesKey("pageTranslateTarget")
         val studioExportFormat = stringPreferencesKey("studioExportFormat")
         val studioExportQuality = stringPreferencesKey("studioExportQuality")
@@ -129,6 +130,9 @@ class SettingsRepository @Inject constructor(
             translateOnOpen = p[K.translateOnOpen] ?: d.translateOnOpen,
             blockListUpdatedAt = p[K.blockListUpdatedAt] ?: d.blockListUpdatedAt,
             appTheme = p[K.theme]?.let { AppTheme.fromId(it) } ?: d.appTheme,
+            // A theme stored before the first-run question existed is a choice already made: an update must not ask
+            // someone who has been using Paper & Ink for months.
+            themeChosen = p[K.themeChosen] ?: (p[K.theme] != null),
             qwenBackend = p[K.qwenBackend]?.let { enumOrNull<QwenBackend>(it) } ?: d.qwenBackend,
             translationNotes = p[K.translationNotes] ?: d.translationNotes,
             autoUpdateCheck = p[K.autoUpdateCheck] ?: d.autoUpdateCheck,
@@ -205,7 +209,13 @@ class SettingsRepository @Inject constructor(
     /** The reader's font, a Studio font id; null for Auto. */
     suspend fun setReaderFont(id: String?) { dataStore.edit { it[K.readerFont] = id.orEmpty() } }
     suspend fun setBlockListUpdatedAt(v: Long) { dataStore.edit { it[K.blockListUpdatedAt] = v } }
-    suspend fun setAppTheme(v: AppTheme) { dataStore.edit { it[K.theme] = v.id } }
+    /** Stores the chosen theme, and remembers that a choice has been made, so the first-run question is not asked twice. */
+    suspend fun setAppTheme(v: AppTheme) {
+        dataStore.edit {
+            it[K.theme] = v.id
+            it[K.themeChosen] = true
+        }
+    }
     suspend fun setQwenBackend(v: QwenBackend) { dataStore.edit { it[K.qwenBackend] = v.name } }
     /** When GitHub was last asked for a newer release (the daily check). */
     suspend fun updateCheckedAt(): Long = dataStore.data.first()[K.updateCheckedAt] ?: 0L

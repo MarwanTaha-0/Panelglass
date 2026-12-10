@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Panelglass</string>
+    <string name="first_run_theme_title">Choose a look</string>
+    <string name="first_run_theme_note">Four designs, each in a light and a dark version. You can change this in Settings at any time.</string>
 </resources>

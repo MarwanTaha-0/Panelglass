@@ -44,6 +44,11 @@ data class Settings(
     val translateOnOpen: Boolean = false,
     val blockListUpdatedAt: Long = 0L,
     val appTheme: AppTheme = AppTheme.DEFAULT,
+    /**
+     * Whether the theme has ever been chosen. False only until the first choice: the first run asks for one of the
+     * eight, and any later change comes from Settings, so a fresh install cannot silently keep Default.
+     */
+    val themeChosen: Boolean = false,
     /** Where Qwen runs; [QwenBackend.AUTO] decides by the phone's RAM. */
     val qwenBackend: QwenBackend = QwenBackend.AUTO,
     /** Notes for the AI engines on every series (tone, honorifics); a series adds its own in the reader. */
