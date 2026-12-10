@@ -193,13 +193,15 @@ fun TokenCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
         }
         AppTheme.SOFT_BLOOM -> {
             val shape = RoundedCornerShape(Radii.card)
+            // The wash is read here, in the composition: the draw lambda runs later and cannot call a theme getter.
+            val wash = Tokens.Yellow.copy(alpha = 0.19f)
             Box(
                 modifier = modifier
                     .fillMaxWidth()
                     .drawBehind {
                         val rPx = 22.dp.toPx()
                         drawRoundRect(
-                            color = Tokens.Yellow.copy(alpha = 0.19f),
+                            color = wash,
                             topLeft = Offset(0f, 3.dp.toPx()),
                             size = size,
                             cornerRadius = CornerRadius(rPx, rPx),
@@ -277,6 +279,8 @@ fun PanelCard(
         }
         AppTheme.SOFT_BLOOM -> {
             val shape = RoundedCornerShape(Radii.card)
+            // Read here, in the composition: the draw lambda runs later and cannot call a theme getter.
+            val wash = Tokens.Yellow.copy(alpha = 0.19f)
             Box(
                 modifier = modifier
                     .fillMaxWidth()
@@ -284,7 +288,7 @@ fun PanelCard(
                     .drawBehind {
                         val rPx = 22.dp.toPx()
                         drawRoundRect(
-                            color = Tokens.Yellow.copy(alpha = 0.19f),
+                            color = wash,
                             topLeft = Offset(0f, 3.dp.toPx()),
                             size = size,
                             cornerRadius = CornerRadius(rPx, rPx),
@@ -500,10 +504,11 @@ fun DashedRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) 
                 modifier = modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(Radii.card)).background(Tokens.Card).clickable(onClick = onClick),
                 contentAlignment = Alignment.Center,
             ) {
+                val ink = Tokens.Ink
                 Canvas(Modifier.matchParentSize()) {
                     val stroke = Stroke(width = 2.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())))
                     val r = 10.dp.toPx()
-                    drawRoundRect(color = Tokens.Ink, cornerRadius = CornerRadius(r, r), style = stroke)
+                    drawRoundRect(color = ink, cornerRadius = CornerRadius(r, r), style = stroke)
                 }
                 Text(text, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 15.sp, color = Tokens.Ink)
             }
@@ -513,10 +518,11 @@ fun DashedRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) 
                 modifier = modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(Radii.card)).background(Tokens.YellowTint).clickable(onClick = onClick),
                 contentAlignment = Alignment.Center,
             ) {
+                val accent = Tokens.Yellow
                 Canvas(Modifier.matchParentSize()) {
                     val stroke = Stroke(width = 1.8.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())))
                     val r = 22.dp.toPx()
-                    drawRoundRect(color = Tokens.Yellow, cornerRadius = CornerRadius(r, r), style = stroke)
+                    drawRoundRect(color = accent, cornerRadius = CornerRadius(r, r), style = stroke)
                 }
                 Text(text, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.YellowDeep)
             }
@@ -602,11 +608,12 @@ fun SearchField(value: String, onValueChange: (String) -> Unit, placeholder: Str
         }
         AppTheme.SOFT_BLOOM -> {
             val shape = RoundedCornerShape(Radii.pill)
+            val wash = Tokens.Yellow.copy(alpha = 0.16f)
             Box(
                 modifier = modifier.fillMaxWidth().drawBehind {
                     val rPx = 24.dp.toPx()
                     drawRoundRect(
-                        color = Tokens.Yellow.copy(alpha = 0.16f),
+                        color = wash,
                         topLeft = Offset(0f, 2.dp.toPx()),
                         size = size,
                         cornerRadius = CornerRadius(rPx, rPx),
@@ -728,13 +735,14 @@ fun PillNavBar(tabs: List<NavTab>, selected: String?, onSelect: (String) -> Unit
                     .padding(horizontal = 28.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
+                val wash = Tokens.Yellow.copy(alpha = 0.21f)
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .drawBehind {
                             val rPx = 30.dp.toPx()
                             drawRoundRect(
-                                color = Tokens.Yellow.copy(alpha = 0.21f),
+                                color = wash,
                                 topLeft = Offset(0f, 4.dp.toPx()),
                                 size = size,
                                 cornerRadius = CornerRadius(rPx, rPx),
