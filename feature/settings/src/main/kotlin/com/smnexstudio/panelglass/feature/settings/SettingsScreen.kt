@@ -440,7 +440,8 @@ internal fun ThemeGrid(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        val rows = AppTheme.entries.chunked(2)
+        // The grid still shows the four identities until the picker offers the tones as well.
+        val rows = AppTheme.identities.chunked(2)
         for (row in rows) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 for (theme in row) {
@@ -467,7 +468,7 @@ private fun ThemePreviewCard(
     modifier: Modifier = Modifier,
 ) {
     val currentTheme = LocalAppTheme.current
-    val palette = when (theme) {
+    val palette = when (theme.light) {
         AppTheme.DEFAULT -> listOf(Color(0xFFFCC336), Color(0xFFF7F5EF), Color(0xFF0A1019), Color(0xFF5BA9C7))
         AppTheme.PANEL_POP -> listOf(Color(0xFFFFD23F), Color(0xFFFF3B30), Color(0xFF2F6FED), Color(0xFF111318))
         AppTheme.SOFT_BLOOM -> listOf(Color(0xFFB7A8F0), Color(0xFFA6E3C4), Color(0xFFFFC9B3), Color(0xFF2E2140))
@@ -496,7 +497,7 @@ private fun ThemePreviewCard(
                 .fillMaxWidth()
                 .height(138.dp)
                 .clip(previewShape)
-                .border(1.dp, if (theme == AppTheme.PANEL_POP) Color(0xFF111318) else Tokens.Border, previewShape),
+                .border(1.dp, if (theme.light == AppTheme.PANEL_POP) Color(0xFF111318) else Tokens.Border, previewShape),
         ) {
             MiniThemeScreen(theme = theme)
 
@@ -508,13 +509,13 @@ private fun ThemePreviewCard(
                         .size(20.dp)
                         .clip(CircleShape)
                         .background(Tokens.Yellow)
-                        .then(if (currentTheme == AppTheme.PANEL_POP) Modifier.border(1.5.dp, Color(0xFF111318), CircleShape) else Modifier),
+                        .then(if (currentTheme.light == AppTheme.PANEL_POP) Modifier.border(1.5.dp, Color(0xFF111318), CircleShape) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         Icons.Filled.Check,
                         contentDescription = stringResource(UiR.string.cd_selected),
-                        tint = if (currentTheme == AppTheme.PANEL_POP) Color(0xFF111318) else if (currentTheme == AppTheme.SOFT_BLOOM || currentTheme == AppTheme.PAPER_INK) Color.White else Tokens.Ink,
+                        tint = if (currentTheme.light == AppTheme.PANEL_POP) Color(0xFF111318) else if (currentTheme.light == AppTheme.SOFT_BLOOM || currentTheme.light == AppTheme.PAPER_INK) Color.White else Tokens.Ink,
                         modifier = Modifier.size(13.dp),
                     )
                 }
@@ -530,7 +531,7 @@ private fun ThemePreviewCard(
         ) {
             Text(
                 text = theme.uiName(),
-                fontFamily = if (theme == AppTheme.PAPER_INK) FontFamily.Serif else Jakarta,
+                fontFamily = if (theme.light == AppTheme.PAPER_INK) FontFamily.Serif else Jakarta,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 color = Tokens.Ink,
@@ -552,7 +553,7 @@ private fun ThemePreviewCard(
         }
 
         Text(
-            text = when (theme) {
+            text = when (theme.light) {
                 AppTheme.DEFAULT -> stringResource(UiR.string.theme_tag_default)
                 AppTheme.PANEL_POP -> stringResource(UiR.string.theme_tag_panel_pop)
                 AppTheme.SOFT_BLOOM -> stringResource(UiR.string.theme_tag_soft_bloom)
@@ -571,7 +572,7 @@ private fun ThemePreviewCard(
 
 @Composable
 private fun MiniThemeScreen(theme: AppTheme) {
-    when (theme) {
+    when (theme.light) {
         AppTheme.PANEL_POP -> {
             Column(
                 Modifier

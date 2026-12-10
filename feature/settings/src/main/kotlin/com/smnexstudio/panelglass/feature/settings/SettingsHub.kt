@@ -41,6 +41,7 @@ import com.smnexstudio.panelglass.core.ui.SearchField
 import com.smnexstudio.panelglass.core.ui.SectionLabel
 import com.smnexstudio.panelglass.core.ui.TokenCard
 import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.themeName
 import com.smnexstudio.panelglass.core.ui.uiName
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
@@ -96,7 +97,7 @@ internal fun SettingsHub(
 
         val model = if (s.engineId.hasModel) s.modelFor(s.engineId).takeIf { it.isNotBlank() } else null
         val sfx = stringResource(if (s.sfxMode == SfxMode.SKIP) UiR.string.studio_sfx_keep else UiR.string.studio_sfx_replace)
-        val theme = if (s.appTheme == AppTheme.DEFAULT) stringResource(UiR.string.theme_default) else s.appTheme.label
+        val theme = themeName(s.appTheme)
 
         SectionLabel(stringResource(UiR.string.section_translation))
         TokenCard(Modifier.padding(horizontal = 16.dp)) {

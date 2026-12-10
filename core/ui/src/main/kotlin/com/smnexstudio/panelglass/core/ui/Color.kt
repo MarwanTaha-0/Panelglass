@@ -116,11 +116,115 @@ val PaperInkColors = PanelglassColors(
     ),
 )
 
-fun colorsFor(theme: AppTheme): PanelglassColors = when (theme) {
-    AppTheme.DEFAULT -> DefaultColors
-    AppTheme.PANEL_POP -> PanelPopColors
-    AppTheme.SOFT_BLOOM -> SoftBloomColors
-    AppTheme.PAPER_INK -> PaperInkColors
+/**
+ * Default at night — the warm off-white becomes warm charcoal rather than a cold grey, so the yellow still reads as the
+ * same signature accent on a page that is simply unlit. Text keeps a warm cast for the same reason; a neutral white on
+ * this ground would turn the whole screen grey.
+ */
+val DefaultDarkColors = PanelglassColors(
+    bg = Color(0xFF14120E),
+    card = Color(0xFF1E1B16),
+    border = Color(0xFF2E2A23),
+    ink = Color(0xFFF4F0E6),
+    inkRaised = Color(0xFFFFFDF7),
+    inkSoft = Color(0xFFABA595),
+    inkFaint = Color(0xFF7C766A),
+    yellow = Color(0xFFFFD24A),
+    yellowDeep = Color(0xFFF0B21F),
+    yellowTint = Color(0xFF2A2418),
+    orange = Color(0xFFFF8C42),
+    sky = Color(0xFF2A3F49),
+    skyDeep = Color(0xFF7FC0D6),
+    error = Color(0xFFFF6B6E),
+    tiles = listOf(
+        Color(0xFF3A2F1D), Color(0xFF23353C), Color(0xFF3D2A22), Color(0xFF22322A),
+        Color(0xFF2F2740), Color(0xFF3B2630), Color(0xFF24303F), Color(0xFF33341F),
+    ),
+)
+
+/**
+ * Panel Pop at night — comic noir: the ink ground goes near-black, but the outlines stay cream instead of going dark,
+ * because the thick outline is what makes the theme what it is. The red, blue and yellow stay at print strength: they
+ * are the theme's loudest voice and muting them for the dark version would leave a plain dark screen.
+ */
+val PanelPopDarkColors = PanelglassColors(
+    bg = Color(0xFF121319),
+    card = Color(0xFF1B1D25),
+    border = Color(0xFFF2EEE0),
+    ink = Color(0xFFF5F1E4),
+    inkRaised = Color(0xFFFFFFFF),
+    inkSoft = Color(0xFFB4B0A4),
+    inkFaint = Color(0xFF8A8679),
+    yellow = Color(0xFFFFD23F),
+    yellowDeep = Color(0xFFFFC107),
+    yellowTint = Color(0xFF2A2718),
+    orange = Color(0xFFFF4B40),
+    sky = Color(0xFFFFD23F),
+    skyDeep = Color(0xFF6E9BFF),
+    error = Color(0xFFFF4B40),
+    tiles = listOf(
+        Color(0xFFFF4B40),
+        Color(0xFF6E9BFF),
+        Color(0xFFFFD23F),
+    ),
+)
+
+/**
+ * Soft Bloom at night — plum night: the lavender-white ground becomes deep violet, and the pastels become muted
+ * mid-tones rather than the same pastels, which would glare on a dark ground. The lavender stays the accent so the
+ * theme is recognisable.
+ */
+val SoftBloomDarkColors = PanelglassColors(
+    bg = Color(0xFF171225),
+    card = Color(0xFF201933),
+    border = Color(0xFF2F2545),
+    ink = Color(0xFFEDE7F8),
+    inkRaised = Color(0xFFFBF7FF),
+    inkSoft = Color(0xFFAC9EC8),
+    inkFaint = Color(0xFF7E7099),
+    yellow = Color(0xFFBFAEF6),
+    yellowDeep = Color(0xFFA78BEF),
+    yellowTint = Color(0xFF2A2140),
+    orange = Color(0xFFA78BEF),
+    sky = Color(0xFF2B2340),
+    skyDeep = Color(0xFFA78BEF),
+    error = Color(0xFFFF7A85),
+    tiles = listOf(
+        Color(0xFF2F4C40),
+        Color(0xFF4C352B),
+        Color(0xFF362A52),
+    ),
+)
+
+/**
+ * Paper & Ink at night — night paper: the flat editorial surface stays flat (no raised cards, as in daylight) and the
+ * muted indigo becomes a pale slate, since indigo at its daylight weight disappears into a dark page.
+ */
+val PaperInkDarkColors = PanelglassColors(
+    bg = Color(0xFF121211),
+    card = Color(0xFF121211),
+    border = Color(0xFF2B2925),
+    ink = Color(0xFFECE8DE),
+    inkRaised = Color(0xFFF7F4EC),
+    inkSoft = Color(0xFFA8A296),
+    inkFaint = Color(0xFF7B7568),
+    yellow = Color(0xFFA8B6D8),
+    yellowDeep = Color(0xFF8C9DC6),
+    yellowTint = Color(0xFF232220),
+    orange = Color(0xFFA8B6D8),
+    sky = Color(0xFF232220),
+    skyDeep = Color(0xFFA8B6D8),
+    error = Color(0xFFD9736F),
+    tiles = listOf(
+        Color(0xFF232220), Color(0xFF2A2724), Color(0xFF312D29),
+    ),
+)
+
+fun colorsFor(theme: AppTheme): PanelglassColors = when (theme.light) {
+    AppTheme.PANEL_POP -> if (theme.dark) PanelPopDarkColors else PanelPopColors
+    AppTheme.SOFT_BLOOM -> if (theme.dark) SoftBloomDarkColors else SoftBloomColors
+    AppTheme.PAPER_INK -> if (theme.dark) PaperInkDarkColors else PaperInkColors
+    else -> if (theme.dark) DefaultDarkColors else DefaultColors
 }
 
 val LocalPanelglassColors = staticCompositionLocalOf { DefaultColors }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -42,7 +43,7 @@ val Jakarta: FontFamily = FontFamily(
 )
 
 private fun typographyFor(theme: AppTheme): Typography {
-    val headingFont = if (theme == AppTheme.PAPER_INK) FontFamily.Serif else Jakarta
+    val headingFont = if (theme.light == AppTheme.PAPER_INK) FontFamily.Serif else Jakarta
     fun style(size: Int, weight: Int, line: Int = size + 6) =
         TextStyle(fontFamily = headingFont, fontWeight = FontWeight(weight), fontSize = size.sp, lineHeight = line.sp)
     fun body(size: Int, weight: Int, line: Int = size + 6) =
@@ -63,7 +64,7 @@ private fun typographyFor(theme: AppTheme): Typography {
     )
 }
 
-private fun shapesFor(theme: AppTheme): Shapes = when (theme) {
+private fun shapesFor(theme: AppTheme): Shapes = when (theme.light) {
     AppTheme.PANEL_POP -> Shapes(
         extraSmall = RoundedCornerShape(8.dp),
         small = RoundedCornerShape(10.dp),
@@ -98,9 +99,43 @@ private fun shapesFor(theme: AppTheme): Shapes = when (theme) {
 @Composable
 fun PanelglassTheme(theme: AppTheme = AppTheme.DEFAULT, content: @Composable () -> Unit) {
     val colors = colorsFor(theme)
-    val scheme = lightColorScheme(
+    // The dark versions keep the same accent roles; only what sits on the accent flips, because a dark accent needs
+    // dark lettering under it and a light one needs the ink the theme already uses.
+    val onAccent = when {
+        theme.light == AppTheme.PANEL_POP -> Color(0xFF0B0C10)
+        theme.light == AppTheme.SOFT_BLOOM -> if (theme.dark) Color(0xFF170F2B) else Color.White
+        theme.dark -> Color(0xFF14120E)
+        else -> colors.ink
+    }
+    val scheme = if (theme.dark) darkColorScheme(
         primary = colors.yellow,
-        onPrimary = if (theme == AppTheme.PANEL_POP) Color(0xFF111318) else if (theme == AppTheme.SOFT_BLOOM) Color.White else colors.ink,
+        onPrimary = onAccent,
+        primaryContainer = colors.yellowTint,
+        onPrimaryContainer = colors.ink,
+        secondary = colors.skyDeep,
+        onSecondary = colors.ink,
+        secondaryContainer = colors.sky,
+        onSecondaryContainer = colors.ink,
+        tertiary = colors.orange,
+        onTertiary = colors.card,
+        background = colors.bg,
+        onBackground = colors.ink,
+        surface = colors.card,
+        onSurface = colors.ink,
+        surfaceVariant = colors.bg,
+        onSurfaceVariant = colors.inkSoft,
+        surfaceContainer = colors.card,
+        surfaceContainerLow = colors.card,
+        surfaceContainerHigh = colors.card,
+        surfaceContainerHighest = colors.card,
+        outline = colors.inkFaint,
+        outlineVariant = colors.border,
+        error = colors.error,
+        onError = colors.card,
+        scrim = colors.ink,
+    ) else lightColorScheme(
+        primary = colors.yellow,
+        onPrimary = onAccent,
         primaryContainer = colors.yellowTint,
         onPrimaryContainer = colors.ink,
         secondary = colors.skyDeep,
@@ -141,19 +176,19 @@ fun PanelglassTheme(theme: AppTheme = AppTheme.DEFAULT, content: @Composable () 
 
 /** Dynamic corner radii per theme. */
 object Radii {
-    val card: Dp @Composable get() = when (LocalAppTheme.current) {
+    val card: Dp @Composable get() = when (LocalAppTheme.current.light) {
         AppTheme.PANEL_POP -> 10.dp
         AppTheme.SOFT_BLOOM -> 22.dp
         AppTheme.PAPER_INK -> 2.dp
         AppTheme.DEFAULT -> 16.dp
     }
-    val row: Dp @Composable get() = when (LocalAppTheme.current) {
+    val row: Dp @Composable get() = when (LocalAppTheme.current.light) {
         AppTheme.PANEL_POP -> 10.dp
         AppTheme.SOFT_BLOOM -> 18.dp
         AppTheme.PAPER_INK -> 2.dp
         AppTheme.DEFAULT -> 14.dp
     }
-    val pill: Dp @Composable get() = when (LocalAppTheme.current) {
+    val pill: Dp @Composable get() = when (LocalAppTheme.current.light) {
         AppTheme.PANEL_POP -> 10.dp
         AppTheme.SOFT_BLOOM -> 24.dp
         AppTheme.PAPER_INK -> 4.dp
@@ -162,8 +197,13 @@ object Radii {
     val round: Dp = 999.dp
 }
 
-/** Theme-specific screen ground texture / gradient (halftone dots for Panel Pop, diffused aura for Soft Bloom). */
-fun Modifier.themeBackground(theme: AppTheme): Modifier = when (theme) {
+/**
+ * Theme-specific screen ground texture / gradient (halftone dots for Panel Pop, diffused aura for Soft Bloom).
+ *
+ * Each dark version keeps the identity's texture on its own ground: the comic's dot grid turns cream on near-black,
+ * the bloom's aura glows over plum. A dark version that dropped the texture would no longer be the same theme.
+ */
+fun Modifier.themeBackground(theme: AppTheme): Modifier = when (theme.light) {
     // The halftone grid is one repeating tile (two staggered rows) painted as a single shader rect. Drawing the
     // ~2,000 dots a phone screen holds as individual circles cost ~50 ms of display-list recording per frame,
     // and the screen redraws on every frame of a transition or scroll.
@@ -174,7 +214,10 @@ fun Modifier.themeBackground(theme: AppTheme): Modifier = when (theme) {
         val rowPx = stepPx * 0.866f
         val tileH = (rowPx * 2).roundToInt().coerceAtLeast(2)
         val tile = ImageBitmap(tileW, tileH)
-        val paint = Paint().apply { color = Color(0x18111318); isAntiAlias = true }
+        val paint = Paint().apply {
+            color = if (theme.dark) Color(0x1CF2EEE0) else Color(0x18111318)
+            isAntiAlias = true
+        }
         Canvas(tile).apply {
             // Row 0 sits at x = 0 (its dot straddles the tile edge, so paint both halves); row 1 is offset half a step.
             drawCircle(Offset(0f, stepPx / 2), dotRadiusPx, paint)
@@ -182,20 +225,31 @@ fun Modifier.themeBackground(theme: AppTheme): Modifier = when (theme) {
             drawCircle(Offset(stepPx / 2, stepPx / 2 + rowPx), dotRadiusPx, paint)
         }
         val dots = ShaderBrush(ImageShader(tile, TileMode.Repeated, TileMode.Repeated))
+        val ground = if (theme.dark) Color(0xFF121319) else Color(0xFFFFF6E9)
         onDrawBehind {
-            drawRect(Color(0xFFFFF6E9))
+            drawRect(ground)
             drawRect(dots)
         }
     }
     AppTheme.SOFT_BLOOM -> this.drawBehind {
-        drawRect(Color(0xFFFBF6FF))
-        val glowBrush = Brush.radialGradient(
-            colors = listOf(Color(0x30E2D4FB), Color(0x18FFD8C9), Color.Transparent),
-            center = Offset(size.width * 0.82f, 0f),
-            radius = size.width * 0.95f,
-        )
-        drawRect(glowBrush)
+        if (theme.dark) {
+            drawRect(Color(0xFF171225))
+            val nightGlow = Brush.radialGradient(
+                colors = listOf(Color(0x40A78BEF), Color(0x24FF9E7A), Color.Transparent),
+                center = Offset(size.width * 0.82f, 0f),
+                radius = size.width * 0.95f,
+            )
+            drawRect(nightGlow)
+        } else {
+            drawRect(Color(0xFFFBF6FF))
+            val glowBrush = Brush.radialGradient(
+                colors = listOf(Color(0x30E2D4FB), Color(0x18FFD8C9), Color.Transparent),
+                center = Offset(size.width * 0.82f, 0f),
+                radius = size.width * 0.95f,
+            )
+            drawRect(glowBrush)
+        }
     }
-    AppTheme.PAPER_INK -> this.background(Color(0xFFF7F5F0))
-    AppTheme.DEFAULT -> this.background(Color(0xFFF7F5EF))
+    AppTheme.PAPER_INK -> this.background(if (theme.dark) Color(0xFF121211) else Color(0xFFF7F5F0))
+    else -> this.background(if (theme.dark) Color(0xFF14120E) else Color(0xFFF7F5EF))
 }

@@ -186,6 +186,11 @@
 
     <!-- Themes (Panel Pop, Soft Bloom and Paper & Ink are names and stay as they are) -->
     <string name="theme_default">Default</string>
+    <string name="theme_name_panel_pop">Panel Pop</string>
+    <string name="theme_name_soft_bloom">Soft Bloom</string>
+    <string name="theme_name_paper_ink">Paper &amp; Ink</string>
+    <string name="theme_tone_dark">Dark</string>
+    <string name="theme_tone_light">Light</string>
     <string name="theme_tag_default">Signature yellow</string>
     <string name="theme_tag_panel_pop">Comic · bold outlines</string>
     <string name="theme_tag_soft_bloom">Pastel · soft diffused</string>

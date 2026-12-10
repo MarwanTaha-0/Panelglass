@@ -90,7 +90,7 @@ fun LibraryScreen(
     val rest = filtered.filter { !it.pinned }
 
     Column(Modifier.fillMaxSize().themeBackground(theme)) {
-        when (theme) {
+        when (theme.light) {
             com.smnexstudio.panelglass.core.model.AppTheme.PAPER_INK -> {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
