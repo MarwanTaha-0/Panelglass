@@ -32,7 +32,7 @@ import java.io.File
  * own language and direction, so it proves nothing about what he reads.
  */
 @Composable
-private fun TheBar(hiddenWindow: HiddenWindowOffer = HiddenWindowOffer.NONE) {
+private fun TheBar(note: String? = null, hiddenWindow: HiddenWindowOffer = HiddenWindowOffer.NONE) {
     val context = ApplicationProvider.getApplicationContext<Context>()
     PanelglassTheme(AppTheme.DEFAULT) {
         Box(Modifier.fillMaxWidth().background(Tokens.Ink)) {
@@ -42,8 +42,8 @@ private fun TheBar(hiddenWindow: HiddenWindowOffer = HiddenWindowOffer.NONE) {
                 scanStep = null,
                 scanSteps = 0,
                 patchCount = 3,
-                engineLabel = "Gemini 2.5 Flash",
-                note = context.getString(R.string.reader_prefetch_off_here),
+                engineLabel = ENGINE_LABEL,
+                note = note,
                 hiddenWindow = hiddenWindow,
                 onCancelScan = {},
                 onStop = {},
@@ -69,15 +69,23 @@ class ReaderBarArabicScreenshotTest {
 
     @Test
     fun theQuietLineReadsRightToLeft() {
-        compose.setContent { TheBar() }
+        compose.setContent { TheBar(note = offHere()) }
         compose.waitForIdle()
         save("reader-bar-off-ar", compose.activity.window.decorView)
+    }
+
+    /** A site whose prepare-ahead is trusted: the engine label, no line, no icon. The common state. */
+    @Test
+    fun aTrustedSiteShowsTheEngineAndNothingElse() {
+        compose.setContent { TheBar(note = ENGINE_LABEL) }
+        compose.waitForIdle()
+        save("reader-bar-trusted-ar", compose.activity.window.decorView)
     }
 
     /** The same site where there is nothing to fetch: the line, and the offer to draw the page in a hidden window. */
     @Test
     fun theHiddenWindowOfferReadsRightToLeft() {
-        compose.setContent { TheBar(HiddenWindowOffer.OFFERED) }
+        compose.setContent { TheBar(note = offHere(), hiddenWindow = HiddenWindowOffer.OFFERED) }
         compose.waitForIdle()
         save("reader-bar-hidden-ar", compose.activity.window.decorView)
     }
@@ -92,16 +100,31 @@ class ReaderBarEnglishScreenshotTest {
 
     @Test
     fun theQuietLineReadsLeftToRight() {
-        compose.setContent { TheBar() }
+        compose.setContent { TheBar(note = offHere()) }
         compose.waitForIdle()
         save("reader-bar-off-en", compose.activity.window.decorView)
+    }
+
+    /** A site whose prepare-ahead is trusted: the engine label, no line, no icon. The common state. */
+    @Test
+    fun aTrustedSiteShowsTheEngineAndNothingElse() {
+        compose.setContent { TheBar(note = ENGINE_LABEL) }
+        compose.waitForIdle()
+        save("reader-bar-trusted-en", compose.activity.window.decorView)
     }
 
     /** The same site where there is nothing to fetch: the line, and the offer to draw the page in a hidden window. */
     @Test
     fun theHiddenWindowOfferReadsLeftToRight() {
-        compose.setContent { TheBar(HiddenWindowOffer.OFFERED) }
+        compose.setContent { TheBar(note = offHere(), hiddenWindow = HiddenWindowOffer.OFFERED) }
         compose.waitForIdle()
         save("reader-bar-hidden-en", compose.activity.window.decorView)
     }
 }
+
+/** The engine label the trusted frame shows, the same string the reader passes. */
+private const val ENGINE_LABEL = "Gemini 2.5 Flash"
+
+/** The line the reader shows on a site whose prepare-ahead cannot run there. */
+private fun offHere(): String =
+    ApplicationProvider.getApplicationContext<Context>().getString(R.string.reader_prefetch_off_here)
