@@ -87,7 +87,13 @@ class StudioRunService : Service() {
     private suspend fun show(run: ChapterRun?, userPaused: Boolean, queue: BatchQueue?) {
         // Between two chapters of a batch there is no chapter run, and the batch is exactly what the user asked to keep
         // going: the service stays up for it, with the batch's own progress, instead of stopping and starting again.
-        if (!keepsRunning(run, queue)) {
+        //
+        // A batch the user paused is the opposite: nothing is running, nothing is waiting on the network, and a
+        // foreground service left up would keep a notification over a device that is doing no work. Pausing therefore
+        // takes the service, the notification and the wake lock down; the record in DataStore is what carries the batch
+        // across a kill, and resuming starts the service again. The app is in the foreground when he pauses, so
+        // stopping here never costs the batch its process.
+        if (userPaused || !keepsRunning(run, queue)) {
             releaseWakeLock()
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()

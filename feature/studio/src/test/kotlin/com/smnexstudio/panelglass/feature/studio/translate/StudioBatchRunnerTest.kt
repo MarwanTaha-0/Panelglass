@@ -223,6 +223,25 @@ class StudioBatchRunnerTest {
         assertEquals("and the saved chapter stays done: it is in the library", BatchStatus.DONE, settings.studioBatch()!!.items[0].status)
     }
 
+    @Test fun aPausedBatchLeavesItsWaitingChaptersWaiting() = runBlocking<Unit> {
+        // A pause is not a kill: the chapters behind it were never copied, so the sweep must not report them as broken
+        // work. What it still does is drop the copies the batch left behind.
+        val saved = chapter(1)
+        val onIt = chapter(1)
+        val later = chapter(1)
+        settings.setStudioBatch(
+            BatchQueue.of(listOf(saved, onIt, later), 1L).copy(current = 1, paused = true)
+                .withStatus(0, BatchStatus.DONE)
+                .withStatus(1, BatchStatus.RUNNING)
+                .withStatus(2, BatchStatus.QUEUED),
+        )
+        val runner = StudioBatchRunner(translator(), repo, settings)
+        assertEquals("the stray copies still go", 2, runner.sweepWorkingCopies())
+        assertNotNull("the paused chapter keeps the pages it is resumed from", repo.getChapter(onIt))
+        assertEquals("and the one behind it is still only waiting", BatchStatus.QUEUED, settings.studioBatch()!!.items[2].status)
+        assertTrue("the record is still the paused one", settings.studioBatch()!!.paused)
+    }
+
     /** A copier that answers with a real chapter, so the batch that asks for one has something to run. */
     private class CopyingCopier(private val repo: StudioRepository) : ChapterCopier {
         val asked = mutableListOf<BatchSource>()

@@ -62,6 +62,13 @@ class StudioBatchRunner @Inject constructor(
     /** The clock, so a test can place the batch's start and read its estimate. */
     internal var now: () -> Long = System::currentTimeMillis
 
+    /** Told when a paused batch carries on, so the run service comes back with it. */
+    private var host: RunHost = RunHost.NONE
+
+    @Inject fun bindRun(host: RunHost) {
+        this.host = host
+    }
+
     /**
      * The chapters the batch is working through, in order; empty when there is no batch. [folder] is the series folder
      * to write into when the gate sent the batch to the " trans" folder beside an existing one.
@@ -152,9 +159,15 @@ class StudioBatchRunner @Inject constructor(
         write { it.copy(paused = true) }
     }
 
+    /**
+     * Carries on a batch the user paused: the run picks up at the page it stopped on, and the run service starts again,
+     * because pausing stopped it - a paused batch keeps no service, no notification and no wake lock alive.
+     */
     fun resume() {
         translator.resume()
         write { it.copy(paused = false) }
+        val current = _queue.value ?: return
+        current.items.getOrNull(current.current)?.chapterId?.let { host.started(it) }
     }
 
     /**
@@ -233,7 +246,10 @@ class StudioBatchRunner @Inject constructor(
             release(item.chapterId)
             removed++
             // A chapter that was saved stays done: it is in the library, and its copy was only what a kill left behind.
-            if (item.status != BatchStatus.DONE) next = next.withStatus(index, BatchStatus.NEEDS_COPY)
+            // A paused batch is not a batch that was killed, though: the chapters behind the pause have no copy because
+            // the batch has not reached them yet, not because something was lost, so a paused record keeps its statuses
+            // and a waiting chapter goes on reading as waiting instead of as broken.
+            if (item.status != BatchStatus.DONE && !saved.paused) next = next.withStatus(index, BatchStatus.NEEDS_COPY)
         }
         if (next != saved) settings.setStudioBatch(next)
         return removed
