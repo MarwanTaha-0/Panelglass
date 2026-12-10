@@ -465,6 +465,8 @@ internal fun problemLine(problem: BatchProblem): String = when (problem.kind) {
         pluralStringResource(UiR.plurals.studio_problem_pages_failed, problem.pages, problem.pages)
     ProblemKind.RUN_STOPPED ->
         pluralStringResource(UiR.plurals.studio_problem_run_stopped, problem.pages, problem.pages)
+    ProblemKind.SAVE_STOPPED ->
+        pluralStringResource(UiR.plurals.studio_problem_save_stopped, problem.pages, problem.pages)
 }
 
 /** The list on its own, so it can be drawn without a sheet around it. */
@@ -507,8 +509,9 @@ internal fun ProblemsSheetBody(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         TextAction(stringResource(UiR.string.studio_problems_retry), onClick = { onRetry(problem) })
-                        // Nothing to look at in the Studio for chapters that were never started.
-                        if (problem.kind != ProblemKind.RUN_STOPPED) {
+                        // Nothing to look at in the Studio for chapters that were never started, nor for a batch that
+                        // stopped on the save folder: the chapter to look at is not the point there, the folder is.
+                        if (problem.kind != ProblemKind.RUN_STOPPED && problem.kind != ProblemKind.SAVE_STOPPED) {
                             TextAction(stringResource(UiR.string.studio_problems_open), onClick = { onOpenChapter(problem.chapterId) })
                         }
                         TextAction(stringResource(UiR.string.studio_problems_skip), onClick = { onSkip(problem.chapterId) })

@@ -123,6 +123,15 @@ enum class ProblemKind {
      * fixed; leaving them cancelled with no way back is what this kind exists to prevent.
      */
     RUN_STOPPED,
+
+    /**
+     * The batch stopped because the save folder can no longer be written to (the grant was revoked, or the card it sits
+     * on is gone). [BatchProblem.chapterIds] holds the chapters that were left, the one that could not be written
+     * included, so starting it again once the folder is back writes them without translating a page twice. Its own kind
+     * and not [SAVE_FAILED], because the cause is the destination and not any one chapter: a batch that stopped here
+     * used to leave the user with a failed chapter and no word about why.
+     */
+    SAVE_STOPPED,
 }
 
 /**

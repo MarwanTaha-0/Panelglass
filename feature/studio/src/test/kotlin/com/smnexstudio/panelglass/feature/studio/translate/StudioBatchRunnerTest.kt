@@ -143,6 +143,32 @@ class StudioBatchRunnerTest {
             if (chapterId == on) ChapterSave.Failed("the page could not be read", "Ch 002", "M") else ChapterSave.Saved("Ch 002", 1)
     }
 
+    /** A save whose folder cannot be reached any more: the grant was revoked, or the card it sits on is gone. */
+    private class GoneSaver : ChapterWriter {
+        override suspend fun save(chapterId: Long): ChapterSave = ChapterSave.FolderGone
+    }
+
+    @Test fun aSaveFolderThatCannotBeReachedStopsTheBatchAndNamesTheChaptersItLeft() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        val runner = StudioBatchRunner(translator(), repo, settings, GoneSaver())
+        runner.start(listOf(first, second))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertEquals(
+            "the batch stopped at the chapter it could not write, and left the rest for him",
+            listOf(BatchStatus.FAILED, BatchStatus.CANCELLED),
+            runner.queue.value!!.items.map { it.status },
+        )
+        assertFalse("the second chapter was not walked into the same wall", translated(second))
+        // A stop with no word about it is the failure this record exists to prevent: the chapters behind it, and the
+        // one that could not be written, are on one entry that names the cause and can be started again.
+        val stopped = settings.studioProblems().single()
+        assertEquals(ProblemKind.SAVE_STOPPED, stopped.kind)
+        assertEquals(listOf(first, second), stopped.chapterIds)
+        assertEquals(2, stopped.pages)
+        assertTrue("the entry reads without the database", stopped.chapter.isNotEmpty() || stopped.series.isNotEmpty())
+    }
+
     @Test fun aMissingKeyStopsTheBatchInsteadOfFailingEveryChapterInTurn() = runBlocking<Unit> {
         val first = chapter(1)
         val second = chapter(1)

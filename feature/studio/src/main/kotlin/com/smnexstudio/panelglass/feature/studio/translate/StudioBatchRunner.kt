@@ -3,7 +3,6 @@ package com.smnexstudio.panelglass.feature.studio.translate
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.model.BatchProblem
-import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.ProblemKind
 import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.BatchStatus
@@ -212,7 +211,14 @@ class StudioBatchRunner @Inject constructor(
                 }
                 // Nothing later would go differently: the save folder's access is gone for every chapter, so the batch
                 // stops here rather than failing each remaining chapter the same way.
-                if (saved == ChapterSave.FolderGone) break
+                if (saved == ChapterSave.FolderGone) {
+                    // The chapters behind this one are not abandoned, and not left unexplained: the batch stops because
+                    // the destination is gone for all of them, and they go on the problem list as one entry that names
+                    // the cause. Starting it again once the folder is back resumes each chapter where it was, so the
+                    // pages already translated are not paid for twice.
+                    recordStopped(q.items.drop(index).map { it.chapterId }, ProblemKind.SAVE_STOPPED)
+                    break
+                }
                 continue
             }
             write(q)
@@ -226,7 +232,7 @@ class StudioBatchRunner @Inject constructor(
                 if (failure != null && StudioTranslator.stopsTheRun(failure)) {
                     // The chapters behind this one are not abandoned: the whole remainder goes on the problem list as
                     // one entry that can be started again, so fixing the key or the connection brings them back.
-                    recordStopped(q.items.drop(index).map { it.chapterId }, failure)
+                    recordStopped(q.items.drop(index).map { it.chapterId }, ProblemKind.RUN_STOPPED, failure::class.simpleName.orEmpty())
                     break
                 }
                 if (end.failedPages > 0) {
@@ -275,7 +281,7 @@ class StudioBatchRunner @Inject constructor(
      * One entry and not one per chapter: what happened is a single thing (the key, the quota, the network), and a
      * series of two hundred chapters would otherwise bury the list under two hundred copies of the same sentence.
      */
-    private suspend fun recordStopped(chapterIds: List<Long>, failure: EngineFailure) {
+    private suspend fun recordStopped(chapterIds: List<Long>, kind: ProblemKind, detail: String = "") {
         val first = chapterIds.firstOrNull() ?: return
         val row = repo.getChapter(first)
         val manga = row?.let { repo.getManga(it.mangaId) }
@@ -283,14 +289,14 @@ class StudioBatchRunner @Inject constructor(
             chapterId = first,
             chapter = row?.title.orEmpty(),
             series = manga?.title.orEmpty(),
-            kind = ProblemKind.RUN_STOPPED,
+            kind = kind,
             pages = chapterIds.size,
-            detail = failure::class.simpleName.orEmpty(),
+            detail = detail,
             chapterIds = chapterIds,
             at = now(),
         )
         val known = settings.studioProblems()
-        settings.setStudioProblems(listOf(problem) + known.filterNot { it.kind == ProblemKind.RUN_STOPPED })
+        settings.setStudioProblems(listOf(problem) + known.filterNot { it.kind == kind })
     }
 
     /** A save's outcome as the batch records it: written or nothing to write into is done, a failure is a failure. */
