@@ -17,11 +17,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.numberedPlural
+import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /**
@@ -58,10 +59,10 @@ internal fun ReaderBarActive(
         Column(Modifier.weight(1f)) {
             Text(
                 when {
-                    scanStep != null -> stringResource(UiR.string.reader_scan_progress, scanStep, scanSteps)
+                    scanStep != null -> numberedString(UiR.string.reader_scan_progress, scanStep, scanSteps)
                     working -> stringResource(UiR.string.reader_translating)
                     error != null -> error
-                    else -> pluralStringResource(UiR.plurals.reader_patches, patchCount, patchCount)
+                    else -> numberedPlural(UiR.plurals.reader_patches, patchCount, patchCount)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (error != null && !working) Tokens.Error else Tokens.Bg,

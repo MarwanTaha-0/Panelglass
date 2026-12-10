@@ -963,13 +963,13 @@
     <string name="set_page_budget_note">تُصغَّر الصفحة الأكبر من هذا قبل قراءتها. عند أدنى حدّ قد يضيع نص صغير جدًا في شريط طويل. يُطبَّق التغيير بدءًا من الفصل التالي.</string>
     <!-- The reader's prepare-ahead row: how many pages below the one on screen it translates before he gets there. -->
     <string name="set_prefetch_title">الصفحات القادمة</string>
-    <string name="set_prefetch_label">تجهيز الصفحات التالية</string>
-    <string name="set_prefetch_note">يترجم الصفحات التالية تحت الصفحة التي تقرأها قبل أن تصل إليها، فتجدها جاهزة بدل التحميل. يستهلك ترجمات لصفحات قد لا تقرأها. 0 يوقفه.</string>
+    <string name="set_prefetch_label">تجهيز الصفحات القادمة</string>
+    <string name="set_prefetch_note">يترجم الصفحات القادمة تحت الصفحة التي تقرأها قبل أن تصل إليها، فتجدها جاهزة بدل التحميل. يستهلك ترجمات لصفحات قد لا تقرأها. 0 يوقفه.</string>
     <string name="set_prefetch_less">صفحات أقل</string>
     <string name="set_prefetch_more">صفحات أكثر</string>
     <string name="set_prefetch_value">%1$d</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
-    <string name="reader_prefetch_off_here">الاستعداد المسبق متوقف في الموقع ده</string>
+    <string name="reader_prefetch_off_here">الصفحات القادمة متوقفة في الموقع ده</string>
     <string name="set_patch_quality_title">جودة الرسم</string>
     <string name="set_patch_quality_note">مدى حدّة الفقاعات المُعاد رسمها، و100 يعني بلا فقد. يُطبَّق التغيير بدءًا من الفصل التالي.</string>
     <string name="studio_batch_all">كل الفصول</string>
