@@ -953,4 +953,9 @@
     <!-- Themes: the four identities keep their names; the tone and the character lines are words -->
     <string name="theme_tone_dark">ダーク</string>
     <string name="theme_tone_light">ライト</string>
+    <string name="studio_cover_from_folder">フォルダーから</string>
+    <string name="studio_cover_no_cover">表紙なし</string>
+    <string name="studio_cover_also">別名 %1$s</string>
+    <string name="studio_cover_searching">オンラインで表紙を検索中…</string>
+    <string name="studio_cover_none">「%1$s」では見つかりませんでした。以下はフォルダー内のページです。</string>
 </resources>

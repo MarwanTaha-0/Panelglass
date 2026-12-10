@@ -953,4 +953,9 @@
     <!-- Themes: the four identities keep their names; the tone and the character lines are words -->
     <string name="theme_tone_dark">다크</string>
     <string name="theme_tone_light">라이트</string>
+    <string name="studio_cover_from_folder">폴더에서</string>
+    <string name="studio_cover_no_cover">표지 없음</string>
+    <string name="studio_cover_also">다른 이름 %1$s</string>
+    <string name="studio_cover_searching">온라인에서 표지를 찾는 중…</string>
+    <string name="studio_cover_none">%1$s(으)로는 찾지 못했습니다. 아래는 폴더에 있는 페이지입니다.</string>
 </resources>

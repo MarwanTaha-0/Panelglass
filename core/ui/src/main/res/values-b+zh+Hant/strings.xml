@@ -953,4 +953,9 @@
     <!-- Themes: the four identities keep their names; the tone and the character lines are words -->
     <string name="theme_tone_dark">深色</string>
     <string name="theme_tone_light">淺色</string>
+    <string name="studio_cover_from_folder">來自資料夾</string>
+    <string name="studio_cover_no_cover">不用封面</string>
+    <string name="studio_cover_also">又名 %1$s</string>
+    <string name="studio_cover_searching">正在網路上尋找封面…</string>
+    <string name="studio_cover_none">找不到名為 %1$s 的條目。以下是資料夾中的頁面。</string>
 </resources>

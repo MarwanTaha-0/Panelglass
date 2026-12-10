@@ -977,4 +977,9 @@
     <!-- Themes: the four identities keep their names; the tone and the character lines are words -->
     <string name="theme_tone_dark">Oscuro</string>
     <string name="theme_tone_light">Claro</string>
+    <string name="studio_cover_from_folder">desde la carpeta</string>
+    <string name="studio_cover_no_cover">Sin portada</string>
+    <string name="studio_cover_also">también %1$s</string>
+    <string name="studio_cover_searching">Buscando una portada en línea…</string>
+    <string name="studio_cover_none">No se encontró nada con %1$s. Estas son las páginas de la carpeta.</string>
 </resources>

@@ -1073,4 +1073,9 @@
     <!-- Themes: the four identities keep their names; the tone and the character lines are words -->
     <string name="theme_tone_dark">داكن</string>
     <string name="theme_tone_light">فاتح</string>
+    <string name="studio_cover_from_folder">من المجلد</string>
+    <string name="studio_cover_no_cover">بدون غلاف</string>
+    <string name="studio_cover_also">أيضًا %1$s</string>
+    <string name="studio_cover_searching">جارٍ البحث عن غلاف على الإنترنت…</string>
+    <string name="studio_cover_none">لم يُعثر على شيء باسم %1$s. هذه صفحات المجلد نفسه.</string>
 </resources>

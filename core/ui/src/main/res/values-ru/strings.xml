@@ -1025,4 +1025,9 @@
     <!-- Themes: the four identities keep their names; the tone and the character lines are words -->
     <string name="theme_tone_dark">Тёмная</string>
     <string name="theme_tone_light">Светлая</string>
+    <string name="studio_cover_from_folder">из папки</string>
+    <string name="studio_cover_no_cover">Без обложки</string>
+    <string name="studio_cover_also">также %1$s</string>
+    <string name="studio_cover_searching">Ищу обложку в интернете…</string>
+    <string name="studio_cover_none">По запросу «%1$s» ничего не найдено. Это страницы из папки.</string>
 </resources>

@@ -977,4 +977,9 @@
     <!-- Themes: the four identities keep their names; the tone and the character lines are words -->
     <string name="theme_tone_dark">Dunkel</string>
     <string name="theme_tone_light">Hell</string>
+    <string name="studio_cover_from_folder">aus dem Ordner</string>
+    <string name="studio_cover_no_cover">Ohne Cover</string>
+    <string name="studio_cover_also">auch %1$s</string>
+    <string name="studio_cover_searching">Cover wird online gesucht…</string>
+    <string name="studio_cover_none">Nichts unter %1$s gefunden. Das sind die Seiten aus dem Ordner.</string>
 </resources>

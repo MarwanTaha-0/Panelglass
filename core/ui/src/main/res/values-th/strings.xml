@@ -953,4 +953,9 @@
     <!-- Themes: the four identities keep their names; the tone and the character lines are words -->
     <string name="theme_tone_dark">โหมดมืด</string>
     <string name="theme_tone_light">โหมดสว่าง</string>
+    <string name="studio_cover_from_folder">จากโฟลเดอร์</string>
+    <string name="studio_cover_no_cover">ไม่ใช้ปก</string>
+    <string name="studio_cover_also">หรือ %1$s</string>
+    <string name="studio_cover_searching">กำลังค้นหาปกออนไลน์…</string>
+    <string name="studio_cover_none">ไม่พบอะไรภายใต้ชื่อ %1$s นี่คือหน้าจากโฟลเดอร์</string>
 </resources>

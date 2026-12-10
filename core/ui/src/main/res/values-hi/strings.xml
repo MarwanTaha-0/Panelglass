@@ -977,4 +977,9 @@
     <!-- Themes: the four identities keep their names; the tone and the character lines are words -->
     <string name="theme_tone_dark">गहरा</string>
     <string name="theme_tone_light">हल्का</string>
+    <string name="studio_cover_from_folder">फ़ोल्डर से</string>
+    <string name="studio_cover_no_cover">बिना कवर</string>
+    <string name="studio_cover_also">यह भी %1$s</string>
+    <string name="studio_cover_searching">कवर ऑनलाइन खोजा जा रहा है…</string>
+    <string name="studio_cover_none">%1$s के नाम से कुछ नहीं मिला। ये फ़ोल्डर के अपने पेज हैं।</string>
 </resources>

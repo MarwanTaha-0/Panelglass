@@ -949,4 +949,9 @@
     <plurals name="studio_cancel_ask_only_note">
         <item quantity="other">%d bab yang sudah disimpannya tetap di pustaka.</item>
     </plurals>
+    <string name="studio_cover_from_folder">dari folder</string>
+    <string name="studio_cover_no_cover">Tanpa sampul</string>
+    <string name="studio_cover_also">juga %1$s</string>
+    <string name="studio_cover_searching">Mencari sampul online…</string>
+    <string name="studio_cover_none">Tidak ada yang ditemukan dengan nama %1$s. Ini halaman dari folder.</string>
 </resources>
