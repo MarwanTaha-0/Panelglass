@@ -202,6 +202,36 @@ class SettingsStorageScreenshotTest {
     @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
     fun theAppearancePageIsDrawnInEnglish() = page(UiR.string.set_page_appearance, "settings-appearance-en")
 
+    /** The models page in Arabic: what is on the phone, what is not, and how big each one is. */
+    @Test
+    fun theModelsPageIsDrawnInArabic() = page(UiR.string.set_page_models, "settings-models-ar")
+
+    /** The same page in the same state in English. */
+    @Test
+    @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
+    fun theModelsPageIsDrawnInEnglish() = page(UiR.string.set_page_models, "settings-models-en")
+
+    /** The backup page in Arabic: what a backup holds, and the two ways to move it. */
+    @Test
+    fun theBackupPageIsDrawnInArabic() = page(UiR.string.set_page_backup, "settings-backup-ar")
+
+    /** The same page in the same state in English. */
+    @Test
+    @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
+    fun theBackupPageIsDrawnInEnglish() = page(UiR.string.set_page_backup, "settings-backup-en")
+
+    /**
+     * The about page in Arabic: the update check, the credits and the source. The installed version comes from the app's
+     * updater, which this frame's rig does not supply, so the version reads as its label with no number under it.
+     */
+    @Test
+    fun theAboutPageIsDrawnInArabic() = page(UiR.string.set_page_about, "settings-about-ar")
+
+    /** The same page in the same state in English. */
+    @Test
+    @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
+    fun theAboutPageIsDrawnInEnglish() = page(UiR.string.set_page_about, "settings-about-en")
+
     /** Opens one page from the hub by the name its row carries, then captures it. */
     private fun page(title: Int, name: String) {
         rig = SettingsRig(ApplicationProvider.getApplicationContext())
