@@ -847,7 +847,7 @@
     <string name="set_cache_note">Kept so a page you saw opens at once · %1$s</string>
     <string name="set_cache_cap">Maximum size</string>
     <string name="set_cache_cap_note">Oldest pages go first when the cache is full</string>
-    <string name="set_cache_cap_value">%1$d MB</string>
+    <string name="set_cache_cap_value">%1$s MB</string>
     <string name="set_cache_cap_less">Smaller</string>
     <string name="set_cache_cap_more">Bigger</string>
     <string name="set_studio_background">Background translation</string>

@@ -775,7 +775,7 @@
     <string name="set_cache_note">Agar halaman yang pernah dilihat langsung terbuka · %1$s</string>
     <string name="set_cache_cap">Ukuran maksimum</string>
     <string name="set_cache_cap_note">Halaman terlama dihapus lebih dulu saat cache penuh</string>
-    <string name="set_cache_cap_value">%1$d MB</string>
+    <string name="set_cache_cap_value">%1$s MB</string>
     <string name="set_cache_cap_less">Lebih kecil</string>
     <string name="set_cache_cap_more">Lebih besar</string>
     <string name="set_studio_background">Terjemahan latar belakang</string>

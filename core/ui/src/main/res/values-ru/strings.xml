@@ -823,7 +823,7 @@
     <string name="set_cache_note">Чтобы просмотренная страница открывалась сразу · %1$s</string>
     <string name="set_cache_cap">Максимальный размер</string>
     <string name="set_cache_cap_note">Когда кеш заполнен, первыми удаляются самые старые страницы</string>
-    <string name="set_cache_cap_value">%1$d МБ</string>
+    <string name="set_cache_cap_value">%1$s МБ</string>
     <string name="set_cache_cap_less">Меньше</string>
     <string name="set_cache_cap_more">Больше</string>
     <string name="set_studio_background">Фоновый перевод</string>

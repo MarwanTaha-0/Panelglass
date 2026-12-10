@@ -775,7 +775,7 @@
     <string name="set_cache_note">본 페이지를 바로 열기 위해 보관 · %1$s</string>
     <string name="set_cache_cap">최대 크기</string>
     <string name="set_cache_cap_note">캐시가 가득 차면 오래된 페이지부터 지워집니다</string>
-    <string name="set_cache_cap_value">%1$d MB</string>
+    <string name="set_cache_cap_value">%1$s MB</string>
     <string name="set_cache_cap_less">줄이기</string>
     <string name="set_cache_cap_more">늘리기</string>
     <string name="set_studio_background">백그라운드 번역</string>

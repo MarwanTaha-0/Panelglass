@@ -791,7 +791,7 @@
     <string name="set_cache_note">ताकि देखा हुआ पेज तुरंत खुले · %1$s</string>
     <string name="set_cache_cap">अधिकतम आकार</string>
     <string name="set_cache_cap_note">कैश भरने पर सबसे पुराने पेज पहले हटते हैं</string>
-    <string name="set_cache_cap_value">%1$d MB</string>
+    <string name="set_cache_cap_value">%1$s MB</string>
     <string name="set_cache_cap_less">कम</string>
     <string name="set_cache_cap_more">ज़्यादा</string>
     <string name="set_studio_background">बैकग्राउंड अनुवाद</string>

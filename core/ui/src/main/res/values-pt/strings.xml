@@ -791,7 +791,7 @@
     <string name="set_cache_note">Para uma página já vista abrir logo · %1$s</string>
     <string name="set_cache_cap">Tamanho máximo</string>
     <string name="set_cache_cap_note">As páginas mais antigas saem primeiro quando a cache enche</string>
-    <string name="set_cache_cap_value">%1$d MB</string>
+    <string name="set_cache_cap_value">%1$s MB</string>
     <string name="set_cache_cap_less">Menos</string>
     <string name="set_cache_cap_more">Mais</string>
     <string name="set_studio_background">Tradução em segundo plano</string>

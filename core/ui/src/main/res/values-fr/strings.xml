@@ -791,7 +791,7 @@
     <string name="set_cache_note">Pour qu’une page déjà vue s’ouvre aussitôt · %1$s</string>
     <string name="set_cache_cap">Taille maximale</string>
     <string name="set_cache_cap_note">Les pages les plus anciennes partent en premier quand le cache est plein</string>
-    <string name="set_cache_cap_value">%1$d Mo</string>
+    <string name="set_cache_cap_value">%1$s Mo</string>
     <string name="set_cache_cap_less">Moins</string>
     <string name="set_cache_cap_more">Plus</string>
     <string name="set_studio_background">Traduction en arrière-plan</string>

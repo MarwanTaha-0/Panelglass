@@ -647,7 +647,7 @@ private fun ReaderPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                     if (s.pageCacheMb > SettingsRepository.PAGE_CACHE_MB.first) vm.setPageCacheMb(s.pageCacheMb - SettingsRepository.PAGE_CACHE_MB_STEP)
                 }
                 Text(
-                    stringResource(UiR.string.set_cache_cap_value, s.pageCacheMb),
+                    stringResource(UiR.string.set_cache_cap_value, s.pageCacheMb.toString()),
                     fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink,
                     textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 68.dp),
                 )

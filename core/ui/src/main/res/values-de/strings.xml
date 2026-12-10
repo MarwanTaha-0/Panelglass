@@ -791,7 +791,7 @@
     <string name="set_cache_note">Damit eine gesehene Seite sofort erscheint · %1$s</string>
     <string name="set_cache_cap">Maximalgröße</string>
     <string name="set_cache_cap_note">Die ältesten Seiten gehen zuerst, wenn der Cache voll ist</string>
-    <string name="set_cache_cap_value">%1$d MB</string>
+    <string name="set_cache_cap_value">%1$s MB</string>
     <string name="set_cache_cap_less">Kleiner</string>
     <string name="set_cache_cap_more">Größer</string>
     <string name="set_studio_background">Übersetzung im Hintergrund</string>

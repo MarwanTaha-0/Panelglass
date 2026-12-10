@@ -775,7 +775,7 @@
     <string name="set_cache_note">保存后，看过的页面可立即打开 · %1$s</string>
     <string name="set_cache_cap">最大容量</string>
     <string name="set_cache_cap_note">缓存满时先删除最旧的页面</string>
-    <string name="set_cache_cap_value">%1$d MB</string>
+    <string name="set_cache_cap_value">%1$s MB</string>
     <string name="set_cache_cap_less">更小</string>
     <string name="set_cache_cap_more">更大</string>
     <string name="set_studio_background">后台翻译</string>

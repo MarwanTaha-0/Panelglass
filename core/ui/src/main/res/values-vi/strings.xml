@@ -775,7 +775,7 @@
     <string name="set_cache_note">Lưu để trang đã xem mở ngay · %1$s</string>
     <string name="set_cache_cap">Kích thước tối đa</string>
     <string name="set_cache_cap_note">Trang cũ nhất bị xoá trước khi bộ nhớ đệm đầy</string>
-    <string name="set_cache_cap_value">%1$d MB</string>
+    <string name="set_cache_cap_value">%1$s MB</string>
     <string name="set_cache_cap_less">Nhỏ hơn</string>
     <string name="set_cache_cap_more">Lớn hơn</string>
     <string name="set_studio_background">Dịch nền</string>

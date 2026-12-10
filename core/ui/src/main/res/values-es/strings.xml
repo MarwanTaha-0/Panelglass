@@ -791,7 +791,7 @@
     <string name="set_cache_note">Para que una página vista se abra al instante · %1$s</string>
     <string name="set_cache_cap">Tamaño máximo</string>
     <string name="set_cache_cap_note">Las páginas más antiguas se borran primero cuando la caché se llena</string>
-    <string name="set_cache_cap_value">%1$d MB</string>
+    <string name="set_cache_cap_value">%1$s MB</string>
     <string name="set_cache_cap_less">Menos</string>
     <string name="set_cache_cap_more">Más</string>
     <string name="set_studio_background">Traducción en segundo plano</string>
