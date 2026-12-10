@@ -44,7 +44,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
@@ -62,6 +65,7 @@ import androidx.lifecycle.viewModelScope
 import com.smnexstudio.panelglass.core.data.db.MangaSummary
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.Settings
@@ -88,8 +92,10 @@ import com.smnexstudio.panelglass.feature.studio.translate.StudioBatchRunner
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import javax.inject.Inject
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -107,7 +113,13 @@ enum class MangaSort { NEWEST, TITLE }
 data class ContinueItem(val manga: Manga, val chapter: Chapter, val page: Int, val pages: Int, val reviewed: Int, val thumb: File)
 
 /** A manga in the library grid: its summary and its cover (the custom one, else the first page; null when neither). */
-data class MangaTile(val summary: MangaSummary, val cover: File?, val custom: Boolean)
+data class MangaTile(
+    val summary: MangaSummary,
+    val cover: File?,
+    val custom: Boolean,
+    /** How far the batch running on this series has got, 0-1; null when no batch is running on it. */
+    val progress: Float? = null,
+)
 
 @HiltViewModel
 class StudioHomeViewModel @Inject constructor(
@@ -119,11 +131,26 @@ class StudioHomeViewModel @Inject constructor(
     val query = MutableStateFlow("")
     val sort = MutableStateFlow(MangaSort.NEWEST)
 
+    /**
+     * The series a batch is on right now and how far through that batch it is, or null when nothing is running.
+     *
+     * Read from the batch's own queue rather than counted here: the card, the notification and the batch must never
+     * disagree about how far it has got, and the queue is the one place that knows. The queue names chapters, so the
+     * series is found through the chapter it is on.
+     */
+    private val running: Flow<Pair<Long, Float>?> = batch.queue.map { q: BatchQueue? ->
+        val going = q?.takeIf { it.active } ?: return@map null
+        val chapterId = going.items.getOrNull(going.current)?.chapterId ?: return@map null
+        val mangaId = repo.getChapter(chapterId)?.mangaId ?: return@map null
+        mangaId to going.percent() / 100f
+    }.flowOn(Dispatchers.IO)
+
     /** Null while loading; the whole library is [all], what the search and order leave is [mangas]. */
-    private val all: StateFlow<List<MangaTile>?> = combine(repo.mangas, covers.version) { list, _ ->
+    private val all: StateFlow<List<MangaTile>?> = combine(repo.mangas, covers.version, running) { list, _, on ->
         list.map { m ->
             val custom = covers.custom(m.manga.id)
-            MangaTile(m, custom ?: m.coverFile?.let(repo.files::file), custom != null)
+            val mine = on?.takeIf { it.first == m.manga.id }?.second
+            MangaTile(m, custom ?: m.coverFile?.let(repo.files::file), custom != null, mine)
         }
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -328,19 +355,65 @@ private fun NewMangaTile(onClick: () -> Unit) {
 }
 
 @Composable
-private fun MangaCard(t: MangaTile, onClick: () -> Unit) {
+internal fun MangaCard(t: MangaTile, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val m = t.summary
-    Column(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick)) {
+    val running = t.progress
+    // A series with a batch running on it is drawn faded with a ring over the cover, and it stays tappable: opening it
+    // to watch the chapters is what he asked for, so the veil says it is busy and the card must never be disabled.
+    Column(modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp)).background(Tokens.Border).border(1.dp, Tokens.Border, RoundedCornerShape(10.dp))) {
             if (t.cover != null) PageThumb(t.cover, Modifier.matchParentSize(), targetDp = 160)
             else Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) { IconTile(m.manga.title, size = 40, radius = 10) }
-            if (t.cover != null && !t.custom) Badge(stringResource(UiR.string.studio_cover_page_badge), Modifier.align(Alignment.BottomStart).padding(5.dp))
+            if (running != null) {
+                Box(Modifier.matchParentSize().background(Tokens.Bg.copy(alpha = 0.62f)))
+                BatchRing(running, Modifier.align(Alignment.Center))
+            }
+            if (t.cover != null && !t.custom && running == null) Badge(stringResource(UiR.string.studio_cover_page_badge), Modifier.align(Alignment.BottomStart).padding(5.dp))
         }
         CardText(
             m.manga.title,
             numberedPlural(UiR.plurals.studio_chapters, m.chapterCount, m.chapterCount),
             numberedString(UiR.string.studio_reviewed, m.reviewedCount, m.pageCount),
             if (m.pageCount > 0) m.reviewedCount.toFloat() / m.pageCount else 0f,
+            faded = running != null,
+        )
+    }
+}
+
+/**
+ * The batch's progress over a running series' cover: a disc the number sits on, a track behind it, and the filled part
+ * in the app's own yellow. The number is the batch's real page progress, the same one the notification shows, so the
+ * card cannot claim something the batch is not doing.
+ */
+@Composable
+private fun BatchRing(progress: Float, modifier: Modifier = Modifier) {
+    val filled = progress.coerceIn(0f, 1f)
+    // The colours are read here, outside the drawing lambda: the tokens are composable values and a DrawScope is not.
+    val disc = Tokens.Card
+    val track = Tokens.Border
+    val arc = Tokens.Yellow
+    Box(modifier.size(56.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.matchParentSize()) {
+            val stroke = 5.dp.toPx()
+            val d = size.minDimension - stroke
+            val corner = Offset((size.width - d) / 2f, (size.height - d) / 2f)
+            drawCircle(disc, radius = d / 2f)
+            drawArc(
+                track, 0f, 360f, false,
+                topLeft = corner, size = Size(d, d),
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+            if (filled > 0f) {
+                drawArc(
+                    arc, -90f, 360f * filled, false,
+                    topLeft = corner, size = Size(d, d),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round),
+                )
+            }
+        }
+        Text(
+            numberedString(UiR.string.studio_batch_percent, (filled * 100).roundToInt()),
+            fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.sp, color = Tokens.Ink,
         )
     }
 }
@@ -351,11 +424,13 @@ private fun MangaCard(t: MangaTile, onClick: () -> Unit) {
  * no room for both on one), and the progress bar.
  */
 @Composable
-private fun CardText(title: String, chapters: String, reviewed: String, progress: Float) {
+private fun CardText(title: String, chapters: String, reviewed: String, progress: Float, faded: Boolean = false) {
+    val ink = if (faded) Tokens.InkFaint else Tokens.Ink
+    val soft = if (faded) Tokens.InkFaint else Tokens.InkSoft
     Spacer(Modifier.height(6.dp))
-    Text(title, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 13.sp, lineHeight = 16.sp, color = Tokens.Ink, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    Text(chapters, fontFamily = Jakarta, fontSize = 11.sp, lineHeight = 14.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    Text(reviewed, fontFamily = Jakarta, fontSize = 11.sp, lineHeight = 14.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(title, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 13.sp, lineHeight = 16.sp, color = ink, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text(chapters, fontFamily = Jakarta, fontSize = 11.sp, lineHeight = 14.sp, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(reviewed, fontFamily = Jakarta, fontSize = 11.sp, lineHeight = 14.sp, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
     ProgressBar(progress, Modifier.padding(top = 4.dp), height = 3.dp)
 }
 

@@ -967,4 +967,5 @@
     <string name="theme_name_soft_bloom">Soft Bloom</string>
     <string name="theme_name_paper_ink">Paper &amp;amp; Ink</string>
     <string name="studio_cover_unreachable">Không kết nối được với danh mục. Đây là các trang trong thư mục.</string>
+    <string name="studio_batch_percent">%1$d%%</string>
 </resources>

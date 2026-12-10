@@ -991,4 +991,5 @@
     <string name="theme_name_soft_bloom">Soft Bloom</string>
     <string name="theme_name_paper_ink">Paper &amp;amp; Ink</string>
     <string name="studio_cover_unreachable">Impossible de joindre le catalogue. Voici les pages du dossier.</string>
+    <string name="studio_batch_percent">%1$d%%</string>
 </resources>

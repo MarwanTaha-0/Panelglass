@@ -914,6 +914,8 @@
         <item quantity="other">%d pages</item>
     </plurals>
     <string name="studio_batch_chapter">Chapter %1$d of %2$d</string>
+    <!-- A bare number and a percent sign: the same in every language, so it needs no translation. -->
+    <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_batch_pages">%1$d of %2$d pages · %3$d%%</string>
     <string name="studio_batch_left">%1$s left</string>
     <string name="batch_resume_title">A batch stopped partway</string>
