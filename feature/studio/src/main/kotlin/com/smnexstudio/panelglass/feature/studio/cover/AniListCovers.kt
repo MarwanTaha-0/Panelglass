@@ -3,7 +3,10 @@ package com.smnexstudio.panelglass.feature.studio.cover
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.StringSerializer
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -43,7 +46,10 @@ class AniListCovers @Inject constructor(
               }
             }
         """.trimIndent()
-        val payload = """{"query":${json.encodeToString(String.serializer(), query)},"variables":{"search":${json.encodeToString(String.serializer(), title)}}}"""
+        val payload = buildJsonObject {
+            put("query", JsonPrimitive(query))
+            putJsonObject("variables") { put("search", JsonPrimitive(title)) }
+        }.toString()
         val request = Request.Builder()
             .url(ENDPOINT)
             .post(payload.toRequestBody(JSON_TYPE))
