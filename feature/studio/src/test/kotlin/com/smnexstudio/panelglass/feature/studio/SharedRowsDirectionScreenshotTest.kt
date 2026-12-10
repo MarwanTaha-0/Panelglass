@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import com.smnexstudio.panelglass.core.ui.ActionRow
@@ -20,6 +21,9 @@ import com.smnexstudio.panelglass.core.ui.SectionLabel
 import com.smnexstudio.panelglass.core.ui.ToggleCardRow
 import com.smnexstudio.panelglass.core.ui.TokenCard
 import com.smnexstudio.panelglass.core.ui.ValueRow
+import com.smnexstudio.panelglass.core.ui.numberedPlural
+import com.smnexstudio.panelglass.core.ui.numberedString
+import com.smnexstudio.panelglass.core.ui.R as UiR
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,15 +57,21 @@ class SharedRowsDirectionScreenshotTest {
         compose.setContent {
             LocalizedFrame {
                 Column(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2)).padding(16.dp)) {
-                    SectionLabel("السلاسل")
+                    // Every label comes from the resources, so the frame reads the language its locale asks for; only
+                    // the content that is the same in both languages - the series name and the path - is written here.
+                    SectionLabel(stringResource(UiR.string.nav_studio))
                     TokenCard {
-                        ValueRow("السلسلة", "Solo Leveling", onClick = {})
-                        ValueRow("المسار", "local/Solo Leveling/Ch 015", onClick = {})
-                        ActionRow("الفصل 015", "5 صفحات · صورة", "فتح")
-                        ToggleCardRow("الكتابة في مجلد local", true, "كل السلاسل جواه", onChange = {})
+                        ValueRow(stringResource(UiR.string.mihon_author), "Solo Leveling", onClick = {})
+                        ValueRow(stringResource(UiR.string.mihon_language), "local/Solo Leveling/Ch 015", onClick = {})
+                        ActionRow(
+                            numberedString(UiR.string.studio_chapter_label, 15),
+                            numberedPlural(UiR.plurals.mihon_pages, 5, 5),
+                            stringResource(UiR.string.mihon_summary),
+                        )
+                        ToggleCardRow(stringResource(UiR.string.mihon_status), true, stringResource(UiR.string.mihon_genres), onChange = {})
                     }
-                    PrimaryPill("اختيار مجلد local", onClick = {})
-                    SearchField(value = "", onValueChange = {}, placeholder = "دوّر على سلسلة", onGo = {})
+                    PrimaryPill(stringResource(UiR.string.studio_import), onClick = {})
+                    SearchField(value = "", onValueChange = {}, placeholder = stringResource(UiR.string.library_search), onGo = {})
                 }
             }
         }
