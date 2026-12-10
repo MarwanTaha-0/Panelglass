@@ -127,7 +127,7 @@ class RegionRenderer @Inject constructor(
         }
         // A vertical column of free text is a poor box for a horizontal sentence: the fit ends at a few pixels.
         // Only then does the box widen, by the least that makes the text legible, and the mask grows with it.
-        val widened = if (balloon == null && region.vertical && region.kind != RegionKind.SFX) legibleBox(region, text, cfg, page.width, page.height, avoid) else null
+        val widened = if (balloon == null && region.vertical && region.kind != RegionKind.SFX) legibleBox(region, text, cfg, page.width, page.height, avoid, fonts) else null
         if (widened != null) cropRect = cropRect.union(widened.inflate(pad)).clamp(page.width, page.height)
         // Should the eraser refuse, the fallback is a mask over the source text's own footprint.
         val maskBox = (widened?.let { region.bbox.union(it) } ?: region.bbox).inflate(MASK_PAD).clamp(page.width, page.height)
@@ -151,8 +151,8 @@ class RegionRenderer @Inject constructor(
         // balloon whose paper is not found (a caption on art, a dark balloon) keeps its box.
         val shape = if (erased && ownBalloon != null && region.kind == RegionKind.ENCLOSED) balloonShapeOf(raster, cropRect, ownBalloon) else null
         val shaped = shape?.boxes
-            ?.filter { legibleIn(it, text, cfg) }
-            ?.maxByOrNull { fittedSize(it, text, region, cfg) }
+            ?.filter { legibleIn(it, text, cfg, fonts.forKind(region.kind)) }
+            ?.maxByOrNull { fittedSize(it, text, region, cfg, fonts) }
         debug?.invoke("render crop=$cropRect target=$target balloon=$balloon shaped=$shaped of ${shape?.boxes?.size ?: 0} erase=${erase?.method} erased=$erased panel=$panel maskBox=$maskBox")
 
         // The patch is transparent wherever the page is unchanged: only erased pixels, masks and lettering are
@@ -178,13 +178,13 @@ class RegionRenderer @Inject constructor(
                         }
                     } else null
                     if (clip != null) { canvas.save(); canvas.clipPath(clip) }
-                    drawFitted(canvas, local, text, region, cfg, outline = outline, onPanel = panel, debug = debug)
+                    drawFitted(canvas, local, text, region, cfg, fonts, outline = outline, onPanel = panel, debug = debug)
                     if (clip != null) canvas.restore()
                 }
-                RegionKind.FREE -> drawFitted(canvas, local, text, region, cfg, outline = outline, onPanel = panel, debug = debug)
+                RegionKind.FREE -> drawFitted(canvas, local, text, region, cfg, fonts, outline = outline, onPanel = panel, debug = debug)
                 RegionKind.IN_SCENE -> {
                     canvas.save(); canvas.rotate(region.angle, local.centerX, local.centerY)
-                    drawFitted(canvas, local, text, region, cfg, outline = outline, onPanel = panel, debug = debug); canvas.restore()
+                    drawFitted(canvas, local, text, region, cfg, fonts, outline = outline, onPanel = panel, debug = debug); canvas.restore()
                 }
                 RegionKind.SFX -> drawSfx(canvas, local, text, region, erase?.glyphMask)
             }
@@ -228,7 +228,7 @@ class RegionRenderer @Inject constructor(
     private fun panelInk(region: TextRegion): Int = panelInk(region.fgColor, maskColor(region))
 
     /** The size [drawFitted] letters [text] at in [box]. */
-    private fun fittedSize(box: IntRect, text: String, region: TextRegion, cfg: TranslateConfig): Float {
+    private fun fittedSize(box: IntRect, text: String, region: TextRegion, cfg: TranslateConfig, fonts: RoleFonts): Float {
         val tp = paints.get()!!.text
         tp.typeface = StudioFonts.typeface(fonts.forKind(region.kind), cfg.tgt, bold = false, italic = false)
         val inset = max(1, (min(box.width, box.height) * 0.04f).toInt())
@@ -239,16 +239,19 @@ class RegionRenderer @Inject constructor(
     }
 
     /** Whether [text] fits [box] (inset as [drawFitted] insets it) at [MIN_LEGIBLE_PX], whole words and all. */
-    private fun legibleIn(box: IntRect, text: String, cfg: TranslateConfig): Boolean {
+    private fun legibleIn(box: IntRect, text: String, cfg: TranslateConfig, fontId: String?): Boolean {
         val tp = paints.get()!!.text
-        tp.typeface = StudioFonts.typeface(fonts.forKind(region.kind), cfg.tgt, bold = false, italic = false)
+        tp.typeface = StudioFonts.typeface(fontId, cfg.tgt, bold = false, italic = false)
         tp.textSize = MIN_LEGIBLE_PX
         val inset = max(1, (min(box.width, box.height) * 0.04f).toInt())
         val inner = box.inflate(-inset)
         return TextFit.fitsAt(text, inner.width.coerceAtLeast(8), inner.height.coerceAtLeast(8), tp)
     }
 
-    private fun drawFitted(canvas: Canvas, box: IntRect, text: String, region: TextRegion, cfg: TranslateConfig, outline: Boolean, onPanel: Boolean = false, debug: ((String) -> Unit)? = null) {
+    private fun drawFitted(
+        canvas: Canvas, box: IntRect, text: String, region: TextRegion, cfg: TranslateConfig, fonts: RoleFonts,
+        outline: Boolean, onPanel: Boolean = false, debug: ((String) -> Unit)? = null,
+    ) {
         val p = paints.get()!!
         val tp = p.text
         tp.typeface = StudioFonts.typeface(fonts.forKind(region.kind), cfg.tgt, bold = false, italic = false)
@@ -280,7 +283,9 @@ class RegionRenderer @Inject constructor(
      * source and no wider than [MAX_WIDEN] times it, in which the text lays out at that size within the source
      * height. Kept inside the page.
      */
-    private fun legibleBox(region: TextRegion, text: String, cfg: TranslateConfig, pageW: Int, pageH: Int, avoid: List<IntRect>): IntRect? {
+    private fun legibleBox(
+        region: TextRegion, text: String, cfg: TranslateConfig, pageW: Int, pageH: Int, avoid: List<IntRect>, fonts: RoleFonts,
+    ): IntRect? {
         val box = region.bbox
         val tp = paints.get()!!.text
         tp.typeface = StudioFonts.typeface(fonts.forKind(region.kind), cfg.tgt, bold = false, italic = false)

@@ -41,12 +41,19 @@ import com.smnexstudio.panelglass.core.model.ProblemKind
 import com.smnexstudio.panelglass.core.model.SaveFailure
 import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.Settings
+import com.smnexstudio.panelglass.core.model.FontRole
+import com.smnexstudio.panelglass.core.model.RoleFonts
+import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.Radii
+import com.smnexstudio.panelglass.core.ui.SectionLabel
+import com.smnexstudio.panelglass.core.ui.fonts.FontBrowserSheet
+import com.smnexstudio.panelglass.core.ui.fonts.FontChoices
+import com.smnexstudio.panelglass.core.ui.fonts.FontField
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
@@ -65,6 +72,11 @@ private const val DISABLED_ALPHA = 0.38f
 internal fun BatchSheet(
     series: SourceSeries,
     settings: Settings,
+    /** The language the lettering is written in: what Auto resolves to, and the sample line the browser shows. */
+    tgt: Lang,
+    fonts: RoleFonts,
+    fontChoices: FontChoices,
+    onSetFont: (FontRole, String?) -> Unit,
     onSetSfx: (SfxMode) -> Unit,
     onSetContext: (ContextMode) -> Unit,
     onSetQuality: (Int) -> Unit,
@@ -78,6 +90,8 @@ internal fun BatchSheet(
     var from by rememberSaveable { mutableStateOf(numbered.firstOrNull() ?: 0) }
     var to by rememberSaveable { mutableStateOf(numbered.lastOrNull() ?: 0) }
     var choosing by rememberSaveable { mutableStateOf<String?>(null) }
+    // Which text type's font list is open; one at a time, and closing it leaves the batch sheet where it was.
+    var browsing by rememberSaveable { mutableStateOf<String?>(null) }
 
     // ChoiceSheet's render is a plain function, so the strings it shows are read here, in the composition.
     val keepLabel = stringResource(UiR.string.studio_sfx_keep)
@@ -106,8 +120,26 @@ internal fun BatchSheet(
                 }
             },
             settings = settings,
+            tgt = tgt,
+            fonts = fonts,
             onRow = { choosing = it },
+            onFontRow = { browsing = it.name },
             onStart = { onStart(chosen) },
+        )
+    }
+
+    // The same browser the review screen opens, on the same role list: one font list, wherever a font is chosen.
+    val browsingRole = browsing?.let { name -> FontRole.entries.firstOrNull { it.name == name } }
+    if (browsingRole != null) {
+        FontBrowserSheet(
+            fontId = when (browsingRole) {
+                FontRole.DIALOGUE -> fonts.dialogue
+                FontRole.CAPTION -> fonts.caption
+                FontRole.SFX -> fonts.sfx
+            },
+            tgt = tgt, role = browsingRole, choices = fontChoices,
+            onFont = { id -> onSetFont(browsingRole, id); browsing = null },
+            onDismiss = { browsing = null },
         )
     }
 
@@ -206,7 +238,10 @@ internal fun BatchSheetBody(
     to: Int,
     count: Int,
     settings: Settings,
+    tgt: Lang,
+    fonts: RoleFonts,
     onRow: (String) -> Unit,
+    onFontRow: (FontRole) -> Unit = {},
     onToggleRange: (Boolean) -> Unit,
     onStart: () -> Unit,
 ) {
@@ -290,6 +325,18 @@ internal fun BatchSheetBody(
                 note = stringResource(UiR.string.studio_batch_next_chapter),
                 onClick = { onRow("budget") },
             )
+
+            // Which font each kind of text is lettered with. Three types, because a balloon, a caption box and a sound
+            // effect are not the same kind of text and a font that suits one is wrong for the others. Each row is the
+            // same field the review screen shows, so the name is drawn in its own face and Auto says what it means.
+            SectionLabel(stringResource(UiR.string.studio_batch_lettering), inset = 4.dp)
+            Text(
+                stringResource(UiR.string.studio_batch_lettering_note), fontSize = 12.sp, color = Tokens.InkFaint,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+            FontField(fonts.dialogue, tgt, FontRole.DIALOGUE, onClick = { onFontRow(FontRole.DIALOGUE) })
+            FontField(fonts.caption, tgt, FontRole.CAPTION, onClick = { onFontRow(FontRole.CAPTION) })
+            FontField(fonts.sfx, tgt, FontRole.SFX, onClick = { onFontRow(FontRole.SFX) })
         }
         Spacer(Modifier.height(10.dp))
         PrimaryPill(

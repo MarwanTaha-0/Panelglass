@@ -419,6 +419,7 @@ private fun PanelglassMain(startUrl: String? = null, startEngine: String? = null
                         MihonScreen(
                             onBack = { nav.popBackStack() },
                             onOpenChapter = { id -> nav.navigate(Routes.studioChapter(id)) },
+                            onOpenFonts = { nav.navigate(Routes.STUDIO_FONTS) },
                         )
                     }
                 }

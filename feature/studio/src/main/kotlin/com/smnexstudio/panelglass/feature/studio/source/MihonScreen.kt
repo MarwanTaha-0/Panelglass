@@ -58,10 +58,12 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.RoleFonts
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.TextAction
+import com.smnexstudio.panelglass.core.ui.fonts.FontChoices
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.themeBackground
 import kotlinx.coroutines.Dispatchers
@@ -77,6 +79,8 @@ import com.smnexstudio.panelglass.core.ui.R as UiR
 fun MihonScreen(
     onBack: () -> Unit,
     onOpenChapter: (Long) -> Unit = {},
+    /** The way to the My fonts screen, for the font browser's own link; the batch sheet does not open a second one. */
+    onOpenFonts: () -> Unit = {},
     vm: MihonViewModel = hiltViewModel(),
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -86,6 +90,7 @@ fun MihonScreen(
     }
     val open = (ui as? MihonUi.Chapters)?.series
     val settings by vm.current.collectAsStateWithLifecycle()
+    val fontFavourites by vm.fontFavourites.collectAsStateWithLifecycle()
     val gate by vm.gate.collectAsStateWithLifecycle()
     val starting by vm.starting.collectAsStateWithLifecycle()
     val problems by vm.problems.collectAsStateWithLifecycle()
@@ -205,6 +210,12 @@ fun MihonScreen(
             BatchSheet(
                 series = open,
                 settings = settings,
+                // The lettering target is the app's own: one font choice covers every batch, and Auto inside it follows
+                // each page's language.
+                tgt = settings.defaultTargetLang,
+                fonts = RoleFonts(settings.fontDialogue, settings.fontCaption, settings.fontSfx),
+                fontChoices = FontChoices(fontFavourites, null, vm::toggleFontFavourite, onManage = onOpenFonts),
+                onSetFont = vm::setFontFor,
                 onSetSfx = vm::setSfxMode,
                 onSetContext = vm::setContextMode,
                 onSetQuality = vm::setPatchQuality,

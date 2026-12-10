@@ -13,6 +13,7 @@ import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.MangaStatus
+import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.feature.studio.importer.StudioImporter
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -91,6 +93,14 @@ class MihonViewModel @Inject constructor(
     fun setContextMode(v: ContextMode) = viewModelScope.launch { settings.setContextMode(v) }
     fun setPatchQuality(v: Int) = viewModelScope.launch { settings.setPatchQuality(v) }
     fun setPagePixelBudget(v: Int) = viewModelScope.launch { settings.setPagePixelBudget(v) }
+
+    /** The Studio's favourite fonts, for the font browser's star. */
+    val fontFavourites: Flow<List<String>> = settings.fontFavourites
+
+    /** The font one text type is lettered with; null is Auto, the comic font for the target language. */
+    fun setFontFor(role: FontRole, id: String?) = viewModelScope.launch { settings.setFontFor(role, id) }
+
+    fun toggleFontFavourite(id: String) = viewModelScope.launch { settings.toggleFontFavourite(id) }
 
     /** What a started batch is doing, for the screen to show: null until one starts. */
     val batch get() = runner.queue

@@ -819,6 +819,8 @@
     <string name="studio_batch_range_summary">%1$s to %2$s</string>
     <string name="studio_batch_from">From</string>
     <string name="studio_batch_to">To</string>
+    <string name="studio_batch_lettering">Lettering fonts</string>
+    <string name="studio_batch_lettering_note">The font each kind of text is lettered with. Auto follows the language.</string>
     <string name="studio_batch_next_chapter">Applies from the next chapter</string>
     <string name="set_on_phone">On this phone</string>
     <string name="set_used_free">%1$s used · %2$s free</string>
