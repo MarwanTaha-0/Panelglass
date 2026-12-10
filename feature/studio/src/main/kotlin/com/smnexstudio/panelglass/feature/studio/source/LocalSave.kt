@@ -261,8 +261,11 @@ class LocalSave(private val target: ExportTarget) {
         if (coverName == null) return BatchPreflight.CoverState.NONE
         val coverBytes = target.read(folderId, coverName) ?: return BatchPreflight.CoverState.NOT_OURS
         val firstChapter = children.firstOrNull { it.isDir } ?: return BatchPreflight.CoverState.NOT_OURS
+        // The chapter's own first page: an image, not the marker or the ComicInfo written beside it, and a folder's
+        // listing has no promised order, so the extension decides rather than the position.
         val page = runCatching { target.list(firstChapter.id) }.getOrDefault(emptyList())
-            .firstOrNull { !it.isDir && !it.name.startsWith(".") } ?: return BatchPreflight.CoverState.NOT_OURS
+            .filter { !it.isDir && it.name.substringAfterLast('.', "").lowercase() in PAGES }
+            .minByOrNull { it.name } ?: return BatchPreflight.CoverState.NOT_OURS
         val pageBytes = target.read(firstChapter.id, page.name) ?: return BatchPreflight.CoverState.NOT_OURS
         return if (BatchPreflight.borrowedCover(coverBytes, pageBytes)) {
             BatchPreflight.CoverState.BORROWED_FIRST_PAGE
@@ -279,6 +282,9 @@ class LocalSave(private val target: ExportTarget) {
         const val OURS = ".panelglass"
 
         const val COMIC_INFO = "ComicInfo.xml"
+
+        /** Image extensions a chapter's pages carry; the cover is compared against the first of them by name. */
+        val PAGES = setOf("jpg", "jpeg", "png", "webp", "gif", "avif")
 
         /** Archive formats a chapter may be written as, and that the destination side counts as chapters. */
         val ARCHIVES = setOf("cbz", "zip", "cb7", "7z")

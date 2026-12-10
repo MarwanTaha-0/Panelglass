@@ -74,7 +74,6 @@ class LocalSaveTest {
         assertFalse("and nothing is written beside it", File(series, "cover.jpg").exists())
     }
 
-    private fun body(index: Int, out: java.io.OutputStream) = out.write("page$index".toByteArray())
 
     @Test
     fun aNewSeriesGetsItsFolderUnderLocalWithAMarker() = runBlocking<Unit> {
