@@ -95,13 +95,18 @@ jobs:
         run: |
           set -euo pipefail
           base="$HOME/.m2/repository/org/robolectric/android-all-instrumented"
+          # Bounded on purpose. Maven Central answers 429 here when this workflow's jobs resolve at once, and it sends a
+          # Retry-After that curl honours in full: with only --retry set, that rate limit parked two jobs for twenty
+          # minutes with no output. --retry-max-time caps the wait, and a jar that does not arrive is not a failure,
+          # because Robolectric fetches it itself when the tests ask for it. This step only saves that fetch.
           for v in 12-robolectric-7732740-i7 14-robolectric-10818077-i7 15-robolectric-12650502-i7; do
             mkdir -p "$base/$v"
-            curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 \
+            curl -fsSL --connect-timeout 10 --max-time 90 --retry 2 --retry-delay 3 --retry-max-time 30 \
               -o "$base/$v/android-all-instrumented-$v.jar" \
-              "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$v/android-all-instrumented-$v.jar"
+              "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$v/android-all-instrumented-$v.jar" \
+              || echo "warm-up skipped $v"
           done
-          ls -l "$base"/*/*.jar
+          ls -l "$base"/*/*.jar || true
 
       # The same retry and backoff ci.yml uses: Maven Central answers 429 when this workflow's three jobs resolve the
       # same dependencies at once, and a rate limit that clears in a second must not be reported as a failing commit.
@@ -149,13 +154,18 @@ jobs:
         run: |
           set -euo pipefail
           base="$HOME/.m2/repository/org/robolectric/android-all-instrumented"
+          # Bounded on purpose. Maven Central answers 429 here when this workflow's jobs resolve at once, and it sends a
+          # Retry-After that curl honours in full: with only --retry set, that rate limit parked two jobs for twenty
+          # minutes with no output. --retry-max-time caps the wait, and a jar that does not arrive is not a failure,
+          # because Robolectric fetches it itself when the tests ask for it. This step only saves that fetch.
           for v in 12-robolectric-7732740-i7 14-robolectric-10818077-i7 15-robolectric-12650502-i7; do
             mkdir -p "$base/$v"
-            curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 \
+            curl -fsSL --connect-timeout 10 --max-time 90 --retry 2 --retry-delay 3 --retry-max-time 30 \
               -o "$base/$v/android-all-instrumented-$v.jar" \
-              "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$v/android-all-instrumented-$v.jar"
+              "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$v/android-all-instrumented-$v.jar" \
+              || echo "warm-up skipped $v"
           done
-          ls -l "$base"/*/*.jar
+          ls -l "$base"/*/*.jar || true
 
       - name: Draw the screens
         run: |
