@@ -77,6 +77,8 @@ import com.smnexstudio.panelglass.core.ui.ChoiceSheet
 import com.smnexstudio.panelglass.core.ui.IconTile
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.headingFont
+import com.smnexstudio.panelglass.core.ui.numberedPlural
+import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.PanelCard
 import com.smnexstudio.panelglass.core.ui.SectionLabel
@@ -416,6 +418,8 @@ private fun Stats(chapters: Int, pages: Int, reviewed: Int) {
                 Row(Modifier.fillMaxWidth()) {
                     Stat(chapters.toString(), stringResource(UiR.string.studio_stat_chapters), Modifier.weight(1f))
                     Stat(pages.toString(), stringResource(UiR.string.studio_stat_pages), Modifier.weight(1f))
+                    // Built here rather than from a resource: it is two numbers and a slash, and an int's own text is
+                    // Western digits in every language, which is what the card wants.
                     Stat("$reviewed/$pages", stringResource(UiR.string.studio_stat_reviewed), Modifier.weight(1f))
                 }
                 if (pages > 0) ProgressBar(reviewed.toFloat() / pages, Modifier.padding(top = 10.dp), height = 6.dp)
@@ -489,9 +493,9 @@ private fun ChapterRow(c: ChapterSummary, file: (String) -> File, onOpen: () -> 
                 }
             }
             Text(
-                pluralStringResource(UiR.plurals.studio_pages, c.pageCount, c.pageCount) + " · " +
-                    stringResource(UiR.string.studio_reviewed, c.reviewedCount, c.pageCount) +
-                    (c.chapter.volume?.let { " · " + stringResource(UiR.string.studio_volume_label, it) } ?: ""),
+                numberedPlural(UiR.plurals.studio_pages, c.pageCount, c.pageCount) + " · " +
+                    numberedString(UiR.string.studio_reviewed, c.reviewedCount, c.pageCount) +
+                    (c.chapter.volume?.let { " · " + numberedString(UiR.string.studio_volume_label, it) } ?: ""),
                 fontFamily = Jakarta, fontSize = 12.5.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             if (c.pageCount > 0) ProgressBar(c.reviewedCount.toFloat() / c.pageCount, Modifier.padding(top = 6.dp))

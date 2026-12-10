@@ -1,0 +1,29 @@
+package com.smnexstudio.panelglass.core.ui
+
+import androidx.annotation.PluralsRes
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import java.util.Locale
+
+/**
+ * A sentence from the resources with its numbers written the way this app writes numbers.
+ *
+ * `stringResource` formats its arguments with the language's own digits, so in Arabic "تمت مراجعة %1$d/%2$d" comes out
+ * as ٦٩/٠ while the badge beside it says "الصفحة 1": two kinds of digit on one card, which reads as a bug to anyone
+ * holding the phone. Numbers here are Western in every language, so the wording comes from the resources and the
+ * arguments are formatted with [Locale.US]; nothing else about the sentence changes.
+ */
+@Composable
+fun numberedString(@StringRes id: Int, vararg args: Any): String =
+    String.format(Locale.US, LocalContext.current.resources.getString(id), *args)
+
+/**
+ * The plural form of [numberedString]: the count still picks the form the language asks for, and only the digits in the
+ * sentence are held to Western.
+ */
+@Composable
+fun numberedPlural(@PluralsRes id: Int, count: Int, vararg args: Any): String {
+    val resources = LocalContext.current.resources
+    return String.format(Locale.US, resources.getQuantityString(id, count), *args)
+}
