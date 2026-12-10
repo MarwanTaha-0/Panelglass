@@ -50,8 +50,13 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/debug.keystore"
           echo "PANELGLASS_DEBUG_KEYSTORE_FILE=$RUNNER_TEMP/debug.keystore" >> "$GITHUB_ENV"
 
+      # The same retry and backoff the tests job uses: the three jobs of this workflow resolve the same dependencies at
+      # once, and run 196 failed here on a plugin portal fetch that would have cleared on the next try.
       - name: Build debug APK
-        run: ./gradlew :app:assembleDebug --no-configuration-cache --stacktrace
+        run: >
+          ./gradlew :app:assembleDebug --no-configuration-cache --stacktrace
+          -Dorg.gradle.internal.repository.max.retries=5
+          -Dorg.gradle.internal.repository.initial.backoff=1000
 
       - name: Show the APK
         run: |
@@ -117,14 +122,30 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Robolectric fetches the Android runtime jars it draws with from Maven Central inside the test JVM, where Gradle's
+      # own repository retry does not reach: run 196 lost all twenty renders to one IOException on that fetch. The step
+      # is retried as a whole instead, and only a render that fails three times is reported as a failing commit.
       - name: Draw the screens
-        run: ./gradlew :feature:studio:testDebugUnitTest --tests '*GateScreenshotTest*' --no-configuration-cache --stacktrace
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew :feature:studio:testDebugUnitTest :feature:browser:testDebugUnitTest \
+                --tests '*GateScreenshotTest*' \
+                --tests 'com.smnexstudio.panelglass.feature.browser.ReaderBar*ScreenshotTest' \
+                --no-configuration-cache --stacktrace; then
+              exit 0
+            fi
+            echo "attempt $attempt failed, retrying in 15s"
+            sleep 15
+          done
+          exit 1
 
       - name: Upload the screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: screenshots
-          path: feature/studio/build/screenshots/
+          path: |
+            feature/studio/build/screenshots/
+            feature/browser/build/screenshots/
           if-no-files-found: error
           retention-days: 14
