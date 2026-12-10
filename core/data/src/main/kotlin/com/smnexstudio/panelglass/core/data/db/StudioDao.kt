@@ -151,6 +151,10 @@ interface StudioDao {
     @Query("SELECT * FROM studio_bubble WHERE pageId = :pageId ORDER BY `order`, id")
     suspend fun bubbles(pageId: Long): List<Bubble>
 
+    /** Every bubble of [ids], in page order: what a delete saves so a restore brings the lettering back with the page. */
+    @Query("SELECT * FROM studio_bubble WHERE pageId IN (:ids) ORDER BY pageId, `order`, id")
+    suspend fun bubblesOfPages(ids: List<Long>): List<Bubble>
+
     @Insert suspend fun insertBubbles(bubbles: List<Bubble>): List<Long>
     @Update suspend fun updateBubble(bubble: Bubble)
     @Delete suspend fun deleteBubble(bubble: Bubble)

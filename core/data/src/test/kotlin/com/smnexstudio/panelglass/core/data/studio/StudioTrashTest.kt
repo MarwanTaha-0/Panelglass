@@ -1,0 +1,226 @@
+package com.smnexstudio.panelglass.core.data.studio
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.data.db.PanelglassDb
+import com.smnexstudio.panelglass.core.data.repo.ImportTarget
+import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.data.repo.TrashRestore
+import com.smnexstudio.panelglass.core.model.Bubble
+import com.smnexstudio.panelglass.core.model.Chapter
+import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.Manga
+import com.smnexstudio.panelglass.core.model.Pt
+import com.smnexstudio.panelglass.core.model.RegionKind
+import com.smnexstudio.panelglass.core.model.StudioPage
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+/** Deleting in the Studio puts things in the trash, and the trash is the only thing that ever destroys them. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class StudioTrashTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private lateinit var db: PanelglassDb
+    private lateinit var files: StudioFiles
+    private lateinit var repo: StudioRepository
+
+    @Before fun setUp() {
+        db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
+        files = StudioFiles(File(context.filesDir, "studio-trash-test").apply { deleteRecursively() })
+        repo = StudioRepository(db, files)
+    }
+
+    @After fun tearDown() {
+        db.close()
+        files.root.deleteRecursively()
+    }
+
+    private fun newPage(): StudioPage {
+        val (rel, dir) = files.newPageDir()
+        File(dir, "original.png").writeText("art")
+        return StudioPage(chapterId = 0, index = 0, file = "$rel/original.png", width = 10, height = 20)
+    }
+
+    /** A series of [chapters] chapters with [pages] pages each, the first page of each carrying one bubble. */
+    private suspend fun series(title: String = "M", chapters: Int = 1, pages: Int = 2): Long {
+        val dao = db.studio()
+        val mangaId = repo.createManga(Manga(title = title, srcLang = Lang.JA, tgtLang = Lang.EN))
+        repeat(chapters) { i ->
+            val chapterId = repo.import(
+                ImportTarget.NewChapter(mangaId, Chapter(mangaId = 0, number = (i + 1).toFloat())),
+                List(pages) { newPage() },
+            )
+            val first = dao.pages(chapterId).first()
+            dao.insertBubbles(
+                listOf(
+                    Bubble(
+                        pageId = first.id, order = 0, kind = RegionKind.ENCLOSED,
+                        polygon = listOf(Pt(0f, 0f), Pt(1f, 0f), Pt(0f, 1f)), translatedText = "hello",
+                    ),
+                ),
+            )
+        }
+        return mangaId
+    }
+
+    @Test fun aDeletedSeriesWaitsInTheTrashWithItsPagesAndItsLettering() = runBlocking {
+        val dao = db.studio()
+        val mangaId = series(pages = 2)
+        val manga = dao.manga(mangaId)!!
+        val pages = dao.pagesOfManga(mangaId)
+        repo.deleteManga(manga)
+
+        assertEquals(emptyList<Any>(), dao.allMangas())
+        val entry = repo.trashEntries.value.single()
+        assertEquals(TrashKind.MANGA, entry.kind)
+        assertEquals("M", entry.title)
+        assertEquals(2, entry.pages)
+        assertEquals(1, entry.chapters)
+        assertEquals(pages.map { it.dir }.toSet(), entry.dirs.toSet())
+        // The files left the library and are in the entry's own directory, not destroyed.
+        assertFalse(File(files.root, pages[0].dir).exists())
+        assertTrue(File(files.trashDir(entry.id), pages[0].dir).exists())
+        assertNotNull(StudioTrash(files).readSnapshot(entry.id)!!.chapters.single().pages.first().bubbles.single())
+    }
+
+    @Test fun restoringASeriesBringsBackItsChaptersPagesLetteringAndCover() = runBlocking {
+        val dao = db.studio()
+        val mangaId = series(chapters = 2, pages = 2)
+        files.cover(mangaId).parentFile?.mkdirs()
+        files.cover(mangaId).writeText("cover")
+        val bubbles = dao.pagesOfManga(mangaId).map { dao.bubbles(it.id).size }.sum()
+        repo.deleteManga(dao.manga(mangaId)!!)
+        val entry = repo.trashEntries.value.single()
+
+        assertEquals(TrashRestore.DONE, repo.restoreTrashEntry(entry.id))
+
+        val back = dao.allMangas().single()
+        assertEquals("M", back.title)
+        assertEquals(2, dao.chapters(back.id).size)
+        val pages = dao.pagesOfManga(back.id)
+        assertEquals(4, pages.size)
+        assertEquals(bubbles, pages.map { dao.bubbles(it.id).size }.sum())
+        assertEquals("hello", pages.flatMap { dao.bubbles(it.id) }.first().translatedText)
+        assertTrue(pages.all { File(files.root, it.file).exists() })
+        assertTrue(files.cover(back.id).exists())
+        assertEquals(emptyList<Any>(), repo.trashEntries.value)
+    }
+
+    @Test fun aChapterDeletedFromATrashedSeriesJoinsThatEntryInsteadOfStandingAlone() = runBlocking {
+        val dao = db.studio()
+        val mangaId = series(chapters = 2, pages = 2)
+        val second = dao.chapters(mangaId).last()
+        repo.deleteChapter(second)
+        repo.deleteManga(dao.manga(mangaId)!!)
+
+        val entry = repo.trashEntries.value.single()
+        assertEquals(TrashKind.MANGA, entry.kind)
+        assertEquals(2, entry.chapters)
+        assertEquals(4, entry.pages)
+
+        assertEquals(TrashRestore.DONE, repo.restoreTrashEntry(entry.id))
+        val back = dao.allMangas().single()
+        assertEquals(listOf(1f, 2f), dao.chapters(back.id).map { it.number })
+        assertEquals(4, dao.pagesOfManga(back.id).size)
+    }
+
+    @Test fun pagesDeletedFromAChapterComeBackWhenThatChapterIsRestored() = runBlocking {
+        val dao = db.studio()
+        val mangaId = series(chapters = 1, pages = 3)
+        val chapter = dao.chapters(mangaId).single()
+        val middle = dao.pages(chapter.id)[1]
+        repo.deletePages(listOf(middle.id))
+        repo.deleteChapter(chapter)
+
+        val entry = repo.trashEntries.value.single()
+        assertEquals(TrashKind.CHAPTER, entry.kind)
+        assertEquals(3, entry.pages)
+
+        assertEquals(TrashRestore.DONE, repo.restoreTrashEntry(entry.id))
+        val back = dao.chapters(mangaId).single()
+        assertEquals(3, dao.pages(back.id).size)
+    }
+
+    @Test fun aRestoredPageKeepsTheOrderItHad() = runBlocking {
+        val dao = db.studio()
+        val mangaId = series(chapters = 1, pages = 3)
+        val chapter = dao.chapters(mangaId).single()
+        val pages = dao.pages(chapter.id)
+        repo.deletePages(listOf(pages[1].id))
+        val entry = repo.trashEntries.value.single()
+
+        assertEquals(TrashRestore.DONE, repo.restoreTrashEntry(entry.id))
+        val restored = dao.pages(chapter.id)
+        assertEquals(3, restored.size)
+        assertEquals(listOf(0, 1, 2), restored.map { it.index })
+        assertEquals("art", File(files.root, restored[1].file).readText())
+    }
+
+    @Test fun anEntryOlderThanFifteenDaysIsRemovedAndTheSweepNamesIt() = runBlocking {
+        val dao = db.studio()
+        val mangaId = series()
+        repo.deleteManga(dao.manga(mangaId)!!)
+        val entry = repo.trashEntries.value.single()
+
+        val sweep = repo.sweepTrash(now = entry.deletedAt + StudioTrash.KEEP_MS + 1)
+
+        assertEquals(listOf(entry.id), sweep.byAge.map { it.id })
+        assertEquals(emptyList<Any>(), repo.trashEntries.value)
+        assertFalse(files.trashDir(entry.id).exists())
+    }
+
+    @Test fun anEntryYoungerThanFifteenDaysStays() = runBlocking {
+        val dao = db.studio()
+        repo.deleteManga(dao.manga(series())!!)
+        val entry = repo.trashEntries.value.single()
+        val sweep = repo.sweepTrash(now = entry.deletedAt + StudioTrash.KEEP_MS - 1)
+        assertTrue(sweep.isEmpty)
+        assertEquals(1, repo.trashEntries.value.size)
+    }
+
+    @Test fun theOldestEntryGoesFirstWhenTheTrashIsOverItsCap() {
+        val trash = StudioTrash(files)
+        val older = TrashEntry("a", TrashKind.MANGA, "A", deletedAt = 1_000, bytes = 700L shl 20, pages = 1)
+        val newer = TrashEntry("b", TrashKind.MANGA, "B", deletedAt = 2_000, bytes = 700L shl 20, pages = 1)
+        val (kept, sweep) = trash.sweep(listOf(newer, older), now = 3_000)
+        assertEquals(listOf("a"), sweep.byCap.map { it.id })
+        assertEquals(listOf("b"), kept.map { it.id })
+        assertEquals(emptyList<Any>(), sweep.byAge)
+    }
+
+    @Test fun permanentDeleteTakesTheFilesWithIt() = runBlocking {
+        val dao = db.studio()
+        val mangaId = series()
+        val pages = dao.pagesOfManga(mangaId)
+        repo.deleteManga(dao.manga(mangaId)!!)
+        val entry = repo.trashEntries.value.single()
+
+        repo.deleteTrashEntry(entry.id)
+
+        assertEquals(emptyList<Any>(), repo.trashEntries.value)
+        assertFalse(files.trashDir(entry.id).exists())
+        assertFalse(File(files.root, pages[0].dir).exists())
+    }
+
+    @Test fun emptyingTheTrashTakesEveryEntry() = runBlocking {
+        val dao = db.studio()
+        repo.deleteManga(dao.manga(series("A"))!!)
+        repo.deleteManga(dao.manga(series("B"))!!)
+        assertEquals(2, repo.trashEntries.value.size)
+        repo.emptyTrash()
+        assertEquals(emptyList<Any>(), repo.trashEntries.value)
+        assertEquals(emptyList<String>(), files.trashRoot().listFiles().orEmpty().filter { it.isDirectory }.map { it.name })
+    }
+}

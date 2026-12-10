@@ -57,6 +57,70 @@ class StudioFiles(val root: File) {
         return runCatching { file(rel).walkTopDown().filter { it.isFile }.sumOf { it.length() } }.getOrDefault(0)
     }
 
+    // ---- the trash ---------------------------------------------------------------------------------
+
+    /** Where deleted things wait: `trash/<entryId>/…`, with the rows they were made of in `rows.json` beside them. */
+    fun trashRoot(): File = File(root, TRASH)
+
+    fun trashDir(entryId: String): File = File(root, "$TRASH/$entryId")
+
+    /**
+     * Moves page directories into an entry's trash directory, keeping the path they had inside it (`pages/<key>`), so a
+     * restore is the same move in reverse. Returns the ones that moved: a page whose files were already gone is left
+     * out of the entry rather than listed as restorable when it is not.
+     */
+    fun moveToTrash(entryId: String, rels: List<String>): List<String> {
+        val moved = ArrayList<String>(rels.size)
+        for (rel in rels.distinct()) {
+            if (!rel.startsWith("$PAGES/")) continue
+            val from = File(root, rel)
+            if (!from.exists()) continue
+            val to = File(trashDir(entryId), rel)
+            to.parentFile?.mkdirs()
+            if (from.renameTo(to)) moved += rel
+        }
+        return moved
+    }
+
+    /** Moves an entry's page directories back to `pages/<key>`. Returns how many returned. */
+    fun restoreFromTrash(entryId: String, rels: List<String>): Int {
+        var back = 0
+        for (rel in rels) {
+            if (!rel.startsWith("$PAGES/")) continue
+            val from = File(trashDir(entryId), rel)
+            if (!from.exists()) continue
+            val to = File(root, rel)
+            to.parentFile?.mkdirs()
+            if (from.renameTo(to)) back++
+        }
+        return back
+    }
+
+    /** The series' cover into its trash entry, so a restore brings the cover back too. */
+    fun moveCoverToTrash(entryId: String, mangaId: Long): Boolean {
+        val from = cover(mangaId)
+        if (!from.exists()) return false
+        val to = File(trashDir(entryId), COVER_IN_TRASH)
+        to.parentFile?.mkdirs()
+        return from.renameTo(to)
+    }
+
+    /** The cover back out of a trash entry, for the series it is restored as (whose id may be a new one). */
+    fun restoreCover(entryId: String, mangaId: Long): Boolean {
+        val from = File(trashDir(entryId), COVER_IN_TRASH)
+        if (!from.exists()) return false
+        cover(mangaId).parentFile?.mkdirs()
+        return from.renameTo(cover(mangaId))
+    }
+
+    /** Bytes an entry's directory holds, files and rows together: what the trash screen reports for it. */
+    fun trashBytes(entryId: String): Long =
+        runCatching { trashDir(entryId).walkTopDown().filter { it.isFile }.sumOf { it.length() } }.getOrDefault(0)
+
+    fun deleteTrashEntry(entryId: String) {
+        runCatching { trashDir(entryId).deleteRecursively() }
+    }
+
     /**
      * Removes page directories no page row points at: what a killed import left behind. [known] are the page rows'
      * directories (`pages/<key>`).
@@ -74,6 +138,10 @@ class StudioFiles(val root: File) {
     companion object {
         const val PAGES = "pages"
         const val COVERS = "covers"
+        /** The trash: deleted things wait here, under their own entry directory. */
+        const val TRASH = "trash"
+        /** A trashed series' cover inside its entry (`trash/<entryId>/cover.jpg`). */
+        const val COVER_IN_TRASH = "cover.jpg"
         const val ORIGINAL = "original"
         /** The page with the source text removed (rebuilt from the original, the bubbles and the strokes). */
         const val CLEAN = "clean.png"

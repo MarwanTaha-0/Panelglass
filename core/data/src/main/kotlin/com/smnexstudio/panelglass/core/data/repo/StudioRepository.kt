@@ -6,13 +6,26 @@ import com.smnexstudio.panelglass.core.data.db.ChapterSummary
 import com.smnexstudio.panelglass.core.data.db.MangaSummary
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
+import com.smnexstudio.panelglass.core.data.studio.StudioTrash
+import com.smnexstudio.panelglass.core.data.studio.TrashEntry
+import com.smnexstudio.panelglass.core.data.studio.TrashKind
+import com.smnexstudio.panelglass.core.data.studio.TrashSnapshot
+import com.smnexstudio.panelglass.core.data.studio.TrashSweep
+import com.smnexstudio.panelglass.core.data.studio.TrashedChapter
+import com.smnexstudio.panelglass.core.data.studio.TrashedPage
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.StudioPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -25,6 +38,9 @@ sealed interface ImportTarget {
     /** More pages at the end of an existing chapter ("Add more images"). */
     data class AppendTo(val chapterId: Long) : ImportTarget
 }
+
+/** How a restore ended: [DONE], or the reason it could not put anything back. */
+enum class TrashRestore { DONE, SERIES_GONE, CHAPTER_GONE, SNAPSHOT_GONE }
 
 /** What one manga takes on the phone: its chapters, pages, and the bytes of their files (originals and layers). */
 data class MangaStorage(val manga: Manga, val chapters: Int, val pages: Int, val bytes: Long)
@@ -87,31 +103,119 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
         }.sortedByDescending { it.bytes }
     }
 
-    suspend fun deleteManga(manga: Manga) {
+    // ---- deleting, which always goes through the trash ---------------------------------------------
+
+    /**
+     * Removes [manga] from the library and puts it in the trash: its rows are saved beside its files, so a restore
+     * brings the series back with its chapters, pages, lettering and edits. Nothing a delete touches is destroyed
+     * before the trash's own limits remove it.
+     */
+    suspend fun deleteManga(manga: Manga) = trashLock.withLock {
+        val now = System.currentTimeMillis()
+        val chapters = dao.chapters(manga.id)
         val pages = dao.pagesOfManga(manga.id)
-        dao.deleteManga(manga) // pages and bubbles go with it (foreign keys cascade)
-        deleteFiles(pages)
-        withContext(Dispatchers.IO) { files.deleteCover(manga.id) }
+        val bubbles = if (pages.isEmpty()) emptyList() else dao.bubblesOfPages(pages.map { it.id })
+        val id = newTrashId()
+        var snapshot = TrashSnapshot(
+            manga = manga,
+            chapters = chapters.map { c ->
+                TrashedChapter(c, pages.filter { it.chapterId == c.id }.map { p -> TrashedPage(p, bubbles.filter { it.pageId == p.id }) })
+            },
+        )
+        // Bytes are counted before anything moves: after the move they are the trash's, not the library's.
+        var bytes = pages.sumOf { files.pageBytes(it.dir) } + files.cover(manga.id).length()
+        var pageCount = pages.size
+        val index = trash.load().toMutableList()
+        // A chapter or a page deleted from this series earlier joins the series' own entry, so the trash never lists a
+        // chapter whose series is gone and which therefore could not be put back.
+        for (e in index.filter { it.kind != TrashKind.MANGA }.toList()) {
+            val other = trash.readSnapshot(e.id) ?: continue
+            if (other.chapters.firstOrNull()?.chapter?.mangaId != manga.id) continue
+            snapshot = snapshot.merge(other)
+            files.moveToTrash(id, e.dirs)
+            trash.delete(e.id)
+            index.remove(e)
+            bytes += e.bytes
+            pageCount += e.pages
+        }
+        trash.writeSnapshot(id, snapshot)
+        db.withTransaction { dao.deleteManga(manga) } // pages and bubbles go with it (foreign keys cascade)
+        val dirs = files.moveToTrash(id, pages.map { it.dir })
+        val cover = files.moveCoverToTrash(id, manga.id)
+        index += TrashEntry(
+            id = id, kind = TrashKind.MANGA, title = manga.title, deletedAt = now, bytes = bytes,
+            pages = pageCount, chapters = snapshot.chapters.size, dirs = dirs, cover = cover,
+        )
+        settle(index)
     }
 
-    suspend fun deleteChapter(chapter: Chapter) {
+    suspend fun deleteChapter(chapter: Chapter) = trashLock.withLock {
+        val now = System.currentTimeMillis()
         val pages = dao.pages(chapter.id)
+        val bubbles = if (pages.isEmpty()) emptyList() else dao.bubblesOfPages(pages.map { it.id })
+        val id = newTrashId()
+        var snapshot = TrashSnapshot(
+            chapters = listOf(TrashedChapter(chapter, pages.map { p -> TrashedPage(p, bubbles.filter { it.pageId == p.id }) })),
+        )
+        var bytes = pages.sumOf { files.pageBytes(it.dir) }
+        var pageCount = pages.size
+        val index = trash.load().toMutableList()
+        // Pages deleted out of this chapter earlier belong to it: they join its entry, so restoring the chapter brings
+        // the whole chapter back rather than the part that happened to be deleted with it.
+        for (e in index.filter { it.kind == TrashKind.PAGES }.toList()) {
+            val other = trash.readSnapshot(e.id) ?: continue
+            if (other.chapters.firstOrNull()?.chapter?.id != chapter.id) continue
+            snapshot = snapshot.merge(other)
+            files.moveToTrash(id, e.dirs)
+            trash.delete(e.id)
+            index.remove(e)
+            bytes += e.bytes
+            pageCount += e.pages
+        }
+        trash.writeSnapshot(id, snapshot)
         db.withTransaction {
             dao.deleteChapter(chapter)
             renumberChapters(chapter.mangaId)
         }
-        deleteFiles(pages)
+        val dirs = files.moveToTrash(id, pages.map { it.dir })
+        index += TrashEntry(
+            id = id, kind = TrashKind.CHAPTER, title = dao.manga(chapter.mangaId)?.title.orEmpty(),
+            number = chapter.number, chapterTitle = chapter.title, deletedAt = now, bytes = bytes,
+            pages = pageCount, dirs = dirs,
+        )
+        settle(index)
     }
 
-    /** Deletes [pageIds] and closes the gaps they leave in their chapters. */
-    suspend fun deletePages(pageIds: Collection<Long>) {
-        if (pageIds.isEmpty()) return
+    /** Removes [pageIds] from their chapters, closing the gaps they leave, and puts them in the trash. */
+    suspend fun deletePages(pageIds: Collection<Long>) = trashLock.withLock {
+        if (pageIds.isEmpty()) return@withLock
+        val now = System.currentTimeMillis()
         val pages = dao.pagesById(pageIds.toList())
+        if (pages.isEmpty()) return@withLock
+        val bubbles = dao.bubblesOfPages(pages.map { it.id })
+        val chapters = pages.map { it.chapterId }.distinct().mapNotNull { dao.chapter(it) }
+        if (chapters.isEmpty()) return@withLock
+        val id = newTrashId()
+        val snapshot = TrashSnapshot(
+            chapters = chapters.map { c ->
+                TrashedChapter(c, pages.filter { it.chapterId == c.id }.map { p -> TrashedPage(p, bubbles.filter { it.pageId == p.id }) })
+            },
+        )
+        val bytes = pages.sumOf { files.pageBytes(it.dir) }
+        trash.writeSnapshot(id, snapshot)
         db.withTransaction {
             dao.deletePages(pages)
             pages.map { it.chapterId }.distinct().forEach { renumberPages(it) }
         }
-        deleteFiles(pages)
+        val dirs = files.moveToTrash(id, pages.map { it.dir })
+        val first = chapters.first()
+        val index = trash.load().toMutableList()
+        index += TrashEntry(
+            id = id, kind = TrashKind.PAGES, title = dao.manga(first.mangaId)?.title.orEmpty(),
+            number = first.number, chapterTitle = first.title, deletedAt = now, bytes = bytes,
+            pages = pages.size, dirs = dirs,
+        )
+        settle(index)
     }
 
     /** Chapter order as the user dragged it: [orderedIds] are the manga's chapter ids, first to last. */
@@ -195,6 +299,142 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
         val chapters = dao.chapters(mangaId)
         dao.updateChapters(chapters.mapIndexedNotNull { i, c -> if (c.sortOrder != i) c.copy(sortOrder = i) else null })
     }
+
+    // ---- the trash ---------------------------------------------------------------------------------
+
+    private val trash = StudioTrash(files)
+    /** One delete, restore or sweep at a time: the index is a file, and two writers would lose one's line. */
+    private val trashLock = Mutex()
+    private val _trashEntries = MutableStateFlow<List<TrashEntry>>(emptyList())
+
+    /** What the trash holds, oldest first. Filled by [refreshTrash]; every change keeps it current. */
+    val trashEntries: StateFlow<List<TrashEntry>> = _trashEntries.asStateFlow()
+    private val _lastSweep = MutableStateFlow(TrashSweep())
+
+    /** What the last sweep removed and why, so the screen can say it instead of the items just vanishing. */
+    val lastSweep: StateFlow<TrashSweep> = _lastSweep.asStateFlow()
+
+    suspend fun refreshTrash(): List<TrashEntry> = withContext(Dispatchers.IO) {
+        trash.load().also { _trashEntries.value = it }
+    }
+
+    /**
+     * Applies the trash's limits, oldest first: an entry that has been there fifteen days goes, and the oldest go until
+     * the whole trash is under a gigabyte. Also drops files left by a delete that was interrupted before its index line
+     * landed. Returns what it removed, and why.
+     */
+    suspend fun sweepTrash(now: Long = System.currentTimeMillis()): TrashSweep = trashLock.withLock {
+        withContext(Dispatchers.IO) {
+            val (kept, sweep) = trash.sweep(trash.load(), now)
+            for (e in sweep.removed) trash.delete(e.id)
+            for (id in trash.orphans(kept)) trash.delete(id)
+            trash.save(kept)
+            _trashEntries.value = kept
+            _lastSweep.value = sweep
+            sweep
+        }
+    }
+
+    /**
+     * Puts [id] back where it came from. A series comes back as a new series with its chapters, pages, lettering and
+     * cover; a chapter comes back at the end of its series; pages come back into their chapter near where they were.
+     * The entry stays in the trash unless the restore finished, so a refused one can still be restored later.
+     */
+    suspend fun restoreTrashEntry(id: String): TrashRestore = trashLock.withLock {
+        val entry = trash.load().firstOrNull { it.id == id } ?: return@withLock TrashRestore.SNAPSHOT_GONE
+        val snapshot = trash.readSnapshot(id) ?: return@withLock TrashRestore.SNAPSHOT_GONE
+        val result = when (entry.kind) {
+            TrashKind.MANGA -> restoreSeries(entry, snapshot)
+            TrashKind.CHAPTER, TrashKind.PAGES -> restoreIntoChapter(entry, snapshot)
+        }
+        if (result == TrashRestore.DONE) {
+            trash.delete(id)
+            val left = trash.load().filterNot { it.id == id }
+            trash.save(left)
+            _trashEntries.value = left
+        }
+        result
+    }
+
+    /** Destroys one entry for good: its files and the rows it was holding. */
+    suspend fun deleteTrashEntry(id: String) = trashLock.withLock {
+        withContext(Dispatchers.IO) {
+            trash.delete(id)
+            val left = trash.load().filterNot { it.id == id }
+            trash.save(left)
+            _trashEntries.value = left
+        }
+    }
+
+    /** Destroys everything in the trash. */
+    suspend fun emptyTrash() = trashLock.withLock {
+        withContext(Dispatchers.IO) {
+            for (e in trash.load()) trash.delete(e.id)
+            for (id in trash.orphans(emptyList())) trash.delete(id)
+            trash.save(emptyList())
+            _trashEntries.value = emptyList()
+        }
+    }
+
+    private suspend fun restoreSeries(entry: TrashEntry, snapshot: TrashSnapshot): TrashRestore {
+        val manga = snapshot.manga ?: return TrashRestore.SNAPSHOT_GONE
+        val now = System.currentTimeMillis()
+        val mangaId = db.withTransaction {
+            val newId = dao.insertManga(manga.copy(id = 0, createdAt = manga.createdAt.takeIf { it > 0 } ?: now))
+            for (c in snapshot.chapters) {
+                val chapterId = dao.insertChapter(c.chapter.copy(id = 0, mangaId = newId))
+                insertPagesAndBubbles(chapterId, c.pages)
+            }
+            newId
+        }
+        files.restoreFromTrash(entry.id, snapshot.chapters.flatMap { c -> c.pages.map { it.page.dir } }.distinct())
+        if (entry.cover) files.restoreCover(entry.id, mangaId)
+        return TrashRestore.DONE
+    }
+
+    private suspend fun restoreIntoChapter(entry: TrashEntry, snapshot: TrashSnapshot): TrashRestore {
+        if (snapshot.chapters.isEmpty()) return TrashRestore.SNAPSHOT_GONE
+        if (snapshot.chapters.any { dao.manga(it.chapter.mangaId) == null }) return TrashRestore.SERIES_GONE
+        // Pages go back into the chapters they came from, so every one of those has to still be there: putting some
+        // back and not others would be a half restore that reports success.
+        if (entry.kind == TrashKind.PAGES && snapshot.chapters.any { dao.chapter(it.chapter.id) == null }) {
+            return TrashRestore.CHAPTER_GONE
+        }
+        val restored = mutableListOf<Long>()
+        db.withTransaction {
+            for (c in snapshot.chapters) {
+                val chapterId = if (entry.kind == TrashKind.CHAPTER) {
+                    dao.insertChapter(c.chapter.copy(id = 0, sortOrder = dao.nextChapterOrder(c.chapter.mangaId)))
+                } else {
+                    requireNotNull(dao.chapter(c.chapter.id)).id
+                }
+                insertPagesAndBubbles(chapterId, c.pages)
+                restored += chapterId
+            }
+        }
+        if (entry.kind == TrashKind.PAGES) restored.forEach { renumberPages(it) }
+        files.restoreFromTrash(entry.id, snapshot.chapters.flatMap { c -> c.pages.map { it.page.dir } }.distinct())
+        return TrashRestore.DONE
+    }
+
+    /** Saves a deleted page's rows under a restored chapter, lettering and all. */
+    private suspend fun insertPagesAndBubbles(chapterId: Long, pages: List<TrashedPage>) {
+        if (pages.isEmpty()) return
+        val ids = dao.insertPages(pages.map { it.page.copy(id = 0, chapterId = chapterId) })
+        val bubbles = pages.flatMapIndexed { i, p -> p.bubbles.map { b -> b.copy(id = 0, pageId = ids[i]) } }
+        if (bubbles.isNotEmpty()) dao.insertBubbles(bubbles)
+    }
+
+    /** Writes the index, applies the limits, and publishes what the trash now holds. */
+    private suspend fun settle(index: List<TrashEntry>) = withContext(Dispatchers.IO) {
+        val (kept, sweep) = trash.sweep(index.sortedBy { it.deletedAt }, System.currentTimeMillis())
+        for (e in sweep.removed) trash.delete(e.id)
+        trash.save(kept)
+        _trashEntries.value = kept
+        if (!sweep.isEmpty) _lastSweep.value = sweep
+    }
+
+    private fun newTrashId(): String = UUID.randomUUID().toString().replace("-", "")
 
     private suspend fun deleteFiles(pages: List<StudioPage>) = withContext(Dispatchers.IO) {
         pages.forEach { files.deletePageDir(it.dir) }
