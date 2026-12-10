@@ -38,7 +38,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -81,7 +84,18 @@ internal fun HubRow(icon: ImageVector, key: String, title: String, subtitle: Str
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+            // A subtitle that opens with a Latin word - the models row lists Qwen, Gemma, OCR, LaMa - takes its direction
+            // from that word by default, so on an Arabic page the list read backwards: the first model sat at the left
+            // and an Arabic reader met the last item first. The subtitle follows the page's direction instead, which is
+            // what a row in an Arabic layout means, and a Latin name inside it keeps its own letters the right way round.
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    textDirection = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextDirection.Rtl else TextDirection.Ltr,
+                ),
+                color = Tokens.InkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
+            )
         }
         if (badge != null) Text(
             badge, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 11.sp, color = Tokens.Ink, maxLines = 1,

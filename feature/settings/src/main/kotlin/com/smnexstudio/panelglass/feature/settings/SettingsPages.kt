@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.border
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -107,6 +109,7 @@ import com.smnexstudio.panelglass.core.ui.shortName
 import com.smnexstudio.panelglass.core.ui.tileTint
 import com.smnexstudio.panelglass.core.ui.uiName
 import kotlinx.coroutines.delay
+import com.smnexstudio.panelglass.core.ui.bidiIsolated
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /** One page of Settings, by [page]; [onBack] is null beside the hub on a wide window. */
@@ -464,6 +467,10 @@ private fun NotesEditor(saved: String, vm: SettingsViewModel) {
         OutlinedTextField(
             value = text, onValueChange = { draft = it.take(TranslationNotes.MAX_CHARS) },
             placeholder = { Text(stringResource(UiR.string.settings_notes_hint)) }, minLines = 3, maxLines = 8,
+            // What he types here is usually English instructions to the model, and an English line in an Arabic paragraph
+            // put its full stop at the wrong end of every line. The field takes its direction from the text itself, so a
+            // note written in Arabic still reads right to left.
+            textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
             shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Tokens.Ink, unfocusedBorderColor = Tokens.Border, focusedTextColor = Tokens.Ink, unfocusedTextColor = Tokens.Ink,
@@ -473,7 +480,12 @@ private fun NotesEditor(saved: String, vm: SettingsViewModel) {
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextAction(stringResource(UiR.string.set_notes_reset)) { draft = null; vm.resetTranslationNotes() }
             Spacer(Modifier.weight(1f))
-            Text("${text.length} / ${TranslationNotes.MAX_CHARS}", style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft)
+            // Two numbers and a slash are all neutral to the paragraph around them, so an Arabic page laid them out as
+            // "500 / 217": the limit read first and the count second. Isolated, the pair keeps the order it was written.
+            Text(
+                bidiIsolated("${text.length} / ${TranslationNotes.MAX_CHARS}"),
+                style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft,
+            )
         }
     }
 }
