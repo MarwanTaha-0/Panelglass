@@ -63,6 +63,12 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import kotlin.coroutines.resume
+import android.webkit.CookieManager
+import com.smnexstudio.panelglass.core.model.PrefetchRecord
+import com.smnexstudio.panelglass.core.model.PrefetchVerdict
+import com.smnexstudio.panelglass.core.model.StoredPrefetchRecord
+import okhttp3.OkHttpClient
+import com.smnexstudio.panelglass.core.model.PageResult
 
 /**
  * One viewport snapshot with the scroll state it was taken at, so its patches can be pinned to the page, plus the
@@ -245,6 +251,76 @@ class ReaderViewModel @Inject constructor(
     }
 
     val settings: StateFlow<Settings> = settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
+
+    /**
+     * The record this window files its prepare-ahead checks in. A normal window writes to the store, so a site checked
+     * once stays checked; the reader has no private window yet, and [MemoryPrefetchRecord] is what it will get when it
+     * has one, since a private window must leave nothing behind.
+     */
+    private val prefetchRecord: PrefetchRecord = StoredPrefetchRecord(
+        checks = { settings.value.prefetchChecks },
+        save = { host, engine, scale, agrees -> settingsRepo.setPrefetchVerdict(host, engine, scale, agrees) },
+    )
+
+    /** Fetches a page image by its own identity, with the cookies this WebView session would send. */
+    private val pageImages = PageImageFetcher(
+        client = OkHttpClient(),
+        cookiesFor = { url -> runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull() },
+    )
+
+    /** Set while a first-page check runs, so one page cannot start two of them. */
+    private var prefetchCheckRunning = false
+
+    /**
+     * Checks, once per site, engine and zoom, whether this site's pages may be prepared ahead.
+     *
+     * Until the check agrees, the reader behaves exactly as it does today, so the first page of a site he has never
+     * read still shows the spinner once. That is the point of it: nothing unverified is ever drawn over his art.
+     */
+    private fun checkPrepareAheadOnce(cfg: TranslateConfig, c: ViewportCapture, page: PageResult) {
+        if (prefetchCheckRunning || settings.value.readerPrefetch <= 0) return
+        val host = runCatching { java.net.URI(_ui.value.url).host.orEmpty() }.getOrDefault("")
+        if (host.isBlank()) return
+        if (prefetchRecord.verdict(host, cfg.engineId.name, c.scale) != PrefetchVerdict.UNCHECKED) return
+        val identity = identityAtViewportCentre(c) ?: return
+        if (pageImageUrl(identity) == null) return
+        val viewportText = page.contextPairs.joinToString(" ") { it.translation }
+        if (viewportText.isBlank()) return
+        prefetchCheckRunning = true
+        viewModelScope.launch {
+            try {
+                val result = PrefetchCheck(
+                    fetch = { id -> pageImages.fetch(id) != null },
+                    translateWhole = { id -> translateWholePage(id, cfg) },
+                ).run(host, identity, viewportText)
+                prefetchRecord.record(host, cfg.engineId.name, c.scale, result.agrees)
+                logPrefetchVerdict(host, cfg.engineId.name, c.scale, result.agrees, result.agreement, 1)
+            } finally {
+                prefetchCheckRunning = false
+            }
+        }
+    }
+
+    /** The identity of the page image under the middle of the screen, or null when no image is there. */
+    private fun identityAtViewportCentre(c: ViewportCapture): String? {
+        val cx = c.bitmap.width / 2
+        val cy = c.bitmap.height / 2
+        val at = c.images.indexOfFirst { it.contains(cx, cy) }
+        return c.imageKeys.getOrNull(at)?.takeIf { it.isNotBlank() }
+    }
+
+    /** Translates one page image whole, by identity, and returns the lines it produced in reading order. */
+    private suspend fun translateWholePage(identity: String, cfg: TranslateConfig): List<String> {
+        val bitmap = pageImages.fetch(identity) ?: return emptyList()
+        return try {
+            pipeline.translate(ImageSource.Native(bitmap), cfg, imageId = identity, onPatch = {}).fold(
+                onSuccess = { result -> result.contextPairs.map { it.translation } },
+                onFailure = { emptyList() },
+            )
+        } finally {
+            bitmap.recycle()
+        }
+    }
 
     // ---- whole-page scan: measuring and moving the page ---------------------------------------
 
@@ -437,6 +513,7 @@ class ReaderViewModel @Inject constructor(
                         if (c.pending > 0) recaptureWhenLoaded(c)
                         else if (page.regionCount == 0 && c.imageKeys.any { it.startsWith("canvas#") }) retryEmptyCanvas(c)
                     }
+                    checkPrepareAheadOnce(cfg, c, page)
                 },
                 onFailure = { e ->
                     val f = (e as? EngineException)?.failure
