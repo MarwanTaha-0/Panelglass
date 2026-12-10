@@ -42,7 +42,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -64,6 +63,8 @@ import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.headingFont
+import com.smnexstudio.panelglass.core.ui.numberedPlural
+import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.Radii
@@ -282,8 +283,8 @@ internal fun BatchSheetBody(
                 } else {
                     stringResource(UiR.string.studio_batch_all)
                 },
-                note = pluralStringResource(UiR.plurals.studio_batch_selected, count, count),
-                noteEnd = pluralStringResource(UiR.plurals.studio_batch_total, numbers.size, numbers.size),
+                note = numberedPlural(UiR.plurals.studio_batch_selected, count, count),
+                noteEnd = numberedPlural(UiR.plurals.studio_batch_total, numbers.size, numbers.size),
             )
             SheetSwitchRow(
                 label = stringResource(UiR.string.studio_batch_range_switch),
@@ -357,7 +358,7 @@ internal fun BatchSheetBody(
         }
         Spacer(Modifier.height(10.dp))
         PrimaryPill(
-            text = pluralStringResource(UiR.plurals.studio_batch_start, count, count),
+            text = numberedPlural(UiR.plurals.studio_batch_start, count, count),
             onClick = onStart,
             enabled = count > 0,
             modifier = Modifier.fillMaxWidth(),
@@ -389,7 +390,7 @@ internal fun StartingSheetBody(starting: MihonViewModel.Starting, onCancel: () -
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
             )
             Text(
-                stringResource(UiR.string.studio_start_copying, starting.done, starting.total),
+                numberedString(UiR.string.studio_start_copying, starting.done, starting.total),
                 fontSize = 14.sp, color = Tokens.InkSoft, modifier = Modifier.padding(start = 4.dp, top = 6.dp),
             )
         }
@@ -443,12 +444,12 @@ internal fun BatchProgressSheetBody(
         // at the foot of the sheet where his thumb is.
         SheetScroller(Modifier.weight(1f, fill = false).fillMaxWidth()) {
             Text(
-                stringResource(UiR.string.studio_batch_chapter, progress.position, progress.size),
+                numberedString(UiR.string.studio_batch_chapter, progress.position, progress.size),
                 fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
                 modifier = Modifier.padding(start = 4.dp, top = 4.dp),
             )
             Text(
-                stringResource(
+                numberedString(
                     UiR.string.studio_batch_pages,
                     progress.pagesDone,
                     progress.pagesTotal,
@@ -460,7 +461,7 @@ internal fun BatchProgressSheetBody(
             // fewer pages than its folder holds is otherwise a silence, and he asked for the skips to be reported.
             if (progress.leftOut > 0) {
                 Text(
-                    pluralStringResource(UiR.plurals.studio_progress_left_out, progress.leftOut, progress.leftOut),
+                    numberedPlural(UiR.plurals.studio_progress_left_out, progress.leftOut, progress.leftOut),
                     fontSize = 12.sp, color = Tokens.InkFaint, modifier = Modifier.padding(start = 4.dp, top = 2.dp),
                 )
             }
@@ -472,7 +473,7 @@ internal fun BatchProgressSheetBody(
             }
             if (progress.canCarryOn) {
                 Text(
-                    stringResource(UiR.string.studio_progress_stopped_note, left), fontSize = 12.sp, color = Tokens.InkFaint,
+                    numberedString(UiR.string.studio_progress_stopped_note, left), fontSize = 12.sp, color = Tokens.InkFaint,
                     modifier = Modifier.padding(start = 4.dp, top = 2.dp),
                 )
             }
@@ -542,7 +543,7 @@ internal fun CancelAskSheetBody(
             Spacer(Modifier.height(14.dp))
             CancelAskRow(
                 stringResource(UiR.string.studio_cancel_ask_only),
-                pluralStringResource(UiR.plurals.studio_cancel_ask_only_note, saved, saved),
+                numberedPlural(UiR.plurals.studio_cancel_ask_only_note, saved, saved),
                 onStop,
             )
             // Nothing to take back is not a choice to offer: with none of this batch's chapters in the library the
@@ -551,7 +552,7 @@ internal fun CancelAskSheetBody(
                 Spacer(Modifier.height(8.dp))
                 CancelAskRow(
                     stringResource(UiR.string.studio_cancel_ask_remove),
-                    pluralStringResource(UiR.plurals.studio_cancel_ask_remove_note, saved, saved),
+                    numberedPlural(UiR.plurals.studio_cancel_ask_remove_note, saved, saved),
                     onStopAndRemove,
                     error = true,
                 )
@@ -616,11 +617,11 @@ internal fun problemLine(problem: BatchProblem): String = when (problem.kind) {
         ?: stringResource(UiR.string.studio_problem_save_failed)
     ProblemKind.CHAPTER_FAILED -> stringResource(UiR.string.studio_problem_chapter_failed)
     ProblemKind.PAGES_FAILED ->
-        pluralStringResource(UiR.plurals.studio_problem_pages_failed, problem.pages, problem.pages)
+        numberedPlural(UiR.plurals.studio_problem_pages_failed, problem.pages, problem.pages)
     ProblemKind.RUN_STOPPED ->
-        pluralStringResource(UiR.plurals.studio_problem_run_stopped, problem.pages, problem.pages)
+        numberedPlural(UiR.plurals.studio_problem_run_stopped, problem.pages, problem.pages)
     ProblemKind.SAVE_STOPPED ->
-        pluralStringResource(UiR.plurals.studio_problem_save_stopped, problem.pages, problem.pages)
+        numberedPlural(UiR.plurals.studio_problem_save_stopped, problem.pages, problem.pages)
 }
 
 /** Why a write failed, in words: a code on the screen is not a message, and these are the failures he can act on. */
@@ -662,7 +663,7 @@ internal fun ProblemsSheetBody(
                     val more = (problem.chapterIds.size - 1).coerceAtLeast(0)
                     Text(
                         listOf(problem.series, problem.chapter).filter { it.isNotEmpty() }.joinToString(" · ") +
-                            if (more > 0) " " + stringResource(UiR.string.studio_problems_and_more, more) else "",
+                            if (more > 0) " " + numberedString(UiR.string.studio_problems_and_more, more) else "",
                         fontSize = 15.sp, color = Tokens.Ink,
                         fontWeight = FontWeight.W600, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = 4.dp),
@@ -791,7 +792,7 @@ internal fun GateSheetBody(
             // him the list he can see is not the whole of it. The cover screen has one question by construction.
             if (!coverOnly) {
                 Text(
-                    pluralStringResource(UiR.plurals.studio_gate_questions, questions.size, questions.size),
+                    numberedPlural(UiR.plurals.studio_gate_questions, questions.size, questions.size),
                     fontSize = 12.sp, color = Tokens.InkSoft, modifier = Modifier.padding(start = 4.dp, top = 6.dp),
                 )
             }
@@ -818,7 +819,7 @@ internal fun GateSheetBody(
                         FolderChoice(folder.folder, folder.trans, chosenFolder, onChooseFolder)
                     } else {
                         Text(
-                            stringResource(UiR.string.studio_gate_trans_line, folder.trans, folder.transChapters ?: 0),
+                            numberedString(UiR.string.studio_gate_trans_line, folder.trans, folder.transChapters ?: 0),
                             fontSize = 12.sp, color = Tokens.InkFaint, modifier = Modifier.padding(start = 4.dp, top = 2.dp),
                         )
                     }
@@ -1142,7 +1143,7 @@ private fun CoverTile(
 @Composable
 private fun coverTitle(cover: CoverCandidate): String =
     if (cover.page != null && cover.chapter != null) {
-        stringResource(UiR.string.studio_cover_page_chapter, cover.page, cover.chapter)
+        numberedString(UiR.string.studio_cover_page_chapter, cover.page, cover.chapter)
     } else {
         cover.label
     }
@@ -1177,13 +1178,13 @@ private fun gateLine(question: BatchPreflight.Question): String = when (question
     is BatchPreflight.Question.ChapterWithoutNumber ->
         stringResource(UiR.string.studio_gate_no_number, question.name)
     is BatchPreflight.Question.ChapterUnreadable ->
-        stringResource(UiR.string.studio_gate_unreadable, question.name, question.format.name)
+        numberedString(UiR.string.studio_gate_unreadable, question.name, question.format.name)
     is BatchPreflight.Question.ChapterEmpty ->
         stringResource(UiR.string.studio_gate_empty, question.name)
     is BatchPreflight.Question.ChapterTooLong ->
-        stringResource(UiR.string.studio_gate_too_long, question.name, question.pages)
+        numberedString(UiR.string.studio_gate_too_long, question.name, question.pages)
     is BatchPreflight.Question.TooManyChapters ->
-        stringResource(UiR.string.studio_gate_too_many, question.count, question.cap)
+        numberedString(UiR.string.studio_gate_too_many, question.count, question.cap)
     is BatchPreflight.Question.CoverChoice ->
         stringResource(UiR.string.studio_gate_cover_choice)
 }

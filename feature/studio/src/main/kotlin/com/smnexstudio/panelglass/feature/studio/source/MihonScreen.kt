@@ -48,7 +48,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -61,6 +60,8 @@ import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.RoleFonts
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.headingFont
+import com.smnexstudio.panelglass.core.ui.numberedPlural
+import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.TextAction
@@ -340,8 +341,8 @@ private fun SeriesList(series: List<SourceSeries>, onOpen: (SourceSeries) -> Uni
 
 @Composable
 private fun seriesLine(series: SourceSeries): String =
-    pluralStringResource(UiR.plurals.mihon_chapters, series.chapters.size, series.chapters.size) + " · " +
-        pluralStringResource(UiR.plurals.mihon_pages, series.pages, series.pages) + " · " + shortSize(series.size)
+    numberedPlural(UiR.plurals.mihon_chapters, series.chapters.size, series.chapters.size) + " · " +
+        numberedPlural(UiR.plurals.mihon_pages, series.pages, series.pages) + " · " + shortSize(series.size)
 
 @Composable
 private fun ChapterList(series: SourceSeries) {
@@ -373,7 +374,7 @@ private fun ChapterList(series: SourceSeries) {
 
 @Composable
 private fun chapterLine(chapter: SourceChapter): String {
-    val pages = pluralStringResource(UiR.plurals.mihon_pages, chapter.pages, chapter.pages)
+    val pages = numberedPlural(UiR.plurals.mihon_pages, chapter.pages, chapter.pages)
     val format = if (chapter.readable) formatName(chapter.format) else formatName(chapter.format) + " · " + stringResource(UiR.string.mihon_not_readable)
     return pages + " · " + format + " · " + shortSize(chapter.size)
 }
@@ -471,7 +472,7 @@ private fun ProblemsRow(count: Int, onOpen: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            pluralStringResource(UiR.plurals.studio_problems_item, count, count),
+            numberedPlural(UiR.plurals.studio_problems_item, count, count),
             fontSize = 14.sp, color = Tokens.Ink, fontWeight = FontWeight.W600, modifier = Modifier.weight(1f),
         )
         TextAction(stringResource(UiR.string.studio_problems_open_list), onClick = onOpen)
@@ -488,11 +489,11 @@ private fun ProgressRow(progress: MihonViewModel.Progress, onOpen: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            stringResource(UiR.string.studio_batch_chapter, progress.position, progress.size),
+            numberedString(UiR.string.studio_batch_chapter, progress.position, progress.size),
             fontSize = 14.sp, color = Tokens.Ink, fontWeight = FontWeight.W600, modifier = Modifier.weight(1f),
         )
         Text(
-            stringResource(
+            numberedString(
                 UiR.string.studio_batch_pages, progress.pagesDone, progress.pagesTotal,
                 if (progress.pagesTotal > 0) progress.pagesDone * 100 / progress.pagesTotal else 0,
             ),

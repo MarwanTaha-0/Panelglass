@@ -26,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +39,7 @@ import com.smnexstudio.panelglass.core.ui.PanelglassTheme
 import com.smnexstudio.panelglass.core.ui.PillNavBar
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.headingFont
+import com.smnexstudio.panelglass.core.ui.numberedPlural
 import com.smnexstudio.panelglass.core.ui.R as UiR
 import java.io.File
 import org.junit.Rule
@@ -87,7 +87,31 @@ class CoverArabicScreenshotTest {
         frame("cover-ar-end", initialScroll = 5000)
     }
 
-    private fun frame(name: String, initialScroll: Int) {
+    /**
+     * The questions sheet in Arabic, where every count on it comes from a resource.
+     *
+     * This is the sheet Marwan reads before a batch runs, and every number on it used to arrive in Arabic-Indic digits
+     * because a resource formats with the language's digits. The picture is the proof that they are Western now.
+     */
+    @Test
+    fun theQuestionsSheetInArabicCountsInWesternDigits() {
+        frameContent("gate-ar-questions") {
+            GateSheetBody(
+                questions = listOf(
+                    BatchPreflight.Question.ChapterExists(7f, "الفصل 007"),
+                    BatchPreflight.Question.ChapterTooLong("الفصل 002", 320),
+                    BatchPreflight.Question.TooManyChapters(40, 20),
+                ),
+                folder = BatchPreflight.FolderChoice("Solo Leveling", "Solo Leveling trans", 4),
+            )
+        }
+    }
+
+    private fun frameContent(name: String, content: @Composable () -> Unit) {
+        frame(name, 0, content)
+    }
+
+    private fun frame(name: String, initialScroll: Int, content: (@Composable () -> Unit)? = null) {
         compose.setContent {
             // The direction is provided here rather than left to the qualifier: Robolectric gives the resources the
             // Arabic locale, but the activity's window keeps a left-to-right direction, so a capture taken without this
@@ -116,13 +140,13 @@ class CoverArabicScreenshotTest {
                                     color = Tokens.Ink, modifier = Modifier.padding(top = 14.dp),
                                 )
                                 Text(
-                                    pluralStringResource(UiR.plurals.studio_chapters, 32, 32),
+                                    numberedPlural(UiR.plurals.studio_chapters, 32, 32),
                                     fontSize = 11.sp, color = Tokens.InkSoft,
                                 )
                             }
                         }
                         StudioSheet(onDismiss = {}) {
-                            sheet(initialScroll)
+                            if (content != null) content() else sheet(initialScroll)
                         }
                     }
                     PillNavBar(tabs = tabs(), selected = "studio", onSelect = {})
