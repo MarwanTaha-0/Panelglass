@@ -4,6 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
@@ -43,7 +47,15 @@ class SettingsStorageScreenshotTest {
         rig = SettingsRig(ApplicationProvider.getApplicationContext())
         val vm = rig.vm()
         val theme = mutableStateOf(AppTheme.DEFAULT)
-        compose.setContent { PanelglassTheme(theme.value) { SettingsScreen(vm = vm) } }
+        compose.setContent {
+            // The direction follows the language, as the app's does: Robolectric gives the resources the qualifier's
+            // locale but leaves the window left to right, so an Arabic capture without this draws Arabic words in a
+            // left-to-right layout - a picture of a screen nobody will ever see.
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                PanelglassTheme(theme.value) { SettingsScreen(vm = vm) }
+            }
+        }
         compose.onNodeWithText(compose.activity.getString(UiR.string.nav_sites)).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
         for (identity in AppTheme.entries) {
@@ -61,6 +73,33 @@ class SettingsStorageScreenshotTest {
             compose.waitForIdle()
             capture("settings-storage-cache-${identity.id}")
         }
+    }
+
+    /**
+     * The same two pages in English, in the same state, so the pair reads as one screen in two languages.
+     *
+     * Only the default theme here: the eight themes are the Arabic test's job, and repeating them in English would
+     * make sixteen pictures of the same rows instead of a pair.
+     */
+    @Test
+    @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
+    fun theStoragePageIsDrawnInEnglish() {
+        rig = SettingsRig(ApplicationProvider.getApplicationContext())
+        val vm = rig.vm()
+        compose.setContent {
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) { SettingsScreen(vm = vm) }
+            }
+        }
+        compose.onNodeWithText(compose.activity.getString(UiR.string.nav_sites)).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        capture("settings-reader-cache-en")
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        compose.onNodeWithText(compose.activity.getString(UiR.string.settings_storage)).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        capture("settings-storage-cache-en")
     }
 
     /** The window is drawn into a bitmap directly: captureToImage waits for a redraw Robolectric never performs. */

@@ -34,7 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.outlined.BatterySaver
 import androidx.compose.material.icons.outlined.Thermostat
@@ -682,7 +682,7 @@ private fun StudioPage(vm: SettingsViewModel, onBack: (() -> Unit)?, onManageFon
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 10.dp).widthIn(max = 180.dp),
                 )
-                Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Tokens.InkFaint, modifier = Modifier.size(20.dp))
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Tokens.InkFaint, modifier = Modifier.size(20.dp))
             }
             if (folderRefused) Text(
                 stringResource(UiR.string.studio_export_folder_refused), style = MaterialTheme.typography.bodySmall, color = Tokens.ErrorText,
@@ -707,7 +707,7 @@ private fun StudioPage(vm: SettingsViewModel, onBack: (() -> Unit)?, onManageFon
                     Text(stringResource(UiR.string.set_my_fonts), style = MaterialTheme.typography.bodyLarge, color = Tokens.Ink)
                     Text(stringResource(UiR.string.set_my_fonts_note), style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft)
                 }
-                Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Tokens.InkFaint, modifier = Modifier.size(20.dp))
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Tokens.InkFaint, modifier = Modifier.size(20.dp))
             }
         }
     }
@@ -778,7 +778,7 @@ private fun StorageLine(color: Color, title: String, subtitle: String, size: Str
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft)
         }
         Text(size ?: "…", fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink)
-        if (onClick != null) Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Tokens.InkFaint, modifier = Modifier.padding(start = 4.dp).size(20.dp))
+        if (onClick != null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Tokens.InkFaint, modifier = Modifier.padding(start = 4.dp).size(20.dp))
     }
 }
 
@@ -814,7 +814,7 @@ private fun AppearancePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack
             CardDivider()
             Row(Modifier.fillMaxWidth().clickable { sheets.appLang = true }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(UiR.string.set_all_languages, AppLocale.tags.size), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.SkyDeep, modifier = Modifier.weight(1f))
-                Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Tokens.InkFaint, modifier = Modifier.size(20.dp))
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Tokens.InkFaint, modifier = Modifier.size(20.dp))
             }
         }
         PageNote(stringResource(UiR.string.set_app_language_note))
@@ -967,7 +967,7 @@ private fun LinkRow(title: String, subtitle: String, external: Boolean = true, o
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft)
         }
         Icon(
-            if (external) Icons.AutoMirrored.Outlined.OpenInNew else Icons.Filled.ChevronRight, contentDescription = null,
+            if (external) Icons.AutoMirrored.Outlined.OpenInNew else Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null,
             tint = Tokens.InkFaint, modifier = Modifier.size(if (external) 18.dp else 20.dp),
         )
     }
