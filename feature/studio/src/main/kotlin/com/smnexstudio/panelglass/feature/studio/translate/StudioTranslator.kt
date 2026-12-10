@@ -14,7 +14,9 @@ import com.smnexstudio.panelglass.core.model.ContextPair
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.IntRect
+import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Pt
+import com.smnexstudio.panelglass.core.model.RegionItem
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.RoleFonts
 import com.smnexstudio.panelglass.core.model.SfxEditMode
@@ -22,6 +24,7 @@ import com.smnexstudio.panelglass.core.render.SfxRenderer
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.model.TextRegion
+import com.smnexstudio.panelglass.core.model.TranslateRequest
 import com.smnexstudio.panelglass.core.model.TranslateConfig
 import android.os.Process
 import java.util.concurrent.Executors
@@ -187,6 +190,34 @@ class StudioTranslator @Inject constructor(
                 notes = s.translationNotes,
             ),
         )
+    }
+
+    /**
+     * Translates one piece of plain text - a series summary - with the same engine and languages a page would use.
+     *
+     * A summary is a paragraph, not a page: there is no image to read and nothing to save, so it goes to the engine as
+     * a single caption item. An engine that cannot be used, a missing pack or a reply with nothing in it comes back as
+     * a failure rather than as a summary in the wrong language, because a summary nobody translated must not look
+     * translated.
+     */
+    suspend fun translateText(text: String, mangaId: Long, tgt: Lang): Result<String> = one.withLock {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return@withLock Result.failure(IllegalArgumentException("nothing to translate"))
+        val manga = repo.getManga(mangaId) ?: return@withLock Result.failure(IllegalArgumentException("no manga"))
+        val s = settings.current()
+        val engine = when (val r = resolver.resolve(s.engineId)) {
+            is EngineResolution.Ready -> r.engine
+            is EngineResolution.Failed -> return@withLock Result.failure(EngineException(r.failure))
+        }
+        runCatching {
+            val request = TranslateRequest(
+                items = listOf(RegionItem(0, SUMMARY_KEY, RegionKind.CAPTION, trimmed)),
+                src = manga.srcLang,
+                tgt = tgt,
+                notes = s.translationNotes,
+            )
+            engine.translate(request).firstOrNull { it.i == 0 }?.text?.trim().orEmpty()
+        }.mapCatching { out -> out.ifEmpty { throw IllegalStateException("the engine answered with nothing") } }
     }
 
     /**
@@ -448,6 +479,9 @@ class StudioTranslator @Inject constructor(
         /** A re-read replaces the bubbles, so what was made from the old ones goes too. */
         private val CLEARED_BY_READING = setOf(StudioStage.DETECTED, StudioStage.READ, StudioStage.TRANSLATED, StudioStage.CLEANED, StudioStage.REVIEWED)
         const val UNREADABLE_PAGE = "Unreadable page"
+
+        /** The image id a summary item carries: it belongs to no page, and nothing reads it back. */
+        const val SUMMARY_KEY = "summary"
 
         /** One thread at background priority for chapter runs (editor actions run on their caller's). */
         private val RUN_DISPATCHER = Executors.newSingleThreadExecutor { work ->
