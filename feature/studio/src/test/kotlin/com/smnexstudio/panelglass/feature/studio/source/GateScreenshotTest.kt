@@ -65,6 +65,18 @@ class GateScreenshotTest {
         capture("gate-one-question")
     }
 
+    @Test
+    fun theCopyInWithItsCancelIsDrawn() {
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
+                    StartingSheetBody(MihonViewModel.Starting("Solo Leveling", 3, 12))
+                }
+            }
+        }
+        capture("starting-cancel")
+    }
+
     /**
      * Draws the window the content is in. Compose's own captureToImage waits for a real draw pass, which a headless
      * render never performs, so it times out; drawing the view hierarchy onto a bitmap is what a headless run can do.
