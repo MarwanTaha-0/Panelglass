@@ -497,7 +497,7 @@ private fun ModelsPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                     stringResource(UiR.string.model_lama) to ((lama as? ModelState.Ready)?.sizeBytes ?: 0L),
                     stringResource(UiR.string.packs_title) to st.packs)
             val used = st.models + st.packs
-            val colors = listOf(Tokens.YellowDeep, Tokens.SkyDeep, Tokens.Orange, Tokens.Ink, Tokens.InkSoft)
+            val colors = listOf(Tokens.YellowDeep, Tokens.SkyDeep, Tokens.Orange, Tokens.Ink)
             val shown = sizes.filter { it.second > 0 }
             TokenCard(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp)) {
@@ -750,11 +750,11 @@ private fun StoragePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: (
 
         SectionLabel(stringResource(UiR.string.set_storage_breakdown))
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
-            StorageLine(Tokens.Yellow, stringResource(UiR.string.set_storage_models),
+            StorageLine(Tokens.YellowDeep, stringResource(UiR.string.set_storage_models),
                 st?.let { stringResource(UiR.string.set_storage_packs, it.packCount, size(it.packs)) } ?: "…",
                 st?.let { size(it.models + it.packs) }) { onOpen(SettingsPage.MODELS) }
             CardDivider()
-            StorageLine(Tokens.Sky, stringResource(UiR.string.settings_studio_storage),
+            StorageLine(Tokens.SkyDeep, stringResource(UiR.string.settings_studio_storage),
                 studioList?.let { stringResource(UiR.string.set_storage_manga, it.size) } ?: "…", st?.let { size(it.studio) })
             CardDivider()
             CacheRows(vm, st?.cache)
