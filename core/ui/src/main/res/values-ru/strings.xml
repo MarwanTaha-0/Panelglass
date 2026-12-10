@@ -1031,7 +1031,7 @@
     <string name="studio_cover_searching">Ищу обложку в интернете…</string>
     <string name="studio_cover_none">По запросу «%1$s» ничего не найдено. Это страницы из папки.</string>
     <string name="studio_cover_screen_title">Обложка для этого пакета</string>
-    <string name="studio_cover_screen_note">Три из каталога, три со страниц папки. Ничего не записывается, пока вы не начнёте.</string>
+    <string name="studio_cover_screen_note">Выберите обложку из каталога или со страниц папки. Ничего не записывается, пока вы не начнёте.</string>
     <string name="studio_cover_cancel">Отмена, ничего не переводится</string>
     <string name="studio_cover_keep_note">Ничего из того, что уже есть в папке, не заменяется.</string>
     <string name="studio_cover_page_chapter">Стр. %1$d · Гл. %2$s</string>

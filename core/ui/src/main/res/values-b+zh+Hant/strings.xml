@@ -959,7 +959,7 @@
     <string name="studio_cover_searching">正在網路上尋找封面…</string>
     <string name="studio_cover_none">找不到名為 %1$s 的條目。以下是資料夾中的頁面。</string>
     <string name="studio_cover_screen_title">本批次的封面</string>
-    <string name="studio_cover_screen_note">三張來自目錄，三張來自資料夾自己的頁面。在你開始之前不會寫入任何內容。</string>
+    <string name="studio_cover_screen_note">從目錄或資料夾自己的頁面中選擇封面。在你開始之前不會寫入任何內容。</string>
     <string name="studio_cover_cancel">取消，什麼都不會翻譯</string>
     <string name="studio_cover_keep_note">資料夾裡已有的內容不會被替換。</string>
     <string name="studio_cover_page_chapter">第 %1$d 頁 · 第 %2$s 話</string>

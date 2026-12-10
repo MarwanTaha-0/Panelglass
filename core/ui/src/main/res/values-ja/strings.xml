@@ -959,7 +959,7 @@
     <string name="studio_cover_searching">オンラインで表紙を検索中…</string>
     <string name="studio_cover_none">「%1$s」では見つかりませんでした。以下はフォルダー内のページです。</string>
     <string name="studio_cover_screen_title">このバッチの表紙</string>
-    <string name="studio_cover_screen_note">カタログから3枚、フォルダーのページから3枚。開始するまで何も書き込まれません。</string>
+    <string name="studio_cover_screen_note">カタログかフォルダーのページから表紙を選んでください。開始するまで何も書き込まれません。</string>
     <string name="studio_cover_cancel">キャンセル、何も翻訳されません</string>
     <string name="studio_cover_keep_note">フォルダーにすでにあるものは置き換えられません。</string>
     <string name="studio_cover_page_chapter">%1$dページ · 第%2$s話</string>

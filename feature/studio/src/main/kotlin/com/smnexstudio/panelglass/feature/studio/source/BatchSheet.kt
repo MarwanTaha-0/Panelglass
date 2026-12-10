@@ -834,6 +834,7 @@ internal fun GateSheetBody(
                     onClick = { onChoice(MihonViewModel.GateChoice.START_ALL) },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                // Marwan's call: the way out keeps the accent colour, so it reads as a real answer and not as small print.
                 Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
                     TextAction(
                         stringResource(UiR.string.studio_cover_cancel),

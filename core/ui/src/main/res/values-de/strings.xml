@@ -983,7 +983,7 @@
     <string name="studio_cover_searching">Cover wird online gesucht…</string>
     <string name="studio_cover_none">Nichts unter %1$s gefunden. Das sind die Seiten aus dem Ordner.</string>
     <string name="studio_cover_screen_title">Cover für diesen Stapel</string>
-    <string name="studio_cover_screen_note">Drei aus dem Katalog, drei aus den Seiten des Ordners. Nichts wird geschrieben, bevor du startest.</string>
+    <string name="studio_cover_screen_note">Wähle ein Cover aus dem Katalog oder aus den Seiten des Ordners. Nichts wird geschrieben, bevor du startest.</string>
     <string name="studio_cover_cancel">Abbrechen, nichts wird übersetzt</string>
     <string name="studio_cover_keep_note">Nichts, was schon im Ordner ist, wird ersetzt.</string>
     <string name="studio_cover_page_chapter">Seite %1$d · Kap. %2$s</string>

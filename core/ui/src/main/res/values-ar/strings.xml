@@ -1079,7 +1079,7 @@
     <string name="studio_cover_searching">جارٍ البحث عن غلاف على الإنترنت…</string>
     <string name="studio_cover_none">لم يُعثر على شيء باسم %1$s. هذه صفحات المجلد نفسه.</string>
     <string name="studio_cover_screen_title">غلاف هذه الدفعة</string>
-    <string name="studio_cover_screen_note">ثلاث من الفهرس وثلاث من صفحات المجلد نفسه. لا يُكتب شيء حتى تبدأ.</string>
+    <string name="studio_cover_screen_note">اختر غلافًا من الفهرس أو من صفحات المجلد نفسه. لا يُكتب شيء حتى تبدأ.</string>
     <string name="studio_cover_cancel">إلغاء، لا يُترجم شيء</string>
     <string name="studio_cover_keep_note">لا يُستبدل شيء موجود في المجلد بالفعل.</string>
     <string name="studio_cover_page_chapter">الصفحة %1$d · الفصل %2$s</string>

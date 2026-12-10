@@ -7,6 +7,18 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.ui.text.font.FontWeight
+import com.smnexstudio.panelglass.core.ui.NavTab
+import com.smnexstudio.panelglass.core.ui.PillNavBar
+import com.smnexstudio.panelglass.core.ui.headingFont
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.Text
@@ -116,6 +128,24 @@ class GateScreenshotTest {
     }
 
     /** The same question with nothing ringed, which is the state the sheet opens in and a different button. */
+    /** The screen when no catalogue answered: the subtitle stays true, and the line under it says what happened. */
+    @Test
+    fun theCoverScreenSaysWhenTheSearchFoundNothing() {
+        val folder = (1..6).map {
+            CoverCandidate(Uri.parse("content://mihon/p$it.jpg"), "Chapter $it", page = 1, chapter = "00$it")
+        }
+        captureAboveTheBar("cover-empty-search") {
+            GateSheetBody(
+                questions = listOf(BatchPreflight.Question.CoverChoice(6)),
+                covers = folder,
+                online = emptyList(),
+                onlineAsked = true,
+                onlineQuery = "Solo Leveling",
+                chosenCover = null,
+            )
+        }
+    }
+
     /**
      * The cover grid as the screen now shows it: three pictures from the catalogues at the front, the folder's own pages
      * after them, and "No cover" as a full-width answer under both.
@@ -131,22 +161,17 @@ class GateScreenshotTest {
             OnlineCover(listOf("Solo Leveling: Ragnarok"), 2023, CoverService.KITSU, "3", "https://media.kitsu.app/3.jpg"),
         )
         val thumb = Bitmap.createBitmap(60, 90, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFB9C4D6.toInt()) }
-        compose.setContent {
-            PanelglassTheme(AppTheme.DEFAULT) {
-                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
-                    GateSheetBody(
-                        questions = listOf(BatchPreflight.Question.CoverChoice(6)),
-                        covers = folder,
-                        online = catalogue,
-                        onlineThumbs = catalogue.associate { it.catalogueId to thumb },
-                        onlineAsked = true,
-                        onlineQuery = "Solo Leveling",
-                        chosenCover = CoverPick.FromCatalogue(catalogue[0]),
-                    )
-                }
-            }
+        captureAboveTheBar("gate-cover-online") {
+            GateSheetBody(
+                questions = listOf(BatchPreflight.Question.CoverChoice(6)),
+                covers = folder,
+                online = catalogue,
+                onlineThumbs = catalogue.associate { it.catalogueId to thumb },
+                onlineAsked = true,
+                onlineQuery = "Solo Leveling",
+                chosenCover = CoverPick.FromCatalogue(catalogue[0]),
+            )
         }
-        capture("gate-cover-online")
     }
 
     @Test
@@ -172,17 +197,41 @@ class GateScreenshotTest {
      * only as tall as what it has to say.
      */
     private fun captureAboveTheBar(name: String, content: @Composable ColumnScope.() -> Unit) {
+        val tabs = listOf(
+            NavTab("sites", "Sites", Icons.AutoMirrored.Filled.ViewList),
+            NavTab("history", "History", Icons.Filled.History),
+            NavTab("studio", "Studio", Icons.Filled.AutoStories),
+            NavTab("settings", "Settings", Icons.Filled.Settings),
+        )
         compose.setContent {
             PanelglassTheme(AppTheme.DEFAULT) {
-                Column(Modifier.fillMaxSize().background(Color(0xFFF7F6F2))) {
-                    Box(Modifier.weight(1f).fillMaxWidth()) { StudioSheet(onDismiss = {}) { content() } }
-                    // The bar itself, drawn so the sheet's foot can be seen sitting above it rather than over it.
-                    Box(Modifier.fillMaxWidth().height(56.dp).background(Color(0xFFEDEBE4))) {
-                        Text(
-                            "Sites    History    Studio    Settings",
-                            modifier = Modifier.align(Alignment.Center), fontSize = 12.sp, color = Color(0xFF6B6B6B),
-                        )
+                Column(Modifier.fillMaxSize().background(Tokens.Bg)) {
+                    // The system's own status bar is not part of a Robolectric window, so it is drawn here: without it
+                    // a capture reads as a full screen with no phone around it.
+                    Row(
+                        Modifier.fillMaxWidth().height(24.dp).padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("9:41", fontSize = 11.sp, color = Tokens.Ink, fontWeight = FontWeight.W700)
+                        Spacer(Modifier.weight(1f))
+                        Text("\u25CF \u25CF \u25CF", fontSize = 8.sp, color = Tokens.InkSoft)
                     }
+                    // The app behind the sheet: what the Studio list looks like, dimmed by the sheet's own scrim, so the
+                    // capture answers "where does this sit" without a second picture.
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)) {
+                            Text("Studio", fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 22.sp, color = Tokens.Ink)
+                            listOf("Solo Leveling", "The Beginning After The End").forEach { title ->
+                                Text(
+                                    title, fontFamily = headingFont(), fontWeight = FontWeight.W700, fontSize = 14.sp,
+                                    color = Tokens.Ink, modifier = Modifier.padding(top = 14.dp),
+                                )
+                                Text("32 chapters", fontSize = 11.sp, color = Tokens.InkSoft)
+                            }
+                        }
+                        StudioSheet(onDismiss = {}) { content() }
+                    }
+                    PillNavBar(tabs = tabs, selected = "studio", onSelect = {})
                 }
             }
         }

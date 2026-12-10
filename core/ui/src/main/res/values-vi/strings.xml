@@ -959,7 +959,7 @@
     <string name="studio_cover_searching">Đang tìm bìa trên mạng…</string>
     <string name="studio_cover_none">Không tìm thấy gì với %1$s. Đây là các trang trong thư mục.</string>
     <string name="studio_cover_screen_title">Bìa cho lô này</string>
-    <string name="studio_cover_screen_note">Ba từ danh mục, ba từ các trang trong thư mục. Không có gì được ghi cho đến khi bạn bắt đầu.</string>
+    <string name="studio_cover_screen_note">Chọn bìa từ danh mục hoặc từ các trang trong thư mục. Không có gì được ghi cho đến khi bạn bắt đầu.</string>
     <string name="studio_cover_cancel">Hủy, không có gì được dịch</string>
     <string name="studio_cover_keep_note">Không có gì đã có trong thư mục bị thay thế.</string>
     <string name="studio_cover_page_chapter">Trang %1$d · Ch. %2$s</string>
