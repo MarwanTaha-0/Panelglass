@@ -773,6 +773,11 @@
     <string name="set_history_section">履歴</string>
     <string name="set_cache_title">翻訳済みページのキャッシュ</string>
     <string name="set_cache_note">一度見たページをすぐ開くために保存・%1$s</string>
+    <string name="set_cache_cap">最大サイズ</string>
+    <string name="set_cache_cap_note">キャッシュがいっぱいになると古いページから消えます</string>
+    <string name="set_cache_cap_value">%1$d MB</string>
+    <string name="set_cache_cap_less">小さく</string>
+    <string name="set_cache_cap_more">大きく</string>
     <string name="set_studio_background">バックグラウンド翻訳</string>
     <string name="set_studio_waits">次の間も自動で待機します</string>
     <string name="set_wait_hot">端末が熱すぎる</string>

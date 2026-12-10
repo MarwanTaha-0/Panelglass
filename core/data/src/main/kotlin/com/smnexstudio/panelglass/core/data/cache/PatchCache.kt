@@ -18,18 +18,24 @@ class CachedPage(val width: Int, val height: Int, val regionCount: Int, val patc
 /**
  * Disk LRU of rendered patches, keyed by `sha256(bytes) + src + tgt + engineId + PIPELINE_VERSION`.
  * Back-navigation is served from here with zero engine calls. One file per key; LRU order is the
- * file mtime, which we touch on every hit. Bounded to [maxBytes] (50 MB by default).
+ * file mtime, which we touch on every hit. Bounded to [maxBytes]: 75 MB to start with, and his number from
+ * Settings › Storage afterwards, applied by [setCap].
  */
 class PatchCache(
     private val dir: File,
     /**
-     * How much of the device the cache may hold: 50 MB, his own number rather than the 500 MB it used to keep. The
-     * oldest pages go first, so the cap costs him the pages he has not opened in a while and never a failure.
+     * How much of the device the cache may hold: 75 MB to start with, his own number rather than the 500 MB it used to
+     * keep, and changeable on Settings › Storage. The oldest pages go first, so the cap costs him the pages he has not
+     * opened in a while and never a failure.
      */
-    private val maxBytes: Long = 50L * 1024 * 1024,
+    maxBytes: Long = DEFAULT_MAX_BYTES,
     /** The LRU clock written into each file's mtime; tests step it instead of waiting out the mtime resolution. */
     private val now: () -> Long = System::currentTimeMillis,
 ) {
+    /** The cap in bytes; [setCap] moves it while the app runs, so the number in Settings is the number it keeps. */
+    @Volatile var maxBytes: Long = maxBytes
+        private set
+
     private val mutex = Mutex()
     private var totalBytes: Long = -1
 
@@ -105,6 +111,14 @@ class PatchCache(
 
     suspend fun sizeBytes(): Long = withContext(Dispatchers.IO) { mutex.withLock { ensureScanned(); totalBytes } }
 
+    /**
+     * Applies a cap from Settings › Storage. Lowering it evicts in the same breath, so the size the page shows can
+     * never sit above the number he just set beside it.
+     */
+    suspend fun setCap(bytes: Long) = withContext(Dispatchers.IO) {
+        mutex.withLock { maxBytes = bytes; ensureScanned(); evictIfNeeded() }
+    }
+
     private fun ensureScanned() {
         if (totalBytes >= 0) return
         dir.mkdirs()
@@ -128,6 +142,9 @@ class PatchCache(
 
     companion object {
         private const val MAGIC = 0x50474331 // "PGC1"
+
+        /** 75 MB, the cap the app starts with until he changes it on Settings › Storage. */
+        const val DEFAULT_MAX_BYTES = 75L * 1024 * 1024
         private const val MAX_PATCHES = 10_000
         private const val MAX_PATCH_BYTES = 20 shl 20
 

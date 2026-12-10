@@ -789,6 +789,11 @@
     <string name="set_history_section">Verlauf</string>
     <string name="set_cache_title">Cache übersetzter Seiten</string>
     <string name="set_cache_note">Damit eine gesehene Seite sofort erscheint · %1$s</string>
+    <string name="set_cache_cap">Maximalgröße</string>
+    <string name="set_cache_cap_note">Die ältesten Seiten gehen zuerst, wenn der Cache voll ist</string>
+    <string name="set_cache_cap_value">%1$d MB</string>
+    <string name="set_cache_cap_less">Kleiner</string>
+    <string name="set_cache_cap_more">Größer</string>
     <string name="set_studio_background">Übersetzung im Hintergrund</string>
     <string name="set_studio_waits">Ein Lauf wartet außerdem von selbst, solange</string>
     <string name="set_wait_hot">das Telefon zu heiß ist</string>

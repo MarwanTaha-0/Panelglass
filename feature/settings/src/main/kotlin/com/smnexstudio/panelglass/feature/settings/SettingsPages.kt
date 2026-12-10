@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.text.style.TextAlign
+import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
@@ -637,6 +639,25 @@ private fun ReaderPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                 stringResource(UiR.string.set_cache_title),
                 stringResource(UiR.string.set_cache_note, storage?.let { Formatter.formatShortFileSize(context, it.cache) } ?: "…"),
                 stringResource(UiR.string.action_clear), Tokens.ErrorText, onAction = { vm.clearPageCache() },
+            )
+            CardDivider()
+            Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(UiR.string.set_cache_cap), style = MaterialTheme.typography.bodyLarge, color = Tokens.Ink, modifier = Modifier.weight(1f))
+                TextAction("\u2212", if (s.pageCacheMb > SettingsRepository.PAGE_CACHE_MB.first) Tokens.Ink else Tokens.InkFaint) {
+                    if (s.pageCacheMb > SettingsRepository.PAGE_CACHE_MB.first) vm.setPageCacheMb(s.pageCacheMb - SettingsRepository.PAGE_CACHE_MB_STEP)
+                }
+                Text(
+                    stringResource(UiR.string.set_cache_cap_value, s.pageCacheMb),
+                    fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink,
+                    textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 68.dp),
+                )
+                TextAction("+", if (s.pageCacheMb < SettingsRepository.PAGE_CACHE_MB.last) Tokens.Ink else Tokens.InkFaint) {
+                    if (s.pageCacheMb < SettingsRepository.PAGE_CACHE_MB.last) vm.setPageCacheMb(s.pageCacheMb + SettingsRepository.PAGE_CACHE_MB_STEP)
+                }
+            }
+            Text(
+                stringResource(UiR.string.set_cache_cap_note), style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft,
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 12.dp),
             )
         }
     }

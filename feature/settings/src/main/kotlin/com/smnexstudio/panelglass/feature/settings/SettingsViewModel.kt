@@ -416,6 +416,15 @@ class SettingsViewModel @Inject constructor(
         measured.value = studioList.sumOf { it.bytes } to patchCache.sizeBytes()
     }.also { storageJob = it }
 
+    /**
+     * Moves the page cache cap. Written down and applied to the cache in the same tap, so the size readout and the
+     * number he set agree before he leaves the page.
+     */
+    fun setPageCacheMb(mb: Int) = viewModelScope.launch {
+        repo.setPageCacheMb(mb)
+        patchCache.setCap(mb * 1024L * 1024L)
+    }
+
     /** Drops every cached translated page; the reader makes them again as pages are read. */
     fun clearPageCache() = viewModelScope.launch {
         patchCache.clear()

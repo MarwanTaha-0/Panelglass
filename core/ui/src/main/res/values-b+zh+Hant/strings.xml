@@ -773,6 +773,11 @@
     <string name="set_history_section">記錄</string>
     <string name="set_cache_title">已翻譯頁面快取</string>
     <string name="set_cache_note">儲存後，看過的頁面可立即開啟 · %1$s</string>
+    <string name="set_cache_cap">最大容量</string>
+    <string name="set_cache_cap_note">快取滿時先刪除最舊的頁面</string>
+    <string name="set_cache_cap_value">%1$d MB</string>
+    <string name="set_cache_cap_less">更小</string>
+    <string name="set_cache_cap_more">更大</string>
     <string name="set_studio_background">背景翻譯</string>
     <string name="set_studio_waits">以下情況下工作也會自動等待</string>
     <string name="set_wait_hot">手機過熱</string>

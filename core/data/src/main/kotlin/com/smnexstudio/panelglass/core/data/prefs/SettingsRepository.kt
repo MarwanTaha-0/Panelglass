@@ -50,6 +50,8 @@ class SettingsRepository @Inject constructor(
         val tgt = stringPreferencesKey("defaultTargetLang")
         val engine = stringPreferencesKey("engineId")
         val adBlock = booleanPreferencesKey("adBlockDefault")
+        /** The page cache cap in MB; absent until he moves it from the 75 the app starts with. */
+        val pageCacheMb = intPreferencesKey("pageCacheMb")
         /** Before the Studio's fonts: a [BubbleFont] name, read only while [readerFont] is unset. */
         val font = stringPreferencesKey("bubbleFont")
         /** A Studio font id; "" is Auto. */
@@ -115,6 +117,7 @@ class SettingsRepository @Inject constructor(
             models = EngineId.entries.mapNotNull { id -> p[K.model(id)]?.let { id to it } }.toMap(),
             contextMode = p[K.contextMode]?.let { enumOrNull<ContextMode>(it) } ?: d.contextMode,
             adBlockDefault = p[K.adBlock] ?: d.adBlockDefault,
+            pageCacheMb = p[K.pageCacheMb] ?: d.pageCacheMb,
             // "" is Auto, a choice like any other: only a phone that never chose (no key) reads the font saved before.
             readerFontId = when (val id = p[K.readerFont]) {
                 null -> p[K.font]?.let { BubbleFont.fromName(it)?.fontId } ?: d.readerFontId
@@ -206,6 +209,9 @@ class SettingsRepository @Inject constructor(
     private fun pairsText(list: List<Pair<Lang, Lang>>) = list.take(MAX_RECENT_PAIRS).joinToString(" ") { "${it.first.name}>${it.second.name}" }
     suspend fun setEngine(v: EngineId) { dataStore.edit { it[K.engine] = v.name } }
     suspend fun setAdBlockDefault(v: Boolean) { dataStore.edit { it[K.adBlock] = v } }
+
+    /** The page cache cap he picked on Settings › Storage, kept inside what that page offers. */
+    suspend fun setPageCacheMb(mb: Int) { dataStore.edit { it[K.pageCacheMb] = mb.coerceIn(PAGE_CACHE_MB) } }
     /** The reader's font, a Studio font id; null for Auto. */
     suspend fun setReaderFont(id: String?) { dataStore.edit { it[K.readerFont] = id.orEmpty() } }
     suspend fun setBlockListUpdatedAt(v: Long) { dataStore.edit { it[K.blockListUpdatedAt] = v } }
@@ -430,4 +436,10 @@ class SettingsRepository @Inject constructor(
 
     private inline fun <reified T : Enum<T>> enumOrNull(name: String): T? =
         enumValues<T>().firstOrNull { it.name == name }
+
+    companion object {
+        /** The page cache cap Settings › Storage offers, in MB, and the step each tap moves it by. */
+        val PAGE_CACHE_MB = 25..500
+        const val PAGE_CACHE_MB_STEP = 25
+    }
 }

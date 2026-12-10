@@ -773,6 +773,11 @@
     <string name="set_history_section">ประวัติ</string>
     <string name="set_cache_title">แคชหน้าที่แปลแล้ว</string>
     <string name="set_cache_note">เก็บไว้เพื่อให้หน้าที่เคยดูเปิดได้ทันที · %1$s</string>
+    <string name="set_cache_cap">ขนาดสูงสุด</string>
+    <string name="set_cache_cap_note">หน้าเก่าจะถูกลบก่อนเมื่อแคชเต็ม</string>
+    <string name="set_cache_cap_value">%1$d MB</string>
+    <string name="set_cache_cap_less">เล็กลง</string>
+    <string name="set_cache_cap_more">ใหญ่ขึ้น</string>
     <string name="set_studio_background">การแปลเบื้องหลัง</string>
     <string name="set_studio_waits">งานจะรอเองด้วยเมื่อ</string>
     <string name="set_wait_hot">โทรศัพท์ร้อนเกินไป</string>

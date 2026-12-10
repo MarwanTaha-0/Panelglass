@@ -853,6 +853,11 @@
     <string name="set_history_section">السجل</string>
     <string name="set_cache_title">ذاكرة الصفحات المترجمة</string>
     <string name="set_cache_note">تُحفظ لتفتح الصفحة التي رأيتها فورًا · %1$s</string>
+    <string name="set_cache_cap">أقصى حجم</string>
+    <string name="set_cache_cap_note">أقدم الصفحات بتتمسح الأول لما الذاكرة تمتلي</string>
+    <string name="set_cache_cap_value">%1$d م.ب</string>
+    <string name="set_cache_cap_less">أقل</string>
+    <string name="set_cache_cap_more">أكبر</string>
     <string name="set_studio_background">الترجمة في الخلفية</string>
     <string name="set_studio_waits">تنتظر المهمة تلقائيًا أيضًا عندما</string>
     <string name="set_wait_hot">الهاتف ساخن جدًا</string>

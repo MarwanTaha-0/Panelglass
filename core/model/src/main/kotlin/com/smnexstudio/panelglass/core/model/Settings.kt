@@ -41,6 +41,11 @@ data class Settings(
      * strips before detection, which costs very small text on very long pages; the app allows 8 to 24.
      */
     val pagePixelBudget: Int = 18_000_000,
+    /**
+     * How much room the translated-page cache may take, in MB: his own number, set on Settings › Storage. The oldest
+     * pages go first, so a smaller cap costs the pages he has not opened in a while and never a failure.
+     */
+    val pageCacheMb: Int = 75,
     val translateOnOpen: Boolean = false,
     val blockListUpdatedAt: Long = 0L,
     val appTheme: AppTheme = AppTheme.DEFAULT,

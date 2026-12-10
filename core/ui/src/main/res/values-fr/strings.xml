@@ -789,6 +789,11 @@
     <string name="set_history_section">Historique</string>
     <string name="set_cache_title">Cache des pages traduites</string>
     <string name="set_cache_note">Pour qu’une page déjà vue s’ouvre aussitôt · %1$s</string>
+    <string name="set_cache_cap">Taille maximale</string>
+    <string name="set_cache_cap_note">Les pages les plus anciennes partent en premier quand le cache est plein</string>
+    <string name="set_cache_cap_value">%1$d Mo</string>
+    <string name="set_cache_cap_less">Moins</string>
+    <string name="set_cache_cap_more">Plus</string>
     <string name="set_studio_background">Traduction en arrière-plan</string>
     <string name="set_studio_waits">Un traitement attend aussi de lui-même tant que</string>
     <string name="set_wait_hot">le téléphone est trop chaud</string>

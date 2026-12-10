@@ -11,6 +11,7 @@ import com.smnexstudio.panelglass.core.engine.local.LocalEngines
 import com.smnexstudio.panelglass.core.engine.local.ModelStores
 import com.smnexstudio.panelglass.core.engine.local.LocalModel
 import com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore
+import com.smnexstudio.panelglass.core.data.cache.PatchCache
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.model.ModelState
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +38,7 @@ class PanelglassApp : Application() {
     @Inject lateinit var modelStores: ModelStores
     @Inject lateinit var packs: LanguagePackStore
     @Inject lateinit var settingsRepo: SettingsRepository
+    @Inject lateinit var patchCache: PatchCache
     @Inject lateinit var userFonts: UserFontStore
     @Inject lateinit var lama: LamaInpainter
     @Inject lateinit var mangaOcrStore: MangaOcrStore
@@ -54,6 +56,11 @@ class PanelglassApp : Application() {
         // Debug: `files/debug-llm-compare` present -> translate fixed lines with every installed on-device model.
         if (LlmCompare.trigger(this) != null) {
             CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { LlmCompare.run(this@PanelglassApp, locals, modelStores) }
+        }
+        // The page cache cap follows Settings › Storage: applied at every start, and the moment he moves it.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            settingsRepo.settings.map { it.pageCacheMb }.distinctUntilChanged()
+                .collect { patchCache.setCap(it * 1024L * 1024L) }
         }
         followDownloadNetwork()
         startupDownloads()

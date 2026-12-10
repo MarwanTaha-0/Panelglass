@@ -845,6 +845,11 @@
     <string name="set_history_section">History</string>
     <string name="set_cache_title">Translated pages cache</string>
     <string name="set_cache_note">Kept so a page you saw opens at once · %1$s</string>
+    <string name="set_cache_cap">Maximum size</string>
+    <string name="set_cache_cap_note">Oldest pages go first when the cache is full</string>
+    <string name="set_cache_cap_value">%1$d MB</string>
+    <string name="set_cache_cap_less">Smaller</string>
+    <string name="set_cache_cap_more">Bigger</string>
     <string name="set_studio_background">Background translation</string>
     <string name="set_studio_waits">A run also waits by itself while</string>
     <string name="set_wait_hot">the phone is too hot</string>
