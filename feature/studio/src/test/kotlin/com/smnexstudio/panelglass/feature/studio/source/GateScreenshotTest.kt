@@ -2,7 +2,6 @@ package com.smnexstudio.panelglass.feature.studio.source
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import android.graphics.Bitmap
@@ -43,7 +42,9 @@ class GateScreenshotTest {
     fun theGatesQuestionsAreDrawn() {
         compose.setContent {
             PanelglassTheme(AppTheme.PANEL_POP) {
-                Box(Modifier.fillMaxSize().background(Color(0xFFF2F1EC))) {
+                // Wrap content, so the picture shows the height the sheet itself would take rather than a body
+                // stretched down a whole screen.
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF2F1EC))) {
                     GateSheetBody(questions = questions)
                 }
             }
@@ -55,7 +56,7 @@ class GateScreenshotTest {
     fun aSingleQuestionIsDrawn() {
         compose.setContent {
             PanelglassTheme(AppTheme.DEFAULT) {
-                Box(Modifier.fillMaxSize().background(Color(0xFFF7F6F2))) {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
                     GateSheetBody(questions = listOf(BatchPreflight.Question.ChapterTooLong("Ch 003 - Long One", 512)))
                 }
             }
