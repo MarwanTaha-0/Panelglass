@@ -169,6 +169,47 @@ object BatchPreflight {
         else -> options(question).firstOrNull()?.takeIf { it !is Option.DeleteForever }
     }
 
+    /**
+     * The chapters one batch runs once every row has its own answer.
+     *
+     * [answers] is one answer per question, in the order of [questions], and null where a row answers through a control
+     * of its own (the cover grid). A row that was given no answer falls back to the one it recommends, so a batch never
+     * starts on an answer nobody gave, and a row that recommends nothing changes nothing here.
+     *
+     * Only the answers that decide which chapters run are applied: leaving one out, keeping one of two that share a
+     * number, and starting with the first chapters up to the cap. Every other answer is about where or how the run
+     * writes, which the runner is given separately, so this stays the one place that says what runs.
+     */
+    fun plan(questions: List<Question>, answers: List<Option?>, chosen: List<SourceChapter>): List<SourceChapter> {
+        var run = chosen
+        var cap: Int? = null
+        questions.forEachIndexed { index, question ->
+            val answer = answers.getOrNull(index) ?: recommended(question) ?: return@forEachIndexed
+            when (answer) {
+                // A chapter the folder already holds is left out by its number: that answer names the folder that is
+                // there, and the chapter to drop is the one the sheet selected carrying the same number.
+                is Option.Skip -> {
+                    run = if (question is Question.ChapterExists) {
+                        run.filterNot { it.number != null && it.number == question.number }
+                    } else {
+                        run.filterNot { it.name == answer.chapter }
+                    }
+                }
+                // Two chapters carry the same number and he kept one: the answer names the one to keep.
+                is Option.RunFirst -> {
+                    if (question is Question.NumberUsedTwice) {
+                        run = run.filterNot { it.number == question.number && it.name != answer.name }
+                    }
+                }
+                // The cap is applied last, after the rows above have taken chapters out: cutting first and then
+                // dropping one would leave a batch shorter than the number of chapters he agreed to run.
+                is Option.FirstChapters -> cap = answer.cap
+                else -> Unit
+            }
+        }
+        return cap?.let { run.take(it) } ?: run
+    }
+
     /** The questions, in the order they should be shown; empty means the batch can start on its own. */
     data class Result(val questions: List<Question>) {
         val clean: Boolean get() = questions.isEmpty()
