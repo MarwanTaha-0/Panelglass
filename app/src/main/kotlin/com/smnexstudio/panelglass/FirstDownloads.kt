@@ -24,13 +24,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smnexstudio.panelglass.core.ui.numberedPlural
 import com.smnexstudio.panelglass.core.ui.westernFileSize
 import com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore
 import com.smnexstudio.panelglass.core.model.ModelState
@@ -83,17 +83,35 @@ object FirstDownloads {
  */
 @Composable
 fun FirstDownloadsDialog(items: List<FirstDownload>, onDownload: (wifiOnly: Boolean) -> Unit, onLater: () -> Unit) {
-    val context = LocalContext.current
     var wifiOnly by rememberSaveable { mutableStateOf(true) }
-    val total = items.sumOf { it.bytes }
     StickerDialog(onDismiss = onLater) {
+        FirstDownloadsBody(items, wifiOnly, onWifiOnly = { wifiOnly = it }, onDownload = onDownload, onLater = onLater)
+    }
+}
+
+/**
+ * What the setup card says, without the dialog around it: the list with its total, the Wi-Fi choice, and the two ways
+ * out. The chosen network is passed in rather than held here, so a frame can show the card at a known state.
+ */
+@Composable
+fun FirstDownloadsBody(
+    items: List<FirstDownload>,
+    wifiOnly: Boolean,
+    onWifiOnly: (Boolean) -> Unit,
+    onDownload: (wifiOnly: Boolean) -> Unit,
+    onLater: () -> Unit,
+) {
+    val context = LocalContext.current
+    val total = items.sumOf { it.bytes }
         Text(
             stringResource(UiR.string.setup_title), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp,
             color = Tokens.Ink, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            pluralStringResource(UiR.plurals.setup_components, items.size, items.size, westernFileSize(context, total)),
+            // The count is Western like every other number on the card: the plural still picks the form Arabic asks for
+            // (3 عناصر, not ٣ عناصر), and only its digits are held to Western.
+            numberedPlural(UiR.plurals.setup_components, items.size, items.size, westernFileSize(context, total)),
             fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 13.sp, color = Tokens.InkSoft,
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
         )
@@ -108,8 +126,8 @@ fun FirstDownloadsDialog(items: List<FirstDownload>, onDownload: (wifiOnly: Bool
         Spacer(Modifier.height(16.dp))
         Text(stringResource(UiR.string.setup_over), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 13.sp, color = Tokens.Ink)
         Column(Modifier.selectableGroup()) {
-            NetworkChoice(stringResource(UiR.string.setup_wifi), wifiOnly) { wifiOnly = true }
-            NetworkChoice(stringResource(UiR.string.setup_any), !wifiOnly) { wifiOnly = false }
+            NetworkChoice(stringResource(UiR.string.setup_wifi), wifiOnly) { onWifiOnly(true) }
+            NetworkChoice(stringResource(UiR.string.setup_any), !wifiOnly) { onWifiOnly(false) }
         }
         Text(stringResource(UiR.string.setup_note), fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 16.sp, color = Tokens.InkFaint)
         Spacer(Modifier.height(18.dp))
@@ -118,7 +136,6 @@ fun FirstDownloadsDialog(items: List<FirstDownload>, onDownload: (wifiOnly: Bool
             Spacer(Modifier.width(8.dp))
             PrimaryPill(stringResource(UiR.string.action_download).uppercase(), letterSpaced = true, onClick = { onDownload(wifiOnly) })
         }
-    }
 }
 
 @Composable
