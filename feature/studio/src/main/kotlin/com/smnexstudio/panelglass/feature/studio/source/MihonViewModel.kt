@@ -23,6 +23,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -107,23 +108,31 @@ class MihonViewModel @Inject constructor(
         val paused: Boolean,
         val running: Boolean,
         val canCarryOn: Boolean,
+        /**
+         * Files the copy-in left out because they could not be read as pages. He asked for a report of what was
+         * skipped and why, and the copy-in is the only place that knows: the scan counts pages without opening them,
+         * so a chapter can look complete and still arrive with fewer pages than it holds.
+         */
+        val leftOut: Int = 0,
     )
 
-    val progress: StateFlow<Progress?> = runner.queue
-        .map { q ->
-            q?.let {
-                Progress(
-                    position = it.position,
-                    size = it.size,
-                    pagesDone = it.pagesDone,
-                    pagesTotal = it.pagesTotal,
-                    paused = it.paused,
-                    running = it.active,
-                    canCarryOn = !it.active && it.items.any { item -> item.status == BatchStatus.CANCELLED },
-                )
-            }
+    /** Files the copy-in left out of the batch that is running; 0 until a copy-in skips something. */
+    private val leftOut = MutableStateFlow(0)
+
+    val progress: StateFlow<Progress?> = combine(runner.queue, leftOut) { q, skipped ->
+        q?.let {
+            Progress(
+                position = it.position,
+                size = it.size,
+                pagesDone = it.pagesDone,
+                pagesTotal = it.pagesTotal,
+                paused = it.paused,
+                running = it.active,
+                canCarryOn = !it.active && it.items.any { item -> item.status == BatchStatus.CANCELLED },
+                leftOut = skipped,
+            )
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Stops the batch after the page it is on; the chapters already done stay, and the rest can be carried on later. */
     fun cancelBatch() = runner.cancel()
@@ -398,14 +407,19 @@ class MihonViewModel @Inject constructor(
             val existing = repo.allMangas().firstOrNull { it.title.trim().equals(template.title, ignoreCase = true) }
             var mangaId = existing?.id
             starting.value = Starting(series.name, 0, chosen.size)
+            // What the copy-in had to leave behind, counted as it goes: a chapter whose folder held a file that is not
+            // a page still arrives with fewer pages, and without this the batch would say nothing about it.
+            var skipped = 0
             val copied = try {
                 chapters.copy(madeManga = existing == null, chosen = chosen, onProgress = { done, total ->
                     starting.value = Starting(series.name, done, total)
                 }) { chapter ->
-                    val pages = when (chapter.format) {
-                        ChapterFormat.FOLDER -> importer.images(scan.pages(chapter)) { _, _ -> }.pages
-                        else -> importer.archive(chapter.uri) { _, _ -> }.pages
-                    }.map { it.page }
+                    val staging = when (chapter.format) {
+                        ChapterFormat.FOLDER -> importer.images(scan.pages(chapter)) { _, _ -> }
+                        else -> importer.archive(chapter.uri) { _, _ -> }
+                    }
+                    skipped += staging.skipped.size
+                    val pages = staging.pages.map { it.page }
                     if (pages.isEmpty()) return@copy null
                     val row = Chapter(mangaId = 0, number = chapter.number, title = chapter.title)
                     val open = mangaId
@@ -417,6 +431,7 @@ class MihonViewModel @Inject constructor(
                 }
             } finally {
                 starting.value = null
+                leftOut.value = skipped
             }
             if (copied.chapterIds.isNotEmpty()) {
                 // The cover he picked goes in before the batch starts, and only into a folder that holds none: the

@@ -391,6 +391,14 @@ internal fun BatchProgressSheetBody(
             ),
             fontSize = 14.sp, color = Tokens.InkSoft, modifier = Modifier.padding(start = 4.dp, top = 6.dp),
         )
+        // What the copy-in could not bring in, said once on the sheet he is looking at: a chapter that arrives with
+        // fewer pages than its folder holds is otherwise a silence, and he asked for the skips to be reported.
+        if (progress.leftOut > 0) {
+            Text(
+                pluralStringResource(UiR.plurals.studio_progress_left_out, progress.leftOut, progress.leftOut),
+                fontSize = 12.sp, color = Tokens.InkFaint, modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+            )
+        }
         if (progress.paused) {
             Text(
                 stringResource(UiR.string.studio_progress_paused_note), fontSize = 12.sp, color = Tokens.InkFaint,

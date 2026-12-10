@@ -1,0 +1,57 @@
+package com.smnexstudio.panelglass.feature.studio.source
+
+import android.content.Context
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.model.AppTheme
+import com.smnexstudio.panelglass.core.ui.PanelglassTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import com.smnexstudio.panelglass.core.ui.R as UiR
+
+/**
+ * What the batch sheet says about the files the copy-in could not bring in.
+ *
+ * A chapter whose folder holds a file that is not a page still arrives with fewer pages, and the copy-in is the only
+ * place that knows: the scan counts pages by name without opening them. He asked for the skips to be reported, so the
+ * sheet carries the count while the batch runs and after it stops, and says nothing at all when nothing was left out.
+ * Compose on Robolectric (JUnit 4 via vintage).
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class BatchProgressSheetTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    private fun running(leftOut: Int) = MihonViewModel.Progress(
+        position = 3, size = 12, pagesDone = 41, pagesTotal = 186,
+        paused = false, running = true, canCarryOn = false, leftOut = leftOut,
+    )
+
+    private fun sheet(leftOut: Int) {
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                BatchProgressSheetBody(running(leftOut))
+            }
+        }
+    }
+
+    @Test
+    fun theFilesTheCopyInLeftOutAreCountedOnTheSheet() {
+        sheet(leftOut = 3)
+        val said = context.resources.getQuantityString(UiR.plurals.studio_progress_left_out, 3, 3)
+        compose.onNodeWithText(said).assertExists()
+    }
+
+    @Test
+    fun aBatchThatLeftNothingOutSaysNothingAboutIt() {
+        sheet(leftOut = 0)
+        val wouldSay = context.resources.getQuantityString(UiR.plurals.studio_progress_left_out, 0, 0)
+        compose.onNodeWithText(wouldSay).assertDoesNotExist()
+    }
+}

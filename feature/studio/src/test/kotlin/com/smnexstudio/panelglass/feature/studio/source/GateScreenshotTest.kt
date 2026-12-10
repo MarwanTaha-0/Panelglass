@@ -92,7 +92,10 @@ class GateScreenshotTest {
             PanelglassTheme(AppTheme.DEFAULT) {
                 Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
                     BatchProgressSheetBody(
-                        MihonViewModel.Progress(position = 3, size = 12, pagesDone = 41, pagesTotal = 186, paused = false, running = true, canCarryOn = false),
+                        MihonViewModel.Progress(
+                            position = 3, size = 12, pagesDone = 41, pagesTotal = 186, paused = false, running = true,
+                            canCarryOn = false, leftOut = 3,
+                        ),
                     )
                 }
             }
