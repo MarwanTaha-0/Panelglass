@@ -197,15 +197,16 @@ class StudioTranslator @Inject constructor(
         val page = repo.getPage(pageId) ?: return@withLock null
         val all = repo.bubbleList(pageId).filter { !it.ignored }
         val bubble = all.firstOrNull { it.id == bubbleId } ?: return@withLock null
-        val cfg = when (val s = setup(page.chapterId)) {
-            is Setup.Ready -> s.cfg
-            is Setup.Refused -> return@withLock s.failure
+        val setup = setup(page.chapterId)
+        val cfg = when (setup) {
+            is Setup.Ready -> setup.cfg
+            is Setup.Refused -> return@withLock setup.failure
             null -> return@withLock null
         }
         val loaded = loader.load(repo.files.file(page.file), cfg.pagePixelBudget)
             ?: return@withLock EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)
         try {
-            val out = stages.translate(loaded.bitmap, listOf(RegionScale.scale(regionOf(bubble), loaded.scale)), cfg, contextOf(all.takeWhile { it.id != bubbleId }), fonts = s.fonts)
+            val out = stages.translate(loaded.bitmap, listOf(RegionScale.scale(regionOf(bubble), loaded.scale)), cfg, contextOf(all.takeWhile { it.id != bubbleId }))
             repo.saveTranslation(page, listOf(applied(bubble, out, 0, loaded.scale)))
             null
         } catch (e: EngineException) {
@@ -222,9 +223,10 @@ class StudioTranslator @Inject constructor(
      */
     suspend fun addBubble(pageId: Long, rect: IntRect, kind: RegionKind): Pair<Long?, EngineFailure?> = one.withLock {
         val page = repo.getPage(pageId) ?: return@withLock null to null
-        val cfg = when (val s = setup(page.chapterId)) {
-            is Setup.Ready -> s.cfg
-            is Setup.Refused -> return@withLock addUnread(page, rect, kind) to s.failure
+        val setup = setup(page.chapterId)
+        val cfg = when (setup) {
+            is Setup.Ready -> setup.cfg
+            is Setup.Refused -> return@withLock addUnread(page, rect, kind) to setup.failure
             null -> return@withLock null to null
         }
         val loaded = loader.load(repo.files.file(page.file), cfg.pagePixelBudget)
@@ -241,7 +243,7 @@ class StudioTranslator @Inject constructor(
             val saved = bubble.copy(id = id)
             val failure = try {
                 val prior = contextOf(repo.bubbleList(pageId).filter { !it.ignored && it.id != id })
-                val out = stages.translate(loaded.bitmap, listOf(RegionScale.scale(regionOf(saved), loaded.scale)), cfg, prior, fonts = s.fonts)
+                val out = stages.translate(loaded.bitmap, listOf(RegionScale.scale(regionOf(saved), loaded.scale)), cfg, prior)
                 repo.saveTranslation(repo.getPage(pageId) ?: page, listOf(applied(saved, out, 0, loaded.scale)))
                 null
             } catch (e: EngineException) {
@@ -272,9 +274,10 @@ class StudioTranslator @Inject constructor(
     }
 
     internal suspend fun run(chapterId: Long, redo: Boolean = false) {
-        val cfg = when (val s = setup(chapterId)) {
-            is Setup.Ready -> s.cfg
-            is Setup.Refused -> { set(ChapterRun(chapterId, RunPhase.FAILED, failure = s.failure)); return }
+        val setup = setup(chapterId)
+        val cfg = when (setup) {
+            is Setup.Ready -> setup.cfg
+            is Setup.Refused -> { set(ChapterRun(chapterId, RunPhase.FAILED, failure = setup.failure)); return }
             null -> return
         }
         // Translate again: every page loses its stages before anything is done (an engine that cannot be used has
@@ -430,7 +433,7 @@ class StudioTranslator @Inject constructor(
             ?: throw EngineException(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE))
         val out = try {
             val regions = bubbles.map { RegionScale.scale(regionOf(it), loaded.scale) }
-            stages.translate(loaded.bitmap, regions, cfg, prior, fonts = s.fonts)
+            stages.translate(loaded.bitmap, regions, cfg, prior)
         } finally {
             loaded.bitmap.recycle()
         }

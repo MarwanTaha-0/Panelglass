@@ -14,6 +14,8 @@ import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.MangaStatus
 import com.smnexstudio.panelglass.core.model.FontRole
+import com.smnexstudio.panelglass.core.model.RoleFonts
+import com.smnexstudio.panelglass.core.render.StudioFonts
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.feature.studio.importer.StudioImporter
@@ -93,6 +95,16 @@ class MihonViewModel @Inject constructor(
     fun setContextMode(v: ContextMode) = viewModelScope.launch { settings.setContextMode(v) }
     fun setPatchQuality(v: Int) = viewModelScope.launch { settings.setPatchQuality(v) }
     fun setPagePixelBudget(v: Int) = viewModelScope.launch { settings.setPagePixelBudget(v) }
+
+    init {
+        // Every drawing path asks StudioFonts what Auto means, so the object is kept in step with the settings rather
+        // than each path reading them: one place, and a choice applies to the next page drawn.
+        viewModelScope.launch {
+            settings.settings.collect { s ->
+                StudioFonts.roleFonts = RoleFonts(s.fontDialogue, s.fontCaption, s.fontSfx).takeUnless { it.isAuto }
+            }
+        }
+    }
 
     /** The Studio's favourite fonts, for the font browser's star. */
     val fontFavourites: Flow<List<String>> = settings.fontFavourites

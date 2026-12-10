@@ -90,7 +90,7 @@ fun MihonScreen(
     }
     val open = (ui as? MihonUi.Chapters)?.series
     val settings by vm.current.collectAsStateWithLifecycle()
-    val fontFavourites by vm.fontFavourites.collectAsStateWithLifecycle()
+    val fontFavourites by vm.fontFavourites.collectAsStateWithLifecycle(initialValue = emptyList())
     val gate by vm.gate.collectAsStateWithLifecycle()
     val starting by vm.starting.collectAsStateWithLifecycle()
     val problems by vm.problems.collectAsStateWithLifecycle()

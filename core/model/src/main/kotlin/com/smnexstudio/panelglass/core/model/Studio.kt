@@ -236,6 +236,13 @@ data class RoleFonts(
         else -> dialogue
     }
 
+    /** The font id for a [role], which is the same three types the settings and the font browser name. */
+    fun forRole(role: FontRole): String? = when (role) {
+        FontRole.DIALOGUE -> dialogue
+        FontRole.CAPTION -> caption
+        FontRole.SFX -> sfx
+    }
+
     /** Whether this says nothing about any type, so the page is drawn as it was before there was a choice. */
     val isAuto: Boolean get() = dialogue == null && caption == null && sfx == null
 

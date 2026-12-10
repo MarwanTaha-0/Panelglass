@@ -7,6 +7,7 @@ import android.graphics.fonts.FontFamily
 import android.graphics.fonts.FontStyle
 import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.RoleFonts
 import com.smnexstudio.panelglass.core.model.UserFont
 import org.json.JSONObject
 import java.io.File
@@ -58,6 +59,13 @@ object StudioFonts {
     private val broken = ConcurrentHashMap.newKeySet<String>()
     /** Where user font files live, set by the user font store. */
     @Volatile var userDir: File? = null
+
+    /**
+     * The font the user chose for each text type, or null when they chose none. This is what Auto means: a page drawn
+     * without a font of its own uses the user's choice for its kind of text, and the language's comic font only where
+     * they have not chosen. Kept here because every drawing path asks this object for its default.
+     */
+    @Volatile var roleFonts: RoleFonts? = null
 
     fun init(context: Context) {
         this.context = context.applicationContext
@@ -128,6 +136,8 @@ object StudioFonts {
 
     /** The plan's table itself, unchecked (tests compare it with the catalogue). */
     fun defaultId(tgt: Lang, role: FontRole): String {
+        // The user's own choice comes first: Auto is their font for this kind of text, not ours.
+        roleFonts?.forRole(role)?.let { return it }
         val c = FontEntry.CAT
         val sans = "${FontEntry.SYS}sans"
         return when (role) {
