@@ -14,6 +14,20 @@ import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.ProblemKind
 import com.smnexstudio.panelglass.core.model.SaveFailure
+import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.IntRect
+import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.ReadState
+import com.smnexstudio.panelglass.core.model.RegionKind
+import com.smnexstudio.panelglass.core.model.TextLine
+import com.smnexstudio.panelglass.core.model.TextRegion
+import com.smnexstudio.panelglass.core.model.TranslateConfig
+import com.smnexstudio.panelglass.core.ocr.raster.Raster
+import com.smnexstudio.panelglass.core.ocr.raster.RasterPixelSource
+import com.smnexstudio.panelglass.core.render.PatchEncoder
+import com.smnexstudio.panelglass.core.render.RegionRenderer
+import com.smnexstudio.panelglass.core.render.StudioFonts
+import com.smnexstudio.panelglass.core.render.TextEraser
 import com.smnexstudio.panelglass.core.ui.PanelglassTheme
 import org.junit.Rule
 import org.junit.Test
@@ -204,6 +218,33 @@ class GateScreenshotTest {
         capture("problems-list")
     }
 
+    /**
+     * One real Arabic line lettered by each of the five new families, through the path the app draws a page with
+     * ([RegionRenderer]), so the glyphs themselves can be looked at rather than only measured.
+     */
+    @Test
+    fun theFiveArabicFontsLetterARealLine() {
+        // The bundled fonts are read from the app's assets, so the Studio's font set has to be pointed at them first:
+        // this is the same call the app makes at startup.
+        StudioFonts.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        val renderer = RegionRenderer(TextEraser(), PatchEncoder())
+        val line = "السلام عليكم ورحمة الله"
+        val w = 600
+        val h = 320
+        val balloon = IntRect(20, 20, w - 20, h - 20)
+        val page = Raster(w, h, IntArray(w * h) { 0xFFFFFFFF.toInt() })
+        val region = TextRegion(
+            bbox = IntRect(60, 90, w - 60, 240), kind = RegionKind.ENCLOSED, text = line,
+            lines = listOf(TextLine(IntRect(60, 90, w - 60, 240), line, fontSizePx = 34f)),
+            container = balloon, state = ReadState.READ,
+        )
+        for (id in listOf("amiri", "almarai", "aref_ruqaa", "tajawal", "rakkas")) {
+            val cfg = TranslateConfig(Lang.AR, Lang.AR, EngineId.GOOGLE).copy(fontId = "cat:$id")
+            val patch = renderer.render(RasterPixelSource(page), region, line, cfg, null) ?: continue
+            save("arabic-$id", patch.image as Bitmap)
+        }
+    }
+
     @Test
     fun theCopyInWithItsCancelIsDrawn() {
         compose.setContent {
@@ -220,6 +261,14 @@ class GateScreenshotTest {
      * Draws the window the content is in. Compose's own captureToImage waits for a real draw pass, which a headless
      * render never performs, so it times out; drawing the view hierarchy onto a bitmap is what a headless run can do.
      */
+    /** Writes a bitmap the work itself produced, for the pictures that are not a screen. */
+    private fun save(name: String, bitmap: Bitmap) {
+        val dir = File("build/screenshots").apply { mkdirs() }
+        runCatching {
+            File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }.onFailure { e -> File(dir, "$name-failure.txt").writeText(e.stackTraceToString()) }
+    }
+
     private fun capture(name: String) {
         val dir = File("build/screenshots").apply { mkdirs() }
         runCatching {
