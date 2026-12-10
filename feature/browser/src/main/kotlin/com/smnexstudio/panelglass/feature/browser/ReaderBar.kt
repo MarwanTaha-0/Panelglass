@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.feature.browser
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,18 +11,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.filled.PictureInPictureAlt
-import androidx.compose.material.icons.outlined.PictureInPictureAlt as OutlinedPictureInPictureAlt
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.smnexstudio.panelglass.core.ui.TextAction
@@ -83,29 +86,44 @@ internal fun ReaderBarActive(
         // is four squares at 20 dp and said nothing, and an eye said hide rather than prepare.
         if (hiddenWindow != HiddenWindowOffer.NONE) {
             val refused = hiddenWindow == HiddenWindowOffer.REFUSED
-            // Off is the outlined glyph and working is the solid one, so the difference is a shape he can read at a
-            // glance rather than a colour that depends on the theme.
-            val working = hiddenWindow == HiddenWindowOffer.WORKING
+            val serving = hiddenWindow == HiddenWindowOffer.WORKING
             val testing = hiddenWindow == HiddenWindowOffer.TESTING
+            val description = stringResource(
+                if (refused) UiR.string.reader_hidden_window_refused else UiR.string.reader_hidden_window,
+            )
             IconButton(
                 onClick = { if (!refused && !testing) onHiddenWindow() },
                 enabled = !refused && !testing,
                 modifier = Modifier.size(32.dp),
             ) {
-                // The proof is running: a small spinner in the icon's own slot, so the row keeps its height and the tap
-                // reads as work in progress rather than as nothing.
-                if (testing) CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp,
-                    color = Tokens.Yellow,
-                ) else Icon(
-                    if (working) Icons.Filled.PictureInPictureAlt else Icons.Outlined.OutlinedPictureInPictureAlt,
-                    contentDescription = stringResource(
-                        if (refused) UiR.string.reader_hidden_window_refused else UiR.string.reader_hidden_window,
-                    ),
-                    tint = if (refused) Tokens.InkFaint else Tokens.Yellow,
-                    modifier = Modifier.size(20.dp),
-                )
+                when {
+                    // The proof is running: a small spinner in the icon's own slot, so the row keeps its height and the
+                    // tap reads as work in progress rather than as nothing.
+                    testing -> CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = Tokens.Yellow,
+                    )
+                    // Working inverts the same shape: a solid tile with the window knocked out of it. A filled inner
+                    // rectangle against an outlined one was too small a difference to read at this size, and this state
+                    // has to say "this is working" from a glance rather than from a comparison.
+                    serving -> Box(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(Tokens.Yellow)
+                            .semantics { contentDescription = description },
+                        contentAlignment = Alignment.BottomEnd,
+                    ) {
+                        Box(Modifier.padding(3.dp).size(7.dp).background(Tokens.Ink))
+                    }
+                    else -> Icon(
+                        Icons.Outlined.PictureInPictureAlt,
+                        contentDescription = description,
+                        tint = if (refused) Tokens.InkFaint else Tokens.Yellow,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         }
         // A running scan has its own action: Cancel scan keeps the session and the patches, and scrolls the page back to
