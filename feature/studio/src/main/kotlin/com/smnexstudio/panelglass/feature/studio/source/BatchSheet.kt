@@ -694,11 +694,17 @@ internal fun ProblemsSheetBody(
                     // counts the rest: "Ch 016 and 3 more" reads at a glance where the sentence has to be read.
                     val more = (problem.chapterIds.size - 1).coerceAtLeast(0)
                     Text(
-                        listOf(problem.series, problem.chapter).filter { it.isNotEmpty() }.joinToString(" · ") +
-                            if (more > 0) " " + numberedString(UiR.string.studio_problems_and_more, more) else "",
+                        listOf(problem.series, problem.chapter).filter { it.isNotEmpty() }.joinToString(" · "),
                         fontSize = 15.sp, color = Tokens.Ink,
                         fontWeight = FontWeight.W600, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = 4.dp),
+                    )
+                    // The count of the chapters behind this one goes on its own line. Appended to a Latin series name it
+                    // read "Solo Leveling · Ch 016 و3 غيرها": one run of text switching direction mid-sentence, which an
+                    // Arabic reader parses backwards.
+                    if (more > 0) Text(
+                        numberedString(UiR.string.studio_problems_and_more, more),
+                        fontSize = 12.sp, color = Tokens.InkSoft, modifier = Modifier.padding(start = 4.dp, top = 1.dp),
                     )
                     Text(
                         problemLine(problem), fontSize = 13.sp, color = Tokens.InkSoft,
@@ -730,8 +736,11 @@ internal fun ProblemsSheetBody(
             }
         }
         Spacer(Modifier.height(10.dp))
+        // "Done" closes the sheet, so it wears the pill the app gives every final action instead of the text action the
+        // rows use. Drawn as one more row link it read as belonging to the last chapter above it: same size, same
+        // colour, same weight, and the row links are what it sat beside.
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            TextAction(stringResource(UiR.string.studio_problems_done), onClick = onDismiss)
+            PrimaryPill(stringResource(UiR.string.studio_problems_done).uppercase(), onClick = onDismiss, letterSpaced = true)
         }
         Spacer(Modifier.height(12.dp))
     }

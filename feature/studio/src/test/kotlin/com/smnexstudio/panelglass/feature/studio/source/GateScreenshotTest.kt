@@ -539,6 +539,34 @@ class GateScreenshotTest {
     }
 
     /**
+     * The same list as the app draws it for an Arabic reader: every string on it comes from resources, so this frame is
+     * the proof that the screen was translated rather than left in English.
+     */
+    @Test
+    @Config(qualifiers = "ar-rEG-ldrtl-w411dp-h914dp-xxhdpi")
+    fun theChaptersThatCouldNotBeFinishedReadInArabic() {
+        val problems = listOf(
+            BatchProblem(chapterId = 1, chapter = "Ch 014", series = "Solo Leveling", kind = ProblemKind.PAGES_FAILED, pages = 3, at = 1L),
+            BatchProblem(
+                chapterId = 2, chapter = "Ch 015", series = "Solo Leveling", kind = ProblemKind.SAVE_FAILED,
+                detail = "local/Solo Leveling/Ch 015", failure = SaveFailure.WRITE_FAILED, at = 2L,
+            ),
+            BatchProblem(
+                chapterId = 3, chapter = "Ch 016", series = "Solo Leveling", kind = ProblemKind.SAVE_STOPPED, pages = 4,
+                chapterIds = listOf(3L, 4L, 5L, 6L), at = 3L,
+            ),
+        )
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
+                    ProblemsSheetBody(problems = problems)
+                }
+            }
+        }
+        capture("problems-list-ar")
+    }
+
+    /**
      * One real Arabic line lettered by each of the five new families, through the path the app draws a page with
      * ([RegionRenderer]), so the glyphs themselves can be looked at rather than only measured.
      */
