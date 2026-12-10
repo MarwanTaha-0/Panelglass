@@ -45,6 +45,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import com.smnexstudio.panelglass.core.ui.bidiIsolated
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /**
@@ -107,7 +108,8 @@ class SettingsScreenTest {
         screen()
         compose.onNodeWithText(s(UiR.string.settings_title)).assertExists()
         assertTrue(shown(EngineId.GOOGLE.uiName(context)))
-        assertTrue(shown(Lang.JA.uiName() + " → " + Lang.EN.uiName()))
+        // The language names are isolated runs inside the sentence, so a Latin name keeps its own order on an Arabic screen.
+        assertTrue(shown(bidiIsolated(Lang.JA.uiName()) + " → " + bidiIsolated(Lang.EN.uiName())))
         assertTrue(shown(s(UiR.string.studio_sfx_replace)))
         assertTrue(shown(s(UiR.string.update_version, "")))
     }
@@ -143,7 +145,8 @@ class SettingsScreenTest {
     @Test fun searchSaysWhenNothingMatches() {
         screen()
         compose.onNode(hasSetTextAction()).performTextReplacement("zzqqzz")
-        eventually { shown(s(UiR.string.set_search_none, "zzqqzz")) }
+        // The query is an isolated run in the sentence, since it can be in any language.
+        eventually { shown(s(UiR.string.set_search_none, bidiIsolated("zzqqzz"))) }
     }
 
     @Test fun backReturnsToTheHub() {
