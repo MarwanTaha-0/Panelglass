@@ -226,7 +226,7 @@ fun ReaderScreen(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
                 TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft) { confirmScan = null }
                 Spacer(Modifier.width(4.dp))
-                TextAction(stringResource(UiR.string.reader_scan_start), Tokens.Yellow) {
+                TextAction(stringResource(UiR.string.reader_scan_start), Tokens.AccentTextOnYellow) {
                     confirmScan = null
                     vm.startFullPage { captureViewport(webView) }
                 }
@@ -440,7 +440,7 @@ private fun ErrorRowTwoActions(
 ) {
     // Two actions do not fit beside a sentence: the message gets the line, the actions the one under it.
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp)) {
-        Text(message, style = MaterialTheme.typography.bodySmall, color = Tokens.Error)
+        Text(message, style = MaterialTheme.typography.bodySmall, color = Tokens.ErrorText)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextAction(action, Tokens.Sky, onAction)
             TextAction(action2, Tokens.Sky, onAction2)
@@ -451,7 +451,7 @@ private fun ErrorRowTwoActions(
 @Composable
 private fun ErrorRow(message: String, action: String?, onAction: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(message, style = MaterialTheme.typography.bodySmall, color = Tokens.Error, modifier = Modifier.weight(1f))
+        Text(message, style = MaterialTheme.typography.bodySmall, color = Tokens.ErrorText, modifier = Modifier.weight(1f))
         if (action != null && onAction != null) TextAction(action, Tokens.Sky, onAction)
     }
 }

@@ -973,4 +973,8 @@
         <item quantity="one">Das %d Kapitel, das er gespeichert hat, bleibt in deiner Bibliothek.</item>
         <item quantity="other">Die %d Kapitel, die er gespeichert hat, bleiben in deiner Bibliothek.</item>
     </plurals>
+
+    <!-- Themes: the four identities keep their names; the tone and the character lines are words -->
+    <string name="theme_tone_dark">Dunkel</string>
+    <string name="theme_tone_light">Hell</string>
 </resources>

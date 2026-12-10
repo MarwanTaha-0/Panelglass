@@ -148,11 +148,11 @@ internal fun TranslationCard(
                         val failure = run?.failure
                         when {
                             run?.phase == RunPhase.FAILED && failure != null && run.failedPages <= 1 && StudioTranslator.stopsTheRun(failure) ->
-                                Text(failureText(failure), style = MaterialTheme.typography.bodyMedium, color = Tokens.Error, modifier = Modifier.padding(top = 6.dp))
+                                Text(failureText(failure), style = MaterialTheme.typography.bodyMedium, color = Tokens.ErrorText, modifier = Modifier.padding(top = 6.dp))
                             run?.phase == RunPhase.FAILED && run.failedPages > 0 ->
                                 Text(
                                     stringResource(UiR.string.studio_pages_failed, run.failedPages) + (failure?.let { "\n" + failureText(it) }.orEmpty()),
-                                    style = MaterialTheme.typography.bodyMedium, color = Tokens.Error, modifier = Modifier.padding(top = 6.dp),
+                                    style = MaterialTheme.typography.bodyMedium, color = Tokens.ErrorText, modifier = Modifier.padding(top = 6.dp),
                                 )
                             run?.phase == RunPhase.CANCELLED ->
                                 Text(stringResource(UiR.string.studio_cancelled), style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft, modifier = Modifier.padding(top = 6.dp))

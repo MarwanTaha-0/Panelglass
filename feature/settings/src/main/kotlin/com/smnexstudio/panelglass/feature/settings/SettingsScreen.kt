@@ -358,7 +358,7 @@ internal fun PacksSheet(p: PackState, onDownload: (String) -> Unit, onDelete: (S
                     when {
                         tag == LanguagePackStore.BUILT_IN -> Unit
                         busy -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Tokens.Ink)
-                        p.has(tag) -> TextAction(stringResource(UiR.string.action_delete), Tokens.Error) { onDelete(tag) }
+                        p.has(tag) -> TextAction(stringResource(UiR.string.action_delete), Tokens.ErrorText) { onDelete(tag) }
                         p.failed == tag -> TextAction(stringResource(UiR.string.action_retry), Tokens.SkyDeep) { onDownload(tag) }
                         else -> TextAction(stringResource(UiR.string.action_download), Tokens.SkyDeep) { onDownload(tag) }
                     }
@@ -402,7 +402,7 @@ internal fun TryBox(
             Spacer(Modifier.height(8.dp))
             val (msg, action) = failureText(f)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(msg, style = MaterialTheme.typography.bodySmall, color = Tokens.Error, modifier = Modifier.weight(1f))
+                Text(msg, style = MaterialTheme.typography.bodySmall, color = Tokens.ErrorText, modifier = Modifier.weight(1f))
                 when (action) {
                     Action.ADD_KEY -> TextAction(stringResource(UiR.string.action_add_key), Tokens.SkyDeep) { onAddKey(f.engine) }
                     Action.USE_ON_DEVICE -> TextAction(stringResource(UiR.string.action_use_on_device), Tokens.SkyDeep, onUseOnDevice)
@@ -467,7 +467,7 @@ internal fun StudioStorage(list: List<MangaStorage>?, onDelete: (MangaStorage) -
                         m.manga.title,
                         pluralStringResource(UiR.plurals.studio_chapters, m.chapters, m.chapters) + " · " +
                             android.text.format.Formatter.formatShortFileSize(context, m.bytes),
-                        stringResource(UiR.string.action_delete), Tokens.Error, onAction = { onDelete(m) },
+                        stringResource(UiR.string.action_delete), Tokens.ErrorText, onAction = { onDelete(m) },
                     )
                 }
             }

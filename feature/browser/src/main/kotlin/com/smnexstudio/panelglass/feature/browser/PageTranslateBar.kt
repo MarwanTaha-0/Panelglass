@@ -79,8 +79,8 @@ internal fun PageTranslateBar(
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
             if (s.on && s.status == Status.NEEDS_PACK) TextAction(stringResource(UiR.string.action_download), Tokens.Yellow, onDownloadPacks)
-            else if (s.on) TextAction(stringResource(UiR.string.pt_show_original), Tokens.Yellow, onShowOriginal)
-            else TextAction(stringResource(UiR.string.pt_translate), Tokens.Yellow, onTranslate)
+            else if (s.on) TextAction(stringResource(UiR.string.pt_show_original), Tokens.AccentTextOnYellow, onShowOriginal)
+            else TextAction(stringResource(UiR.string.pt_translate), Tokens.AccentTextOnYellow, onTranslate)
         }
     }
 

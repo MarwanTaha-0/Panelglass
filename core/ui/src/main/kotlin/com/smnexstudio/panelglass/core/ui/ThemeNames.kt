@@ -22,13 +22,22 @@ fun themeName(theme: AppTheme): String {
     return if (theme.dark) "$name · ${stringResource(R.string.theme_tone_dark)}" else name
 }
 
-/** The theme's character line, e.g. "Comic · bold outlines". */
+/**
+ * The theme's character line, e.g. "Comic · bold outlines", with the tone on the end when the theme is a night one.
+ *
+ * The tone belongs here rather than only in the name: the grid shows each identity twice, so a line that said nothing
+ * about the tone would read the same on two different cards, and nothing on the card would tell them apart by ear or by
+ * a test's text match. The identity itself is still named on the line above it.
+ */
 @Composable
-fun themeTag(theme: AppTheme): String = when (theme.light) {
-    AppTheme.PANEL_POP -> stringResource(R.string.theme_tag_panel_pop)
-    AppTheme.SOFT_BLOOM -> stringResource(R.string.theme_tag_soft_bloom)
-    AppTheme.PAPER_INK -> stringResource(R.string.theme_tag_paper_ink)
-    else -> stringResource(R.string.theme_tag_default)
+fun themeTag(theme: AppTheme): String {
+    val character = when (theme.light) {
+        AppTheme.PANEL_POP -> stringResource(R.string.theme_tag_panel_pop)
+        AppTheme.SOFT_BLOOM -> stringResource(R.string.theme_tag_soft_bloom)
+        AppTheme.PAPER_INK -> stringResource(R.string.theme_tag_paper_ink)
+        else -> stringResource(R.string.theme_tag_default)
+    }
+    return if (theme.dark) "$character · ${stringResource(R.string.theme_tone_dark)}" else character
 }
 
 /**

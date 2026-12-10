@@ -631,12 +631,12 @@ private fun ReaderPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
 
         SectionLabel(stringResource(UiR.string.set_history_section))
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
-            ActionRow(stringResource(UiR.string.settings_history), stringResource(UiR.string.settings_history_clear), stringResource(UiR.string.action_clear), Tokens.Error, onAction = { vm.clearHistory() })
+            ActionRow(stringResource(UiR.string.settings_history), stringResource(UiR.string.settings_history_clear), stringResource(UiR.string.action_clear), Tokens.ErrorText, onAction = { vm.clearHistory() })
             CardDivider()
             ActionRow(
                 stringResource(UiR.string.set_cache_title),
                 stringResource(UiR.string.set_cache_note, storage?.let { Formatter.formatShortFileSize(context, it.cache) } ?: "…"),
-                stringResource(UiR.string.action_clear), Tokens.Error, onAction = { vm.clearPageCache() },
+                stringResource(UiR.string.action_clear), Tokens.ErrorText, onAction = { vm.clearPageCache() },
             )
         }
     }
@@ -685,7 +685,7 @@ private fun StudioPage(vm: SettingsViewModel, onBack: (() -> Unit)?, onManageFon
                 Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Tokens.InkFaint, modifier = Modifier.size(20.dp))
             }
             if (folderRefused) Text(
-                stringResource(UiR.string.studio_export_folder_refused), style = MaterialTheme.typography.bodySmall, color = Tokens.Error,
+                stringResource(UiR.string.studio_export_folder_refused), style = MaterialTheme.typography.bodySmall, color = Tokens.ErrorText,
                 modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
             )
         }

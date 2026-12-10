@@ -973,4 +973,8 @@
         <item quantity="one">इसने जो %d अध्याय सेव किया, वह आपकी लाइब्रेरी में रहता है।</item>
         <item quantity="other">इसने जो %d अध्याय सेव किए, वे आपकी लाइब्रेरी में रहते हैं।</item>
     </plurals>
+
+    <!-- Themes: the four identities keep their names; the tone and the character lines are words -->
+    <string name="theme_tone_dark">गहरा</string>
+    <string name="theme_tone_light">हल्का</string>
 </resources>

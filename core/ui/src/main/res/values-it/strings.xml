@@ -973,4 +973,8 @@
         <item quantity="one">Il %d capitolo che ha salvato resta nella tua libreria.</item>
         <item quantity="other">I %d capitoli che ha salvato restano nella tua libreria.</item>
     </plurals>
+
+    <!-- Themes: the four identities keep their names; the tone and the character lines are words -->
+    <string name="theme_tone_dark">Scuro</string>
+    <string name="theme_tone_light">Chiaro</string>
 </resources>

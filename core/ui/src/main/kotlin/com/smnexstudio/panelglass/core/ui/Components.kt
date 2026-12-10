@@ -393,7 +393,7 @@ fun ActionRow(title: String, subtitle: String, action: String?, actionColor: Col
 
 /** Text button in the token colours (SkyDeep for downloads, Error for delete/clear, InkSoft for cancel). */
 @Composable
-fun TextAction(text: String, color: Color = Tokens.SkyDeep, onClick: () -> Unit) {
+fun TextAction(text: String, color: Color = Tokens.AccentText, onClick: () -> Unit) {
     Text(
         text, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = color,
         modifier = Modifier.clip(RoundedCornerShape(Radii.round)).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),

@@ -949,4 +949,8 @@
     <plurals name="studio_cancel_ask_only_note">
         <item quantity="other">它儲存的 %d 章會留在你的書庫裡。</item>
     </plurals>
+
+    <!-- Themes: the four identities keep their names; the tone and the character lines are words -->
+    <string name="theme_tone_dark">深色</string>
+    <string name="theme_tone_light">淺色</string>
 </resources>

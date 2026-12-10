@@ -559,7 +559,7 @@ private fun ConfirmStep(vm: ExportViewModel) {
                     Text(tree(p), fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 19.sp, color = Tokens.Ink)
                 }
             }
-            if (refused) Text(stringResource(UiR.string.studio_export_folder_refused), style = MaterialTheme.typography.bodySmall, color = Tokens.Error)
+            if (refused) Text(stringResource(UiR.string.studio_export_folder_refused), style = MaterialTheme.typography.bodySmall, color = Tokens.ErrorText)
             if (p == null) Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(Modifier.size(24.dp), color = Tokens.Ink, strokeWidth = 2.dp)
             } else {
@@ -775,7 +775,7 @@ private fun ColumnScope.Finished(vm: ExportViewModel, run: ExportRun, onDone: ()
                         ExportError.NO_SPACE -> if (run.needBytes > 0) noSpaceText(run.needBytes, run.freeBytes) else stringResource(UiR.string.studio_storage_full)
                         else -> stringResource(UiR.string.studio_export_error_write)
                     },
-                    style = MaterialTheme.typography.bodyMedium, color = Tokens.Error, modifier = Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.bodyMedium, color = Tokens.ErrorText, modifier = Modifier.padding(top = 8.dp),
                 )
             }
         }

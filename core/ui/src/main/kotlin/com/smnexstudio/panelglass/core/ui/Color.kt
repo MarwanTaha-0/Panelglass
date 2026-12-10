@@ -22,15 +22,78 @@ data class PanelglassColors(
     val sky: Color,
     val skyDeep: Color,
     val error: Color,
-    /**
-     * What sits on [yellow]: the pill's lettering, a check mark, an icon on the accent. It cannot be [ink] in a dark
-     * theme, because there the ink is the light colour and the accent is still a light accent; it is the tone the
-     * accent itself needs under it.
-     */
-    val onAccent: Color,
     val tiles: List<Color>,
 ) {
     fun tileFor(name: String): Color = tiles[(name.hashCode() and 0x7fffffff) % tiles.size]
+
+    /**
+     * What sits on [yellow]: the pill's lettering, a check mark, an icon on the accent.
+     *
+     * Computed from the accent's own luminance rather than set by hand, because the hand-set value was wrong in exactly
+     * the two palettes where the accent is pale (white on lavender read at 2.1:1, dark on indigo at 1.7:1): a light
+     * accent needs dark lettering whatever the theme's own ink happens to be.
+     */
+    val onAccent: Color get() = readableOn(yellow)
+
+    /**
+     * The accent as *text* on the card. The accent is chosen to be a fill, and on a light ground a fill accent is too
+     * pale to read as a word (the link teal measured 2.6:1, the lavender 2.1:1), so text asks for this instead: the same
+     * hue walked toward the ink until it clears [TEXT_CONTRAST].
+     */
+    val accentText: Color get() = readableText(skyDeep, card)
+
+    /** The same for [yellow], for the places that draw a word in the accent itself. */
+    val accentTextOnYellow: Color get() = readableText(yellow, card)
+
+    /** Error as text: the fill error is picked to be seen as a shape, not to be read as a sentence on a pale card. */
+    val errorText: Color get() = readableText(error, card)
+}
+
+/** WCAG 2.1 contrast ratio between two opaque colours. */
+private fun contrastRatio(a: Color, b: Color): Float {
+    val la = a.relativeLuminance()
+    val lb = b.relativeLuminance()
+    val lighter = maxOf(la, lb)
+    val darker = minOf(la, lb)
+    return (lighter + 0.05f) / (darker + 0.05f)
+}
+
+private fun Color.relativeLuminance(): Float {
+    fun channel(c: Float): Float = if (c <= 0.03928f) c / 12.92f else ((c + 0.055f) / 1.055f).let { it * it * it }
+    return 0.2126f * channel(red) + 0.7152f * channel(green) + 0.0722f * channel(blue)
+}
+
+/** Body text has to clear 4.5:1; anything less is not a legible sentence at 12-14 sp. */
+internal const val TEXT_CONTRAST = 4.5f
+
+/**
+ * The lettering an accent needs under it: whichever of the ink and the paper reads better on it, so a pale accent gets
+ * dark lettering and a deep one gets light lettering without a palette having to say which it is.
+ */
+internal fun readableOn(accent: Color): Color {
+    val ink = Color(0xFF0A1019)
+    return if (contrastRatio(ink, accent) >= contrastRatio(Color.White, accent)) ink else Color.White
+}
+
+/**
+ * [colour] walked toward black (on a light ground) or toward white (on a dark one) in small steps until it clears
+ * [TEXT_CONTRAST] against [ground]. Walking rather than replacing keeps the hue: a darkened teal still reads as the
+ * theme's teal, which a switch to plain ink would not.
+ */
+internal fun readableText(colour: Color, ground: Color): Color {
+    if (contrastRatio(colour, ground) >= TEXT_CONTRAST) return colour
+    val toward = if (ground.relativeLuminance() > 0.5f) Color.Black else Color.White
+    var step = 0.05f
+    while (step <= 1f) {
+        val mixed = Color(
+            red = colour.red + (toward.red - colour.red) * step,
+            green = colour.green + (toward.green - colour.green) * step,
+            blue = colour.blue + (toward.blue - colour.blue) * step,
+        )
+        if (contrastRatio(mixed, ground) >= TEXT_CONTRAST) return mixed
+        step += 0.05f
+    }
+    return toward
 }
 
 /** Default theme — warm off-white, yellow pill, ink text. */
@@ -49,7 +112,6 @@ val DefaultColors = PanelglassColors(
     sky = Color(0xFFA2D4E6),
     skyDeep = Color(0xFF5BA9C7),
     error = Color(0xFFE5484D),
-    onAccent = Color(0xFF0A1019),
     tiles = listOf(
         Color(0xFFFFE9B8), Color(0xFFD5EEF7), Color(0xFFFFD9C2), Color(0xFFDDF3E1),
         Color(0xFFECE3FA), Color(0xFFFCE1EA), Color(0xFFE2ECFA), Color(0xFFEFF0C9),
@@ -72,7 +134,6 @@ val PanelPopColors = PanelglassColors(
     sky = Color(0xFFFFD23F),
     skyDeep = Color(0xFF2F6FED), // Comic blue
     error = Color(0xFFFF3B30),
-    onAccent = Color(0xFF111318),
     tiles = listOf(
         Color(0xFFFF3B30), // Red
         Color(0xFF2F6FED), // Blue
@@ -87,7 +148,7 @@ val SoftBloomColors = PanelglassColors(
     border = Color(0xFFEFE7FB),
     ink = Color(0xFF2E2140),
     inkRaised = Color(0xFF3B2D52),
-    inkSoft = Color(0xFF7B6E93),
+    inkSoft = Color(0xFF776A8F),
     inkFaint = Color(0xFFA59AB8),
     yellow = Color(0xFFB7A8F0), // Lavender
     yellowDeep = Color(0xFF9C87E8), // Deep lavender
@@ -96,7 +157,6 @@ val SoftBloomColors = PanelglassColors(
     sky = Color(0xFFEDE7FA),
     skyDeep = Color(0xFF9C87E8),
     error = Color(0xFFE5484D),
-    onAccent = Color.White,
     tiles = listOf(
         Color(0xFFA6E3C4), // Mint
         Color(0xFFFFC9B3), // Peach
@@ -120,7 +180,6 @@ val PaperInkColors = PanelglassColors(
     sky = Color(0xFFEAE6DF),
     skyDeep = Color(0xFF3A4562),
     error = Color(0xFFB33A3A),
-    onAccent = Color(0xFF211E1A),
     tiles = listOf(
         Color(0xFFEAE6DF), Color(0xFFE2DDD5), Color(0xFFD9D4CB),
     ),
@@ -146,7 +205,6 @@ val DefaultDarkColors = PanelglassColors(
     sky = Color(0xFF2A3F49),
     skyDeep = Color(0xFF7FC0D6),
     error = Color(0xFFFF6B6E),
-    onAccent = Color(0xFF14120E),
     tiles = listOf(
         Color(0xFF3A2F1D), Color(0xFF23353C), Color(0xFF3D2A22), Color(0xFF22322A),
         Color(0xFF2F2740), Color(0xFF3B2630), Color(0xFF24303F), Color(0xFF33341F),
@@ -173,7 +231,6 @@ val PanelPopDarkColors = PanelglassColors(
     sky = Color(0xFFFFD23F),
     skyDeep = Color(0xFF6E9BFF),
     error = Color(0xFFFF4B40),
-    onAccent = Color(0xFF0B0C10),
     tiles = listOf(
         Color(0xFFFF4B40),
         Color(0xFF6E9BFF),
@@ -201,7 +258,6 @@ val SoftBloomDarkColors = PanelglassColors(
     sky = Color(0xFF2B2340),
     skyDeep = Color(0xFFA78BEF),
     error = Color(0xFFFF7A85),
-    onAccent = Color(0xFF170F2B),
     tiles = listOf(
         Color(0xFF2F4C40),
         Color(0xFF4C352B),
@@ -228,7 +284,6 @@ val PaperInkDarkColors = PanelglassColors(
     sky = Color(0xFF232220),
     skyDeep = Color(0xFFA8B6D8),
     error = Color(0xFFD9736F),
-    onAccent = Color(0xFF121211),
     tiles = listOf(
         Color(0xFF232220), Color(0xFF2A2724), Color(0xFF312D29),
     ),
@@ -261,6 +316,9 @@ object Tokens {
     val Border: Color @Composable get() = LocalPanelglassColors.current.border
     val Error: Color @Composable get() = LocalPanelglassColors.current.error
     val OnAccent: Color @Composable get() = LocalPanelglassColors.current.onAccent
+    val AccentText: Color @Composable get() = LocalPanelglassColors.current.accentText
+    val AccentTextOnYellow: Color @Composable get() = LocalPanelglassColors.current.accentTextOnYellow
+    val ErrorText: Color @Composable get() = LocalPanelglassColors.current.errorText
     val Tiles: List<Color> @Composable get() = LocalPanelglassColors.current.tiles
 
     @Composable

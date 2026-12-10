@@ -214,7 +214,7 @@ fun MangaScreen(
             Stats(chapters.size, pages, reviewed)
             SummaryCard(m, onEdit = { editing = true }, onChangeCover = { changingCover = true })
             if (coverFailed) Text(
-                stringResource(UiR.string.studio_cover_failed), style = MaterialTheme.typography.bodySmall, color = Tokens.Error,
+                stringResource(UiR.string.studio_cover_failed), style = MaterialTheme.typography.bodySmall, color = Tokens.ErrorText,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

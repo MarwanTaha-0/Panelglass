@@ -246,7 +246,7 @@ private fun Review(vm: ImportViewModel, saving: Boolean) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     stringResource(UiR.string.studio_import_skipped, skipped.joinToString(", ") { (n, r) -> n.substringAfterLast('/') + " (" + reasons.getValue(r) + ")" }),
-                    style = MaterialTheme.typography.bodySmall, color = Tokens.Error,
+                    style = MaterialTheme.typography.bodySmall, color = Tokens.ErrorText,
                 )
             }
         }
