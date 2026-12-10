@@ -50,6 +50,7 @@ import com.smnexstudio.panelglass.core.ui.ChoiceSheet
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.TextAction
+import com.smnexstudio.panelglass.core.ui.Radii
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
@@ -705,10 +706,13 @@ private fun CoverPicker(covers: List<CoverCandidate>, chosen: Uri?, onChoose: (U
         // answer that says so in words. One step larger than the sheet's other text actions, because it is the
         // answer next to the pictures rather than a link at the foot.
         Box(Modifier.padding(top = 4.dp)) {
-            TextAction(
+            // Drawn here rather than with TextAction so it can be one step larger than the sheet's other actions: it
+            // is the answer next to the pictures, not a link at the foot of the sheet.
+            Text(
                 stringResource(UiR.string.studio_gate_cover_leave),
-                onClick = { onChoose(null) },
-                fontSize = 16.sp,
+                fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 16.sp, color = Tokens.SkyDeep,
+                modifier = Modifier.clip(RoundedCornerShape(Radii.round)).clickable { onChoose(null) }
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
             )
         }
     }
