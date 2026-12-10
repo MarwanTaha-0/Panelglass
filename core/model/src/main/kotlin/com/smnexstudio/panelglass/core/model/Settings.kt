@@ -53,6 +53,16 @@ data class Settings(
      * the point is to meet a finished page instead of a spinner, and the cost is calls he did not ask for page by page.
      */
     val readerPrefetch: Int = 3,
+    /**
+     * Sites whose prepare-ahead translation was checked against the viewport path and agreed, so their pages may be
+     * prepared by image identity. Empty until a site passes, which is why a site he has never read never prefetches.
+     */
+    val prefetchTrustedSites: Set<String> = emptySet(),
+    /**
+     * Sites whose check disagreed. Kept for good: a site that produced a different translation once keeps today's
+     * spinner, because a wrong page is worse than a slow one and nothing in the app can tell them apart later.
+     */
+    val prefetchRejectedSites: Set<String> = emptySet(),
     val translateOnOpen: Boolean = false,
     val blockListUpdatedAt: Long = 0L,
     val appTheme: AppTheme = AppTheme.DEFAULT,

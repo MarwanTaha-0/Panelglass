@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.model.BubbleFont
 import com.smnexstudio.panelglass.core.model.BatchProblem
@@ -68,6 +69,8 @@ class SettingsRepository @Inject constructor(
         val quality = intPreferencesKey("patchQuality")
         val pageBudget = intPreferencesKey("pagePixelBudget")
         val readerPrefetch = intPreferencesKey("readerPrefetch")
+        val prefetchTrusted = stringSetPreferencesKey("prefetchTrustedSites")
+        val prefetchRejected = stringSetPreferencesKey("prefetchRejectedSites")
         val translateOnOpen = booleanPreferencesKey("translateOnOpen")
         val blockListUpdatedAt = longPreferencesKey("blockListUpdatedAt")
         val contextMode = stringPreferencesKey("contextMode")
@@ -135,6 +138,8 @@ class SettingsRepository @Inject constructor(
             patchQuality = p[K.quality] ?: d.patchQuality,
             pagePixelBudget = (p[K.pageBudget] ?: d.pagePixelBudget).coerceIn(PAGE_BUDGET_MIN, PAGE_BUDGET_MAX),
             readerPrefetch = (p[K.readerPrefetch] ?: d.readerPrefetch).coerceIn(0, READER_PREFETCH_MAX),
+            prefetchTrustedSites = p[K.prefetchTrusted] ?: d.prefetchTrustedSites,
+            prefetchRejectedSites = p[K.prefetchRejected] ?: d.prefetchRejectedSites,
             translateOnOpen = p[K.translateOnOpen] ?: d.translateOnOpen,
             blockListUpdatedAt = p[K.blockListUpdatedAt] ?: d.blockListUpdatedAt,
             appTheme = p[K.theme]?.let { AppTheme.fromId(it) } ?: d.appTheme,
@@ -277,6 +282,22 @@ class SettingsRepository @Inject constructor(
 
     /** How many pages the reader prepares ahead; 0 is off, and nothing above 10 is stored. */
     suspend fun setReaderPrefetch(v: Int) { dataStore.edit { it[K.readerPrefetch] = v.coerceIn(0, READER_PREFETCH_MAX) } }
+
+    /**
+     * Records what the prepare-ahead check found for [host]. A pass moves the site to the trusted list; a failure moves
+     * it to the rejected one and takes it off the trusted list, so a site can only ever move toward the spinner, never
+     * away from a doubt. A host that is neither list is unchecked, which is the state every new site starts in.
+     */
+    suspend fun setPrefetchVerdict(host: String, agrees: Boolean) {
+        if (host.isBlank()) return
+        dataStore.edit { p ->
+            val trusted = (p[K.prefetchTrusted] ?: emptySet()).toMutableSet()
+            val rejected = (p[K.prefetchRejected] ?: emptySet()).toMutableSet()
+            if (agrees && host !in rejected) { trusted += host; rejected -= host } else { rejected += host; trusted -= host }
+            p[K.prefetchTrusted] = trusted
+            p[K.prefetchRejected] = rejected
+        }
+    }
 
     suspend fun setStudioOnlyWhileCharging(v: Boolean) { dataStore.edit { it[K.studioOnlyWhileCharging] = v } }
 
