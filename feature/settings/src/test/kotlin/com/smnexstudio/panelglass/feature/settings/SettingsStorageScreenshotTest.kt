@@ -147,6 +147,29 @@ class SettingsStorageScreenshotTest {
         capture(name)
     }
 
+    /** The engine page in Arabic: the choice of engine and the model it runs, which every batch depends on. */
+    @Test
+    fun theEnginePageIsDrawnInArabic() = enginePage("settings-engine-ar")
+
+    /** The same page in the same state in English. */
+    @Test
+    @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
+    fun theEnginePageIsDrawnInEnglish() = enginePage("settings-engine-en")
+
+    private fun enginePage(name: String) {
+        rig = SettingsRig(ApplicationProvider.getApplicationContext())
+        val vm = rig.vm()
+        compose.setContent {
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) { SettingsScreen(vm = vm) }
+            }
+        }
+        compose.onNodeWithText(compose.activity.getString(UiR.string.set_page_engine)).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        capture(name)
+    }
+
     /** The window is drawn into a bitmap directly: captureToImage waits for a redraw Robolectric never performs. */
     private fun capture(name: String) {
         val dir = File("build/screenshots").apply { mkdirs() }
