@@ -7,6 +7,7 @@ import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.studio.CoverSearch
 import com.smnexstudio.panelglass.core.data.studio.OnlineCover
 import com.smnexstudio.panelglass.core.data.studio.OnlineCovers
+import com.smnexstudio.panelglass.core.data.studio.WebPicture
 import com.smnexstudio.panelglass.core.data.repo.ImportTarget
 import com.smnexstudio.panelglass.core.model.BatchSource
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
@@ -262,6 +263,12 @@ class MihonViewModel @Inject constructor(
      *
      * A pick he already made is never overwritten: the remembered answer is his, and the search only fills the grid.
      */
+    /** Pictures a plain image search returned for this series, shown under the catalogues and captioned for what they are. */
+    val onlinePictures = MutableStateFlow<List<WebPicture>>(emptyList())
+
+    /** Those pictures, decoded once for their tiles: a tile that fetched its own would hit the network on every draw. */
+    val pictureThumbs = MutableStateFlow<Map<String, android.graphics.Bitmap>>(emptyMap())
+
     private fun searchOnline(series: SourceSeries) {
         onlineSeries = series
         onlineQuery.value = series.name
@@ -269,6 +276,8 @@ class MihonViewModel @Inject constructor(
         onlineReached.value = true
         onlineStopped.value = false
         onlineCovers.value = emptyList()
+        onlinePictures.value = emptyList()
+        pictureThumbs.value = emptyMap()
         onlineLoading.value = true
         onlineJob = viewModelScope.launch {
             val answer = runCatching { online.coversFor(series.name) }.getOrNull()
@@ -282,6 +291,17 @@ class MihonViewModel @Inject constructor(
             onlineThumbs.value = found.mapNotNull { cover ->
                 runCatching { online.image(cover.imageUrl) }.getOrNull()
                     ?.let { bytes -> covers.bitmap(bytes, 200)?.let { cover.catalogueId to it } }
+            }.toMap()
+            // The last stage: a plain image search, asked only when the catalogues gave nothing to choose from. Its
+            // pictures are kept apart from the covers, because a search that matched a name has not found this series.
+            onlinePictures.value = if (found.isEmpty()) {
+                runCatching { online.picturesFor(series.name) }.getOrDefault(emptyList())
+            } else {
+                emptyList()
+            }
+            pictureThumbs.value = onlinePictures.value.mapNotNull { picture ->
+                runCatching { online.image(picture.imageUrl) }.getOrNull()
+                    ?.let { bytes -> covers.bitmap(bytes, 200)?.let { picture.imageUrl to it } }
             }.toMap()
             onlineAsked.value = true
             onlineLoading.value = false
@@ -301,6 +321,9 @@ class MihonViewModel @Inject constructor(
     fun cancelCoverSearch() {
         onlineJob?.cancel()
         onlineJob = null
+        // Stopping stops the whole chain: the pictures a search would have offered are not fetched after his stop.
+        onlinePictures.value = emptyList()
+        pictureThumbs.value = emptyMap()
         onlineLoading.value = false
         onlineAsked.value = true
         onlineStopped.value = true

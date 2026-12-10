@@ -103,6 +103,9 @@ class BatchCopy @Inject constructor(
                 is CoverPick.FromCatalogue -> online.image(cover.cover.imageUrl)?.let { raw ->
                     covers.bytes(raw, crop.first, crop.second)
                 }
+                is CoverPick.FromPicture -> online.image(cover.url)?.let { raw ->
+                    covers.bytes(raw, crop.first, crop.second)
+                }
             }
             val now = settings.current()
             val ready = saveDestination.ready(now.studioSaveTreeUri, now.studioSaveFormat)

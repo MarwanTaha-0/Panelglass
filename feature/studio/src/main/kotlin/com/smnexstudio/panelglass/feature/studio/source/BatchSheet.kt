@@ -1158,6 +1158,8 @@ private fun GateCoverScreen(
     val picked = when (chosen) {
         is CoverPick.FromFolder -> PAGE_KEY + chosen.uri
         is CoverPick.FromCatalogue -> WEB_KEY + chosen.cover.catalogueId
+        // A web picture is not one of the tiles yet; nothing on this screen draws it, so nothing can be marked as it.
+        is CoverPick.FromPicture -> null
         null -> null
     }
     var bias by remember(picked) {

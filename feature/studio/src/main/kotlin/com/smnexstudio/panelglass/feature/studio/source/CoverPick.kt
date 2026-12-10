@@ -17,6 +17,12 @@ sealed interface CoverPick {
 
     /** A catalogue's picture: fetched once, when the batch starts, and never kept around in between. */
     data class FromCatalogue(val cover: OnlineCover) : CoverPick
+
+    /**
+     * A picture a plain image search returned: it matched the series name and nothing more, so it is kept as the address
+     * it is and fetched once when it is used. Nothing claims it is this series' cover until he picks it.
+     */
+    data class FromPicture(val url: String) : CoverPick
 }
 
 /**
@@ -28,6 +34,8 @@ sealed interface CoverPick {
 fun CoverPick.remembered(): String = when (this) {
     is CoverPick.FromFolder -> uri.toString()
     is CoverPick.FromCatalogue -> "catalogue:${cover.service}:${cover.catalogueId}"
+    // A search result has no identity to remember, so it is remembered by the address it was shown at.
+    is CoverPick.FromPicture -> "picture:$url"
 }
 
 /** The service and id in a remembered catalogue pick, or null when the remembered string was a folder picture. */
