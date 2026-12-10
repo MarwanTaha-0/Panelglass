@@ -137,7 +137,10 @@ jobs:
               exit 0
             fi
             cat "$log"
-            if grep -qE "status code 429|Could not (resolve|download|GET)" "$log" && [ "$attempt" -lt 3 ]; then
+            # A 429 can land at configuration time too: run 235 lost this job to a plugin that "was not found in any of
+            # the following sources" while the same plugin had just been fetched by the apk job beside it. Both shapes
+            # are a fetch that failed, not a commit that is wrong.
+            if grep -qE "status code 429|Could not (resolve|download|GET)|was not found in any of the following sources|could not resolve plugin artifact" "$log" && [ "$attempt" -lt 3 ]; then
               echo "a dependency could not be fetched; asking again ($attempt of 3) after a pause"
               sleep $((attempt * 30))
               continue
