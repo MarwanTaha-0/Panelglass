@@ -58,4 +58,21 @@ class PrefetchGateTest {
         assertFalse(offscreenRenderTrustworthy("visible", agrees = false))
         assertTrue(offscreenRenderTrustworthy("  visible  ", agrees = true))
     }
+
+    @Test fun aHiddenRenderIsNeverUsedForAPageImage() {
+        // A blank or half-drawn hidden render is the failure this guards: the page says nothing, so nothing is used.
+        assertFalse(offscreenRenderUsable("https://plain.example/01.jpg", "hidden", "some text"))
+        assertFalse(offscreenRenderUsable("https://plain.example/01.jpg", "visible", ""))
+        assertFalse(offscreenRenderUsable("https://plain.example/01.jpg", "visible", "   "))
+    }
+
+    @Test fun aDrawnRenderOfARealPageIsUsed() {
+        assertTrue(offscreenRenderUsable("https://plain.example/01.jpg", "visible", "the page's own words"))
+    }
+
+    @Test fun aRenderIsNotUsedForSomethingThatIsNotALoadablePage() {
+        // A canvas page below the screen has no URL of its own: the hidden window has nothing to open.
+        assertFalse(offscreenRenderUsable("canvas#3", "visible", "the page's own words"))
+        assertFalse(offscreenRenderUsable("https://plain.example/01.jpg", null, null))
+    }
 }

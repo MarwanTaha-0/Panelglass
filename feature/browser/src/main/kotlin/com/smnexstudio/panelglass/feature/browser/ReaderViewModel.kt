@@ -263,6 +263,9 @@ class ReaderViewModel @Inject constructor(
     )
 
     /** Fetches a page image by its own identity, with the cookies this WebView session would send. */
+    /** Built on first use only: with the switch off, no second WebView is ever created. */
+    private val offscreen by lazy { OffscreenRenderer(context) }
+
     private val pageImages = PageImageFetcher(
         client = OkHttpClient(),
         cookiesFor = { url -> runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull() },
@@ -370,7 +373,7 @@ class ReaderViewModel @Inject constructor(
 
     /** Translates one page image whole, by identity, and returns the lines it produced in reading order. */
     private suspend fun translateWholePage(identity: String, cfg: TranslateConfig): List<String> {
-        val bitmap = pageImages.fetch(identity) ?: return emptyList()
+        val bitmap = pageBitmap(identity) ?: return emptyList()
         return try {
             pipeline.translate(ImageSource.Native(bitmap), cfg, imageId = identity, onPatch = {}).fold(
                 onSuccess = { result -> result.contextPairs.map { it.translation } },
@@ -379,6 +382,25 @@ class ReaderViewModel @Inject constructor(
         } finally {
             bitmap.recycle()
         }
+    }
+
+    /**
+     * The image of the page [identity] points at: drawn in a hidden window when he has turned that on and the render
+     * proved it was actually drawn, and fetched exactly as today otherwise.
+     *
+     * A render that cannot be used costs one fallback and nothing else, which is the whole point of the switch being
+     * his: on a site where the hidden window does not help, the reader is what it is today.
+     */
+    private suspend fun pageBitmap(identity: String): Bitmap? {
+        if (settings.value.offscreenRender) {
+            val size = withContext(Dispatchers.Main) { web?.let { it.width to it.height } }
+            if (size != null && size.first > 0 && size.second > 0) {
+                val render = offscreen.render(identity, size.first, size.second)
+                if (render != null && offscreenRenderUsable(identity, render.visibility, render.text)) return render.bitmap
+                render?.bitmap?.recycle()
+            }
+        }
+        return pageImages.fetch(identity)
     }
 
     // ---- whole-page scan: measuring and moving the page ---------------------------------------

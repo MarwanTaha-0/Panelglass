@@ -55,6 +55,18 @@ fun offscreenRenderTrustworthy(visibility: String, agrees: Boolean): Boolean =
     visibility.trim().equals("visible", ignoreCase = true) && agrees
 
 /**
+ * Whether a page's image may come from a hidden render instead of the fetch that is used today.
+ *
+ * Three things have to hold, and any one of them failing keeps today's path, which is the path the site was proven on:
+ * the identity has to be an http(s) page a second WebView can load at all, the render has to have finished, and the page
+ * has to say it was drawn and say something. An empty page is what a blank render looks like, and translating it would
+ * put nothing on his page while still costing a translation call.
+ */
+fun offscreenRenderUsable(identity: String, visibility: String?, text: String?): Boolean =
+    pageImageUrl(identity) != null && visibility != null && text != null &&
+        offscreenRenderTrustworthy(visibility, agrees = text.isNotBlank())
+
+/**
  * The one line the app writes per checked site, so a run on his phone can be read back.
  *
  * It goes to Logcat under [PREFETCH_LOG_TAG]: `adb logcat -s PanelglassPrefetch` on a phone with USB debugging, and
