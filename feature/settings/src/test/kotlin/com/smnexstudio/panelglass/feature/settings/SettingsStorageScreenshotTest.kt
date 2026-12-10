@@ -102,6 +102,29 @@ class SettingsStorageScreenshotTest {
         capture("settings-storage-cache-en")
     }
 
+    /** The reader page in Arabic, the screen most of the reader settings live on. */
+    @Test
+    fun theReaderPageIsDrawnInArabic() = readerPage("settings-reader-ar")
+
+    /** The same page in the same state in English, so the pair can be read as one screen in two languages. */
+    @Test
+    @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
+    fun theReaderPageIsDrawnInEnglish() = readerPage("settings-reader-en")
+
+    private fun readerPage(name: String) {
+        rig = SettingsRig(ApplicationProvider.getApplicationContext())
+        val vm = rig.vm()
+        compose.setContent {
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) { SettingsScreen(vm = vm) }
+            }
+        }
+        compose.onNodeWithText(compose.activity.getString(UiR.string.nav_sites)).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        capture(name)
+    }
+
     /** The window is drawn into a bitmap directly: captureToImage waits for a redraw Robolectric never performs. */
     private fun capture(name: String) {
         val dir = File("build/screenshots").apply { mkdirs() }
