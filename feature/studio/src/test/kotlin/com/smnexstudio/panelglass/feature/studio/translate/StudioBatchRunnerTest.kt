@@ -327,17 +327,36 @@ class StudioBatchRunnerTest {
         assertEquals(2, stopped.pages)
     }
 
+    /**
+     * A cancel, then carrying on: the chapter behind the cancel runs, and both end up translated.
+     *
+     * The waits are sixty seconds rather than twenty because this test has timed out on a shared CI runner twice (runs
+     * 222 and 232) while passing on the same code locally and in the runs beside them, and a busy machine is the
+     * likeliest reading of that. They are bounded rather than generous on purpose: a real hang still fails, and the
+     * message now carries the queue's own state, so the next failure says whether the batch was still running, paused,
+     * or stuck on a chapter instead of only saying that twenty seconds passed.
+     */
     @Test fun aBatchHeCancelledCanBeCarriedOnFromWhereItStopped() = runBlocking<Unit> {
         val first = chapter(1)
         val second = chapter(1)
         val runner = StudioBatchRunner(translator(), repo, settings)
         runner.start(listOf(first, second))
-        withTimeout(20_000) { runner.queue.first { it != null && it.current == 1 } }
+        withTimeout(60_000) { runner.queue.first { it != null && it.current == 1 } }
         runner.cancel()
-        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        withTimeout(60_000) { runner.queue.first { it != null && !it.active } }
         assertTrue("the chapter it did not reach is left for him", runner.queue.value!!.items.any { it.status == BatchStatus.CANCELLED })
         runner.carryOn()
-        withTimeout(20_000) { runner.queue.first { it != null && !it.active && it.items.all { item -> item.status == BatchStatus.DONE } } }
+        try {
+            withTimeout(60_000) { runner.queue.first { it != null && !it.active && it.items.all { item -> item.status == BatchStatus.DONE } } }
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+            val stuck = runner.queue.value
+            throw AssertionError(
+                "the carried-on batch did not finish in sixty seconds; it was " +
+                    "current=${stuck?.current} active=${stuck?.active} paused=${stuck?.paused} " +
+                    "items=${stuck?.items?.map { it.status }}",
+                e,
+            )
+        }
         assertTrue(translated(first))
         assertTrue("the chapter behind the cancel was run after all", translated(second))
     }

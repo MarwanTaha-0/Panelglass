@@ -122,11 +122,28 @@ jobs:
 
       # The same retry and backoff ci.yml uses: Maven Central answers 429 when this workflow's three jobs resolve the
       # same dependencies at once, and a rate limit that clears in a second must not be reported as a failing commit.
+      # Gradle's own retries do not cover every case: run 233 lost this job to a 429 on nativeruntime-dist-compat while
+      # resolving the hilt aggregate for two modules, with those flags in place. So the run itself is retried, and only
+      # when the log shows a dependency that could not be fetched. A test that failed is never retried.
       - name: Run the unit tests
-        run: >
-          ./gradlew testDebugUnitTest :core:model:test --no-configuration-cache --stacktrace
-          -Dorg.gradle.internal.repository.max.retries=5
-          -Dorg.gradle.internal.repository.initial.backoff=1000
+        run: |
+          set -uo pipefail
+          log="$RUNNER_TEMP/unit-tests.log"
+          for attempt in 1 2 3; do
+            if ./gradlew testDebugUnitTest :core:model:test --no-configuration-cache --stacktrace \
+                -Dorg.gradle.internal.repository.max.retries=5 \
+                -Dorg.gradle.internal.repository.initial.backoff=1000 > "$log" 2>&1; then
+              cat "$log"
+              exit 0
+            fi
+            cat "$log"
+            if grep -qE "status code 429|Could not (resolve|download|GET)" "$log" && [ "$attempt" -lt 3 ]; then
+              echo "a dependency could not be fetched; asking again ($attempt of 3) after a pause"
+              sleep $((attempt * 30))
+              continue
+            fi
+            exit 1
+          done
 
       - name: Upload the test results
         if: always()
