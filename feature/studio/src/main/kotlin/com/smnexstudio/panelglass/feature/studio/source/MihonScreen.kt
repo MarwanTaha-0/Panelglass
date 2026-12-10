@@ -94,6 +94,8 @@ fun MihonScreen(
     val chosenCover by vm.chosenCover.collectAsStateWithLifecycle()
     val problemsOpen by vm.problemsOpen.collectAsStateWithLifecycle()
     val cancelAsk by vm.cancelAsk.collectAsStateWithLifecycle()
+    val folderChoice by vm.folderChoice.collectAsStateWithLifecycle()
+    val chosenFolder by vm.chosenFolder.collectAsStateWithLifecycle()
     var batching by remember { mutableStateOf(false) }
     var showProgress by remember { mutableStateOf(true) }
     BackHandler(enabled = open != null && !batching) { vm.close() }
@@ -174,13 +176,18 @@ fun MihonScreen(
         // Copying a series in can take minutes: it says so, and it can be cancelled.
         starting?.let { StartingSheet(starting = it, onCancel = vm::cancelStart) }
 
-        if (gate.isNotEmpty()) {
+        // The folder choice opens the gate on its own when there is nothing else to ask: it is a real question about
+        // this batch, not a note on someone else's.
+        if (gate.isNotEmpty() || folderChoice != null) {
             GateSheet(
                 questions = gate,
                 onChoice = vm::confirmGate,
                 covers = coverChoices,
                 chosenCover = chosenCover,
                 onChooseCover = vm::chooseCover,
+                chosenFolder = chosenFolder,
+                onChooseFolder = vm::chooseFolder,
+                folder = folderChoice,
             )
         }
 

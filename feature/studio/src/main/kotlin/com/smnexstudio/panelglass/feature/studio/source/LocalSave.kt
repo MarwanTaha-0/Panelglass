@@ -245,6 +245,11 @@ class LocalSave(private val target: ExportTarget) {
         return gone && ok
     }
 
+    /** Whether the library already holds a folder with this name, matched the way a series folder is matched. */
+    fun hasFolder(name: String): Boolean =
+        runCatching { target.list(local()) }.getOrDefault(emptyList())
+            .any { it.isDir && FolderName.key(it.name) == FolderName.key(name) }
+
     /**
      * What the series folder already holds, in the shape the pre-flight asks its questions about: its chapter folders
      * with their numbers, whether one is this tool's own output (it carries the marker), and whether the folder is

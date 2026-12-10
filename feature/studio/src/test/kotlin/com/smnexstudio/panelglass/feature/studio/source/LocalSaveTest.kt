@@ -47,6 +47,21 @@ class LocalSaveTest {
     }
 
     @Test
+    fun aBatchSentToTheTransFolderWritesBesideTheSeriesAndLeavesItAlone() = runBlocking<Unit> {
+        val (save, root) = rig()
+        save.chapter("Solo Leveling", chapter(1f, "Chapter 1"), listOf("001.jpg")) { _, out -> out.write("first".toByteArray()) }
+        val series = File(root, "local/Solo Leveling")
+        val before = series.walkTopDown().map { it.relativeTo(series).path }.sorted().toList()
+        save.chapter("Solo Leveling trans", chapter(1f, "Chapter 1"), listOf("001.jpg")) { _, out -> out.write("second".toByteArray()) }
+        assertTrue("the batch writes into the folder the gate sent it to", File(root, "local/Solo Leveling trans/Chapter 1").isDirectory)
+        assertEquals(
+            "the series folder it copied is untouched, marker and .nomedia included",
+            before,
+            series.walkTopDown().map { it.relativeTo(series).path }.sorted().toList(),
+        )
+    }
+
+    @Test
     fun aCoverThatDiffersFromTheFirstPageIsReportedAsOneWeDidNotWrite() = runBlocking<Unit> {
         val (save, root) = rig()
         save.chapter("Solo Leveling", chapter(1f, "Chapter 1"), listOf("001.jpg")) { _, out -> out.write("first".toByteArray()) }

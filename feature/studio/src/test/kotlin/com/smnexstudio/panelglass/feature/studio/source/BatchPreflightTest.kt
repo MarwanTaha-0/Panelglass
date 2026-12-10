@@ -6,6 +6,8 @@ import com.smnexstudio.panelglass.feature.studio.source.BatchPreflight.Destinati
 import com.smnexstudio.panelglass.feature.studio.source.BatchPreflight.ExistingChapter
 import com.smnexstudio.panelglass.feature.studio.source.BatchPreflight.Question
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,6 +26,26 @@ class BatchPreflightTest {
     fun aCleanSeriesAgainstAnEmptyDestinationAsksNothing() {
         val result = BatchPreflight.run(listOf(chapter("Chapter 1", 1f), chapter("Chapter 2", 2f)), destination = null)
         assertTrue(result.clean)
+    }
+
+    @Test
+    fun aSeriesThatAlreadyHasAFolderIsOfferedOneBesideItNamedTrans() {
+        val choice = BatchPreflight.folderChoice(Destination("Solo Leveling"))
+        assertEquals("the folder that is there is the default", "Solo Leveling", choice?.folder)
+        assertEquals("the new one is the same name with trans appended", "Solo Leveling trans", choice?.trans)
+        assertTrue("a name that is not taken yet can be created", choice!!.canChooseTrans)
+    }
+
+    @Test
+    fun aTransFolderThatAlreadyHoldsChaptersWithdrawsTheSecondAnswer() {
+        val choice = BatchPreflight.folderChoice(Destination("Solo Leveling"), transChapters = 12)
+        assertEquals(12, choice?.transChapters)
+        assertFalse("nothing is merged into a folder that is already there", choice!!.canChooseTrans)
+    }
+
+    @Test
+    fun aSeriesWithNoFolderInTheSaveFolderHasNothingToChoose() {
+        assertNull(BatchPreflight.folderChoice(null))
     }
 
     @Test

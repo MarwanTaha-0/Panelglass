@@ -104,6 +104,39 @@ class GateScreenshotTest {
         capture("gate-cover-none")
     }
 
+    /** Where the batch writes when the series already has a folder: the one that is there, or a new one beside it. */
+    @Test
+    fun theFolderChoiceIsDrawnWithTheNewFolderPicked() {
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
+                    GateSheetBody(
+                        questions = emptyList(),
+                        folder = BatchPreflight.folderChoice(BatchPreflight.Destination("Solo Leveling")),
+                        chosenFolder = "Solo Leveling trans",
+                    )
+                }
+            }
+        }
+        capture("gate-folder")
+    }
+
+    /** The same question when a " trans" folder is already there: the second answer is withdrawn, and it says why. */
+    @Test
+    fun theFolderChoiceSaysWhenTheTransFolderIsAlreadyThere() {
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
+                    GateSheetBody(
+                        questions = emptyList(),
+                        folder = BatchPreflight.folderChoice(BatchPreflight.Destination("Solo Leveling"), transChapters = 12),
+                    )
+                }
+            }
+        }
+        capture("gate-folder-taken")
+    }
+
     /** The question the cancel asks: two answers that do different things to his library, and the way out. */
     @Test
     fun theCancelQuestionIsDrawn() {

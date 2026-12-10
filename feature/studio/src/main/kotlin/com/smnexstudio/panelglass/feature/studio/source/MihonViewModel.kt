@@ -181,6 +181,18 @@ class MihonViewModel @Inject constructor(
     val coverChoices = MutableStateFlow<List<CoverCandidate>>(emptyList())
     val chosenCover = MutableStateFlow<Uri?>(null)
 
+    /**
+     * The series folder this batch writes into when the gate offered a choice beside a folder that is already there:
+     * the " trans" name he picked, or null for the series' own folder. It belongs to the batch, not to settings, so the
+     * next batch asks again.
+     */
+    val chosenFolder = MutableStateFlow<String?>(null)
+
+    fun chooseFolder(folder: String?) { chosenFolder.value = folder }
+
+    /** Where this batch can write when the series already has a folder in the save folder; null when there is no choice. */
+    val folderChoice = MutableStateFlow<BatchPreflight.FolderChoice?>(null)
+
     /** Picks a cover, or clears the pick: a second tap on the same picture, and "leave it as it is", both clear it. */
     fun chooseCover(uri: Uri?) {
         chosenCover.value = uri
@@ -344,12 +356,16 @@ class MihonViewModel @Inject constructor(
             // Both sides are read before anything is copied or written, so a question about what is already in the
             // folder is asked while the folder is still untouched.
             val asked = preflight(series, chosen) + coverQuestion(series)
-            if (asked.isNotEmpty()) {
+            // Where the batch writes is asked as well when the series already has a folder, even with nothing else to
+            // ask: it is a choice he makes for this batch, not a rule the app keeps.
+            val where = folderQuestion(series)
+            folderChoice.value = where
+            if (asked.isNotEmpty() || where != null) {
                 held = series to indexes
                 gate.value = asked
                 return@launch
             }
-            startingJob = viewModelScope.launch { runBatch(series, chosen, chosenCover.value) }
+            startingJob = viewModelScope.launch { runBatch(series, chosen, chosenCover.value, chosenFolder.value) }
         }
     }
 
@@ -365,6 +381,7 @@ class MihonViewModel @Inject constructor(
         held = null
         val questions = gate.value
         gate.value = emptyList()
+        folderChoice.value = null
         if (choice == GateChoice.CANCEL) return
         val chosen = indexes.mapNotNull { series.chapters.getOrNull(it) }
         if (chosen.isEmpty()) return
@@ -375,10 +392,12 @@ class MihonViewModel @Inject constructor(
         }
         if (run.isEmpty()) return
         val cover = chosenCover.value
+        val folder = chosenFolder.value
         viewModelScope.launch { settings.setStudioCover(series.key, cover?.toString()) }
         coverChoices.value = emptyList()
         chosenCover.value = null
-        startingJob = viewModelScope.launch { runBatch(series, run, cover) }
+        chosenFolder.value = null
+        startingJob = viewModelScope.launch { runBatch(series, run, cover, folder) }
     }
 
     /**
@@ -413,8 +432,26 @@ class MihonViewModel @Inject constructor(
         return BatchPreflight.run(chosen, destination).questions
     }
 
+    /**
+     * The folder the batch would write into, when the save folder already holds one for this series: the folder that is
+     * there, or a new one named "<series> trans" beside it. Null when there is no folder yet, because then there is
+     * nothing to choose.
+     *
+     * A " trans" folder that already holds chapters is read too: the sheet then says it will not write into it instead
+     * of merging this batch into work that is already in the library.
+     */
+    private suspend fun folderQuestion(series: SourceSeries): BatchPreflight.FolderChoice? {
+        val now = settings.current()
+        val ready = saveDestination.ready(now.studioSaveTreeUri, now.studioSaveFormat)
+        val save = (ready as? SaveDestination.Ready.Ok)?.save ?: return null
+        val destination = save.destination(series.name) ?: return null
+        val trans = BatchPreflight.transName(destination.folderName)
+        val held = if (save.hasFolder(trans)) save.destination(trans)?.chapters?.size ?: 0 else null
+        return BatchPreflight.folderChoice(destination, held)
+    }
+
     /** Copies the chosen chapters in and starts the batch over them. */
-    private suspend fun runBatch(series: SourceSeries, chosen: List<SourceChapter>, cover: Uri?) {
+    private suspend fun runBatch(series: SourceSeries, chosen: List<SourceChapter>, cover: Uri?, folder: String?) {
             val base = settings.settings.first()
             val info = series.info
             val template = Manga(
@@ -465,10 +502,12 @@ class MihonViewModel @Inject constructor(
                     val now = settings.current()
                     val ready = saveDestination.ready(now.studioSaveTreeUri, now.studioSaveFormat)
                     if (bytes != null && ready is SaveDestination.Ready.Ok) {
-                        runCatching { ready.save.cover(series.name, "cover.jpg", bytes) }
+                        // The cover goes into the folder this batch writes into, which is the " trans" one when the
+                        // gate sent it there: the folder that was already there is not touched, cover included.
+                        runCatching { ready.save.cover(folder ?: series.name, "cover.jpg", bytes) }
                     }
                 }
-                runner.start(copied.chapterIds)
+                runner.start(copied.chapterIds, folder)
             }
     }
 

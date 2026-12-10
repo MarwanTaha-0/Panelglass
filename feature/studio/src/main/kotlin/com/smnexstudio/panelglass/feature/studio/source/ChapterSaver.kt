@@ -49,7 +49,11 @@ sealed interface ChapterSave {
  * for the batch, and its own tests need no library folder, no composer and no database to say so.
  */
 interface ChapterWriter {
-    suspend fun save(chapterId: Long): ChapterSave
+    /**
+     * Writes [chapterId] back into the library. [folder] is the series folder to write into when the batch is not using
+     * the series' own name (the " trans" folder the gate offered); null writes into the series' own folder.
+     */
+    suspend fun save(chapterId: Long, folder: String? = null): ChapterSave
 
     /**
      * Takes back a chapter this batch wrote, given the entry it recorded; false when it could not, so the batch can
@@ -60,7 +64,7 @@ interface ChapterWriter {
 
     /** A batch with nothing to write into: every chapter finishes, none is written back. */
     object None : ChapterWriter {
-        override suspend fun save(chapterId: Long): ChapterSave = ChapterSave.NotChosen
+        override suspend fun save(chapterId: Long, folder: String?): ChapterSave = ChapterSave.NotChosen
     }
 }
 
@@ -81,10 +85,13 @@ class ChapterSaver @Inject constructor(
     private val composer: PageComposer,
 ) : ChapterWriter {
 
-    override suspend fun save(chapterId: Long): ChapterSave {
+    override suspend fun save(chapterId: Long, folder: String?): ChapterSave {
         val chapter = repo.getChapter(chapterId) ?: return ChapterSave.Failed("chapter $chapterId is gone")
         val manga = repo.getManga(chapter.mangaId) ?: return ChapterSave.Failed("the chapter's series is gone")
         val pages = repo.pageList(chapterId)
+        // The folder the gate chose, or the series' own name: a " trans" batch writes beside the series it copies and
+        // never into the folder that was already there.
+        val seriesName = folder?.takeIf { it.isNotBlank() } ?: manga.title
         val name = ExportNames.chapterFolder(chapter, repo.chapterList(manga.id).indexOfFirst { it.id == chapter.id } + 1)
         if (pages.isEmpty()) {
             return ChapterSave.Failed("no pages", name, manga.title, failure = SaveFailure.PAGE_FAILED, path = name)
@@ -115,8 +122,8 @@ class ChapterSaver @Inject constructor(
         }
         return try {
             val written = when (ok.format) {
-                SaveFormat.FOLDER -> ok.save.chapter(manga.title, source, names, body)
-                SaveFormat.CBZ -> ok.save.archive(manga.title, source, names, body)
+                SaveFormat.FOLDER -> ok.save.chapter(seriesName, source, names, body)
+                SaveFormat.CBZ -> ok.save.archive(seriesName, source, names, body)
             }
             ChapterSave.Saved(
                 written.chapterFolder, written.pages,

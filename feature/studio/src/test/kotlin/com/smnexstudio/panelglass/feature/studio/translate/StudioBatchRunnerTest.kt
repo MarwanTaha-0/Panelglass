@@ -140,7 +140,7 @@ class StudioBatchRunnerTest {
 
     /** A save that refuses one chapter and writes nothing: the case the problem record exists for. */
     private class FailingSaver(private val on: Long) : ChapterWriter {
-        override suspend fun save(chapterId: Long): ChapterSave =
+        override suspend fun save(chapterId: Long, folder: String?): ChapterSave =
             if (chapterId == on) {
                 ChapterSave.Failed(
                     "the page could not be read", "Ch 002", "M",
@@ -161,7 +161,11 @@ class StudioBatchRunnerTest {
         /** The entries in the library right now, as the user would find them in a files app. */
         val library = linkedSetOf<String>()
 
-        override suspend fun save(chapterId: Long): ChapterSave {
+        /** The folder each chapter was asked to be written into, in order. */
+        val folders = mutableListOf<String?>()
+
+        override suspend fun save(chapterId: Long, folder: String?): ChapterSave {
+            folders += folder
             val entry = "local/M/Ch $chapterId"
             library += entry
             return ChapterSave.Saved(entry, 1, wrote = if (chapterId in own) entry else null)
@@ -172,7 +176,7 @@ class StudioBatchRunnerTest {
 
     /** A save whose folder cannot be reached any more: the grant was revoked, or the card it sits on is gone. */
     private class GoneSaver : ChapterWriter {
-        override suspend fun save(chapterId: Long): ChapterSave = ChapterSave.FolderGone
+        override suspend fun save(chapterId: Long, folder: String?): ChapterSave = ChapterSave.FolderGone
     }
 
     @Test fun aSaveFolderThatCannotBeReachedStopsTheBatchAndNamesTheChaptersItLeft() = runBlocking<Unit> {
@@ -268,6 +272,16 @@ class StudioBatchRunnerTest {
         delay(500)
         assertEquals("the chapter stays in the library", setOf("local/M/Ch $only"), saver.library)
         assertEquals(BatchStatus.DONE, runner.queue.value!!.items.single().status)
+    }
+
+    @Test fun aBatchSentToTheTransFolderWritesThereAndNotIntoTheSeriesFolder() = runBlocking<Unit> {
+        val only = chapter(1)
+        val saver = KeepingSaver(own = setOf(only))
+        val runner = StudioBatchRunner(translator(), repo, settings, saver)
+        runner.start(listOf(only), folder = "Solo Leveling trans")
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertEquals("the batch writes where the gate sent it", listOf("Solo Leveling trans"), saver.folders)
+        assertEquals("and the queue remembers it for a resume", "Solo Leveling trans", runner.queue.value!!.folder)
     }
 
     @Test fun aBatchThatWasCancelledIsOfferedAgainWhenTheAppOpens() = runBlocking<Unit> {

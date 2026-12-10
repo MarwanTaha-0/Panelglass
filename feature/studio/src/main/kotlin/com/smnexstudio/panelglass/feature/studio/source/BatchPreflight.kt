@@ -48,6 +48,26 @@ object BatchPreflight {
     }
 
     /**
+     * Where a batch writes when the save folder already holds a folder for the series: into that one, or into a new
+     * folder beside it named [trans]. It is a question of its own rather than one of [Question] because it changes
+     * nothing that is already on disk, and because it is asked every time: which folder the pages land in belongs to
+     * this batch, so it is never a setting.
+     *
+     * [transChapters] is what a folder with the " trans" name already holds. When it holds anything, the second answer
+     * is withdrawn rather than merged into: writing this batch on top of work that is already in the library is the
+     * thing the sheet exists to prevent, and a folder is not a chapter, so the safe answer is to keep to the folder
+     * that is already there and say so.
+     */
+    data class FolderChoice(val folder: String, val trans: String, val transChapters: Int?) {
+        /** Whether the batch may write into the " trans" folder, or one with that name is already in the way. */
+        val canChooseTrans: Boolean get() = transChapters == null
+    }
+
+    /** The folder choice a batch would ask about, or null when the series has no folder in the save folder yet. */
+    fun folderChoice(destination: Destination?, transChapters: Int? = null): FolderChoice? =
+        destination?.let { FolderChoice(it.folderName, transName(it.folderName), transChapters) }
+
+    /**
      * What the batch can do about a question, so the sheet can offer the user a choice rather than a policy.
      *
      * [SAFE] means the batch may go ahead and nothing on disk is replaced: the question is there to be read, and the
@@ -130,6 +150,12 @@ object BatchPreflight {
         }
         return Result(questions)
     }
+
+    /**
+     * The folder name a batch writes into when it does not use the one that is already there: the series folder's own
+     * name with " trans" appended, exactly, so it sits beside it in the library and Mihon reads it as its own series.
+     */
+    fun transName(folder: String): String = folder.trim() + " trans"
 
     /**
      * Whether a cover file is Mihon's borrowed first page rather than one the user chose. Mihon writes the first page

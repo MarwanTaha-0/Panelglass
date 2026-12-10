@@ -932,6 +932,10 @@
     <string name="studio_progress_cancel">Cancel the batch</string>
     <string name="studio_progress_cancel_note">Stops after the page it is on. The chapters already saved stay saved, and the rest can be picked up later.</string>
     <string name="studio_progress_paused_note">Paused between pages.</string>
+    <string name="studio_gate_folder_line">The save folder already has a folder for this series: %1$s. Both folders stay in your library, and the one that is already there is left exactly as it is.</string>
+    <string name="studio_gate_folder_option">Write into %1$s</string>
+    <string name="studio_gate_folder_picked">Chosen</string>
+    <string name="studio_gate_trans_line">%1$s is already there with %2$d chapters. It is left alone, and this batch writes into the folder that is already there.</string>
     <string name="studio_cancel_ask_title">Stop the batch?</string>
     <string name="studio_cancel_ask_note">It stops after the page it is on.</string>
     <string name="studio_cancel_ask_only">Stop only</string>

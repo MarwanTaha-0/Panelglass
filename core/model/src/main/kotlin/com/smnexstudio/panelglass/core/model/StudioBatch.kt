@@ -54,6 +54,11 @@ data class BatchQueue(
     val items: List<BatchItem> = emptyList(),
     /** Index into [items] of the chapter the batch is on. */
     val current: Int = 0,
+    /**
+     * The folder this batch writes into, when it is not the series' own folder: the " trans" folder the gate offered
+     * beside one that was already there. Null means the series' own name, which is what a batch writes into by default.
+     */
+    val folder: String? = null,
     /** Pages of the current chapter finished so far. */
     val pagesInCurrent: Int = 0,
     /** Pages the current chapter has; 0 until it is known. */

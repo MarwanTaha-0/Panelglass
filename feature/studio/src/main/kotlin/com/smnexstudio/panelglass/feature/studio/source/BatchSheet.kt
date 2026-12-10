@@ -650,6 +650,9 @@ internal fun GateSheet(
     covers: List<CoverCandidate> = emptyList(),
     chosenCover: Uri? = null,
     onChooseCover: (Uri?) -> Unit = {},
+    chosenFolder: String? = null,
+    onChooseFolder: (String?) -> Unit = {},
+    folder: BatchPreflight.FolderChoice? = null,
 ) {
     ModalBottomSheet(onDismissRequest = { onChoice(MihonViewModel.GateChoice.CANCEL) }, containerColor = Tokens.Card) {
         GateSheetBody(
@@ -658,6 +661,9 @@ internal fun GateSheet(
             covers = covers,
             chosenCover = chosenCover,
             onChooseCover = onChooseCover,
+            chosenFolder = chosenFolder,
+            onChooseFolder = onChooseFolder,
+            folder = folder,
         )
     }
 }
@@ -673,6 +679,9 @@ internal fun GateSheetBody(
     covers: List<CoverCandidate> = emptyList(),
     chosenCover: Uri? = null,
     onChooseCover: (Uri?) -> Unit = {},
+    chosenFolder: String? = null,
+    onChooseFolder: (String?) -> Unit = {},
+    folder: BatchPreflight.FolderChoice? = null,
 ) {
     // Three quarters of the sheet's height, with the questions at the top and the answers at the foot of it: the
     // primary button lands near the bottom of the screen where a thumb already is, and the sheet still shows the
@@ -692,6 +701,22 @@ internal fun GateSheetBody(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                // Where the batch writes is the first thing on the sheet when the series already has a folder, because
+                // every other answer is about chapters that land in it.
+                if (folder != null) {
+                    Text(
+                        stringResource(UiR.string.studio_gate_folder_line, folder.folder),
+                        fontSize = 14.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp),
+                    )
+                    if (folder.canChooseTrans) {
+                        FolderChoice(folder.folder, folder.trans, chosenFolder, onChooseFolder)
+                    } else {
+                        Text(
+                            stringResource(UiR.string.studio_gate_trans_line, folder.trans, folder.transChapters ?: 0),
+                            fontSize = 12.sp, color = Tokens.InkFaint, modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                        )
+                    }
+                }
                 questions.forEach { question ->
                     Text(gateLine(question), fontSize = 14.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp))
                     if (question is BatchPreflight.Question.CoverChoice) {
@@ -752,6 +777,39 @@ internal fun GateSheetBody(
                 )
             }
             Spacer(Modifier.height(8.dp))
+    }
+}
+
+/**
+ * Where this batch writes when the save folder already holds a folder for the series: into that one, or into a new
+ * folder beside it named with " trans". Both answers are drawn as folders he picks between, because the folder is the
+ * thing being decided, and the one that is already there is not touched by either.
+ */
+@Composable
+private fun FolderChoice(folder: String, trans: String, chosen: String?, onChoose: (String?) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(start = 4.dp, top = 2.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FolderOption(folder, picked = chosen == null, onClick = { onChoose(null) })
+        FolderOption(trans, picked = chosen == trans, onClick = { onChoose(trans) })
+    }
+}
+
+/** One of the two folders, ringed when it is the one the batch will write into. */
+@Composable
+private fun FolderOption(name: String, picked: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .border(if (picked) 2.dp else 1.dp, if (picked) Tokens.Ink else Tokens.Border, RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(UiR.string.studio_gate_folder_option, name),
+            fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink,
+            modifier = Modifier.weight(1f),
+        )
+        if (picked) {
+            Text(stringResource(UiR.string.studio_gate_folder_picked), fontSize = 12.sp, color = Tokens.InkSoft)
+        }
     }
 }
 
