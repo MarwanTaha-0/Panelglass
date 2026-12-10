@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TextFields
@@ -142,7 +143,7 @@ class StudioListRunningScreenshotTest {
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             // Three columns: what GridCells.Adaptive(100.dp) gives a 411dp phone.
-                            MangaCard(tile("Omniscient Reader", 1L, 12, 240, 96, 0.42f), Modifier.weight(1f)) { }
+                            MangaCard(tile("Solo Leveling", 1L, 12, 240, 96, 0.42f), Modifier.weight(1f)) { }
                             MangaCard(tile("The Beginning After The End", 2L, 32, 640, 210, null), Modifier.weight(1f)) { }
                             MangaCard(tile("سولو ليفلينغ", 3L, 8, 160, 160, null), Modifier.weight(1f)) { }
                         }
@@ -159,6 +160,7 @@ class StudioListRunningScreenshotTest {
     private fun tabs(): List<NavTab> = listOf(
         NavTab("sites", stringResource(UiR.string.nav_sites), Icons.AutoMirrored.Filled.ViewList),
         NavTab("history", stringResource(UiR.string.nav_history), Icons.Filled.History),
+        NavTab("running", stringResource(UiR.string.running_tab), Icons.Filled.Autorenew),
         NavTab("studio", stringResource(UiR.string.nav_studio), Icons.Filled.AutoStories),
         NavTab("settings", stringResource(UiR.string.nav_settings), Icons.Filled.Settings),
     )

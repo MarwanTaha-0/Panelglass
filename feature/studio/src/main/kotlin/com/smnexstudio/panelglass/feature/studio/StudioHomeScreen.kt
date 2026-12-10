@@ -335,7 +335,7 @@ private fun NewMangaTile(onClick: () -> Unit) {
     Box(Modifier.clip(RoundedCornerShape(10.dp)).background(Tokens.YellowTint.copy(alpha = 0.5f)).clickable(onClick = onClick)) {
         Column(Modifier.alpha(0f)) {
             Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f))
-            CardText(" ", " ", " ", 0f)
+            CardText(" ", " ")
         }
         Canvas(Modifier.matchParentSize()) {
             val r = 10.dp.toPx()
@@ -370,11 +370,12 @@ internal fun MangaCard(t: MangaTile, modifier: Modifier = Modifier, onClick: () 
             }
             if (t.cover != null && !t.custom && running == null) Badge(stringResource(UiR.string.studio_cover_page_badge), Modifier.align(Alignment.BottomStart).padding(5.dp))
         }
+        // The card says what the series is - its name and how many chapters it holds - and nothing else. The review
+        // count and the progress bar that used to sit here were the Studio's own bookkeeping on a card whose job is to
+        // be recognised and opened; the numbers live one tap in, on the series screen.
         CardText(
             m.manga.title,
             numberedPlural(UiR.plurals.studio_chapters, m.chapterCount, m.chapterCount),
-            numberedString(UiR.string.studio_reviewed, m.reviewedCount, m.pageCount),
-            if (m.pageCount > 0) m.reviewedCount.toFloat() / m.pageCount else 0f,
             faded = running != null,
         )
     }
@@ -424,14 +425,12 @@ private fun BatchRing(progress: Float, modifier: Modifier = Modifier) {
  * no room for both on one), and the progress bar.
  */
 @Composable
-private fun CardText(title: String, chapters: String, reviewed: String, progress: Float, faded: Boolean = false) {
+private fun CardText(title: String, chapters: String, faded: Boolean = false) {
     val ink = if (faded) Tokens.InkFaint else Tokens.Ink
     val soft = if (faded) Tokens.InkFaint else Tokens.InkSoft
     Spacer(Modifier.height(6.dp))
     Text(title, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 13.sp, lineHeight = 16.sp, color = ink, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
     Text(chapters, fontFamily = Jakarta, fontSize = 11.sp, lineHeight = 14.sp, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    Text(reviewed, fontFamily = Jakarta, fontSize = 11.sp, lineHeight = 14.sp, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    ProgressBar(progress, Modifier.padding(top = 4.dp), height = 3.dp)
 }
 
 /** Tablets and laptops: the chapters waiting for review, each opening the editor at its next page. */
