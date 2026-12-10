@@ -920,8 +920,8 @@
     <string name="studio_gate_skip_note">上に挙げた章は外されます。ほかは通常どおり実行します。</string>
     <string name="studio_gate_cancel">止めて、先に直す</string>
     <string name="studio_gate_cancel_note">何も実行されず、何も書き込まれません。</string>
-    <string name="studio_gate_chapter_exists">第 %1$s 章はすでに %2$s としてフォルダにあります</string>
-    <string name="studio_gate_number_twice">第 %1$s 章が2回あります: %2$s</string>
+    <string name="studio_gate_chapter_exists">番号 %1$s のチャプターはすでにフォルダーにあります: %2$s</string>
+    <string name="studio_gate_number_twice">番号 %1$s が2回あります: %2$s</string>
     <string name="studio_gate_no_number">%1$s に章番号がありません</string>
     <string name="studio_gate_empty">%1$s にページがありません</string>
     <string name="studio_gate_too_long">%1$s は %2$d ページあります</string>

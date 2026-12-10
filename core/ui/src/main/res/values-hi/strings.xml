@@ -937,8 +937,8 @@
     <string name="studio_gate_skip_note">ऊपर बताए अध्याय छोड़ दिए जाते हैं। बाकी सामान्य रूप से चलते हैं।</string>
     <string name="studio_gate_cancel">रोकें, पहले ठीक करूँ</string>
     <string name="studio_gate_cancel_note">कुछ नहीं चलता और कुछ नहीं लिखा जाता।</string>
-    <string name="studio_gate_chapter_exists">अध्याय %1$s फ़ोल्डर में %2$s के रूप में पहले से है</string>
-    <string name="studio_gate_number_twice">अध्याय %1$s दो बार है: %2$s</string>
+    <string name="studio_gate_chapter_exists">%1$s नंबर वाला अध्याय पहले से फ़ोल्डर में है: %2$s</string>
+    <string name="studio_gate_number_twice">नंबर %1$s दो बार आता है: %2$s</string>
     <string name="studio_gate_no_number">%1$s में अध्याय का नंबर नहीं है</string>
     <string name="studio_gate_empty">%1$s में कोई पेज नहीं है</string>
     <string name="studio_gate_too_long">%1$s में %2$d पेज हैं</string>

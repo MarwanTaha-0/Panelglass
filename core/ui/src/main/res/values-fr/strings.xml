@@ -937,8 +937,8 @@
     <string name="studio_gate_skip_note">Les chapitres nommés ci-dessus sont laissés de côté. Les autres sont traités normalement.</string>
     <string name="studio_gate_cancel">Arrêter, je les corrige d\'abord</string>
     <string name="studio_gate_cancel_note">Rien ne s\'exécute et rien n\'est écrit.</string>
-    <string name="studio_gate_chapter_exists">Le chapitre %1$s est déjà dans le dossier sous %2$s</string>
-    <string name="studio_gate_number_twice">Le chapitre %1$s apparaît deux fois : %2$s</string>
+    <string name="studio_gate_chapter_exists">Un chapitre portant le numéro %1$s est déjà dans le dossier : %2$s</string>
+    <string name="studio_gate_number_twice">Le numéro %1$s apparaît deux fois : %2$s</string>
     <string name="studio_gate_no_number">%1$s n\'a pas de numéro de chapitre</string>
     <string name="studio_gate_empty">%1$s n\'a aucune page</string>
     <string name="studio_gate_too_long">%1$s a %2$d pages</string>

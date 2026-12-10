@@ -1009,8 +1009,8 @@
     <string name="studio_gate_skip_note">تُستثنى الفصول المذكورة أعلاه، وتعمل البقية كالمعتاد.</string>
     <string name="studio_gate_cancel">إيقاف، سأصلحها أولًا</string>
     <string name="studio_gate_cancel_note">لا شيء يعمل ولا شيء يُكتب.</string>
-    <string name="studio_gate_chapter_exists">الفصل %1$s موجود في المجلد باسم %2$s</string>
-    <string name="studio_gate_number_twice">الفصل %1$s مكرّر مرتين: %2$s</string>
+    <string name="studio_gate_chapter_exists">فيه فصل برقم %1$s في المجلد: %2$s</string>
+    <string name="studio_gate_number_twice">الرقم %1$s مكرر مرتين: %2$s</string>
     <string name="studio_gate_no_number">%1$s بلا رقم فصل</string>
     <string name="studio_gate_empty">لا صفحات في %1$s</string>
     <string name="studio_gate_too_long">%1$s فيه %2$d صفحة</string>
@@ -1071,9 +1071,9 @@
         <item quantity="zero">لا قرارات عليك حسمها قبل أن تبدأ هذه الدفعة.</item>
         <item quantity="one">قرار واحد عليك حسمه قبل أن تبدأ هذه الدفعة.</item>
         <item quantity="two">قراران عليك حسمهما قبل أن تبدأ هذه الدفعة.</item>
-        <item quantity="few">%1$d قرارات عليك حسمها قبل أن تبدأ هذه الدفعة.</item>
-        <item quantity="many">%1$d قرارًا عليك حسمه قبل أن تبدأ هذه الدفعة.</item>
-        <item quantity="other">%1$d قرار عليك حسمه قبل أن تبدأ هذه الدفعة.</item>
+        <item quantity="few">‏%1$d قرارات عليك حسمها قبل أن تبدأ هذه الدفعة.</item>
+        <item quantity="many">‏%1$d قرارًا عليك حسمه قبل أن تبدأ هذه الدفعة.</item>
+        <item quantity="other">‏%1$d قرار عليك حسمه قبل أن تبدأ هذه الدفعة.</item>
     </plurals>
     <plurals name="studio_problems_item">
         <item quantity="zero">لم يتعذّر إكمال أي فصل</item>

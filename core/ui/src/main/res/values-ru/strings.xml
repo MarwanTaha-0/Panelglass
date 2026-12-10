@@ -971,8 +971,8 @@
     <string name="studio_gate_skip_note">Главы, названные выше, остаются в стороне. Остальные выполняются как обычно.</string>
     <string name="studio_gate_cancel">Остановить, сначала исправлю</string>
     <string name="studio_gate_cancel_note">Ничего не выполняется и ничего не записывается.</string>
-    <string name="studio_gate_chapter_exists">Глава %1$s уже есть в папке как %2$s</string>
-    <string name="studio_gate_number_twice">Глава %1$s встречается дважды: %2$s</string>
+    <string name="studio_gate_chapter_exists">Глава с номером %1$s уже есть в папке: %2$s</string>
+    <string name="studio_gate_number_twice">Номер %1$s встречается дважды: %2$s</string>
     <string name="studio_gate_no_number">У %1$s нет номера главы</string>
     <string name="studio_gate_empty">В %1$s нет страниц</string>
     <string name="studio_gate_too_long">В %1$s %2$d страниц</string>

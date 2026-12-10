@@ -937,8 +937,8 @@
     <string name="studio_gate_skip_note">Los capítulos nombrados arriba se quedan fuera. El resto se ejecuta como siempre.</string>
     <string name="studio_gate_cancel">Parar, primero los arreglo</string>
     <string name="studio_gate_cancel_note">No se ejecuta nada y no se escribe nada.</string>
-    <string name="studio_gate_chapter_exists">El capítulo %1$s ya está en la carpeta como %2$s</string>
-    <string name="studio_gate_number_twice">El capítulo %1$s aparece dos veces: %2$s</string>
+    <string name="studio_gate_chapter_exists">Ya hay un capítulo con el número %1$s en la carpeta: %2$s</string>
+    <string name="studio_gate_number_twice">El número %1$s aparece dos veces: %2$s</string>
     <string name="studio_gate_no_number">%1$s no tiene número de capítulo</string>
     <string name="studio_gate_empty">%1$s no tiene páginas</string>
     <string name="studio_gate_too_long">%1$s tiene %2$d páginas</string>

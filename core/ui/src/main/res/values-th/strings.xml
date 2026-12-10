@@ -920,8 +920,8 @@
     <string name="studio_gate_skip_note">บทที่ระบุข้างต้นจะถูกกันออก บทที่เหลือทำตามปกติ</string>
     <string name="studio_gate_cancel">หยุดก่อน แก้ให้เรียบร้อย</string>
     <string name="studio_gate_cancel_note">จะไม่มีการทำงานและไม่มีการเขียนอะไรเลย</string>
-    <string name="studio_gate_chapter_exists">บทที่ %1$s มีอยู่ในโฟลเดอร์แล้วในชื่อ %2$s</string>
-    <string name="studio_gate_number_twice">บทที่ %1$s มีสองครั้ง: %2$s</string>
+    <string name="studio_gate_chapter_exists">มีตอนหมายเลข %1$s อยู่ในโฟลเดอร์แล้ว: %2$s</string>
+    <string name="studio_gate_number_twice">หมายเลข %1$s ซ้ำสองครั้ง: %2$s</string>
     <string name="studio_gate_no_number">%1$s ไม่มีหมายเลขบท</string>
     <string name="studio_gate_empty">%1$s ไม่มีหน้า</string>
     <string name="studio_gate_too_long">%1$s มี %2$d หน้า</string>

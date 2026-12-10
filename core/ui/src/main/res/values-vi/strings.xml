@@ -920,8 +920,8 @@
     <string name="studio_gate_skip_note">Các chương nêu trên bị để ngoài. Phần còn lại chạy như thường.</string>
     <string name="studio_gate_cancel">Dừng lại, sửa trước đã</string>
     <string name="studio_gate_cancel_note">Không có gì chạy và không có gì được ghi.</string>
-    <string name="studio_gate_chapter_exists">Chương %1$s đã có trong thư mục dưới tên %2$s</string>
-    <string name="studio_gate_number_twice">Chương %1$s xuất hiện hai lần: %2$s</string>
+    <string name="studio_gate_chapter_exists">Đã có chương số %1$s trong thư mục: %2$s</string>
+    <string name="studio_gate_number_twice">Số %1$s xuất hiện hai lần: %2$s</string>
     <string name="studio_gate_no_number">%1$s không có số chương</string>
     <string name="studio_gate_empty">%1$s không có trang</string>
     <string name="studio_gate_too_long">%1$s có %2$d trang</string>

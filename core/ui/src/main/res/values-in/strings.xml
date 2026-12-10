@@ -920,8 +920,8 @@
     <string name="studio_gate_skip_note">Bab yang disebut di atas dikecualikan. Sisanya berjalan seperti biasa.</string>
     <string name="studio_gate_cancel">Berhenti, perbaiki dulu</string>
     <string name="studio_gate_cancel_note">Tidak ada yang dijalankan dan tidak ada yang ditulis.</string>
-    <string name="studio_gate_chapter_exists">Bab %1$s sudah ada di folder sebagai %2$s</string>
-    <string name="studio_gate_number_twice">Bab %1$s muncul dua kali: %2$s</string>
+    <string name="studio_gate_chapter_exists">Bab dengan nomor %1$s sudah ada di folder: %2$s</string>
+    <string name="studio_gate_number_twice">Nomor %1$s muncul dua kali: %2$s</string>
     <string name="studio_gate_no_number">%1$s tidak punya nomor bab</string>
     <string name="studio_gate_empty">%1$s tidak punya halaman</string>
     <string name="studio_gate_too_long">%1$s punya %2$d halaman</string>

@@ -920,8 +920,8 @@
     <string name="studio_gate_skip_note">上面列出的章节会被排除。其余照常运行。</string>
     <string name="studio_gate_cancel">停下，先修好</string>
     <string name="studio_gate_cancel_note">不会运行任何内容，也不会写入任何内容。</string>
-    <string name="studio_gate_chapter_exists">第 %1$s 章已作为 %2$s 存在于文件夹中</string>
-    <string name="studio_gate_number_twice">第 %1$s 章出现了两次：%2$s</string>
+    <string name="studio_gate_chapter_exists">文件夹里已经有编号 %1$s 的章节：%2$s</string>
+    <string name="studio_gate_number_twice">编号 %1$s 出现了两次：%2$s</string>
     <string name="studio_gate_no_number">%1$s 没有章节编号</string>
     <string name="studio_gate_empty">%1$s 没有页面</string>
     <string name="studio_gate_too_long">%1$s 有 %2$d 页</string>

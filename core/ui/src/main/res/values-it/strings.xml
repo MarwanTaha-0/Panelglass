@@ -937,8 +937,8 @@
     <string name="studio_gate_skip_note">I capitoli indicati sopra restano fuori. Gli altri vengono eseguiti come al solito.</string>
     <string name="studio_gate_cancel">Ferma, prima li sistemo</string>
     <string name="studio_gate_cancel_note">Non viene eseguito nulla e non viene scritto nulla.</string>
-    <string name="studio_gate_chapter_exists">Il capitolo %1$s è già nella cartella come %2$s</string>
-    <string name="studio_gate_number_twice">Il capitolo %1$s compare due volte: %2$s</string>
+    <string name="studio_gate_chapter_exists">Un capitolo con il numero %1$s è già nella cartella: %2$s</string>
+    <string name="studio_gate_number_twice">Il numero %1$s compare due volte: %2$s</string>
     <string name="studio_gate_no_number">%1$s non ha un numero di capitolo</string>
     <string name="studio_gate_empty">%1$s non ha pagine</string>
     <string name="studio_gate_too_long">%1$s ha %2$d pagine</string>
