@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_run_theme_title">화면 스타일 선택</string>
+    <string name="first_run_theme_note">네 가지 디자인, 각각 밝은 버전과 어두운 버전이 있습니다. 설정에서 언제든 바꿀 수 있습니다.</string>
+</resources>

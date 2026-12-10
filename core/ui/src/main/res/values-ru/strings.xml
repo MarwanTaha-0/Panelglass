@@ -1035,4 +1035,8 @@
     <string name="studio_cover_cancel">Отмена, ничего не переводится</string>
     <string name="studio_cover_keep_note">Ничего из того, что уже есть в папке, не заменяется.</string>
     <string name="studio_cover_page_chapter">Стр. %1$d · Гл. %2$s</string>
+    <string name="theme_name_panel_pop">Panel Pop</string>
+    <string name="theme_name_soft_bloom">Soft Bloom</string>
+    <string name="theme_name_paper_ink">Paper &amp;amp; Ink</string>
+    <string name="studio_cover_unreachable">Не удалось связаться с каталогом. Это страницы из папки.</string>
 </resources>

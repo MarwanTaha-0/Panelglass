@@ -963,4 +963,8 @@
     <string name="studio_cover_cancel">キャンセル、何も翻訳されません</string>
     <string name="studio_cover_keep_note">フォルダーにすでにあるものは置き換えられません。</string>
     <string name="studio_cover_page_chapter">%1$dページ · 第%2$s話</string>
+    <string name="theme_name_panel_pop">Panel Pop</string>
+    <string name="theme_name_soft_bloom">Soft Bloom</string>
+    <string name="theme_name_paper_ink">Paper &amp;amp; Ink</string>
+    <string name="studio_cover_unreachable">カタログに接続できませんでした。以下はフォルダー内のページです。</string>
 </resources>

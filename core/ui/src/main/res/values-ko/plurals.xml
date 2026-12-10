@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="studio_batch_selected">
+        <item quantity="other">%1$d화 선택됨</item>
+    </plurals>
+    <plurals name="studio_batch_total">
+        <item quantity="other">시리즈 전체 %1$d화</item>
+    </plurals>
+    <plurals name="studio_batch_start">
+        <item quantity="other">%1$d화 번역</item>
+    </plurals>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="other">이 배치가 기록한 %d화를 되돌립니다. 원래 있던 것은 그대로 남습니다.</item>
+    </plurals>
+</resources>

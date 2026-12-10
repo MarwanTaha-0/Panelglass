@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="studio_batch_selected">
+        <item quantity="other">%1$d話を選択中</item>
+    </plurals>
+    <plurals name="studio_batch_total">
+        <item quantity="other">シリーズは全%1$d話</item>
+    </plurals>
+    <plurals name="studio_batch_start">
+        <item quantity="other">%1$d話を翻訳</item>
+    </plurals>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="other">このバッチが書き込んだ%d話を取り消します。もともとあったものは残ります。</item>
+    </plurals>
+</resources>

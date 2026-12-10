@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="studio_batch_selected">
+        <item quantity="other">เลือก %1$d ตอน</item>
+    </plurals>
+    <plurals name="studio_batch_total">
+        <item quantity="other">ซีรีส์มี %1$d ตอน</item>
+    </plurals>
+    <plurals name="studio_batch_start">
+        <item quantity="other">แปล %1$d ตอน</item>
+    </plurals>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="other">ย้อนกลับ %d ตอนที่ชุดนี้เขียนไว้ ของเดิมที่อยู่ก่อนแล้วยังอยู่</item>
+    </plurals>
+</resources>

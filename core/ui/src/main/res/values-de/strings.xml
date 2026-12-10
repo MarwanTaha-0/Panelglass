@@ -987,4 +987,8 @@
     <string name="studio_cover_cancel">Abbrechen, nichts wird übersetzt</string>
     <string name="studio_cover_keep_note">Nichts, was schon im Ordner ist, wird ersetzt.</string>
     <string name="studio_cover_page_chapter">Seite %1$d · Kap. %2$s</string>
+    <string name="theme_name_panel_pop">Panel Pop</string>
+    <string name="theme_name_soft_bloom">Soft Bloom</string>
+    <string name="theme_name_paper_ink">Paper &amp;amp; Ink</string>
+    <string name="studio_cover_unreachable">Der Katalog war nicht erreichbar. Das sind die Seiten aus dem Ordner.</string>
 </resources>

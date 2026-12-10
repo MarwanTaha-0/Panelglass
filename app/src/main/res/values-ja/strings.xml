@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_run_theme_title">見た目を選ぶ</string>
+    <string name="first_run_theme_note">4つのデザイン、それぞれにライトとダークがあります。設定でいつでも変更できます。</string>
+</resources>

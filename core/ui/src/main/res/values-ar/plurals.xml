@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="studio_batch_selected">
+        <item quantity="zero">لم يُحدَّد أي فصل</item>
+        <item quantity="one">حُدِّد فصل واحد</item>
+        <item quantity="two">حُدِّد فصلان</item>
+        <item quantity="few">حُدِّدت %1$d فصول</item>
+        <item quantity="many">حُدِّد %1$d فصلًا</item>
+        <item quantity="other">حُدِّد %1$d فصلًا</item>
+    </plurals>
+    <plurals name="studio_batch_total">
+        <item quantity="zero">لا فصول في السلسلة</item>
+        <item quantity="one">فصل واحد في السلسلة</item>
+        <item quantity="two">فصلان في السلسلة</item>
+        <item quantity="few">%1$d فصول في السلسلة</item>
+        <item quantity="many">%1$d فصلًا في السلسلة</item>
+        <item quantity="other">%1$d فصلًا في السلسلة</item>
+    </plurals>
+    <plurals name="studio_batch_start">
+        <item quantity="zero">ترجم الدفعة</item>
+        <item quantity="one">ترجم فصلًا واحدًا</item>
+        <item quantity="two">ترجم فصلين</item>
+        <item quantity="few">ترجم %1$d فصول</item>
+        <item quantity="many">ترجم %1$d فصلًا</item>
+        <item quantity="other">ترجم %1$d فصلًا</item>
+    </plurals>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="zero">يأخذ هذا التراجع ما كتبته هذه الدفعة. كل ما كان موجودًا من قبل يبقى.</item>
+        <item quantity="one">يأخذ هذا التراجع الفصل الذي كتبته هذه الدفعة. كل ما كان موجودًا من قبل يبقى.</item>
+        <item quantity="two">يأخذ هذا التراجع الفصلين اللذين كتبتهما هذه الدفعة. كل ما كان موجودًا من قبل يبقى.</item>
+        <item quantity="few">يأخذ هذا التراجع %d فصول كتبتها هذه الدفعة. كل ما كان موجودًا من قبل يبقى.</item>
+        <item quantity="many">يأخذ هذا التراجع %d فصلًا كتبتها هذه الدفعة. كل ما كان موجودًا من قبل يبقى.</item>
+        <item quantity="other">يأخذ هذا التراجع %d فصلًا كتبتها هذه الدفعة. كل ما كان موجودًا من قبل يبقى.</item>
+    </plurals>
+</resources>

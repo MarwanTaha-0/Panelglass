@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="studio_batch_selected">
+        <item quantity="one">%1$d глава выбрана</item>
+        <item quantity="few">%1$d главы выбраны</item>
+        <item quantity="many">%1$d глав выбрано</item>
+        <item quantity="other">%1$d главы выбрано</item>
+    </plurals>
+    <plurals name="studio_batch_total">
+        <item quantity="one">%1$d глава в серии</item>
+        <item quantity="few">%1$d главы в серии</item>
+        <item quantity="many">%1$d глав в серии</item>
+        <item quantity="other">%1$d главы в серии</item>
+    </plurals>
+    <plurals name="studio_batch_start">
+        <item quantity="one">Перевести %1$d главу</item>
+        <item quantity="few">Перевести %1$d главы</item>
+        <item quantity="many">Перевести %1$d глав</item>
+        <item quantity="other">Перевести %1$d главы</item>
+    </plurals>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="one">Отменяет %d главу, которую записал этот пакет. Всё, что было раньше, остаётся.</item>
+        <item quantity="few">Отменяет %d главы, которые записал этот пакет. Всё, что было раньше, остаётся.</item>
+        <item quantity="many">Отменяет %d глав, которые записал этот пакет. Всё, что было раньше, остаётся.</item>
+        <item quantity="other">Отменяет %d главы, которые записал этот пакет. Всё, что было раньше, остаётся.</item>
+    </plurals>
+</resources>

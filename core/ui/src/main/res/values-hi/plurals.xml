@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="studio_batch_selected">
+        <item quantity="one">%1$d अध्याय चुना गया</item>
+        <item quantity="other">%1$d अध्याय चुने गए</item>
+    </plurals>
+    <plurals name="studio_batch_total">
+        <item quantity="one">सीरीज़ में %1$d अध्याय</item>
+        <item quantity="other">सीरीज़ में %1$d अध्याय</item>
+    </plurals>
+    <plurals name="studio_batch_start">
+        <item quantity="one">%1$d अध्याय का अनुवाद करें</item>
+        <item quantity="other">%1$d अध्यायों का अनुवाद करें</item>
+    </plurals>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="one">इस बैच ने जो %d अध्याय लिखा था, उसे वापस लेता है। जो पहले से था वह रहता है।</item>
+        <item quantity="other">इस बैच ने जो %d अध्याय लिखे थे, उन्हें वापस लेता है। जो पहले से था वह रहता है।</item>
+    </plurals>
+</resources>

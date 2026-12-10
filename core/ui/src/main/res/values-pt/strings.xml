@@ -987,4 +987,8 @@
     <string name="studio_cover_cancel">Cancelar, nada é traduzido</string>
     <string name="studio_cover_keep_note">Nada do que já está na pasta é substituído.</string>
     <string name="studio_cover_page_chapter">Página %1$d · Cap. %2$s</string>
+    <string name="theme_name_panel_pop">Panel Pop</string>
+    <string name="theme_name_soft_bloom">Soft Bloom</string>
+    <string name="theme_name_paper_ink">Paper &amp;amp; Ink</string>
+    <string name="studio_cover_unreachable">Não foi possível acessar o catálogo. Estas são as páginas da pasta.</string>
 </resources>

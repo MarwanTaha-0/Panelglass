@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_run_theme_title">Pilih tampilan</string>
+    <string name="first_run_theme_note">Empat desain, masing-masing versi terang dan gelap. Kamu bisa mengubahnya di Pengaturan kapan saja.</string>
+</resources>

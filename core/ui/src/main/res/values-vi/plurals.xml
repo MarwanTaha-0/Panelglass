@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="studio_batch_selected">
+        <item quantity="other">Đã chọn %1$d chương</item>
+    </plurals>
+    <plurals name="studio_batch_total">
+        <item quantity="other">%1$d chương trong bộ truyện</item>
+    </plurals>
+    <plurals name="studio_batch_start">
+        <item quantity="other">Dịch %1$d chương</item>
+    </plurals>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="other">Lấy lại %d chương mà lô này đã ghi. Những gì có từ trước vẫn giữ nguyên.</item>
+    </plurals>
+</resources>

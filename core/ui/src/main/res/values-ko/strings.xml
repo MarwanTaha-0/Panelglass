@@ -963,4 +963,8 @@
     <string name="studio_cover_cancel">취소, 아무것도 번역되지 않습니다</string>
     <string name="studio_cover_keep_note">폴더에 이미 있는 것은 바뀌지 않습니다.</string>
     <string name="studio_cover_page_chapter">%1$d페이지 · %2$s화</string>
+    <string name="theme_name_panel_pop">Panel Pop</string>
+    <string name="theme_name_soft_bloom">Soft Bloom</string>
+    <string name="theme_name_paper_ink">Paper &amp;amp; Ink</string>
+    <string name="studio_cover_unreachable">카탈로그에 연결하지 못했습니다. 아래는 폴더에 있는 페이지입니다.</string>
 </resources>

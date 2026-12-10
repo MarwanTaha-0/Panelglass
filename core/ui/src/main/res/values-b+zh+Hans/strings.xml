@@ -963,4 +963,8 @@
     <string name="studio_cover_cancel">取消，什么都不会翻译</string>
     <string name="studio_cover_keep_note">文件夹里已有的内容不会被替换。</string>
     <string name="studio_cover_page_chapter">第 %1$d 页 · 第 %2$s 话</string>
+    <string name="theme_name_panel_pop">Panel Pop</string>
+    <string name="theme_name_soft_bloom">Soft Bloom</string>
+    <string name="theme_name_paper_ink">Paper &amp;amp; Ink</string>
+    <string name="studio_cover_unreachable">无法连接到目录。以下是文件夹中的页面。</string>
 </resources>

@@ -941,6 +941,7 @@
     <string name="studio_cover_no_cover">No cover</string>
     <string name="studio_cover_also">also %1$s</string>
     <string name="studio_cover_searching">Looking for a cover online…</string>
+    <string name="studio_cover_unreachable">Could not reach the catalogue. These are the folder&#8217;s own pages.</string>
     <string name="studio_cover_none">Nothing found under %1$s. These are the folder&#8217;s own pages.</string>
     <string name="studio_gate_cover_choice">The save folder has no cover for this series yet. Pick one of these, or leave it as it is.</string>
     <string name="studio_gate_cover_leave">Leave it as it is</string>

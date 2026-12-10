@@ -963,4 +963,8 @@
     <string name="studio_cover_cancel">取消，什麼都不會翻譯</string>
     <string name="studio_cover_keep_note">資料夾裡已有的內容不會被替換。</string>
     <string name="studio_cover_page_chapter">第 %1$d 頁 · 第 %2$s 話</string>
+    <string name="theme_name_panel_pop">Panel Pop</string>
+    <string name="theme_name_soft_bloom">Soft Bloom</string>
+    <string name="theme_name_paper_ink">Paper &amp;amp; Ink</string>
+    <string name="studio_cover_unreachable">無法連線到目錄。以下是資料夾中的頁面。</string>
 </resources>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="studio_batch_selected">
+        <item quantity="one">%1$d capitolo selezionato</item>
+        <item quantity="other">%1$d capitoli selezionati</item>
+    </plurals>
+    <plurals name="studio_batch_total">
+        <item quantity="one">%1$d capitolo nella serie</item>
+        <item quantity="other">%1$d capitoli nella serie</item>
+    </plurals>
+    <plurals name="studio_batch_start">
+        <item quantity="one">Traduci %1$d capitolo</item>
+        <item quantity="other">Traduci %1$d capitoli</item>
+    </plurals>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="one">Riprende il %d capitolo scritto da questo lotto. Quello che c\'era già resta.</item>
+        <item quantity="other">Riprende i %d capitoli scritti da questo lotto. Quello che c\'era già resta.</item>
+    </plurals>
+</resources>

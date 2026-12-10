@@ -987,4 +987,8 @@
     <string name="studio_cover_cancel">Annuler, rien n\'est traduit</string>
     <string name="studio_cover_keep_note">Rien de ce qui est déjà dans le dossier n\'est remplacé.</string>
     <string name="studio_cover_page_chapter">Page %1$d · Ch. %2$s</string>
+    <string name="theme_name_panel_pop">Panel Pop</string>
+    <string name="theme_name_soft_bloom">Soft Bloom</string>
+    <string name="theme_name_paper_ink">Paper &amp;amp; Ink</string>
+    <string name="studio_cover_unreachable">Impossible de joindre le catalogue. Voici les pages du dossier.</string>
 </resources>

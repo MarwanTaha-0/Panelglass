@@ -1083,4 +1083,8 @@
     <string name="studio_cover_cancel">إلغاء، لا يُترجم شيء</string>
     <string name="studio_cover_keep_note">لا يُستبدل شيء موجود في المجلد بالفعل.</string>
     <string name="studio_cover_page_chapter">الصفحة %1$d · الفصل %2$s</string>
+    <string name="theme_name_panel_pop">Panel Pop</string>
+    <string name="theme_name_soft_bloom">Soft Bloom</string>
+    <string name="theme_name_paper_ink">Paper &amp;amp; Ink</string>
+    <string name="studio_cover_unreachable">لم يتيسّر الوصول إلى الفهرس. هذه صفحات المجلد نفسه.</string>
 </resources>

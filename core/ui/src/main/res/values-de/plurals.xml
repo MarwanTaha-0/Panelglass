@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="studio_batch_selected">
+        <item quantity="one">%1$d Kapitel ausgewählt</item>
+        <item quantity="other">%1$d Kapitel ausgewählt</item>
+    </plurals>
+    <plurals name="studio_batch_total">
+        <item quantity="one">%1$d Kapitel in der Serie</item>
+        <item quantity="other">%1$d Kapitel in der Serie</item>
+    </plurals>
+    <plurals name="studio_batch_start">
+        <item quantity="one">%1$d Kapitel übersetzen</item>
+        <item quantity="other">%1$d Kapitel übersetzen</item>
+    </plurals>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="one">Nimmt das %d Kapitel zurück, das dieser Stapel geschrieben hat. Was schon da war, bleibt.</item>
+        <item quantity="other">Nimmt die %d Kapitel zurück, die dieser Stapel geschrieben hat. Was schon da war, bleibt.</item>
+    </plurals>
+</resources>

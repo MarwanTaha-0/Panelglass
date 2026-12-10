@@ -963,4 +963,8 @@
     <string name="studio_cover_cancel">ยกเลิก จะไม่มีการแปลอะไร</string>
     <string name="studio_cover_keep_note">ไม่มีอะไรที่อยู่ในโฟลเดอร์แล้วถูกแทนที่</string>
     <string name="studio_cover_page_chapter">หน้า %1$d · ตอน %2$s</string>
+    <string name="theme_name_panel_pop">Panel Pop</string>
+    <string name="theme_name_soft_bloom">Soft Bloom</string>
+    <string name="theme_name_paper_ink">Paper &amp;amp; Ink</string>
+    <string name="studio_cover_unreachable">ติดต่อแคตตาล็อกไม่ได้ นี่คือหน้าจากโฟลเดอร์</string>
 </resources>

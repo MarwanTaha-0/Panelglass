@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_run_theme_title">Scegli un aspetto</string>
+    <string name="first_run_theme_note">Quattro design, ognuno in versione chiara e scura. Puoi cambiarlo in Impostazioni quando vuoi.</string>
+</resources>

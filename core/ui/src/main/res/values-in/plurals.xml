@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="studio_batch_selected">
+        <item quantity="other">%1$d bab dipilih</item>
+    </plurals>
+    <plurals name="studio_batch_total">
+        <item quantity="other">%1$d bab dalam seri</item>
+    </plurals>
+    <plurals name="studio_batch_start">
+        <item quantity="other">Terjemahkan %1$d bab</item>
+    </plurals>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="other">Menarik kembali %d bab yang ditulis batch ini. Yang sudah ada sebelumnya tetap.</item>
+    </plurals>
+</resources>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="studio_batch_selected">
+        <item quantity="one">%1$d capítulo seleccionado</item>
+        <item quantity="other">%1$d capítulos seleccionados</item>
+    </plurals>
+    <plurals name="studio_batch_total">
+        <item quantity="one">%1$d capítulo en la serie</item>
+        <item quantity="other">%1$d capítulos en la serie</item>
+    </plurals>
+    <plurals name="studio_batch_start">
+        <item quantity="one">Traducir %1$d capítulo</item>
+        <item quantity="other">Traducir %1$d capítulos</item>
+    </plurals>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="one">Retira el %d capítulo que escribió este lote. Lo que ya estaba se queda.</item>
+        <item quantity="other">Retira los %d capítulos que escribió este lote. Lo que ya estaba se queda.</item>
+    </plurals>
+</resources>

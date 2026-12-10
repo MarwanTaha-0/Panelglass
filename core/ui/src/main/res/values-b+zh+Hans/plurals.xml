@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="studio_batch_selected">
+        <item quantity="other">已选 %1$d 话</item>
+    </plurals>
+    <plurals name="studio_batch_total">
+        <item quantity="other">系列共 %1$d 话</item>
+    </plurals>
+    <plurals name="studio_batch_start">
+        <item quantity="other">翻译 %1$d 话</item>
+    </plurals>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="other">撤回本批次写入的 %d 话。原本已有的内容会保留。</item>
+    </plurals>
+</resources>
