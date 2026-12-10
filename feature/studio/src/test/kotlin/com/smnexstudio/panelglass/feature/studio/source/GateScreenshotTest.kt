@@ -39,6 +39,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.onRoot
 import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.data.studio.CoverService
+import com.smnexstudio.panelglass.core.data.studio.WebPicture
 import com.smnexstudio.panelglass.core.data.studio.OnlineCover
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.model.BatchProblem
@@ -573,5 +574,58 @@ class GateScreenshotTest {
             // job log, and an empty artifact with no explanation costs a whole round trip to find out.
             File(dir, "$name-failure.txt").writeText(e.stackTraceToString())
         }
+    }
+
+    /**
+     * The gate's cover step with the image search's pictures, in both languages.
+     *
+     * Same screen as the series one, different footer: the gate starts the batch with the pick or without one. The
+     * pictures are handed in as thumbnails because nothing is fetched in a render; what the frames prove is the section,
+     * the caption under every tile, and that no picture is ticked.
+     */
+    @Test
+    fun theGateShowsTheImageSearchsPicturesUnderTheCatalogues() {
+        val pictures = (1..3).map { WebPicture("https://images.example/$it.jpg", "Picture $it") }
+        val thumb = Bitmap.createBitmap(60, 90, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFB9C4D6.toInt()) }
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
+                    GateSheetBody(
+                        questions = listOf(BatchPreflight.Question.CoverChoice(6)),
+                        online = emptyList(),
+                        onlineAsked = true,
+                        onlineReached = false,
+                        onlineQuery = "Solo Leveling",
+                        pictures = pictures,
+                        pictureThumbs = pictures.associate { it.imageUrl to thumb },
+                    )
+                }
+            }
+        }
+        capture("gate-pictures-en")
+    }
+
+    /** The same frame in Arabic, so the pair reads as one screen in two languages. */
+    @Test
+    @Config(qualifiers = "ar-rEG-ldrtl-w411dp-h914dp-xxhdpi")
+    fun theGateShowsTheImageSearchsPicturesRightToLeft() {
+        val pictures = (1..3).map { WebPicture("https://images.example/$it.jpg", "Picture $it") }
+        val thumb = Bitmap.createBitmap(60, 90, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFB9C4D6.toInt()) }
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
+                    GateSheetBody(
+                        questions = listOf(BatchPreflight.Question.CoverChoice(6)),
+                        online = emptyList(),
+                        onlineAsked = true,
+                        onlineReached = false,
+                        onlineQuery = "Solo Leveling",
+                        pictures = pictures,
+                        pictureThumbs = pictures.associate { it.imageUrl to thumb },
+                    )
+                }
+            }
+        }
+        capture("gate-pictures-ar")
     }
 }
