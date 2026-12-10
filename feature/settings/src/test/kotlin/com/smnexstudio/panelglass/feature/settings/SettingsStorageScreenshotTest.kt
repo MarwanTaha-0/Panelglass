@@ -193,6 +193,30 @@ class SettingsStorageScreenshotTest {
         capture(name)
     }
 
+    /** The appearance page in Arabic: the theme, the app's language and the type size. */
+    @Test
+    fun theAppearancePageIsDrawnInArabic() = page(UiR.string.set_page_appearance, "settings-appearance-ar")
+
+    /** The same page in the same state in English. */
+    @Test
+    @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
+    fun theAppearancePageIsDrawnInEnglish() = page(UiR.string.set_page_appearance, "settings-appearance-en")
+
+    /** Opens one page from the hub by the name its row carries, then captures it. */
+    private fun page(title: Int, name: String) {
+        rig = SettingsRig(ApplicationProvider.getApplicationContext())
+        val vm = rig.vm()
+        compose.setContent {
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) { SettingsScreen(vm = vm) }
+            }
+        }
+        compose.onNodeWithText(compose.activity.getString(title)).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        capture(name)
+    }
+
     /** The window is drawn into a bitmap directly: captureToImage waits for a redraw Robolectric never performs. */
     private fun capture(name: String) {
         val dir = File("build/screenshots").apply { mkdirs() }
