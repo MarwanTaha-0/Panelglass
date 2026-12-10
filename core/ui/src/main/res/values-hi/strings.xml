@@ -896,6 +896,9 @@
     <string name="set_prefetch_less">कम पेज आगे</string>
     <string name="set_prefetch_more">ज़्यादा पेज आगे</string>
     <string name="set_prefetch_value">%1$d</string>
+    <!-- The second way to prepare a page: drawn in a hidden window instead of after he reaches it. -->
+    <string name="set_offscreen_label">छिपी विंडो में पहले से तैयार करें</string>
+    <string name="set_offscreen_note">नीचे के पेज एक दूसरी ब्राउज़र विंडो में बनाता है जो आपको दिखती नहीं। मेमोरी और बैटरी खर्च करता है, और ऐसी साइट पर बंद रहता है जहाँ यह साबित नहीं हुआ कि वही पेज बनता है।</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">इस साइट पर पहले से तैयार करना बंद है</string>
     <string name="set_patch_quality_title">चित्रकारी की गुणवत्ता</string>

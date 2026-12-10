@@ -879,6 +879,9 @@
     <string name="set_prefetch_less">미리 준비 줄이기</string>
     <string name="set_prefetch_more">미리 준비 늘리기</string>
     <string name="set_prefetch_value">%1$d</string>
+    <!-- The second way to prepare a page: drawn in a hidden window instead of after he reaches it. -->
+    <string name="set_offscreen_label">숨은 창에서 미리 준비</string>
+    <string name="set_offscreen_note">아래 페이지를 보이지 않는 두 번째 브라우저 창에서 그립니다. 메모리와 배터리를 쓰고, 같은 페이지를 그린다는 것이 확인되지 않은 사이트에서는 꺼진 채로 있습니다.</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">이 사이트에서는 미리 준비가 꺼져 있습니다</string>
     <string name="set_patch_quality_title">그리기 품질</string>

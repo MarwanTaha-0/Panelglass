@@ -831,6 +831,9 @@
     <string name="set_prefetch_less">Fewer pages ahead</string>
     <string name="set_prefetch_more">More pages ahead</string>
     <string name="set_prefetch_value">%1$d</string>
+    <!-- The second way to prepare a page: drawn in a hidden window instead of after he reaches it. -->
+    <string name="set_offscreen_label">Prepare in a hidden window</string>
+    <string name="set_offscreen_note">Draws the pages below in a second browser window you cannot see. Costs memory and battery, and stays off on a site where it has not been proven to draw the same page.</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">Prepare-ahead is off on this site</string>
     <string name="set_megapixels">%1$d MP</string>

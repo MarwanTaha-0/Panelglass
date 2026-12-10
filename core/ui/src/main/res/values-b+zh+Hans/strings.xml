@@ -879,6 +879,9 @@
     <string name="set_prefetch_less">减少提前页数</string>
     <string name="set_prefetch_more">增加提前页数</string>
     <string name="set_prefetch_value">%1$d</string>
+    <!-- The second way to prepare a page: drawn in a hidden window instead of after he reaches it. -->
+    <string name="set_offscreen_label">在隐藏窗口中提前准备</string>
+    <string name="set_offscreen_note">在你看不到的第二个浏览器窗口中绘制下面的页。会消耗内存和电量，在尚未证明能绘制同一页的网站上保持关闭。</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">此站点已关闭提前准备</string>
     <string name="set_patch_quality_title">绘制质量</string>

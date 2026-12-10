@@ -930,6 +930,9 @@
     <string name="set_prefetch_less">Меньше страниц вперёд</string>
     <string name="set_prefetch_more">Больше страниц вперёд</string>
     <string name="set_prefetch_value">%1$d</string>
+    <!-- The second way to prepare a page: drawn in a hidden window instead of after he reaches it. -->
+    <string name="set_offscreen_label">Готовить в скрытом окне</string>
+    <string name="set_offscreen_note">Рисует страницы ниже во втором окне браузера, которого ты не видишь. Тратит память и батарею и остаётся выключенным на сайте, где не доказано, что он рисует ту же страницу.</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">На этом сайте подготовка выключена</string>
     <string name="set_patch_quality_title">Качество отрисовки</string>

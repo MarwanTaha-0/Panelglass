@@ -879,6 +879,9 @@
     <string name="set_prefetch_less">เตรียมน้อยลง</string>
     <string name="set_prefetch_more">เตรียมมากขึ้น</string>
     <string name="set_prefetch_value">%1$d</string>
+    <!-- The second way to prepare a page: drawn in a hidden window instead of after he reaches it. -->
+    <string name="set_offscreen_label">เตรียมหน้าด้านล่างในหน้าต่างที่ซ่อนอยู่</string>
+    <string name="set_offscreen_note">วาดหน้าด้านล่างในหน้าต่างเบราว์เซอร์ที่สองที่คุณมองไม่เห็น ใช้หน่วยความจำและแบตเตอรี่ และยังปิดอยู่บนไซต์ที่ยังพิสูจน์ไม่ได้ว่าวาดหน้าเดียวกันได้</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">ปิดการเตรียมล่วงหน้าในไซต์นี้</string>
     <string name="set_patch_quality_title">คุณภาพการวาด</string>

@@ -879,6 +879,9 @@
     <string name="set_prefetch_less">先読みを減らす</string>
     <string name="set_prefetch_more">先読みを増やす</string>
     <string name="set_prefetch_value">%1$d</string>
+    <!-- The second way to prepare a page: drawn in a hidden window instead of after he reaches it. -->
+    <string name="set_offscreen_label">非表示ウィンドウで先に準備</string>
+    <string name="set_offscreen_note">下のページを、見えない2つ目のブラウザウィンドウで描画します。メモリとバッテリーを使い、同じページを描けると確認できていないサイトではオフのままです。</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">このサイトでは先読みをオフにしています</string>
     <string name="set_patch_quality_title">描画の品質</string>

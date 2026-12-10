@@ -879,6 +879,9 @@
     <string name="set_prefetch_less">Chuẩn bị ít hơn</string>
     <string name="set_prefetch_more">Chuẩn bị nhiều hơn</string>
     <string name="set_prefetch_value">%1$d</string>
+    <!-- The second way to prepare a page: drawn in a hidden window instead of after he reaches it. -->
+    <string name="set_offscreen_label">Chuẩn bị trong cửa sổ ẩn</string>
+    <string name="set_offscreen_note">Vẽ các trang bên dưới trong cửa sổ trình duyệt thứ hai mà bạn không thấy. Tốn bộ nhớ và pin, và vẫn tắt trên trang chưa chứng minh được là vẽ cùng một trang.</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">Chuẩn bị trước đang tắt trên trang này</string>
     <string name="set_patch_quality_title">Chất lượng vẽ</string>

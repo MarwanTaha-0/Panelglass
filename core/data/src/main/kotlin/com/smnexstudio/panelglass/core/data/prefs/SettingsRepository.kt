@@ -72,6 +72,7 @@ class SettingsRepository @Inject constructor(
         val pageBudget = intPreferencesKey("pagePixelBudget")
         val readerPrefetch = intPreferencesKey("readerPrefetch")
         val prefetchChecks = stringSetPreferencesKey("prefetchChecks")
+        val offscreenRender = booleanPreferencesKey("offscreenRender")
         val translateOnOpen = booleanPreferencesKey("translateOnOpen")
         val blockListUpdatedAt = longPreferencesKey("blockListUpdatedAt")
         val contextMode = stringPreferencesKey("contextMode")
@@ -140,6 +141,7 @@ class SettingsRepository @Inject constructor(
             pagePixelBudget = (p[K.pageBudget] ?: d.pagePixelBudget).coerceIn(PAGE_BUDGET_MIN, PAGE_BUDGET_MAX),
             readerPrefetch = (p[K.readerPrefetch] ?: d.readerPrefetch).coerceIn(0, READER_PREFETCH_MAX),
             prefetchChecks = p[K.prefetchChecks] ?: d.prefetchChecks,
+            offscreenRender = p[K.offscreenRender] ?: d.offscreenRender,
             translateOnOpen = p[K.translateOnOpen] ?: d.translateOnOpen,
             blockListUpdatedAt = p[K.blockListUpdatedAt] ?: d.blockListUpdatedAt,
             appTheme = p[K.theme]?.let { AppTheme.fromId(it) } ?: d.appTheme,
@@ -282,6 +284,8 @@ class SettingsRepository @Inject constructor(
 
     /** How many pages the reader prepares ahead; 0 is off, and nothing above 10 is stored. */
     suspend fun setReaderPrefetch(v: Int) { dataStore.edit { it[K.readerPrefetch] = v.coerceIn(0, READER_PREFETCH_MAX) } }
+
+    suspend fun setOffscreenRender(v: Boolean) { dataStore.edit { it[K.offscreenRender] = v } }
 
     /**
      * Records what the prepare-ahead check found for [host] on [engineId] at [scale], replacing any earlier record for

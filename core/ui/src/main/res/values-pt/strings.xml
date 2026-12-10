@@ -896,6 +896,9 @@
     <string name="set_prefetch_less">Menos páginas à frente</string>
     <string name="set_prefetch_more">Mais páginas à frente</string>
     <string name="set_prefetch_value">%1$d</string>
+    <!-- The second way to prepare a page: drawn in a hidden window instead of after he reaches it. -->
+    <string name="set_offscreen_label">Preparar numa janela oculta</string>
+    <string name="set_offscreen_note">Desenha as páginas abaixo numa segunda janela do navegador que não vês. Gasta memória e bateria, e fica desligado num site onde não está provado que desenhe a mesma página.</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">A preparação está desligada neste site</string>
     <string name="set_patch_quality_title">Qualidade do desenho</string>
