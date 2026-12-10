@@ -217,6 +217,34 @@ data class PageStrokes(val strokes: List<BrushStroke> = emptyList())
 @Serializable
 enum class FontRole { DIALOGUE, SFX, CAPTION }
 
+/**
+ * The font each kind of lettering is drawn with, one per text type.
+ *
+ * The three types are the ones the Studio asks about, and they are not the same kind of text: a balloon holds speech, a
+ * caption box holds narration, and a sound effect is a drawn word. A font that suits one is wrong for the others, which
+ * is why the choice is per type rather than per page. A null id means Auto: the language's comic font for that type.
+ */
+data class RoleFonts(
+    val dialogue: String? = null,
+    val caption: String? = null,
+    val sfx: String? = null,
+) {
+    /** The font id for a region of [kind]; everything that is not a caption or a sound effect is speech. */
+    fun forKind(kind: RegionKind): String? = when (kind) {
+        RegionKind.CAPTION -> caption
+        RegionKind.SFX -> sfx
+        else -> dialogue
+    }
+
+    /** Whether this says nothing about any type, so the page is drawn as it was before there was a choice. */
+    val isAuto: Boolean get() = dialogue == null && caption == null && sfx == null
+
+    /** The same font for every type, which is how a page with one choice is drawn. */
+    companion object {
+        fun single(id: String?): RoleFonts = RoleFonts(dialogue = id, caption = id, sfx = id)
+    }
+}
+
 /** A font the user added (docs/STUDIO_PLAN.md › My fonts). Files live in `filesDir/fonts/user/`. */
 @Serializable
 @Entity(tableName = "user_font")

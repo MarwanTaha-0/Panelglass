@@ -16,6 +16,7 @@ import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.RegionKind
+import com.smnexstudio.panelglass.core.model.RoleFonts
 import com.smnexstudio.panelglass.core.model.SfxEditMode
 import com.smnexstudio.panelglass.core.render.SfxRenderer
 import com.smnexstudio.panelglass.core.model.StudioPage
@@ -159,8 +160,13 @@ class StudioTranslator @Inject constructor(
 
     /** The chapter's translation settings, or why its engine cannot be used (never another engine instead). */
     private sealed interface Setup {
-        class Ready(val cfg: TranslateConfig) : Setup
-        class Refused(val failure: EngineFailure) : Setup
+        /** The font per text type, null when the user has chosen none and the page is lettered as it was. */
+        val fonts: RoleFonts?
+
+        class Ready(val cfg: TranslateConfig, override val fonts: RoleFonts? = null) : Setup
+        class Refused(val failure: EngineFailure) : Setup {
+            override val fonts: RoleFonts? get() = null
+        }
     }
 
     private suspend fun setup(chapterId: Long): Setup? {
@@ -169,7 +175,8 @@ class StudioTranslator @Inject constructor(
         val s = settings.current()
         (resolver.resolve(s.engineId) as? EngineResolution.Failed)?.let { return Setup.Refused(it.failure) }
         return Setup.Ready(
-            TranslateConfig(
+            fonts = RoleFonts(s.fontDialogue, s.fontCaption, s.fontSfx).takeUnless { it.isAuto },
+            cfg = TranslateConfig(
                 src = manga.srcLang, tgt = chapter.language ?: manga.tgtLang, engineId = s.engineId,
                 sfxMode = s.sfxMode, freeTextMode = s.freeTextMode, fontId = s.readerFontId, contextMode = s.contextMode,
                 // The stored quality, which the Studio used to drop and always render at the default 100.
@@ -198,7 +205,7 @@ class StudioTranslator @Inject constructor(
         val loaded = loader.load(repo.files.file(page.file), cfg.pagePixelBudget)
             ?: return@withLock EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)
         try {
-            val out = stages.translate(loaded.bitmap, listOf(RegionScale.scale(regionOf(bubble), loaded.scale)), cfg, contextOf(all.takeWhile { it.id != bubbleId }))
+            val out = stages.translate(loaded.bitmap, listOf(RegionScale.scale(regionOf(bubble), loaded.scale)), cfg, contextOf(all.takeWhile { it.id != bubbleId }), fonts = s.fonts)
             repo.saveTranslation(page, listOf(applied(bubble, out, 0, loaded.scale)))
             null
         } catch (e: EngineException) {
@@ -234,7 +241,7 @@ class StudioTranslator @Inject constructor(
             val saved = bubble.copy(id = id)
             val failure = try {
                 val prior = contextOf(repo.bubbleList(pageId).filter { !it.ignored && it.id != id })
-                val out = stages.translate(loaded.bitmap, listOf(RegionScale.scale(regionOf(saved), loaded.scale)), cfg, prior)
+                val out = stages.translate(loaded.bitmap, listOf(RegionScale.scale(regionOf(saved), loaded.scale)), cfg, prior, fonts = s.fonts)
                 repo.saveTranslation(repo.getPage(pageId) ?: page, listOf(applied(saved, out, 0, loaded.scale)))
                 null
             } catch (e: EngineException) {
@@ -423,7 +430,7 @@ class StudioTranslator @Inject constructor(
             ?: throw EngineException(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE))
         val out = try {
             val regions = bubbles.map { RegionScale.scale(regionOf(it), loaded.scale) }
-            stages.translate(loaded.bitmap, regions, cfg, prior)
+            stages.translate(loaded.bitmap, regions, cfg, prior, fonts = s.fonts)
         } finally {
             loaded.bitmap.recycle()
         }

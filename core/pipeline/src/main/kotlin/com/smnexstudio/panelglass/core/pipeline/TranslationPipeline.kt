@@ -18,6 +18,7 @@ import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.PageResult
 import com.smnexstudio.panelglass.core.model.Patch
+import com.smnexstudio.panelglass.core.model.RoleFonts
 import com.smnexstudio.panelglass.core.model.ReadState
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.SfxMode
@@ -115,11 +116,13 @@ class TranslationPipeline @Inject constructor(
         onStage: (Stage) -> Unit = {},
         roi: RegionOfInterest? = null,
         bypassCache: Boolean = false,
+        // The font for each text type; null keeps the single font the config names (see [RoleFonts]).
+        fonts: RoleFonts? = null,
         onPatch: (Patch) -> Unit,
     ): Result<PageResult> = withContext(Dispatchers.Default) {
         val started = System.currentTimeMillis()
         try {
-            Result.success(run(source, cfg, imageId, priorContext, onStage, onPatch, started, roi, bypassCache))
+            Result.success(run(source, cfg, imageId, priorContext, onStage, onPatch, started, roi, bypassCache, fonts))
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: EngineException) {
@@ -161,7 +164,7 @@ class TranslationPipeline @Inject constructor(
     private suspend fun run(
         source: ImageSource, baseCfg: TranslateConfig, imageId: String, priorContext: List<ContextPair>,
         onStage: (Stage) -> Unit, onPatch: (Patch) -> Unit, started: Long,
-        roi: RegionOfInterest? = null, bypassCache: Boolean = false,
+        roi: RegionOfInterest? = null, bypassCache: Boolean = false, fonts: RoleFonts? = null,
     ): PageResult {
         // ---- cache -------------------------------------------------------------------------
         onStage(Stage.CACHE)
@@ -169,7 +172,10 @@ class TranslationPipeline @Inject constructor(
         val native = (source as? ImageSource.Native)?.handle as? Bitmap ?: throw IllegalArgumentException("Unreadable image source")
         val cfg = series.resolve(baseCfg)
         val hash = nativeHash(native)
-        val cacheKey = patchCache.key(hash, cfg.src, cfg.tgt, cfg.engineId, PIPELINE_VERSION, cfg.fontId, SeriesResolver.digest(cfg))
+        // The per-type fonts are part of what a patch is drawn with, so a page rendered with another caption font is not
+        // served from the cache entry of the page before it.
+        val fontKey = cfg.fontId + fonts?.let { "|${it.dialogue}|${it.caption}|${it.sfx}" }.orEmpty()
+        val cacheKey = patchCache.key(hash, cfg.src, cfg.tgt, cfg.engineId, PIPELINE_VERSION, fontKey, SeriesResolver.digest(cfg))
         (if (bypassCache) null else patchCache.get(cacheKey))?.let { hit ->
             hit.patches.forEach(onPatch)
             onStage(Stage.DONE)
@@ -247,7 +253,11 @@ class TranslationPipeline @Inject constructor(
                                 continue
                             }
                             val avoid = regions.filterIndexed { j, _ -> j != i }.flatMap { listOfNotNull(it.bbox, it.container) }
-                            val patch = renderer.render(canvas, region, text, cfg, energy, avoid, debug = dump?.let { d -> { s: String -> d.note(i, s) } }) ?: continue
+                            val patch = renderer.render(
+                                canvas, region, text, cfg, energy, avoid,
+                                fonts = fonts ?: RoleFonts.single(cfg.fontId),
+                                debug = dump?.let { d -> { s: String -> d.note(i, s) } },
+                            ) ?: continue
                             dump?.patch(i, patch)
                             patches += patch
                             onPatch(patch)

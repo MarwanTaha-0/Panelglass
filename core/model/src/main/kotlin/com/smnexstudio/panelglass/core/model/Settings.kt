@@ -25,6 +25,14 @@ data class Settings(
      * null is Auto, the comic font for the target language (`StudioFonts.defaultFor`).
      */
     val readerFontId: String? = null,
+    /**
+     * The Studio's lettering font per text type (see [RoleFonts]): the speech in a balloon, the narration in a caption
+     * box, the drawn word of a sound effect. A Studio font id, or null for Auto, which is the comic font for the target
+     * language. Until one is chosen every type is drawn with [readerFontId], so a page is lettered as it always was.
+     */
+    val fontDialogue: String? = null,
+    val fontCaption: String? = null,
+    val fontSfx: String? = null,
     val sfxMode: SfxMode = SfxMode.REPLACE,
     val freeTextMode: FreeTextMode = FreeTextMode.ERASE,
     val patchQuality: Int = 100,

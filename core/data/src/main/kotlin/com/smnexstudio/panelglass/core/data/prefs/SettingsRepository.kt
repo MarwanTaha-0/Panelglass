@@ -15,6 +15,7 @@ import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.FreeTextMode
+import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.QwenBackend
 import com.smnexstudio.panelglass.core.model.SaveFormat
@@ -53,6 +54,10 @@ class SettingsRepository @Inject constructor(
         val font = stringPreferencesKey("bubbleFont")
         /** A Studio font id; "" is Auto. */
         val readerFont = stringPreferencesKey("readerFont")
+        /** The Studio's font per text type; "" is Auto, absent means never chosen. */
+        val fontDialogue = stringPreferencesKey("fontDialogue")
+        val fontCaption = stringPreferencesKey("fontCaption")
+        val fontSfx = stringPreferencesKey("fontSfx")
         val sfx = stringPreferencesKey("sfxMode")
         val free = stringPreferencesKey("freeTextMode")
         val quality = intPreferencesKey("patchQuality")
@@ -114,6 +119,9 @@ class SettingsRepository @Inject constructor(
                 null -> p[K.font]?.let { BubbleFont.fromName(it)?.fontId } ?: d.readerFontId
                 else -> id.ifEmpty { null }
             },
+            fontDialogue = p[K.fontDialogue]?.ifEmpty { null },
+            fontCaption = p[K.fontCaption]?.ifEmpty { null },
+            fontSfx = p[K.fontSfx]?.ifEmpty { null },
             sfxMode = p[K.sfx]?.let { enumOrNull<SfxMode>(it) } ?: d.sfxMode,
             freeTextMode = p[K.free]?.let { enumOrNull<FreeTextMode>(it) } ?: d.freeTextMode,
             patchQuality = p[K.quality] ?: d.patchQuality,
@@ -207,6 +215,16 @@ class SettingsRepository @Inject constructor(
 
     /** How the reader treats sound effects; read since the start, but nothing could set it before. */
     suspend fun setSfxMode(v: SfxMode) { dataStore.edit { it[K.sfx] = v.name } }
+
+    /** The Studio's font for one text type; null or blank is Auto, which the key stores as "". */
+    suspend fun setFontFor(role: FontRole, id: String?) {
+        val key = when (role) {
+            FontRole.DIALOGUE -> K.fontDialogue
+            FontRole.CAPTION -> K.fontCaption
+            FontRole.SFX -> K.fontSfx
+        }
+        dataStore.edit { it[key] = id.orEmpty() }
+    }
     suspend fun setTranslationNotes(v: String) {
         dataStore.edit { it[K.translationNotes] = v.trim().take(TranslationNotes.MAX_CHARS) }
     }

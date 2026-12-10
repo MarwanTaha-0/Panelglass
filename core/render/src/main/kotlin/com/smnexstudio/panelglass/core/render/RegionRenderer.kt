@@ -15,6 +15,7 @@ import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Patch
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.SfxMode
+import com.smnexstudio.panelglass.core.model.RoleFonts
 import com.smnexstudio.panelglass.core.model.TextRegion
 import com.smnexstudio.panelglass.core.model.TranslateConfig
 import com.smnexstudio.panelglass.core.ocr.raster.PixelSource
@@ -70,7 +71,17 @@ class RegionRenderer @Inject constructor(
     /**
      * @param avoid Boxes belonging to other regions (their text and balloons): a widened layout keeps out of them.
      */
-    fun render(page: PixelSource, region: TextRegion, translated: String, cfg: TranslateConfig, energy: Gray?, avoid: List<IntRect> = emptyList(), debug: ((String) -> Unit)? = null): Patch? {
+    fun render(
+        page: PixelSource,
+        region: TextRegion,
+        translated: String,
+        cfg: TranslateConfig,
+        energy: Gray?,
+        avoid: List<IntRect> = emptyList(),
+        // The font for this region's text type; the caller's single choice when it made none (see [RoleFonts]).
+        fonts: RoleFonts = RoleFonts.single(cfg.fontId),
+        debug: ((String) -> Unit)? = null,
+    ): Patch? {
         val text = translated.trim()
         if (text.isEmpty()) return null
         when (region.kind) {
@@ -219,7 +230,7 @@ class RegionRenderer @Inject constructor(
     /** The size [drawFitted] letters [text] at in [box]. */
     private fun fittedSize(box: IntRect, text: String, region: TextRegion, cfg: TranslateConfig): Float {
         val tp = paints.get()!!.text
-        tp.typeface = StudioFonts.typeface(cfg.fontId, cfg.tgt, bold = false, italic = false)
+        tp.typeface = StudioFonts.typeface(fonts.forKind(region.kind), cfg.tgt, bold = false, italic = false)
         val inset = max(1, (min(box.width, box.height) * 0.04f).toInt())
         val inner = box.inflate(-inset)
         val maxSize = max(10f, region.fontSizePx * (if (region.container != null) 1.3f else 1.2f))
@@ -230,7 +241,7 @@ class RegionRenderer @Inject constructor(
     /** Whether [text] fits [box] (inset as [drawFitted] insets it) at [MIN_LEGIBLE_PX], whole words and all. */
     private fun legibleIn(box: IntRect, text: String, cfg: TranslateConfig): Boolean {
         val tp = paints.get()!!.text
-        tp.typeface = StudioFonts.typeface(cfg.fontId, cfg.tgt, bold = false, italic = false)
+        tp.typeface = StudioFonts.typeface(fonts.forKind(region.kind), cfg.tgt, bold = false, italic = false)
         tp.textSize = MIN_LEGIBLE_PX
         val inset = max(1, (min(box.width, box.height) * 0.04f).toInt())
         val inner = box.inflate(-inset)
@@ -240,7 +251,7 @@ class RegionRenderer @Inject constructor(
     private fun drawFitted(canvas: Canvas, box: IntRect, text: String, region: TextRegion, cfg: TranslateConfig, outline: Boolean, onPanel: Boolean = false, debug: ((String) -> Unit)? = null) {
         val p = paints.get()!!
         val tp = p.text
-        tp.typeface = StudioFonts.typeface(cfg.fontId, cfg.tgt, bold = false, italic = false)
+        tp.typeface = StudioFonts.typeface(fonts.forKind(region.kind), cfg.tgt, bold = false, italic = false)
         tp.color = when { onPanel -> panelInk(region); outline -> darkOrLight(region.fgColor); else -> region.fgColor }
         val inset = max(1, (min(box.width, box.height) * 0.04f).toInt())
         val inner = box.inflate(-inset)
@@ -272,7 +283,7 @@ class RegionRenderer @Inject constructor(
     private fun legibleBox(region: TextRegion, text: String, cfg: TranslateConfig, pageW: Int, pageH: Int, avoid: List<IntRect>): IntRect? {
         val box = region.bbox
         val tp = paints.get()!!.text
-        tp.typeface = StudioFonts.typeface(cfg.fontId, cfg.tgt, bold = false, italic = false)
+        tp.typeface = StudioFonts.typeface(fonts.forKind(region.kind), cfg.tgt, bold = false, italic = false)
         val inset = max(1, (min(box.width, box.height) * 0.04f).toInt())
         val minLegible = max(MIN_LEGIBLE_PX, region.fontSizePx * MIN_LEGIBLE_OF_SOURCE)
         val w0 = box.width - 2 * inset; val h0 = box.height - 2 * inset
