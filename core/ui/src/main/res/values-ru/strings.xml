@@ -984,6 +984,7 @@
     <string name="studio_problem_save_no_local">В папке сохранения нет папки local, куда писать.</string>
     <string name="studio_problem_save_page">Страницу не удалось нарисовать для записи, поэтому глава осталась в стороне, а не была сохранена наполовину.</string>
     <string name="studio_problem_save_write">Запись не удалось завершить. Возможно, кончилось место или папка исчезла.</string>
+    <string name="studio_problem_save_space">На устройстве закончилось место, поэтому глава не сохранена. Освободите место и запустите её снова.</string>
     <string name="studio_progress_cancel">Остановить пакет</string>
     <string name="studio_progress_cancel_note">Останавливается после страницы, на которой сейчас. Уже сохранённые главы остаются, а остальные можно продолжить позже.</string>
     <string name="studio_progress_pause">Пауза</string>

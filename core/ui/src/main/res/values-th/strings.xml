@@ -933,6 +933,7 @@
     <string name="studio_problem_save_no_local">ในโฟลเดอร์บันทึกไม่มีโฟลเดอร์ local ให้เขียนลง</string>
     <string name="studio_problem_save_page">วาดหน้านี้เป็นไฟล์เพื่อบันทึกไม่ได้ บทนี้จึงถูกกันออกแทนที่จะบันทึกไว้ครึ่งเดียว</string>
     <string name="studio_problem_save_write">เขียนไม่สำเร็จ อาจเป็นเพราะพื้นที่หมดหรือโฟลเดอร์หายไป</string>
+    <string name="studio_problem_save_space">พื้นที่ในเครื่องเต็ม จึงยังไม่ได้บันทึกบทนี้ กรุณาเพิ่มพื้นที่แล้วเริ่มใหม่</string>
     <string name="studio_progress_cancel">หยุดชุดงาน</string>
     <string name="studio_progress_cancel_note">จะหยุดหลังหน้าที่กำลังทำอยู่ บทที่บันทึกแล้วจะอยู่ต่อ และที่เหลือทำต่อได้ภายหลัง</string>
     <string name="studio_progress_pause">หยุดชั่วคราว</string>

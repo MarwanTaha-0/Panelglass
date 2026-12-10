@@ -1018,6 +1018,7 @@
     <string name="studio_problem_save_no_local">لا يوجد داخل مجلد الحفظ مجلد local للكتابة فيه.</string>
     <string name="studio_problem_save_page">تعذّر رسم صفحة لتُكتب، فاستُثني الفصل بدلًا من حفظه ناقصًا.</string>
     <string name="studio_problem_save_write">تعذّر إكمال كتابته. قد تكون المساحة ممتلئة، أو ربما أُزيل المجلد.</string>
+    <string name="studio_problem_save_space">المساحة على الجهاز خلصت، فالفصل ما اتحفظش. فضّي مساحة وابدأه تاني.</string>
     <string name="studio_progress_cancel">إيقاف الدفعة</string>
     <string name="studio_progress_cancel_note">تتوقف بعد الصفحة التي هي فيها. تبقى الفصول المحفوظة محفوظة، ويمكن متابعة البقية لاحقًا.</string>
     <string name="studio_progress_pause">إيقاف مؤقت</string>

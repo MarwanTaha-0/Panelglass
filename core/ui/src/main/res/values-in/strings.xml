@@ -933,6 +933,7 @@
     <string name="studio_problem_save_no_local">Folder simpan tidak punya folder local untuk ditulisi.</string>
     <string name="studio_problem_save_page">Halaman ini tidak bisa digambar menjadi file untuk disimpan, jadi babnya dikecualikan daripada disimpan setengah.</string>
     <string name="studio_problem_save_write">Penulisan tidak selesai. Mungkin ruangnya habis atau foldernya hilang.</string>
+    <string name="studio_problem_save_space">Penyimpanan perangkat penuh, jadi bab ini tidak tersimpan. Kosongkan ruang lalu mulai lagi.</string>
     <string name="studio_progress_cancel">Hentikan batch</string>
     <string name="studio_progress_cancel_note">Berhenti setelah halaman yang sedang dikerjakan. Bab yang sudah disimpan tetap ada, dan sisanya bisa dilanjutkan nanti.</string>
     <string name="studio_progress_pause">Jeda</string>

@@ -933,6 +933,7 @@
     <string name="studio_problem_save_no_local">저장 폴더에 쓸 local 폴더가 없습니다.</string>
     <string name="studio_problem_save_page">기록할 쪽을 그리지 못해 장을 반쯤 저장하는 대신 제외했습니다.</string>
     <string name="studio_problem_save_write">쓰기를 마치지 못했습니다. 공간이 부족하거나 폴더가 사라졌을 수 있습니다.</string>
+    <string name="studio_problem_save_space">기기 공간이 부족해 이 장을 저장하지 못했습니다. 공간을 확보한 뒤 다시 시작하세요.</string>
     <string name="studio_progress_cancel">일괄 작업 중지</string>
     <string name="studio_progress_cancel_note">지금 쪽 다음에 멈춥니다. 저장된 장은 남고 나머지는 나중에 이어서 할 수 있습니다.</string>
     <string name="studio_progress_pause">일시정지</string>

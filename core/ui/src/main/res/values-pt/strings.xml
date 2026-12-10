@@ -950,6 +950,7 @@
     <string name="studio_problem_save_no_local">A pasta de salvamento não tem uma pasta local onde escrever.</string>
     <string name="studio_problem_save_page">Uma página não pôde ser desenhada para ser escrita, então o capítulo ficou de fora em vez de ser salvo pela metade.</string>
     <string name="studio_problem_save_write">A gravação não pôde ser concluída. Pode não haver espaço, ou a pasta pode ter sido removida.</string>
+    <string name="studio_problem_save_space">O espaço do aparelho acabou, por isso o capítulo não foi salvo. Libere espaço e comece de novo.</string>
     <string name="studio_progress_cancel">Parar o lote</string>
     <string name="studio_progress_cancel_note">Para depois da página em que está. Os capítulos já salvos ficam salvos, e o resto pode ser retomado depois.</string>
     <string name="studio_progress_pause">Pausar</string>

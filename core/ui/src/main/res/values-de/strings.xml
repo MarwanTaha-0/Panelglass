@@ -950,6 +950,7 @@
     <string name="studio_problem_save_no_local">Im Speicherordner gibt es keinen local-Ordner zum Hineinschreiben.</string>
     <string name="studio_problem_save_page">Eine Seite konnte nicht zum Schreiben gezeichnet werden, deshalb blieb das Kapitel außen vor, statt halb fertig gespeichert zu werden.</string>
     <string name="studio_problem_save_write">Das Schreiben konnte nicht abgeschlossen werden. Vielleicht ist kein Platz mehr frei, oder der Ordner ist weg.</string>
+    <string name="studio_problem_save_space">Der Speicher des Geräts ist voll, deshalb wurde das Kapitel nicht gespeichert. Schaffe Platz und starte es erneut.</string>
     <string name="studio_progress_cancel">Stapel stoppen</string>
     <string name="studio_progress_cancel_note">Hält nach der Seite an, an der er gerade ist. Bereits gespeicherte Kapitel bleiben gespeichert, und der Rest kann später weiterlaufen.</string>
     <string name="studio_progress_pause">Pause</string>

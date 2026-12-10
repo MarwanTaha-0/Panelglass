@@ -933,6 +933,7 @@
     <string name="studio_problem_save_no_local">Thư mục lưu không có thư mục local để ghi vào.</string>
     <string name="studio_problem_save_page">Không vẽ được trang này thành tệp để lưu, nên chương bị để ngoài thay vì chỉ lưu một nửa.</string>
     <string name="studio_problem_save_write">Không ghi xong được. Có thể đã hết chỗ hoặc thư mục biến mất.</string>
+    <string name="studio_problem_save_space">Máy đã hết dung lượng nên chương này chưa được lưu. Hãy giải phóng dung lượng rồi bắt đầu lại.</string>
     <string name="studio_progress_cancel">Dừng lô</string>
     <string name="studio_progress_cancel_note">Nó dừng sau trang đang làm. Các chương đã lưu vẫn còn, phần còn lại làm tiếp sau được.</string>
     <string name="studio_progress_pause">Tạm dừng</string>

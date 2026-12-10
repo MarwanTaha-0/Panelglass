@@ -143,7 +143,11 @@ class ChapterSaver @Inject constructor(
         } catch (e: LocalSave.SaveFailed) {
             ChapterSave.Failed("${e.reason.name} ${e.about}", name, manga.title, failure = typed(e.reason), path = e.about)
         } catch (e: java.io.IOException) {
-            ChapterSave.Failed(e.message.orEmpty(), name, manga.title, failure = SaveFailure.WRITE_FAILED)
+            // A full device arrives as an IOException whose text carries the platform's own errno, and it is the one
+            // write failure with a fix the user can carry out, so it is kept apart from the rest: "free space" is
+            // advice, "try again" is a loop.
+            val full = e.message.orEmpty().let { it.contains("ENOSPC") || it.contains("No space left", ignoreCase = true) }
+            ChapterSave.Failed(e.message.orEmpty(), name, manga.title, failure = if (full) SaveFailure.NO_SPACE else SaveFailure.WRITE_FAILED)
         } catch (e: SecurityException) {
             ChapterSave.Failed(e.message.orEmpty(), name, manga.title, failure = SaveFailure.WRITE_FAILED)
         }

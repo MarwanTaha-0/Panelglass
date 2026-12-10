@@ -950,6 +950,7 @@
     <string name="studio_problem_save_no_local">सेव फ़ोल्डर में लिखने के लिए local फ़ोल्डर नहीं है।</string>
     <string name="studio_problem_save_page">यह पेज सेव करने के लिए फ़ाइल के रूप में नहीं बनाया जा सका, इसलिए अध्याय आधा सेव होने के बजाय छोड़ दिया गया।</string>
     <string name="studio_problem_save_write">लिखना पूरा नहीं हो सका। हो सकता है जगह खत्म हो गई हो या फ़ोल्डर चला गया हो।</string>
+    <string name="studio_problem_save_space">फ़ोन की जगह खत्म हो गई, इसलिए अध्याय सहेजा नहीं गया। जगह खाली करके इसे फिर से शुरू करें।</string>
     <string name="studio_progress_cancel">बैच रोकें</string>
     <string name="studio_progress_cancel_note">यह उस पेज के बाद रुकता है जो अभी चल रहा है। सेव हुए अध्याय रहते हैं, और बाकी बाद में जारी किए जा सकते हैं।</string>
     <string name="studio_progress_pause">ठहराएँ</string>

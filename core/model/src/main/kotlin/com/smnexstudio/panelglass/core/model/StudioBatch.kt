@@ -220,8 +220,19 @@ enum class SaveFailure {
     /** The chapter's own folder could not be made inside the series folder. */
     NO_CHAPTER_FOLDER,
 
-    /** The write itself failed partway: a full phone, a removed card, a folder taken away. */
+    /**
+     * The write itself failed partway: a removed card, a folder taken away, a permission that went with them. Space is
+     * not one of these any more: a full phone is [NO_SPACE], because that is the one a user can clear and the only one
+     * where trying again is the wrong advice.
+     */
     WRITE_FAILED,
+
+    /**
+     * The device ran out of room while the chapter was being written. Its own reason so the row can say to free space
+     * instead of offering a retry that will fail at the same byte: a user reading "try again" on a full phone tries
+     * again, and the chapter fails identically every time.
+     */
+    NO_SPACE,
 
     /** A page could not be drawn to be written, so the chapter was left out rather than saved half-finished. */
     PAGE_FAILED,

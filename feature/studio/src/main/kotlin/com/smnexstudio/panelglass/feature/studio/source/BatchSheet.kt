@@ -662,6 +662,7 @@ private fun saveFailureLine(failure: SaveFailure): Int = when (failure) {
     SaveFailure.NO_SERIES_FOLDER -> UiR.string.studio_problem_save_no_series
     SaveFailure.NO_CHAPTER_FOLDER -> UiR.string.studio_problem_save_no_chapter
     SaveFailure.WRITE_FAILED -> UiR.string.studio_problem_save_write
+    SaveFailure.NO_SPACE -> UiR.string.studio_problem_save_space
     SaveFailure.PAGE_FAILED -> UiR.string.studio_problem_save_page
 }
 

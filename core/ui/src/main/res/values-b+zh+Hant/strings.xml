@@ -933,6 +933,7 @@
     <string name="studio_problem_save_no_local">儲存資料夾裡沒有可寫入的 local 資料夾。</string>
     <string name="studio_problem_save_page">這一頁無法描繪成要寫入的檔案，所以這一章被排除，而不是只存一半。</string>
     <string name="studio_problem_save_write">寫入沒能完成。可能是空間用完了，或資料夾不見了。</string>
+    <string name="studio_problem_save_space">手機空間不足，這一章沒有儲存。請騰出空間後再開始。</string>
     <string name="studio_progress_cancel">停止批次處理</string>
     <string name="studio_progress_cancel_note">會在目前這一頁之後停下。已儲存的章節會留下，其餘的可以稍後繼續。</string>
     <string name="studio_progress_pause">暫停</string>

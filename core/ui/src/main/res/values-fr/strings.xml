@@ -950,6 +950,7 @@
     <string name="studio_problem_save_no_local">Le dossier d\'enregistrement ne contient pas de dossier local où écrire.</string>
     <string name="studio_problem_save_page">Une page n\'a pas pu être dessinée pour être écrite, donc le chapitre a été laissé de côté plutôt qu\'enregistré à moitié.</string>
     <string name="studio_problem_save_write">L\'écriture n\'a pas pu être terminée. Il n\'y a peut-être plus d\'espace, ou le dossier a peut-être été retiré.</string>
+    <string name="studio_problem_save_space">L’appareil est plein, le chapitre n’a donc pas été enregistré. Libérez de l’espace et relancez-le.</string>
     <string name="studio_progress_cancel">Arrêter le lot</string>
     <string name="studio_progress_cancel_note">S\'arrête après la page en cours. Les chapitres déjà enregistrés restent enregistrés, et le reste peut être repris plus tard.</string>
     <string name="studio_progress_pause">Pause</string>
