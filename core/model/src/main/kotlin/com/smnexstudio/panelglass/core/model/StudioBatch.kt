@@ -104,3 +104,24 @@ data class BatchQueue(
             BatchQueue(items = chapterIds.map { BatchItem(it) }, startedAt = now, updatedAt = now)
     }
 }
+
+/**
+ * A chapter that went wrong while it was being worked on, kept until the user deals with it.
+ *
+ * It is deliberately not a status on the queue: the batch carries on past it, and the record has to outlive the batch
+ * (a batch the user dismissed still left a chapter unfinished). It lives in the same DataStore record as the queue, so
+ * it survives a process kill without a database change.
+ */
+@Serializable
+data class BatchProblem(
+    val chapterId: Long,
+    /** The chapter's name as the user saw it, so the record reads without the database. */
+    val chapter: String,
+    /** The series it belongs to. */
+    val series: String,
+    /** What went wrong, in the words the screen shows: an unreadable page, a save that failed. */
+    val reason: String,
+    /** Whether this is a chapter the batch could try again as it stands, or one that needs the source fixed first. */
+    val retryable: Boolean = true,
+    val at: Long = 0,
+)

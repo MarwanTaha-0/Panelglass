@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.feature.studio.translate
 
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.BatchStatus
 import com.smnexstudio.panelglass.feature.studio.source.ChapterSave
@@ -179,6 +180,10 @@ class StudioBatchRunner @Inject constructor(
                 val saved = saver.save(chapterId)
                 q = q.withStatus(index, statusOf(saved))
                 write(q)
+                // A chapter that could not be written is recorded and the batch carries on: the user asked for the rest
+                // of the series, and one chapter he has to deal with should not cost him the others. The record stays
+                // until he opens it, which is why it is kept apart from the queue that a finished batch drops.
+                if (saved is ChapterSave.Failed) record(chapterId, saved)
                 // Nothing later would go differently: the save folder's access is gone for every chapter, so the batch
                 // stops here rather than failing each remaining chapter the same way.
                 if (saved == ChapterSave.FolderGone) break
@@ -188,6 +193,20 @@ class StudioBatchRunner @Inject constructor(
             if (end.phase == RunPhase.CANCELLED) break
         }
         finish(q)
+    }
+
+    /** Keeps a chapter that could not be written in front of the user, beside any earlier one, newest first. */
+    private suspend fun record(chapterId: Long, failed: ChapterSave.Failed) {
+        val known = settings.studioProblems()
+        val problem = BatchProblem(
+            chapterId = chapterId,
+            chapter = failed.chapter.ifEmpty { "Chapter $chapterId" },
+            series = failed.series,
+            reason = failed.reason,
+            at = now(),
+        )
+        // One record per chapter: a chapter that fails again replaces what was said about it before.
+        settings.setStudioProblems(listOf(problem) + known.filterNot { it.chapterId == chapterId })
     }
 
     /** A save's outcome as the batch records it: written or nothing to write into is done, a failure is a failure. */

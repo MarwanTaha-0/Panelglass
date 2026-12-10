@@ -25,7 +25,7 @@ sealed interface ChapterSave {
     data object FolderGone : ChapterSave
 
     /** The write itself failed, and nothing of the chapter was left behind. */
-    data class Failed(val reason: String) : ChapterSave
+    data class Failed(val reason: String, val chapter: String = "", val series: String = "") : ChapterSave
 }
 
 /**
@@ -62,7 +62,8 @@ class ChapterSaver @Inject constructor(
         val chapter = repo.getChapter(chapterId) ?: return ChapterSave.Failed("chapter $chapterId is gone")
         val manga = repo.getManga(chapter.mangaId) ?: return ChapterSave.Failed("the chapter's series is gone")
         val pages = repo.pageList(chapterId)
-        if (pages.isEmpty()) return ChapterSave.Failed("chapter ${chapter.id} has no pages")
+        val name = ExportNames.chapterFolder(chapter, repo.chapterList(manga.id).indexOfFirst { it.id == chapter.id } + 1)
+        if (pages.isEmpty()) return ChapterSave.Failed("no pages", name, manga.title)
         val ready = destination.ready(settings.current().studioSaveTreeUri, settings.current().studioSaveFormat)
         val ok = when (ready) {
             is SaveDestination.Ready.Ok -> ready
@@ -98,11 +99,11 @@ class ChapterSaver @Inject constructor(
             // cancellation goes on to the caller instead of being reported as a problem with the chapter.
             throw e
         } catch (e: LocalSave.SaveFailed) {
-            ChapterSave.Failed("${e.reason} ${e.about}")
+            ChapterSave.Failed("${e.reason.name} ${e.about}", name, manga.title)
         } catch (e: java.io.IOException) {
-            ChapterSave.Failed(e.message.orEmpty())
+            ChapterSave.Failed(e.message.orEmpty(), name, manga.title)
         } catch (e: SecurityException) {
-            ChapterSave.Failed(e.message.orEmpty())
+            ChapterSave.Failed(e.message.orEmpty(), name, manga.title)
         }
     }
 }

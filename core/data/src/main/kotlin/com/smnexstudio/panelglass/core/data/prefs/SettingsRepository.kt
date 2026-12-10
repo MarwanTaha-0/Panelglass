@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.model.BubbleFont
+import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.EngineId
@@ -19,6 +20,7 @@ import com.smnexstudio.panelglass.core.model.SaveFormat
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.model.TranslationNotes
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -83,6 +85,8 @@ class SettingsRepository @Inject constructor(
         val studioRunChapter = longPreferencesKey("studioRunChapter")
         /** The chapter batch being worked through; JSON, so it can grow without a schema change. */
         val studioBatch = stringPreferencesKey("studioBatch")
+        /** The chapters a batch could not finish, kept until the user deals with them; JSON, as the queue is. */
+        val studioProblems = stringPreferencesKey("studioProblems")
         /** The user's own OpenAI-compatible server for the "Custom AI" engine; an address, not a secret. */
         val customBaseUrl = stringPreferencesKey("customBaseUrl")
         /** The language pairs last set in Settings, newest first (`JA>EN KO>EN`). */
@@ -274,6 +278,29 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { p ->
             if (queue == null) p.remove(K.studioBatch) else p[K.studioBatch] = batchJson.encodeToString(BatchQueue.serializer(), queue)
         }
+    }
+
+    /**
+     * The chapters a batch could not finish, newest first, kept until the user deals with them. They outlive the batch
+     * that raised them: a batch dismissed from the screen still left work that has to be seen and answered.
+     */
+    suspend fun studioProblems(): List<BatchProblem> =
+        dataStore.data.first()[K.studioProblems]?.let { json ->
+            runCatching { batchJson.decodeFromString(ListSerializer(BatchProblem.serializer()), json) }.getOrDefault(emptyList())
+        } ?: emptyList()
+
+    suspend fun setStudioProblems(problems: List<BatchProblem>) {
+        dataStore.edit { p ->
+            if (problems.isEmpty()) p.remove(K.studioProblems)
+            else p[K.studioProblems] = batchJson.encodeToString(ListSerializer(BatchProblem.serializer()), problems)
+        }
+    }
+
+    /** [studioProblems] as it changes: the Studio's screens follow it to show the item and hide it once it is dealt with. */
+    val studioProblemsFlow: Flow<List<BatchProblem>> = dataStore.data.map { p ->
+        p[K.studioProblems]?.let { json ->
+            runCatching { batchJson.decodeFromString(ListSerializer(BatchProblem.serializer()), json) }.getOrDefault(emptyList())
+        } ?: emptyList()
     }
 
     /** [studioBatch] as it changes: the run service follows it to know whether a batch is still going. */
