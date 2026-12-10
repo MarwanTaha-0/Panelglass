@@ -173,8 +173,10 @@ class TranslationPipeline @Inject constructor(
         val cfg = series.resolve(baseCfg)
         val hash = nativeHash(native)
         // The per-type fonts are part of what a patch is drawn with, so a page rendered with another caption font is not
-        // served from the cache entry of the page before it.
-        val fontKey = cfg.fontId + fonts?.let { "|${it.dialogue}|${it.caption}|${it.sfx}" }.orEmpty()
+        // served from the cache entry of the page before it. With no per-type choice the key is the single font it always
+        // was: [PatchCache.key] reads null as Auto, and a page that names no font must keep saying Auto rather than the
+        // word "null", or every entry written before the per-type choice would be orphaned and the cache never hit again.
+        val fontKey = if (fonts == null) cfg.fontId else fontKeyOf(cfg.fontId, fonts)
         val cacheKey = patchCache.key(hash, cfg.src, cfg.tgt, cfg.engineId, PIPELINE_VERSION, fontKey, SeriesResolver.digest(cfg))
         (if (bypassCache) null else patchCache.get(cacheKey))?.let { hit ->
             hit.patches.forEach(onPatch)
@@ -292,6 +294,13 @@ class TranslationPipeline @Inject constructor(
             crops.values.forEach { it.recycle() }
         }
     }
+
+    /**
+     * The font part of a patch cache key when the page is drawn with a per-type choice: the config's single font and the
+     * three ids, each saying `auto` where nothing was chosen, so a key never contains the word "null".
+     */
+    private fun fontKeyOf(single: String?, fonts: RoleFonts): String =
+        listOf(single, fonts.dialogue, fonts.caption, fonts.sfx).joinToString("|") { it ?: "auto" }
 
     /** What [translateGroups] did: one translation per region (null = none) and where the time went. */
     private class GroupsOutcome(val translated: Array<String?>, val translateStart: Long, val translateMs: Long, val groups: Int, val context: List<ContextPair>)
