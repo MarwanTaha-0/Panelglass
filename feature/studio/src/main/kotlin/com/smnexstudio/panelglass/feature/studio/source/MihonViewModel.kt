@@ -80,6 +80,7 @@ class MihonViewModel @Inject constructor(
     private val runner: StudioBatchRunner,
     private val saveDestination: SaveDestination,
     private val chapters: ChapterImport,
+    private val covers: CoverChoices,
 ) : ViewModel() {
 
     /** The settings the batch sheet shows; every row writes straight back through its setter. */
@@ -142,6 +143,15 @@ class MihonViewModel @Inject constructor(
      * start while this is not empty, and nothing is written until it is answered, which is the point of asking first.
      */
     val gate = MutableStateFlow<List<BatchPreflight.Question>>(emptyList())
+
+    /** The cover pictures the gate offers, and the one he picked; empty and null when there is nothing to choose. */
+    val coverChoices = MutableStateFlow<List<CoverCandidate>>(emptyList())
+    val chosenCover = MutableStateFlow<Uri?>(null)
+
+    /** Picks a cover, or clears the pick: a second tap on the same picture, and "leave it as it is", both clear it. */
+    fun chooseCover(uri: Uri?) {
+        chosenCover.value = uri
+    }
 
     /** The chapters waiting behind the gate, in the order the sheet picked them. */
     private var held: Pair<SourceSeries, List<Int>>? = null
@@ -300,13 +310,13 @@ class MihonViewModel @Inject constructor(
             if (chosen.isEmpty()) return@launch
             // Both sides are read before anything is copied or written, so a question about what is already in the
             // folder is asked while the folder is still untouched.
-            val questions = preflight(series, chosen)
-            if (questions.isNotEmpty()) {
+            val asked = preflight(series, chosen) + coverQuestion(series)
+            if (asked.isNotEmpty()) {
                 held = series to indexes
-                gate.value = questions
+                gate.value = asked
                 return@launch
             }
-            startingJob = viewModelScope.launch { runBatch(series, chosen) }
+            startingJob = viewModelScope.launch { runBatch(series, chosen, chosenCover.value) }
         }
     }
 
@@ -331,7 +341,11 @@ class MihonViewModel @Inject constructor(
             GateChoice.CANCEL -> return
         }
         if (run.isEmpty()) return
-        startingJob = viewModelScope.launch { runBatch(series, run) }
+        val cover = chosenCover.value
+        viewModelScope.launch { settings.setStudioCover(series.key, cover?.toString()) }
+        coverChoices.value = emptyList()
+        chosenCover.value = null
+        startingJob = viewModelScope.launch { runBatch(series, run, cover) }
     }
 
     /**
@@ -339,6 +353,22 @@ class MihonViewModel @Inject constructor(
      * folder a batch would write into; with no save folder picked there is nothing there to ask about, and the batch
      * runs without writing back, which is what the save step reports for every chapter anyway.
      */
+    /**
+     * The cover question, when there is a cover to choose: the save folder holds none for this series, and the series has
+     * pictures to offer. The remembered pick is put back on the sheet, so the answer he gave last time is visible rather
+     * than silently reapplied.
+     */
+    private suspend fun coverQuestion(series: SourceSeries): List<BatchPreflight.Question> {
+        val now = settings.current()
+        val ready = saveDestination.ready(now.studioSaveTreeUri, now.studioSaveFormat)
+        val save = (ready as? SaveDestination.Ready.Ok)?.save ?: return emptyList()
+        if (save.destination(series.name)?.cover != BatchPreflight.CoverState.NONE) return emptyList()
+        val found = covers.of(series)
+        coverChoices.value = found
+        chosenCover.value = covers.remembered(settings.studioCover(series.key))
+        return if (found.isEmpty()) emptyList() else listOf(BatchPreflight.Question.CoverChoice(found.size))
+    }
+
     private suspend fun preflight(series: SourceSeries, chosen: List<SourceChapter>): List<BatchPreflight.Question> {
         val now = settings.current()
         val ready = saveDestination.ready(now.studioSaveTreeUri, now.studioSaveFormat)
@@ -347,7 +377,7 @@ class MihonViewModel @Inject constructor(
     }
 
     /** Copies the chosen chapters in and starts the batch over them. */
-    private suspend fun runBatch(series: SourceSeries, chosen: List<SourceChapter>) {
+    private suspend fun runBatch(series: SourceSeries, chosen: List<SourceChapter>, cover: Uri?) {
             val base = settings.settings.first()
             val info = series.info
             val template = Manga(
@@ -384,7 +414,19 @@ class MihonViewModel @Inject constructor(
             } finally {
                 starting.value = null
             }
-            if (copied.chapterIds.isNotEmpty()) runner.start(copied.chapterIds)
+            if (copied.chapterIds.isNotEmpty()) {
+                // The cover he picked goes in before the batch starts, and only into a folder that holds none: the
+                // write itself refuses anything else, so nothing here can replace a cover this tool did not write.
+                if (cover != null) {
+                    val bytes = covers.bytes(cover)
+                    val now = settings.current()
+                    val ready = saveDestination.ready(now.studioSaveTreeUri, now.studioSaveFormat)
+                    if (bytes != null && ready is SaveDestination.Ready.Ok) {
+                        runCatching { ready.save.cover(series.name, "cover.jpg", bytes) }
+                    }
+                }
+                runner.start(copied.chapterIds)
+            }
     }
 
 }

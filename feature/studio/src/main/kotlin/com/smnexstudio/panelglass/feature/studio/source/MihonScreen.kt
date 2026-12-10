@@ -90,6 +90,8 @@ fun MihonScreen(
     val starting by vm.starting.collectAsStateWithLifecycle()
     val problems by vm.problems.collectAsStateWithLifecycle()
     val progress by vm.progress.collectAsStateWithLifecycle()
+    val coverChoices by vm.coverChoices.collectAsStateWithLifecycle()
+    val chosenCover by vm.chosenCover.collectAsStateWithLifecycle()
     val problemsOpen by vm.problemsOpen.collectAsStateWithLifecycle()
     var batching by remember { mutableStateOf(false) }
     var showProgress by remember { mutableStateOf(true) }
@@ -163,7 +165,13 @@ fun MihonScreen(
         starting?.let { StartingSheet(starting = it, onCancel = vm::cancelStart) }
 
         if (gate.isNotEmpty()) {
-            GateSheet(questions = gate, onChoice = vm::confirmGate)
+            GateSheet(
+                questions = gate,
+                onChoice = vm::confirmGate,
+                covers = coverChoices,
+                chosenCover = chosenCover,
+                onChooseCover = vm::chooseCover,
+            )
         }
 
         if (problemsOpen && problems.isNotEmpty()) {
@@ -375,7 +383,7 @@ private fun shortSize(n: Long): String = Formatter.formatShortFileSize(LocalCont
 
 /** A series' cover, decoded small so a shelf of them costs little; a placeholder when there is none. */
 @Composable
-private fun Cover(uri: Uri?, modifier: Modifier = Modifier) {
+internal fun Cover(uri: Uri?, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val bitmap by produceState<ImageBitmap?>(null, uri) {
         value = uri?.let { withContext(Dispatchers.IO) { decodeSmall(context, it) } }

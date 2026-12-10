@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.smnexstudio.panelglass.core.model.AppTheme
@@ -65,6 +66,23 @@ class GateScreenshotTest {
             }
         }
         capture("gate-one-question")
+    }
+
+    @Test
+    fun theCoverChoiceIsDrawnWithItsSixPictures() {
+        val covers = (1..6).map { CoverCandidate(Uri.parse("content://mihon/cover-$it.jpg"), "Chapter $it") }
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
+                    GateSheetBody(
+                        questions = listOf(BatchPreflight.Question.CoverChoice(6)),
+                        covers = covers,
+                        chosenCover = covers[2].uri,
+                    )
+                }
+            }
+        }
+        capture("gate-cover")
     }
 
     @Test

@@ -39,6 +39,12 @@ object BatchPreflight {
         data class ChapterEmpty(val name: String) : Question
         data class ChapterTooLong(val name: String, val pages: Int) : Question
         data class TooManyChapters(val count: Int, val cap: Int) : Question
+
+        /**
+         * The save folder has no cover of ours, and the series has pictures to offer as one. It is a question and not a
+         * policy because the cover is his: nothing is written unless he picks a picture, and the batch runs either way.
+         */
+        data class CoverChoice(val count: Int) : Question
     }
 
     /**
@@ -61,7 +67,7 @@ object BatchPreflight {
         // number as another, a chapter with no number in its name, a chapter longer than the page cap, a batch longer
         // than the chapter cap, a cover we did not write and will not replace.
         is Question.NumberUsedTwice, is Question.ChapterWithoutNumber, is Question.ChapterTooLong,
-        is Question.TooManyChapters, is Question.CoverNotOurs,
+        is Question.TooManyChapters, is Question.CoverNotOurs, is Question.CoverChoice,
         -> Handling.SAFE
     }
 

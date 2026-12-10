@@ -235,11 +235,14 @@ class LocalSave(private val target: ExportTarget) {
                 else -> null
             }
         }
+        // Any cover file counts as one we did not write: the destination cannot read bytes yet, so it cannot tell
+        // Mihon's borrowed first page from a cover someone chose, and the safe side of not knowing is to leave it alone.
+        val cover = children.any { !it.isDir && it.name.substringBeforeLast('.', "").equals("cover", ignoreCase = true) }
         return BatchPreflight.Destination(
             folderName = folder.name,
             chapters = chapters,
             hasNomedia = children.any { it.name.equals(NOMEDIA, ignoreCase = true) },
-            cover = BatchPreflight.CoverState.NONE,
+            cover = if (cover) BatchPreflight.CoverState.NOT_OURS else BatchPreflight.CoverState.NONE,
         )
     }
 

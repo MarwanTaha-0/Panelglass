@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.feature.studio.source
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -533,9 +534,18 @@ internal fun ProblemsSheetBody(
 internal fun GateSheet(
     questions: List<BatchPreflight.Question>,
     onChoice: (MihonViewModel.GateChoice) -> Unit,
+    covers: List<CoverCandidate> = emptyList(),
+    chosenCover: Uri? = null,
+    onChooseCover: (Uri?) -> Unit = {},
 ) {
     ModalBottomSheet(onDismissRequest = { onChoice(MihonViewModel.GateChoice.CANCEL) }, containerColor = Tokens.Card) {
-        GateSheetBody(questions = questions, onChoice = onChoice)
+        GateSheetBody(
+            questions = questions,
+            onChoice = onChoice,
+            covers = covers,
+            chosenCover = chosenCover,
+            onChooseCover = onChooseCover,
+        )
     }
 }
 
@@ -544,6 +554,9 @@ internal fun GateSheet(
 internal fun GateSheetBody(
     questions: List<BatchPreflight.Question>,
     onChoice: (MihonViewModel.GateChoice) -> Unit = {},
+    covers: List<CoverCandidate> = emptyList(),
+    chosenCover: Uri? = null,
+    onChooseCover: (Uri?) -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Text(
@@ -561,6 +574,9 @@ internal fun GateSheetBody(
             ) {
                 questions.forEach { question ->
                     Text(gateLine(question), fontSize = 14.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp))
+                    if (question is BatchPreflight.Question.CoverChoice) {
+                        CoverPicker(covers = covers, chosen = chosenCover, onChoose = onChooseCover)
+                    }
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -606,6 +622,33 @@ internal fun GateSheetBody(
     }
 }
 
+/**
+ * The six pictures he can put in the save folder, and the answer that leaves it alone.
+ *
+ * A picture is picked, not assumed: the one already remembered is the one marked, and "Leave it as it is" is a real
+ * answer rather than a cancel. Nothing is written until the batch runs.
+ */
+@Composable
+private fun CoverPicker(covers: List<CoverCandidate>, chosen: Uri?, onChoose: (Uri?) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(start = 4.dp, top = 2.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            covers.take(6).forEach { candidate ->
+                val picked = chosen == candidate.uri
+                Box(
+                    Modifier.size(52.dp, 74.dp).clip(RoundedCornerShape(6.dp))
+                        .border(if (picked) 2.dp else 1.dp, if (picked) Tokens.Ink else Tokens.Border, RoundedCornerShape(6.dp))
+                        .clickable { onChoose(if (picked) null else candidate.uri) },
+                ) {
+                    Cover(candidate.uri, Modifier.matchParentSize())
+                }
+            }
+        }
+        Box(Modifier.padding(top = 4.dp)) {
+            TextAction(stringResource(UiR.string.studio_gate_cover_leave), onClick = { onChoose(null) })
+        }
+    }
+}
+
 /** One question as the sentence it is; the strings carry the names, so a question never reads as a bare code. */
 @Composable
 private fun gateLine(question: BatchPreflight.Question): String = when (question) {
@@ -627,6 +670,8 @@ private fun gateLine(question: BatchPreflight.Question): String = when (question
         stringResource(UiR.string.studio_gate_too_long, question.name, question.pages)
     is BatchPreflight.Question.TooManyChapters ->
         stringResource(UiR.string.studio_gate_too_many, question.count, question.cap)
+    is BatchPreflight.Question.CoverChoice ->
+        stringResource(UiR.string.studio_gate_cover_choice)
 }
 
 /** One row that turns something on: the label on the left, a switch on the right, the whole row tappable. */
