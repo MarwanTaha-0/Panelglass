@@ -984,6 +984,8 @@
     <string name="studio_cover_unreachable">Tidak bisa menghubungi katalog. Ini halaman dari folder.</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">Diterjemahkan</string>
+    <string name="studio_chapter_missing">Tidak ada</string>
+    <string name="studio_chapter_missing_range">Chapter %1$s sampai %2$s tidak ada</string>
     <string name="running_tab">Berjalan</string>
     <string name="running_waiting">Menunggu</string>
     <string name="running_paused">Dijeda</string>

@@ -986,6 +986,8 @@
     <string name="studio_cover_unreachable">無法連線到目錄。以下是資料夾中的頁面。</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">已翻譯</string>
+    <string name="studio_chapter_missing">缺失</string>
+    <string name="studio_chapter_missing_range">第 %1$s 至 %2$s 話缺失</string>
     <string name="running_tab">進行中</string>
     <string name="running_waiting">等待中</string>
     <string name="running_paused">已暫停</string>

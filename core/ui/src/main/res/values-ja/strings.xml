@@ -986,6 +986,8 @@
     <string name="studio_cover_unreachable">カタログに接続できませんでした。以下はフォルダー内のページです。</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">翻訳済み</string>
+    <string name="studio_chapter_missing">ありません</string>
+    <string name="studio_chapter_missing_range">第%1$s〜%2$s話がありません</string>
     <string name="running_tab">実行中</string>
     <string name="running_waiting">待機中</string>
     <string name="running_paused">一時停止中</string>

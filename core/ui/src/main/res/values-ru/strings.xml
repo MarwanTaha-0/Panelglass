@@ -1058,6 +1058,8 @@
     <string name="studio_cover_unreachable">Не удалось связаться с каталогом. Это страницы из папки.</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">Переведено</string>
+    <string name="studio_chapter_missing">Нет</string>
+    <string name="studio_chapter_missing_range">Глав %1$s–%2$s нет</string>
     <string name="running_tab">В работе</string>
     <string name="running_waiting">Ожидает</string>
     <string name="running_paused">Приостановлено</string>

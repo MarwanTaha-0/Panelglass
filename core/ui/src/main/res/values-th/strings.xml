@@ -986,6 +986,8 @@
     <string name="studio_cover_unreachable">ติดต่อแคตตาล็อกไม่ได้ นี่คือหน้าจากโฟลเดอร์</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">แปลแล้ว</string>
+    <string name="studio_chapter_missing">ไม่มี</string>
+    <string name="studio_chapter_missing_range">ตอนที่ %1$s ถึง %2$s ไม่มี</string>
     <string name="running_tab">กำลังทำงาน</string>
     <string name="running_waiting">กำลังรอ</string>
     <string name="running_paused">หยุดชั่วคราว</string>

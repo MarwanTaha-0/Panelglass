@@ -1010,6 +1010,8 @@
     <string name="studio_cover_unreachable">No se pudo contactar con el catálogo. Estas son las páginas de la carpeta.</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">Traducido</string>
+    <string name="studio_chapter_missing">Falta</string>
+    <string name="studio_chapter_missing_range">Faltan los capítulos %1$s a %2$s</string>
     <string name="running_tab">En curso</string>
     <string name="running_waiting">En espera</string>
     <string name="running_paused">En pausa</string>

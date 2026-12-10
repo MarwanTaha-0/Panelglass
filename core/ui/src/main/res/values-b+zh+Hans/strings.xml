@@ -986,6 +986,8 @@
     <string name="studio_cover_unreachable">无法连接到目录。以下是文件夹中的页面。</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">已翻译</string>
+    <string name="studio_chapter_missing">缺失</string>
+    <string name="studio_chapter_missing_range">第 %1$s 至 %2$s 话缺失</string>
     <string name="running_tab">进行中</string>
     <string name="running_waiting">等待中</string>
     <string name="running_paused">已暂停</string>

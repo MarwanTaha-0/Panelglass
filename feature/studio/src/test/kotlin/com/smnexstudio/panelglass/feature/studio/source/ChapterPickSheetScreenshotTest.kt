@@ -83,6 +83,53 @@ class ChapterPickSheetScreenshotTest {
         capture("studio-batch-chapters-ar")
     }
 
+    /**
+     * A folder with chapters missing, in Arabic. The folder holds 1, 2, 5 and 9: chapters 3 and 4 are listed one by one
+     * where they belong, and 6 to 8 read as one row, so the number beside chapter 9 is the chapter's own number and not
+     * its place in a list of four.
+     */
+    @Test
+    fun missingChaptersHoldTheirPlacesAndARunOfThemReadsAsOneRow() {
+        capturePicker("studio-batch-chapters-gaps-ar", LayoutDirection.Rtl)
+    }
+
+    /** The same folder in English, the same state: the two frames differ in language and nothing else. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-w411dp-h914dp-xxhdpi")
+    fun theSameGapsAreDrawnInEnglish() {
+        capturePicker("studio-batch-chapters-gaps-en", LayoutDirection.Ltr)
+    }
+
+    /**
+     * The same list in the dark theme. The word غير موجود carries the meaning, so the red only has to be seen; it still
+     * has to be seen, and a red picked against a white sheet is the one that disappears on a dark one.
+     */
+    @Test
+    fun theMissingRowsAreStillReadableInTheDarkTheme() {
+        capturePicker("studio-batch-chapters-gaps-ar-dark", LayoutDirection.Rtl, AppTheme.DEFAULT_DARK)
+    }
+
+    private fun capturePicker(name: String, direction: LayoutDirection, theme: AppTheme = AppTheme.DEFAULT) {
+        // 1, 2, 5, 9: one run of two missing chapters and one run of three.
+        val numbers = listOf(1f, 2f, 5f, 9f)
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                PanelglassTheme(theme) {
+                    ChapterPickSheet(
+                        numbers = numbers,
+                        // Chapter 5 is the one he ticked; chapter 1 the library already holds translated.
+                        ticked = setOf(2),
+                        translated = setOf(0),
+                        onToggle = {},
+                        onDone = {},
+                        onDismiss = {},
+                    )
+                }
+            }
+        }
+        capture(name)
+    }
+
     /** The window is drawn into a bitmap directly: captureToImage waits for a redraw Robolectric never performs. */
     private fun capture(name: String) {
         val dir = File("build/screenshots").apply { mkdirs() }

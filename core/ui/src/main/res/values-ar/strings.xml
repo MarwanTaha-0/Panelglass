@@ -1110,6 +1110,8 @@
     <string name="studio_cover_unreachable">لم يتيسّر الوصول إلى الفهرس. هذه صفحات المجلد نفسه.</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">مترجم</string>
+    <string name="studio_chapter_missing">غير موجود</string>
+    <string name="studio_chapter_missing_range">من %1$s لـ %2$s غير موجود</string>
     <string name="running_tab">العمليات الجارية</string>
     <string name="running_waiting">في الانتظار</string>
     <string name="running_paused">متوقفة</string>

@@ -1044,6 +1044,8 @@
     <string name="studio_cover_keep_note">Nothing already in the folder is replaced.</string>
     <string name="studio_cover_page_chapter">Page %1$d · Ch %2$s</string>
     <string name="studio_chapter_translated">Translated</string>
+    <string name="studio_chapter_missing">Missing</string>
+    <string name="studio_chapter_missing_range">Chapters %1$s to %2$s missing</string>
     <string name="running_tab">Running</string>
     <string name="running_waiting">Waiting</string>
     <string name="running_paused">Paused</string>

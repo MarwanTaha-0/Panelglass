@@ -1010,6 +1010,8 @@
     <string name="studio_cover_unreachable">कैटलॉग से संपर्क नहीं हो सका। ये फ़ोल्डर के अपने पेज हैं।</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">अनुवादित</string>
+    <string name="studio_chapter_missing">मौजूद नहीं</string>
+    <string name="studio_chapter_missing_range">अध्याय %1$s से %2$s मौजूद नहीं</string>
     <string name="running_tab">चल रहे काम</string>
     <string name="running_waiting">प्रतीक्षा में</string>
     <string name="running_paused">रुका हुआ</string>

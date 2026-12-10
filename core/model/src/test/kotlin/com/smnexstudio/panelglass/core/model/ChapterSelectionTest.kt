@@ -27,6 +27,57 @@ class ChapterSelectionTest {
         assertEquals(listOf(0, 2), ChapterSelection.pick(numbers, from = 1f, to = 3f))
     }
 
+    @Test fun aMissingChapterKeepsItsPlaceBetweenTheChaptersAroundIt() {
+        // Chapters 1, 2 and 4 on disk: the list still reads 1, 2, 3, 4, so the number beside a chapter is the number
+        // he is choosing rather than its position in a folder that happens to be complete.
+        val places = ChapterSelection.places(listOf(1f, 2f, 4f))
+        assertEquals(
+            listOf(
+                ChapterSelection.Place.Chapter(0), ChapterSelection.Place.Chapter(1),
+                ChapterSelection.Place.Missing(3, 3), ChapterSelection.Place.Chapter(2),
+            ),
+            places,
+        )
+    }
+
+    @Test fun threeMissingChaptersInARowReadAsOneRange() {
+        val places = ChapterSelection.places(listOf(1f, 6f))
+        assertEquals(
+            listOf(
+                ChapterSelection.Place.Chapter(0), ChapterSelection.Place.Missing(2, 5), ChapterSelection.Place.Chapter(1),
+            ),
+            places,
+        )
+    }
+
+    @Test fun oneOrTwoMissingChaptersAreListedOneByOne() {
+        val places = ChapterSelection.places(listOf(1f, 4f, 8f))
+        assertEquals(
+            listOf(
+                ChapterSelection.Place.Chapter(0),
+                ChapterSelection.Place.Missing(2, 2), ChapterSelection.Place.Missing(3, 3),
+                ChapterSelection.Place.Chapter(1),
+                // Three in a row is one row; the two before it stayed one each.
+                ChapterSelection.Place.Missing(5, 7), ChapterSelection.Place.Chapter(2),
+            ),
+            places,
+        )
+    }
+
+    @Test fun nothingIsInventedBeforeTheFirstChapterOrAfterTheLast() {
+        assertEquals(
+            listOf(ChapterSelection.Place.Chapter(0), ChapterSelection.Place.Chapter(1)),
+            ChapterSelection.places(listOf(7f, 8f)),
+        )
+    }
+
+    @Test fun aHalfChapterSitsWithItsOwnNumberAndOpensNoGap() {
+        assertEquals(
+            listOf(ChapterSelection.Place.Chapter(0), ChapterSelection.Place.Chapter(1), ChapterSelection.Place.Chapter(2)),
+            ChapterSelection.places(listOf(3f, 3.5f, 4f)),
+        )
+    }
+
     @Test fun aRangeThatMatchesNothingTakesNothing() {
         assertEquals(emptyList<Int>(), ChapterSelection.pick(listOf(1f, 2f), from = 7f, to = 9f))
     }

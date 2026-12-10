@@ -51,8 +51,10 @@ internal fun ChapterPickSheet(
     onDone: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    // The same order a batch runs in, so the list reads the way the work will happen.
-    val order = remember(numbers) { ChapterSelection.order(numbers) }
+    // The same order a batch runs in, so the list reads the way the work will happen, with the chapters the folder is
+    // missing holding their places: a list that closed the gaps would put the wrong number beside every chapter after
+    // them, and he would be choosing chapter 6 while reading chapter 4.
+    val places = remember(numbers) { ChapterSelection.places(numbers) }
     StudioSheet(onDismiss = onDismiss) {
         Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
             Text(
@@ -65,13 +67,23 @@ internal fun ChapterPickSheet(
                 Modifier.weight(1f, fill = false).fillMaxWidth(),
                 arrangement = Arrangement.spacedBy(8.dp),
             ) {
-                order.forEach { index ->
-                    ChapterPickRow(
-                        number = chapterNumber(numbers[index]),
-                        ticked = index in ticked,
-                        translated = index in translated,
-                        onClick = { onToggle(index) },
-                    )
+                places.forEach { place ->
+                    when (place) {
+                        is ChapterSelection.Place.Chapter -> ChapterPickRow(
+                            number = chapterNumber(numbers[place.index]),
+                            ticked = place.index in ticked,
+                            translated = place.index in translated,
+                            onClick = { onToggle(place.index) },
+                        )
+                        is ChapterSelection.Place.Missing -> MissingChapterRow(
+                            if (place.from == place.to) {
+                                stringResource(UiR.string.studio_chapter_label, place.from.toString()) +
+                                    " \u00B7 " + stringResource(UiR.string.studio_chapter_missing)
+                            } else {
+                                stringResource(UiR.string.studio_chapter_missing_range, place.from.toString(), place.to.toString())
+                            },
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -112,6 +124,26 @@ private fun ChapterPickRow(number: String, ticked: Boolean, translated: Boolean,
             Text(stringResource(UiR.string.studio_chapter_translated), fontSize = 11.5.sp, color = Tokens.InkSoft)
         }
         Spacer(Modifier.weight(1f))
+    }
+}
+
+/**
+ * A chapter the folder does not hold, standing where it would have been.
+ *
+ * It carries no tick box and no tap, and it is not drawn as one of the rows: a row that looks like the others and does
+ * nothing when he taps it is the one thing a pick list must not do. The words say what it is on their own, so the red
+ * only has to be seen, not read as the message.
+ */
+@Composable
+private fun MissingChapterRow(label: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 34.dp, end = 12.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            fontFamily = headingFont(), fontWeight = FontWeight.W600, fontSize = 14.sp, color = Tokens.Danger,
+        )
     }
 }
 

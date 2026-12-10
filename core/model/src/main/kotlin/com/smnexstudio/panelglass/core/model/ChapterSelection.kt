@@ -20,6 +20,64 @@ object ChapterSelection {
         return order(numbers).filter { i -> numbers[i]?.let { it in low..high } == true }
     }
 
+    /**
+     * A place in the list a batch sheet shows: a chapter the folder holds, or a stretch of numbers it does not.
+     *
+     * A Mihon folder often has chapters missing, and a list that only showed what is there would number 1, 2, 3, 4 for
+     * a series whose fourth chapter on disk is chapter 6. The gap has to hold its place, or the number beside every
+     * chapter after it is a lie about which chapter he is choosing.
+     */
+    sealed interface Place {
+        /** The chapter at [index] of the numbers list he was given. */
+        data class Chapter(val index: Int) : Place
+
+        /** Chapters [from] to [to] that the folder does not hold, both ends included. */
+        data class Missing(val from: Int, val to: Int) : Place
+    }
+
+    /** How many missing chapters in a row are worth one row instead of one each. */
+    const val MISSING_RUN = 3
+
+    /**
+     * The list to show, in the order it should read: every chapter the folder holds in numeric order, with the numbers
+     * it skips shown in their places. A run of [MISSING_RUN] or more missing chapters is one row covering the run,
+     * because a folder with fifty chapters missing should not push the chapters he has off the sheet; one or two are
+     * shown one by one, where a single row per number says exactly which one is gone.
+     *
+     * Only the span the folder covers is listed: nothing is invented before its first chapter or after its last. A
+     * chapter with no number cannot sit in a numbered place, so it comes last, as it does in a batch's order.
+     */
+    fun places(numbers: List<Float?>): List<Place> {
+        val numbered = numbers.indices.filter { numbers[it] != null }.sortedBy { numbers[it] }
+        val unnumbered = numbers.indices.filter { numbers[it] == null }
+        if (numbered.isEmpty()) return unnumbered.map { Place.Chapter(it) }
+        val lowest = numbers[numbered.first()]!!.let { kotlin.math.ceil(it).toInt() }
+        val highest = numbers[numbered.last()]!!.let { kotlin.math.floor(it).toInt() }
+        // A chapter number's whole part is the chapter it belongs to, so a half chapter sits with its own number
+        // rather than opening a gap of its own.
+        val byWhole = numbered.groupBy { numbers[it]!!.toInt() }
+        val places = mutableListOf<Place>()
+        var runFrom: Int? = null
+        fun closeRun(at: Int) {
+            val start = runFrom ?: return
+            if (at - start + 1 >= MISSING_RUN) places += Place.Missing(start, at)
+            else (start..at).forEach { places += Place.Missing(it, it) }
+            runFrom = null
+        }
+        for (whole in lowest..highest) {
+            val here = byWhole[whole]
+            if (here == null) {
+                if (runFrom == null) runFrom = whole
+            } else {
+                closeRun(whole - 1)
+                here.forEach { places += Place.Chapter(it) }
+            }
+        }
+        closeRun(highest)
+        unnumbered.forEach { places += Place.Chapter(it) }
+        return places
+    }
+
     /** The indexes of [numbers] in numeric order, with the ones that have no number last, in the order given. */
     fun order(numbers: List<Float?>): List<Int> {
         val numbered = numbers.indices.filter { numbers[it] != null }.sortedBy { numbers[it] }
