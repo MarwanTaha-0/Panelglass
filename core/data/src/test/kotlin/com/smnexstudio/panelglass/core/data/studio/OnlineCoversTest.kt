@@ -36,14 +36,14 @@ class OnlineCoversTest {
     private fun cover(titles: List<String>, service: CoverService = CoverService.ANILIST, id: String = "1") =
         OnlineCover(titles, 2018, service, id, "https://example.invalid/$id.jpg")
 
-    private fun anilistBody(vararg ids: Int): String =
-        """{"data":{"Page":{"media":[${ids.joinToString(",") { """{"id":$it,"title":{"romaji":"Solo Leveling"},"coverImage":{"large":"https://s4.anilist.co/$it.jpg"}}""" }}]}}}"""
+    private fun anilistBody(vararg ids: Int, title: String = ""): String =
+        """{"data":{"Page":{"media":[${ids.joinToString(",") { """{"id":$it,"title":{"romaji":"${title.ifEmpty { "AniList $it" }}"},"coverImage":{"large":"https://s4.anilist.co/$it.jpg"}}""" }}]}}}"""
 
-    private fun mangaDexBody(vararg ids: String): String =
-        """{"result":"ok","data":[${ids.joinToString(",") { """{"id":"$it","attributes":{"title":{"en":"Solo Leveling"}},"relationships":[{"type":"cover_art","attributes":{"fileName":"$it.jpg"}}]}""" }}]}"""
+    private fun mangaDexBody(vararg ids: String, title: String = ""): String =
+        """{"result":"ok","data":[${ids.joinToString(",") { """{"id":"$it","attributes":{"title":{"en":"${title.ifEmpty { "MangaDex $it" }}"}},"relationships":[{"type":"cover_art","attributes":{"fileName":"$it.jpg"}}]}""" }}]}"""
 
-    private fun kitsuBody(vararg ids: String): String =
-        """{"data":[${ids.joinToString(",") { """{"id":"$it","attributes":{"canonicalTitle":"Solo Leveling","posterImage":{"medium":"https://media.kitsu.app/$it.jpg"}}}""" }}]}"""
+    private fun kitsuBody(vararg ids: String, title: String = ""): String =
+        """{"data":[${ids.joinToString(",") { """{"id":"$it","attributes":{"canonicalTitle":"${title.ifEmpty { "Kitsu $it" }}","posterImage":{"medium":"https://media.kitsu.app/$it.jpg"}}}""" }}]}"""
 
     private suspend fun OnlineCovers.searchHere(name: String) = coversFor(
         name, anilist.url("/").toString(), mangaDex.url("/manga").toString(), kitsu.url("/manga").toString(),
@@ -138,6 +138,15 @@ class OnlineCoversTest {
         val found = OnlineCovers().searchHere("Solo Leveling")
         assertEquals(3, found.size)
         assertEquals(1, kitsu.requestCount)
+    }
+
+    @Test fun theSameTitleFromTwoCataloguesIsOneTile() = runTest {
+        anilist.enqueue(MockResponse().setBody(anilistBody(1, title = "Solo Leveling")))
+        mangaDex.enqueue(MockResponse().setBody(mangaDexBody("a", title = "solo_leveling")))
+        val found = OnlineCovers().searchHere("Solo Leveling")
+        // The same title from two catalogues is one series, so only one of them may reach the grid.
+        assertEquals(1, found.count { CoverSearch.normalise(it.display) == "solo leveling" })
+        assertEquals(1, found.size)
     }
 
     @Test fun aSeriesAlreadyAnsweredIsNotAskedAgain() = runTest {

@@ -238,7 +238,10 @@ class OnlineCovers @Inject constructor() {
         fun add(more: List<OnlineCover>) {
             for (cover in more) {
                 if (found.size >= TILES) return
-                if (found.none { it.service == cover.service && it.catalogueId == cover.catalogueId }) found += cover
+                val sameEntry = found.any { it.service == cover.service && it.catalogueId == cover.catalogueId }
+                // The same title from two catalogues is one series, and two tiles of it would waste a third of the grid.
+                val sameTitle = found.any { CoverSearch.normalise(it.display) == CoverSearch.normalise(cover.display) }
+                if (!sameEntry && !sameTitle) found += cover
             }
         }
         add(runCatching { anilist(seriesName, anilistUrl) }.getOrDefault(emptyList()))
