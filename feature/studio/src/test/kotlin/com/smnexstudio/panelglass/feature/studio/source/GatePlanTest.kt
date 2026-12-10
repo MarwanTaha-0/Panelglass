@@ -33,7 +33,7 @@ class GatePlanTest {
         val questions = listOf(BatchPreflight.Question.ChapterTooLong("Ch 003", 512))
         val run = BatchPreflight.plan(questions, listOf(BatchPreflight.Option.Skip("Ch 003")), chapters)
 
-        assertEquals(listOf("Ch 001", "Ch 002", "Ch 004"), run.map { it.name })
+        assertEquals(listOf("Ch 001", "Ch 002", "Ch 004"), run.chapters.map { it.name })
     }
 
     @Test
@@ -43,7 +43,7 @@ class GatePlanTest {
         val questions = listOf(BatchPreflight.Question.ChapterExists(2f, "Ch 002 - The Gate"))
         val run = BatchPreflight.plan(questions, listOf(BatchPreflight.Option.Skip("Ch 002 - The Gate")), chapters)
 
-        assertEquals(listOf("Ch 001", "Ch 003", "Ch 004"), run.map { it.name })
+        assertEquals(listOf("Ch 001", "Ch 003", "Ch 004"), run.chapters.map { it.name })
     }
 
     @Test
@@ -54,7 +54,7 @@ class GatePlanTest {
         )
         val run = BatchPreflight.plan(questions, listOf(BatchPreflight.Option.RunFirst("Ch 002")), doubled)
 
-        assertEquals(listOf("Ch 001", "Ch 002", "Ch 003", "Ch 004"), run.map { it.name })
+        assertEquals(listOf("Ch 001", "Ch 002", "Ch 003", "Ch 004"), run.chapters.map { it.name })
     }
 
     @Test
@@ -62,7 +62,7 @@ class GatePlanTest {
         val questions = listOf(BatchPreflight.Question.TooManyChapters(4, 2))
         val run = BatchPreflight.plan(questions, listOf(BatchPreflight.Option.FirstChapters(2)), chapters)
 
-        assertEquals(listOf("Ch 001", "Ch 002"), run.map { it.name })
+        assertEquals(listOf("Ch 001", "Ch 002"), run.chapters.map { it.name })
     }
 
     @Test
@@ -75,7 +75,7 @@ class GatePlanTest {
         val answers = listOf(BatchPreflight.Option.FirstChapters(2), BatchPreflight.Option.Skip("Ch 001"))
         val run = BatchPreflight.plan(questions, answers, chapters)
 
-        assertEquals(listOf("Ch 002", "Ch 003"), run.map { it.name })
+        assertEquals(listOf("Ch 002", "Ch 003"), run.chapters.map { it.name })
     }
 
     @Test
@@ -83,7 +83,24 @@ class GatePlanTest {
         val questions = listOf(BatchPreflight.Question.ChapterUnreadable("Ch 004", ChapterFormat.FOLDER))
         val run = BatchPreflight.plan(questions, listOf(null), chapters)
 
-        assertEquals(listOf("Ch 001", "Ch 002", "Ch 003"), run.map { it.name })
+        assertEquals(listOf("Ch 001", "Ch 002", "Ch 003"), run.chapters.map { it.name })
+    }
+
+    @Test
+    fun theChapterHeKeptBesideHisOwnRunsAndIsWrittenBeside() {
+        // His folder stays as it is: the chapter still runs, and the plan says the writer must not take the name that
+        // is already there.
+        val questions = listOf(BatchPreflight.Question.ChapterExists(2f, "Ch 002 - The Gate"))
+        val run = BatchPreflight.plan(questions, listOf(BatchPreflight.Option.CopyBeside("Ch 002 - The Gate")), chapters)
+
+        assertEquals(chapters.map { it.name }, run.chapters.map { it.name })
+        assertEquals(listOf("Ch 002 - The Gate"), run.beside)
+    }
+
+    @Test
+    fun aChapterWrittenBesideAnotherGetsTheWordTheSeriesFolderUses() {
+        assertEquals("Ch 002 - The Gate trans", BatchPreflight.besideName("Ch 002 - The Gate"))
+        assertEquals("Ch 002 - The Gate trans", BatchPreflight.besideName("  Ch 002 - The Gate  "))
     }
 
     @Test
@@ -91,6 +108,6 @@ class GatePlanTest {
         val questions = listOf(BatchPreflight.Question.CoverChoice(6))
         val run = BatchPreflight.plan(questions, listOf(null), chapters)
 
-        assertEquals(chapters.map { it.name }, run.map { it.name })
+        assertEquals(chapters.map { it.name }, run.chapters.map { it.name })
     }
 }

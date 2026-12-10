@@ -142,7 +142,7 @@ class StudioBatchRunnerTest {
 
     /** A save that refuses one chapter and writes nothing: the case the problem record exists for. */
     private class FailingSaver(private val on: Long) : ChapterWriter {
-        override suspend fun save(chapterId: Long, folder: String?, sourceSeries: String?): ChapterSave =
+        override suspend fun save(chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean): ChapterSave =
             if (chapterId == on) {
                 ChapterSave.Failed(
                     "the page could not be read", "Ch 002", "M",
@@ -166,7 +166,7 @@ class StudioBatchRunnerTest {
         /** The folder each chapter was asked to be written into, in order. */
         val folders = mutableListOf<String?>()
 
-        override suspend fun save(chapterId: Long, folder: String?, sourceSeries: String?): ChapterSave {
+        override suspend fun save(chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean): ChapterSave {
             folders += folder
             val entry = "local/M/Ch $chapterId"
             library += entry
@@ -178,7 +178,7 @@ class StudioBatchRunnerTest {
 
     /** A save whose folder cannot be reached any more: the grant was revoked, or the card it sits on is gone. */
     private class GoneSaver : ChapterWriter {
-        override suspend fun save(chapterId: Long, folder: String?, sourceSeries: String?): ChapterSave = ChapterSave.FolderGone
+        override suspend fun save(chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean): ChapterSave = ChapterSave.FolderGone
     }
 
     @Test fun aChapterThatReachesTheLibraryLeavesNoWorkingCopyBehind() = runBlocking<Unit> {

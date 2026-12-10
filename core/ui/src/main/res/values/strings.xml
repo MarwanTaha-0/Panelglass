@@ -1070,6 +1070,7 @@
     <string name="studio_gate_answer_run_both">Run both</string>
     <string name="studio_gate_answer_run_first">Run only %1$s</string>
     <string name="studio_gate_answer_keep_name">Save it under its own name</string>
+    <string name="studio_gate_answer_copy_beside">Write ours beside it</string>
     <string name="studio_gate_start_batch">Start the batch</string>
     <string name="studio_gate_start_answers_note">The chapters left out above do not run. Nothing already in the folder is replaced.</string>
     <string name="studio_cover_screen_title">Cover for this batch</string>

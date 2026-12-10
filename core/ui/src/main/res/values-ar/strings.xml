@@ -1021,6 +1021,7 @@
     <string name="studio_gate_answer_run_both">شغّل الاتنين</string>
     <string name="studio_gate_answer_run_first">شغّل %1$s بس</string>
     <string name="studio_gate_answer_keep_name">احفظه باسمه</string>
+    <string name="studio_gate_answer_copy_beside">اكتب نسختنا جنبه</string>
     <string name="studio_gate_start_batch">ابدأ الدفعة</string>
     <string name="studio_gate_start_answers_note">الفصول اللي سايبها فوق مش هتشتغل. ومفيش حاجة موجودة في المجلد هتتغيّر.</string>
     <string name="studio_gate_unreadable">لا يمكن قراءة %1$s بصفته %2$s</string>

@@ -949,6 +949,7 @@
     <string name="studio_gate_answer_run_both">Exécuter les deux</string>
     <string name="studio_gate_answer_run_first">Exécuter seulement %1$s</string>
     <string name="studio_gate_answer_keep_name">Enregistrer sous son propre nom</string>
+    <string name="studio_gate_answer_copy_beside">Écrire la nôtre à côté</string>
     <string name="studio_gate_start_batch">Lancer le lot</string>
     <string name="studio_gate_start_answers_note">Les chapitres ignorés ci-dessus ne sont pas traités. Aucun élément déjà présent dans le dossier n’est remplacé.</string>
     <string name="studio_gate_unreadable">%1$s n\'est pas lisible comme %2$s</string>

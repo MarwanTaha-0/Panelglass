@@ -88,6 +88,14 @@ data class BatchQueue(
      * own `ComicInfo.xml` from, so the library gets the source's file rather than one rebuilt from a row.
      */
     val sourceSeries: String? = null,
+    /**
+     * The chapters this batch writes beside the ones the folder already holds, by the name the source gave them.
+     *
+     * The gate's answer for a chapter whose number is taken: his folder stays exactly as it is, and ours is written
+     * under a name of its own next to it. Names rather than ids because the name is what the writer changes, and it
+     * survives a batch being dropped and picked up again.
+     */
+    val beside: List<String> = emptyList(),
     /** Pages of the current chapter finished so far. */
     val pagesInCurrent: Int = 0,
     /** Pages the current chapter has; 0 until it is known. */

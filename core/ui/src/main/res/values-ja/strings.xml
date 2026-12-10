@@ -932,6 +932,7 @@
     <string name="studio_gate_answer_run_both">両方実行</string>
     <string name="studio_gate_answer_run_first">%1$s だけ実行</string>
     <string name="studio_gate_answer_keep_name">元の名前で保存</string>
+    <string name="studio_gate_answer_copy_beside">こちらのを隣に保存</string>
     <string name="studio_gate_start_batch">バッチを開始</string>
     <string name="studio_gate_start_answers_note">上でスキップしたチャプターは実行されません。フォルダーにあるものは置き換えません。</string>
     <string name="studio_gate_unreadable">%1$s を %2$s として読み取れません</string>

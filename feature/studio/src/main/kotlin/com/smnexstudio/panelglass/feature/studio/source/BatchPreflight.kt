@@ -183,9 +183,10 @@ object BatchPreflight {
      * number, and starting with the first chapters up to the cap. Every other answer is about where or how the run
      * writes, which the runner is given separately, so this stays the one place that says what runs.
      */
-    fun plan(questions: List<Question>, answers: List<Option?>, chosen: List<SourceChapter>): List<SourceChapter> {
+    fun plan(questions: List<Question>, answers: List<Option?>, chosen: List<SourceChapter>): Plan {
         var run = chosen
         var cap: Int? = null
+        var beside = emptyList<String>()
         questions.forEachIndexed { index, question ->
             val answer = answers.getOrNull(index) ?: recommended(question) ?: return@forEachIndexed
             when (answer) {
@@ -204,27 +205,41 @@ object BatchPreflight {
                         run = run.filterNot { it.number == question.number && it.name != answer.name }
                     }
                 }
+                // His chapter stays as it is and ours is written under a name of its own next to it.
+                is Option.CopyBeside -> {
+                    beside = beside + answer.chapter
+                }
                 // The cap is applied last, after the rows above have taken chapters out: cutting first and then
                 // dropping one would leave a batch shorter than the number of chapters he agreed to run.
                 is Option.FirstChapters -> cap = answer.cap
                 else -> Unit
             }
         }
-        return cap?.let { run.take(it) } ?: run
+        return Plan(cap?.let { run.take(it) } ?: run, beside)
     }
+
+    /** What a batch runs once every row has its answer: the chapters, and the ones written beside what is there. */
+    data class Plan(val chapters: List<SourceChapter>, val beside: List<String> = emptyList())
+
+    /**
+     * The name a chapter is written under when it is written beside one the folder already holds.
+     *
+     * The same word the series folder uses when a batch writes beside a series it did not write, so a library holding
+     * both reads as one shape rather than two naming habits.
+     */
+    fun besideName(chapter: String): String = chapter.trim() + " trans"
 
     /**
      * Whether the sheet can offer this answer today.
      *
-     * An answer is drawn only where the work behind it exists. Copy-beside, the two answers that remove something, the
-     * two folder answers and the cover-beside answer all need the writer and the folder side changed first, so a row
-     * that has them carries only the answers it can keep its word about. An answer that cannot work here is absent
-     * rather than shown and failing.
+     * An answer is drawn only where the work behind it exists. The two answers that remove something, the two folder
+     * answers and the cover-beside answer still need the folder side changed, so a row that has them carries only the
+     * answers it can keep its word about. An answer that cannot work here is absent rather than shown and failing.
      */
     fun wired(option: Option): Boolean = when (option) {
         is Option.Skip, is Option.RunBoth, is Option.RunFirst, is Option.KeepName, is Option.RunAnyway,
-        is Option.FirstChapters -> true
-        is Option.CopyBeside, is Option.Bin, is Option.DeleteForever, is Option.IntoExisting, is Option.IntoTrans,
+        is Option.FirstChapters, is Option.CopyBeside -> true
+        is Option.Bin, is Option.DeleteForever, is Option.IntoExisting, is Option.IntoTrans,
         is Option.KeepCover, is Option.CoverBeside, is Option.Folder -> false
         Option.Stop -> false
     }

@@ -983,6 +983,7 @@
     <string name="studio_gate_answer_run_both">Запустить оба</string>
     <string name="studio_gate_answer_run_first">Запустить только %1$s</string>
     <string name="studio_gate_answer_keep_name">Сохранить под своим именем</string>
+    <string name="studio_gate_answer_copy_beside">Записать нашу рядом</string>
     <string name="studio_gate_start_batch">Запустить пакет</string>
     <string name="studio_gate_start_answers_note">Пропущенные выше главы не запускаются. Ничего из уже лежащего в папке не заменяется.</string>
     <string name="studio_gate_unreadable">%1$s нельзя прочитать как %2$s</string>

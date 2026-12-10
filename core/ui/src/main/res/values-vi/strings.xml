@@ -932,6 +932,7 @@
     <string name="studio_gate_answer_run_both">Chạy cả hai</string>
     <string name="studio_gate_answer_run_first">Chỉ chạy %1$s</string>
     <string name="studio_gate_answer_keep_name">Lưu bằng tên riêng của nó</string>
+    <string name="studio_gate_answer_copy_beside">Ghi bản của mình bên cạnh</string>
     <string name="studio_gate_start_batch">Bắt đầu lô</string>
     <string name="studio_gate_start_answers_note">Các chương bị bỏ qua ở trên sẽ không chạy. Không có gì đã có trong thư mục bị thay thế.</string>
     <string name="studio_gate_unreadable">Không đọc được %1$s như %2$s</string>

@@ -700,8 +700,8 @@ class MihonViewModel @Inject constructor(
         if (chosen.isEmpty()) return
         // The rows decide which chapters run; a row he did not touch runs the answer it recommends, so nothing here
         // can start on an answer nobody gave.
-        val run = BatchPreflight.plan(questions, questions.indices.map { answers[it] }, chosen)
-        if (run.isEmpty()) return
+        val plan = BatchPreflight.plan(questions, questions.indices.map { answers[it] }, chosen)
+        if (plan.chapters.isEmpty()) return
         val cover = chosenCover.value
         val crop = coverCrop.value
         val folder = chosenFolder.value
@@ -709,7 +709,7 @@ class MihonViewModel @Inject constructor(
         coverChoices.value = emptyList()
         chosenCover.value = null
         chosenFolder.value = null
-        startingJob = viewModelScope.launch { runBatch(series, run, cover, crop, folder) }
+        startingJob = viewModelScope.launch { runBatch(series, plan.chapters, cover, crop, folder, plan.beside) }
     }
 
     /**
@@ -770,6 +770,7 @@ class MihonViewModel @Inject constructor(
         cover: CoverPick?,
         crop: Pair<Float, Float>,
         folder: String?,
+        beside: List<String> = emptyList(),
     ) {
         starting.value = Starting(series.name, 0, chosen.size)
         val sources = try {
@@ -786,7 +787,7 @@ class MihonViewModel @Inject constructor(
             starting.value = null
         }
         if (sources.isNotEmpty()) {
-            runner.start(sources.keys.toList(), folder, sources, sourceSeries = series.uri.toString())
+            runner.start(sources.keys.toList(), folder, sources, sourceSeries = series.uri.toString(), beside = beside)
         }
     }
 

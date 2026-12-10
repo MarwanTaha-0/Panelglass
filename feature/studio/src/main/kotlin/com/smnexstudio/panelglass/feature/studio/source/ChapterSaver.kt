@@ -53,7 +53,12 @@ interface ChapterWriter {
      * Writes [chapterId] back into the library. [folder] is the series folder to write into when the batch is not using
      * the series' own name (the " trans" folder the gate offered); null writes into the series' own folder.
      */
-    suspend fun save(chapterId: Long, folder: String? = null, sourceSeries: String? = null): ChapterSave
+    suspend fun save(
+        chapterId: Long,
+        folder: String? = null,
+        sourceSeries: String? = null,
+        beside: Boolean = false,
+    ): ChapterSave
 
     /**
      * Takes back a chapter this batch wrote, given the entry it recorded; false when it could not, so the batch can
@@ -64,7 +69,12 @@ interface ChapterWriter {
 
     /** A batch with nothing to write into: every chapter finishes, none is written back. */
     object None : ChapterWriter {
-        override suspend fun save(chapterId: Long, folder: String?, sourceSeries: String?): ChapterSave = ChapterSave.NotChosen
+        override suspend fun save(
+            chapterId: Long,
+            folder: String?,
+            sourceSeries: String?,
+            beside: Boolean,
+        ): ChapterSave = ChapterSave.NotChosen
     }
 }
 
@@ -86,7 +96,12 @@ class ChapterSaver @Inject constructor(
     private val scan: MihonScan,
 ) : ChapterWriter {
 
-    override suspend fun save(chapterId: Long, folder: String?, sourceSeries: String?): ChapterSave {
+    override suspend fun save(
+        chapterId: Long,
+        folder: String?,
+        sourceSeries: String?,
+        beside: Boolean,
+    ): ChapterSave {
         val chapter = repo.getChapter(chapterId) ?: return ChapterSave.Failed("chapter $chapterId is gone")
         val manga = repo.getManga(chapter.mangaId) ?: return ChapterSave.Failed("the chapter's series is gone")
         val pages = repo.pageList(chapterId)
@@ -94,8 +109,11 @@ class ChapterSaver @Inject constructor(
         // never into the folder that was already there.
         val seriesName = folder?.takeIf { it.isNotBlank() } ?: manga.title
         val name = ExportNames.chapterFolder(chapter, repo.chapterList(manga.id).indexOfFirst { it.id == chapter.id } + 1)
+        // Beside his chapter, never over it: the suffix is the same word a batch uses when it writes beside a series it
+        // did not write, so a library with both reads as one shape.
+        val written = if (beside) BatchPreflight.besideName(name) else name
         if (pages.isEmpty()) {
-            return ChapterSave.Failed("no pages", name, manga.title, failure = SaveFailure.PAGE_FAILED, path = name)
+            return ChapterSave.Failed("no pages", written, manga.title, failure = SaveFailure.PAGE_FAILED, path = written)
         }
         val ready = destination.ready(settings.current().studioSaveTreeUri, settings.current().studioSaveFormat)
         val ok = when (ready) {
@@ -105,7 +123,7 @@ class ChapterSaver @Inject constructor(
         }
         val order = repo.chapterList(manga.id)
         val source = SourceChapter(
-            name = ExportNames.chapterFolder(chapter, order.indexOfFirst { it.id == chapter.id } + 1),
+            name = written,
             uri = Uri.EMPTY,
             format = ChapterFormat.FOLDER,
             number = chapter.number,
@@ -143,15 +161,15 @@ class ChapterSaver @Inject constructor(
             // cancellation goes on to the caller instead of being reported as a problem with the chapter.
             throw e
         } catch (e: LocalSave.SaveFailed) {
-            ChapterSave.Failed("${e.reason.name} ${e.about}", name, manga.title, failure = typed(e.reason), path = e.about)
+            ChapterSave.Failed("${e.reason.name} ${e.about}", written, manga.title, failure = typed(e.reason), path = e.about)
         } catch (e: java.io.IOException) {
             // A full device arrives as an IOException whose text carries the platform's own errno, and it is the one
             // write failure with a fix the user can carry out, so it is kept apart from the rest: "free space" is
             // advice, "try again" is a loop.
             val full = e.message.orEmpty().let { it.contains("ENOSPC") || it.contains("No space left", ignoreCase = true) }
-            ChapterSave.Failed(e.message.orEmpty(), name, manga.title, failure = if (full) SaveFailure.NO_SPACE else SaveFailure.WRITE_FAILED)
+            ChapterSave.Failed(e.message.orEmpty(), written, manga.title, failure = if (full) SaveFailure.NO_SPACE else SaveFailure.WRITE_FAILED)
         } catch (e: SecurityException) {
-            ChapterSave.Failed(e.message.orEmpty(), name, manga.title, failure = SaveFailure.WRITE_FAILED)
+            ChapterSave.Failed(e.message.orEmpty(), written, manga.title, failure = SaveFailure.WRITE_FAILED)
         }
     }
 

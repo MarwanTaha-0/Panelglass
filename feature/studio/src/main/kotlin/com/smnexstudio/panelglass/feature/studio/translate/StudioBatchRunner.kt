@@ -79,9 +79,11 @@ class StudioBatchRunner @Inject constructor(
         folder: String? = null,
         sources: Map<Long, BatchSource> = emptyMap(),
         sourceSeries: String? = null,
+        beside: List<String> = emptyList(),
     ) {
         if (chapterIds.isEmpty()) return
-        val queue = BatchQueue.of(chapterIds, now(), sources).copy(folder = folder, sourceSeries = sourceSeries)
+        val queue = BatchQueue.of(chapterIds, now(), sources)
+            .copy(folder = folder, sourceSeries = sourceSeries, beside = beside)
         _queue.value = queue
         launchDrive(queue, resume = false)
     }
@@ -328,7 +330,9 @@ class StudioBatchRunner @Inject constructor(
             // A chapter that was read and translated is written back before it counts as done: a chapter the library
             // never got is not finished, however well its pages came out.
             if (end.phase == RunPhase.DONE) {
-                val saved = saver.save(chapterId, q.folder, q.sourceSeries)
+                // Beside his chapter rather than over it, when that is the answer the gate took for this one.
+                val beside = q.items.getOrNull(index)?.source?.name?.let { it in q.beside } == true
+                val saved = saver.save(chapterId, q.folder, q.sourceSeries, beside = beside)
                 q = q.withStatus(index, statusOf(saved))
                 // What this save created is remembered against the chapter while it is still the same chapter: a
                 // cancel that removes may take back this batch's own writing, and needs to know which entries those are.

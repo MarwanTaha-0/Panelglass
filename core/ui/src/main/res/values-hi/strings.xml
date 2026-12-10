@@ -949,6 +949,7 @@
     <string name="studio_gate_answer_run_both">दोनों चलाएँ</string>
     <string name="studio_gate_answer_run_first">सिर्फ़ %1$s चलाएँ</string>
     <string name="studio_gate_answer_keep_name">इसके अपने नाम से सहेजें</string>
+    <string name="studio_gate_answer_copy_beside">हमारी इसे बगल में लिखें</string>
     <string name="studio_gate_start_batch">बैच शुरू करें</string>
     <string name="studio_gate_start_answers_note">ऊपर छोड़े गए अध्याय नहीं चलेंगे। फ़ोल्डर में पहले से मौजूद कुछ भी बदला नहीं जाएगा।</string>
     <string name="studio_gate_unreadable">%1$s को %2$s के रूप में नहीं पढ़ा जा सकता</string>

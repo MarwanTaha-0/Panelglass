@@ -1132,6 +1132,7 @@ private fun answerLabel(option: BatchPreflight.Option): String = when (option) {
     is BatchPreflight.Option.RunBoth -> stringResource(UiR.string.studio_gate_answer_run_both)
     is BatchPreflight.Option.RunFirst -> stringResource(UiR.string.studio_gate_answer_run_first, option.name)
     is BatchPreflight.Option.KeepName -> stringResource(UiR.string.studio_gate_answer_keep_name)
+    is BatchPreflight.Option.CopyBeside -> stringResource(UiR.string.studio_gate_answer_copy_beside)
     // Every other answer is kept off the sheet by BatchPreflight.wired until its work exists, so there are no words
     // for it here: a label with nothing behind it would be the failing answer this sheet must not show.
     else -> ""
