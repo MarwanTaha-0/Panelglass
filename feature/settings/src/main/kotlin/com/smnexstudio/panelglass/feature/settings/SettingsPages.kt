@@ -632,33 +632,38 @@ private fun ReaderPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
 
         SectionLabel(stringResource(UiR.string.set_prefetch_title))
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
-            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(UiR.string.set_prefetch_label), style = MaterialTheme.typography.bodyLarge, color = Tokens.Ink)
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        stringResource(UiR.string.set_prefetch_note),
-                        style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(top = 6.dp),
+                        stringResource(UiR.string.set_prefetch_label),
+                        style = MaterialTheme.typography.bodyLarge, color = Tokens.Ink, modifier = Modifier.weight(1f),
                     )
-                }
-                Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(10.dp))
                 // Two buttons and the number: eleven choices do not fit a segmented row on a phone, and the value has to
                 // be readable without opening anything.
-                IconButton(onClick = { vm.setReaderPrefetch(s.readerPrefetch - 1) }, enabled = s.readerPrefetch > 0) {
-                    Icon(
-                        Icons.Filled.Remove, contentDescription = stringResource(UiR.string.set_prefetch_less),
-                        tint = if (s.readerPrefetch > 0) Tokens.Ink else Tokens.InkFaint,
+                    IconButton(onClick = { vm.setReaderPrefetch(s.readerPrefetch - 1) }, enabled = s.readerPrefetch > 0) {
+                        Icon(
+                            Icons.Filled.Remove, contentDescription = stringResource(UiR.string.set_prefetch_less),
+                            tint = if (s.readerPrefetch > 0) Tokens.Ink else Tokens.InkFaint,
+                        )
+                    }
+                    Text(
+                        numberedString(UiR.string.set_prefetch_value, s.readerPrefetch),
+                        fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 18.sp, color = Tokens.Ink,
                     )
+                    IconButton(onClick = { vm.setReaderPrefetch(s.readerPrefetch + 1) }, enabled = s.readerPrefetch < READER_PREFETCH_MAX) {
+                        Icon(
+                            Icons.Filled.Add, contentDescription = stringResource(UiR.string.set_prefetch_more),
+                            tint = if (s.readerPrefetch < READER_PREFETCH_MAX) Tokens.Ink else Tokens.InkFaint,
+                        )
+                    }
                 }
+                // The cost line sits under the whole card, like the cache size row above it, so the sentence reads at
+                // full width instead of being squeezed into the column beside the buttons.
                 Text(
-                    numberedString(UiR.string.set_prefetch_value, s.readerPrefetch),
-                    fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 18.sp, color = Tokens.Ink,
+                    stringResource(UiR.string.set_prefetch_note),
+                    style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(top = 8.dp),
                 )
-                IconButton(onClick = { vm.setReaderPrefetch(s.readerPrefetch + 1) }, enabled = s.readerPrefetch < READER_PREFETCH_MAX) {
-                    Icon(
-                        Icons.Filled.Add, contentDescription = stringResource(UiR.string.set_prefetch_more),
-                        tint = if (s.readerPrefetch < READER_PREFETCH_MAX) Tokens.Ink else Tokens.InkFaint,
-                    )
-                }
             }
         }
 

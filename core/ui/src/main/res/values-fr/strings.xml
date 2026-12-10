@@ -892,7 +892,7 @@
     <!-- The reader's prepare-ahead row: how many pages below the one on screen it translates before he gets there. -->
     <string name="set_prefetch_title">Pages en avance</string>
     <string name="set_prefetch_label">Préparer les pages du dessous</string>
-    <string name="set_prefetch_note">Traduit les pages suivantes sous celle que tu lis avant que tu y arrives : la page est prête au lieu d'un chargement. Cela consomme des traductions pour des pages que tu ne liras peut-être pas. 0 désactive.</string>
+    <string name="set_prefetch_note">Traduit les pages suivantes sous celle que tu lis avant que tu y arrives : la page est prête au lieu d\'un chargement. Cela consomme des traductions pour des pages que tu ne liras peut-être pas. 0 désactive.</string>
     <string name="set_prefetch_less">Moins de pages en avance</string>
     <string name="set_prefetch_more">Plus de pages en avance</string>
     <string name="set_prefetch_value">%1$d</string>
