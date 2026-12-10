@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -1016,7 +1017,7 @@ private fun CoverGrid(
                                 onChoose(if (same) null else CoverPick.FromFolder(item.uri))
                             },
                             modifier = Modifier.weight(1f),
-                            picture = { Cover(item.uri, Modifier.matchParentSize()) },
+                            picture = { Cover(item.uri, Modifier.matchParentSize(), fit = true) },
                             title = coverTitle(item),
                             meta = stringResource(UiR.string.studio_cover_from_folder),
                         )
@@ -1078,7 +1079,12 @@ private fun CoverTile(
             .clickable(onClick = onClick)
             .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 6.dp),
     ) {
-        Box(Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(6.dp)).background(Tokens.Bg)) {
+        // Portrait, 2:3, the shape a cover actually is: a wide box cut the top and bottom off every real cover, and the
+        // title is the first thing a crop takes. The picture is fitted, so a different ratio is letterboxed instead.
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)).background(Tokens.Bg),
+            contentAlignment = Alignment.Center,
+        ) {
             picture?.invoke(this)
         }
         Text(
@@ -1108,7 +1114,7 @@ private fun coverTitle(cover: CoverCandidate): String =
 private fun CoverBitmap(bitmap: Bitmap) {
     Image(
         bitmap = bitmap.asImageBitmap(), contentDescription = null,
-        contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+        contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
     )
 }
 

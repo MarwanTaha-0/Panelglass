@@ -424,7 +424,7 @@ private fun shortSize(n: Long): String = Formatter.formatShortFileSize(LocalCont
 
 /** A series' cover, decoded small so a shelf of them costs little; a placeholder when there is none. */
 @Composable
-internal fun Cover(uri: Uri?, modifier: Modifier = Modifier) {
+internal fun Cover(uri: Uri?, modifier: Modifier = Modifier, fit: Boolean = false) {
     val context = LocalContext.current
     val bitmap by produceState<ImageBitmap?>(null, uri) {
         value = uri?.let { withContext(Dispatchers.IO) { decodeSmall(context, it) } }
@@ -435,7 +435,10 @@ internal fun Cover(uri: Uri?, modifier: Modifier = Modifier) {
     ) {
         val image = bitmap
         if (image != null) {
-            Image(image, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Image(
+                image, contentDescription = null, modifier = Modifier.fillMaxSize(),
+                contentScale = if (fit) ContentScale.Fit else ContentScale.Crop,
+            )
         } else {
             Icon(Icons.Filled.AutoStories, contentDescription = null, tint = Tokens.InkFaint, modifier = Modifier.size(20.dp))
         }
