@@ -896,11 +896,11 @@
     <string name="set_prefetch_less">Weniger Seiten voraus</string>
     <string name="set_prefetch_more">Mehr Seiten voraus</string>
     <string name="set_prefetch_value">%1$d</string>
-    <!-- The second way to prepare a page: drawn in a hidden window instead of after he reaches it. -->
-    <string name="set_offscreen_label">In einem versteckten Fenster vorbereiten</string>
-    <string name="set_offscreen_note">Zeichnet die Seiten darunter in einem zweiten Browserfenster, das du nicht siehst. Kostet Arbeitsspeicher und Akku und bleibt auf einer Seite aus, auf der nicht belegt ist, dass dieselbe Seite gezeichnet wird.</string>
+    <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
+    <string name="reader_hidden_window">Diese Seite in einem versteckten Fenster vorbereiten</string>
+    <string name="reader_hidden_window_refused">Diese Seite lässt sich nicht in einem versteckten Fenster zeichnen</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
-    <string name="reader_prefetch_off_here">Vorbereiten ist auf dieser Seite aus</string>
+    <string name="reader_prefetch_off_here">Vorbereiten ist hier aus</string>
     <string name="set_patch_quality_title">Zeichnungsqualität</string>
     <string name="set_patch_quality_note">Wie scharf die neu gezeichneten Sprechblasen sind; 100 heißt verlustfrei. Die Änderung gilt ab dem nächsten Kapitel.</string>
     <string name="studio_batch_all">Alle Kapitel</string>

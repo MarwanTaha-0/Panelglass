@@ -896,11 +896,11 @@
     <string name="set_prefetch_less">कम पेज आगे</string>
     <string name="set_prefetch_more">ज़्यादा पेज आगे</string>
     <string name="set_prefetch_value">%1$d</string>
-    <!-- The second way to prepare a page: drawn in a hidden window instead of after he reaches it. -->
-    <string name="set_offscreen_label">छिपी विंडो में पहले से तैयार करें</string>
-    <string name="set_offscreen_note">नीचे के पेज एक दूसरी ब्राउज़र विंडो में बनाता है जो आपको दिखती नहीं। मेमोरी और बैटरी खर्च करता है, और ऐसी साइट पर बंद रहता है जहाँ यह साबित नहीं हुआ कि वही पेज बनता है।</string>
+    <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
+    <string name="reader_hidden_window">इस पेज को छिपी विंडो में तैयार करें</string>
+    <string name="reader_hidden_window_refused">यह साइट छिपी विंडो में नहीं बन सकती</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
-    <string name="reader_prefetch_off_here">इस साइट पर पहले से तैयार करना बंद है</string>
+    <string name="reader_prefetch_off_here">पहले से तैयार करना यहाँ बंद है</string>
     <string name="set_patch_quality_title">चित्रकारी की गुणवत्ता</string>
     <string name="set_patch_quality_note">दोबारा बनाए गए बबल कितने साफ़ आते हैं; 100 का मतलब बिना किसी नुकसान के। बदलाव अगले अध्याय से लागू होता है।</string>
     <string name="studio_batch_all">सभी अध्याय</string>

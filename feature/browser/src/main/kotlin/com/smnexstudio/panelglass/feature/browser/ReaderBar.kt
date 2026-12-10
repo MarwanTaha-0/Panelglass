@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Window
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +44,8 @@ internal fun ReaderBarActive(
     patchCount: Int,
     engineLabel: String,
     note: String?,
+    hiddenWindow: HiddenWindowOffer = HiddenWindowOffer.NONE,
+    onHiddenWindow: () -> Unit = {},
     onCancelScan: () -> Unit,
     onStop: () -> Unit,
 ) {
@@ -68,6 +72,26 @@ internal fun ReaderBarActive(
                 color = if (error != null && !working) Tokens.Error else Tokens.Bg,
             )
             Text(note ?: engineLabel, style = MaterialTheme.typography.labelSmall, color = Tokens.InkFaint)
+        }
+        // The hidden window is offered only where prepare-ahead has nothing to fetch, and only as an icon: the top line
+        // has to survive on a narrow phone, and this control is the rare case, not the usual one. Its description says
+        // what tapping it does, and a site whose proof failed keeps the icon to say so rather than offering it again.
+        if (hiddenWindow != HiddenWindowOffer.NONE) {
+            val refused = hiddenWindow == HiddenWindowOffer.REFUSED
+            IconButton(
+                onClick = { if (!refused) onHiddenWindow() },
+                enabled = !refused,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    Icons.Filled.Window,
+                    contentDescription = stringResource(
+                        if (refused) UiR.string.reader_hidden_window_refused else UiR.string.reader_hidden_window,
+                    ),
+                    tint = if (refused) Tokens.InkFaint else Tokens.Yellow,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
         // A running scan has its own action: Cancel scan keeps the session and the patches, and scrolls the page back to
         // where the scan started. Without a scan the action is the plain Stop.

@@ -896,11 +896,11 @@
     <string name="set_prefetch_less">Menos páginas por delante</string>
     <string name="set_prefetch_more">Más páginas por delante</string>
     <string name="set_prefetch_value">%1$d</string>
-    <!-- The second way to prepare a page: drawn in a hidden window instead of after he reaches it. -->
-    <string name="set_offscreen_label">Preparar en una ventana oculta</string>
-    <string name="set_offscreen_note">Dibuja las páginas de abajo en una segunda ventana del navegador que no ves. Cuesta memoria y batería, y sigue apagado en un sitio donde no se ha demostrado que dibuje la misma página.</string>
+    <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
+    <string name="reader_hidden_window">Preparar esta página en una ventana oculta</string>
+    <string name="reader_hidden_window_refused">Este sitio no se puede dibujar en una ventana oculta</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
-    <string name="reader_prefetch_off_here">La preparación está desactivada en este sitio</string>
+    <string name="reader_prefetch_off_here">La preparación está apagada aquí</string>
     <string name="set_patch_quality_title">Calidad del parche</string>
     <string name="set_patch_quality_note">Lo nítidos que quedan los bocadillos redibujados; 100 es sin pérdida. El cambio se aplica desde el próximo capítulo.</string>
     <string name="studio_batch_all">Todos los capítulos</string>

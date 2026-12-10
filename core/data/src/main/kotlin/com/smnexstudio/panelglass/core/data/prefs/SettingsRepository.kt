@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.smnexstudio.panelglass.core.model.noFetchEntry
 import com.smnexstudio.panelglass.core.model.offscreenEntry
 import com.smnexstudio.panelglass.core.model.prefetchEntry
 import com.smnexstudio.panelglass.core.model.prefetchScaleKey
@@ -43,7 +44,7 @@ const val PAGE_BUDGET_MAX = 24_000_000
 const val READER_PREFETCH_MAX = 10
 
 /** The stored words each verdict family writes; a write replaces only its own. */
-private val IDENTITY_VERDICT_WORDS = setOf("pass", "fail")
+private val IDENTITY_VERDICT_WORDS = setOf("pass", "fail", "nofetch")
 private val OFFSCREEN_VERDICT_WORDS = setOf("offscreen-pass", "offscreen-fail")
 
 class SettingsRepository @Inject constructor(
@@ -77,7 +78,6 @@ class SettingsRepository @Inject constructor(
         val pageBudget = intPreferencesKey("pagePixelBudget")
         val readerPrefetch = intPreferencesKey("readerPrefetch")
         val prefetchChecks = stringSetPreferencesKey("prefetchChecks")
-        val offscreenRender = booleanPreferencesKey("offscreenRender")
         val translateOnOpen = booleanPreferencesKey("translateOnOpen")
         val blockListUpdatedAt = longPreferencesKey("blockListUpdatedAt")
         val contextMode = stringPreferencesKey("contextMode")
@@ -146,7 +146,6 @@ class SettingsRepository @Inject constructor(
             pagePixelBudget = (p[K.pageBudget] ?: d.pagePixelBudget).coerceIn(PAGE_BUDGET_MIN, PAGE_BUDGET_MAX),
             readerPrefetch = (p[K.readerPrefetch] ?: d.readerPrefetch).coerceIn(0, READER_PREFETCH_MAX),
             prefetchChecks = p[K.prefetchChecks] ?: d.prefetchChecks,
-            offscreenRender = p[K.offscreenRender] ?: d.offscreenRender,
             translateOnOpen = p[K.translateOnOpen] ?: d.translateOnOpen,
             blockListUpdatedAt = p[K.blockListUpdatedAt] ?: d.blockListUpdatedAt,
             appTheme = p[K.theme]?.let { AppTheme.fromId(it) } ?: d.appTheme,
@@ -290,8 +289,6 @@ class SettingsRepository @Inject constructor(
     /** How many pages the reader prepares ahead; 0 is off, and nothing above 10 is stored. */
     suspend fun setReaderPrefetch(v: Int) { dataStore.edit { it[K.readerPrefetch] = v.coerceIn(0, READER_PREFETCH_MAX) } }
 
-    suspend fun setOffscreenRender(v: Boolean) { dataStore.edit { it[K.offscreenRender] = v } }
-
     /**
      * Records what the prepare-ahead check found for [host] on [engineId] at [scale], replacing any earlier record for
      * that same combination and leaving other combinations alone. A site can therefore pass under one engine and still
@@ -304,6 +301,22 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { p ->
             // Only this family's words are replaced: the hidden-window verdict is a different answer to a different
             // question and must survive an identity check landing later on the same config.
+            val checks = (p[K.prefetchChecks] ?: emptySet())
+                .filterNot { it.startsWith(stale) && it.substringAfterLast('|') in IDENTITY_VERDICT_WORDS }
+                .toSet() + entry
+            p[K.prefetchChecks] = checks
+        }
+    }
+
+    /**
+     * Records that this site has nothing to fetch, which replaces the identity verdict for that config: the same
+     * question ("can prepare-ahead work here?") has a third answer, and only this one is offered the hidden window.
+     */
+    suspend fun setNoFetchVerdict(host: String, engineId: String, scale: Float) {
+        if (host.isBlank()) return
+        val entry = noFetchEntry(host, engineId, scale)
+        val stale = "$host|$engineId|" + prefetchScaleKey(scale) + "|"
+        dataStore.edit { p ->
             val checks = (p[K.prefetchChecks] ?: emptySet())
                 .filterNot { it.startsWith(stale) && it.substringAfterLast('|') in IDENTITY_VERDICT_WORDS }
                 .toSet() + entry

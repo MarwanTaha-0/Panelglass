@@ -95,3 +95,12 @@ fun logPrefetchVerdict(
     Log.i(PREFETCH_LOG_TAG, line)
     return line
 }
+
+/**
+ * What the reader bar offers for the hidden window on this site, engine and zoom.
+ *
+ * [NONE] everywhere prepare-ahead already works, so the bar there is exactly what it was. [OFFERED] only on a site with
+ * nothing to fetch, which is the one case the hidden window changes anything. [DRAWN] once its proof passed, [REFUSED]
+ * after one that failed, so the bar can say so instead of offering it again.
+ */
+enum class HiddenWindowOffer { NONE, OFFERED, DRAWN, REFUSED }

@@ -879,11 +879,11 @@
     <string name="set_prefetch_less">減少預先頁數</string>
     <string name="set_prefetch_more">增加預先頁數</string>
     <string name="set_prefetch_value">%1$d</string>
-    <!-- The second way to prepare a page: drawn in a hidden window instead of after he reaches it. -->
-    <string name="set_offscreen_label">在隱藏視窗中預先準備</string>
-    <string name="set_offscreen_note">在你看不到的第二個瀏覽器視窗中繪製下面的頁。會消耗記憶體和電量，在尚未證明能繪製同一頁的網站上保持關閉。</string>
+    <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
+    <string name="reader_hidden_window">在隱藏視窗中準備此頁</string>
+    <string name="reader_hidden_window_refused">此站點無法在隱藏視窗中繪製</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
-    <string name="reader_prefetch_off_here">此站點已關閉預先準備</string>
+    <string name="reader_prefetch_off_here">此處已關閉預先準備</string>
     <string name="set_patch_quality_title">描繪品質</string>
     <string name="set_patch_quality_note">重繪對話框的清晰程度；100 表示無損失。變更從下一章起生效。</string>
     <string name="studio_batch_all">全部章節</string>

@@ -66,6 +66,8 @@ import kotlin.coroutines.resume
 import android.webkit.CookieManager
 import com.smnexstudio.panelglass.core.model.PrefetchRecord
 import com.smnexstudio.panelglass.core.model.PrefetchVerdict
+import com.smnexstudio.panelglass.core.model.prefetchCannotFetch
+import com.smnexstudio.panelglass.core.model.prefetchScaleKey
 import com.smnexstudio.panelglass.core.model.StoredPrefetchRecord
 import okhttp3.OkHttpClient
 import com.smnexstudio.panelglass.core.model.PageResult
@@ -261,6 +263,7 @@ class ReaderViewModel @Inject constructor(
         checks = { settings.value.prefetchChecks },
         save = { host, engine, scale, agrees -> settingsRepo.setPrefetchVerdict(host, engine, scale, agrees) },
         saveOffscreen = { host, engine, scale, agrees -> settingsRepo.setOffscreenVerdict(host, engine, scale, agrees) },
+        saveNoFetch = { host, engine, scale -> settingsRepo.setNoFetchVerdict(host, engine, scale) },
     )
 
     /** Fetches a page image by its own identity, with the cookies this WebView session would send. */
@@ -315,8 +318,9 @@ class ReaderViewModel @Inject constructor(
         if (identityVerdict == PrefetchVerdict.REJECTED) return
         // The hidden-window path needs its own proof, once per site, engine and zoom: the same comparison, run on the
         // image a hidden window drew instead of on the fetched one.
-        val offscreenProofNeeded = settings.value.offscreenRender &&
-            prefetchRecord.offscreenVerdict(host, cfg.engineId.name, c.scale) == PrefetchVerdict.UNCHECKED
+        val offscreenProofNeeded =
+            hiddenWindowKey(host, cfg.engineId.name, c.scale) in hiddenWindowAsked &&
+                prefetchRecord.offscreenVerdict(host, cfg.engineId.name, c.scale) == PrefetchVerdict.UNCHECKED
         if (identityVerdict != PrefetchVerdict.UNCHECKED && !offscreenProofNeeded) return
         val identity = identityAtViewportCentre(c) ?: return
         if (pageImageUrl(identity) == null) return
@@ -329,7 +333,7 @@ class ReaderViewModel @Inject constructor(
                 val result = PrefetchCheck(
                     // With the switch on, the hidden window is what supplies the image, so a fetch that would fail says
                     // nothing about whether this path works; the render reports for itself.
-                    fetch = { id -> if (settings.value.offscreenRender) true else pageImages.fetch(id) != null },
+                    fetch = { id -> if (offscreenProofNeeded) true else pageImages.fetch(id) != null },
                     translateWhole = { id ->
                         val whole = translateWholePageWithSource(id, cfg)
                         drewHidden = whole.second
@@ -337,7 +341,13 @@ class ReaderViewModel @Inject constructor(
                     },
                 ).run(host, identity, viewportText)
                 if (identityVerdict == PrefetchVerdict.UNCHECKED) {
-                    prefetchRecord.record(host, cfg.engineId.name, c.scale, result.agrees)
+                    // "There is nothing here to fetch" is its own answer: it is the one case where the reader can
+                    // offer to draw the page in a hidden window, so it must not be filed as a disagreement.
+                    if (result.reason == "no-image") {
+                        prefetchRecord.recordNoFetch(host, cfg.engineId.name, c.scale)
+                    } else {
+                        prefetchRecord.record(host, cfg.engineId.name, c.scale, result.agrees)
+                    }
                 }
                 // The proof runs once per site and config, so a path that could not even produce an image for it is
                 // answered here too: otherwise every page below the screen would pay for another hidden render that
@@ -426,7 +436,7 @@ class ReaderViewModel @Inject constructor(
      * his: on a site where the hidden window does not help, the reader is what it is today.
      */
     private suspend fun pageImage(identity: String): PageImage? {
-        if (settings.value.offscreenRender && offscreenProvenHere()) {
+        if (offscreenProvenHere()) {
             val size = withContext(Dispatchers.Main) { web?.let { it.width to it.height } }
             if (size != null && size.first > 0 && size.second > 0) {
                 val render = offscreen.render(identity, size.first, size.second)
@@ -438,6 +448,41 @@ class ReaderViewModel @Inject constructor(
         }
         return pageImages.fetch(identity)?.let { PageImage(it, drawnHidden = false) }
     }
+
+    /**
+     * What the reader bar should offer for the hidden window on this site, engine and zoom.
+     *
+     * [OFFERED] only where the normal path cannot work at all - a site with nothing to fetch - because that is the one
+     * place the hidden window is the difference between a prepared page and none. [DRAWN] once its proof has passed, and
+     * [REFUSED] after a proof that failed, so the bar can say so instead of offering it again.
+     */
+    fun hiddenWindowOffer(): HiddenWindowOffer {
+        val host = runCatching { java.net.URI(_ui.value.url).host.orEmpty() }.getOrDefault("")
+        val engine = _ui.value.config?.engineId?.name ?: return HiddenWindowOffer.NONE
+        if (host.isBlank()) return HiddenWindowOffer.NONE
+        if (!prefetchCannotFetch(settings.value.prefetchChecks, host, engine, _zoom.value)) return HiddenWindowOffer.NONE
+        return when (prefetchRecord.offscreenVerdict(host, engine, _zoom.value)) {
+            PrefetchVerdict.TRUSTED -> HiddenWindowOffer.DRAWN
+            PrefetchVerdict.REJECTED -> HiddenWindowOffer.REFUSED
+            PrefetchVerdict.UNCHECKED -> HiddenWindowOffer.OFFERED
+        }
+    }
+
+    /**
+     * He tapped the hidden-window control: this site, engine and zoom may now be drawn that way, and the next
+     * translation runs the proof that decides it.
+     *
+     * Nothing is drawn from a hidden window before that proof passes, so the tap costs one render and one whole-page
+     * translation and cannot put a half-drawn page on his screen.
+     */
+    fun askHiddenWindow() {
+        val host = runCatching { java.net.URI(_ui.value.url).host.orEmpty() }.getOrDefault("")
+        val engine = _ui.value.config?.engineId?.name ?: return
+        if (host.isBlank()) return
+        hiddenWindowAsked += hiddenWindowKey(host, engine, _zoom.value)
+    }
+
+    private fun hiddenWindowKey(host: String, engine: String, scale: Float) = "$host|$engine|${prefetchScaleKey(scale)}"
 
     /**
      * Whether this site, on this engine and at this zoom, has proven that its hidden window draws the page it shows.
@@ -452,6 +497,9 @@ class ReaderViewModel @Inject constructor(
         if (host.isBlank()) return false
         return prefetchRecord.offscreenVerdict(host, engine, _zoom.value) == PrefetchVerdict.TRUSTED
     }
+
+    /** Sites, engines and zooms he asked for in this window, so the proof runs once each without a setting to hold it. */
+    private val hiddenWindowAsked = mutableSetOf<String>()
 
     // ---- whole-page scan: measuring and moving the page ---------------------------------------
 

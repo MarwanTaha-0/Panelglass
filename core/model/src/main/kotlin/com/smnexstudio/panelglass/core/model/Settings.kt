@@ -58,14 +58,6 @@ data class Settings(
      * checked, which is why a site he has never read never prefetches, and a record made under another engine or zoom
      * is not evidence for this one.
      */
-    /**
-     * Whether a page below the screen is drawn in a second, hidden browser window instead of waiting for him to reach it.
-     *
-     * Off by default and left off by default: it costs a second WebView's memory and a render that keeps the GPU busy,
-     * and it only helps on a site where the hidden render has been proven to draw the same page. A site where it does not
-     * help simply keeps today's path, so nothing is lost by leaving it off.
-     */
-    val offscreenRender: Boolean = false,
     val prefetchChecks: Set<String> = emptySet(),
     val translateOnOpen: Boolean = false,
     val blockListUpdatedAt: Long = 0L,

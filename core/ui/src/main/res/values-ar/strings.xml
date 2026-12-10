@@ -968,11 +968,11 @@
     <string name="set_prefetch_less">صفحات أقل</string>
     <string name="set_prefetch_more">صفحات أكثر</string>
     <string name="set_prefetch_value">%1$d</string>
-    <!-- The second way to prepare a page: drawn in a hidden window instead of after he reaches it. -->
-    <string name="set_offscreen_label">تجهيزها في نافذة مخفية</string>
-    <string name="set_offscreen_note">يرسم الصفحات القادمة في نافذة متصفح ثانية لا تراها. يستهلك من ذاكرة الجهاز والبطارية، ويبقى متوقفًا في أي موقع لم يثبت أنه يرسم الصفحة نفسها.</string>
+    <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
+    <string name="reader_hidden_window">تجهيز الصفحة دي في نافذة مخفية</string>
+    <string name="reader_hidden_window_refused">الموقع ده ما ينفعش يتجهز في نافذة مخفية</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
-    <string name="reader_prefetch_off_here">الصفحات القادمة متوقفة في الموقع ده</string>
+    <string name="reader_prefetch_off_here">الصفحات القادمة متوقفة هنا</string>
     <string name="set_patch_quality_title">جودة الرسم</string>
     <string name="set_patch_quality_note">مدى حدّة الفقاعات المُعاد رسمها، و100 يعني بلا فقد. يُطبَّق التغيير بدءًا من الفصل التالي.</string>
     <string name="studio_batch_all">كل الفصول</string>

@@ -18,6 +18,17 @@ fun prefetchEntry(host: String, engineId: String, scale: Float, agrees: Boolean)
     "$host|$engineId|${prefetchScaleKey(scale)}|" + if (agrees) "pass" else "fail"
 
 /**
+ * The record for a site whose pages have no image to fetch at all: a canvas the site draws into, or a page with no
+ * image under the middle of the screen.
+ *
+ * It is a third answer, not a failure of the comparison: prepare-ahead by image identity cannot run here at all, which
+ * is a different thing to him than a site whose images were fetched and disagreed, and it is the one case where the
+ * reader can offer to draw the page in a hidden window instead.
+ */
+fun noFetchEntry(host: String, engineId: String, scale: Float): String =
+    "$host|$engineId|${prefetchScaleKey(scale)}|nofetch"
+
+/**
  * The hidden-window path's own record, filed under the same site, engine and zoom as the identity one and told apart by
  * its word.
  *
@@ -36,7 +47,22 @@ fun offscreenEntry(host: String, engineId: String, scale: Float, agrees: Boolean
  * more, and a site rejected under an old model can come back after a model change instead of being dead forever.
  */
 fun prefetchVerdict(checks: Set<String>, host: String, engineId: String, scale: Float): PrefetchVerdict =
-    verdictOf(checks, host, engineId, scale, pass = "pass", fail = "fail")
+    // A site with nothing to fetch prepares nothing either, so it reads as REJECTED here; [prefetchCannotFetch] is what
+    // tells the two apart, and it is the one the reader offers the hidden window on.
+    verdictOf(checks, host, engineId, scale, pass = "pass", fail = setOf("fail", "nofetch"))
+
+/**
+ * Whether [host] at [engineId] and [scale] has no image to fetch at all, which is the only case where the hidden window
+ * can help and the only case the reader offers it in.
+ */
+fun prefetchCannotFetch(checks: Set<String>, host: String, engineId: String, scale: Float): Boolean {
+    if (host.isBlank()) return false
+    val scaleKey = prefetchScaleKey(scale)
+    return checks.any {
+        val parts = it.split('|')
+        parts.size == 4 && parts[0] == host && parts[1] == engineId && parts[2] == scaleKey && parts[3] == "nofetch"
+    }
+}
 
 /**
  * The verdict for the hidden-window path on [host] on [engineId] at [scale], from the checks recorded for it.
@@ -45,7 +71,7 @@ fun prefetchVerdict(checks: Set<String>, host: String, engineId: String, scale: 
  * evidence, and a failure on this config beats a pass.
  */
 fun offscreenVerdict(checks: Set<String>, host: String, engineId: String, scale: Float): PrefetchVerdict =
-    verdictOf(checks, host, engineId, scale, pass = "offscreen-pass", fail = "offscreen-fail")
+    verdictOf(checks, host, engineId, scale, pass = "offscreen-pass", fail = setOf("offscreen-fail"))
 
 private fun verdictOf(
     checks: Set<String>,
@@ -53,7 +79,7 @@ private fun verdictOf(
     engineId: String,
     scale: Float,
     pass: String,
-    fail: String,
+    fail: Set<String>,
 ): PrefetchVerdict {
     if (host.isBlank()) return PrefetchVerdict.UNCHECKED
     val scaleKey = prefetchScaleKey(scale)
@@ -63,7 +89,7 @@ private fun verdictOf(
         if (parts.size != 4) continue
         if (parts[0] != host || parts[1] != engineId || parts[2] != scaleKey) continue
         // A failure wins over a pass on the same config: a doubt about his page beats a saved frame.
-        if (parts[3] == fail) return PrefetchVerdict.REJECTED
+        if (parts[3] in fail) return PrefetchVerdict.REJECTED
         if (parts[3] == pass) verdict = PrefetchVerdict.TRUSTED
     }
     return verdict

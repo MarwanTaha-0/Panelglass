@@ -879,11 +879,11 @@
     <string name="set_prefetch_less">Chuẩn bị ít hơn</string>
     <string name="set_prefetch_more">Chuẩn bị nhiều hơn</string>
     <string name="set_prefetch_value">%1$d</string>
-    <!-- The second way to prepare a page: drawn in a hidden window instead of after he reaches it. -->
-    <string name="set_offscreen_label">Chuẩn bị trong cửa sổ ẩn</string>
-    <string name="set_offscreen_note">Vẽ các trang bên dưới trong cửa sổ trình duyệt thứ hai mà bạn không thấy. Tốn bộ nhớ và pin, và vẫn tắt trên trang chưa chứng minh được là vẽ cùng một trang.</string>
+    <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
+    <string name="reader_hidden_window">Chuẩn bị trang này trong cửa sổ ẩn</string>
+    <string name="reader_hidden_window_refused">Trang này không thể vẽ trong cửa sổ ẩn</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
-    <string name="reader_prefetch_off_here">Chuẩn bị trước đang tắt trên trang này</string>
+    <string name="reader_prefetch_off_here">Chuẩn bị trước tắt ở đây</string>
     <string name="set_patch_quality_title">Chất lượng vẽ</string>
     <string name="set_patch_quality_note">Độ nét của bong bóng được vẽ lại; 100 là không mất gì. Thay đổi có hiệu lực từ chương sau.</string>
     <string name="studio_batch_all">Tất cả chương</string>

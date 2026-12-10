@@ -375,6 +375,8 @@ fun ReaderScreen(
                     patchCount = screen.patches.size,
                     engineLabel = vm.engineLabel(),
                     note = vm.prefetchNote(),
+                    hiddenWindow = vm.hiddenWindowOffer(),
+                    onHiddenWindow = { vm.askHiddenWindow() },
                     onCancelScan = { vm.cancelScan() },
                     onStop = { vm.stopScreen() },
                 )

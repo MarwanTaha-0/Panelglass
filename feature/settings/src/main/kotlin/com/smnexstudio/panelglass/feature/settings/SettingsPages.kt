@@ -667,17 +667,6 @@ private fun ReaderPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
             }
         }
 
-        // The second way to prepare a page, in its own card because its cost is a different kind: a second browser
-        // window's memory and battery rather than translation calls. Off unless he turns it on, and it still only
-        // helps on a site whose hidden render was proven to draw the same page.
-        TokenCard(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
-            ToggleCardRow(
-                stringResource(UiR.string.set_offscreen_label),
-                s.offscreenRender,
-                secondary = stringResource(UiR.string.set_offscreen_note),
-            ) { vm.setOffscreenRender(it) }
-        }
-
         SectionLabel(stringResource(UiR.string.section_browsing))
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
             ToggleCardRow(stringResource(UiR.string.block_ads), s.adBlockDefault, secondary = stringResource(UiR.string.set_block_ads_note)) { vm.setAdBlock(it) }

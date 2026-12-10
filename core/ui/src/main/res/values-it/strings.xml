@@ -896,11 +896,11 @@
     <string name="set_prefetch_less">Meno pagine in anticipo</string>
     <string name="set_prefetch_more">Più pagine in anticipo</string>
     <string name="set_prefetch_value">%1$d</string>
-    <!-- The second way to prepare a page: drawn in a hidden window instead of after he reaches it. -->
-    <string name="set_offscreen_label">Prepara in una finestra nascosta</string>
-    <string name="set_offscreen_note">Disegna le pagine sotto in una seconda finestra del browser che non vedi. Costa memoria e batteria, e resta spento su un sito dove non è provato che disegni la stessa pagina.</string>
+    <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
+    <string name="reader_hidden_window">Prepara questa pagina in una finestra nascosta</string>
+    <string name="reader_hidden_window_refused">Questo sito non può essere disegnato in una finestra nascosta</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
-    <string name="reader_prefetch_off_here">La preparazione è disattivata su questo sito</string>
+    <string name="reader_prefetch_off_here">Preparazione spenta qui</string>
     <string name="set_patch_quality_title">Qualità del disegno</string>
     <string name="set_patch_quality_note">Quanto sono nitidi i balloon ridisegnati; 100 significa senza perdita. La modifica vale dal prossimo capitolo.</string>
     <string name="studio_batch_all">Tutti i capitoli</string>

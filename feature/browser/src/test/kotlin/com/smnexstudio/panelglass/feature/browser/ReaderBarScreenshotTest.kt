@@ -32,7 +32,7 @@ import java.io.File
  * own language and direction, so it proves nothing about what he reads.
  */
 @Composable
-private fun TheBar() {
+private fun TheBar(hiddenWindow: HiddenWindowOffer = HiddenWindowOffer.NONE) {
     val context = ApplicationProvider.getApplicationContext<Context>()
     PanelglassTheme(AppTheme.DEFAULT) {
         Box(Modifier.fillMaxWidth().background(Tokens.Ink)) {
@@ -44,6 +44,7 @@ private fun TheBar() {
                 patchCount = 3,
                 engineLabel = "Gemini 2.5 Flash",
                 note = context.getString(R.string.reader_prefetch_off_here),
+                hiddenWindow = hiddenWindow,
                 onCancelScan = {},
                 onStop = {},
             )
@@ -72,6 +73,14 @@ class ReaderBarArabicScreenshotTest {
         compose.waitForIdle()
         save("reader-bar-off-ar", compose.activity.window.decorView)
     }
+
+    /** The same site where there is nothing to fetch: the line, and the offer to draw the page in a hidden window. */
+    @Test
+    fun theHiddenWindowOfferReadsRightToLeft() {
+        compose.setContent { TheBar(HiddenWindowOffer.OFFERED) }
+        compose.waitForIdle()
+        save("reader-bar-hidden-ar", compose.activity.window.decorView)
+    }
 }
 
 /** English, left to right, for the side-by-side look at the same state. */
@@ -86,5 +95,13 @@ class ReaderBarEnglishScreenshotTest {
         compose.setContent { TheBar() }
         compose.waitForIdle()
         save("reader-bar-off-en", compose.activity.window.decorView)
+    }
+
+    /** The same site where there is nothing to fetch: the line, and the offer to draw the page in a hidden window. */
+    @Test
+    fun theHiddenWindowOfferReadsLeftToRight() {
+        compose.setContent { TheBar(HiddenWindowOffer.OFFERED) }
+        compose.waitForIdle()
+        save("reader-bar-hidden-en", compose.activity.window.decorView)
     }
 }

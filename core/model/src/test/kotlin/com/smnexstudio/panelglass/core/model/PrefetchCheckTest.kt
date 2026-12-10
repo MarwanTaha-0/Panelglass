@@ -66,6 +66,7 @@ class PrefetchCheckTest {
             checks = { emptySet() },
             save = { _, _, _, _ -> writes++ },
             saveOffscreen = { _, _, _, _ -> writes++ },
+            saveNoFetch = { _, _, _ -> writes++ },
         )
         stored.record("plain.example", "MLKIT", 1f, agrees = true)
         assertEquals(1, writes)
@@ -88,6 +89,11 @@ class PrefetchCheckTest {
                 val stale = "$host|$engine|${prefetchScaleKey(scale)}|"
                 entries.removeAll { it.startsWith(stale) && it.substringAfterLast('|').startsWith("offscreen-") }
                 entries += offscreenEntry(host, engine, scale, agrees)
+            },
+            saveNoFetch = { host, engine, scale ->
+                val stale = "$host|$engine|${prefetchScaleKey(scale)}|"
+                entries.removeAll { it.startsWith(stale) && it.substringAfterLast('|') in setOf("pass", "fail", "nofetch") }
+                entries += noFetchEntry(host, engine, scale)
             },
         )
         stored.record("plain.example", "MLKIT", 1f, agrees = false)
@@ -131,10 +137,52 @@ class PrefetchCheckTest {
                 entries.removeAll { it.startsWith(stale) && it.substringAfterLast('|').startsWith("offscreen-") }
                 entries += offscreenEntry(host, engine, scale, agrees)
             },
+            saveNoFetch = { host, engine, scale ->
+                val stale = "$host|$engine|${prefetchScaleKey(scale)}|"
+                entries.removeAll { it.startsWith(stale) && it.substringAfterLast('|') in setOf("pass", "fail", "nofetch") }
+                entries += noFetchEntry(host, engine, scale)
+            },
         )
         stored.recordOffscreen("plain.example", "MLKIT", 1f, agrees = true)
         stored.record("plain.example", "MLKIT", 1f, agrees = true)
         assertEquals(PrefetchVerdict.TRUSTED, stored.offscreenVerdict("plain.example", "MLKIT", 1f))
         assertEquals(PrefetchVerdict.TRUSTED, stored.verdict("plain.example", "MLKIT", 1f))
+    }
+
+    @Test fun aSiteWithNothingToFetchIsItsOwnAnswer() {
+        val checks = setOf(noFetchEntry("canvas.example", "MLKIT", 1f))
+        // It prepares nothing, so it reads as refused to the prepare path...
+        assertEquals(PrefetchVerdict.REJECTED, prefetchVerdict(checks, "canvas.example", "MLKIT", 1f))
+        // ...but it is the one case the reader offers the hidden window on, so the two must not be confused.
+        assertTrue(prefetchCannotFetch(checks, "canvas.example", "MLKIT", 1f))
+        val disagreed = setOf(prefetchEntry("tiles.example", "MLKIT", 1f, agrees = false))
+        assertEquals(PrefetchVerdict.REJECTED, prefetchVerdict(disagreed, "tiles.example", "MLKIT", 1f))
+        assertFalse(prefetchCannotFetch(disagreed, "tiles.example", "MLKIT", 1f))
+        // And another zoom is another question.
+        assertFalse(prefetchCannotFetch(checks, "canvas.example", "MLKIT", 1.4f))
+    }
+
+    @Test fun theNewestIdentityAnswerReplacesTheOldOne() = runBlocking {
+        val entries = mutableSetOf<String>()
+        val stored = StoredPrefetchRecord(
+            checks = { entries.toSet() },
+            save = { host, engine, scale, agrees ->
+                val stale = "$host|$engine|${prefetchScaleKey(scale)}|"
+                entries.removeAll { it.startsWith(stale) && it.substringAfterLast('|') in setOf("pass", "fail", "nofetch") }
+                entries += prefetchEntry(host, engine, scale, agrees)
+            },
+            saveOffscreen = { _, _, _, _ -> },
+            saveNoFetch = { host, engine, scale ->
+                val stale = "$host|$engine|${prefetchScaleKey(scale)}|"
+                entries.removeAll { it.startsWith(stale) && it.substringAfterLast('|') in setOf("pass", "fail", "nofetch") }
+                entries += noFetchEntry(host, engine, scale)
+            },
+        )
+        stored.recordNoFetch("canvas.example", "MLKIT", 1f)
+        assertTrue(prefetchCannotFetch(entries.toSet(), "canvas.example", "MLKIT", 1f))
+        // A later image check on the same config answers the same question and takes its place.
+        stored.record("canvas.example", "MLKIT", 1f, agrees = true)
+        assertFalse(prefetchCannotFetch(entries.toSet(), "canvas.example", "MLKIT", 1f))
+        assertEquals(PrefetchVerdict.TRUSTED, stored.verdict("canvas.example", "MLKIT", 1f))
     }
 }
