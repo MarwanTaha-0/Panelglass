@@ -982,4 +982,9 @@
     <string name="studio_cover_also">también %1$s</string>
     <string name="studio_cover_searching">Buscando una portada en línea…</string>
     <string name="studio_cover_none">No se encontró nada con %1$s. Estas son las páginas de la carpeta.</string>
+    <string name="studio_cover_screen_title">Portada para este lote</string>
+    <string name="studio_cover_screen_note">Tres del catálogo, tres de las páginas de la carpeta. No se escribe nada hasta que empieces.</string>
+    <string name="studio_cover_cancel">Cancelar, no se traduce nada</string>
+    <string name="studio_cover_keep_note">No se reemplaza nada de lo que ya está en la carpeta.</string>
+    <string name="studio_cover_page_chapter">Página %1$d · Cap. %2$s</string>
 </resources>

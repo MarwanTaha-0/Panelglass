@@ -958,4 +958,9 @@
     <string name="studio_cover_also">又名 %1$s</string>
     <string name="studio_cover_searching">正在网上查找封面…</string>
     <string name="studio_cover_none">没有找到名为 %1$s 的条目。以下是文件夹中的页面。</string>
+    <string name="studio_cover_screen_title">本批次的封面</string>
+    <string name="studio_cover_screen_note">三张来自目录，三张来自文件夹自己的页面。在你开始之前不会写入任何内容。</string>
+    <string name="studio_cover_cancel">取消，什么都不会翻译</string>
+    <string name="studio_cover_keep_note">文件夹里已有的内容不会被替换。</string>
+    <string name="studio_cover_page_chapter">第 %1$d 页 · 第 %2$s 话</string>
 </resources>

@@ -958,4 +958,9 @@
     <string name="studio_cover_also">หรือ %1$s</string>
     <string name="studio_cover_searching">กำลังค้นหาปกออนไลน์…</string>
     <string name="studio_cover_none">ไม่พบอะไรภายใต้ชื่อ %1$s นี่คือหน้าจากโฟลเดอร์</string>
+    <string name="studio_cover_screen_title">ปกสำหรับชุดนี้</string>
+    <string name="studio_cover_screen_note">สามภาพจากแคตตาล็อก สามภาพจากหน้าของโฟลเดอร์ จะไม่มีการเขียนอะไรจนกว่าคุณจะเริ่ม</string>
+    <string name="studio_cover_cancel">ยกเลิก จะไม่มีการแปลอะไร</string>
+    <string name="studio_cover_keep_note">ไม่มีอะไรที่อยู่ในโฟลเดอร์แล้วถูกแทนที่</string>
+    <string name="studio_cover_page_chapter">หน้า %1$d · ตอน %2$s</string>
 </resources>

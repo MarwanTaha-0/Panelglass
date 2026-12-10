@@ -958,4 +958,9 @@
     <string name="studio_cover_also">다른 이름 %1$s</string>
     <string name="studio_cover_searching">온라인에서 표지를 찾는 중…</string>
     <string name="studio_cover_none">%1$s(으)로는 찾지 못했습니다. 아래는 폴더에 있는 페이지입니다.</string>
+    <string name="studio_cover_screen_title">이 배치의 표지</string>
+    <string name="studio_cover_screen_note">카탈로그에서 3장, 폴더의 페이지에서 3장. 시작하기 전에는 아무것도 기록되지 않습니다.</string>
+    <string name="studio_cover_cancel">취소, 아무것도 번역되지 않습니다</string>
+    <string name="studio_cover_keep_note">폴더에 이미 있는 것은 바뀌지 않습니다.</string>
+    <string name="studio_cover_page_chapter">%1$d페이지 · %2$s화</string>
 </resources>

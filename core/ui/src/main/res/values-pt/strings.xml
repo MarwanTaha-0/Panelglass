@@ -982,4 +982,9 @@
     <string name="studio_cover_also">também %1$s</string>
     <string name="studio_cover_searching">Procurando uma capa online…</string>
     <string name="studio_cover_none">Nada encontrado com %1$s. Estas são as páginas da pasta.</string>
+    <string name="studio_cover_screen_title">Capa para este lote</string>
+    <string name="studio_cover_screen_note">Três do catálogo, três das páginas da pasta. Nada é escrito até você começar.</string>
+    <string name="studio_cover_cancel">Cancelar, nada é traduzido</string>
+    <string name="studio_cover_keep_note">Nada do que já está na pasta é substituído.</string>
+    <string name="studio_cover_page_chapter">Página %1$d · Cap. %2$s</string>
 </resources>

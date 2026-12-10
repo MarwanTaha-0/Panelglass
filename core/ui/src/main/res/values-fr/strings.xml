@@ -982,4 +982,9 @@
     <string name="studio_cover_also">aussi %1$s</string>
     <string name="studio_cover_searching">Recherche d\'une couverture en ligne…</string>
     <string name="studio_cover_none">Rien trouvé sous %1$s. Voici les pages du dossier.</string>
+    <string name="studio_cover_screen_title">Couverture pour ce lot</string>
+    <string name="studio_cover_screen_note">Trois du catalogue, trois des pages du dossier. Rien n\'est écrit avant que vous ne commenciez.</string>
+    <string name="studio_cover_cancel">Annuler, rien n\'est traduit</string>
+    <string name="studio_cover_keep_note">Rien de ce qui est déjà dans le dossier n\'est remplacé.</string>
+    <string name="studio_cover_page_chapter">Page %1$d · Ch. %2$s</string>
 </resources>

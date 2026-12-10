@@ -982,4 +982,9 @@
     <string name="studio_cover_also">यह भी %1$s</string>
     <string name="studio_cover_searching">कवर ऑनलाइन खोजा जा रहा है…</string>
     <string name="studio_cover_none">%1$s के नाम से कुछ नहीं मिला। ये फ़ोल्डर के अपने पेज हैं।</string>
+    <string name="studio_cover_screen_title">इस बैच के लिए कवर</string>
+    <string name="studio_cover_screen_note">तीन कैटलॉग से, तीन फ़ोल्डर के अपने पेजों से। जब तक आप शुरू नहीं करते, कुछ नहीं लिखा जाता।</string>
+    <string name="studio_cover_cancel">रद्द करें, कुछ भी अनुवाद नहीं होगा</string>
+    <string name="studio_cover_keep_note">फ़ोल्डर में पहले से मौजूद कुछ भी बदला नहीं जाता।</string>
+    <string name="studio_cover_page_chapter">पेज %1$d · अध्याय %2$s</string>
 </resources>
