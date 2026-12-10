@@ -1011,6 +1011,7 @@
     <string name="studio_cover_no_cover">Sin portada</string>
     <string name="studio_cover_also">también %1$s</string>
     <string name="studio_cover_searching">Buscando una portada en línea…</string>
+    <string name="studio_cover_search_stopped">Búsqueda detenida</string>
     <string name="studio_cover_screen_title">Portada para este lote</string>
     <string name="studio_cover_screen_note">Elige una portada del catálogo o de las páginas de la carpeta. No se escribe nada hasta que empieces.</string>
     <string name="studio_cover_cancel">Cancelar, no se traduce nada</string>

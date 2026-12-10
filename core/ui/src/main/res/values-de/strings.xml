@@ -1011,6 +1011,7 @@
     <string name="studio_cover_no_cover">Ohne Cover</string>
     <string name="studio_cover_also">auch %1$s</string>
     <string name="studio_cover_searching">Cover wird online gesucht…</string>
+    <string name="studio_cover_search_stopped">Suche gestoppt</string>
     <string name="studio_cover_screen_title">Cover für diesen Stapel</string>
     <string name="studio_cover_screen_note">Wähle ein Cover aus dem Katalog oder aus den Seiten des Ordners. Nichts wird geschrieben, bevor du startest.</string>
     <string name="studio_cover_cancel">Abbrechen, nichts wird übersetzt</string>

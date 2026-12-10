@@ -1011,6 +1011,7 @@
     <string name="studio_cover_no_cover">Sans couverture</string>
     <string name="studio_cover_also">aussi %1$s</string>
     <string name="studio_cover_searching">Recherche d\'une couverture en ligne…</string>
+    <string name="studio_cover_search_stopped">Recherche arrêtée</string>
     <string name="studio_cover_screen_title">Couverture pour ce lot</string>
     <string name="studio_cover_screen_note">Choisissez une couverture dans le catalogue ou parmi les pages du dossier. Rien n\'est écrit avant que vous ne commenciez.</string>
     <string name="studio_cover_cancel">Annuler, rien n\'est traduit</string>

@@ -983,6 +983,7 @@
     <string name="studio_cover_no_cover">Tanpa sampul</string>
     <string name="studio_cover_also">juga %1$s</string>
     <string name="studio_cover_searching">Mencari sampul online…</string>
+    <string name="studio_cover_search_stopped">Pencarian dihentikan</string>
     <string name="studio_cover_screen_title">Sampul untuk batch ini</string>
     <string name="studio_cover_screen_note">Pilih sampul dari katalog atau dari halaman folder. Tidak ada yang ditulis sampai kamu mulai.</string>
     <string name="studio_cover_cancel">Batal, tidak ada yang diterjemahkan</string>

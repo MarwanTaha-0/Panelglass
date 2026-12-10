@@ -827,9 +827,12 @@ internal fun GateSheet(
     onlineLoading: Boolean = false,
     onlineAsked: Boolean = false,
     onlineReached: Boolean = true,
+    onlineStopped: Boolean = false,
     onlineQuery: String = "",
     chosenCover: CoverPick? = null,
     onChooseCover: (CoverPick?) -> Unit = {},
+    onCancelSearch: () -> Unit = {},
+    onSearchAgain: () -> Unit = {},
     initialScroll: Int = 0,
     chosenFolder: String? = null,
     onChooseFolder: (String?) -> Unit = {},
@@ -844,9 +847,13 @@ internal fun GateSheet(
             onlineThumbs = onlineThumbs,
             onlineLoading = onlineLoading,
             onlineAsked = onlineAsked,
+            onlineReached = onlineReached,
+            onlineStopped = onlineStopped,
             onlineQuery = onlineQuery,
             chosenCover = chosenCover,
             onChooseCover = onChooseCover,
+            onCancelSearch = onCancelSearch,
+            onSearchAgain = onSearchAgain,
             chosenFolder = chosenFolder,
             onChooseFolder = onChooseFolder,
             folder = folder,
@@ -865,9 +872,12 @@ internal fun GateSheetBody(
     onlineLoading: Boolean = false,
     onlineAsked: Boolean = false,
     onlineReached: Boolean = true,
+    onlineStopped: Boolean = false,
     onlineQuery: String = "",
     chosenCover: CoverPick? = null,
     onChooseCover: (CoverPick?) -> Unit = {},
+    onCancelSearch: () -> Unit = {},
+    onSearchAgain: () -> Unit = {},
     chosenFolder: String? = null,
     onChooseFolder: (String?) -> Unit = {},
     folder: BatchPreflight.FolderChoice? = null,
@@ -940,9 +950,12 @@ internal fun GateSheetBody(
                             loading = onlineLoading,
                             asked = onlineAsked,
                             reached = onlineReached,
+                            stopped = onlineStopped,
                             query = onlineQuery,
                             chosen = chosenCover,
                             onChoose = onChooseCover,
+                            onCancelSearch = onCancelSearch,
+                            onSearchAgain = onSearchAgain,
                             rowEdges = gridRows,
                         )
                     }
@@ -1082,9 +1095,12 @@ private fun CoverGrid(
     loading: Boolean,
     asked: Boolean,
     reached: Boolean,
+    stopped: Boolean = false,
     query: String,
     chosen: CoverPick?,
     onChoose: (CoverPick?) -> Unit,
+    onCancelSearch: () -> Unit = {},
+    onSearchAgain: () -> Unit = {},
     rowEdges: SheetRows? = null,
 ) {
     val gapPx = with(LocalDensity.current) { 8.dp.toPx() }
@@ -1098,10 +1114,24 @@ private fun CoverGrid(
             .onGloballyPositioned { gridTop = it.positionInParent().y },
     ) {
         if (loading) {
-            Text(
-                stringResource(UiR.string.studio_cover_searching), fontSize = 12.sp, color = Tokens.InkSoft,
-                modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
-            )
+            // A search waits on a catalogue that can take as long as it likes, so the line that says it is looking
+            // carries the way to stop looking.
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(UiR.string.studio_cover_searching), fontSize = 12.sp, color = Tokens.InkSoft,
+                    modifier = Modifier.weight(1f),
+                )
+                TextAction(stringResource(UiR.string.action_cancel), Tokens.Ink, onCancelSearch)
+            }
+        } else if (stopped) {
+            // His own stop, said as his own: not the catalogue being down, and with the way back beside it.
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(UiR.string.studio_cover_search_stopped), fontSize = 12.sp, color = Tokens.InkSoft,
+                    modifier = Modifier.weight(1f),
+                )
+                TextAction(stringResource(UiR.string.studio_cover_web_retry), Tokens.Ink, onSearchAgain)
+            }
         } else if (asked && online.isEmpty()) {
             // Two different facts, two different sentences: a catalogue that answered with nothing, and a catalogue
             // nobody could reach. Saying "nothing found" for the second would blame the series for a dead network.

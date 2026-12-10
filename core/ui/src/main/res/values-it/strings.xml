@@ -1011,6 +1011,7 @@
     <string name="studio_cover_no_cover">Senza copertina</string>
     <string name="studio_cover_also">anche %1$s</string>
     <string name="studio_cover_searching">Cerco una copertina online…</string>
+    <string name="studio_cover_search_stopped">Ricerca interrotta</string>
     <string name="studio_cover_screen_title">Copertina per questo lotto</string>
     <string name="studio_cover_screen_note">Scegli una copertina dal catalogo o dalle pagine della cartella. Non si scrive niente finché non inizi.</string>
     <string name="studio_cover_cancel">Annulla, non viene tradotto niente</string>

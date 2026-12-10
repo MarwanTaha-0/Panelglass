@@ -217,6 +217,15 @@ class MihonViewModel @Inject constructor(
      */
     val onlineCovers = MutableStateFlow<List<OnlineCover>>(emptyList())
     val onlineLoading = MutableStateFlow(false)
+
+    /** True when he stopped the cover search himself, so the grid says that instead of blaming the catalogue. */
+    val onlineStopped = MutableStateFlow(false)
+
+    /** The search in flight, so stopping it stops the work rather than only hiding the spinner. */
+    private var onlineJob: kotlinx.coroutines.Job? = null
+
+    /** The series the grid is about, kept so a stopped search can be asked again. */
+    private var onlineSeries: SourceSeries? = null
     /** True once a search has answered, so the sheet can tell "nothing found" from "not asked yet". */
     val onlineAsked = MutableStateFlow(false)
     /** False when no catalogue could be reached: the sheet then says it could not check, not that nothing exists. */
@@ -245,12 +254,14 @@ class MihonViewModel @Inject constructor(
      * A pick he already made is never overwritten: the remembered answer is his, and the search only fills the grid.
      */
     private fun searchOnline(series: SourceSeries) {
+        onlineSeries = series
         onlineQuery.value = series.name
         onlineAsked.value = false
         onlineReached.value = true
+        onlineStopped.value = false
         onlineCovers.value = emptyList()
         onlineLoading.value = true
-        viewModelScope.launch {
+        onlineJob = viewModelScope.launch {
             val answer = runCatching { online.coversFor(series.name) }.getOrNull()
             // A failure here is the phone being offline or a catalogue being down, which is not an answer about the
             // series; the sheet is told which of the two happened so it never says "nothing found" for a dead network.
@@ -269,6 +280,27 @@ class MihonViewModel @Inject constructor(
                 CoverSearch.preselect(series.name, found)?.let { chosenCover.value = CoverPick.FromCatalogue(it) }
             }
         }
+    }
+
+    /**
+     * Stops the cover search he started, without losing what had already arrived.
+     *
+     * A search waits on a catalogue that can take as long as it likes, so it carries its own way out. Stopping keeps the
+     * pictures already on screen pickable and leaves the grid able to ask again; it is not the same answer as "the
+     * catalogue could not be reached", which would blame the network for a search he chose to end.
+     */
+    fun cancelCoverSearch() {
+        onlineJob?.cancel()
+        onlineJob = null
+        onlineLoading.value = false
+        onlineAsked.value = true
+        onlineStopped.value = true
+    }
+
+    /** Asks the same series again after a stop, without reopening the sheet. */
+    fun searchCoversAgain() {
+        val series = onlineSeries ?: return
+        searchOnline(series)
     }
 
     /** Picks a cover, or clears the pick: a second tap on the same picture, and "leave it as it is", both clear it. */

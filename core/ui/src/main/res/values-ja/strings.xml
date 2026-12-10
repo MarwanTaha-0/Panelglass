@@ -987,6 +987,7 @@
     <string name="studio_cover_no_cover">表紙なし</string>
     <string name="studio_cover_also">別名 %1$s</string>
     <string name="studio_cover_searching">オンラインで表紙を検索中…</string>
+    <string name="studio_cover_search_stopped">検索を中止しました</string>
     <string name="studio_cover_screen_title">このバッチの表紙</string>
     <string name="studio_cover_screen_note">カタログかフォルダーのページから表紙を選んでください。開始するまで何も書き込まれません。</string>
     <string name="studio_cover_cancel">キャンセル、何も翻訳されません</string>

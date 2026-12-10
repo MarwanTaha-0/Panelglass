@@ -987,6 +987,7 @@
     <string name="studio_cover_no_cover">ไม่ใช้ปก</string>
     <string name="studio_cover_also">หรือ %1$s</string>
     <string name="studio_cover_searching">กำลังค้นหาปกออนไลน์…</string>
+    <string name="studio_cover_search_stopped">หยุดการค้นหาแล้ว</string>
     <string name="studio_cover_screen_title">ปกสำหรับชุดนี้</string>
     <string name="studio_cover_screen_note">เลือกปกจากแคตตาล็อกหรือจากหน้าของโฟลเดอร์ จะไม่มีการเขียนอะไรจนกว่าคุณจะเริ่ม</string>
     <string name="studio_cover_cancel">ยกเลิก จะไม่มีการแปลอะไร</string>

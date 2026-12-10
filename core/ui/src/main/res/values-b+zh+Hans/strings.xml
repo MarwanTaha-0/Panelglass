@@ -987,6 +987,7 @@
     <string name="studio_cover_no_cover">不用封面</string>
     <string name="studio_cover_also">又名 %1$s</string>
     <string name="studio_cover_searching">正在网上查找封面…</string>
+    <string name="studio_cover_search_stopped">已停止搜索</string>
     <string name="studio_cover_screen_title">本批次的封面</string>
     <string name="studio_cover_screen_note">从目录或文件夹自己的页面中选择封面。在你开始之前不会写入任何内容。</string>
     <string name="studio_cover_cancel">取消，什么都不会翻译</string>

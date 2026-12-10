@@ -987,6 +987,7 @@
     <string name="studio_cover_no_cover">Không có bìa</string>
     <string name="studio_cover_also">còn gọi là %1$s</string>
     <string name="studio_cover_searching">Đang tìm bìa trên mạng…</string>
+    <string name="studio_cover_search_stopped">Đã dừng tìm kiếm</string>
     <string name="studio_cover_screen_title">Bìa cho lô này</string>
     <string name="studio_cover_screen_note">Chọn bìa từ danh mục hoặc từ các trang trong thư mục. Không có gì được ghi cho đến khi bạn bắt đầu.</string>
     <string name="studio_cover_cancel">Hủy, không có gì được dịch</string>

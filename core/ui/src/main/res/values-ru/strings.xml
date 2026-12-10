@@ -1059,6 +1059,7 @@
     <string name="studio_cover_no_cover">Без обложки</string>
     <string name="studio_cover_also">также %1$s</string>
     <string name="studio_cover_searching">Ищу обложку в интернете…</string>
+    <string name="studio_cover_search_stopped">Поиск остановлен</string>
     <string name="studio_cover_screen_title">Обложка для этого пакета</string>
     <string name="studio_cover_screen_note">Выберите обложку из каталога или со страниц папки. Ничего не записывается, пока вы не начнёте.</string>
     <string name="studio_cover_cancel">Отмена, ничего не переводится</string>
