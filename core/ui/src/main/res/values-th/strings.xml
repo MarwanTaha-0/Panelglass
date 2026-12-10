@@ -542,7 +542,10 @@
     <string name="studio_cover_none">ไม่มีปก</string>
     <string name="studio_cover_none_short">ยังไม่มีปก</string>
     <string name="studio_cover_web_loading">กำลังหาปก…</string>
-    <string name="studio_cover_web_failed">ติดต่อ AniList ไม่ได้</string>
+    <string name="studio_cover_web_failed">ติดต่อ AniList, MangaDex หรือค้นรูปไม่ได้</string>
+    <string name="studio_cover_pictures">รูปจากการค้นบนเว็บ</string>
+    <string name="studio_cover_picture_caption">รูปจากเว็บ</string>
+    <string name="studio_cover_pictures_only">ติดต่อแคตตาล็อกไม่ได้ นี่คือรูปจากเว็บ</string>
     <string name="studio_cover_web_empty">ไม่พบปกสำหรับชื่อนี้</string>
     <string name="studio_cover_web_retry">ลองอีกครั้ง</string>
 <string name="studio_cover_choose_image">เลือกรูปภาพ</string>

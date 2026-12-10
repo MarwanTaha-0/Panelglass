@@ -542,7 +542,10 @@
     <string name="studio_cover_none">表紙なし</string>
     <string name="studio_cover_none_short">表紙はまだありません</string>
     <string name="studio_cover_web_loading">表紙を探しています…</string>
-    <string name="studio_cover_web_failed">AniList に接続できません</string>
+    <string name="studio_cover_web_failed">AniList、MangaDex、画像検索に接続できません</string>
+    <string name="studio_cover_pictures">ウェブ画像検索から</string>
+    <string name="studio_cover_picture_caption">ウェブ画像</string>
+    <string name="studio_cover_pictures_only">カタログに接続できません。これはウェブ画像です。</string>
     <string name="studio_cover_web_empty">この名前の表紙は見つかりません</string>
     <string name="studio_cover_web_retry">再試行</string>
 <string name="studio_cover_choose_image">画像を選ぶ</string>

@@ -554,7 +554,10 @@
     <string name="studio_cover_none">Senza copertina</string>
     <string name="studio_cover_none_short">Ancora nessuna copertina</string>
     <string name="studio_cover_web_loading">Cerco copertine…</string>
-    <string name="studio_cover_web_failed">AniList non raggiungibile</string>
+    <string name="studio_cover_web_failed">AniList, MangaDex e la ricerca immagini non raggiungibili</string>
+    <string name="studio_cover_pictures">Immagini da una ricerca web</string>
+    <string name="studio_cover_picture_caption">Immagine web</string>
+    <string name="studio_cover_pictures_only">I cataloghi non sono raggiungibili. Queste sono immagini web.</string>
     <string name="studio_cover_web_empty">Nessuna copertina per questo nome</string>
     <string name="studio_cover_web_retry">Riprova</string>
 <string name="studio_cover_choose_image">Scegli un\'immagine</string>

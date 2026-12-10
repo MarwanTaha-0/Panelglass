@@ -78,9 +78,11 @@ import com.smnexstudio.panelglass.core.ui.fonts.FontChoices
 import com.smnexstudio.panelglass.core.ui.fonts.FontField
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.R as UiR
+import com.smnexstudio.panelglass.core.data.studio.WebPicture
 import com.smnexstudio.panelglass.feature.studio.cover.CoverOption
 import com.smnexstudio.panelglass.feature.studio.cover.CoverScreen
 import com.smnexstudio.panelglass.feature.studio.cover.PAGE_KEY
+import com.smnexstudio.panelglass.feature.studio.cover.PICTURE_KEY
 import com.smnexstudio.panelglass.feature.studio.cover.WEB_KEY
 import com.smnexstudio.panelglass.feature.studio.cover.WebState
 
@@ -843,6 +845,8 @@ internal fun GateSheet(
     onChooseFolder: (String?) -> Unit = {},
     folder: BatchPreflight.FolderChoice? = null,
     coverPreview: suspend (CoverCandidate, Int) -> Bitmap? = { _, _ -> null },
+    pictures: List<WebPicture> = emptyList(),
+    pictureThumbs: Map<String, Bitmap> = emptyMap(),
 ) {
     StudioSheet(onDismiss = { onChoice(MihonViewModel.GateChoice.CANCEL) }) {
         GateSheetBody(
@@ -864,6 +868,8 @@ internal fun GateSheet(
             onChooseFolder = onChooseFolder,
             folder = folder,
             coverPreview = coverPreview,
+            pictures = pictures,
+            pictureThumbs = pictureThumbs,
         )
     }
 }
@@ -890,6 +896,8 @@ internal fun GateSheetBody(
     folder: BatchPreflight.FolderChoice? = null,
     initialScroll: Int = 0,
     coverPreview: suspend (CoverCandidate, Int) -> Bitmap? = { _, _ -> null },
+    pictures: List<WebPicture> = emptyList(),
+    pictureThumbs: Map<String, Bitmap> = emptyMap(),
 ) {
     // As tall as the questions need and no taller, up to the sheet's cap: the questions scroll inside the sheet and the
     // answers stay at its foot, so the primary button lands in the same place whether there is one question or twenty.
@@ -914,6 +922,8 @@ internal fun GateSheetBody(
             onSearchAgain = onSearchAgain,
             onChoice = onChoice,
             coverPreview = coverPreview,
+            pictures = pictures,
+            pictureThumbs = pictureThumbs,
         )
         return
     }
@@ -1136,6 +1146,8 @@ private fun GateCoverScreen(
     onSearchAgain: () -> Unit,
     onChoice: (MihonViewModel.GateChoice) -> Unit,
     coverPreview: suspend (CoverCandidate, Int) -> Bitmap?,
+    pictures: List<WebPicture> = emptyList(),
+    pictureThumbs: Map<String, Bitmap> = emptyMap(),
 ) {
     val webOptions = online.map { cover ->
         CoverOption(
@@ -1155,11 +1167,17 @@ private fun GateCoverScreen(
             preview = { px -> coverPreview(candidate, px) },
         )
     }
+    val pictureOptions = pictures.map { picture ->
+        CoverOption(
+            key = PICTURE_KEY + picture.imageUrl,
+            caption = stringResource(UiR.string.studio_cover_picture_caption),
+            preview = { _ -> pictureThumbs[picture.imageUrl] },
+        )
+    }
     val picked = when (chosen) {
         is CoverPick.FromFolder -> PAGE_KEY + chosen.uri
         is CoverPick.FromCatalogue -> WEB_KEY + chosen.cover.catalogueId
-        // A web picture is not one of the tiles yet; nothing on this screen draws it, so nothing can be marked as it.
-        is CoverPick.FromPicture -> null
+        is CoverPick.FromPicture -> PICTURE_KEY + chosen.url
         null -> null
     }
     var bias by remember(picked) {
@@ -1177,6 +1195,7 @@ private fun GateCoverScreen(
             else -> WebState.Ready
         },
         pages = pageOptions,
+        pictures = pictureOptions,
         current = picked,
         onPick = { key, bx, by ->
             bias = bx to by
@@ -1187,6 +1206,7 @@ private fun GateCoverScreen(
                     key == null -> null
                     key.startsWith(WEB_KEY) -> online.firstOrNull { WEB_KEY + it.catalogueId == key }
                         ?.let(CoverPick::FromCatalogue)
+                    key.startsWith(PICTURE_KEY) -> CoverPick.FromPicture(key.removePrefix(PICTURE_KEY))
                     else -> covers.firstOrNull { PAGE_KEY + it.uri == key }?.let { CoverPick.FromFolder(it.uri) }
                 },
                 bx,

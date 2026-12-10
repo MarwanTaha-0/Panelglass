@@ -542,7 +542,10 @@
     <string name="studio_cover_none">Tanpa sampul</string>
     <string name="studio_cover_none_short">Belum ada sampul</string>
     <string name="studio_cover_web_loading">Mencari sampul…</string>
-    <string name="studio_cover_web_failed">Tidak bisa menghubungi AniList</string>
+    <string name="studio_cover_web_failed">Tidak bisa menghubungi AniList, MangaDex, atau pencarian gambar</string>
+    <string name="studio_cover_pictures">Gambar dari pencarian web</string>
+    <string name="studio_cover_picture_caption">Gambar web</string>
+    <string name="studio_cover_pictures_only">Katalog tidak bisa dihubungi. Ini gambar web.</string>
     <string name="studio_cover_web_empty">Tidak ada sampul untuk nama ini</string>
     <string name="studio_cover_web_retry">Coba lagi</string>
 <string name="studio_cover_choose_image">Pilih gambar</string>

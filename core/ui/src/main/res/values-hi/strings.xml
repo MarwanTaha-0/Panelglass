@@ -554,7 +554,10 @@
     <string name="studio_cover_none">बिना कवर</string>
     <string name="studio_cover_none_short">अभी कोई कवर नहीं</string>
     <string name="studio_cover_web_loading">कवर खोजे जा रहे हैं…</string>
-    <string name="studio_cover_web_failed">AniList तक नहीं पहुँच सके</string>
+    <string name="studio_cover_web_failed">AniList, MangaDex और इमेज खोज तक नहीं पहुँच सके</string>
+    <string name="studio_cover_pictures">वेब खोज से मिली तस्वीरें</string>
+    <string name="studio_cover_picture_caption">वेब तस्वीर</string>
+    <string name="studio_cover_pictures_only">कैटलॉग तक नहीं पहुँच सके। ये वेब तस्वीरें हैं।</string>
     <string name="studio_cover_web_empty">इस नाम पर कोई कवर नहीं</string>
     <string name="studio_cover_web_retry">फिर कोशिश करें</string>
 <string name="studio_cover_choose_image">एक छवि चुनें</string>

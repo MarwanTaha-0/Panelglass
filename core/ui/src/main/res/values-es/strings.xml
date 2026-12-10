@@ -554,7 +554,10 @@
     <string name="studio_cover_none">Sin portada</string>
     <string name="studio_cover_none_short">Aún sin portada</string>
     <string name="studio_cover_web_loading">Buscando portadas…</string>
-    <string name="studio_cover_web_failed">No se pudo conectar con AniList</string>
+    <string name="studio_cover_web_failed">No se pudo conectar con AniList, MangaDex ni la búsqueda de imágenes</string>
+    <string name="studio_cover_pictures">Imágenes de una búsqueda web</string>
+    <string name="studio_cover_picture_caption">Imagen web</string>
+    <string name="studio_cover_pictures_only">No se pudo conectar con los catálogos. Estas son imágenes web.</string>
     <string name="studio_cover_web_empty">No hay portadas con ese nombre</string>
     <string name="studio_cover_web_retry">Reintentar</string>
 <string name="studio_cover_choose_image">Elegir una imagen</string>

@@ -542,7 +542,10 @@
     <string name="studio_cover_none">표지 없음</string>
     <string name="studio_cover_none_short">아직 표지 없음</string>
     <string name="studio_cover_web_loading">표지를 찾는 중…</string>
-    <string name="studio_cover_web_failed">AniList에 연결할 수 없음</string>
+    <string name="studio_cover_web_failed">AniList, MangaDex, 이미지 검색에 연결할 수 없음</string>
+    <string name="studio_cover_pictures">웹 이미지 검색에서</string>
+    <string name="studio_cover_picture_caption">웹 이미지</string>
+    <string name="studio_cover_pictures_only">카탈로그에 연결할 수 없습니다. 이것은 웹 이미지입니다.</string>
     <string name="studio_cover_web_empty">이 이름의 표지가 없습니다</string>
     <string name="studio_cover_web_retry">다시 시도</string>
 <string name="studio_cover_choose_image">이미지 선택</string>

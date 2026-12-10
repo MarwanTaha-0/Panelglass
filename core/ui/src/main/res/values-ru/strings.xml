@@ -578,7 +578,10 @@
     <string name="studio_cover_none">Без обложки</string>
     <string name="studio_cover_none_short">Обложки пока нет</string>
     <string name="studio_cover_web_loading">Ищу обложки…</string>
-    <string name="studio_cover_web_failed">AniList недоступен</string>
+    <string name="studio_cover_web_failed">AniList, MangaDex и поиск по картинкам недоступны</string>
+    <string name="studio_cover_pictures">Картинки из поиска в сети</string>
+    <string name="studio_cover_picture_caption">Картинка из сети</string>
+    <string name="studio_cover_pictures_only">Каталоги недоступны. Это картинки из сети.</string>
     <string name="studio_cover_web_empty">Обложек с таким названием нет</string>
     <string name="studio_cover_web_retry">Ещё раз</string>
 <string name="studio_cover_choose_image">Выбрать изображение</string>

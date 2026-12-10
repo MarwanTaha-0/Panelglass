@@ -602,7 +602,10 @@
     <string name="studio_cover_none">من غير غلاف</string>
     <string name="studio_cover_none_short">من غير غلاف</string>
     <string name="studio_cover_web_loading">بيدور على أغلفة…</string>
-    <string name="studio_cover_web_failed">مش قادر يوصل لـ AniList</string>
+    <string name="studio_cover_web_failed">مقدرناش نوصل لـ AniList ولا MangaDex ولا بحث الصور</string>
+    <string name="studio_cover_pictures">صور من بحث الويب</string>
+    <string name="studio_cover_picture_caption">صورة من الويب</string>
+    <string name="studio_cover_pictures_only">مقدرناش نوصل للكتالوجات. دي صور من الويب.</string>
     <string name="studio_cover_web_empty">مفيش أغلفة بالاسم دا</string>
     <string name="studio_cover_web_retry">جرّب تاني</string>
 <string name="studio_cover_choose_image">اختر صورة</string>

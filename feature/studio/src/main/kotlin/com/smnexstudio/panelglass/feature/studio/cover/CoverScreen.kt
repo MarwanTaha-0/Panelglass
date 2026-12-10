@@ -80,6 +80,11 @@ internal fun CoverScreen(
     web: List<CoverOption>,
     webState: WebState,
     pages: List<CoverOption>,
+    /**
+     * Pictures a plain image search returned. They sit below the catalogues on purpose: a picture that matched the
+     * words of a folder name has not found this series, so a catalogue cover must always be the one he sees first.
+     */
+    pictures: List<CoverOption> = emptyList(),
     current: String?,
     onPick: (key: String?, biasX: Float, biasY: Float) -> Unit,
     onStopSearch: () -> Unit,
@@ -149,9 +154,16 @@ internal fun CoverScreen(
                         Note(stringResource(UiR.string.studio_cover_search_stopped), Modifier.weight(1f))
                         TextAction(stringResource(UiR.string.studio_cover_web_retry), Tokens.Ink, onRetrySearch)
                     }
-                    WebState.Failed -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        Note(stringResource(UiR.string.studio_cover_web_failed), Modifier.weight(1f))
-                        TextAction(stringResource(UiR.string.studio_cover_web_retry), Tokens.Ink, onRetrySearch)
+                    // A failure that still left pictures on the screen says so differently: naming the catalogues as
+                    // unreachable and then showing web pictures under that sentence would read as if the pictures were
+                    // the catalogues' answer. So the sentence changes with what is actually below it.
+                    WebState.Failed -> if (pictures.isEmpty()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Note(stringResource(UiR.string.studio_cover_web_failed), Modifier.weight(1f))
+                            TextAction(stringResource(UiR.string.studio_cover_web_retry), Tokens.Ink, onRetrySearch)
+                        }
+                    } else {
+                        Note(stringResource(UiR.string.studio_cover_pictures_only))
                     }
                     WebState.Empty -> Note(stringResource(UiR.string.studio_cover_web_empty))
                     WebState.Ready -> if (web.isEmpty()) {
@@ -162,6 +174,14 @@ internal fun CoverScreen(
                             onPick = { option -> biasX = 0f; biasY = option.biasY; onPick(option.key, biasX, biasY) },
                         )
                     }
+                }
+
+                if (pictures.isNotEmpty()) {
+                    SectionLabel(stringResource(UiR.string.studio_cover_pictures), inset = 0.dp)
+                    OptionRow(
+                        options = pictures, current = current, tight = tight,
+                        onPick = { option -> biasX = 0f; biasY = 0f; onPick(option.key, biasX, biasY) },
+                    )
                 }
 
                 if (pages.isNotEmpty()) {
@@ -243,6 +263,9 @@ private fun Note(text: String, modifier: Modifier = Modifier) {
 internal const val WEB_KEY = "web:"
 
 internal const val PAGE_KEY = "page:"
+
+/** A picture from a plain image search: its own key space, because it is not a cover of the series. */
+internal const val PICTURE_KEY = "picture:"
 
 private const val PREVIEW_PX = 600
 

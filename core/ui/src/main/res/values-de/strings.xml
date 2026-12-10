@@ -554,7 +554,10 @@
     <string name="studio_cover_none">Kein Cover</string>
     <string name="studio_cover_none_short">Noch kein Cover</string>
     <string name="studio_cover_web_loading">Suche Cover…</string>
-    <string name="studio_cover_web_failed">AniList nicht erreichbar</string>
+    <string name="studio_cover_web_failed">AniList, MangaDex und die Bildersuche nicht erreichbar</string>
+    <string name="studio_cover_pictures">Bilder aus einer Websuche</string>
+    <string name="studio_cover_picture_caption">Webbild</string>
+    <string name="studio_cover_pictures_only">Die Kataloge waren nicht erreichbar. Das sind Web-Bilder.</string>
     <string name="studio_cover_web_empty">Keine Cover zu diesem Namen</string>
     <string name="studio_cover_web_retry">Erneut versuchen</string>
 <string name="studio_cover_choose_image">Bild auswählen</string>

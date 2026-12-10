@@ -554,7 +554,10 @@
     <string name="studio_cover_none">Sem capa</string>
     <string name="studio_cover_none_short">Ainda sem capa</string>
     <string name="studio_cover_web_loading">Procurando capas…</string>
-    <string name="studio_cover_web_failed">Não foi possível alcançar o AniList</string>
+    <string name="studio_cover_web_failed">Não foi possível alcançar o AniList, o MangaDex ou a busca de imagens</string>
+    <string name="studio_cover_pictures">Imagens de uma busca na web</string>
+    <string name="studio_cover_picture_caption">Imagem da web</string>
+    <string name="studio_cover_pictures_only">Não foi possível alcançar os catálogos. Estas são imagens da web.</string>
     <string name="studio_cover_web_empty">Nenhuma capa para este nome</string>
     <string name="studio_cover_web_retry">Tentar de novo</string>
 <string name="studio_cover_choose_image">Escolher uma imagem</string>

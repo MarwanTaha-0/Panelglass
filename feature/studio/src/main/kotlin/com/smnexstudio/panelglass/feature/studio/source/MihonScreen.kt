@@ -112,6 +112,8 @@ fun MihonScreen(
     val chosenCover by vm.chosenCover.collectAsStateWithLifecycle()
     val onlineCovers by vm.onlineCovers.collectAsStateWithLifecycle()
     val onlineThumbs by vm.onlineThumbs.collectAsStateWithLifecycle()
+    val onlinePictures by vm.onlinePictures.collectAsStateWithLifecycle()
+    val pictureThumbs by vm.pictureThumbs.collectAsStateWithLifecycle()
     val onlineLoading by vm.onlineLoading.collectAsStateWithLifecycle()
     val onlineAsked by vm.onlineAsked.collectAsStateWithLifecycle()
     val onlineQuery by vm.onlineQuery.collectAsStateWithLifecycle()
@@ -221,6 +223,8 @@ fun MihonScreen(
                 // The gate's folder pages are pictures on the phone, not files the screen could read itself: the view
                 // model decodes them small, the same way it does for the series screen.
                 coverPreview = vm::coverPreview,
+                pictures = onlinePictures,
+                pictureThumbs = pictureThumbs,
                 onCancelSearch = vm::cancelCoverSearch,
                 onSearchAgain = vm::searchCoversAgain,
                 chosenFolder = chosenFolder,

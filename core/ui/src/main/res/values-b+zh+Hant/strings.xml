@@ -542,7 +542,10 @@
     <string name="studio_cover_none">不要封面</string>
     <string name="studio_cover_none_short">還沒有封面</string>
     <string name="studio_cover_web_loading">正在尋找封面…</string>
-    <string name="studio_cover_web_failed">無法連線 AniList</string>
+    <string name="studio_cover_web_failed">無法連線 AniList、MangaDex 或圖片搜尋</string>
+    <string name="studio_cover_pictures">來自網路圖片搜尋</string>
+    <string name="studio_cover_picture_caption">網路圖片</string>
+    <string name="studio_cover_pictures_only">無法連線圖鑑網站。以下是網路圖片。</string>
     <string name="studio_cover_web_empty">找不到這個名稱的封面</string>
     <string name="studio_cover_web_retry">重試</string>
 <string name="studio_cover_choose_image">選擇圖片</string>

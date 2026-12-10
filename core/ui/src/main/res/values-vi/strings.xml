@@ -542,7 +542,10 @@
     <string name="studio_cover_none">Không bìa</string>
     <string name="studio_cover_none_short">Chưa có bìa</string>
     <string name="studio_cover_web_loading">Đang tìm bìa…</string>
-    <string name="studio_cover_web_failed">Không kết nối được AniList</string>
+    <string name="studio_cover_web_failed">Không kết nối được AniList, MangaDex hay tìm kiếm hình ảnh</string>
+    <string name="studio_cover_pictures">Hình từ tìm kiếm web</string>
+    <string name="studio_cover_picture_caption">Hình web</string>
+    <string name="studio_cover_pictures_only">Không kết nối được các danh mục. Đây là hình web.</string>
     <string name="studio_cover_web_empty">Không có bìa cho tên này</string>
     <string name="studio_cover_web_retry">Thử lại</string>
 <string name="studio_cover_choose_image">Chọn ảnh</string>

@@ -554,7 +554,10 @@
     <string name="studio_cover_none">Sans couverture</string>
     <string name="studio_cover_none_short">Pas encore de couverture</string>
     <string name="studio_cover_web_loading">Recherche de couvertures…</string>
-    <string name="studio_cover_web_failed">AniList injoignable</string>
+    <string name="studio_cover_web_failed">AniList, MangaDex et la recherche d\'images injoignables</string>
+    <string name="studio_cover_pictures">Images d\'une recherche web</string>
+    <string name="studio_cover_picture_caption">Image web</string>
+    <string name="studio_cover_pictures_only">Les catalogues sont injoignables. Ce sont des images web.</string>
     <string name="studio_cover_web_empty">Aucune couverture pour ce nom</string>
     <string name="studio_cover_web_retry">Réessayer</string>
 <string name="studio_cover_choose_image">Choisir une image</string>
