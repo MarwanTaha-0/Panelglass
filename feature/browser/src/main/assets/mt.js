@@ -102,6 +102,24 @@
       hideOverlays();
       watchOverlays();
     },
+    // Every page image in the chapter, in document order, so the app can prepare the ones below the screen before he
+    // scrolls to them. Same key as viewportMap uses (the image's URL, a canvas: its place among canvases), and the same
+    // test for what counts as art: a large image or canvas of the reader's own, not an ad's.
+    chapterPages: function () {
+      var vw = window.innerWidth, vh = window.innerHeight, floor = vw * vh * 0.2;
+      var out = [], canvases = 0, media = document.querySelectorAll('img,canvas');
+      for (var i = 0; i < media.length; i++) {
+        var el = media[i];
+        if (el.tagName === 'CANVAS') canvases++;
+        var r = el.getBoundingClientRect();
+        if (r.width * r.height < floor) continue;
+        if (el.closest && el.closest('iframe')) continue;
+        var k = el.tagName === 'IMG' ? (el.currentSrc || el.src || '') : 'canvas#' + (canvases - 1);
+        if (!k) continue;
+        out.push(k.length > 512 ? k.slice(0, 128) + '#' + k.length + '#' + k.slice(-256) : k);
+      }
+      return out;
+    },
     // The parts of the viewport that are page images, and the DOM controls floating over them.
     // Nothing outside an image rect is comic art, and nothing under an overlay rect is either.
     // Rects are relative to what is on screen, the visual viewport: getBoundingClientRect is relative to the layout

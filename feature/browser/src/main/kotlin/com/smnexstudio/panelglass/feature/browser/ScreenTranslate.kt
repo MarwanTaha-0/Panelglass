@@ -43,6 +43,7 @@ import org.json.JSONTokener
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
+import org.json.JSONArray
 
 /**
  * Snapshot of the WebView's on-screen pixels together with the scroll offset and zoom they were taken at.
@@ -132,6 +133,28 @@ private suspend fun viewportMap(webView: WebView, scale: Float): ViewportMap {
     val images = rects("images"); val overlays = rects("overlays").map { it.first }; val pending = obj.optInt("pending", 0)
     android.util.Log.d("ScreenCapture", "viewport map: images=${images.size} overlays=${overlays.size} pending=$pending scale=$scale")
     return ViewportMap(images.map { it.first }, images.map { it.second }, overlays, pending)
+}
+
+/**
+ * Every page image in the chapter, in document order, so the queue knows what is below the screen.
+ *
+ * The reply is the same key the viewport map gives each image, so a prepared page and the page on screen are named the
+ * same way and can never be confused. A page that cannot say, or that answers with junk, gives an empty list: then
+ * there is nothing to prepare and the reader behaves as it does today.
+ */
+internal suspend fun chapterPageKeys(webView: WebView): List<String> {
+    val raw = suspendCancellableCoroutine<String?> { cont ->
+        try { webView.evaluateJavascript("window.__mt ? __mt.chapterPages() : null") { v -> if (cont.isActive) cont.resume(v) } }
+        catch (_: Exception) { if (cont.isActive) cont.resume(null) }
+    }?.takeIf { it.length <= MAX_BRIDGE_REPLY } ?: return emptyList()
+    return parseChapterPages(raw)
+}
+
+/** The keys out of the bridge's reply to `chapterPages`, which arrives as a JSON string literal of a JSON array. */
+internal fun parseChapterPages(raw: String): List<String> {
+    val text = runCatching { JSONTokener(raw).nextValue() as? String }.getOrNull() ?: return emptyList()
+    val arr = runCatching { JSONArray(text) }.getOrNull() ?: return emptyList()
+    return (0 until arr.length()).mapNotNull { i -> arr.optString(i).takeIf { it.isNotBlank() } }
 }
 
 /** Longest a capture waits for on-screen images still downloading, and how often it asks. */
