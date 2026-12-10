@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.border
 import androidx.compose.ui.text.style.TextAlign
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import androidx.compose.foundation.layout.size
@@ -643,16 +644,16 @@ private fun ReaderPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
             CardDivider()
             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(UiR.string.set_cache_cap), style = MaterialTheme.typography.bodyLarge, color = Tokens.Ink, modifier = Modifier.weight(1f))
-                TextAction("\u2212", if (s.pageCacheMb > SettingsRepository.PAGE_CACHE_MB.first) Tokens.Ink else Tokens.InkFaint) {
-                    if (s.pageCacheMb > SettingsRepository.PAGE_CACHE_MB.first) vm.setPageCacheMb(s.pageCacheMb - SettingsRepository.PAGE_CACHE_MB_STEP)
+                CapButton("\u2212", s.pageCacheMb > SettingsRepository.PAGE_CACHE_MB.first) {
+                    vm.setPageCacheMb(s.pageCacheMb - SettingsRepository.PAGE_CACHE_MB_STEP)
                 }
                 Text(
                     stringResource(UiR.string.set_cache_cap_value, s.pageCacheMb.toString()),
                     fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink,
                     textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 68.dp),
                 )
-                TextAction("+", if (s.pageCacheMb < SettingsRepository.PAGE_CACHE_MB.last) Tokens.Ink else Tokens.InkFaint) {
-                    if (s.pageCacheMb < SettingsRepository.PAGE_CACHE_MB.last) vm.setPageCacheMb(s.pageCacheMb + SettingsRepository.PAGE_CACHE_MB_STEP)
+                CapButton("+", s.pageCacheMb < SettingsRepository.PAGE_CACHE_MB.last) {
+                    vm.setPageCacheMb(s.pageCacheMb + SettingsRepository.PAGE_CACHE_MB_STEP)
                 }
             }
             Text(
@@ -990,6 +991,24 @@ private fun LinkRow(title: String, subtitle: String, external: Boolean = true, o
         Icon(
             if (external) Icons.AutoMirrored.Outlined.OpenInNew else Icons.Filled.ChevronRight, contentDescription = null,
             tint = Tokens.InkFaint, modifier = Modifier.size(if (external) 18.dp else 20.dp),
+        )
+    }
+}
+
+/**
+ * One end of the cache-cap stepper: a bordered circle the same weight as the switches on this page, so the two marks
+ * beside the number read as the control they are. Faded and inert at the ends of the range rather than gone.
+ */
+@Composable
+private fun CapButton(mark: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(36.dp).clip(CircleShape).border(1.dp, Tokens.Border, CircleShape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            mark, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 17.sp,
+            color = if (enabled) Tokens.Ink else Tokens.InkFaint,
         )
     }
 }
