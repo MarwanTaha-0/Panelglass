@@ -5,40 +5,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The rules that decide whether a site may prepare its pages ahead, or keeps today's spinner. */
+/** Whether the page image translated whole says the same thing as the viewport capture of the same region. */
 class PrefetchGateTest {
-
-    @Test fun aSiteThatWasNeverCheckedDoesNotPrefetch() {
-        assertEquals(
-            PrefetchVerdict.UNCHECKED,
-            prefetchVerdict(trusted = emptySet(), rejected = emptySet(), host = "manhwa.example"),
-        )
-    }
-
-    @Test fun aSiteThatPassedTheCheckPrefetches() {
-        assertEquals(
-            PrefetchVerdict.TRUSTED,
-            prefetchVerdict(trusted = setOf("plain.example"), rejected = emptySet(), host = "plain.example"),
-        )
-    }
-
-    @Test fun aSiteThatFailedStaysRejectedAcrossRuns() {
-        assertEquals(
-            PrefetchVerdict.REJECTED,
-            prefetchVerdict(trusted = emptySet(), rejected = setOf("tiles.example"), host = "tiles.example"),
-        )
-    }
-
-    @Test fun aHostOnBothListsCountsAsRejected() {
-        assertEquals(
-            PrefetchVerdict.REJECTED,
-            prefetchVerdict(trusted = setOf("x.example"), rejected = setOf("x.example"), host = "x.example"),
-        )
-    }
-
-    @Test fun aBlankHostIsUncheckedRatherThanTrusted() {
-        assertEquals(PrefetchVerdict.UNCHECKED, prefetchVerdict(setOf(""), emptySet(), host = ""))
-    }
 
     @Test fun aFailedCheckCountsAsNoMatch() {
         assertFalse(prefetchAgrees(viewport = "", prefetched = "anything"))
@@ -72,8 +40,8 @@ class PrefetchGateTest {
         assertTrue(prefetchAgrees(viewport, prefetched))
     }
 
-    @Test fun theLogLineCarriesTheSiteAndTheResultInWesternDigits() {
-        val line = prefetchLogLine("plain.example", agrees = true, agreement = 0.9375f, pages = 1)
-        assertEquals("prefetch site=plain.example agrees=true agreement=0.938 pages=1", line)
+    @Test fun theLogLineCarriesTheSiteTheConfigAndTheResultInWesternDigits() {
+        val line = prefetchLogLine("plain.example", "MLKIT", 1f, agrees = true, agreement = 0.9375f, pages = 1)
+        assertEquals("prefetch site=plain.example engine=MLKIT scale=1.00 agrees=true agreement=0.938 pages=1", line)
     }
 }

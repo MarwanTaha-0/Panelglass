@@ -1,23 +1,7 @@
 package com.smnexstudio.panelglass.feature.browser
 
 import android.util.Log
-
-/**
- * Whether a site's pages may be prepared ahead by image identity, or must keep today's viewport translation.
- *
- * A site starts [UNCHECKED] and stays there until the app has compared both paths on one of its real pages. Only
- * [TRUSTED] prefetches, so nothing unverified is ever drawn over his art: an unchecked site costs him the spinner it
- * costs today, and a rejected one keeps it.
- */
-enum class PrefetchVerdict { UNCHECKED, TRUSTED, REJECTED }
-
-/** The verdict for [host] from what the app has recorded. A host on both lists counts as rejected. */
-fun prefetchVerdict(trusted: Set<String>, rejected: Set<String>, host: String): PrefetchVerdict = when {
-    host.isBlank() -> PrefetchVerdict.UNCHECKED
-    host in rejected -> PrefetchVerdict.REJECTED
-    host in trusted -> PrefetchVerdict.TRUSTED
-    else -> PrefetchVerdict.UNCHECKED
-}
+import com.smnexstudio.panelglass.core.model.prefetchScaleKey
 
 /**
  * How much of two translations agree, 0 to 1, counting whole words so a reordered line still counts and a changed
@@ -49,7 +33,10 @@ fun prefetchAgrees(viewport: String, prefetched: String): Boolean {
     return translationAgreement(viewport, prefetched) >= AGREEMENT_BAR
 }
 
-/** The threshold [prefetchAgrees] holds both translations to: nineteen words in twenty. */
+/**
+ * The threshold [prefetchAgrees] holds both translations to: nineteen words in twenty. It is a measured starting point,
+ * not a number to bend: real agreement per site is logged so it can be reported before it is changed.
+ */
 const val AGREEMENT_BAR = 0.95f
 
 private fun words(s: String): List<String> =
@@ -64,15 +51,23 @@ private fun words(s: String): List<String> =
 const val PREFETCH_LOG_TAG = "PanelglassPrefetch"
 
 /**
- * The text of that line. Western digits always: a phone set to Arabic would otherwise write the agreement in
- * Arabic-Indic digits, which is the one thing the app never shows.
+ * The text of that line, with the engine and zoom the check ran under, so a number can be judged against the config it
+ * belongs to. Western digits always: a phone set to Arabic would otherwise write the agreement in Arabic-Indic digits.
  */
-fun prefetchLogLine(host: String, agrees: Boolean, agreement: Float, pages: Int): String =
-    "prefetch site=$host agrees=$agrees agreement=" + String.format(java.util.Locale.ROOT, "%.3f", agreement) + " pages=$pages"
+fun prefetchLogLine(host: String, engineId: String, scale: Float, agrees: Boolean, agreement: Float, pages: Int): String =
+    "prefetch site=$host engine=$engineId scale=${prefetchScaleKey(scale)} agrees=$agrees " +
+        "agreement=" + String.format(java.util.Locale.ROOT, "%.3f", agreement) + " pages=$pages"
 
 /** Writes the check's result to [PREFETCH_LOG_TAG] and returns the line, so a test can assert what was logged. */
-fun logPrefetchVerdict(host: String, agrees: Boolean, agreement: Float, pages: Int): String {
-    val line = prefetchLogLine(host, agrees, agreement, pages)
+fun logPrefetchVerdict(
+    host: String,
+    engineId: String,
+    scale: Float,
+    agrees: Boolean,
+    agreement: Float,
+    pages: Int,
+): String {
+    val line = prefetchLogLine(host, engineId, scale, agrees, agreement, pages)
     Log.i(PREFETCH_LOG_TAG, line)
     return line
 }

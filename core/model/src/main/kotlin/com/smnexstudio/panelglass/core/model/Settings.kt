@@ -54,15 +54,11 @@ data class Settings(
      */
     val readerPrefetch: Int = 3,
     /**
-     * Sites whose prepare-ahead translation was checked against the viewport path and agreed, so their pages may be
-     * prepared by image identity. Empty until a site passes, which is why a site he has never read never prefetches.
+     * One entry per site checked for prepare-ahead: site, engine, zoom and whether it agreed. Empty until a site is
+     * checked, which is why a site he has never read never prefetches, and a record made under another engine or zoom
+     * is not evidence for this one.
      */
-    val prefetchTrustedSites: Set<String> = emptySet(),
-    /**
-     * Sites whose check disagreed. Kept for good: a site that produced a different translation once keeps today's
-     * spinner, because a wrong page is worse than a slow one and nothing in the app can tell them apart later.
-     */
-    val prefetchRejectedSites: Set<String> = emptySet(),
+    val prefetchChecks: Set<String> = emptySet(),
     val translateOnOpen: Boolean = false,
     val blockListUpdatedAt: Long = 0L,
     val appTheme: AppTheme = AppTheme.DEFAULT,
