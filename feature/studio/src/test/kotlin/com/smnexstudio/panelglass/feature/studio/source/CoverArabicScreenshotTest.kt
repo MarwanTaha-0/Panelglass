@@ -1,0 +1,170 @@
+package com.smnexstudio.panelglass.feature.studio.source
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.net.Uri
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.smnexstudio.panelglass.core.data.studio.CoverService
+import com.smnexstudio.panelglass.core.data.studio.OnlineCover
+import com.smnexstudio.panelglass.core.model.AppTheme
+import com.smnexstudio.panelglass.core.ui.NavTab
+import com.smnexstudio.panelglass.core.ui.PanelglassTheme
+import com.smnexstudio.panelglass.core.ui.PillNavBar
+import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.headingFont
+import com.smnexstudio.panelglass.core.ui.R as UiR
+import java.io.File
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * The cover screen in the language and the direction Marwan reads it in.
+ *
+ * Every picture of this sheet so far was English and left to right, and neither proves anything about the screen he
+ * actually opens: Arabic flips the order of the rows and the side the text hangs from, so the grid, the pinned stack and
+ * the two cut edges all have to be looked at again in Arabic. This draws the same three positions as the English
+ * captures - the start, a stop in the middle of the list, and the end - so the two sets can be compared side by side.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w411dp-h914dp-xxhdpi")
+class CoverArabicScreenshotTest {
+
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val folder = (1..6).map {
+        CoverCandidate(Uri.parse("content://mihon/p$it.jpg"), "الفصل $it", page = 1, chapter = "00$it")
+    }
+    private val catalogue = (1..3).map {
+        OnlineCover(listOf("غلاف $it"), 2020, CoverService.ANILIST, "$it", "https://s4.anilist.co/$it.jpg")
+    }
+    private val thumb = Bitmap.createBitmap(60, 90, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFB9C4D6.toInt()) }
+
+    @Test
+    fun theCoverScreenAtItsStartIsCleanAboveAndBelow() {
+        frame("cover-ar-start", initialScroll = 0)
+    }
+
+    @Test
+    fun theCoverScreenMidListSignalsBothCutsInArabic() {
+        frame("cover-ar-mid", initialScroll = 1000)
+    }
+
+    @Test
+    fun theCoverScreenAtItsEndSignalsOnlyTheTopInArabic() {
+        frame("cover-ar-end", initialScroll = 5000)
+    }
+
+    private fun frame(name: String, initialScroll: Int) {
+        compose.setContent {
+            // The direction is provided here rather than left to the qualifier: Robolectric gives the resources the
+            // Arabic locale, but the activity's window keeps a left-to-right direction, so a capture taken without this
+            // shows Arabic words laid out left to right - a picture of a screen nobody will ever see.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                Column(Modifier.fillMaxSize().background(Tokens.Bg)) {
+                    // The system's status bar is not part of a Robolectric window, so it is drawn here.
+                    Row(
+                        Modifier.fillMaxWidth().height(24.dp).padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("9:41", fontSize = 11.sp, color = Tokens.Ink, fontWeight = FontWeight.W700)
+                        Spacer(Modifier.weight(1f))
+                        Text("\u25CF \u25CF \u25CF", fontSize = 8.sp, color = Tokens.InkSoft)
+                    }
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)) {
+                            Text(
+                                "Studio", fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 22.sp,
+                                color = Tokens.Ink,
+                            )
+                            listOf("Solo Leveling", "The Beginning After The End").forEach { title ->
+                                Text(
+                                    title, fontFamily = headingFont(), fontWeight = FontWeight.W700, fontSize = 14.sp,
+                                    color = Tokens.Ink, modifier = Modifier.padding(top = 14.dp),
+                                )
+                                Text(
+                                    pluralStringResource(UiR.plurals.studio_chapters, 32, 32),
+                                    fontSize = 11.sp, color = Tokens.InkSoft,
+                                )
+                            }
+                        }
+                        StudioSheet(onDismiss = {}) {
+                            sheet(initialScroll)
+                        }
+                    }
+                    PillNavBar(tabs = tabs(), selected = "studio", onSelect = {})
+                }
+            }
+            }
+        }
+        capture(name)
+    }
+
+    @Composable
+    private fun sheet(initialScroll: Int) {
+        GateSheetBody(
+            questions = listOf(BatchPreflight.Question.CoverChoice(6)),
+            initialScroll = initialScroll,
+            covers = folder,
+            online = catalogue,
+            onlineThumbs = catalogue.associate { it.catalogueId to thumb },
+            onlineAsked = true,
+            onlineQuery = "Solo Leveling",
+            chosenCover = CoverPick.FromCatalogue(catalogue[0]),
+        )
+    }
+
+    @Composable
+    private fun tabs(): List<NavTab> = listOf(
+        NavTab("sites", stringResource(UiR.string.nav_sites), Icons.AutoMirrored.Filled.ViewList),
+        NavTab("history", stringResource(UiR.string.nav_history), Icons.Filled.History),
+        NavTab("studio", stringResource(UiR.string.nav_studio), Icons.Filled.AutoStories),
+        NavTab("settings", stringResource(UiR.string.nav_settings), Icons.Filled.Settings),
+    )
+
+    private fun capture(name: String) {
+        val dir = File("build/screenshots").apply { mkdirs() }
+        runCatching {
+            compose.waitForIdle()
+            val view = compose.activity.window.decorView
+            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(bitmap))
+            File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }.onFailure { e ->
+            File(dir, "$name-failure.txt").writeText(e.stackTraceToString())
+        }
+    }
+}
