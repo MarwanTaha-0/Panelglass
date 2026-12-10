@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.ChapterSelection
 import com.smnexstudio.panelglass.core.model.ProblemKind
+import com.smnexstudio.panelglass.core.model.SaveFailure
 import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.SfxMode
@@ -459,7 +460,8 @@ internal fun ProblemsSheet(
 /** What went wrong with one chapter, in the words the screen shows for its [ProblemKind]. */
 @Composable
 internal fun problemLine(problem: BatchProblem): String = when (problem.kind) {
-    ProblemKind.SAVE_FAILED -> stringResource(UiR.string.studio_problem_save_failed)
+    ProblemKind.SAVE_FAILED -> problem.failure?.let { stringResource(saveFailureLine(it)) }
+        ?: stringResource(UiR.string.studio_problem_save_failed)
     ProblemKind.CHAPTER_FAILED -> stringResource(UiR.string.studio_problem_chapter_failed)
     ProblemKind.PAGES_FAILED ->
         pluralStringResource(UiR.plurals.studio_problem_pages_failed, problem.pages, problem.pages)
@@ -467,6 +469,15 @@ internal fun problemLine(problem: BatchProblem): String = when (problem.kind) {
         pluralStringResource(UiR.plurals.studio_problem_run_stopped, problem.pages, problem.pages)
     ProblemKind.SAVE_STOPPED ->
         pluralStringResource(UiR.plurals.studio_problem_save_stopped, problem.pages, problem.pages)
+}
+
+/** Why a write failed, in words: a code on the screen is not a message, and these are the failures he can act on. */
+private fun saveFailureLine(failure: SaveFailure): Int = when (failure) {
+    SaveFailure.NO_LOCAL -> UiR.string.studio_problem_save_no_local
+    SaveFailure.NO_SERIES_FOLDER -> UiR.string.studio_problem_save_no_series
+    SaveFailure.NO_CHAPTER_FOLDER -> UiR.string.studio_problem_save_no_chapter
+    SaveFailure.WRITE_FAILED -> UiR.string.studio_problem_save_write
+    SaveFailure.PAGE_FAILED -> UiR.string.studio_problem_save_page
 }
 
 /** The list on its own, so it can be drawn without a sheet around it. */
@@ -494,8 +505,12 @@ internal fun ProblemsSheetBody(
         ) {
             problems.forEach { problem ->
                 Column(Modifier.fillMaxWidth()) {
+                    // One entry can cover several chapters (a batch that stopped), so the header names the first and
+                    // counts the rest: "Ch 016 and 3 more" reads at a glance where the sentence has to be read.
+                    val more = (problem.chapterIds.size - 1).coerceAtLeast(0)
                     Text(
-                        listOf(problem.series, problem.chapter).filter { it.isNotEmpty() }.joinToString(" · "),
+                        listOf(problem.series, problem.chapter).filter { it.isNotEmpty() }.joinToString(" · ") +
+                            if (more > 0) " " + stringResource(UiR.string.studio_problems_and_more, more) else "",
                         fontSize = 15.sp, color = Tokens.Ink,
                         fontWeight = FontWeight.W600, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = 4.dp),

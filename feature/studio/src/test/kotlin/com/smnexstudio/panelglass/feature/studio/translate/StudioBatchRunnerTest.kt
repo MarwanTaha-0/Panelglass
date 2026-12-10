@@ -26,6 +26,7 @@ import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.ProblemKind
 import com.smnexstudio.panelglass.core.model.RegionKind
+import com.smnexstudio.panelglass.core.model.SaveFailure
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.model.TextLine
@@ -140,7 +141,14 @@ class StudioBatchRunnerTest {
     /** A save that refuses one chapter and writes nothing: the case the problem record exists for. */
     private class FailingSaver(private val on: Long) : ChapterWriter {
         override suspend fun save(chapterId: Long): ChapterSave =
-            if (chapterId == on) ChapterSave.Failed("the page could not be read", "Ch 002", "M") else ChapterSave.Saved("Ch 002", 1)
+            if (chapterId == on) {
+                ChapterSave.Failed(
+                    "the page could not be read", "Ch 002", "M",
+                    failure = SaveFailure.PAGE_FAILED, path = "local/M/Ch 002",
+                )
+            } else {
+                ChapterSave.Saved("Ch 002", 1)
+            }
     }
 
     /** A save whose folder cannot be reached any more: the grant was revoked, or the card it sits on is gone. */
@@ -242,7 +250,10 @@ class StudioBatchRunnerTest {
         assertEquals(first, problems.single().chapterId)
         assertEquals("Ch 002", problems.single().chapter)
         assertEquals(ProblemKind.SAVE_FAILED, problems.single().kind)
-        assertEquals("the page could not be read", problems.single().detail)
+        // The reason is kept as a kind the screen can turn into a sentence, and the path as the detail under it: a
+        // code on his screen is not a message.
+        assertEquals(SaveFailure.PAGE_FAILED, problems.single().failure)
+        assertEquals("local/M/Ch 002", problems.single().detail)
         // The batch finishing does not take the record with it: it is what he still has to deal with.
         assertEquals(1, settings.studioProblems().size)
     }

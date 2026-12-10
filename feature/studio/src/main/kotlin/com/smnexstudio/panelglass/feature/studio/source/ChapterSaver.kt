@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.feature.studio.source
 import android.net.Uri
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.model.SaveFailure
 import com.smnexstudio.panelglass.core.model.SaveFormat
 import com.smnexstudio.panelglass.feature.studio.export.ExportContent
 import com.smnexstudio.panelglass.feature.studio.export.ExportNames
@@ -24,8 +25,18 @@ sealed interface ChapterSave {
     /** The save folder was picked and the app can no longer write to it (the grant is gone, the card is out). */
     data object FolderGone : ChapterSave
 
-    /** The write itself failed, and nothing of the chapter was left behind. */
-    data class Failed(val reason: String, val chapter: String = "", val series: String = "") : ChapterSave
+    /**
+     * The write itself failed, and nothing of the chapter was left behind. [failure] says why in a form the record can
+     * keep and the screen can turn into a sentence, and [path] is the folder or page it was about; [reason] stays the
+     * writer's own words for the case where there is no typed reason to give.
+     */
+    data class Failed(
+        val reason: String,
+        val chapter: String = "",
+        val series: String = "",
+        val failure: SaveFailure? = null,
+        val path: String = "",
+    ) : ChapterSave
 }
 
 /**
@@ -63,7 +74,9 @@ class ChapterSaver @Inject constructor(
         val manga = repo.getManga(chapter.mangaId) ?: return ChapterSave.Failed("the chapter's series is gone")
         val pages = repo.pageList(chapterId)
         val name = ExportNames.chapterFolder(chapter, repo.chapterList(manga.id).indexOfFirst { it.id == chapter.id } + 1)
-        if (pages.isEmpty()) return ChapterSave.Failed("no pages", name, manga.title)
+        if (pages.isEmpty()) {
+            return ChapterSave.Failed("no pages", name, manga.title, failure = SaveFailure.PAGE_FAILED, path = name)
+        }
         val ready = destination.ready(settings.current().studioSaveTreeUri, settings.current().studioSaveFormat)
         val ok = when (ready) {
             is SaveDestination.Ready.Ok -> ready
@@ -99,11 +112,20 @@ class ChapterSaver @Inject constructor(
             // cancellation goes on to the caller instead of being reported as a problem with the chapter.
             throw e
         } catch (e: LocalSave.SaveFailed) {
-            ChapterSave.Failed("${e.reason.name} ${e.about}", name, manga.title)
+            ChapterSave.Failed("${e.reason.name} ${e.about}", name, manga.title, failure = typed(e.reason), path = e.about)
         } catch (e: java.io.IOException) {
-            ChapterSave.Failed(e.message.orEmpty(), name, manga.title)
+            ChapterSave.Failed(e.message.orEmpty(), name, manga.title, failure = SaveFailure.WRITE_FAILED)
         } catch (e: SecurityException) {
-            ChapterSave.Failed(e.message.orEmpty(), name, manga.title)
+            ChapterSave.Failed(e.message.orEmpty(), name, manga.title, failure = SaveFailure.WRITE_FAILED)
         }
     }
+}
+
+/** The writer's reason as the record keeps it, so the screen never has to read a name off the code. */
+private fun typed(reason: LocalSave.SaveFailed.Reason): SaveFailure = when (reason) {
+    LocalSave.SaveFailed.Reason.NO_LOCAL -> SaveFailure.NO_LOCAL
+    LocalSave.SaveFailed.Reason.NO_SERIES_FOLDER -> SaveFailure.NO_SERIES_FOLDER
+    LocalSave.SaveFailed.Reason.NO_CHAPTER_FOLDER -> SaveFailure.NO_CHAPTER_FOLDER
+    LocalSave.SaveFailed.Reason.WRITE_FAILED -> SaveFailure.WRITE_FAILED
+    LocalSave.SaveFailed.Reason.PAGE_FAILED -> SaveFailure.PAGE_FAILED
 }

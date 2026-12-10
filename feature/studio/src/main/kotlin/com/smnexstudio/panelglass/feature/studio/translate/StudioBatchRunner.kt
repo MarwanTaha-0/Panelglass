@@ -4,6 +4,7 @@ import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.ProblemKind
+import com.smnexstudio.panelglass.core.model.SaveFailure
 import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.BatchStatus
 import com.smnexstudio.panelglass.feature.studio.source.ChapterSave
@@ -207,7 +208,10 @@ class StudioBatchRunner @Inject constructor(
                 // of the series, and one chapter he has to deal with should not cost him the others. The record stays
                 // until he opens it, which is why it is kept apart from the queue that a finished batch drops.
                 if (saved is ChapterSave.Failed) {
-                    record(chapterId, ProblemKind.SAVE_FAILED, detail = saved.reason, chapter = saved.chapter, series = saved.series)
+                    record(
+                        chapterId, ProblemKind.SAVE_FAILED, detail = saved.path.ifEmpty { saved.reason },
+                        chapter = saved.chapter, series = saved.series, failure = saved.failure,
+                    )
                 }
                 // Nothing later would go differently: the save folder's access is gone for every chapter, so the batch
                 // stops here rather than failing each remaining chapter the same way.
@@ -258,6 +262,7 @@ class StudioBatchRunner @Inject constructor(
         detail: String = "",
         chapter: String = "",
         series: String = "",
+        failure: SaveFailure? = null,
     ) {
         val known = settings.studioProblems()
         val row = repo.getChapter(chapterId)
@@ -269,6 +274,7 @@ class StudioBatchRunner @Inject constructor(
             kind = kind,
             pages = pages,
             detail = detail,
+            failure = failure,
             at = now(),
         )
         // One record per chapter: a chapter that fails again replaces what was said about it before.

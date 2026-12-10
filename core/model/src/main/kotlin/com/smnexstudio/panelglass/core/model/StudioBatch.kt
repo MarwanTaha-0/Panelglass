@@ -135,6 +135,31 @@ enum class ProblemKind {
 }
 
 /**
+ * Why a chapter could not be written into the save folder, in the record rather than in the writer's own exception.
+ *
+ * The writer knows these as its own reasons, but a record read on the next launch has no writer behind it: the kind has
+ * to stand on its own so the screen can turn it into a sentence. A code on the screen is not a message, and "no space"
+ * and "the folder is gone" are the two failures a user can actually do something about, so they must not read alike.
+ */
+@Serializable
+enum class SaveFailure {
+    /** The picked folder has no `local` folder in it and could not be given one. */
+    NO_LOCAL,
+
+    /** The series folder could not be made under `local`. */
+    NO_SERIES_FOLDER,
+
+    /** The chapter's own folder could not be made inside the series folder. */
+    NO_CHAPTER_FOLDER,
+
+    /** The write itself failed partway: a full phone, a removed card, a folder taken away. */
+    WRITE_FAILED,
+
+    /** A page could not be drawn to be written, so the chapter was left out rather than saved half-finished. */
+    PAGE_FAILED,
+}
+
+/**
  * A chapter that went wrong while it was being worked on, kept until the user deals with it.
  *
  * It is deliberately not a status on the queue: the batch carries on past it, and the record has to outlive the batch
@@ -152,8 +177,11 @@ data class BatchProblem(
     val kind: ProblemKind,
     /** How many pages went wrong, for [ProblemKind.PAGES_FAILED]; 0 otherwise. */
     val pages: Int = 0,
-    /** The technical detail underneath, shown small: a failed write's own words. */
+    /** The technical detail underneath, shown small: the folder or page a failed write was about. */
     val detail: String = "",
+
+    /** Why a write failed, for [ProblemKind.SAVE_FAILED]; null when the chapter failed before any write. */
+    val failure: SaveFailure? = null,
     /** For [ProblemKind.RUN_STOPPED]: the chapters left to run, in the order the batch would have taken them. */
     val chapterIds: List<Long> = emptyList(),
     val at: Long = 0,
