@@ -112,6 +112,13 @@ jobs:
               || echo "warm-up skipped $v"
           done
           ls -l "$base"/*/*.jar || true
+          # Gradle's own resolution of the test classpaths is warmed here too, with the same bounded patience the tests
+          # job uses: run 220 lost the whole screenshots job to a 429 on nativeruntime-dist-compat, a jar this step had
+          # never asked for. A failure here is not a failure of the commit, because the draw step resolves it again.
+          ./gradlew :feature:studio:compileDebugUnitTestKotlin :feature:browser:compileDebugUnitTestKotlin \
+            --no-configuration-cache -q \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=1000 || echo "classpath warm-up skipped"
 
       # The same retry and backoff ci.yml uses: Maven Central answers 429 when this workflow's three jobs resolve the
       # same dependencies at once, and a rate limit that clears in a second must not be reported as a failing commit.
@@ -179,7 +186,9 @@ jobs:
             if ./gradlew :feature:studio:testDebugUnitTest :feature:browser:testDebugUnitTest \
                 --tests '*GateScreenshotTest*' \
                 --tests 'com.smnexstudio.panelglass.feature.browser.ReaderBar*ScreenshotTest' \
-                --no-configuration-cache --stacktrace; then
+                --no-configuration-cache --stacktrace \
+                -Dorg.gradle.internal.repository.max.retries=5 \
+                -Dorg.gradle.internal.repository.initial.backoff=1000; then
               exit 0
             fi
             echo "attempt $attempt failed, retrying in 15s"
