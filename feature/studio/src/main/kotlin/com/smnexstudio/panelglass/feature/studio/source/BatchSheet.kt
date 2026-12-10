@@ -1044,20 +1044,33 @@ private fun CoverGrid(
                 modifier = Modifier.padding(start = 4.dp, top = 1.dp, bottom = 8.dp),
             )
         }
-        // Not a tile: a full-width answer, so it cannot be mistaken for a seventh picture and cannot compete with the
-        // pictures for attention. Picking it is how the folder keeps whatever cover it already has.
-        Row(
-            Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(Radii.card))
-                .border(if (chosen == null) 2.dp else 1.dp, if (chosen == null) Tokens.Yellow else Tokens.Border, RoundedCornerShape(Radii.card))
-                .clickable { onChoose(null) },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                stringResource(UiR.string.studio_cover_no_cover),
-                fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp,
-                color = if (chosen == null) Tokens.Ink else Tokens.InkSoft,
-            )
-        }
+        // Under the grid and inside the scroll, which is where Marwan wants it: the grid holds pictures, the alias line
+        // names the picked one, and this is the answer that keeps the folder's own cover. He accepts it sits below the
+        // fold at rest rather than pinned beside the primary.
+        NoCoverRectangle(picked = chosen == null) { onChoose(null) }
+    }
+}
+
+/**
+ * "No cover" as an answer of its own: a full-width rectangle, so it cannot be mistaken for a seventh picture and cannot
+ * compete with the pictures for attention. Picking it is how the folder keeps whatever cover it already has.
+ *
+ * Marwan took it out of the scrolling grid and pinned it under the primary, where it stays reachable whatever the grid
+ * is doing. The grid holds pictures only now, and this is a decision.
+ */
+@Composable
+private fun NoCoverRectangle(picked: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(Radii.card))
+            .border(if (picked) 2.dp else 1.dp, if (picked) Tokens.Yellow else Tokens.Border, RoundedCornerShape(Radii.card))
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            stringResource(UiR.string.studio_cover_no_cover),
+            fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp,
+            color = if (picked) Tokens.Ink else Tokens.InkSoft,
+        )
     }
 }
 
