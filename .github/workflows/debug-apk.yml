@@ -87,6 +87,22 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Robolectric downloads the Android runtime jars it draws with from Maven Central inside the test JVM, where
+      # Gradle's own repository retry does not reach. Run 203 lost every screenshot to that fetch, three attempts
+      # running, on a night when the same job had just passed. Warming its local repository first means the fetch
+      # never happens: these are the three jars its SDK 31, 34 and default tests ask for.
+      - name: Warm Robolectric's runtime jars
+        run: |
+          set -euo pipefail
+          base="$HOME/.m2/repository/org/robolectric/android-all-instrumented"
+          for v in 12-robolectric-7732740-i7 14-robolectric-10818077-i7 15-robolectric-12650502-i7; do
+            mkdir -p "$base/$v"
+            curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 \
+              -o "$base/$v/android-all-instrumented-$v.jar" \
+              "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$v/android-all-instrumented-$v.jar"
+          done
+          ls -l "$base"/*/*.jar
+
       # The same retry and backoff ci.yml uses: Maven Central answers 429 when this workflow's three jobs resolve the
       # same dependencies at once, and a rate limit that clears in a second must not be reported as a failing commit.
       - name: Run the unit tests
@@ -125,6 +141,22 @@ jobs:
       # Robolectric fetches the Android runtime jars it draws with from Maven Central inside the test JVM, where Gradle's
       # own repository retry does not reach: run 196 lost all twenty renders to one IOException on that fetch. The step
       # is retried as a whole instead, and only a render that fails three times is reported as a failing commit.
+      # Robolectric downloads the Android runtime jars it draws with from Maven Central inside the test JVM, where
+      # Gradle's own repository retry does not reach. Run 203 lost every screenshot to that fetch, three attempts
+      # running, on a night when the same job had just passed. Warming its local repository first means the fetch
+      # never happens: these are the three jars its SDK 31, 34 and default tests ask for.
+      - name: Warm Robolectric's runtime jars
+        run: |
+          set -euo pipefail
+          base="$HOME/.m2/repository/org/robolectric/android-all-instrumented"
+          for v in 12-robolectric-7732740-i7 14-robolectric-10818077-i7 15-robolectric-12650502-i7; do
+            mkdir -p "$base/$v"
+            curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 \
+              -o "$base/$v/android-all-instrumented-$v.jar" \
+              "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$v/android-all-instrumented-$v.jar"
+          done
+          ls -l "$base"/*/*.jar
+
       - name: Draw the screens
         run: |
           for attempt in 1 2 3; do
