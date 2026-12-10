@@ -65,15 +65,28 @@ import com.smnexstudio.panelglass.core.model.ModelSizeHint
 @Composable
 fun StickerDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
-        Box(Modifier.padding(end = 8.dp, bottom = 8.dp)) {
-            val shape = RoundedCornerShape(24.dp)
-            // Away from the card on the side it ends on, the way TokenCard's shadow does: right in English, left in Arabic.
-            val shadowX = if (LocalLayoutDirection.current == LayoutDirection.Rtl) (-8).dp else 8.dp
-            Box(Modifier.matchParentSize().offset(x = shadowX, y = 8.dp).clip(shape).background(Tokens.Yellow))
-            Column(
-                Modifier.fillMaxWidth().clip(shape).background(Tokens.Card).border(2.5.dp, Tokens.Ink, shape).padding(22.dp),
-            ) { content() }
-        }
+        StickerCard(content)
+    }
+}
+
+/**
+ * The card [StickerDialog] shows, without the window: the offset yellow sticker behind a bordered card.
+ *
+ * It is drawn on its own so a frame can show it. A dialog is a window of its own, and a capture taken in a test reaches
+ * only the activity's window, so a frame of the dialog came out blank; and that window keeps Robolectric's
+ * left-to-right direction whatever the locale says, which drew an Arabic card the English way. Drawn inside the screen,
+ * the card follows the screen.
+ */
+@Composable
+fun StickerCard(content: @Composable () -> Unit) {
+    Box(Modifier.padding(end = 8.dp, bottom = 8.dp)) {
+        val shape = RoundedCornerShape(24.dp)
+        // Away from the card on the side it ends on, the way TokenCard's shadow does: right in English, left in Arabic.
+        val shadowX = if (LocalLayoutDirection.current == LayoutDirection.Rtl) (-8).dp else 8.dp
+        Box(Modifier.matchParentSize().offset(x = shadowX, y = 8.dp).clip(shape).background(Tokens.Yellow))
+        Column(
+            Modifier.fillMaxWidth().clip(shape).background(Tokens.Card).border(2.5.dp, Tokens.Ink, shape).padding(22.dp),
+        ) { content() }
     }
 }
 
