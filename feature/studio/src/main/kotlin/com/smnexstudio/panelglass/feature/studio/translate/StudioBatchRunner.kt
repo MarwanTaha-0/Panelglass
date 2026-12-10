@@ -191,12 +191,50 @@ class StudioBatchRunner @Inject constructor(
         queue.items.forEachIndexed { index, item ->
             val wrote = item.wrote ?: return@forEachIndexed
             if (saver.remove(wrote)) {
-                next = next.withWrote(index, null).withStatus(index, BatchStatus.QUEUED)
+                // A chapter taken back after it was saved has no working copy left to run: it is NEEDS_COPY, the state
+                // a batch picks up by copying the chapter in again, rather than QUEUED, which would run a chapter that
+                // is no longer in the Studio.
+                val still = repo.getChapter(item.chapterId) != null
+                next = next.withWrote(index, null)
+                    .withStatus(index, if (still) BatchStatus.QUEUED else BatchStatus.NEEDS_COPY)
             }
         }
         if (next != queue) {
             _queue.value = next.copy(updatedAt = now())
             settings.setStudioBatch(_queue.value)
+        }
+    }
+
+    /**
+     * Drops the working copy of every chapter a stored batch has already saved: what a process killed between a save
+     * and its delete leaves behind. Runs once when the Studio is first opened, where nothing can be running yet, and
+     * only touches chapters the record itself calls DONE, so a batch that is still to be carried on keeps its copies.
+     */
+    suspend fun sweepSavedCopies(): Int {
+        if (_queue.value?.active == true || job?.isActive == true) return 0
+        val saved = settings.studioBatch() ?: return 0
+        var removed = 0
+        saved.items.filter { it.status == BatchStatus.DONE }.forEach { item ->
+            if (repo.getChapter(item.chapterId) != null) {
+                release(item.chapterId)
+                removed++
+            }
+        }
+        return removed
+    }
+
+    /**
+     * Drops a chapter's working copy: its pages and their files, then the series once its last chapter goes.
+     *
+     * The same shape as [com.smnexstudio.panelglass.feature.studio.source.ChapterImport]'s rollback, so a batch that
+     * finished and a batch that was cancelled leave the Studio the same way. Only a chapter this call was handed is
+     * touched; the chapters still queued behind it are not.
+     */
+    private suspend fun release(chapterId: Long) {
+        val chapter = repo.getChapter(chapterId) ?: return
+        repo.deleteChapter(chapter)
+        repo.getManga(chapter.mangaId)?.let { manga ->
+            if (repo.chapterList(manga.id).isEmpty()) repo.deleteManga(manga)
         }
     }
 
@@ -245,6 +283,11 @@ class StudioBatchRunner @Inject constructor(
                 // What this save created is remembered against the chapter while it is still the same chapter: a
                 // cancel that removes may take back this batch's own writing, and needs to know which entries those are.
                 if (saved is ChapterSave.Saved && saved.wrote != null) q = q.withWrote(index, saved.wrote)
+                // The save folder holds this chapter now, so the working copy goes: the app keeps no second copy of a
+                // chapter it has already written out. It goes before the queue says the chapter is done, so "done" is
+                // only ever read once the copy is actually gone. A chapter that finished with no save folder picked
+                // keeps its pages, because there they are the only copy, not a duplicate of anything.
+                if (saved is ChapterSave.Saved) release(chapterId)
                 write(q)
                 // A chapter that could not be written is recorded and the batch carries on: the user asked for the rest
                 // of the series, and one chapter he has to deal with should not cost him the others. The record stays

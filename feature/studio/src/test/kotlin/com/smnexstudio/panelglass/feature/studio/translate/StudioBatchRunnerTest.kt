@@ -179,6 +179,43 @@ class StudioBatchRunnerTest {
         override suspend fun save(chapterId: Long, folder: String?): ChapterSave = ChapterSave.FolderGone
     }
 
+    @Test fun aChapterThatReachesTheLibraryLeavesNoWorkingCopyBehind() = runBlocking<Unit> {
+        val only = chapter(1)
+        val mangaId = repo.getChapter(only)!!.mangaId
+        val saver = KeepingSaver(own = setOf(only))
+        val runner = StudioBatchRunner(translator(), repo, settings, saver)
+        runner.start(listOf(only))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertNull("the save folder holds the chapter now, so the app does not", repo.getChapter(only))
+        assertTrue("its pages went with it", repo.pageList(only).isEmpty())
+        assertNull("and the series it was alone in goes too", repo.getManga(mangaId))
+    }
+
+    @Test fun aChapterFinishedWithNoSaveFolderKeepsItsPages() = runBlocking<Unit> {
+        // Nothing was written out, so the pages are the only copy of the work rather than a duplicate of the library.
+        val only = chapter(1)
+        val runner = StudioBatchRunner(translator(), repo, settings)
+        runner.start(listOf(only))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertEquals(BatchStatus.DONE, runner.queue.value!!.items.single().status)
+        assertNotNull("the chapter is still his to save later", repo.getChapter(only))
+        assertEquals(1, repo.pageList(only).size)
+    }
+
+    @Test fun aChapterABatchSavedButDidNotDeleteIsDroppedOnTheNextOpen() = runBlocking<Unit> {
+        val saved = chapter(1)
+        val waiting = chapter(1)
+        settings.setStudioBatch(
+            BatchQueue.of(listOf(saved, waiting), 1L)
+                .withStatus(0, BatchStatus.DONE)
+                .withStatus(1, BatchStatus.NEEDS_COPY),
+        )
+        val runner = StudioBatchRunner(translator(), repo, settings)
+        assertEquals("one chapter the record calls done is still on disk", 1, runner.sweepSavedCopies())
+        assertNull("the saved chapter's copy is gone", repo.getChapter(saved))
+        assertNotNull("the chapter still to be copied in keeps what it has", repo.getChapter(waiting))
+    }
+
     @Test fun aSaveFolderThatCannotBeReachedStopsTheBatchAndNamesTheChaptersItLeft() = runBlocking<Unit> {
         val first = chapter(1)
         val second = chapter(1)
@@ -261,8 +298,10 @@ class StudioBatchRunnerTest {
             saver.library,
         )
         assertEquals(
-            "the chapters taken back are his to run again, the one that was already there is still done",
-            listOf(BatchStatus.QUEUED, BatchStatus.DONE, BatchStatus.QUEUED),
+            // The two taken back were saved, and a saved chapter's working copy goes with the save, so they come back
+            // as chapters to copy in again rather than chapters to run; the one that was already in the library is done.
+            "the chapters taken back are his to copy in again, the one that was already there is still done",
+            listOf(BatchStatus.NEEDS_COPY, BatchStatus.DONE, BatchStatus.NEEDS_COPY),
             runner.queue.value!!.items.map { it.status },
         )
     }

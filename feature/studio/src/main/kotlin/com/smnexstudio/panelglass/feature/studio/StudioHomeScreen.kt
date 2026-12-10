@@ -88,6 +88,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import com.smnexstudio.panelglass.feature.studio.translate.StudioBatchRunner
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -110,6 +111,7 @@ data class MangaTile(val summary: MangaSummary, val cover: File?, val custom: Bo
 class StudioHomeViewModel @Inject constructor(
     private val repo: StudioRepository,
     private val covers: Covers,
+    private val batch: StudioBatchRunner,
     settingsRepo: SettingsRepository,
 ) : ViewModel() {
     val query = MutableStateFlow("")
@@ -154,6 +156,9 @@ class StudioHomeViewModel @Inject constructor(
     init {
         // Pages a killed import left behind; nothing can be importing before the Studio tab is first opened.
         viewModelScope.launch { repo.sweepOrphanFiles() }
+        // A chapter a killed batch saved but did not get to delete: the save folder holds it, so the working copy goes
+        // here, where nothing can be running yet. Chapters the record does not call done are left where they are.
+        viewModelScope.launch { batch.sweepSavedCopies() }
     }
 
     /** Creates the manga, saves the [cover] picked for it (when any), then opens it. */
