@@ -504,6 +504,16 @@ internal fun ProblemsSheetBody(
                         problemLine(problem), fontSize = 13.sp, color = Tokens.InkSoft,
                         modifier = Modifier.padding(start = 4.dp, top = 2.dp),
                     )
+                    // The reason the record already holds, in its own words: which folder refused the write, or which
+                    // page could not be drawn. Without it every save failure reads as the same sentence, so "no space"
+                    // and "the folder is gone" are told apart by nothing. A run stopped for the whole batch is left
+                    // out: its sentence already names the cause, and its detail is only the failure's class name.
+                    if (problem.detail.isNotEmpty() && problem.kind != ProblemKind.RUN_STOPPED) {
+                        Text(
+                            problem.detail, fontSize = 11.sp, color = Tokens.InkFaint,
+                            modifier = Modifier.padding(start = 4.dp, top = 1.dp),
+                        )
+                    }
                     Row(
                         Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
