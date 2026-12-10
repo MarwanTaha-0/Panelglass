@@ -72,6 +72,7 @@ import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.ValueRow
 import com.smnexstudio.panelglass.core.ui.numberedPlural
 import com.smnexstudio.panelglass.core.ui.numberedString
+import com.smnexstudio.panelglass.core.ui.westernDigits
 import com.smnexstudio.panelglass.core.ui.themeBackground
 import com.smnexstudio.panelglass.core.ui.uiName
 import com.smnexstudio.panelglass.core.ui.widthClass
@@ -246,8 +247,14 @@ private fun Review(vm: ImportViewModel, saving: Boolean) {
             if (skipped.isNotEmpty()) {
                 val reasons = SkipReason.entries.associateWith { skipReason(it) }
                 Spacer(Modifier.height(4.dp))
+                // The count leads: a list of names on its own leaves him counting them to know how much of the pick
+                // is missing, and what was left out has to be as countable as what came in.
                 Text(
-                    stringResource(UiR.string.studio_import_skipped, skipped.joinToString(", ") { (n, r) -> n.substringAfterLast('/') + " (" + reasons.getValue(r) + ")" }),
+                    stringResource(
+                        UiR.string.studio_import_skipped,
+                        westernDigits(skipped.size.toString()) + " · " +
+                            skipped.joinToString(", ") { (n, r) -> n.substringAfterLast('/') + " (" + reasons.getValue(r) + ")" },
+                    ),
                     style = MaterialTheme.typography.bodySmall, color = Tokens.ErrorText,
                 )
             }
