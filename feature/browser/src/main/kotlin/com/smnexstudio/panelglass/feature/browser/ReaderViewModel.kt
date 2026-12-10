@@ -309,6 +309,14 @@ class ReaderViewModel @Inject constructor(
      */
     val prefetchChecking = kotlinx.coroutines.flow.MutableStateFlow(false)
 
+    /**
+     * The sites, engines and zooms where he turned the hidden window off again after it had proven itself.
+     *
+     * Being proven is not the same as being on: a proven site he switches off keeps its proof, so turning it back on is
+     * a tap and not another render, and nothing is drawn from a path he closed.
+     */
+    val hiddenWindowOff = kotlinx.coroutines.flow.MutableStateFlow<Set<String>>(emptySet())
+
     /** The config the queue translates with, set when a run starts. */
     private var prepareAheadCfg: TranslateConfig? = null
 
@@ -484,12 +492,18 @@ class ReaderViewModel @Inject constructor(
     fun hiddenWindowOffer(
         served: Boolean = hiddenServed.value,
         testing: Boolean = prefetchChecking.value,
+        off: Set<String> = hiddenWindowOff.value,
     ): HiddenWindowOffer {
         val host = runCatching { java.net.URI(_ui.value.url).host.orEmpty() }.getOrDefault("")
         val engine = _ui.value.config?.engineId?.name ?: return HiddenWindowOffer.NONE
         if (host.isBlank()) return HiddenWindowOffer.NONE
         if (!prefetchCannotFetch(settings.value.prefetchChecks, host, engine, _zoom.value)) return HiddenWindowOffer.NONE
-        return when (prefetchRecord.offscreenVerdict(host, engine, _zoom.value)) {
+        val verdict = prefetchRecord.offscreenVerdict(host, engine, _zoom.value)
+        // A proof that failed is the one state he cannot undo by tapping, so it answers before the switch does.
+        if (verdict == PrefetchVerdict.REJECTED) return HiddenWindowOffer.REFUSED
+        // Turned off after proving: the control goes back to the offer, and the proof is kept for the next tap.
+        if (hiddenWindowKey(host, engine, _zoom.value) in off) return HiddenWindowOffer.OFFERED
+        return when (verdict) {
             // A proven path that has not served a page yet is still "off" to look at: the solid glyph is earned.
             PrefetchVerdict.TRUSTED -> if (served) HiddenWindowOffer.WORKING else HiddenWindowOffer.DRAWN
             PrefetchVerdict.REJECTED -> HiddenWindowOffer.REFUSED
@@ -508,7 +522,29 @@ class ReaderViewModel @Inject constructor(
         val host = runCatching { java.net.URI(_ui.value.url).host.orEmpty() }.getOrDefault("")
         val engine = _ui.value.config?.engineId?.name ?: return
         if (host.isBlank()) return
-        hiddenWindowAsked += hiddenWindowKey(host, engine, _zoom.value)
+        val key = hiddenWindowKey(host, engine, _zoom.value)
+        val proven = prefetchRecord.offscreenVerdict(host, engine, _zoom.value) == PrefetchVerdict.TRUSTED
+        val off = key in hiddenWindowOff.value
+        when {
+            // Proven and on: the tap turns it off here, and the queue is stopped so a page already queued from the path he
+            // just closed does not land on his screen after the fact.
+            proven && !off -> {
+                hiddenWindowOff.value = hiddenWindowOff.value + key
+                prepareAhead.cancel()
+            }
+            // Proven and off: back on with no second proof, because this site, engine and zoom already passed it.
+            proven && off -> hiddenWindowOff.value = hiddenWindowOff.value - key
+            // Nothing proven here yet: the tap is the ask, and the proof runs on the next translation.
+            else -> hiddenWindowAsked += key
+        }
+    }
+
+    /** Whether he has turned the hidden window off for this site, engine and zoom after it proved itself. */
+    private fun hiddenWindowOffHere(): Boolean {
+        val host = runCatching { java.net.URI(_ui.value.url).host.orEmpty() }.getOrDefault("")
+        val engine = _ui.value.config?.engineId?.name ?: return false
+        if (host.isBlank()) return false
+        return hiddenWindowKey(host, engine, _zoom.value) in hiddenWindowOff.value
     }
 
     private fun hiddenWindowKey(host: String, engine: String, scale: Float) = "$host|$engine|${prefetchScaleKey(scale)}"
@@ -520,7 +556,10 @@ class ReaderViewModel @Inject constructor(
      * has, the fetch is what prepares the page. That is what keeps a half-drawn render off his screen: the proof is a
      * whole translation of the hidden image compared with what he actually sees, at the same bar as the identity check.
      */
-    private fun offscreenProvenHere(): Boolean {
+    private fun offscreenProvenHere(): Boolean = offscreenProven() && !hiddenWindowOffHere()
+
+    /** Whether the proof passed here, whatever the switch says: a proven site keeps its proof while it is off. */
+    private fun offscreenProven(): Boolean {
         val host = runCatching { java.net.URI(_ui.value.url).host.orEmpty() }.getOrDefault("")
         val engine = _ui.value.config?.engineId?.name ?: return false
         if (host.isBlank()) return false
