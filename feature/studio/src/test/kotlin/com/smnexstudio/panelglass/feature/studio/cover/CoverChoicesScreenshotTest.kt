@@ -18,7 +18,7 @@ import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.model.Chapter
-import com.smnexstudio.panelglass.feature.studio.ArabicFrame
+import com.smnexstudio.panelglass.feature.studio.LocalizedFrame
 import com.smnexstudio.panelglass.core.ui.Tokens
 import okhttp3.OkHttpClient
 import org.junit.Rule
@@ -68,7 +68,7 @@ class CoverChoicesScreenshotTest {
         val state = mutableStateOf(WebState.Ready)
         val theme = mutableStateOf(AppTheme.DEFAULT)
         compose.setContent {
-            ArabicFrame(theme.value) {
+            LocalizedFrame(theme.value) {
                 Box(Modifier.fillMaxSize().background(Tokens.Bg)) {
                     CoverChoicesSheet(
                         web = web, webState = state.value, pages = pages, current = null, covers = covers,
@@ -112,7 +112,7 @@ class CoverChoicesScreenshotTest {
             CoverCandidate(3, "Only I Level Up", "https://example.invalid/3.jpg"),
         )
         compose.setContent {
-            ArabicFrame(AppTheme.DEFAULT) {
+            LocalizedFrame(AppTheme.DEFAULT) {
                 Box(Modifier.fillMaxSize().background(Tokens.Bg)) {
                     CoverChoicesSheet(
                         web = web, webState = WebState.Ready, pages = pages, current = null, covers = covers,
@@ -123,6 +123,42 @@ class CoverChoicesScreenshotTest {
         }
         compose.waitForIdle()
         capture("cover-choices-small")
+    }
+
+    /**
+     * The same sheet in English: the direction has to follow the app language, so this frame must lay out left to right
+     * while the Arabic one above lays out right to left. Two frames of one screen, nothing else different.
+     */
+    @Test
+    @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
+    fun theCoverScreenFollowsTheLanguageAndLaysOutTheOtherWayInEnglish() {
+        val root = File(context.filesDir, "cover-rig-en").apply { deleteRecursively(); mkdirs() }
+        db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
+        val covers = Covers(context, StudioRepository(db, StudioFiles(File(root, "studio"))), OkHttpClient())
+        val pages = (1..3).map { n ->
+            val f = File(root, "page$n.png")
+            val bmp = Bitmap.createBitmap(300, 450, Bitmap.Config.ARGB_8888)
+            Canvas(bmp).drawColor(Color.rgb(40 * n, 60, 120))
+            f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            Chapter(mangaId = 1, number = n.toFloat()) to f
+        }
+        val web = listOf(
+            CoverCandidate(1, "Solo Leveling", "https://example.invalid/1.jpg"),
+            CoverCandidate(2, "Solo Leveling: Ragnarok", "https://example.invalid/2.jpg"),
+            CoverCandidate(3, "Only I Level Up", "https://example.invalid/3.jpg"),
+        )
+        compose.setContent {
+            LocalizedFrame {
+                Box(Modifier.fillMaxSize().background(Tokens.Bg)) {
+                    CoverChoicesSheet(
+                        web = web, webState = WebState.Ready, pages = pages, current = null, covers = covers,
+                        onSave = { _, _, _ -> }, onNoCover = {}, onRetryWeb = {}, onDismiss = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        capture("cover-choices-en")
     }
 
     private fun capture(name: String) {

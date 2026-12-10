@@ -14,7 +14,7 @@ import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.PageFailure
 import com.smnexstudio.panelglass.core.model.ProblemKind
 import com.smnexstudio.panelglass.core.model.SaveFailure
-import com.smnexstudio.panelglass.feature.studio.ArabicFrame
+import com.smnexstudio.panelglass.feature.studio.LocalizedFrame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,7 +58,7 @@ class ProblemsSheetArabicScreenshotTest {
             ),
         )
         compose.setContent {
-            ArabicFrame {
+            LocalizedFrame {
                 Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
                     ProblemsSheetBody(problems = problems)
                 }
