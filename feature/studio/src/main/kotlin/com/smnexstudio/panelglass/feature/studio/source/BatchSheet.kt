@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.ChapterSelection
+import com.smnexstudio.panelglass.core.model.ProblemKind
 import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.SfxMode
@@ -364,6 +365,15 @@ internal fun ProblemsSheet(
     }
 }
 
+/** What went wrong with one chapter, in the words the screen shows for its [ProblemKind]. */
+@Composable
+internal fun problemLine(problem: BatchProblem): String = when (problem.kind) {
+    ProblemKind.SAVE_FAILED -> stringResource(UiR.string.studio_problem_save_failed)
+    ProblemKind.CHAPTER_FAILED -> stringResource(UiR.string.studio_problem_chapter_failed)
+    ProblemKind.PAGES_FAILED ->
+        pluralStringResource(UiR.plurals.studio_problem_pages_failed, problem.pages, problem.pages)
+}
+
 /** The list on its own, so it can be drawn without a sheet around it. */
 @Composable
 internal fun ProblemsSheetBody(
@@ -395,7 +405,7 @@ internal fun ProblemsSheetBody(
                         modifier = Modifier.padding(start = 4.dp),
                     )
                     Text(
-                        problem.reason, fontSize = 13.sp, color = Tokens.InkSoft,
+                        problemLine(problem), fontSize = 13.sp, color = Tokens.InkSoft,
                         modifier = Modifier.padding(start = 4.dp, top = 2.dp),
                     )
                     Row(

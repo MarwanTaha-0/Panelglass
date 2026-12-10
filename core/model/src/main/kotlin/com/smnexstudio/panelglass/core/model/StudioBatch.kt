@@ -105,12 +105,26 @@ data class BatchQueue(
     }
 }
 
+/** Why a chapter is waiting on the problem list; the screen turns it into words, so the record holds no UI text. */
+@Serializable
+enum class ProblemKind {
+    /** The chapter was translated but could not be written into the save folder. */
+    SAVE_FAILED,
+
+    /** Pages of the chapter could not be read or translated; the chapter was left unsaved rather than half-written. */
+    PAGES_FAILED,
+
+    /** The chapter's run stopped before it finished, for a reason that belonged to the chapter and not the batch. */
+    CHAPTER_FAILED,
+}
+
 /**
  * A chapter that went wrong while it was being worked on, kept until the user deals with it.
  *
  * It is deliberately not a status on the queue: the batch carries on past it, and the record has to outlive the batch
  * (a batch the user dismissed still left a chapter unfinished). It lives in the same DataStore record as the queue, so
- * it survives a process kill without a database change.
+ * it survives a process kill without a database change. It holds a [kind] rather than a sentence, so the words the
+ * screen shows stay in the string resources and can be translated.
  */
 @Serializable
 data class BatchProblem(
@@ -119,9 +133,10 @@ data class BatchProblem(
     val chapter: String,
     /** The series it belongs to. */
     val series: String,
-    /** What went wrong, in the words the screen shows: an unreadable page, a save that failed. */
-    val reason: String,
-    /** Whether this is a chapter the batch could try again as it stands, or one that needs the source fixed first. */
-    val retryable: Boolean = true,
+    val kind: ProblemKind,
+    /** How many pages went wrong, for [ProblemKind.PAGES_FAILED]; 0 otherwise. */
+    val pages: Int = 0,
+    /** The technical detail underneath, shown small: a failed write's own words. */
+    val detail: String = "",
     val at: Long = 0,
 )

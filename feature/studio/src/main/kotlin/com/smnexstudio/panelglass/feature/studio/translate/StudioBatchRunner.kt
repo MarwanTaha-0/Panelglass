@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.feature.studio.translate
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.model.BatchProblem
+import com.smnexstudio.panelglass.core.model.ProblemKind
 import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.BatchStatus
 import com.smnexstudio.panelglass.feature.studio.source.ChapterSave
@@ -183,7 +184,9 @@ class StudioBatchRunner @Inject constructor(
                 // A chapter that could not be written is recorded and the batch carries on: the user asked for the rest
                 // of the series, and one chapter he has to deal with should not cost him the others. The record stays
                 // until he opens it, which is why it is kept apart from the queue that a finished batch drops.
-                if (saved is ChapterSave.Failed) record(chapterId, saved)
+                if (saved is ChapterSave.Failed) {
+                    record(chapterId, ProblemKind.SAVE_FAILED, detail = saved.reason, chapter = saved.chapter, series = saved.series)
+                }
                 // Nothing later would go differently: the save folder's access is gone for every chapter, so the batch
                 // stops here rather than failing each remaining chapter the same way.
                 if (saved == ChapterSave.FolderGone) break
@@ -191,18 +194,47 @@ class StudioBatchRunner @Inject constructor(
             }
             write(q)
             if (end.phase == RunPhase.CANCELLED) break
+            // A chapter that went wrong on its own content (a page that cannot be decoded, a reply the engine could not
+            // read) is recorded and the batch carries on with the next one, which is what the user asked for. A failure
+            // the whole batch shares (no key, no quota, no network) would fail every remaining chapter the same way, so
+            // the batch stops instead of walking the rest of the series into it.
+            if (end.phase == RunPhase.FAILED) {
+                val failure = end.failure
+                if (failure != null && StudioTranslator.stopsTheRun(failure)) break
+                if (end.failedPages > 0) {
+                    record(chapterId, ProblemKind.PAGES_FAILED, pages = end.failedPages)
+                } else {
+                    record(chapterId, ProblemKind.CHAPTER_FAILED)
+                }
+            }
         }
         finish(q)
     }
 
-    /** Keeps a chapter that could not be written in front of the user, beside any earlier one, newest first. */
-    private suspend fun record(chapterId: Long, failed: ChapterSave.Failed) {
+    /**
+     * Keeps a chapter that went wrong in front of the user, beside any earlier one, newest first.
+     *
+     * The chapter's own name and series are read here rather than at the point of failure, so a record made from a run
+     * that had no save to fail still reads as the chapter the user picked.
+     */
+    private suspend fun record(
+        chapterId: Long,
+        kind: ProblemKind,
+        pages: Int = 0,
+        detail: String = "",
+        chapter: String = "",
+        series: String = "",
+    ) {
         val known = settings.studioProblems()
+        val row = repo.getChapter(chapterId)
+        val manga = row?.let { repo.getManga(it.mangaId) }
         val problem = BatchProblem(
             chapterId = chapterId,
-            chapter = failed.chapter.ifEmpty { "Chapter $chapterId" },
-            series = failed.series,
-            reason = failed.reason,
+            chapter = chapter.ifEmpty { row?.title?.ifEmpty { null } ?: "Chapter $chapterId" },
+            series = series.ifEmpty { manga?.title.orEmpty() },
+            kind = kind,
+            pages = pages,
+            detail = detail,
             at = now(),
         )
         // One record per chapter: a chapter that fails again replaces what was said about it before.

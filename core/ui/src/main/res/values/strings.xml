@@ -931,6 +931,12 @@
     <string name="studio_problems_retry">Try again</string>
     <string name="studio_problems_open">Open in the Studio</string>
     <string name="studio_problems_skip">Skip it</string>
+    <string name="studio_problem_save_failed">Could not be written into the save folder.</string>
+    <string name="studio_problem_chapter_failed">Stopped before it was finished.</string>
+    <plurals name="studio_problem_pages_failed">
+        <item quantity="one">%1$d page could not be read.</item>
+        <item quantity="other">%1$d pages could not be read.</item>
+    </plurals>
     <string name="studio_problems_done">Done</string>
     <string name="studio_gate_start">Start anyway</string>
     <string name="studio_gate_start_note">Every chapter runs. Nothing already in the folder is replaced.</string>

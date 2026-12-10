@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.model.BatchProblem
+import com.smnexstudio.panelglass.core.model.ProblemKind
 import com.smnexstudio.panelglass.core.ui.PanelglassTheme
 import org.junit.Rule
 import org.junit.Test
@@ -69,8 +70,8 @@ class GateScreenshotTest {
     @Test
     fun theChaptersThatCouldNotBeFinishedAreDrawn() {
         val problems = listOf(
-            BatchProblem(chapterId = 1, chapter = "Ch 014", series = "Solo Leveling", reason = "the page could not be read", at = 1L),
-            BatchProblem(chapterId = 2, chapter = "Ch 015", series = "Solo Leveling", reason = "the folder was no longer there", at = 2L),
+            BatchProblem(chapterId = 1, chapter = "Ch 014", series = "Solo Leveling", kind = ProblemKind.PAGES_FAILED, pages = 3, at = 1L),
+            BatchProblem(chapterId = 2, chapter = "Ch 015", series = "Solo Leveling", kind = ProblemKind.SAVE_FAILED, at = 2L),
         )
         compose.setContent {
             PanelglassTheme(AppTheme.DEFAULT) {

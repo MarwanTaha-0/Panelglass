@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import com.smnexstudio.panelglass.core.data.MemoryDataStore
 import com.smnexstudio.panelglass.core.model.BatchProblem
+import com.smnexstudio.panelglass.core.model.ProblemKind
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -24,7 +25,7 @@ class StudioProblemsTest {
     }
 
     @Test fun aProblemIsKeptUntilItIsDealtWith() = runBlocking {
-        val problem = BatchProblem(chapterId = 7, chapter = "Ch 007", series = "Solo Leveling", reason = "PAGE_FAILED 003.jpg", at = 1L)
+        val problem = BatchProblem(chapterId = 7, chapter = "Ch 007", series = "Solo Leveling", kind = ProblemKind.PAGES_FAILED, pages = 1, at = 1L)
         repo.setStudioProblems(listOf(problem))
         assertEquals(listOf(problem), repo.studioProblems())
         assertEquals(listOf(problem), repo.studioProblemsFlow.first())

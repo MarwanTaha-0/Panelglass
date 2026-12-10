@@ -18,10 +18,13 @@ import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.BatchStatus
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.ContextPair
+import com.smnexstudio.panelglass.core.model.EngineException
+import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
+import com.smnexstudio.panelglass.core.model.ProblemKind
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
@@ -140,6 +143,37 @@ class StudioBatchRunnerTest {
             if (chapterId == on) ChapterSave.Failed("the page could not be read", "Ch 002", "M") else ChapterSave.Saved
     }
 
+    @Test fun aMissingKeyStopsTheBatchInsteadOfFailingEveryChapterInTurn() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        resolver.failure = EngineFailure.MissingKey(EngineId.GEMINI)
+        val runner = StudioBatchRunner(translator(), repo, settings)
+        runner.start(listOf(first, second))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertEquals(
+            "the first chapter failed and the second was never walked into the same wall",
+            listOf(BatchStatus.FAILED, BatchStatus.CANCELLED),
+            runner.queue.value!!.items.map { it.status },
+        )
+        assertTrue("no page was read at all", stages.log.isEmpty())
+    }
+
+    @Test fun aChapterWithAPageThatCannotBeTranslatedIsRecordedAndTheNextOneStillRuns() = runBlocking<Unit> {
+        val broken = chapter(2)
+        val good = chapter(1)
+        stages.failOn += "p1"
+        val runner = StudioBatchRunner(translator(), repo, settings)
+        runner.start(listOf(broken, good))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertEquals(listOf(BatchStatus.FAILED, BatchStatus.DONE), runner.queue.value!!.items.map { it.status })
+        val problem = settings.studioProblems().single()
+        assertEquals(broken, problem.chapterId)
+        assertEquals(ProblemKind.PAGES_FAILED, problem.kind)
+        assertEquals(1, problem.pages)
+        assertTrue("the chapter is named for the sheet", problem.chapter.isNotEmpty())
+        assertTrue(translated(good))
+    }
+
     @Test fun aChapterThatCannotBeWrittenIsRecordedAndTheRestOfTheBatchCarriesOn() = runBlocking<Unit> {
         val first = chapter(1)
         val second = chapter(1)
@@ -151,7 +185,8 @@ class StudioBatchRunnerTest {
         assertEquals(1, problems.size)
         assertEquals(first, problems.single().chapterId)
         assertEquals("Ch 002", problems.single().chapter)
-        assertEquals("the page could not be read", problems.single().reason)
+        assertEquals(ProblemKind.SAVE_FAILED, problems.single().kind)
+        assertEquals("the page could not be read", problems.single().detail)
         // The batch finishing does not take the record with it: it is what he still has to deal with.
         assertEquals(1, settings.studioProblems().size)
     }
@@ -261,6 +296,9 @@ class StudioBatchRunnerTest {
     /** Two bubbles a page, translated with an "EN:" prefix; pages are told apart by the number the loader writes. */
     private class BatchStages : StudioStages {
         val log = mutableListOf<String>()
+
+        /** Pages whose translation throws, so a chapter can fail on its own content the way a bad page does. */
+        val failOn = mutableSetOf<String>()
         private fun name(b: Bitmap) = "p${b.density}"
 
         override suspend fun detect(bitmap: Bitmap, cfg: TranslateConfig): List<TextRegion> {
@@ -285,17 +323,21 @@ class StudioBatchRunnerTest {
         ): TranslationPipeline.StudioTranslation {
             val n = name(bitmap)
             log += "translate $n"
+            if (n in failOn) throw EngineException(EngineFailure.Unavailable(EngineId.GOOGLE, "Watchdog: translate 50s"))
             val out = regions.map { "EN:" + it.text }
             return TranslationPipeline.StudioTranslation(regions, out, regions.zip(out) { r, t -> ContextPair(r.text, t) }.takeLast(2))
         }
     }
 
     private class BatchResolver : EngineResolver {
+        /** A failure the whole batch shares, such as a missing key, so the run stops before it reads a page. */
+        var failure: EngineFailure? = null
         override suspend fun resolveSelected() = error("the Studio resolves the engine it was given")
-        override suspend fun resolve(id: EngineId): EngineResolution = EngineResolution.Ready(object : TranslationEngine {
+        override suspend fun resolve(id: EngineId): EngineResolution = failure?.let { EngineResolution.Failed(it) }
+            ?: EngineResolution.Ready(object : TranslationEngine {
             override val id = id
             override val acceptsImages = false
             override suspend fun translate(req: TranslateRequest): List<TranslatedItem> = error("not called")
-        })
+            })
     }
 }
