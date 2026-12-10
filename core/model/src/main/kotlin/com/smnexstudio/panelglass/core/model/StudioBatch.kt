@@ -83,6 +83,11 @@ data class BatchQueue(
      * beside one that was already there. Null means the series' own name, which is what a batch writes into by default.
      */
     val folder: String? = null,
+    /**
+     * The series folder in the Mihon tree this batch was copied from, when there is one: what a save copies the series'
+     * own `ComicInfo.xml` from, so the library gets the source's file rather than one rebuilt from a row.
+     */
+    val sourceSeries: String? = null,
     /** Pages of the current chapter finished so far. */
     val pagesInCurrent: Int = 0,
     /** Pages the current chapter has; 0 until it is known. */

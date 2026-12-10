@@ -129,6 +129,19 @@ class MihonScan @Inject constructor(private val tree: SourceTree) {
         return Kind.OTHER
     }
 
+    /**
+     * A series folder's own `ComicInfo.xml`, exactly as it is written, or null when it has none.
+     *
+     * The bytes rather than the parsed fields: a save copies them into the folder it creates, so a publisher, a year or
+     * any other field this app does not model arrives in the library as it was instead of being dropped by a rebuild.
+     */
+    suspend fun seriesInfo(series: Uri): String? {
+        val own = runCatching { tree.children(series) }.getOrNull()
+            ?.firstOrNull { !it.directory && it.name.equals(COMIC_INFO, ignoreCase = true) }
+            ?: return null
+        return tree.read(own.uri, ComicInfo.MAX_BYTES)
+    }
+
     private suspend fun series(name: String, uri: Uri, children: List<SourceEntry>, key: String): SourceSeries {
         val chapters = children.filter { isChapter(it) }
             .map { chapter(it) }

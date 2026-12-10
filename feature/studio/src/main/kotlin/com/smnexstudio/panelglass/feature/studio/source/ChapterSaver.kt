@@ -53,7 +53,7 @@ interface ChapterWriter {
      * Writes [chapterId] back into the library. [folder] is the series folder to write into when the batch is not using
      * the series' own name (the " trans" folder the gate offered); null writes into the series' own folder.
      */
-    suspend fun save(chapterId: Long, folder: String? = null): ChapterSave
+    suspend fun save(chapterId: Long, folder: String? = null, sourceSeries: String? = null): ChapterSave
 
     /**
      * Takes back a chapter this batch wrote, given the entry it recorded; false when it could not, so the batch can
@@ -64,7 +64,7 @@ interface ChapterWriter {
 
     /** A batch with nothing to write into: every chapter finishes, none is written back. */
     object None : ChapterWriter {
-        override suspend fun save(chapterId: Long, folder: String?): ChapterSave = ChapterSave.NotChosen
+        override suspend fun save(chapterId: Long, folder: String?, sourceSeries: String?): ChapterSave = ChapterSave.NotChosen
     }
 }
 
@@ -83,9 +83,10 @@ class ChapterSaver @Inject constructor(
     private val settings: SettingsRepository,
     private val destination: SaveDestination,
     private val composer: PageComposer,
+    private val scan: MihonScan,
 ) : ChapterWriter {
 
-    override suspend fun save(chapterId: Long, folder: String?): ChapterSave {
+    override suspend fun save(chapterId: Long, folder: String?, sourceSeries: String?): ChapterSave {
         val chapter = repo.getChapter(chapterId) ?: return ChapterSave.Failed("chapter $chapterId is gone")
         val manga = repo.getManga(chapter.mangaId) ?: return ChapterSave.Failed("the chapter's series is gone")
         val pages = repo.pageList(chapterId)
@@ -115,6 +116,12 @@ class ChapterSaver @Inject constructor(
         )
         val names = pages.indices.map { ExportNames.pageFile(it, pages.size) }
         val lang = chapter.language ?: manga.tgtLang
+        // The series' own ComicInfo, copied from the folder the batch read rather than rebuilt, so every field this app
+        // does not model survives into the library. LanguageISO is set to the language the pages are now in, because
+        // that is the one field the copy would otherwise get wrong.
+        val seriesInfo = sourceSeries
+            ?.let { runCatching { scan.seriesInfo(Uri.parse(it)) }.getOrNull() }
+            ?.let { ComicInfoXml.withLanguage(it, lang.code).toByteArray(Charsets.UTF_8) }
         // The page is drawn into the destination as it is written: a batch holds one page in memory, never a chapter.
         val body: suspend (Int, OutputStream) -> Unit = { index, out ->
             val drawn = composer.write(pages[index], lang, out, PageQuality.PNG, ExportContent.TRANSLATED)
@@ -122,8 +129,8 @@ class ChapterSaver @Inject constructor(
         }
         return try {
             val written = when (ok.format) {
-                SaveFormat.FOLDER -> ok.save.chapter(seriesName, source, names, body)
-                SaveFormat.CBZ -> ok.save.archive(seriesName, source, names, body)
+                SaveFormat.FOLDER -> ok.save.chapter(seriesName, source, names, seriesInfo, body)
+                SaveFormat.CBZ -> ok.save.archive(seriesName, source, names, seriesInfo, body)
             }
             ChapterSave.Saved(
                 written.chapterFolder, written.pages,

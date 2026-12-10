@@ -606,7 +606,7 @@ class MihonViewModel @Inject constructor(
                         runCatching { ready.save.cover(folder ?: series.name, "cover.jpg", bytes) }
                     }
                 }
-                runner.start(copied.chapterIds, folder, sources)
+                runner.start(copied.chapterIds, folder, sources, sourceSeries = series.uri.toString())
             }
     }
 

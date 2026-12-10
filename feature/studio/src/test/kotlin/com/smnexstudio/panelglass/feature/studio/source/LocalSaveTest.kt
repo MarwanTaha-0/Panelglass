@@ -47,6 +47,26 @@ class LocalSaveTest {
     }
 
     @Test
+    fun aNewSeriesFolderCarriesTheComicInfoItWasGiven() = runBlocking<Unit> {
+        val (save, root) = rig()
+        val info = "<ComicInfo><Series>Solo Leveling</Series><Publisher>D&amp;C Media</Publisher></ComicInfo>"
+        save.chapter("Solo Leveling", chapter(1f, "Chapter 1"), listOf("001.jpg"), info.toByteArray()) { _, out -> out.write("p".toByteArray()) }
+        assertEquals(info, File(root, "local/Solo Leveling/ComicInfo.xml").readText())
+    }
+
+    @Test
+    fun aSeriesThatWasAlreadyThereKeepsTheComicInfoItHad() = runBlocking<Unit> {
+        // The file in an existing folder is not ours to rewrite, however stale it is: the folder, its cover and its
+        // ComicInfo all belong to whoever put them there.
+        val (save, root) = rig()
+        save.chapter("Solo Leveling", chapter(1f, "Chapter 1"), listOf("001.jpg")) { _, out -> out.write("p".toByteArray()) }
+        val series = File(root, "local/Solo Leveling")
+        File(series, "ComicInfo.xml").writeText("<ComicInfo><Series>Theirs</Series></ComicInfo>")
+        save.chapter("Solo Leveling", chapter(2f, "Chapter 2"), listOf("001.jpg"), "<ComicInfo><Series>Ours</Series></ComicInfo>".toByteArray()) { _, out -> out.write("p".toByteArray()) }
+        assertEquals("<ComicInfo><Series>Theirs</Series></ComicInfo>", File(series, "ComicInfo.xml").readText())
+    }
+
+    @Test
     fun aBatchSentToTheTransFolderWritesBesideTheSeriesAndLeavesItAlone() = runBlocking<Unit> {
         val (save, root) = rig()
         save.chapter("Solo Leveling", chapter(1f, "Chapter 1"), listOf("001.jpg")) { _, out -> out.write("first".toByteArray()) }

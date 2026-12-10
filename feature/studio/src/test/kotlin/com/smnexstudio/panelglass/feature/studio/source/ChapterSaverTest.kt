@@ -85,6 +85,7 @@ class ChapterSaverTest {
         settings,
         SaveDestination(targets),
         FakeComposer { page -> page.file.substringAfterLast('/') }.apply { this.failOn = failOn },
+        MihonScan(FakeSourceTree()),
     )
 
     @Test
@@ -152,7 +153,7 @@ class ChapterSaverTest {
             }
             override fun estimateBytes(page: StudioPage, quality: PageQuality): Long = 10L
         }
-        val saver = ChapterSaver(repo, settings, SaveDestination(targets), composer)
+        val saver = ChapterSaver(repo, settings, SaveDestination(targets), composer, MihonScan(FakeSourceTree()))
         val job = launch(Dispatchers.IO) { saver.save(id) }
         writing.await()
         job.cancelAndJoin()

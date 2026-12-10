@@ -64,6 +64,7 @@ class LocalSave(private val target: ExportTarget) {
         series: String,
         chapter: SourceChapter,
         pages: List<String>,
+        seriesInfo: ByteArray? = null,
         body: suspend (index: Int, out: OutputStream) -> Unit,
     ): Written {
         if (pages.isEmpty()) throw SaveFailed(SaveFailed.Reason.PAGE_FAILED, chapter.name)
@@ -86,6 +87,11 @@ class LocalSave(private val target: ExportTarget) {
             // The series folder gets Mihon's marker once, and an existing one is never touched.
             if (existing.none { it.name.equals(NOMEDIA, ignoreCase = true) }) {
                 write(seriesDir, NOMEDIA, "application/octet-stream", created) { }
+            }
+            // The series' own ComicInfo goes in with the folder it describes, and only into a folder this call made: a
+            // series that was already there keeps the file it had, however stale, because it is not ours to rewrite.
+            if (!reusedSeries && seriesInfo != null) {
+                write(seriesDir, COMIC_INFO, "text/xml", created) { out -> out.write(seriesInfo) }
             }
             pages.forEachIndexed { index, name ->
                 write(dir, name, mimeOf(name), created) { out -> body(index, out) }
@@ -183,6 +189,7 @@ class LocalSave(private val target: ExportTarget) {
         series: String,
         chapter: SourceChapter,
         pages: List<String>,
+        seriesInfo: ByteArray? = null,
         body: suspend (index: Int, out: OutputStream) -> Unit,
     ): Written {
         if (pages.isEmpty()) throw SaveFailed(SaveFailed.Reason.PAGE_FAILED, chapter.name)
@@ -194,6 +201,9 @@ class LocalSave(private val target: ExportTarget) {
         val created = ArrayList<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>()
         try {
             if (!reusedSeries) created += com.smnexstudio.panelglass.feature.studio.export.ExportEntry(seriesDir, series.trim(), true)
+            if (!reusedSeries && seriesInfo != null) {
+                write(seriesDir, COMIC_INFO, "text/xml", created) { out -> out.write(seriesInfo) }
+            }
             write(seriesDir, name, "application/vnd.comicbook+zip", created) { out ->
                 val zip = ZipOutputStream(out).apply { setLevel(Deflater.BEST_SPEED) }
                 pages.forEachIndexed { index, page ->
