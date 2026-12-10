@@ -16,9 +16,9 @@ class SheetRowsTest {
         val rows = SheetRows()
         rows.record(300f)
         rows.record(600f)
-        // A viewport of 500 can hold the 300 edge only by scrolling backwards, which a list cannot do. The end of the
-        // list is a stop of its own, so the sheet can come to rest there.
-        assertEquals(listOf(100, 400), rows.positions(viewport = 500, max = 400))
+        // A viewport of 500 can hold the 300 edge only by scrolling backwards, which a list cannot do. The start and the
+        // end of the list are stops of their own, so the sheet can come to rest at either.
+        assertEquals(listOf(0, 100, 400), rows.positions(viewport = 500, max = 400))
     }
 
     @Test
@@ -32,12 +32,20 @@ class SheetRowsTest {
     }
 
     @Test
+    fun theTopEdgeIsDrawnOnlyOnceTheListHasMoved() {
+        // A sheet at its start is showing everything from its first row, so an edge there would claim a cut that is not
+        // there. One pixel of scroll is enough for the first row to be partly hidden.
+        assertEquals(false, sheetHidesSomethingAbove(0))
+        assertEquals(true, sheetHidesSomethingAbove(1))
+    }
+
+    @Test
     fun theSameRowRecordedTwiceCountsOnce() {
         val rows = SheetRows()
         rows.record(300f)
         rows.record(300.2f)
         rows.record(600f)
-        assertEquals(listOf(100, 400), rows.positions(viewport = 500, max = 400))
+        assertEquals(listOf(0, 100, 400), rows.positions(viewport = 500, max = 400))
     }
 
     @Test

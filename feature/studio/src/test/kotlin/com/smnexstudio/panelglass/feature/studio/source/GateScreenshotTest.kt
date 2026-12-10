@@ -210,6 +210,34 @@ class GateScreenshotTest {
     }
 
     /**
+     * At the start there is nothing above to signal.
+     *
+     * The mirror of the end case: a sheet opened at its first row must have a clean top edge, or the reader is told there
+     * is something above a row that is fully in view.
+     */
+    @Test
+    fun theStartOfTheListHasNoEdgeAboveIt() {
+        val folder = (1..6).map {
+            CoverCandidate(Uri.parse("content://mihon/p$it.jpg"), "Chapter $it", page = 1, chapter = "00$it")
+        }
+        val catalogue = (1..3).map {
+            OnlineCover(listOf("Catalogue $it"), 2020, CoverService.ANILIST, "$it", "https://s4.anilist.co/$it.jpg")
+        }
+        val thumb = Bitmap.createBitmap(60, 90, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFB9C4D6.toInt()) }
+        captureAboveTheBar("cover-snap-start") {
+            GateSheetBody(
+                questions = listOf(BatchPreflight.Question.CoverChoice(6)),
+                covers = folder,
+                online = catalogue,
+                onlineThumbs = catalogue.associate { it.catalogueId to thumb },
+                onlineAsked = true,
+                onlineQuery = "Solo Leveling",
+                chosenCover = CoverPick.FromCatalogue(catalogue[0]),
+            )
+        }
+    }
+
+    /**
      * The end of the list asks for nothing more.
      *
      * A shadow that says "there is more" when the reader is already at the last row is a lie, and the one place a sheet

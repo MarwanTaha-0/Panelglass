@@ -102,12 +102,12 @@ internal class SheetRows {
     /**
      * Scroll positions a stop may take: a row edge at the foot of the viewport, and the end of the list.
      *
-     * The end has to be one of them. Without it the settle pulls the reader back off the last row every time, the sheet
-     * can never come to rest where there is nothing more to see, and the shadow that says "more" is drawn at the very
-     * bottom of a list that has nothing left in it.
+     * The end and the start are stops as well. Without the end the settle pulls the reader back off the last row every
+     * time, so the sheet can never rest where there is nothing more to see; without the start a small scroll snaps all
+     * the way to the first row edge that fits, which throws the reader down the list for brushing it.
      */
     fun positions(viewport: Int, max: Int): List<Int> =
-        (ends.map { (it - viewport).roundToInt() } + max).filter { it in 0..max }.distinct().sorted()
+        (listOf(0) + ends.map { (it - viewport).roundToInt() } + max).filter { it in 0..max }.distinct().sorted()
 
     /** The last row edge inside the viewport, or null when none is. */
     fun lastEdgeInside(scroll: Int, viewport: Int): Float? = ends.lastOrNull { it <= scroll + viewport }
@@ -120,6 +120,14 @@ internal class SheetRows {
  * told to keep going and there is nowhere to go. The condition is a function so it can be checked without a screen.
  */
 internal fun sheetSaysThereIsMore(scrollValue: Int, maxValue: Int): Boolean = scrollValue < maxValue
+
+/**
+ * Whether a scrolling sheet has anything hidden above it.
+ *
+ * The same cut happens at the top: a row half scrolled off says nothing about itself. It is drawn only once the list has
+ * moved, because a sheet at its start is showing everything from its first row and an edge there would claim otherwise.
+ */
+internal fun sheetHidesSomethingAbove(scrollValue: Int): Boolean = scrollValue > 0
 
 /**
  * The part of a sheet that scrolls, with a shadow at its foot while there is more below.
@@ -157,6 +165,14 @@ internal fun SheetScroller(
 
     Box(modifier.onSizeChanged { viewport = it.height }) {
         Column(Modifier.fillMaxWidth().verticalScroll(scroll), verticalArrangement = arrangement, content = content)
+        if (sheetHidesSomethingAbove(scroll.value)) {
+            // The mirror of the foot, at the very top of the scroller: darkest at the edge the content disappears under,
+            // then away to the card's colour, so the row that is cut there is signalled without being outlined.
+            Box(
+                Modifier.align(Alignment.TopStart).fillMaxWidth().height(gap)
+                    .background(Brush.verticalGradient(listOf(Tokens.Border.copy(alpha = 0.9f), Color.Transparent))),
+            )
+        }
         if (more) {
             // With rows recorded the edge goes in the gap under the last whole row. Without them (a sheet of text) it
             // goes at the very foot of the viewport, which is the only line that sheet knows about.
