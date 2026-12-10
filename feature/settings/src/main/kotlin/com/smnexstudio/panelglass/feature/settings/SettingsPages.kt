@@ -644,7 +644,7 @@ private fun ReaderPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
             CardDivider()
             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(UiR.string.set_cache_cap), style = MaterialTheme.typography.bodyLarge, color = Tokens.Ink, modifier = Modifier.weight(1f))
-                CapButton("\u2212", s.pageCacheMb > SettingsRepository.PAGE_CACHE_MB.first) {
+                CapButton("-", s.pageCacheMb > SettingsRepository.PAGE_CACHE_MB.first) {
                     vm.setPageCacheMb(s.pageCacheMb - SettingsRepository.PAGE_CACHE_MB_STEP)
                 }
                 Text(
