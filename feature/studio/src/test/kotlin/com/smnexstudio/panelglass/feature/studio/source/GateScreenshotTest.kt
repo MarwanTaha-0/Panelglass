@@ -2,9 +2,16 @@ package com.smnexstudio.panelglass.feature.studio.source
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
@@ -120,20 +127,45 @@ class GateScreenshotTest {
 
     /** Where the batch writes when the series already has a folder: the one that is there, or a new one beside it. */
     /**
-     * A sheet with more in it than three quarters of the screen holds: it stops at the cap and the list scrolls inside
-     * it, with the button still at the foot of the sheet rather than pushed off it.
+     * The sheet the way the screen draws it: the app's own bar at the foot, the sheet sitting above it, and the sheet
+     * only as tall as what it has to say.
      */
-    @Test
-    fun aLongQuestionListStopsAtTheCapAndScrolls() {
-        val many = (1..8).map { BatchPreflight.Question.ChapterExists(it.toFloat(), "Ch 00$it - A Chapter With A Long Name") }
+    private fun captureAboveTheBar(name: String, content: @Composable ColumnScope.() -> Unit) {
         compose.setContent {
             PanelglassTheme(AppTheme.DEFAULT) {
-                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
-                    GateSheetBody(questions = many)
+                Column(Modifier.fillMaxSize().background(Color(0xFFF7F6F2))) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) { StudioSheet(onDismiss = {}) { content() } }
+                    // The bar itself, drawn so the sheet's foot can be seen sitting above it rather than over it.
+                    Box(Modifier.fillMaxWidth().height(56.dp).background(Color(0xFFEDEBE4))) {
+                        Text(
+                            "Sites    History    Studio    Settings",
+                            modifier = Modifier.align(Alignment.Center), fontSize = 12.sp, color = Color(0xFF6B6B6B),
+                        )
+                    }
                 }
             }
         }
-        capture("gate-capped")
+        capture(name)
+    }
+
+    /** One question: the sheet is as tall as the question, and no taller. */
+    @Test
+    fun aShortSheetHugsItsContentAboveTheBar() {
+        captureAboveTheBar("sheet-short") {
+            GateSheetBody(questions = listOf(BatchPreflight.Question.ChapterTooLong("Ch 003 - Long One", 512)))
+        }
+    }
+
+    /** More questions than three quarters of the space holds: the sheet stops at the cap and the list scrolls inside it. */
+    @Test
+    fun aLongSheetStopsAtTheCapAndScrollsAboveTheBar() {
+        captureAboveTheBar("sheet-capped") {
+            GateSheetBody(
+                questions = (1..20).map {
+                    BatchPreflight.Question.ChapterExists(it.toFloat(), "Ch 0$it - A Chapter With A Long Name")
+                },
+            )
+        }
     }
 
     @Test
