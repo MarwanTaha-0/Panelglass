@@ -11,7 +11,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.PictureInPictureAlt
+import androidx.compose.material.icons.outlined.PictureInPictureAlt as OutlinedPictureInPictureAlt
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -80,13 +83,23 @@ internal fun ReaderBarActive(
         // is four squares at 20 dp and said nothing, and an eye said hide rather than prepare.
         if (hiddenWindow != HiddenWindowOffer.NONE) {
             val refused = hiddenWindow == HiddenWindowOffer.REFUSED
+            // Off is the outlined glyph and working is the solid one, so the difference is a shape he can read at a
+            // glance rather than a colour that depends on the theme.
+            val working = hiddenWindow == HiddenWindowOffer.WORKING
+            val testing = hiddenWindow == HiddenWindowOffer.TESTING
             IconButton(
-                onClick = { if (!refused) onHiddenWindow() },
-                enabled = !refused,
+                onClick = { if (!refused && !testing) onHiddenWindow() },
+                enabled = !refused && !testing,
                 modifier = Modifier.size(32.dp),
             ) {
-                Icon(
-                    Icons.Filled.PictureInPictureAlt,
+                // The proof is running: a small spinner in the icon's own slot, so the row keeps its height and the tap
+                // reads as work in progress rather than as nothing.
+                if (testing) CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = Tokens.Yellow,
+                ) else Icon(
+                    if (working) Icons.Filled.PictureInPictureAlt else Icons.Outlined.OutlinedPictureInPictureAlt,
                     contentDescription = stringResource(
                         if (refused) UiR.string.reader_hidden_window_refused else UiR.string.reader_hidden_window,
                     ),

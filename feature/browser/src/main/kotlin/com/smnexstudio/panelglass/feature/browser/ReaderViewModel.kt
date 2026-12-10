@@ -289,6 +289,26 @@ class ReaderViewModel @Inject constructor(
      */
     private val preparedPages = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
+    /** The pages prepared from an image the hidden window drew, so the bar can tell a served page from a proven one. */
+    private val hiddenPrepared = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+    /**
+     * True from the moment a page drawn in the hidden window was the page actually on screen.
+     *
+     * This is what makes the bar's control turn solid: the state has to mean "this is working", so it waits for a served
+     * page instead of for the tap or for the proof. It is kept for the reading session rather than per site, because a
+     * session is one site on one engine at one zoom in every case this reader has.
+     */
+    val hiddenServed = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    /**
+     * True while a prepare-ahead proof is running, so the bar's slot can show a spinner in the icon's place.
+     *
+     * A proof costs a render and a whole-page translation, which on a slow site is long enough that a control that looks
+     * untouched reads as a tap that did nothing.
+     */
+    val prefetchChecking = kotlinx.coroutines.flow.MutableStateFlow(false)
+
     /** The config the queue translates with, set when a run starts. */
     private var prepareAheadCfg: TranslateConfig? = null
 
@@ -298,7 +318,10 @@ class ReaderViewModel @Inject constructor(
             val cfg = prepareAheadCfg
             if (cfg != null) {
                 preparedPages += identity
-                translateWholePage(identity, cfg)
+                val (lines, drewHidden) = translateWholePageWithSource(identity, cfg)
+                // Kept by identity so the capture can recognise the page when he scrolls to it.
+                if (drewHidden) hiddenPrepared += identity
+                lines
             }
         },
     )
@@ -327,6 +350,7 @@ class ReaderViewModel @Inject constructor(
         val viewportText = page.contextPairs.joinToString(" ") { it.translation }
         if (viewportText.isBlank()) return
         prefetchCheckRunning = true
+        prefetchChecking.value = true
         viewModelScope.launch {
             try {
                 var drewHidden = false
@@ -360,6 +384,7 @@ class ReaderViewModel @Inject constructor(
                 logPrefetchVerdict(host, cfg.engineId.name, c.scale, result.agrees, result.agreement, 1)
             } finally {
                 prefetchCheckRunning = false
+                prefetchChecking.value = false
             }
         }
     }
@@ -456,15 +481,19 @@ class ReaderViewModel @Inject constructor(
      * place the hidden window is the difference between a prepared page and none. [DRAWN] once its proof has passed, and
      * [REFUSED] after a proof that failed, so the bar can say so instead of offering it again.
      */
-    fun hiddenWindowOffer(): HiddenWindowOffer {
+    fun hiddenWindowOffer(
+        served: Boolean = hiddenServed.value,
+        testing: Boolean = prefetchChecking.value,
+    ): HiddenWindowOffer {
         val host = runCatching { java.net.URI(_ui.value.url).host.orEmpty() }.getOrDefault("")
         val engine = _ui.value.config?.engineId?.name ?: return HiddenWindowOffer.NONE
         if (host.isBlank()) return HiddenWindowOffer.NONE
         if (!prefetchCannotFetch(settings.value.prefetchChecks, host, engine, _zoom.value)) return HiddenWindowOffer.NONE
         return when (prefetchRecord.offscreenVerdict(host, engine, _zoom.value)) {
-            PrefetchVerdict.TRUSTED -> HiddenWindowOffer.DRAWN
+            // A proven path that has not served a page yet is still "off" to look at: the solid glyph is earned.
+            PrefetchVerdict.TRUSTED -> if (served) HiddenWindowOffer.WORKING else HiddenWindowOffer.DRAWN
             PrefetchVerdict.REJECTED -> HiddenWindowOffer.REFUSED
-            PrefetchVerdict.UNCHECKED -> HiddenWindowOffer.OFFERED
+            PrefetchVerdict.UNCHECKED -> if (testing) HiddenWindowOffer.TESTING else HiddenWindowOffer.OFFERED
         }
     }
 
@@ -692,6 +721,11 @@ class ReaderViewModel @Inject constructor(
                     if (followUps) {
                         if (c.pending > 0) recaptureWhenLoaded(c)
                         else if (page.regionCount == 0 && c.imageKeys.any { it.startsWith("canvas#") }) retryEmptyCanvas(c)
+                    }
+                    // A prepared page from the hidden window is now the one under his eyes: flip the control here, on
+                    // the capture that shows it, so he watches it happen instead of finding it changed later.
+                    if (!hiddenServed.value && c.imageKeys.any { it.isNotBlank() && hiddenPrepared.contains(it) }) {
+                        hiddenServed.value = true
                     }
                     checkPrepareAheadOnce(cfg, c, page)
                     prepareAheadIfTrusted(cfg, c)

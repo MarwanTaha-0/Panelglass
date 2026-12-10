@@ -102,5 +102,12 @@ fun logPrefetchVerdict(
  * [NONE] everywhere prepare-ahead already works, so the bar there is exactly what it was. [OFFERED] only on a site with
  * nothing to fetch, which is the one case the hidden window changes anything. [DRAWN] once its proof passed, [REFUSED]
  * after one that failed, so the bar can say so instead of offering it again.
+ *
+ * [TESTING] is the proof running: the bar's slot shows a small spinner there, in the icon's own size, so the row cannot
+ * move while it runs and he can see that the tap did something.
+ *
+ * [WORKING] is the only state that claims the path is doing something, and it is not reached by tapping: it arrives when
+ * a page drawn in the hidden window is actually the page on screen, so the control turning solid is evidence rather than
+ * a receipt for the tap. [DRAWN] therefore stays drawn as "offered and proven" until then.
  */
-enum class HiddenWindowOffer { NONE, OFFERED, DRAWN, REFUSED }
+enum class HiddenWindowOffer { NONE, OFFERED, TESTING, DRAWN, WORKING, REFUSED }

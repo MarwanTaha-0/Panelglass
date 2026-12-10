@@ -112,6 +112,8 @@ fun ReaderScreen(
     val screen by vm.screen.collectAsStateWithLifecycle()
     val scroll by vm.scroll.collectAsStateWithLifecycle()
     val zoom by vm.zoom.collectAsStateWithLifecycle()
+    val hiddenServed by vm.hiddenServed.collectAsStateWithLifecycle()
+    val prefetchChecking by vm.prefetchChecking.collectAsStateWithLifecycle()
     val autoStart by vm.autoStart.collectAsStateWithLifecycle()
     val pageText by vm.pageText.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -375,7 +377,7 @@ fun ReaderScreen(
                     patchCount = screen.patches.size,
                     engineLabel = vm.engineLabel(),
                     note = vm.prefetchNote(),
-                    hiddenWindow = vm.hiddenWindowOffer(),
+                    hiddenWindow = vm.hiddenWindowOffer(served = hiddenServed, testing = prefetchChecking),
                     onHiddenWindow = { vm.askHiddenWindow() },
                     onCancelScan = { vm.cancelScan() },
                     onStop = { vm.stopScreen() },

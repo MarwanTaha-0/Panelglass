@@ -89,6 +89,33 @@ class ReaderBarArabicScreenshotTest {
         compose.waitForIdle()
         save("reader-bar-hidden-ar", compose.activity.window.decorView)
     }
+
+    /** The proof is running: a spinner in the icon's slot, at the icon's size, so the row cannot move. */
+    @Test
+    fun theSlotSaysTheProofIsRunning() {
+        // The spinner animates forever, so the clock is driven by hand: waitForIdle would wait for an animation that
+        // never finishes.
+        compose.mainClock.autoAdvance = false
+        compose.setContent { TheBar(note = offHere(), hiddenWindow = HiddenWindowOffer.TESTING) }
+        compose.mainClock.advanceTimeBy(320)
+        save("reader-bar-testing-ar", compose.activity.window.decorView)
+    }
+
+    /** Proven and serving: the solid glyph, the one state that claims the path is working. */
+    @Test
+    fun aServedPageShowsTheSolidGlyph() {
+        compose.setContent { TheBar(note = offHere(), hiddenWindow = HiddenWindowOffer.WORKING) }
+        compose.waitForIdle()
+        save("reader-bar-working-ar", compose.activity.window.decorView)
+    }
+
+    /** A proof that failed: the outlined glyph, dimmed and not tappable, saying it is not available here. */
+    @Test
+    fun aRefusedSiteShowsTheDimmedGlyph() {
+        compose.setContent { TheBar(note = offHere(), hiddenWindow = HiddenWindowOffer.REFUSED) }
+        compose.waitForIdle()
+        save("reader-bar-unavailable-ar", compose.activity.window.decorView)
+    }
 }
 
 /** English, left to right, for the side-by-side look at the same state. */
@@ -119,6 +146,33 @@ class ReaderBarEnglishScreenshotTest {
         compose.setContent { TheBar(note = offHere(), hiddenWindow = HiddenWindowOffer.OFFERED) }
         compose.waitForIdle()
         save("reader-bar-hidden-en", compose.activity.window.decorView)
+    }
+
+    /** The proof is running: a spinner in the icon's slot, at the icon's size, so the row cannot move. */
+    @Test
+    fun theSlotSaysTheProofIsRunning() {
+        // The spinner animates forever, so the clock is driven by hand: waitForIdle would wait for an animation that
+        // never finishes.
+        compose.mainClock.autoAdvance = false
+        compose.setContent { TheBar(note = offHere(), hiddenWindow = HiddenWindowOffer.TESTING) }
+        compose.mainClock.advanceTimeBy(320)
+        save("reader-bar-testing-en", compose.activity.window.decorView)
+    }
+
+    /** Proven and serving: the solid glyph, the one state that claims the path is working. */
+    @Test
+    fun aServedPageShowsTheSolidGlyph() {
+        compose.setContent { TheBar(note = offHere(), hiddenWindow = HiddenWindowOffer.WORKING) }
+        compose.waitForIdle()
+        save("reader-bar-working-en", compose.activity.window.decorView)
+    }
+
+    /** A proof that failed: the outlined glyph, dimmed and not tappable, saying it is not available here. */
+    @Test
+    fun aRefusedSiteShowsTheDimmedGlyph() {
+        compose.setContent { TheBar(note = offHere(), hiddenWindow = HiddenWindowOffer.REFUSED) }
+        compose.waitForIdle()
+        save("reader-bar-unavailable-en", compose.activity.window.decorView)
     }
 }
 
