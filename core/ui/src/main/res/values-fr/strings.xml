@@ -547,7 +547,8 @@
     <string name="studio_cover_your_image">Votre image</string>
     <string name="studio_cover_a_page">Une page de ce manga</string>
     <string name="studio_cover_hint">Faites glisser l\'image pour choisir ce que montre la couverture.</string>
-        <string name="studio_cover_web">Depuis le web</string>
+        <string name="studio_cover_pick_prompt">Choisissez l’une des six</string>
+    <string name="studio_cover_web">Résultats de recherche du web</string>
     <string name="studio_cover_pages">Depuis ses pages</string>
     <string name="studio_cover_none_found">Rien trouvé sous %1$s. Voici les pages du dossier.</string>
     <string name="studio_cover_none">Sans couverture</string>

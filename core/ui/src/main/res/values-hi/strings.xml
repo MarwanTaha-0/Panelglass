@@ -547,7 +547,8 @@
     <string name="studio_cover_your_image">आपकी छवि</string>
     <string name="studio_cover_a_page">इस मंगा का एक पेज</string>
     <string name="studio_cover_hint">कवर में क्या दिखे, यह चुनने के लिए छवि को खींचें।</string>
-        <string name="studio_cover_web">वेब से</string>
+        <string name="studio_cover_pick_prompt">छह में से एक चुनें</string>
+    <string name="studio_cover_web">वेब से खोज परिणाम</string>
     <string name="studio_cover_pages">इसके पेजों से</string>
     <string name="studio_cover_none_found">%1$s के नाम से कुछ नहीं मिला। ये फ़ोल्डर के अपने पेज हैं।</string>
     <string name="studio_cover_none">बिना कवर</string>

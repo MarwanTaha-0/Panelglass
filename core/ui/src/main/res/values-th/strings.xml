@@ -535,7 +535,8 @@
     <string name="studio_cover_your_image">รูปของคุณ</string>
     <string name="studio_cover_a_page">หน้าหนึ่งของมังงะเรื่องนี้</string>
     <string name="studio_cover_hint">ลากรูปเพื่อเลือกส่วนที่จะแสดงบนปก</string>
-        <string name="studio_cover_web">จากเว็บ</string>
+        <string name="studio_cover_pick_prompt">เลือกหนึ่งในหก</string>
+    <string name="studio_cover_web">ผลการค้นหาจากเว็บ</string>
     <string name="studio_cover_pages">จากหน้าของเรื่องนี้</string>
     <string name="studio_cover_none_found">ไม่พบอะไรภายใต้ชื่อ %1$s นี่คือหน้าจากโฟลเดอร์</string>
     <string name="studio_cover_none">ไม่มีปก</string>

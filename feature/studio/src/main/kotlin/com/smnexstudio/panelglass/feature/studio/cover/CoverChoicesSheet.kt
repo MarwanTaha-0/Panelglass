@@ -86,11 +86,19 @@ internal fun CoverChoicesSheet(
                     CropPreview(bmp, biasX, biasY, onBias = { x, y -> biasX = x; biasY = y }, modifier = Modifier.size(width = 104.dp, height = 156.dp))
                     Spacer(Modifier.width(16.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (source != null) Text(
-                            stringResource(UiR.string.studio_cover_a_page),
-                            fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink,
-                        )
-                        Text(stringResource(UiR.string.studio_cover_hint), fontFamily = Jakarta, fontSize = 12.sp, color = Tokens.InkSoft)
+                        if (source == null) {
+                            Text(
+                                stringResource(UiR.string.studio_cover_pick_prompt),
+                                fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink,
+                            )
+                        } else {
+                            Text(
+                                stringResource(UiR.string.studio_cover_a_page),
+                                fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink,
+                            )
+                            // The drag hint only once there is a picture to drag.
+                            Text(stringResource(UiR.string.studio_cover_hint), fontFamily = Jakarta, fontSize = 12.sp, color = Tokens.InkSoft)
+                        }
                     }
                 }
 
