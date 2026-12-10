@@ -92,6 +92,7 @@ class MihonViewModel @Inject constructor(
     private val chapters: ChapterImport,
     private val covers: CoverChoices,
     private val online: OnlineCovers,
+    private val copy: BatchCopy,
 ) : ViewModel() {
 
     /** The settings the batch sheet shows; every row writes straight back through its setter. */
@@ -622,83 +623,23 @@ class MihonViewModel @Inject constructor(
         crop: Pair<Float, Float>,
         folder: String?,
     ) {
-            val base = settings.settings.first()
-            val info = series.info
-            // Only what the series is, not what the file says about it: the summary, the writer, the artist, the genres
-            // and the status are read from the folder's ComicInfo.xml when a screen shows them, and stored nowhere. A
-            // copy in the row could only ever drift from the file it came from.
-            val template = Manga(
-                title = series.name.trim(),
-                altTitle = info?.localizedSeries.orEmpty().trim(),
-                srcLang = Lang.entries.firstOrNull { info != null && it.code.equals(info.languageIso, ignoreCase = true) } ?: base.defaultSourceLang,
-                tgtLang = base.defaultTargetLang,
+        starting.value = Starting(series.name, 0, chosen.size)
+        val sources = try {
+            copy.into(
+                series = series,
+                chosen = chosen,
+                cover = cover,
+                crop = crop,
+                folder = folder,
+                onProgress = { done, total -> starting.value = Starting(series.name, done, total) },
+                onSkipped = { leftOut.value = it },
             )
-            val existing = repo.allMangas().firstOrNull { it.title.trim().equals(template.title, ignoreCase = true) }
-            var mangaId = existing?.id
-            starting.value = Starting(series.name, 0, chosen.size)
-            // What the copy-in had to leave behind, counted as it goes: a chapter whose folder held a file that is not
-            // a page still arrives with fewer pages, and without this the batch would say nothing about it.
-            var skipped = 0
-            // Where each copied chapter came from, keyed by the chapter it became: a batch drops a chapter's pages once
-            // it is saved and copies it back in only if it has to, so the record has to name the chapter in the tree.
-            val sources = HashMap<Long, BatchSource>()
-            val copied = try {
-                chapters.copy(madeManga = existing == null, chosen = chosen, onProgress = { done, total ->
-                    starting.value = Starting(series.name, done, total)
-                }) { chapter ->
-                    val staging = when (chapter.format) {
-                        ChapterFormat.FOLDER -> importer.images(scan.pages(chapter)) { _, _ -> }
-                        else -> importer.archive(chapter.uri) { _, _ -> }
-                    }
-                    skipped += staging.skipped.size
-                    val pages = staging.pages.map { it.page }
-                    if (pages.isEmpty()) return@copy null
-                    val row = Chapter(mangaId = 0, number = chapter.number, title = chapter.title)
-                    val open = mangaId
-                    val id = if (open == null) {
-                        repo.import(ImportTarget.NewManga(template, row), pages).also { mangaId = repo.getChapter(it)?.mangaId }
-                    } else {
-                        repo.import(ImportTarget.NewChapter(open, row), pages)
-                    }
-                    sources[id] = BatchSource(
-                        uri = chapter.uri.toString(),
-                        name = chapter.name,
-                        series = series.name,
-                        format = chapter.format.name,
-                        number = chapter.number,
-                        title = chapter.title,
-                        pages = chapter.pages,
-                    )
-                    id
-                }
-            } finally {
-                starting.value = null
-                leftOut.value = skipped
-            }
-            if (copied.chapterIds.isNotEmpty()) {
-                // The cover he picked goes in before the batch starts, and only into a folder that holds none: the
-                // write itself refuses anything else, so nothing here can replace a cover this tool did not write.
-                if (cover != null) {
-                    // A folder picture is read through the resolver; a catalogue one is fetched once, here, and never
-                    // kept: the address is all that was remembered, so nothing stale can be written days later.
-                    // The crop goes in here, on the way to the folder: the picture written is the one he framed on the
-                    // cover screen, not the whole image with a default window taken out of it.
-                    val bytes = when (cover) {
-                        is CoverPick.FromFolder -> covers.bytes(cover.uri, crop.first, crop.second)
-                        is CoverPick.FromCatalogue -> online.image(cover.cover.imageUrl)?.let { raw ->
-                            covers.bytes(raw, crop.first, crop.second)
-                        }
-                    }
-                    val now = settings.current()
-                    val ready = saveDestination.ready(now.studioSaveTreeUri, now.studioSaveFormat)
-                    if (bytes != null && ready is SaveDestination.Ready.Ok) {
-                        // The cover goes into the folder this batch writes into, which is the " trans" one when the
-                        // gate sent it there: the folder that was already there is not touched, cover included.
-                        runCatching { ready.save.cover(folder ?: series.name, "cover.jpg", bytes) }
-                    }
-                }
-                runner.start(copied.chapterIds, folder, sources, sourceSeries = series.uri.toString())
-            }
+        } finally {
+            starting.value = null
+        }
+        if (sources.isNotEmpty()) {
+            runner.start(sources.keys.toList(), folder, sources, sourceSeries = series.uri.toString())
+        }
     }
 
 }
