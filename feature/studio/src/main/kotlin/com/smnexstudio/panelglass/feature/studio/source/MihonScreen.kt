@@ -110,6 +110,7 @@ fun MihonScreen(
     val folderChoice by vm.folderChoice.collectAsStateWithLifecycle()
     val chosenFolder by vm.chosenFolder.collectAsStateWithLifecycle()
     var batching by remember { mutableStateOf(false) }
+    val batchTranslated by vm.batchTranslated.collectAsStateWithLifecycle()
     var showProgress by remember { mutableStateOf(true) }
     BackHandler(enabled = open != null && !batching) { vm.close() }
     LaunchedEffect(progress != null) { if (progress != null) showProgress = true }
@@ -228,6 +229,7 @@ fun MihonScreen(
                 // each page's language.
                 tgt = settings.defaultTargetLang,
                 fonts = RoleFonts(settings.fontDialogue, settings.fontCaption, settings.fontSfx),
+                translated = batchTranslated,
                 fontChoices = FontChoices(fontFavourites, null, vm::toggleFontFavourite, onManage = onOpenFonts),
                 onSetFont = vm::setFontFor,
                 onSetSfx = vm::setSfxMode,

@@ -13,6 +13,7 @@ import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.BatchStatus
 import com.smnexstudio.panelglass.core.model.Chapter
+import com.smnexstudio.panelglass.core.model.ChapterTranslation
 import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
@@ -414,7 +415,31 @@ class MihonViewModel @Inject constructor(
 
     fun open(series: SourceSeries) {
         ui.value = MihonUi.Chapters(series)
+        viewModelScope.launch { batchTranslated.value = translatedIn(series) }
     }
+
+    /**
+     * The chapters of the open series the library already holds translated, by index into the series' own chapter list:
+     * what the batch sheet leaves unticked, so "ترجمة فصول جديدة" is about the chapters that are actually new.
+     *
+     * The library is matched the way a batch matches it - the manga whose title is the series' title, then the chapter
+     * with the same number - and a chapter it does not hold, or holds with pages still to translate, is not in the set.
+     * The answer is read when the series is opened, before anything is copied, so the sheet is honest about the state
+     * the batch would start from.
+     */
+    private suspend fun translatedIn(series: SourceSeries): Set<Int> {
+        val title = series.name.trim()
+        val manga = repo.allMangas().firstOrNull { it.title.trim().equals(title, ignoreCase = true) } ?: return emptySet()
+        val rows = repo.chapters(manga.id).first()
+        return series.chapters.mapIndexedNotNull { index, chapter ->
+            val number = chapter.number ?: return@mapIndexedNotNull null
+            val row = rows.firstOrNull { it.chapter.number == number } ?: return@mapIndexedNotNull null
+            if (ChapterTranslation.isTranslated(repo.pageList(row.chapter.id))) index else null
+        }.toSet()
+    }
+
+    /** What [translatedIn] found for the open series; empty until it is read, which is every chapter being new. */
+    val batchTranslated = MutableStateFlow<Set<Int>>(emptySet())
 
     /** Back from a series to the list the last scan found. */
     fun close() {

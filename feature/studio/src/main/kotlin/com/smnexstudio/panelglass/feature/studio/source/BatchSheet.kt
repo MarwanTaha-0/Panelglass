@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -93,6 +94,8 @@ internal fun BatchSheet(
     /** The language the lettering is written in: what Auto resolves to, and the sample line the browser shows. */
     tgt: Lang,
     fonts: RoleFonts,
+    /** The chapters the library already holds translated: listed in the picker, tagged, and not ticked to begin with. */
+    translated: Set<Int> = emptySet(),
     fontChoices: FontChoices,
     onSetFont: (FontRole, String?) -> Unit,
     onSetSfx: (SfxMode) -> Unit,
@@ -119,7 +122,20 @@ internal fun BatchSheet(
     val budgets = listOf(8, 12, 18, 24)
     val budgetLabels = budgets.associateWith { numberedString(UiR.string.set_megapixels, it) }
 
-    val chosen = if (rangeOn) ChapterSelection.pick(numbers, numbers[from], numbers[to]) else ChapterSelection.pick(numbers)
+    // What the batch takes. It opens on the chapters with nothing translated in them, which is the promise the label
+    // makes, and every chapter can be ticked by hand so one he wants redone is a tap away instead of out of reach.
+    val untranslated = remember(numbers, translated) {
+        ChapterSelection.order(numbers).filterTo(mutableSetOf()) { it !in translated }
+    }
+    var ticked by rememberSaveable(
+        stateSaver = listSaver<Set<Int>, Int>(save = { it.toList() }, restore = { it.toSet() }),
+    ) { mutableStateOf(untranslated) }
+    // The range is a shortcut over the same ticks rather than a second rule: it takes the band he set out of the
+    // untranslated chapters. Ticking by hand afterwards is the selection, so the switch never fights him.
+    fun takeRange(a: Int, b: Int) {
+        ticked = ChapterSelection.pick(numbers, numbers[a], numbers[b]).filterTo(mutableSetOf()) { it in untranslated }
+    }
+    val chosen = ChapterSelection.order(numbers).filter { it in ticked }
 
     StudioSheet(onDismiss = onDismiss) {
         BatchSheetBody(
@@ -135,6 +151,9 @@ internal fun BatchSheet(
                 if (on && numbered.isNotEmpty()) {
                     from = numbered.first()
                     to = numbered.last()
+                    takeRange(from, to)
+                } else if (!on) {
+                    ticked = untranslated
                 }
             },
             settings = settings,
@@ -162,11 +181,23 @@ internal fun BatchSheet(
     }
 
     when (choosing) {
+        "chapters" -> ChapterPickSheet(
+            numbers = numbers,
+            ticked = ticked,
+            translated = translated,
+            onToggle = { index -> ticked = if (index in ticked) ticked - index else ticked + index },
+            onDone = { choosing = null },
+            onDismiss = { choosing = null },
+        )
+
         "from", "to" -> ChoiceSheet(
             title = stringResource(if (choosing == "from") UiR.string.studio_batch_from else UiR.string.studio_batch_to),
             options = numbered, selected = if (choosing == "from") from else to,
             render = { chapterNumber(numbers[it]) },
-            onPick = { if (choosing == "from") from = it else to = it },
+            onPick = {
+                if (choosing == "from") from = it else to = it
+                if (rangeOn) takeRange(from, to)
+            },
             onDismiss = { choosing = null },
         )
 
@@ -285,6 +316,7 @@ internal fun BatchSheetBody(
                 },
                 note = numberedPlural(UiR.plurals.studio_batch_selected, count, count),
                 noteEnd = numberedPlural(UiR.plurals.studio_batch_total, numbers.size, numbers.size),
+                onClick = { onRow("chapters") },
             )
             SheetSwitchRow(
                 label = stringResource(UiR.string.studio_batch_range_switch),

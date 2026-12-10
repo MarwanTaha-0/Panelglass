@@ -966,4 +966,5 @@
     <string name="theme_tone_light">Terang</string>
     <string name="studio_cover_unreachable">Tidak bisa menghubungi katalog. Ini halaman dari folder.</string>
     <string name="studio_batch_percent">%1$d%%</string>
+    <string name="studio_chapter_translated">Diterjemahkan</string>
 </resources>

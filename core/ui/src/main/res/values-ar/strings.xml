@@ -1088,4 +1088,5 @@
     <string name="theme_name_paper_ink">Paper &amp;amp; Ink</string>
     <string name="studio_cover_unreachable">لم يتيسّر الوصول إلى الفهرس. هذه صفحات المجلد نفسه.</string>
     <string name="studio_batch_percent">%1$d%%</string>
+    <string name="studio_chapter_translated">مترجم</string>
 </resources>

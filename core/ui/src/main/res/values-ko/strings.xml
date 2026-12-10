@@ -968,4 +968,5 @@
     <string name="theme_name_paper_ink">Paper &amp;amp; Ink</string>
     <string name="studio_cover_unreachable">카탈로그에 연결하지 못했습니다. 아래는 폴더에 있는 페이지입니다.</string>
     <string name="studio_batch_percent">%1$d%%</string>
+    <string name="studio_chapter_translated">번역됨</string>
 </resources>

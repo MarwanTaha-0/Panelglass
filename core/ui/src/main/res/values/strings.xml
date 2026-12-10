@@ -1026,4 +1026,5 @@
     <string name="studio_cover_cancel">Cancel, nothing gets translated</string>
     <string name="studio_cover_keep_note">Nothing already in the folder is replaced.</string>
     <string name="studio_cover_page_chapter">Page %1$d · Ch %2$s</string>
+    <string name="studio_chapter_translated">Translated</string>
 </resources>

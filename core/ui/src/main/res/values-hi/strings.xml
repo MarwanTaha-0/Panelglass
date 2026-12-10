@@ -992,4 +992,5 @@
     <string name="theme_name_paper_ink">Paper &amp;amp; Ink</string>
     <string name="studio_cover_unreachable">कैटलॉग से संपर्क नहीं हो सका। ये फ़ोल्डर के अपने पेज हैं।</string>
     <string name="studio_batch_percent">%1$d%%</string>
+    <string name="studio_chapter_translated">अनुवादित</string>
 </resources>
