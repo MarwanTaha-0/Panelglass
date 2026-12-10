@@ -839,6 +839,10 @@
     <string name="mihon_read_only">唯讀：你的 Mihon 檔案永遠不會被更動</string>
     <string name="mihon_scanning">正在讀取資料夾…</string>
     <string name="mihon_no_folder">只需選取一次 Mihon 資料夾。它會被記住，裡面的內容永遠不會被更動。</string>
+    <string name="mihon_side_save">儲存資料夾</string>
+    <string name="mihon_side_none">尚未選取</string>
+    <string name="mihon_save_note">可寫入：批次處理會把章節寫在這裡</string>
+    <string name="mihon_no_save_folder">還沒有儲存資料夾。選取一個，批次處理會把章節寫在那裡。</string>
     <string name="mihon_gone">已無法讀取這個資料夾，請重新選取。</string>
     <string name="mihon_empty">這個資料夾裡沒有系列。請選取含有 local/ 和 downloads/ 的資料夾。</string>
     <string name="mihon_refresh">重新讀取</string>

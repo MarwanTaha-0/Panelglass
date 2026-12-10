@@ -839,6 +839,10 @@
     <string name="mihon_read_only">อ่านอย่างเดียว: ไฟล์ Mihon ของคุณจะไม่ถูกแก้ไขเลย</string>
     <string name="mihon_scanning">กำลังอ่านโฟลเดอร์…</string>
     <string name="mihon_no_folder">เลือกโฟลเดอร์ Mihon ครั้งเดียว ระบบจะจำไว้ และจะไม่มีการแก้ไขอะไรข้างในเลย</string>
+    <string name="mihon_side_save">โฟลเดอร์บันทึก</string>
+    <string name="mihon_side_none">ยังไม่ได้เลือก</string>
+    <string name="mihon_save_note">เขียนได้: ชุดงานจะเขียนบทไว้ที่นี่</string>
+    <string name="mihon_no_save_folder">ยังไม่มีโฟลเดอร์บันทึก เลือกหนึ่งโฟลเดอร์ แล้วชุดงานจะเขียนบทไว้ที่นั่น</string>
     <string name="mihon_gone">อ่านโฟลเดอร์นี้ไม่ได้อีกต่อไป โปรดเลือกอีกครั้ง</string>
     <string name="mihon_empty">โฟลเดอร์นี้ไม่มีซีรีส์ โปรดเลือกโฟลเดอร์ที่มี local/ และ downloads/</string>
     <string name="mihon_refresh">อ่านใหม่</string>

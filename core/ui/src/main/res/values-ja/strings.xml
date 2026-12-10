@@ -839,6 +839,10 @@
     <string name="mihon_read_only">読み取り専用: Mihon のファイルは一切変更されません</string>
     <string name="mihon_scanning">フォルダを読み取り中…</string>
     <string name="mihon_no_folder">Mihon フォルダを一度選んでください。記憶され、中のものは一切変更されません。</string>
+    <string name="mihon_side_save">保存フォルダ</string>
+    <string name="mihon_side_none">まだ選択されていません</string>
+    <string name="mihon_save_note">書き込み可能: バッチはここに章を書き込みます</string>
+    <string name="mihon_no_save_folder">保存フォルダがまだありません。1つ選ぶと、バッチはそこに章を書き込みます。</string>
     <string name="mihon_gone">このフォルダはもう読み取れません。もう一度選んでください。</string>
     <string name="mihon_empty">このフォルダにシリーズはありません。local/ と downloads/ があるフォルダを選んでください。</string>
     <string name="mihon_refresh">再読み取り</string>

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,6 +45,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -90,9 +92,16 @@ fun MihonScreen(
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val folder by vm.folder.collectAsStateWithLifecycle()
+    val side by vm.side.collectAsStateWithLifecycle()
+    val sourceName by vm.sourceName.collectAsStateWithLifecycle()
+    val saveName by vm.saveName.collectAsStateWithLifecycle()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { picked ->
         if (picked != null) vm.adopt(picked)
     }
+    val savePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { picked ->
+        if (picked != null) vm.adoptSave(picked)
+    }
+    val pickShown: () -> Unit = { if (side == MihonSide.SAVE) savePicker.launch(null) else picker.launch(null) }
     val open = (ui as? MihonUi.Chapters)?.series
     val settings by vm.current.collectAsStateWithLifecycle()
     val fontFavourites by vm.fontFavourites.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -152,15 +161,29 @@ fun MihonScreen(
         }
 
         val state = ui
+        // The two folders, one tap apart: the library a batch reads and the folder it writes into. It stays on screen
+        // when one of them is missing, because a bar that disappears with its folder hides the way to pick it again.
+        FolderBar(side = side, sourceName = sourceName, saveName = saveName, onSide = vm::showSide)
         if (folder != null && state !is MihonUi.NeedsFolder) {
-            FolderRow(folder.orEmpty(), onChange = { picker.launch(null) }, onForget = vm::forget)
+            FolderRow(
+                folder = folder.orEmpty(),
+                note = stringResource(if (side == MihonSide.SAVE) UiR.string.mihon_save_note else UiR.string.mihon_read_only),
+                onChange = pickShown,
+                // Forgetting the save folder is the same act as forgetting the source one, and it belongs where the
+                // folder is named; the source side keeps the pair it always had.
+                onForget = if (side == MihonSide.SAVE) ({ vm.forgetSave() }) else vm::forget,
+            )
         }
 
         when (state) {
             MihonUi.Loading -> Note(stringResource(UiR.string.mihon_scanning))
             // A scan of a big folder runs for minutes: it says so and it can be stopped.
             MihonUi.Scanning -> ScanNote(onCancel = vm::cancelScan)
-            is MihonUi.NeedsFolder -> NeedsFolder(lost = state.lost, onPick = { picker.launch(null) })
+            is MihonUi.NeedsFolder -> NeedsFolder(
+                lost = state.lost,
+                save = side == MihonSide.SAVE,
+                onPick = pickShown,
+            )
             MihonUi.Empty -> Note(stringResource(UiR.string.mihon_empty))
             is MihonUi.Library -> SeriesList(state.series, onOpen = vm::open)
             is MihonUi.Chapters -> ChapterList(state.series)
@@ -297,8 +320,61 @@ internal fun MihonTile(onClick: () -> Unit) {
     }
 }
 
+/**
+ * The two folders above the list, and which of them the list belongs to.
+ *
+ * Both are named, so the bar answers "where am I looking" and "what else can I look at" in one glance. The folder that
+ * is not picked stays a tappable segment rather than a disabled control, because getting to it is the whole point of
+ * the bar. It is drawn even when one of the two has not been picked yet: the way to pick it is the segment itself.
+ */
 @Composable
-private fun FolderRow(folder: String, onChange: () -> Unit, onForget: () -> Unit) {
+internal fun FolderBar(side: MihonSide, sourceName: String?, saveName: String?, onSide: (MihonSide) -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(shape).border(1.dp, Tokens.Border, shape).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        FolderSegment(
+            label = stringResource(UiR.string.mihon_title),
+            name = sourceName,
+            picked = side == MihonSide.SOURCE,
+            modifier = Modifier.weight(1f),
+            onClick = { onSide(MihonSide.SOURCE) },
+        )
+        FolderSegment(
+            label = stringResource(UiR.string.mihon_side_save),
+            name = saveName,
+            picked = side == MihonSide.SAVE,
+            modifier = Modifier.weight(1f),
+            onClick = { onSide(MihonSide.SAVE) },
+        )
+    }
+}
+
+/** One half of the bar: what the folder is for, and its own name (or that it has not been picked). */
+@Composable
+private fun FolderSegment(label: String, name: String?, picked: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier = modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(50))
+            .background(if (picked) Tokens.Ink.copy(alpha = 0.08f) else Color.Transparent)
+            .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            label, fontFamily = Jakarta, fontWeight = if (picked) FontWeight.W800 else FontWeight.W700,
+            fontSize = 13.sp, color = if (picked) Tokens.Ink else Tokens.InkSoft,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            name ?: stringResource(UiR.string.mihon_side_none),
+            fontSize = 11.sp, color = Tokens.InkFaint, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun FolderRow(folder: String, note: String, onChange: () -> Unit, onForget: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(folder, fontSize = 14.sp, fontWeight = FontWeight.W700, color = Tokens.Ink, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -306,21 +382,30 @@ private fun FolderRow(folder: String, onChange: () -> Unit, onForget: () -> Unit
             Spacer(Modifier.width(12.dp))
             TextAction(stringResource(UiR.string.mihon_forget), color = Tokens.InkFaint, onClick = onForget)
         }
-        Text(stringResource(UiR.string.mihon_read_only), fontSize = 12.sp, color = Tokens.InkFaint)
+        Text(note, fontSize = 12.sp, color = Tokens.InkFaint)
     }
 }
 
 @Composable
-private fun NeedsFolder(lost: Boolean, onPick: () -> Unit) {
+private fun NeedsFolder(lost: Boolean, save: Boolean, onPick: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            stringResource(if (lost) UiR.string.mihon_gone else UiR.string.mihon_no_folder),
+            stringResource(
+                when {
+                    lost -> UiR.string.mihon_gone
+                    save -> UiR.string.mihon_no_save_folder
+                    else -> UiR.string.mihon_no_folder
+                },
+            ),
             fontSize = 14.sp, color = Tokens.InkSoft, textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(16.dp))
         PrimaryPill(stringResource(UiR.string.mihon_choose), onClick = onPick)
         Spacer(Modifier.height(10.dp))
-        Text(stringResource(UiR.string.mihon_read_only), fontSize = 12.sp, color = Tokens.InkFaint, textAlign = TextAlign.Center)
+        Text(
+            stringResource(if (save) UiR.string.mihon_save_note else UiR.string.mihon_read_only),
+            fontSize = 12.sp, color = Tokens.InkFaint, textAlign = TextAlign.Center,
+        )
     }
 }
 

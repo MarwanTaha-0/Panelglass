@@ -855,6 +855,10 @@
     <string name="mihon_read_only">Solo lectura: tus archivos de Mihon nunca se modifican</string>
     <string name="mihon_scanning">Leyendo la carpeta…</string>
     <string name="mihon_no_folder">Elige tu carpeta de Mihon una vez. Se recuerda, y nada dentro de ella se modifica nunca.</string>
+    <string name="mihon_side_save">Carpeta de guardado</string>
+    <string name="mihon_side_none">aún sin elegir</string>
+    <string name="mihon_save_note">Con escritura: un lote escribe aquí sus capítulos</string>
+    <string name="mihon_no_save_folder">Aún no hay carpeta de guardado. Elige una, y un lote escribirá ahí sus capítulos.</string>
     <string name="mihon_gone">Esta carpeta ya no se puede leer. Vuelve a elegirla.</string>
     <string name="mihon_empty">No hay series en esta carpeta. Elige la que contiene local/ y downloads/.</string>
     <string name="mihon_refresh">Escanear otra vez</string>

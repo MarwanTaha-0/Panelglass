@@ -855,6 +855,10 @@
     <string name="mihon_read_only">Lecture seule : vos fichiers Mihon ne sont jamais modifiés</string>
     <string name="mihon_scanning">Lecture du dossier…</string>
     <string name="mihon_no_folder">Choisissez votre dossier Mihon une fois. Il est mémorisé, et rien à l\'intérieur n\'est jamais modifié.</string>
+    <string name="mihon_side_save">Dossier d\'enregistrement</string>
+    <string name="mihon_side_none">pas encore choisi</string>
+    <string name="mihon_save_note">Accessible en écriture : un lot y écrit ses chapitres</string>
+    <string name="mihon_no_save_folder">Aucun dossier d\'enregistrement pour l\'instant. Choisissez-en un, et un lot y écrira ses chapitres.</string>
     <string name="mihon_gone">Ce dossier n\'est plus lisible. Choisissez-le à nouveau.</string>
     <string name="mihon_empty">Aucune série dans ce dossier. Choisissez celui qui contient local/ et downloads/.</string>
     <string name="mihon_refresh">Analyser à nouveau</string>

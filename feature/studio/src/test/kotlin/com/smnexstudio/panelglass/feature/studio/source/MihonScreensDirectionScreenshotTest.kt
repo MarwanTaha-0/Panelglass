@@ -89,6 +89,30 @@ class MihonScreensDirectionScreenshotTest {
     @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
     fun theSeriesReadsLeftToRight() = capture("mihon-series-en.png") { ChapterList(solo) }
 
+    /**
+     * The bar with the save folder picked, over the real list.
+     *
+     * Both folders are named in it, so a frame is the only way to see whether two folder names fit side by side in
+     * either language, and whether the picked half reads as picked without a colour.
+     */
+    @Test
+    @Config(qualifiers = "ar-rEG-ldrtl-w411dp-h914dp-xxhdpi")
+    fun theSaveSideOfTheFolderBarReadsRightToLeft() = capture("mihon-folders-save-ar.png") {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+            FolderBar(MihonSide.SAVE, "Mihon", "الحفظ", onSide = {})
+            SeriesList(library) {}
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
+    fun theSaveSideOfTheFolderBarReadsLeftToRight() = capture("mihon-folders-save-en.png") {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+            FolderBar(MihonSide.SAVE, "Mihon", "Saved", onSide = {})
+            SeriesList(library) {}
+        }
+    }
+
     private fun capture(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
         compose.setContent {
             LocalizedFrame {

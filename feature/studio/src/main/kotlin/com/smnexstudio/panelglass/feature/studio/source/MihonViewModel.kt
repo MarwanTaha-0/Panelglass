@@ -63,6 +63,21 @@ sealed interface MihonUi {
 }
 
 /**
+ * Which of the two folders the bar above the list is showing.
+ *
+ * They are the same layout read the same way: the Mihon library a batch copies out of, and the folder it writes into.
+ * The screen needs both because the question "did it land?" is answered by looking at the second one, and the answer is
+ * only worth anything when the two are one tap apart.
+ */
+enum class MihonSide {
+    /** The Mihon library: read-only, where a batch reads from. */
+    SOURCE,
+
+    /** The save folder: where a batch writes, and where its chapters are read back from. */
+    SAVE,
+}
+
+/**
  * What the screen shows after a scan is cancelled: whatever it showed before the scan started.
  *
  * A scan of a big folder takes minutes, so it can be stopped. What it had found so far is thrown away rather than
@@ -411,6 +426,19 @@ class MihonViewModel @Inject constructor(
     /** The picked folder's own name for the screen; null until one is picked. */
     val folder = MutableStateFlow<String?>(null)
 
+    /** Which folder the bar is showing, and so which folder the list below it belongs to. */
+    val side = MutableStateFlow(MihonSide.SOURCE)
+
+    /**
+     * Both folders' own names, for the bar.
+     *
+     * They are read on every scan rather than remembered, because either can be changed somewhere else on the phone
+     * (a batch that has to ask for a save folder, the picker in this screen) and a bar that names a folder the app no
+     * longer holds would be the one place the screen lies.
+     */
+    val sourceName = MutableStateFlow<String?>(null)
+    val saveName = MutableStateFlow<String?>(null)
+
     /** The series found by the last scan, so leaving a series returns to the list without scanning again. */
     private var library: List<SourceSeries> = emptyList()
     private var uri: String? = null
@@ -433,6 +461,31 @@ class MihonViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Shows the other folder's list.
+     *
+     * The list is read again rather than remembered from an earlier visit: a batch may have written chapters since,
+     * and this screen is where he checks that it did.
+     */
+    fun showSide(next: MihonSide) {
+        if (side.value == next) return
+        side.value = next
+        refresh()
+    }
+
+    /** Keeps the save folder the system picker returned (read and write) and shows its list. */
+    fun adoptSave(picked: Uri) {
+        viewModelScope.launch {
+            val kept = withContext(Dispatchers.IO) { saveDestination.choose(picked.toString()) }
+            if (!kept) {
+                ui.value = MihonUi.NeedsFolder(lost = true)
+                return@launch
+            }
+            settings.setStudioSaveTreeUri(picked.toString())
+            refresh()
+        }
+    }
+
     /** Drops the grant and forgets the folder. The folder and everything in it is left untouched. */
     fun forget() {
         val saved = uri
@@ -442,6 +495,24 @@ class MihonViewModel @Inject constructor(
             settings.setMihonTreeUri(null)
             uri = null
             library = emptyList()
+            folder.value = null
+            ui.value = MihonUi.NeedsFolder(lost = false)
+        }
+    }
+
+    /**
+     * Forgets the save folder: the grant is dropped and nothing in the folder is touched.
+     *
+     * A batch that runs afterwards writes nothing back until another folder is picked, which the bar then says in its
+     * own words rather than failing at the end of a chapter.
+     */
+    fun forgetSave() {
+        job?.cancel()
+        viewModelScope.launch {
+            val saved = settings.settings.first().studioSaveTreeUri
+            withContext(Dispatchers.IO) { if (saved != null) folders.forget(saved) }
+            settings.setStudioSaveTreeUri(null)
+            saveName.value = null
             folder.value = null
             ui.value = MihonUi.NeedsFolder(lost = false)
         }
@@ -465,7 +536,10 @@ class MihonViewModel @Inject constructor(
     fun refresh() {
         job?.cancel()
         job = viewModelScope.launch {
-            val saved = settings.settings.first().mihonTreeUri
+            val now = settings.settings.first()
+            sourceName.value = now.mihonTreeUri?.let { withContext(Dispatchers.IO) { folders.name(it) } }
+            saveName.value = now.studioSaveTreeUri?.let { withContext(Dispatchers.IO) { folders.name(it) } }
+            val saved = if (side.value == MihonSide.SAVE) now.studioSaveTreeUri else now.mihonTreeUri
             uri = saved
             if (saved == null) {
                 folder.value = null

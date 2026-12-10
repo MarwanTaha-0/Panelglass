@@ -887,6 +887,10 @@
     <string name="mihon_read_only">Только чтение: ваши файлы Mihon никогда не изменяются</string>
     <string name="mihon_scanning">Чтение папки…</string>
     <string name="mihon_no_folder">Выберите папку Mihon один раз. Она запоминается, и ничего внутри неё никогда не меняется.</string>
+    <string name="mihon_side_save">Папка сохранения</string>
+    <string name="mihon_side_none">ещё не выбрана</string>
+    <string name="mihon_save_note">Доступна для записи: пакет пишет сюда главы</string>
+    <string name="mihon_no_save_folder">Папки сохранения пока нет. Выберите её, и пакет будет писать главы туда.</string>
     <string name="mihon_gone">Эту папку больше нельзя прочитать. Выберите её снова.</string>
     <string name="mihon_empty">В этой папке нет серий. Выберите ту, в которой есть local/ и downloads/.</string>
     <string name="mihon_refresh">Сканировать снова</string>

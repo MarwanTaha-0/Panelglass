@@ -923,6 +923,10 @@
     <string name="mihon_read_only">Read-only: your Mihon files are never changed</string>
     <string name="mihon_scanning">Reading the folder…</string>
     <string name="mihon_no_folder">Pick your Mihon folder once. It is remembered, and nothing in it is ever changed.</string>
+    <string name="mihon_side_save">Save folder</string>
+    <string name="mihon_side_none">not picked yet</string>
+    <string name="mihon_save_note">Writable: a batch writes its chapters here</string>
+    <string name="mihon_no_save_folder">No save folder yet. Pick one, and a batch writes its chapters there.</string>
     <string name="mihon_gone">This folder can no longer be read. Pick it again.</string>
     <string name="mihon_empty">No series in this folder. Pick the one that holds local/ and downloads/.</string>
     <string name="mihon_refresh">Scan again</string>

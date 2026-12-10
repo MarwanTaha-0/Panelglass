@@ -919,6 +919,10 @@
     <string name="mihon_read_only">للقراءة فقط: ملفات Mihon لا تتغيّر أبدًا</string>
     <string name="mihon_scanning">جارٍ قراءة المجلد…</string>
     <string name="mihon_no_folder">اختر مجلد Mihon مرة واحدة. يُحفظ الاختيار، ولا يتغيّر شيء فيه أبدًا.</string>
+    <string name="mihon_side_save">مجلد الحفظ</string>
+    <string name="mihon_side_none">لم يُختر بعد</string>
+    <string name="mihon_save_note">قابل للكتابة: تكتب الدفعة فصولها هنا</string>
+    <string name="mihon_no_save_folder">لم يُختر مجلد حفظ بعد. اختر واحدًا، وتكتب الدفعة فصولها فيه.</string>
     <string name="mihon_gone">لم يعد بالإمكان قراءة هذا المجلد. اختره مرة أخرى.</string>
     <string name="mihon_empty">لا سلاسل في هذا المجلد. اختر المجلد الذي يضم local/ وdownloads/.</string>
     <string name="mihon_refresh">إعادة المسح</string>

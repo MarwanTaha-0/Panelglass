@@ -839,6 +839,10 @@
     <string name="mihon_read_only">Chỉ đọc: tệp Mihon của bạn không bao giờ bị thay đổi</string>
     <string name="mihon_scanning">Đang đọc thư mục…</string>
     <string name="mihon_no_folder">Hãy chọn thư mục Mihon một lần. Nó được ghi nhớ, và không có gì bên trong bị thay đổi.</string>
+    <string name="mihon_side_save">Thư mục lưu</string>
+    <string name="mihon_side_none">chưa chọn</string>
+    <string name="mihon_save_note">Ghi được: lô chạy sẽ ghi chương vào đây</string>
+    <string name="mihon_no_save_folder">Chưa có thư mục lưu. Hãy chọn một, và lô chạy sẽ ghi chương vào đó.</string>
     <string name="mihon_gone">Không thể đọc thư mục này nữa. Hãy chọn lại.</string>
     <string name="mihon_empty">Thư mục này không có bộ truyện nào. Hãy chọn thư mục có local/ và downloads/.</string>
     <string name="mihon_refresh">Đọc lại</string>

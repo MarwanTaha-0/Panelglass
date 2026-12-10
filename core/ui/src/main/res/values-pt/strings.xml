@@ -855,6 +855,10 @@
     <string name="mihon_read_only">Somente leitura: os seus arquivos do Mihon nunca são alterados</string>
     <string name="mihon_scanning">Lendo a pasta…</string>
     <string name="mihon_no_folder">Escolha a sua pasta do Mihon uma vez. Ela fica guardada, e nada dentro dela é alterado.</string>
+    <string name="mihon_side_save">Pasta de gravação</string>
+    <string name="mihon_side_none">ainda por escolher</string>
+    <string name="mihon_save_note">Gravável: um lote escreve aqui os seus capítulos</string>
+    <string name="mihon_no_save_folder">Ainda não há pasta de gravação. Escolha uma, e um lote escreverá aí os seus capítulos.</string>
     <string name="mihon_gone">Esta pasta já não pode ser lida. Escolha-a de novo.</string>
     <string name="mihon_empty">Nenhuma série nesta pasta. Escolha a que tem local/ e downloads/.</string>
     <string name="mihon_refresh">Varrer de novo</string>

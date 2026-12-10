@@ -855,6 +855,10 @@
     <string name="mihon_read_only">सिर्फ़ पढ़ने के लिए: आपकी Mihon फ़ाइलें कभी नहीं बदली जातीं</string>
     <string name="mihon_scanning">फ़ोल्डर पढ़ा जा रहा है…</string>
     <string name="mihon_no_folder">Mihon फ़ोल्डर एक बार चुनें। यह याद रहता है, और इसके अंदर कुछ भी कभी नहीं बदला जाता।</string>
+    <string name="mihon_side_save">सहेजने का फ़ोल्डर</string>
+    <string name="mihon_side_none">अभी नहीं चुना</string>
+    <string name="mihon_save_note">लिखने योग्य: बैच अपने अध्याय यहाँ लिखता है</string>
+    <string name="mihon_no_save_folder">अभी कोई सहेजने का फ़ोल्डर नहीं। एक चुनें, और बैच अपने अध्याय वहाँ लिखेगा।</string>
     <string name="mihon_gone">यह फ़ोल्डर अब पढ़ा नहीं जा सकता। इसे फिर से चुनें।</string>
     <string name="mihon_empty">इस फ़ोल्डर में कोई सीरीज़ नहीं है। वह फ़ोल्डर चुनें जिसमें local/ और downloads/ हों।</string>
     <string name="mihon_refresh">फिर से पढ़ें</string>

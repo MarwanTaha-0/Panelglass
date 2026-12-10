@@ -839,6 +839,10 @@
     <string name="mihon_read_only">Hanya baca: file Mihon tidak pernah diubah</string>
     <string name="mihon_scanning">Membaca folder…</string>
     <string name="mihon_no_folder">Pilih folder Mihon sekali. Folder ini diingat, dan tidak ada isinya yang pernah diubah.</string>
+    <string name="mihon_side_save">Folder simpanan</string>
+    <string name="mihon_side_none">belum dipilih</string>
+    <string name="mihon_save_note">Bisa ditulis: batch menulis babnya di sini</string>
+    <string name="mihon_no_save_folder">Belum ada folder simpanan. Pilih satu, dan batch menulis babnya di sana.</string>
     <string name="mihon_gone">Folder ini tidak bisa dibaca lagi. Pilih lagi.</string>
     <string name="mihon_empty">Tidak ada seri di folder ini. Pilih folder yang berisi local/ dan downloads/.</string>
     <string name="mihon_refresh">Baca ulang</string>

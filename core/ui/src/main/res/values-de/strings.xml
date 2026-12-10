@@ -855,6 +855,10 @@
     <string name="mihon_read_only">Nur Lesen: deine Mihon-Dateien werden nie verändert</string>
     <string name="mihon_scanning">Ordner wird gelesen…</string>
     <string name="mihon_no_folder">Wähle deinen Mihon-Ordner einmal. Er wird gemerkt, und darin wird nie etwas verändert.</string>
+    <string name="mihon_side_save">Speicherordner</string>
+    <string name="mihon_side_none">noch nicht gewählt</string>
+    <string name="mihon_save_note">Beschreibbar: ein Stapel schreibt seine Kapitel hierhin</string>
+    <string name="mihon_no_save_folder">Noch kein Speicherordner. Wähle einen, und ein Stapel schreibt seine Kapitel dorthin.</string>
     <string name="mihon_gone">Dieser Ordner kann nicht mehr gelesen werden. Wähle ihn erneut.</string>
     <string name="mihon_empty">Keine Serien in diesem Ordner. Wähle den mit local/ und downloads/.</string>
     <string name="mihon_refresh">Erneut scannen</string>
