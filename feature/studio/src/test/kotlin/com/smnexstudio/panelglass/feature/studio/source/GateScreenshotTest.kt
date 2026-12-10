@@ -5,10 +5,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.ui.PanelglassTheme
 import org.junit.Rule
@@ -30,7 +30,7 @@ import java.io.File
 @Config(sdk = [34], qualifiers = "w411dp-h914dp-xxhdpi")
 class GateScreenshotTest {
 
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val questions = listOf(
         BatchPreflight.Question.ChapterExists(7f, "Ch 007 - The Gate"),
@@ -63,12 +63,19 @@ class GateScreenshotTest {
         capture("gate-one-question")
     }
 
+    /**
+     * Draws the window the content is in. Compose's own captureToImage waits for a real draw pass, which a headless
+     * render never performs, so it times out; drawing the view hierarchy onto a bitmap is what a headless run can do.
+     */
     private fun capture(name: String) {
         val dir = File("build/screenshots").apply { mkdirs() }
         runCatching {
             compose.waitForIdle()
-            val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-            File(dir, "$name.png").outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            val view = compose.activity.window.decorView
+            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(bitmap))
+            File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            if (view.width < 2 || view.height < 2) File(dir, "$name-empty.txt").writeText("decor ${view.width}x${view.height}")
         }.onFailure { e ->
             // The reason a render did not happen belongs in the artifact too: a test's own output does not reach the
             // job log, and an empty artifact with no explanation costs a whole round trip to find out.
