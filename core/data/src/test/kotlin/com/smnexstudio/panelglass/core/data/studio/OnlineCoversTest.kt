@@ -1,0 +1,150 @@
+package com.smnexstudio.panelglass.core.data.studio
+
+import kotlinx.coroutines.test.runTest
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+
+/**
+ * The three catalogues' answers, the rule that decides which cover may be preselected, and the order the chain asks them.
+ *
+ * The rule is the part that matters: a cover chosen for the wrong series is a silent error the user only notices once it
+ * is in the folder, so every case that must leave the choice open is written down here.
+ */
+class OnlineCoversTest {
+    private lateinit var anilist: MockWebServer
+    private lateinit var mangaDex: MockWebServer
+    private lateinit var kitsu: MockWebServer
+
+    @BeforeEach fun setUp() {
+        anilist = MockWebServer().apply { start() }
+        mangaDex = MockWebServer().apply { start() }
+        kitsu = MockWebServer().apply { start() }
+    }
+
+    @AfterEach fun tearDown() {
+        anilist.shutdown()
+        mangaDex.shutdown()
+        kitsu.shutdown()
+    }
+
+    private fun cover(titles: List<String>, service: CoverService = CoverService.ANILIST, id: String = "1") =
+        OnlineCover(titles, 2018, service, id, "https://example.invalid/$id.jpg")
+
+    private fun anilistBody(vararg ids: Int): String =
+        """{"data":{"Page":{"media":[${ids.joinToString(",") { """{"id":$it,"title":{"romaji":"Solo Leveling"},"coverImage":{"large":"https://s4.anilist.co/$it.jpg"}}""" }}]}}}"""
+
+    private fun mangaDexBody(vararg ids: String): String =
+        """{"result":"ok","data":[${ids.joinToString(",") { """{"id":"$it","attributes":{"title":{"en":"Solo Leveling"}},"relationships":[{"type":"cover_art","attributes":{"fileName":"$it.jpg"}}]}""" }}]}"""
+
+    private fun kitsuBody(vararg ids: String): String =
+        """{"data":[${ids.joinToString(",") { """{"id":"$it","attributes":{"canonicalTitle":"Solo Leveling","posterImage":{"medium":"https://media.kitsu.app/$it.jpg"}}}""" }}]}"""
+
+    private suspend fun OnlineCovers.searchHere(name: String) = coversFor(
+        name, anilist.url("/").toString(), mangaDex.url("/manga").toString(), kitsu.url("/manga").toString(),
+    )
+
+    @Test fun aFolderNameThatDiffersOnlyByPunctuationIsTheSameName() {
+        assertTrue(CoverSearch.matches("Solo_Leveling (Manhwa)", cover(listOf("solo leveling manhwa"))))
+        assertTrue(CoverSearch.matches("  THE   Solo Leveling ", cover(listOf("Solo Leveling"))))
+        assertTrue(CoverSearch.matches("Bakemonogatari", cover(listOf("Bakémonogatari"))))
+    }
+
+    @Test fun theSequelIsNotPreselectedWhileTheRealSeriesIsOnScreen() {
+        val sequel = cover(listOf("Na Honjaman Level Up: Ragnarok"), id = "2")
+        val first = cover(listOf("Na Honjaman Level Up", "Solo Leveling"), id = "1")
+        assertEquals(first, CoverSearch.preselect("Solo Leveling", listOf(sequel, first)))
+    }
+
+    /**
+     * A lone result is preselected whatever it is called, which is the settled rule: there is nothing to choose between,
+     * so the tile's own title and year are what keep a wrong single answer visible instead of silent.
+     */
+    @Test fun aLoneResultIsPreselectedEvenWhenItIsTheSequel() {
+        val sequel = cover(listOf("Na Honjaman Level Up: Ragnarok"), id = "2")
+        assertEquals(sequel, CoverSearch.preselect("Solo Leveling", listOf(sequel)))
+    }
+
+    @Test fun aSingleAniListResultIsPreselectedEvenWhenTheNamesDiffer() {
+        val only = cover(listOf("Na Honjaman Level Up"))
+        assertEquals(only, CoverSearch.preselect("Solo Leveling", listOf(only)))
+    }
+
+    @Test fun twoResultsWithNoMatchingNameLeaveTheChoiceOpen() {
+        assertNull(CoverSearch.preselect("Solo Leveling", listOf(cover(listOf("Something Else"), id = "1"), cover(listOf("Another"), id = "2"))))
+    }
+
+    @Test fun mangaDexAndKitsuResultsAreNeverPreselected() {
+        val md = cover(listOf("Solo Leveling"), CoverService.MANGADEX, "md")
+        val ki = cover(listOf("Solo Leveling"), CoverService.KITSU, "k")
+        assertNull(CoverSearch.preselect("Solo Leveling", listOf(md, ki)))
+    }
+
+    @Test fun aFolderNamedAfterItsNumberDoesNotMatchTheSeries() {
+        assertNull(CoverSearch.preselect("Solo Leveling 01", listOf(cover(listOf("Solo Leveling"), id = "1"), cover(listOf("Solo Leveling: Ragnarok"), id = "2"))))
+    }
+
+    @Test fun anAnswerWithNoPictureIsNotACandidate() {
+        assertTrue(CoverSearch.parseAniList("""{"data":{"Page":{"media":[{"id":1,"title":{"romaji":"Solo Leveling"},"coverImage":{}}]}}}""").isEmpty())
+        assertTrue(CoverSearch.parseKitsu("""{"data":[{"id":"1","attributes":{"canonicalTitle":"Solo Leveling","posterImage":{}}}]}""").isEmpty())
+    }
+
+    @Test fun anilistsNotFoundIsAnEmptyResultRatherThanAFailure() {
+        assertTrue(CoverSearch.parseAniList("""{"errors":[{"message":"Not Found."}],"data":{"Media":null}}""").isEmpty())
+        assertTrue(CoverSearch.parseAniList("not json at all").isEmpty())
+    }
+
+    @Test fun mangaDexBuildsThePictureAddressFromTheCoverRelationship() {
+        val found = CoverSearch.parseMangaDex("""{"result":"ok","data":[{"id":"32d76d19","attributes":{"title":{"en":"Solo Leveling"},"year":2018},"relationships":[{"type":"cover_art","attributes":{"fileName":"abc.jpg"}}]}]}""")
+        assertEquals(1, found.size)
+        assertEquals("https://uploads.mangadex.org/covers/32d76d19/abc.jpg", found.first().imageUrl)
+        assertEquals(CoverService.MANGADEX, found.first().service)
+    }
+
+    @Test fun kitsuReadsItsPosterAndTheYearFromItsStartDate() {
+        val found = CoverSearch.parseKitsu("""{"data":[{"id":"54114","attributes":{"canonicalTitle":"Solo Leveling","titles":{"en_jp":"Boku dake Level Up na Ken"},"startDate":"2018-03-04","posterImage":{"medium":"https://media.kitsu.app/m.jpg"}}}]}""")
+        assertEquals(1, found.size)
+        assertEquals(CoverService.KITSU, found.first().service)
+        assertEquals(2018, found.first().year)
+        assertEquals("https://media.kitsu.app/m.jpg", found.first().imageUrl)
+    }
+
+    @Test fun threeAniListAnswersFillTheTilesAndAskNoOneElse() = runTest {
+        anilist.enqueue(MockResponse().setBody(anilistBody(1, 2, 3)))
+        val found = OnlineCovers().searchHere("Solo Leveling")
+        assertEquals(3, found.size)
+        assertEquals(0, mangaDex.requestCount)
+        assertEquals(0, kitsu.requestCount)
+    }
+
+    @Test fun aGapLeftByAniListIsFilledFromMangaDex() = runTest {
+        anilist.enqueue(MockResponse().setBody(anilistBody(1)))
+        mangaDex.enqueue(MockResponse().setBody(mangaDexBody("a", "b")))
+        val found = OnlineCovers().searchHere("Solo Leveling")
+        assertEquals(3, found.size)
+        assertEquals(2, found.count { it.service == CoverService.MANGADEX })
+        assertEquals(0, kitsu.requestCount)
+    }
+
+    @Test fun kitsuIsAskedOnlyWhenBothOthersLeftTheTilesShort() = runTest {
+        anilist.enqueue(MockResponse().setResponseCode(404).setBody("""{"errors":[{"message":"Not Found."}]}"""))
+        mangaDex.enqueue(MockResponse().setBody(mangaDexBody("a")))
+        kitsu.enqueue(MockResponse().setBody(kitsuBody("k1", "k2")))
+        val found = OnlineCovers().searchHere("Solo Leveling")
+        assertEquals(3, found.size)
+        assertEquals(1, kitsu.requestCount)
+    }
+
+    @Test fun aSeriesAlreadyAnsweredIsNotAskedAgain() = runTest {
+        anilist.enqueue(MockResponse().setBody(anilistBody(1, 2, 3)))
+        val covers = OnlineCovers()
+        covers.searchHere("Solo Leveling")
+        covers.searchHere("solo_leveling")
+        assertEquals(1, anilist.requestCount)
+    }
+}

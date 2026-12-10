@@ -1,0 +1,308 @@
+package com.smnexstudio.panelglass.core.data.studio
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.text.Normalizer
+import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Where a cover picture came from, kept with the pick so the screen can say it and offer to remove it. */
+enum class CoverService { ANILIST, MANGADEX, KITSU }
+
+/**
+ * One cover a catalogue offers for a series.
+ *
+ * [titles] holds every name the catalogue knows the series by, because the name in the folder is written by whoever
+ * downloaded it: "Solo Leveling" in a folder is "Na Honjaman Level Up" in AniList's romaji, and a match on only one of
+ * them would refuse to preselect a cover that is obviously right.
+ */
+data class OnlineCover(
+    val titles: List<String>,
+    val year: Int?,
+    val service: CoverService,
+    val catalogueId: String,
+    val imageUrl: String,
+) {
+    /** What the tile says: the catalogue's own name, not the folder's. */
+    val display: String get() = titles.firstOrNull().orEmpty()
+}
+
+/**
+ * Reading the three catalogues' answers, and deciding which cover may be preselected.
+ *
+ * All three are read without a key and without an account, which is why they are these three: a cover is a nicety beside
+ * the batch, not something that may cost the user a subscription. The parsing lives here rather than in the client so it
+ * can be tested on the JVM against real response bodies, and so a change in any answer fails a test instead of a screen.
+ */
+object CoverSearch {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /**
+     * AniList answers a GraphQL POST. The page query is asked rather than the single-media one because one request can
+     * then fill the three tiles, and the query is a constant with only the search term interpolated, escaped.
+     */
+    fun anilistBody(seriesName: String): String =
+        """{"query":"query(${'$'}s:String){Page(perPage:5){media(search:${'$'}s,type:MANGA){id title{romaji english} synonyms startDate{year} coverImage{large}}}}","variables":{"s":${quote(seriesName)}}}"""
+
+    /** The search term as a JSON string literal, escaped rather than pasted: a folder may be called anything. */
+    private fun quote(s: String): String = buildString {
+        append('"')
+        for (c in s) when {
+            c == '"' -> append("\\\"")
+            c == '\\' -> append("\\\\")
+            c == '\n' -> append("\\n")
+            c == '\r' -> append("\\r")
+            c == '\t' -> append("\\t")
+            c < ' ' -> append("\\u%04x".format(c.code))
+            else -> append(c)
+        }
+        append('"')
+    }
+
+    /** AniList's page of results in its own order. An error body, a missing page and an empty page all read as none. */
+    fun parseAniList(body: String): List<OnlineCover> {
+        val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return emptyList()
+        val page = root["data"]?.let { runCatching { it.jsonObject["Page"]?.jsonObject }.getOrNull() } ?: return emptyList()
+        val media = page["media"]?.let { runCatching { it.jsonArray }.getOrNull() } ?: return emptyList()
+        return media.mapNotNull { element ->
+            val m = runCatching { element.jsonObject }.getOrNull() ?: return@mapNotNull null
+            val image = m["coverImage"]?.let { runCatching { it.jsonObject["large"]?.jsonPrimitive?.contentOrNull }.getOrNull() }
+            if (image.isNullOrBlank()) return@mapNotNull null
+            val titles = ArrayList<String>()
+            m["title"]?.let { t ->
+                val o = runCatching { t.jsonObject }.getOrNull()
+                listOf("romaji", "english").forEach { key ->
+                    o?.get(key)?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let(titles::add)
+                }
+            }
+            m["synonyms"]?.let { s ->
+                runCatching { s.jsonArray }.getOrNull()?.forEach { synonym ->
+                    synonym.jsonPrimitive.contentOrNull?.takeIf { it.isNotBlank() }?.let(titles::add)
+                }
+            }
+            if (titles.isEmpty()) return@mapNotNull null
+            val id = m["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            val year = m["startDate"]?.let { d -> runCatching { d.jsonObject["year"]?.jsonPrimitive?.intOrNull }.getOrNull() }
+            OnlineCover(titles.distinct(), year, CoverService.ANILIST, id, image)
+        }
+    }
+
+    /**
+     * MangaDex answers a list of manga with their cover attached as a relationship; the picture's address is built from
+     * the manga's id and the file name, which is the only way that catalogue publishes it.
+     */
+    fun parseMangaDex(body: String): List<OnlineCover> {
+        val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return emptyList()
+        val data = root["data"]?.let { runCatching { it.jsonArray }.getOrNull() } ?: return emptyList()
+        return data.mapNotNull { element ->
+            val m = runCatching { element.jsonObject }.getOrNull() ?: return@mapNotNull null
+            val id = m["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            val fileName = runCatching {
+                m["relationships"]?.jsonArray?.firstOrNull { it.jsonObject["type"]?.jsonPrimitive?.contentOrNull == "cover_art" }
+                    ?.jsonObject?.get("attributes")?.jsonObject?.get("fileName")?.jsonPrimitive?.contentOrNull
+            }.getOrNull() ?: return@mapNotNull null
+            val titles = ArrayList<String>()
+            m["attributes"]?.let { a ->
+                val attrs = runCatching { a.jsonObject }.getOrNull() ?: return@let
+                attrs["title"]?.let { t ->
+                    runCatching { t.jsonObject }.getOrNull()?.forEach { (_, v) ->
+                        v.jsonPrimitive.contentOrNull?.takeIf { it.isNotBlank() }?.let(titles::add)
+                    }
+                }
+                attrs["altTitles"]?.let { alt ->
+                    runCatching { alt.jsonArray }.getOrNull()?.forEach { entry ->
+                        runCatching { entry.jsonObject }.getOrNull()?.forEach { (_, v) ->
+                            v.jsonPrimitive.contentOrNull?.takeIf { it.isNotBlank() }?.let(titles::add)
+                        }
+                    }
+                }
+            }
+            if (titles.isEmpty()) return@mapNotNull null
+            val year = m["attributes"]?.let { a -> runCatching { a.jsonObject["year"]?.jsonPrimitive?.intOrNull }.getOrNull() }
+            OnlineCover(titles.distinct(), year, CoverService.MANGADEX, id, "https://uploads.mangadex.org/covers/$id/$fileName")
+        }
+    }
+
+    /**
+     * Kitsu answers JSON:API: titles in `titles`, a start date as text, and a poster under `posterImage`. Its `data: []`
+     * is how it says it found nothing.
+     */
+    fun parseKitsu(body: String): List<OnlineCover> {
+        val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return emptyList()
+        val data = root["data"]?.let { runCatching { it.jsonArray }.getOrNull() } ?: return emptyList()
+        return data.mapNotNull { element ->
+            val m = runCatching { element.jsonObject }.getOrNull() ?: return@mapNotNull null
+            val attrs = m["attributes"]?.let { runCatching { it.jsonObject }.getOrNull() } ?: return@mapNotNull null
+            val image = attrs["posterImage"]?.let { p ->
+                runCatching {
+                    val o = p.jsonObject
+                    (o["medium"] ?: o["original"] ?: o["large"])?.jsonPrimitive?.contentOrNull
+                }.getOrNull()
+            }
+            if (image.isNullOrBlank()) return@mapNotNull null
+            val titles = ArrayList<String>()
+            attrs["canonicalTitle"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let(titles::add)
+            attrs["titles"]?.let { t ->
+                runCatching { t.jsonObject }.getOrNull()?.forEach { (_, v) ->
+                    v.jsonPrimitive.contentOrNull?.takeIf { it.isNotBlank() }?.let(titles::add)
+                }
+            }
+            if (titles.isEmpty()) return@mapNotNull null
+            val id = m["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            val year = attrs["startDate"]?.jsonPrimitive?.contentOrNull?.take(4)?.toIntOrNull()
+            OnlineCover(titles.distinct(), year, CoverService.KITSU, id, image)
+        }
+    }
+
+    /**
+     * The name two titles are compared by: lowercase, accents dropped, every run of punctuation or spacing turned into
+     * one space, one leading article dropped. It is deliberately blunt, because the two sides are written by different
+     * people: "Solo_Leveling (Manhwa)" and "solo leveling manhwa" have to be the same name for the comparison to be
+     * worth anything.
+     */
+    fun normalise(name: String): String {
+        val folded = Normalizer.normalize(name, Normalizer.Form.NFD).replace(ACCENT, "")
+        val spaced = folded.lowercase().replace(NOT_WORD, " ").trim()
+        return spaced.removePrefix("the ").removePrefix("a ").removePrefix("an ").trim()
+    }
+
+    /** Whether a cover's catalogue name is the folder's series name, by the rule above and nothing looser. */
+    fun matches(seriesName: String, cover: OnlineCover): Boolean {
+        val folder = normalise(seriesName)
+        if (folder.isEmpty()) return false
+        return cover.titles.any { normalise(it) == folder }
+    }
+
+    /**
+     * The cover that may be preselected, or null.
+     *
+     * Only AniList's results are eligible, because only its ordering was checked: MangaDex returned the sequel as its
+     * first hit for "Solo Leveling" and Kitsu returns the same series twice under two names. A name that matches is the
+     * only evidence there is, so it decides; a single result is the one case a different name may still be preselected,
+     * because there is nothing to choose between. A wrong default is worse than no default.
+     */
+    fun preselect(seriesName: String, results: List<OnlineCover>): OnlineCover? {
+        val eligible = results.filter { it.service == CoverService.ANILIST }
+        eligible.firstOrNull { matches(seriesName, it) }?.let { return it }
+        return eligible.singleOrNull()
+    }
+
+    private val ACCENT = Regex("\\p{Mn}+")
+    private val NOT_WORD = Regex("[^\\p{L}\\p{N}]+")
+}
+
+/**
+ * The catalogues, asked in order and only as far as needed, without a key.
+ *
+ * The chain stops as soon as it has [TILES] covers: AniList almost always fills them in one request, so a screen opening
+ * normally costs one request, and the next catalogue is asked only when the one before it left a gap. The answers are
+ * kept per series for the life of the process, so going back to the screen and returning to it costs nothing.
+ */
+@Singleton
+class OnlineCovers @Inject constructor() {
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .build()
+
+    /** One answer per series name, kept so a reopened screen does not ask again. */
+    private val remembered = HashMap<String, List<OnlineCover>>()
+
+    /** Up to [TILES] covers for a series: AniList, then MangaDex, then Kitsu, stopping as soon as the tiles are full. */
+    suspend fun coversFor(seriesName: String): List<OnlineCover> = coversFor(seriesName, ANILIST, MANGA_DEX, KITSU)
+
+    /**
+     * The same chain against given addresses, so a test can answer each step without the network: which catalogue is
+     * asked, in what order, and how many requests it costs is exactly what cannot be proven against a live service.
+     */
+    internal suspend fun coversFor(
+        seriesName: String,
+        anilistUrl: String,
+        mangaDexUrl: String,
+        kitsuUrl: String,
+    ): List<OnlineCover> = withContext(Dispatchers.IO) {
+        remembered[CoverSearch.normalise(seriesName)]?.let { return@withContext it }
+        val found = ArrayList<OnlineCover>()
+        fun add(more: List<OnlineCover>) {
+            for (cover in more) {
+                if (found.size >= TILES) return
+                if (found.none { it.service == cover.service && it.catalogueId == cover.catalogueId }) found += cover
+            }
+        }
+        add(runCatching { anilist(seriesName, anilistUrl) }.getOrDefault(emptyList()))
+        if (found.size < TILES) add(runCatching { mangaDex(seriesName, mangaDexUrl) }.getOrDefault(emptyList()))
+        if (found.size < TILES) add(runCatching { kitsu(seriesName, kitsuUrl) }.getOrDefault(emptyList()))
+        val answer = found.take(TILES)
+        // An empty answer is remembered too: a series the catalogues do not know should not be asked again on every open.
+        remembered[CoverSearch.normalise(seriesName)] = answer
+        answer
+    }
+
+    private fun anilist(seriesName: String, anilistUrl: String): List<OnlineCover> {
+        val request = Request.Builder()
+            .url(anilistUrl)
+            .post(CoverSearch.anilistBody(seriesName).toRequestBody(JSON))
+            .header("Accept", "application/json")
+            .build()
+        http.newCall(request).execute().use { response ->
+            // A search that found nothing answers 404 with an error body; that is an empty result, not a failure.
+            if (!response.isSuccessful && response.code != 404) return emptyList()
+            return CoverSearch.parseAniList(response.body?.string().orEmpty())
+        }
+    }
+
+    private fun mangaDex(seriesName: String, mangaDexUrl: String): List<OnlineCover> {
+        val url = mangaDexUrl.toHttpUrlOrNull()!!.newBuilder()
+            .addQueryParameter("title", seriesName)
+            .addQueryParameter("limit", "5")
+            .addQueryParameter("includes[]", "cover_art")
+            .build()
+        http.newCall(Request.Builder().url(url).header("Accept", "application/json").build()).execute().use { response ->
+            if (!response.isSuccessful) return emptyList()
+            return CoverSearch.parseMangaDex(response.body?.string().orEmpty())
+        }
+    }
+
+    private fun kitsu(seriesName: String, kitsuUrl: String): List<OnlineCover> {
+        val url = kitsuUrl.toHttpUrlOrNull()!!.newBuilder()
+            .addQueryParameter("filter[text]", seriesName)
+            .addQueryParameter("page[limit]", "5")
+            .build()
+        http.newCall(Request.Builder().url(url).header("Accept", "application/vnd.api+json").build()).execute().use { response ->
+            if (!response.isSuccessful) return emptyList()
+            return CoverSearch.parseKitsu(response.body?.string().orEmpty())
+        }
+    }
+
+    /** The picked cover's bytes, read once and written into the app's own cover file. */
+    suspend fun image(imageUrl: String): ByteArray? = withContext(Dispatchers.IO) {
+        runCatching {
+            val url = imageUrl.toHttpUrlOrNull() ?: return@runCatching null
+            if (url.scheme != "https") return@runCatching null
+            http.newCall(Request.Builder().url(url).build()).execute().use { r ->
+                if (!r.isSuccessful) null else r.body?.bytes()
+            }
+        }.getOrNull()
+    }
+
+    companion object {
+        /** The cover grid shows six tiles, three of them from these catalogues. */
+        const val TILES = 3
+        private const val ANILIST = "https://graphql.anilist.co"
+        private const val MANGA_DEX = "https://api.mangadex.org/manga"
+        private const val KITSU = "https://kitsu.io/api/edge/manga"
+        private val JSON = "application/json; charset=utf-8".toMediaType()
+    }
+}
