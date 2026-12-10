@@ -64,12 +64,15 @@ class GateScreenshotTest {
     }
 
     private fun capture(name: String) {
-        compose.waitForIdle()
+        val dir = File("build/screenshots").apply { mkdirs() }
         runCatching {
+            compose.waitForIdle()
             val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-            val dir = File("build/screenshots").apply { mkdirs() }
             File(dir, "$name.png").outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-            println("screenshot written: ${File(dir, "$name.png").absolutePath} (${bitmap.width}x${bitmap.height})")
-        }.onFailure { println("screenshot $name could not be drawn: $it") }
+        }.onFailure { e ->
+            // The reason a render did not happen belongs in the artifact too: a test's own output does not reach the
+            // job log, and an empty artifact with no explanation costs a whole round trip to find out.
+            File(dir, "$name-failure.txt").writeText(e.stackTraceToString())
+        }
     }
 }
