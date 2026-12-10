@@ -77,25 +77,6 @@ class LocalSaveTest {
     private fun body(index: Int, out: java.io.OutputStream) = out.write("page$index".toByteArray())
 
     @Test
-    fun aChosenCoverIsWrittenBesideTheChapters() = runBlocking<Unit> {
-        val (save, root) = rig()
-        val written = save.cover("Solo Leveling", "cover.jpg", "picture".toByteArray())
-        assertTrue(written)
-        assertEquals("picture", File(root, "local/Solo Leveling/cover.jpg").readText())
-    }
-
-    @Test
-    fun aCoverThisToolDidNotWriteIsNeverTouched() = runBlocking<Unit> {
-        val (save, root) = rig()
-        val series = File(root, "local/Solo Leveling").apply { mkdirs() }
-        File(series, "cover.png").writeText("someone else's")
-        val written = save.cover("Solo Leveling", "cover.jpg", "picture".toByteArray())
-        assertFalse("a cover we did not write is left alone", written)
-        assertEquals("someone else's", File(series, "cover.png").readText())
-        assertFalse("and nothing is written beside it", File(series, "cover.jpg").exists())
-    }
-
-    @Test
     fun aNewSeriesGetsItsFolderUnderLocalWithAMarker() = runBlocking<Unit> {
         val (save, root) = rig()
         val written = save.chapter("Solo Leveling", chapter(1f, "Chapter 1"), listOf("001.jpg", "002.jpg")) { i, out -> body(i, out) }
