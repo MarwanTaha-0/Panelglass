@@ -87,7 +87,6 @@ import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.TokenCard
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.themeBackground
-import com.smnexstudio.panelglass.feature.studio.cover.CoverSheet
 import com.smnexstudio.panelglass.feature.studio.cover.CoverSource
 import com.smnexstudio.panelglass.feature.studio.cover.AniListCovers
 import com.smnexstudio.panelglass.feature.studio.cover.CoverCandidate
