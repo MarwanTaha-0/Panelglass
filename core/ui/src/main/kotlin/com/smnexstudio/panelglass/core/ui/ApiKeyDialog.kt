@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -65,7 +67,9 @@ fun StickerDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Box(Modifier.padding(end = 8.dp, bottom = 8.dp)) {
             val shape = RoundedCornerShape(24.dp)
-            Box(Modifier.matchParentSize().offset(x = 8.dp, y = 8.dp).clip(shape).background(Tokens.Yellow))
+            // Away from the card on the side it ends on, the way TokenCard's shadow does: right in English, left in Arabic.
+            val shadowX = if (LocalLayoutDirection.current == LayoutDirection.Rtl) (-8).dp else 8.dp
+            Box(Modifier.matchParentSize().offset(x = shadowX, y = 8.dp).clip(shape).background(Tokens.Yellow))
             Column(
                 Modifier.fillMaxWidth().clip(shape).background(Tokens.Card).border(2.5.dp, Tokens.Ink, shape).padding(22.dp),
             ) { content() }

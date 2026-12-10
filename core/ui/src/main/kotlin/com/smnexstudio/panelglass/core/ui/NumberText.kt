@@ -13,10 +13,14 @@ import java.util.Locale
  * as ٦٩/٠ while the badge beside it says "الصفحة 1": two kinds of digit on one card, which reads as a bug to anyone
  * holding the phone. Numbers here are Western in every language, so the wording comes from the resources and the
  * arguments are formatted with [Locale.US]; nothing else about the sentence changes.
+ *
+ * A string argument is wrapped in Unicode isolates (FSI…PDI) so a Latin run inside an Arabic sentence - a series name,
+ * a path like `local/Solo Leveling/Ch 015` - keeps its own direction and stays where the sentence puts it instead of
+ * dragging the words around it. The marks are invisible and change no word.
  */
 @Composable
 fun numberedString(@StringRes id: Int, vararg args: Any): String =
-    String.format(Locale.US, LocalContext.current.resources.getString(id), *args)
+    String.format(Locale.US, LocalContext.current.resources.getString(id), *args.map(::isolated).toTypedArray())
 
 /**
  * The plural form of [numberedString]: the count still picks the form the language asks for, and only the digits in the
@@ -25,8 +29,11 @@ fun numberedString(@StringRes id: Int, vararg args: Any): String =
 @Composable
 fun numberedPlural(@PluralsRes id: Int, count: Int, vararg args: Any): String {
     val resources = LocalContext.current.resources
-    return String.format(Locale.US, resources.getQuantityString(id, count), *args)
+    return String.format(Locale.US, resources.getQuantityString(id, count), *args.map(::isolated).toTypedArray())
 }
+
+/** First strong isolate … pop directional isolate: the bidi algorithm then reads [arg] as one run of its own. */
+private fun isolated(arg: Any): Any = if (arg is String) "\u2068$arg\u2069" else arg
 
 /**
  * Digits in [text] turned Western: the platform's own formatters write the digits of the device's language, so a size

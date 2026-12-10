@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -67,6 +68,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -174,11 +176,15 @@ fun TokenCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
     when (theme.light) {
         AppTheme.PANEL_POP -> {
             val shape = RoundedCornerShape(Radii.card)
+            // The shadow falls away from the card on the side the card ends: to the right in English, to the left in
+            // Arabic. The space it needs is reserved at `end`, so the offset has to follow the same side or the shadow
+            // lands under the card and leaves a gap on the other edge.
+            val shadowX = if (LocalLayoutDirection.current == LayoutDirection.Rtl) (-3.5).dp else 3.5.dp
             Box(modifier = modifier.fillMaxWidth().padding(end = 3.5.dp, bottom = 3.5.dp)) {
                 Box(
                     Modifier
                         .matchParentSize()
-                        .offset(x = 3.5.dp, y = 3.5.dp)
+                        .offset(x = shadowX, y = 3.5.dp)
                         .clip(shape)
                         .background(Tokens.Ink),
                 )
