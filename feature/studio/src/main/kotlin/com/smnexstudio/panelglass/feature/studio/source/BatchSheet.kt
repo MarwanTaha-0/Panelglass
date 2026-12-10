@@ -759,21 +759,28 @@ internal fun GateSheetBody(
 ) {
     // As tall as the questions need and no taller, up to the sheet's cap: the questions scroll inside the sheet and the
     // answers stay at its foot, so the primary button lands in the same place whether there is one question or twenty.
+    // The cover is a screen of its own when it is the only thing to decide, with the words Marwan approved for it: a
+    // count of "1 thing to decide" over a picture grid reads like a warning about the grid, which is not what it is.
+    val coverOnly = folder == null && questions.size == 1 && questions[0] is BatchPreflight.Question.CoverChoice
     Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
             Text(
-                stringResource(UiR.string.studio_gate_title), fontFamily = headingFont(), fontWeight = FontWeight.W800,
+                stringResource(if (coverOnly) UiR.string.studio_cover_screen_title else UiR.string.studio_gate_title),
+                fontFamily = headingFont(), fontWeight = FontWeight.W800,
                 fontSize = 20.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
             )
             Text(
-                stringResource(UiR.string.studio_gate_note), fontSize = 12.sp, color = Tokens.InkFaint,
+                stringResource(if (coverOnly) UiR.string.studio_cover_screen_note else UiR.string.studio_gate_note),
+                fontSize = 12.sp, color = Tokens.InkFaint,
                 modifier = Modifier.padding(start = 4.dp, top = 2.dp),
             )
             // How many there are, in the sheet's own words: with the list scrolling at the cap, the count is what tells
-            // him the list he can see is not the whole of it.
-            Text(
-                pluralStringResource(UiR.plurals.studio_gate_questions, questions.size, questions.size),
-                fontSize = 12.sp, color = Tokens.InkSoft, modifier = Modifier.padding(start = 4.dp, top = 6.dp),
-            )
+            // him the list he can see is not the whole of it. The cover screen has one question by construction.
+            if (!coverOnly) {
+                Text(
+                    pluralStringResource(UiR.plurals.studio_gate_questions, questions.size, questions.size),
+                    fontSize = 12.sp, color = Tokens.InkSoft, modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+                )
+            }
             Spacer(Modifier.height(10.dp))
             SheetScroller(
                 Modifier.weight(1f, fill = false).fillMaxWidth(),
@@ -801,7 +808,9 @@ internal fun GateSheetBody(
                     }
                 }
                 questions.forEach { question ->
-                    Text(gateLine(question), fontSize = 14.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp))
+                    if (!coverOnly) {
+                        Text(gateLine(question), fontSize = 14.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp))
+                    }
                     if (question is BatchPreflight.Question.CoverChoice) {
                         CoverGrid(
                             covers = covers,
@@ -817,6 +826,28 @@ internal fun GateSheetBody(
                 }
             }
             Spacer(Modifier.height(12.dp))
+            if (coverOnly) {
+                PrimaryPill(
+                    text = stringResource(
+                        if (chosenCover != null) UiR.string.studio_gate_start_cover else UiR.string.studio_gate_start_no_cover,
+                    ),
+                    onClick = { onChoice(MihonViewModel.GateChoice.START_ALL) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
+                    TextAction(
+                        stringResource(UiR.string.studio_cover_cancel),
+                        onClick = { onChoice(MihonViewModel.GateChoice.CANCEL) },
+                    )
+                }
+                Text(
+                    stringResource(UiR.string.studio_cover_keep_note), fontSize = 12.sp, color = Tokens.InkFaint,
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(8.dp))
+                return@Column
+            }
             // The choices, each saying what happens to the chapters it is about and to the rest. What can be offered
             // is the questions' call, not this sheet's: a folder only the user can choose blocks everything, and
             // leaving chapters out is only offered when there are chapters to leave out.
@@ -968,7 +999,6 @@ private fun CoverGrid(
                             picture = thumbs[item.catalogueId]?.let { bitmap -> { CoverBitmap(bitmap) } },
                             title = item.display,
                             meta = listOfNotNull(item.year?.toString(), item.service.label()).joinToString(" · "),
-                            alias = item.alias,
                         )
                         is CoverCandidate -> CoverTile(
                             picked = pickedFolder != null && pickedFolder == item.uri,
@@ -978,14 +1008,31 @@ private fun CoverGrid(
                             },
                             modifier = Modifier.weight(1f),
                             picture = { Cover(item.uri, Modifier.matchParentSize()) },
-                            title = item.label,
+                            title = coverTitle(item),
                             meta = stringResource(UiR.string.studio_cover_from_folder),
-                            alias = null,
                         )
                     }
                 }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
+        }
+        // What he picked, spelled out under the grid: the tiles carry only what tells two of them apart, and the other
+        // name a catalogue lists belongs here, where it has a whole line and cannot be cut to "Na Honjaman Lev…".
+        val pickedLine = when {
+            pickedCatalogue != null -> online.firstOrNull { it.catalogueId == pickedCatalogue }?.let { cover ->
+                val head = listOfNotNull(cover.display, cover.year?.toString(), cover.service.label()).joinToString(" · ")
+                cover.alias?.let { head + " · " + stringResource(UiR.string.studio_cover_also, it) } ?: head
+            }
+            pickedFolder != null -> covers.firstOrNull { it.uri == pickedFolder }?.let { cover ->
+                listOf(coverTitle(cover), stringResource(UiR.string.studio_cover_from_folder)).joinToString(" · ")
+            }
+            else -> null
+        }
+        if (pickedLine != null) {
+            Text(
+                pickedLine, fontSize = 11.sp, color = Tokens.InkSoft,
+                modifier = Modifier.padding(start = 4.dp, top = 1.dp, bottom = 8.dp),
+            )
         }
         // Not a tile: a full-width answer, so it cannot be mistaken for a seventh picture and cannot compete with the
         // pictures for attention. Picking it is how the folder keeps whatever cover it already has.
@@ -1013,7 +1060,6 @@ private fun CoverTile(
     picture: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)?,
     title: String,
     meta: String,
-    alias: String?,
 ) {
     Column(
         modifier = modifier
@@ -1033,15 +1079,20 @@ private fun CoverTile(
         Text(
             meta, fontSize = 10.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
-        if (alias != null) {
-            Text(
-                stringResource(UiR.string.studio_cover_also, alias), fontSize = 10.sp, color = Tokens.InkFaint,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 1.dp),
-            )
-        }
     }
 }
+
+/**
+ * The name of a folder picture: the page it is and the chapter it came from, because two first pages of two chapters
+ * are otherwise the same tile with the same words. A series cover file has no chapter, so it keeps the series' name.
+ */
+@Composable
+private fun coverTitle(cover: CoverCandidate): String =
+    if (cover.page != null && cover.chapter != null) {
+        stringResource(UiR.string.studio_cover_page_chapter, cover.page, cover.chapter)
+    } else {
+        cover.label
+    }
 
 /** A catalogue picture, drawn from the bytes the search already fetched: the grid never loads an image while scrolling. */
 @Composable

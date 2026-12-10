@@ -122,7 +122,9 @@ class GateScreenshotTest {
      */
     @Test
     fun theCoverGridShowsThreeCatalogPicturesThenTheFoldersOwn() {
-        val folder = (1..3).map { CoverCandidate(Uri.parse("content://mihon/cover-$it.jpg"), "Chapter $it") }
+        val folder = (1..3).map {
+            CoverCandidate(Uri.parse("content://mihon/cover-$it.jpg"), "Chapter $it", page = 1, chapter = "00$it")
+        }
         val catalogue = listOf(
             OnlineCover(listOf("Solo Leveling", "Na Honjaman Level Up"), 2018, CoverService.ANILIST, "1", "https://s4.anilist.co/1.jpg"),
             OnlineCover(listOf("Only I Level Up"), 2014, CoverService.ANILIST, "2", "https://s4.anilist.co/2.jpg"),

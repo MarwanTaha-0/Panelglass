@@ -11,7 +11,13 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** One picture the user could put in the save folder as the series' cover. */
-data class CoverCandidate(val uri: Uri, val label: String)
+data class CoverCandidate(
+    val uri: Uri,
+    val label: String,
+    /** Which page of its chapter the picture is, and that chapter's number, so the tile can name the picture. */
+    val page: Int? = null,
+    val chapter: String? = null,
+)
 
 /**
  * The covers a series offers before a batch starts, and the bytes of the one he picks.
@@ -35,10 +41,22 @@ class CoverChoices @Inject constructor(
             if (found.size >= MOST) break
             if (chapter.format != ChapterFormat.FOLDER) continue
             val first = scan.pages(chapter).firstOrNull() ?: continue
-            found += CoverCandidate(first, chapter.title.ifEmpty { chapter.name })
+            found += CoverCandidate(
+                uri = first,
+                label = chapter.title.ifEmpty { chapter.name },
+                page = 1,
+                chapter = chapter.number?.let(::paddedNumber),
+            )
         }
         return found.take(MOST)
     }
+
+    /**
+     * A chapter number as a file name would carry it: three digits, so a tile reads "Ch 007" beside "Ch 012" instead of
+     * "Ch 7" beside "Ch 12". A half chapter keeps its fraction, because rounding it would name the wrong chapter.
+     */
+    private fun paddedNumber(n: Float): String =
+        if (n % 1f == 0f) String.format(java.util.Locale.US, "%03d", n.toInt()) else n.toString()
 
     /** The picked picture's own bytes, read the moment they are needed rather than held in memory. */
     suspend fun bytes(uri: Uri): ByteArray? = withContext(Dispatchers.IO) {
