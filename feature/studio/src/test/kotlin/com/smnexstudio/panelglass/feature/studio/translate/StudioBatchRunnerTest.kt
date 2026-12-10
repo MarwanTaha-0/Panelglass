@@ -140,7 +140,7 @@ class StudioBatchRunnerTest {
     /** A save that refuses one chapter and writes nothing: the case the problem record exists for. */
     private class FailingSaver(private val on: Long) : ChapterWriter {
         override suspend fun save(chapterId: Long): ChapterSave =
-            if (chapterId == on) ChapterSave.Failed("the page could not be read", "Ch 002", "M") else ChapterSave.Saved
+            if (chapterId == on) ChapterSave.Failed("the page could not be read", "Ch 002", "M") else ChapterSave.Saved("Ch 002", 1)
     }
 
     @Test fun aMissingKeyStopsTheBatchInsteadOfFailingEveryChapterInTurn() = runBlocking<Unit> {
