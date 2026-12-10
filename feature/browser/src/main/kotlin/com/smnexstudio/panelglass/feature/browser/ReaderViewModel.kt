@@ -272,6 +272,28 @@ class ReaderViewModel @Inject constructor(
     private var prefetchCheckRunning = false
 
     /**
+     * The pages already prepared in this window, so a page is not translated twice while he scrolls back and forth.
+     *
+     * The patch cache is keyed by the pixels of a page, not by the identity the page gave it, so an identity cannot be
+     * looked up there without fetching and decoding it first; this set is what can be asked before that cost.
+     */
+    private val preparedPages = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+    /** The config the queue translates with, set when a run starts. */
+    private var prepareAheadCfg: TranslateConfig? = null
+
+    private val prepareAhead = PrepareAheadQueue(
+        cached = { identity -> preparedPages.contains(identity) },
+        translate = { identity ->
+            val cfg = prepareAheadCfg
+            if (cfg != null) {
+                preparedPages += identity
+                translateWholePage(identity, cfg)
+            }
+        },
+    )
+
+    /**
      * Checks, once per site, engine and zoom, whether this site's pages may be prepared ahead.
      *
      * Until the check agrees, the reader behaves exactly as it does today, so the first page of a site he has never
@@ -298,6 +320,29 @@ class ReaderViewModel @Inject constructor(
             } finally {
                 prefetchCheckRunning = false
             }
+        }
+    }
+
+    /**
+     * Prepares the pages below the screen, but only for a site whose check agreed.
+     *
+     * A site that has not passed, or that failed, gets nothing from here: its reader is exactly what it is today. The
+     * run is re-aimed at what is below the screen on every translation and cancelled when he leaves the chapter or the
+     * site, so it can never be working on pages he has moved away from.
+     */
+    private fun prepareAheadIfTrusted(cfg: TranslateConfig, c: ViewportCapture) {
+        val limit = settings.value.readerPrefetch
+        if (limit <= 0) return
+        val host = runCatching { java.net.URI(_ui.value.url).host.orEmpty() }.getOrDefault("")
+        if (host.isBlank()) return
+        if (prefetchRecord.verdict(host, cfg.engineId.name, c.scale) != PrefetchVerdict.TRUSTED) return
+        val current = identityAtViewportCentre(c) ?: return
+        val view = web ?: return
+        viewModelScope.launch {
+            val pages = chapterPageKeys(view)
+            if (pages.isEmpty()) return@launch
+            prepareAheadCfg = cfg
+            prepareAhead.start(viewModelScope, chapter = _ui.value.url, pages = pages, current = current, limit = limit)
         }
     }
 
@@ -391,6 +436,7 @@ class ReaderViewModel @Inject constructor(
     }
 
     fun stopScreen() {
+        prepareAhead.cancel()
         cancelScan(restore = false)
         holdPage = false
         loadedJob?.cancel(); loadedJob = null
@@ -514,6 +560,7 @@ class ReaderViewModel @Inject constructor(
                         else if (page.regionCount == 0 && c.imageKeys.any { it.startsWith("canvas#") }) retryEmptyCanvas(c)
                     }
                     checkPrepareAheadOnce(cfg, c, page)
+                    prepareAheadIfTrusted(cfg, c)
                 },
                 onFailure = { e ->
                     val f = (e as? EngineException)?.failure
