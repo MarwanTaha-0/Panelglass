@@ -30,6 +30,15 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import com.smnexstudio.panelglass.core.ui.PrimaryPill
+import com.smnexstudio.panelglass.core.ui.TextAction
+import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /**
  * The cover screen drawn in all eight themes, with its six places filled: three web candidates and three pages. The web
@@ -70,10 +79,10 @@ class CoverChoicesScreenshotTest {
         compose.setContent {
             LocalizedFrame(theme.value) {
                 Box(Modifier.fillMaxSize().background(Tokens.Bg)) {
-                    CoverChoicesSheet(
-                        web = web, webState = state.value, pages = pages, current = null, covers = covers,
-                        onSave = { _, _, _ -> }, onNoCover = {}, onRetryWeb = {}, onDismiss = {},
-                    )
+                    CoverScreen(
+                        web = webOptions(covers, web), webState = state.value, pages = pageOptions(covers, pages),
+                        current = null, onPick = { _, _, _ -> }, onStopSearch = {}, onRetrySearch = {}, onDismiss = {},
+                    ) { ready -> SaveFooter(ready) }
                 }
             }
         }
@@ -108,10 +117,10 @@ class CoverChoicesScreenshotTest {
         compose.setContent {
             LocalizedFrame(AppTheme.DEFAULT) {
                 Box(Modifier.fillMaxSize().background(Tokens.Bg)) {
-                    CoverChoicesSheet(
-                        web = emptyList(), webState = state.value, pages = emptyList(), current = null, covers = covers,
-                        onSave = { _, _, _ -> }, onNoCover = {}, onRetryWeb = {}, onCancelWeb = {}, onDismiss = {},
-                    )
+                    CoverScreen(
+                        web = emptyList(), webState = state.value, pages = emptyList(), current = null,
+                        onPick = { _, _, _ -> }, onStopSearch = {}, onRetrySearch = {}, onDismiss = {},
+                    ) { ready -> SaveFooter(ready) }
                 }
             }
         }
@@ -147,10 +156,10 @@ class CoverChoicesScreenshotTest {
         compose.setContent {
             LocalizedFrame(AppTheme.DEFAULT) {
                 Box(Modifier.fillMaxSize().background(Tokens.Bg)) {
-                    CoverChoicesSheet(
-                        web = web, webState = WebState.Ready, pages = pages, current = null, covers = covers,
-                        onSave = { _, _, _ -> }, onNoCover = {}, onRetryWeb = {}, onDismiss = {},
-                    )
+                    CoverScreen(
+                        web = webOptions(covers, web), webState = WebState.Ready, pages = pageOptions(covers, pages),
+                        current = null, onPick = { _, _, _ -> }, onStopSearch = {}, onRetrySearch = {}, onDismiss = {},
+                    ) { ready -> SaveFooter(ready) }
                 }
             }
         }
@@ -183,16 +192,45 @@ class CoverChoicesScreenshotTest {
         compose.setContent {
             LocalizedFrame {
                 Box(Modifier.fillMaxSize().background(Tokens.Bg)) {
-                    CoverChoicesSheet(
-                        web = web, webState = WebState.Ready, pages = pages, current = null, covers = covers,
-                        onSave = { _, _, _ -> }, onNoCover = {}, onRetryWeb = {}, onDismiss = {},
-                    )
+                    CoverScreen(
+                        web = webOptions(covers, web), webState = WebState.Ready, pages = pageOptions(covers, pages),
+                        current = null, onPick = { _, _, _ -> }, onStopSearch = {}, onRetrySearch = {}, onDismiss = {},
+                    ) { ready -> SaveFooter(ready) }
                 }
             }
         }
         compose.waitForIdle()
         capture("cover-choices-en")
     }
+
+
+/** The same pictures the screen is handed in the app, as options: the screen itself knows nothing about files. */
+private fun webOptions(covers: Covers, web: List<CoverCandidate>) = web.map { candidate ->
+    CoverOption(
+        key = "web:${candidate.url}",
+        caption = candidate.title,
+        preview = { px -> covers.preview(CoverSource.Web(candidate.url), px) },
+    )
+}
+
+private fun pageOptions(covers: Covers, pages: List<Pair<Chapter, File>>) = pages.map { (chapter, file) ->
+    CoverOption(
+        key = "page:${file.absolutePath}",
+        caption = chapter.number.toString(),
+        biasY = -1f,
+        preview = { px -> covers.preview(CoverSource.Page(file), px) },
+    )
+}
+
+/** The footer the series screen supplies: leaving the cover alone, and saving the pick. */
+@Composable
+private fun SaveFooter(ready: Boolean, onSave: () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        TextAction(stringResource(UiR.string.studio_cover_none)) {}
+        Spacer(Modifier.weight(1f))
+        PrimaryPill(stringResource(UiR.string.action_save).uppercase(), letterSpaced = true, enabled = ready, onClick = onSave)
+    }
+}
 
     private fun capture(name: String) {
         val dir = File("build/screenshots").apply { mkdirs() }

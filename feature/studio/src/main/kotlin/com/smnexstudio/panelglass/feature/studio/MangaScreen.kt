@@ -96,6 +96,8 @@ import com.smnexstudio.panelglass.feature.studio.cover.CoverSource
 import com.smnexstudio.panelglass.feature.studio.cover.AniListCovers
 import com.smnexstudio.panelglass.feature.studio.cover.CoverCandidate
 import com.smnexstudio.panelglass.feature.studio.cover.CoverChoicesSheet
+import com.smnexstudio.panelglass.feature.studio.cover.CoverOption
+import com.smnexstudio.panelglass.feature.studio.cover.CoverScreen
 import com.smnexstudio.panelglass.feature.studio.cover.WebState
 import com.smnexstudio.panelglass.feature.studio.cover.Covers
 import com.smnexstudio.panelglass.feature.studio.importer.ImportSource
@@ -343,6 +345,11 @@ internal fun CoverWriteAsk(series: String, onAllow: () -> Unit, onNotNow: () -> 
 
 private enum class ChapterAction { EDIT, MOVE, DELETE }
 
+/** Prefixes that keep a picked candidate's key unambiguous between the catalogue and the manga's own pages. */
+private const val WEB_KEY = "web:"
+
+private const val PAGE_KEY = "page:"
+
 @Composable
 fun MangaScreen(
     onBack: () -> Unit,
@@ -441,20 +448,59 @@ fun MangaScreen(
         val webCovers by vm.coverWebCovers.collectAsStateWithLifecycle()
         // Opened, the screen asks once; asking again is his tap, not a new key.
         LaunchedEffect(title) { vm.startCoverSearch(title) }
-        CoverChoicesSheet(
-            web = webCovers,
+        // The screen is told about pictures, not about files: each candidate carries the key it is picked by and a way
+        // to get its picture, so the same screen serves the batch gate, whose folder pages are not Files at all.
+        val webOptions = webCovers.map { candidate ->
+            CoverOption(
+                key = WEB_KEY + candidate.url,
+                caption = candidate.title,
+                preview = { px -> vm.covers.preview(CoverSource.Web(candidate.url), px) },
+            )
+        }
+        val pageOptions = pages.orEmpty().map { (chapter, file) ->
+            CoverOption(
+                key = PAGE_KEY + file.absolutePath,
+                caption = chapter.numberLabel?.let { stringResource(UiR.string.studio_chapter_short, it) }.orEmpty(),
+                // A page's own top edge is where its title sits, so a page starts there; a catalogue cover starts centred.
+                biasY = -1f,
+                preview = { px -> vm.covers.preview(CoverSource.Page(file), px) },
+            )
+        }
+        var picked by remember { mutableStateOf(cover.file?.let { PAGE_KEY + it.absolutePath }) }
+        var bias by remember { mutableStateOf(0f to -1f) }
+        CoverScreen(
+            web = webOptions,
             webState = web,
-            pages = pages.orEmpty(),
-            current = cover.file?.let { CoverSource.Page(it) },
-            covers = vm.covers,
-            onSave = { src, bx, by -> changingCover = false; vm.saveCover(src, bx, by) },
-            onNoCover = { changingCover = false; vm.autoCover() },
-            onRetryWeb = { vm.startCoverSearch(title) },
-            onCancelWeb = vm::cancelCoverSearch,
+            pages = pageOptions,
+            current = picked,
+            onPick = { key, bx, by -> picked = key; bias = bx to by },
+            onStopSearch = vm::cancelCoverSearch,
+            onRetrySearch = { vm.startCoverSearch(title) },
             // Closing the screen ends its search too: a request still running for a screen he has left is work he did
             // not ask to keep paying for.
             onDismiss = { changingCover = false; vm.cancelCoverSearch() },
-        )
+        ) { ready ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextAction(stringResource(UiR.string.studio_cover_none)) { changingCover = false; vm.autoCover() }
+                Spacer(Modifier.weight(1f))
+                PrimaryPill(
+                    stringResource(UiR.string.action_save).uppercase(), letterSpaced = true,
+                    enabled = ready,
+                    onClick = {
+                        val key = picked
+                        if (key != null) {
+                            val source = if (key.startsWith(WEB_KEY)) {
+                                CoverSource.Web(key.removePrefix(WEB_KEY))
+                            } else {
+                                CoverSource.Page(File(key.removePrefix(PAGE_KEY)))
+                            }
+                            changingCover = false
+                            vm.saveCover(source, bias.first, bias.second)
+                        }
+                    },
+                )
+            }
+        }
     }
     if (editing) MangaSheet(m, stringResource(UiR.string.studio_edit_manga), onDismiss = { editing = false }) { edited, _ -> editing = false; vm.save(edited) }
     if (choosingSource) ImportSourceSheet(onPick = { onImport(it, m.id) }, onDismiss = { choosingSource = false })
