@@ -163,7 +163,12 @@ internal fun CoverScreen(
                             TextAction(stringResource(UiR.string.studio_cover_web_retry), Tokens.Ink, onRetrySearch)
                         }
                     } else {
-                        Note(stringResource(UiR.string.studio_cover_pictures_only))
+                        // The way to try again stays: a catalogue that was down a minute ago may answer now, and the
+                        // pictures below are a consolation, not a reason to stop him asking.
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Note(stringResource(UiR.string.studio_cover_pictures_only), Modifier.weight(1f))
+                            TextAction(stringResource(UiR.string.studio_cover_web_retry), Tokens.Ink, onRetrySearch)
+                        }
                     }
                     WebState.Empty -> Note(stringResource(UiR.string.studio_cover_web_empty))
                     WebState.Ready -> if (web.isEmpty()) {

@@ -241,4 +241,75 @@ private fun SaveFooter(ready: Boolean, onSave: () -> Unit = {}) {
             File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }.onFailure { e -> File(dir, "$name-failure.txt").writeText(e.stackTraceToString()) }
     }
+
+    /**
+     * The plain image search's pictures, under the catalogues, in both languages.
+     *
+     * The pictures themselves cannot be fetched in a test, so what these frames prove is what the screen says about them:
+     * their own section, the caption that stops one from passing as a cover, and - in the second pair - the sentence for
+     * the case where the catalogues failed and the search answered, which must not call the catalogues dead over
+     * pictures that are not theirs.
+     */
+    @Test
+    fun theImageSearchsPicturesAreDrawnUnderTheCatalogues() {
+        val root = File(context.filesDir, "pictures-rig").apply { deleteRecursively(); mkdirs() }
+        db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
+        val covers = Covers(context, StudioRepository(db, StudioFiles(File(root, "studio"))), OkHttpClient())
+        val pictures = listOf("a", "b", "c").map { n ->
+            CoverOption(
+                key = "picture:$n",
+                caption = context.getString(UiR.string.studio_cover_picture_caption),
+                preview = { null },
+            )
+        }
+        val state = mutableStateOf(WebState.Empty)
+        compose.setContent {
+            LocalizedFrame(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxSize().background(Tokens.Bg)) {
+                    CoverScreen(
+                        web = emptyList(), webState = state.value, pages = emptyList(), pictures = pictures,
+                        current = null, onPick = { _, _, _ -> }, onStopSearch = {}, onRetrySearch = {}, onDismiss = {},
+                    ) { ready -> SaveFooter(ready) }
+                }
+            }
+        }
+        compose.waitForIdle()
+        capture("cover-pictures-empty-ar")
+        // The catalogues could not be reached, and the search did answer: the sentence has to change with what is below.
+        state.value = WebState.Failed
+        compose.waitForIdle()
+        capture("cover-pictures-only-ar")
+    }
+
+    /** The same two frames in English, so each pair reads as one screen in two languages. */
+    @Test
+    @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
+    fun theImageSearchsPicturesReadLeftToRight() {
+        val root = File(context.filesDir, "pictures-rig-en").apply { deleteRecursively(); mkdirs() }
+        db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
+        val covers = Covers(context, StudioRepository(db, StudioFiles(File(root, "studio"))), OkHttpClient())
+        val pictures = listOf("a", "b", "c").map { n ->
+            CoverOption(
+                key = "picture:$n",
+                caption = context.getString(UiR.string.studio_cover_picture_caption),
+                preview = { null },
+            )
+        }
+        val state = mutableStateOf(WebState.Empty)
+        compose.setContent {
+            LocalizedFrame(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxSize().background(Tokens.Bg)) {
+                    CoverScreen(
+                        web = emptyList(), webState = state.value, pages = emptyList(), pictures = pictures,
+                        current = null, onPick = { _, _, _ -> }, onStopSearch = {}, onRetrySearch = {}, onDismiss = {},
+                    ) { ready -> SaveFooter(ready) }
+                }
+            }
+        }
+        compose.waitForIdle()
+        capture("cover-pictures-empty-en")
+        state.value = WebState.Failed
+        compose.waitForIdle()
+        capture("cover-pictures-only-en")
+    }
 }
