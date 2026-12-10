@@ -851,8 +851,12 @@ fun PillNavBar(tabs: List<NavTab>, selected: String?, onSelect: (String) -> Unit
                 Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 8.dp, bottom = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     for (t in tabs) {
                         val active = t.key == selected
+                        // Each tab gets an equal share of the bar rather than its natural width: with five tabs a long
+                        // label would otherwise push the bar past the screen and wrap the last one into a column of
+                        // letters. One line, and an ellipsis if a label ever has to give way.
                         Column(
-                            Modifier.clip(RoundedCornerShape(Radii.card)).clickable { onSelect(t.key) }.padding(horizontal = 18.dp, vertical = 2.dp),
+                            Modifier.weight(1f).clip(RoundedCornerShape(Radii.card)).clickable { onSelect(t.key) }
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Box(
@@ -862,9 +866,11 @@ fun PillNavBar(tabs: List<NavTab>, selected: String?, onSelect: (String) -> Unit
                                 Icon(t.icon, contentDescription = t.label, tint = if (active) Tokens.Ink else Tokens.InkFaint, modifier = Modifier.size(20.dp))
                             }
                             Text(
-                                t.label, fontFamily = Jakarta, fontSize = 11.5.sp,
+                                t.label, fontFamily = Jakarta, fontSize = 11.sp,
                                 fontWeight = if (active) FontWeight.W700 else FontWeight.W600,
-                                color = if (active) Tokens.Ink else Tokens.InkFaint, modifier = Modifier.padding(top = 4.dp),
+                                color = if (active) Tokens.Ink else Tokens.InkFaint,
+                                maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(top = 4.dp),
                             )
                         }
                     }

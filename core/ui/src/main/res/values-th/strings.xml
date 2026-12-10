@@ -969,4 +969,13 @@
     <string name="studio_cover_unreachable">ติดต่อแคตตาล็อกไม่ได้ นี่คือหน้าจากโฟลเดอร์</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">แปลแล้ว</string>
+    <string name="running_tab">กำลังทำงาน</string>
+    <string name="running_waiting">กำลังรอ</string>
+    <string name="running_paused">หยุดชั่วคราว</string>
+    <string name="running_resume_batch">ทำชุดงานต่อ</string>
+    <string name="running_stop_batch">หยุดชุดงาน</string>
+    <string name="running_empty">ตอนนี้ไม่มีอะไรทำงาน</string>
+    <string name="running_chapter_of">บทที่ %1$d จาก %2$d</string>
+    <string name="running_pages">%1$d/%2$d หน้า</string>
+    <string name="running_working">กำลังทำ</string>
 </resources>

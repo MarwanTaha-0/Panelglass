@@ -993,4 +993,13 @@
     <string name="studio_cover_unreachable">Der Katalog war nicht erreichbar. Das sind die Seiten aus dem Ordner.</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">Übersetzt</string>
+    <string name="running_tab">Laufend</string>
+    <string name="running_waiting">Wartet</string>
+    <string name="running_paused">Pausiert</string>
+    <string name="running_resume_batch">Stapel fortsetzen</string>
+    <string name="running_stop_batch">Stapel stoppen</string>
+    <string name="running_empty">Es läuft gerade nichts</string>
+    <string name="running_chapter_of">Kapitel %1$d von %2$d</string>
+    <string name="running_pages">%1$d/%2$d Seiten</string>
+    <string name="running_working">Läuft</string>
 </resources>

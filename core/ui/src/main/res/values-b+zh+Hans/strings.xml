@@ -969,4 +969,13 @@
     <string name="studio_cover_unreachable">无法连接到目录。以下是文件夹中的页面。</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">已翻译</string>
+    <string name="running_tab">进行中</string>
+    <string name="running_waiting">等待中</string>
+    <string name="running_paused">已暂停</string>
+    <string name="running_resume_batch">继续批处理</string>
+    <string name="running_stop_batch">停止批处理</string>
+    <string name="running_empty">现在没有正在运行的任务</string>
+    <string name="running_chapter_of">第 %1$d 章，共 %2$d 章</string>
+    <string name="running_pages">%1$d/%2$d 页</string>
+    <string name="running_working">正在处理</string>
 </resources>

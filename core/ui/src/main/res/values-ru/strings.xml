@@ -1041,4 +1041,13 @@
     <string name="studio_cover_unreachable">Не удалось связаться с каталогом. Это страницы из папки.</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">Переведено</string>
+    <string name="running_tab">В работе</string>
+    <string name="running_waiting">Ожидает</string>
+    <string name="running_paused">Приостановлено</string>
+    <string name="running_resume_batch">Продолжить пакет</string>
+    <string name="running_stop_batch">Остановить пакет</string>
+    <string name="running_empty">Сейчас ничего не выполняется</string>
+    <string name="running_chapter_of">Глава %1$d из %2$d</string>
+    <string name="running_pages">%1$d/%2$d стр.</string>
+    <string name="running_working">Работает</string>
 </resources>

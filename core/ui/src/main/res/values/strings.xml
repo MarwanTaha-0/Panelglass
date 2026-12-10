@@ -1027,4 +1027,13 @@
     <string name="studio_cover_keep_note">Nothing already in the folder is replaced.</string>
     <string name="studio_cover_page_chapter">Page %1$d · Ch %2$s</string>
     <string name="studio_chapter_translated">Translated</string>
+    <string name="running_tab">Running</string>
+    <string name="running_waiting">Waiting</string>
+    <string name="running_paused">Paused</string>
+    <string name="running_resume_batch">Carry on the batch</string>
+    <string name="running_stop_batch">Stop the batch</string>
+    <string name="running_empty">Nothing is running right now</string>
+    <string name="running_chapter_of">Chapter %1$d of %2$d</string>
+    <string name="running_pages">%1$d/%2$d pages</string>
+    <string name="running_working">Working</string>
 </resources>

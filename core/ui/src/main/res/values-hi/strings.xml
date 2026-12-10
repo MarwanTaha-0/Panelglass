@@ -993,4 +993,13 @@
     <string name="studio_cover_unreachable">कैटलॉग से संपर्क नहीं हो सका। ये फ़ोल्डर के अपने पेज हैं।</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">अनुवादित</string>
+    <string name="running_tab">चल रहे काम</string>
+    <string name="running_waiting">प्रतीक्षा में</string>
+    <string name="running_paused">रुका हुआ</string>
+    <string name="running_resume_batch">बैच जारी रखें</string>
+    <string name="running_stop_batch">बैच रोकें</string>
+    <string name="running_empty">अभी कुछ नहीं चल रहा</string>
+    <string name="running_chapter_of">अध्याय %1$d / %2$d</string>
+    <string name="running_pages">%1$d/%2$d पेज</string>
+    <string name="running_working">चल रहा है</string>
 </resources>

@@ -967,4 +967,13 @@
     <string name="studio_cover_unreachable">Tidak bisa menghubungi katalog. Ini halaman dari folder.</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">Diterjemahkan</string>
+    <string name="running_tab">Berjalan</string>
+    <string name="running_waiting">Menunggu</string>
+    <string name="running_paused">Dijeda</string>
+    <string name="running_resume_batch">Lanjutkan batch</string>
+    <string name="running_stop_batch">Hentikan batch</string>
+    <string name="running_empty">Tidak ada yang berjalan sekarang</string>
+    <string name="running_chapter_of">Bab %1$d dari %2$d</string>
+    <string name="running_pages">%1$d/%2$d halaman</string>
+    <string name="running_working">Bekerja</string>
 </resources>

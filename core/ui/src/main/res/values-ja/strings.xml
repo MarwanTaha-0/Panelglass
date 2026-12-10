@@ -969,4 +969,13 @@
     <string name="studio_cover_unreachable">カタログに接続できませんでした。以下はフォルダー内のページです。</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">翻訳済み</string>
+    <string name="running_tab">実行中</string>
+    <string name="running_waiting">待機中</string>
+    <string name="running_paused">一時停止中</string>
+    <string name="running_resume_batch">バッチを再開</string>
+    <string name="running_stop_batch">バッチを停止</string>
+    <string name="running_empty">いま実行中のものはありません</string>
+    <string name="running_chapter_of">%1$d / %2$d章</string>
+    <string name="running_pages">%1$d/%2$d ページ</string>
+    <string name="running_working">作業中</string>
 </resources>

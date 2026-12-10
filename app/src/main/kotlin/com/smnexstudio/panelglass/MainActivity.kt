@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.MaterialTheme
@@ -71,6 +72,7 @@ import com.smnexstudio.panelglass.feature.studio.fonts.FontsScreen
 import com.smnexstudio.panelglass.feature.studio.importer.ImportSource
 import com.smnexstudio.panelglass.feature.studio.review.ReviewScreen
 import com.smnexstudio.panelglass.feature.studio.source.MihonScreen
+import com.smnexstudio.panelglass.feature.studio.running.OperationsScreen
 import com.smnexstudio.panelglass.feature.studio.translate.StudioRunService
 import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import android.content.Context
@@ -239,6 +241,8 @@ private object Routes {
     const val SITES = "sites"
     const val HISTORY = "history"
     const val STUDIO = "studio"
+    /** The batches that are running or paused, as their own tab. */
+    const val RUNNING = "running"
     const val STUDIO_MANGA = "studio/manga/{id}"
     const val STUDIO_CHAPTER = "studio/chapter/{id}"
     /** [ImportSource] name; `manga` preselects where a new chapter goes, `chapter` appends to that chapter. */
@@ -307,6 +311,7 @@ private fun PanelglassMain(startUrl: String? = null, startEngine: String? = null
         NavTab(Routes.SITES, stringResource(UiR.string.nav_sites), Icons.AutoMirrored.Filled.ViewList),
         NavTab(Routes.HISTORY, stringResource(UiR.string.nav_history), Icons.Filled.History),
         NavTab(Routes.STUDIO, stringResource(UiR.string.nav_studio), Icons.Filled.AutoStories),
+        NavTab(Routes.RUNNING, stringResource(UiR.string.running_tab), Icons.Filled.Autorenew),
         NavTab("settings", stringResource(UiR.string.nav_settings), Icons.Filled.Settings),
     )
     val selectedTab = if (route?.startsWith(Routes.STUDIO) == true) Routes.STUDIO else route?.substringBefore('?')
@@ -375,6 +380,11 @@ private fun PanelglassMain(startUrl: String? = null, startEngine: String? = null
                             onOpenMihon = { nav.navigate(Routes.STUDIO_MIHON) },
                             onReview = { chapterId, page -> nav.navigate(Routes.studioReview(chapterId, page)) },
                         )
+                    }
+                }
+                composable(Routes.RUNNING) {
+                    Column(tabPadding) {
+                        OperationsScreen(onOpenSeries = { chapterId -> nav.navigate(Routes.studioChapter(chapterId)) })
                     }
                 }
                 composable(Routes.STUDIO_MANGA, arguments = listOf(navArgument("id") { type = NavType.StringType })) {

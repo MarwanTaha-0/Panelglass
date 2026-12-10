@@ -993,4 +993,13 @@
     <string name="studio_cover_unreachable">Impossible de joindre le catalogue. Voici les pages du dossier.</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">Traduit</string>
+    <string name="running_tab">En cours</string>
+    <string name="running_waiting">En attente</string>
+    <string name="running_paused">En pause</string>
+    <string name="running_resume_batch">Reprendre le lot</string>
+    <string name="running_stop_batch">Arrêter le lot</string>
+    <string name="running_empty">Rien ne tourne pour le moment</string>
+    <string name="running_chapter_of">Chapitre %1$d sur %2$d</string>
+    <string name="running_pages">%1$d/%2$d pages</string>
+    <string name="running_working">En cours</string>
 </resources>

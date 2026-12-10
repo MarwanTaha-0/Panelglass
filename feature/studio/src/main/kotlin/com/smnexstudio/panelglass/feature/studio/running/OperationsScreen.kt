@@ -1,0 +1,243 @@
+package com.smnexstudio.panelglass.feature.studio.running
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.model.BatchQueue
+import com.smnexstudio.panelglass.core.model.BatchStatus
+import com.smnexstudio.panelglass.core.ui.Jakarta
+import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.headingFont
+import com.smnexstudio.panelglass.core.ui.numberedPlural
+import com.smnexstudio.panelglass.core.ui.numberedString
+import com.smnexstudio.panelglass.core.ui.R as UiR
+import com.smnexstudio.panelglass.feature.studio.translate.StudioBatchRunner
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+
+/** What one batch is doing, as the list tells it apart: working, waiting for its turn, or paused by the user. */
+enum class OperationsState { RUNNING, WAITING, PAUSED }
+
+/** One batch on the operations screen: which series, where in it, how far, and what he can do about it. */
+data class OperationsRow(
+    val chapterId: Long,
+    val title: String,
+    /** The chapter the batch is on, 1-based, and how many it holds. */
+    val chapter: Int,
+    val chapters: Int,
+    val pagesDone: Int,
+    val pagesTotal: Int,
+    val state: OperationsState,
+)
+
+/**
+ * The batches that are running or paused, and nothing else.
+ *
+ * A batch that finishes leaves the list, because there is nothing left to watch or to stop; a batch that is paused
+ * stays, because otherwise the only way back to it is through the series it belongs to, and a paused batch is exactly
+ * the thing he would go looking for.
+ *
+ * One batch can work at a time - the translator takes one page at a time, so a second batch would only make both
+ * slower - so a batch that has been started and is not working reads as waiting rather than pretending to run.
+ */
+@Composable
+fun OperationsScreen(
+    onOpenSeries: (Long) -> Unit = {},
+    vm: OperationsViewModel = hiltViewModel(),
+) {
+    val rows by vm.rows.collectAsStateWithLifecycle()
+    OperationsList(
+        rows = rows,
+        onPause = vm::pause,
+        onResume = vm::resume,
+        onStop = vm::stop,
+        onOpenSeries = onOpenSeries,
+    )
+}
+
+/** The list itself, without the view model: what the screen draws, so a test can draw it too. */
+@Composable
+internal fun OperationsList(
+    rows: List<OperationsRow>,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onStop: () -> Unit,
+    onOpenSeries: (Long) -> Unit = {},
+) {
+    Column(Modifier.fillMaxSize()) {
+        Text(
+            stringResource(UiR.string.running_tab),
+            fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 22.sp, color = Tokens.Ink,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+        )
+        if (rows.isEmpty()) {
+            Text(
+                stringResource(UiR.string.running_empty), fontSize = 13.sp, color = Tokens.InkFaint,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            return@Column
+        }
+        // The list scrolls under the title and the bar stays where it is: the tab is a place he leaves open, not a
+        // screen he reads once.
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(rows, key = { it.chapterId }) { row ->
+                OperationsCard(row, onPause, onResume, onStop, onOpenSeries)
+            }
+        }
+    }
+}
+
+@Composable
+private fun OperationsCard(
+    row: OperationsRow,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onStop: () -> Unit,
+    onOpenSeries: (Long) -> Unit,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(Tokens.Card).border(1.dp, Tokens.Border, shape)
+            .clickable { onOpenSeries(row.chapterId) }.padding(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                row.title, fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 16.sp, color = Tokens.Ink,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+            )
+            Spacer(Modifier.width(8.dp))
+            // The state is written, not only coloured: a grey bar alone does not say whether a batch is paused or
+            // waiting, and those are two different things he can do something about.
+            Text(
+                stringResource(
+                    when (row.state) {
+                        OperationsState.RUNNING -> UiR.string.running_working
+                        OperationsState.WAITING -> UiR.string.running_waiting
+                        OperationsState.PAUSED -> UiR.string.running_paused
+                    },
+                ),
+                fontSize = 11.sp, color = Tokens.InkSoft,
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            stringResource(UiR.string.running_chapter_of, row.chapter, row.chapters) + " · " +
+                numberedString(UiR.string.running_pages, row.pagesDone, row.pagesTotal),
+            fontFamily = Jakarta, fontSize = 12.5.sp, color = Tokens.InkSoft,
+        )
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Tokens.Border)) {
+            val share = if (row.pagesTotal > 0) row.pagesDone.toFloat() / row.pagesTotal else 0f
+            Box(
+                Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).height(6.dp)
+                    .background(if (row.state == OperationsState.PAUSED) Tokens.InkFaint else Tokens.Yellow),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            when (row.state) {
+                OperationsState.RUNNING -> {
+                    RowChip(stringResource(UiR.string.studio_progress_pause), filled = true, onClick = onPause)
+                    RowChip(stringResource(UiR.string.running_stop_batch), filled = false, onClick = onStop)
+                }
+                OperationsState.PAUSED -> {
+                    RowChip(stringResource(UiR.string.running_resume_batch), filled = true, onClick = onResume)
+                    RowChip(stringResource(UiR.string.running_stop_batch), filled = false, onClick = onStop)
+                }
+                // Nothing to pause or carry on: a waiting batch has not started, so it gets no controls at all.
+                OperationsState.WAITING -> Unit
+            }
+        }
+    }
+}
+
+/** A control on a row: the one that moves the batch on is filled, the one that ends it is an outline. */
+@Composable
+private fun RowChip(text: String, filled: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Text(
+        text, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.5.sp,
+        color = Tokens.Ink, maxLines = 1,
+        modifier = Modifier.clip(shape)
+            .then(if (filled) Modifier.background(Tokens.Yellow) else Modifier.border(1.dp, Tokens.Border, shape))
+            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+    )
+}
+
+@HiltViewModel
+class OperationsViewModel @Inject constructor(
+    private val runner: StudioBatchRunner,
+    private val repo: StudioRepository,
+) : ViewModel() {
+
+    /**
+     * The batches the list shows. It is built from the queue the runner holds, so the screen is written once and keeps
+     * working when the runner holds more than one: a row per batch, in the order the screen draws them.
+     */
+    val rows: StateFlow<List<OperationsRow>> = runner.queue
+        .map { queue -> queue?.let { listOf(rowOf(it)) }.orEmpty() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private suspend fun rowOf(queue: BatchQueue): OperationsRow {
+        val item = queue.items.getOrNull(queue.current)
+        val chapter = item?.chapterId?.let { repo.getChapter(it) }
+        val title = chapter?.let { repo.getManga(it.mangaId)?.title }.orEmpty()
+        val state = when {
+            queue.paused -> OperationsState.PAUSED
+            queue.items.any { it.status == BatchStatus.RUNNING } -> OperationsState.RUNNING
+            else -> OperationsState.WAITING
+        }
+        return OperationsRow(
+            chapterId = item?.chapterId ?: 0L,
+            title = title,
+            chapter = queue.position,
+            chapters = queue.size,
+            pagesDone = queue.pagesDone,
+            pagesTotal = queue.pagesTotal,
+            state = state,
+        )
+    }
+
+    fun pause() = runner.pause()
+
+    fun resume() = runner.resume()
+
+    fun stop() = runner.cancel()
+}

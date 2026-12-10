@@ -969,4 +969,13 @@
     <string name="studio_cover_unreachable">카탈로그에 연결하지 못했습니다. 아래는 폴더에 있는 페이지입니다.</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">번역됨</string>
+    <string name="running_tab">진행 중</string>
+    <string name="running_waiting">대기 중</string>
+    <string name="running_paused">일시정지됨</string>
+    <string name="running_resume_batch">일괄 작업 계속</string>
+    <string name="running_stop_batch">일괄 작업 중지</string>
+    <string name="running_empty">지금 실행 중인 작업이 없습니다</string>
+    <string name="running_chapter_of">%2$d장 중 %1$d장</string>
+    <string name="running_pages">%1$d/%2$d페이지</string>
+    <string name="running_working">작업 중</string>
 </resources>

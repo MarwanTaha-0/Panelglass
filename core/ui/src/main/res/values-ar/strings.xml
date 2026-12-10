@@ -1089,4 +1089,13 @@
     <string name="studio_cover_unreachable">لم يتيسّر الوصول إلى الفهرس. هذه صفحات المجلد نفسه.</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">مترجم</string>
+    <string name="running_tab">العمليات الجارية</string>
+    <string name="running_waiting">في الانتظار</string>
+    <string name="running_paused">متوقفة</string>
+    <string name="running_resume_batch">استكمال الدفعة</string>
+    <string name="running_stop_batch">إيقاف الدفعة</string>
+    <string name="running_empty">لا شيء يعمل الآن</string>
+    <string name="running_chapter_of">الفصل %1$d من %2$d</string>
+    <string name="running_pages">%1$d/%2$d صفحة</string>
+    <string name="running_working">قيد التشغيل</string>
 </resources>

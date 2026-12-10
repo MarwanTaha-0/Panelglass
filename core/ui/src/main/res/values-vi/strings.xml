@@ -969,4 +969,13 @@
     <string name="studio_cover_unreachable">Không kết nối được với danh mục. Đây là các trang trong thư mục.</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">Đã dịch</string>
+    <string name="running_tab">Đang chạy</string>
+    <string name="running_waiting">Đang chờ</string>
+    <string name="running_paused">Tạm dừng</string>
+    <string name="running_resume_batch">Tiếp tục lô</string>
+    <string name="running_stop_batch">Dừng lô</string>
+    <string name="running_empty">Hiện không có gì đang chạy</string>
+    <string name="running_chapter_of">Chương %1$d / %2$d</string>
+    <string name="running_pages">%1$d/%2$d trang</string>
+    <string name="running_working">Đang làm</string>
 </resources>
