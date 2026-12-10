@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.filled.Window
+import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -76,6 +76,8 @@ internal fun ReaderBarActive(
         // The hidden window is offered only where prepare-ahead has nothing to fetch, and only as an icon: the top line
         // has to survive on a narrow phone, and this control is the rare case, not the usual one. Its description says
         // what tapping it does, and a site whose proof failed keeps the icon to say so rather than offering it again.
+        // The glyph is the one that reads as a second window inside the one he is looking at: the plain window icon
+        // is four squares at 20 dp and said nothing, and an eye said hide rather than prepare.
         if (hiddenWindow != HiddenWindowOffer.NONE) {
             val refused = hiddenWindow == HiddenWindowOffer.REFUSED
             IconButton(
@@ -84,7 +86,7 @@ internal fun ReaderBarActive(
                 modifier = Modifier.size(32.dp),
             ) {
                 Icon(
-                    Icons.Filled.Window,
+                    Icons.Filled.PictureInPictureAlt,
                     contentDescription = stringResource(
                         if (refused) UiR.string.reader_hidden_window_refused else UiR.string.reader_hidden_window,
                     ),
