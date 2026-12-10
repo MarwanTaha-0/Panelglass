@@ -210,6 +210,36 @@ class GateScreenshotTest {
     }
 
     /**
+     * The end of the list asks for nothing more.
+     *
+     * A shadow that says "there is more" when the reader is already at the last row is a lie, and the one place a sheet
+     * must look finished is at its end. The capture is opened past the maximum so the sheet lands there, and the same
+     * picture is the proof that no edge is drawn.
+     */
+    @Test
+    fun theEndOfTheListAsksForNothingMore() {
+        val folder = (1..6).map {
+            CoverCandidate(Uri.parse("content://mihon/p$it.jpg"), "Chapter $it", page = 1, chapter = "00$it")
+        }
+        val catalogue = (1..3).map {
+            OnlineCover(listOf("Catalogue $it"), 2020, CoverService.ANILIST, "$it", "https://s4.anilist.co/$it.jpg")
+        }
+        val thumb = Bitmap.createBitmap(60, 90, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFB9C4D6.toInt()) }
+        captureAboveTheBar("cover-snap-end") {
+            GateSheetBody(
+                questions = listOf(BatchPreflight.Question.CoverChoice(6)),
+                initialScroll = 5000,
+                covers = folder,
+                online = catalogue,
+                onlineThumbs = catalogue.associate { it.catalogueId to thumb },
+                onlineAsked = true,
+                onlineQuery = "Solo Leveling",
+                chosenCover = CoverPick.FromCatalogue(catalogue[0]),
+            )
+        }
+    }
+
+    /**
      * An offline phone is not an empty catalogue. The two states are drawn with different sentences, and this pins the
      * one that matters: a request that never got an answer must not read as "nothing found under that name".
      */

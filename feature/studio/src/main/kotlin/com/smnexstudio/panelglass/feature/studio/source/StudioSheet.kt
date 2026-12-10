@@ -99,13 +99,27 @@ internal class SheetRows {
         }
     }
 
-    /** Scroll positions that put a row edge exactly at the foot of the viewport. */
+    /**
+     * Scroll positions a stop may take: a row edge at the foot of the viewport, and the end of the list.
+     *
+     * The end has to be one of them. Without it the settle pulls the reader back off the last row every time, the sheet
+     * can never come to rest where there is nothing more to see, and the shadow that says "more" is drawn at the very
+     * bottom of a list that has nothing left in it.
+     */
     fun positions(viewport: Int, max: Int): List<Int> =
-        ends.map { (it - viewport).roundToInt() }.filter { it in 0..max }
+        (ends.map { (it - viewport).roundToInt() } + max).filter { it in 0..max }.distinct().sorted()
 
     /** The last row edge inside the viewport, or null when none is. */
     fun lastEdgeInside(scroll: Int, viewport: Int): Float? = ends.lastOrNull { it <= scroll + viewport }
 }
+
+/**
+ * Whether a scrolling sheet has anything left below it.
+ *
+ * A hint that says there is more, when there is not, is worse than no hint at all: at the end of the list the reader is
+ * told to keep going and there is nowhere to go. The condition is a function so it can be checked without a screen.
+ */
+internal fun sheetSaysThereIsMore(scrollValue: Int, maxValue: Int): Boolean = scrollValue < maxValue
 
 /**
  * The part of a sheet that scrolls, with a shadow at its foot while there is more below.
@@ -132,7 +146,7 @@ internal fun SheetScroller(
     val gap = 8.dp
     val gapPx = with(density) { gap.toPx() }
     // The maximum is zero until the content has been measured, so the first frame that knows shows the shadow.
-    val more = scroll.value < scroll.maxValue
+    val more = sheetSaysThereIsMore(scroll.value, scroll.maxValue)
 
     // Settle on a row edge once the finger is off: a stop anywhere else cuts a card in half.
     LaunchedEffect(rows, scroll.isScrollInProgress, scroll.value, viewport) {
@@ -151,7 +165,9 @@ internal fun SheetScroller(
             if (topPx >= 0f && topPx <= viewport.toFloat()) {
                 Box(
                     Modifier.offset { IntOffset(0, topPx.roundToInt()) }.fillMaxWidth().height(gap)
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Tokens.Border.copy(alpha = 0.9f)))),
+                        // Darkest against the row it belongs to, then away to the card's own colour: a shadow that is
+                        // strongest at the edge is clipped at full strength and reads as a line drawn under the card.
+                        .background(Brush.verticalGradient(listOf(Tokens.Border.copy(alpha = 0.9f), Color.Transparent))),
                 )
             }
         }
