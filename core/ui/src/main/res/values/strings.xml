@@ -924,6 +924,8 @@
         <item quantity="other">%1$d chapters could not be finished</item>
     </plurals>
     <string name="studio_problems_open_list">Open</string>
+    <string name="mihon_scan_cancel">Cancel the scan</string>
+    <string name="mihon_scan_cancel_note">Stops the scan. What it had found is dropped; the list goes back to what it was.</string>
     <string name="studio_problems_title">Chapters to deal with</string>
     <string name="studio_problems_note">The batch carried on without them. Try one again, open it in the Studio to look at it, or skip it.</string>
     <string name="studio_problems_retry">Try again</string>

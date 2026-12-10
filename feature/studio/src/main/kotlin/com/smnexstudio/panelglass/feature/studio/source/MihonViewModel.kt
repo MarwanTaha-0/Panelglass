@@ -49,6 +49,20 @@ sealed interface MihonUi {
 }
 
 /**
+ * What the screen shows after a scan is cancelled: whatever it showed before the scan started.
+ *
+ * A scan of a big folder takes minutes, so it can be stopped. What it had found so far is thrown away rather than
+ * shown, because a half-read folder would say a series is missing when it is only not reached yet; the list from the
+ * last finished scan is still true, and when there is none the screen says the folder holds nothing, which is what the
+ * user can act on by scanning again.
+ */
+internal fun afterCancelScan(previous: MihonUi?, library: List<SourceSeries>): MihonUi = when (previous) {
+    is MihonUi.Library -> previous
+    is MihonUi.Chapters -> previous
+    else -> if (library.isEmpty()) MihonUi.Empty else MihonUi.Library(library)
+}
+
+/**
  * The Mihon folder as the screen needs it: the folder the user picked (remembered between visits, read-only), what a
  * scan of it found, and the series whose chapters are on screen. Nothing here writes to the folder: the only change it
  * ever makes to the phone is to keep or drop the grant on it.
@@ -171,6 +185,20 @@ class MihonViewModel @Inject constructor(
         }
     }
 
+    /** What the screen showed before the scan now running, so a cancel can put it back instead of showing half a folder. */
+    private var beforeScan: MihonUi? = null
+
+    /**
+     * Stops the scan that is running. Nothing is kept from it: a folder read halfway would show series as missing that
+     * the scan simply had not reached, and the list it had before is still the truth about the folder.
+     */
+    fun cancelScan() {
+        if (ui.value !is MihonUi.Scanning) return
+        job?.cancel()
+        ui.value = afterCancelScan(beforeScan, library)
+        beforeScan = null
+    }
+
     /** Scans the remembered folder again; a scan already running is replaced by this one. */
     fun refresh() {
         job?.cancel()
@@ -187,6 +215,7 @@ class MihonViewModel @Inject constructor(
                 ui.value = MihonUi.NeedsFolder(lost = true)
                 return@launch
             }
+            beforeScan = ui.value.takeIf { it !is MihonUi.Scanning && it !is MihonUi.Loading }
             ui.value = MihonUi.Scanning
             ui.value = try {
                 val found = scan.library(Uri.parse(saved))

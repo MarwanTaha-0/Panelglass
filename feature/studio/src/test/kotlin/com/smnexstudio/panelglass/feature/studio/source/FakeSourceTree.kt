@@ -28,6 +28,9 @@ class FakeSourceTree : SourceTree {
     /** Makes every call fail the way a revoked permission does. */
     var gone: Boolean = false
 
+    /** Called before each folder is listed, so a test can hold a scan in the middle of one. */
+    var onChildren: suspend (String) -> Unit = {}
+
     fun folder(path: String): FakeSourceTree = apply { put(path, Node(directory = true)) }
 
     fun image(path: String, size: Long = 1_000): FakeSourceTree = apply { put(path, Node(directory = false, size = size)) }
@@ -62,6 +65,7 @@ class FakeSourceTree : SourceTree {
     override suspend fun children(uri: Uri): List<SourceEntry> {
         failIfGone()
         val path = pathOf(uri)
+        onChildren(path)
         visited += path
         val prefix = if (path.isEmpty()) "" else "$path/"
         return nodes.entries

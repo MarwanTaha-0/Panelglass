@@ -120,7 +120,9 @@ fun MihonScreen(
         }
 
         when (state) {
-            MihonUi.Loading, MihonUi.Scanning -> Note(stringResource(UiR.string.mihon_scanning))
+            MihonUi.Loading -> Note(stringResource(UiR.string.mihon_scanning))
+            // A scan of a big folder runs for minutes: it says so and it can be stopped.
+            MihonUi.Scanning -> ScanNote(onCancel = vm::cancelScan)
             is MihonUi.NeedsFolder -> NeedsFolder(lost = state.lost, onPick = { picker.launch(null) })
             MihonUi.Empty -> Note(stringResource(UiR.string.mihon_empty))
             is MihonUi.Library -> SeriesList(state.series, onOpen = vm::open)
@@ -221,6 +223,21 @@ private fun NeedsFolder(lost: Boolean, onPick: () -> Unit) {
         PrimaryPill(stringResource(UiR.string.mihon_choose), onClick = onPick)
         Spacer(Modifier.height(10.dp))
         Text(stringResource(UiR.string.mihon_read_only), fontSize = 12.sp, color = Tokens.InkFaint, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun ScanNote(onCancel: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            stringResource(UiR.string.mihon_scanning), fontSize = 14.sp, color = Tokens.InkSoft, textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(10.dp))
+        TextAction(stringResource(UiR.string.mihon_scan_cancel), onClick = onCancel)
+        Text(
+            stringResource(UiR.string.mihon_scan_cancel_note), fontSize = 12.sp, color = Tokens.InkFaint,
+            textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp),
+        )
     }
 }
 
