@@ -128,6 +128,61 @@ class CoverArabicScreenshotTest {
         }
     }
 
+    /** The cover search while it runs: the line that says it is looking, and the cancel beside it. */
+    @Test
+    fun theCoverSearchCarriesItsCancelInArabic() {
+        frameContent("cover-ar-searching") {
+            GateSheetBody(
+                questions = listOf(BatchPreflight.Question.CoverChoice(6)),
+                covers = folder,
+                onlineLoading = true,
+                onlineQuery = "Solo Leveling",
+            )
+        }
+    }
+
+    /** After he stopped it himself: it says so, and offers to ask again, in the same row. */
+    @Test
+    fun aStoppedCoverSearchOffersTheWayBackInArabic() {
+        frameContent("cover-ar-stopped") {
+            GateSheetBody(
+                questions = listOf(BatchPreflight.Question.CoverChoice(6)),
+                covers = folder,
+                onlineAsked = true,
+                onlineStopped = true,
+                onlineQuery = "Solo Leveling",
+            )
+        }
+    }
+
+    /** The same two states in English, so the pair reads as one screen in two languages. */
+    @Test
+    @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
+    fun theCoverSearchCarriesItsCancelInEnglish() {
+        frameContent("cover-en-searching") {
+            GateSheetBody(
+                questions = listOf(BatchPreflight.Question.CoverChoice(6)),
+                covers = folder,
+                onlineLoading = true,
+                onlineQuery = "Solo Leveling",
+            )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
+    fun aStoppedCoverSearchOffersTheWayBackInEnglish() {
+        frameContent("cover-en-stopped") {
+            GateSheetBody(
+                questions = listOf(BatchPreflight.Question.CoverChoice(6)),
+                covers = folder,
+                onlineAsked = true,
+                onlineStopped = true,
+                onlineQuery = "Solo Leveling",
+            )
+        }
+    }
+
     private fun frameContent(name: String, content: @Composable () -> Unit) {
         frame(name, 0, content)
     }
