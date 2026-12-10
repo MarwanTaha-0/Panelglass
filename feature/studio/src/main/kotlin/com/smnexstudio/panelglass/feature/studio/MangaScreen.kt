@@ -451,7 +451,9 @@ fun MangaScreen(
             onNoCover = { changingCover = false; vm.autoCover() },
             onRetryWeb = { vm.startCoverSearch(title) },
             onCancelWeb = vm::cancelCoverSearch,
-            onDismiss = { changingCover = false },
+            // Closing the screen ends its search too: a request still running for a screen he has left is work he did
+            // not ask to keep paying for.
+            onDismiss = { changingCover = false; vm.cancelCoverSearch() },
         )
     }
     if (editing) MangaSheet(m, stringResource(UiR.string.studio_edit_manga), onDismiss = { editing = false }) { edited, _ -> editing = false; vm.save(edited) }
