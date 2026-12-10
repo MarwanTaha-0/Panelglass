@@ -7,6 +7,7 @@ import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.ImportTarget
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.model.BatchProblem
+import com.smnexstudio.panelglass.core.model.BatchStatus
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.Lang
@@ -16,15 +17,16 @@ import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.feature.studio.importer.StudioImporter
 import com.smnexstudio.panelglass.feature.studio.translate.StudioBatchRunner
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
 import com.smnexstudio.panelglass.core.data.source.SourceFolders
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -90,6 +92,50 @@ class MihonViewModel @Inject constructor(
 
     /** What a started batch is doing, for the screen to show: null until one starts. */
     val batch get() = runner.queue
+
+    /**
+     * The batch as the progress sheet needs it: where it is, how far, and which answers make sense right now. A batch
+     * that is not running but still has chapters left (a cancel, a shared failure) offers to carry on; a running one
+     * offers pause and cancel; a finished one only to be put away.
+     */
+    data class Progress(
+        val position: Int,
+        val size: Int,
+        val pagesDone: Int,
+        val pagesTotal: Int,
+        val paused: Boolean,
+        val running: Boolean,
+        val canCarryOn: Boolean,
+    )
+
+    val progress: StateFlow<Progress?> = runner.queue
+        .map { q ->
+            q?.let {
+                Progress(
+                    position = it.position,
+                    size = it.size,
+                    pagesDone = it.pagesDone,
+                    pagesTotal = it.pagesTotal,
+                    paused = it.paused,
+                    running = it.active,
+                    canCarryOn = !it.active && it.items.any { item -> item.status == BatchStatus.CANCELLED },
+                )
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Stops the batch after the page it is on; the chapters already done stay, and the rest can be carried on later. */
+    fun cancelBatch() = runner.cancel()
+
+    /** Holds the batch between pages, and lets it go again. */
+    fun pauseBatch() = runner.pause()
+    fun resumeBatch() = runner.resume()
+
+    /** Carries on a batch that stopped with chapters left, from the first of them. */
+    fun carryOnBatch() = runner.carryOn()
+
+    /** Puts a finished batch away. The problem list keeps whatever it could not finish. */
+    fun dismissBatch() = runner.dismiss()
 
     /**
      * The pre-flight's questions, waiting for the user's word: empty when there is nothing to ask. A batch does not

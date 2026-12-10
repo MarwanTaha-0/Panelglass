@@ -163,6 +163,29 @@ class StudioBatchRunnerTest {
         assertEquals(2, stopped.pages)
     }
 
+    @Test fun aBatchHeCancelledCanBeCarriedOnFromWhereItStopped() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        val runner = StudioBatchRunner(translator(), repo, settings)
+        runner.start(listOf(first, second))
+        withTimeout(20_000) { runner.queue.first { it != null && it.current == 1 } }
+        runner.cancel()
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertTrue("the chapter it did not reach is left for him", runner.queue.value!!.items.any { it.status == BatchStatus.CANCELLED })
+        runner.carryOn()
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active && it.items.all { item -> item.status == BatchStatus.DONE } } }
+        assertTrue(translated(first))
+        assertTrue("the chapter behind the cancel was run after all", translated(second))
+    }
+
+    @Test fun aBatchThatWasCancelledIsOfferedAgainWhenTheAppOpens() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        settings.setStudioBatch(BatchQueue.of(listOf(first, second), 1L).withStatus(0, BatchStatus.CANCELLED))
+        val runner = StudioBatchRunner(translator(), repo, settings)
+        assertNotNull("a cancel of his own is not a dead end", runner.pendingResume())
+    }
+
     @Test fun aChapterWithAPageThatCannotBeTranslatedIsRecordedAndTheNextOneStillRuns() = runBlocking<Unit> {
         // Three pages against one, and the third one fails: the second chapter's only page is named p1, so the failure
         // planted in the first chapter cannot reach it.

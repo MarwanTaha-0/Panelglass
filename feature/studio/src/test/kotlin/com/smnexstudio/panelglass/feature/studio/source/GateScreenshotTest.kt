@@ -68,6 +68,34 @@ class GateScreenshotTest {
     }
 
     @Test
+    fun theRunningBatchAndItsCancelAreDrawn() {
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
+                    BatchProgressSheetBody(
+                        MihonViewModel.Progress(position = 3, size = 12, pagesDone = 41, pagesTotal = 186, paused = false, running = true, canCarryOn = false),
+                    )
+                }
+            }
+        }
+        capture("batch-progress")
+    }
+
+    @Test
+    fun aStoppedBatchOffersToCarryOn() {
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
+                    BatchProgressSheetBody(
+                        MihonViewModel.Progress(position = 4, size = 12, pagesDone = 55, pagesTotal = 186, paused = false, running = false, canCarryOn = true),
+                    )
+                }
+            }
+        }
+        capture("batch-stopped")
+    }
+
+    @Test
     fun theChaptersThatCouldNotBeFinishedAreDrawn() {
         val problems = listOf(
             BatchProblem(chapterId = 1, chapter = "Ch 014", series = "Solo Leveling", kind = ProblemKind.PAGES_FAILED, pages = 3, at = 1L),

@@ -35,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,9 +89,12 @@ fun MihonScreen(
     val gate by vm.gate.collectAsStateWithLifecycle()
     val starting by vm.starting.collectAsStateWithLifecycle()
     val problems by vm.problems.collectAsStateWithLifecycle()
+    val progress by vm.progress.collectAsStateWithLifecycle()
     val problemsOpen by vm.problemsOpen.collectAsStateWithLifecycle()
     var batching by remember { mutableStateOf(false) }
+    var showProgress by remember { mutableStateOf(true) }
     BackHandler(enabled = open != null && !batching) { vm.close() }
+    LaunchedEffect(progress != null) { if (progress != null) showProgress = true }
 
     Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current)) {
         Row(
@@ -127,6 +131,25 @@ fun MihonScreen(
             MihonUi.Empty -> Note(stringResource(UiR.string.mihon_empty))
             is MihonUi.Library -> SeriesList(state.series, onOpen = vm::open)
             is MihonUi.Chapters -> ChapterList(state.series)
+        }
+
+        // A batch runs for minutes: where it is, and the two answers to it, are always one tap away. The sheet can be
+        // put away to look at the folder, and the line it leaves brings it back.
+        val shown = progress
+        if (shown != null) {
+            if (showProgress) {
+                BatchProgressSheet(
+                    progress = shown,
+                    onPause = vm::pauseBatch,
+                    onResume = vm::resumeBatch,
+                    onCancel = vm::cancelBatch,
+                    onCarryOn = vm::carryOnBatch,
+                    onDismiss = { vm.dismissBatch(); showProgress = false },
+                    onHide = { showProgress = false },
+                )
+            } else {
+                ProgressRow(shown, onOpen = { showProgress = true })
+            }
         }
 
         // A chapter the batch could not finish stays on the screen until he opens it: the record is the only place it
@@ -400,5 +423,28 @@ private fun ProblemsRow(count: Int, onOpen: () -> Unit) {
             fontSize = 14.sp, color = Tokens.Ink, fontWeight = FontWeight.W600, modifier = Modifier.weight(1f),
         )
         TextAction(stringResource(UiR.string.studio_problems_open_list), onClick = onOpen)
+    }
+}
+
+/** The batch as a line, for when the sheet is put away: where it is, and a tap to bring the sheet back. */
+@Composable
+private fun ProgressRow(progress: MihonViewModel.Progress, onOpen: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(10.dp)).background(Tokens.Card).clickable(onClick = onOpen)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(UiR.string.studio_batch_chapter, progress.position, progress.size),
+            fontSize = 14.sp, color = Tokens.Ink, fontWeight = FontWeight.W600, modifier = Modifier.weight(1f),
+        )
+        Text(
+            stringResource(
+                UiR.string.studio_batch_pages, progress.pagesDone, progress.pagesTotal,
+                if (progress.pagesTotal > 0) progress.pagesDone * 100 / progress.pagesTotal else 0,
+            ),
+            fontSize = 12.sp, color = Tokens.InkFaint,
+        )
     }
 }

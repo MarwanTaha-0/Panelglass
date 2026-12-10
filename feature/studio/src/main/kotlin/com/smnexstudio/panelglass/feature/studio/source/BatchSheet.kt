@@ -338,6 +338,94 @@ internal fun StartingSheetBody(starting: MihonViewModel.Starting, onCancel: () -
 }
 
 /**
+ * A batch while it runs: where it is, and the two things he can do about it.
+ *
+ * A batch is minutes to hours of work on a phone, so it is not something to leave without a way out. Cancel stops it
+ * after the page it is on and says what that leaves behind; what it does not reach is not thrown away, so the sheet
+ * offers to carry on from there. No "don't ask again" anywhere: the user asked for a question, not a remembered answer.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun BatchProgressSheet(
+    progress: MihonViewModel.Progress,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onCancel: () -> Unit,
+    onCarryOn: () -> Unit,
+    onDismiss: () -> Unit,
+    onHide: () -> Unit,
+) {
+    // Closing the sheet only puts it away: the batch keeps going, and the line on the screen brings it back.
+    ModalBottomSheet(onDismissRequest = onHide, containerColor = Tokens.Card) {
+        BatchProgressSheetBody(progress, onPause, onResume, onCancel, onCarryOn, onDismiss)
+    }
+}
+
+/** The sheet's content on its own, so it can be drawn without a sheet around it. */
+@Composable
+internal fun BatchProgressSheetBody(
+    progress: MihonViewModel.Progress,
+    onPause: () -> Unit = {},
+    onResume: () -> Unit = {},
+    onCancel: () -> Unit = {},
+    onCarryOn: () -> Unit = {},
+    onDismiss: () -> Unit = {},
+) {
+    val left = progress.size - progress.position + 1
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Text(
+            stringResource(UiR.string.studio_batch_chapter, progress.position, progress.size),
+            fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
+            modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+        )
+        Text(
+            stringResource(
+                UiR.string.studio_batch_pages,
+                progress.pagesDone,
+                progress.pagesTotal,
+                if (progress.pagesTotal > 0) progress.pagesDone * 100 / progress.pagesTotal else 0,
+            ),
+            fontSize = 14.sp, color = Tokens.InkSoft, modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+        )
+        if (progress.paused) {
+            Text(
+                stringResource(UiR.string.studio_progress_paused_note), fontSize = 12.sp, color = Tokens.InkFaint,
+                modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+            )
+        }
+        if (progress.canCarryOn) {
+            Text(
+                stringResource(UiR.string.studio_progress_stopped_note, left), fontSize = 12.sp, color = Tokens.InkFaint,
+                modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (progress.running) {
+                    if (progress.paused) TextAction(stringResource(UiR.string.studio_progress_resume), onClick = onResume)
+                    else TextAction(stringResource(UiR.string.studio_progress_pause), onClick = onPause)
+                    TextAction(stringResource(UiR.string.studio_progress_cancel), onClick = onCancel)
+                } else if (progress.canCarryOn) {
+                    TextAction(stringResource(UiR.string.studio_progress_resume), onClick = onCarryOn)
+                    TextAction(stringResource(UiR.string.studio_progress_done), onClick = onDismiss)
+                } else {
+                    TextAction(stringResource(UiR.string.studio_progress_done), onClick = onDismiss)
+                }
+            }
+        }
+        if (progress.running) {
+            Text(
+                stringResource(UiR.string.studio_progress_cancel_note), fontSize = 12.sp, color = Tokens.InkFaint,
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp), textAlign = TextAlign.Center,
+            )
+        } else {
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+/**
  * The chapters a batch could not finish, kept where he can open them.
  *
  * A chapter that went wrong mid-run does not stop the batch, which is what he asked for, so the record is the only place

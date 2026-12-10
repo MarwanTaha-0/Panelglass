@@ -92,7 +92,11 @@ class StudioBatchRunner @Inject constructor(
      */
     suspend fun pendingResume(): BatchQueue? {
         val saved = settings.studioBatch() ?: return null
-        if (!saved.active || _queue.value?.active == true || job?.isActive == true) return null
+        if (_queue.value?.active == true || job?.isActive == true) return null
+        // A batch the user stopped himself is offered too: the chapters he did not reach are still his to run, and a
+        // cancel that quietly threw them away would be the same complaint as a batch that dropped the rest of a series.
+        val left = saved.items.any { it.status == BatchStatus.CANCELLED }
+        if (!saved.active && !left) return null
         pending = saved
         return saved
     }
@@ -105,12 +109,30 @@ class StudioBatchRunner @Inject constructor(
         val saved = pending ?: return
         pending = null
         _queue.value = saved
-        launchDrive(saved, resume = true)
+        if (saved.active) launchDrive(saved, resume = true) else carryOn()
     }
 
     /** Leaves the batch where it stopped (the user said not now); it can be picked up again from the studio. */
     fun dismissPending() {
         pending = null
+    }
+
+    /**
+     * Carries on a batch that is not running but still has chapters left: the ones a cancel or a shared failure stopped.
+     *
+     * A cancel marks the chapters it did not reach as cancelled, which is honest about what happened, and this is the way
+     * back: they are put back in the queue and the batch starts at the first of them. A chapter already done is skipped,
+     * and the one that was interrupted resumes at its first page without a translation, so nothing is translated twice.
+     */
+    fun carryOn() {
+        val current = _queue.value ?: return
+        if (current.active) return
+        val ready = current.copy(
+            items = current.items.map { if (it.status == BatchStatus.CANCELLED) it.copy(status = BatchStatus.QUEUED) else it },
+        )
+        if (ready.resumeIndex() == null) return
+        _queue.value = ready
+        launchDrive(ready, resume = false)
     }
 
     /** The user's pause: the chapter in progress stops before its next page, and the batch stays where it is. */
