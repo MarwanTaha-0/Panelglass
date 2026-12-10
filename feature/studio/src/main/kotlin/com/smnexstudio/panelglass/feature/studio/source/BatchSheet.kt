@@ -1005,7 +1005,7 @@ internal fun GateSheetBody(
                         val picked = answers[index]
                         FlowRow(
                             Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             offered.forEach { option ->
@@ -1150,11 +1150,11 @@ private fun AnswerChip(text: String, picked: Boolean, onClick: () -> Unit) {
         Modifier.clip(RoundedCornerShape(20.dp))
             .border(if (picked) 2.dp else 1.dp, if (picked) Tokens.Ink else Tokens.Border, RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text, fontSize = 13.sp,
+            text, fontSize = 12.sp,
             color = if (picked) Tokens.Ink else Tokens.InkSoft,
             fontWeight = if (picked) FontWeight.W700 else FontWeight.W500,
         )
