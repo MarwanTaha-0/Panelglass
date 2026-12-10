@@ -218,6 +218,9 @@ fun MihonScreen(
                 onlineStopped = onlineStopped,
                 chosenCover = chosenCover,
                 onChooseCover = vm::chooseCover,
+                // The gate's folder pages are pictures on the phone, not files the screen could read itself: the view
+                // model decodes them small, the same way it does for the series screen.
+                coverPreview = vm::coverPreview,
                 onCancelSearch = vm::cancelCoverSearch,
                 onSearchAgain = vm::searchCoversAgain,
                 chosenFolder = chosenFolder,

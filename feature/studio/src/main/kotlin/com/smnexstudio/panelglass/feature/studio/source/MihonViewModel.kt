@@ -312,6 +312,10 @@ class MihonViewModel @Inject constructor(
     }
 
     /** Picks a cover, or clears the pick: a second tap on the same picture, and "leave it as it is", both clear it. */
+    /** A candidate's picture at the size a tile asks for, for the cover screen the gate shows. */
+    suspend fun coverPreview(candidate: CoverCandidate, targetPx: Int): android.graphics.Bitmap? =
+        covers.preview(candidate.uri, targetPx)
+
     fun chooseCover(pick: CoverPick?, biasX: Float = 0f, biasY: Float = 0f) {
         chosenCover.value = pick
         coverCrop.value = biasX to biasY

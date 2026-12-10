@@ -309,7 +309,9 @@ class GateScreenshotTest {
                 }
             }
         }
-        val unreachable = compose.activity.getString(UiR.string.studio_cover_unreachable)
+        // The sentence is the cover screen's now: the gate's cover step is that screen, and it says a dead catalogue in
+        // its own words rather than borrowing the old grid's line about the folder's pages.
+        val unreachable = compose.activity.getString(UiR.string.studio_cover_web_failed)
         val empty = compose.activity.getString(UiR.string.studio_cover_none_found, "Solo Leveling")
         compose.onNodeWithText(unreachable).assertExists()
         compose.onNodeWithText(empty).assertDoesNotExist()

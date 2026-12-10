@@ -98,6 +98,8 @@ import com.smnexstudio.panelglass.feature.studio.cover.CoverCandidate
 import com.smnexstudio.panelglass.feature.studio.cover.CoverChoicesSheet
 import com.smnexstudio.panelglass.feature.studio.cover.CoverOption
 import com.smnexstudio.panelglass.feature.studio.cover.CoverScreen
+import com.smnexstudio.panelglass.feature.studio.cover.PAGE_KEY
+import com.smnexstudio.panelglass.feature.studio.cover.WEB_KEY
 import com.smnexstudio.panelglass.feature.studio.cover.WebState
 import com.smnexstudio.panelglass.feature.studio.cover.Covers
 import com.smnexstudio.panelglass.feature.studio.importer.ImportSource
@@ -346,10 +348,6 @@ internal fun CoverWriteAsk(series: String, onAllow: () -> Unit, onNotNow: () -> 
 private enum class ChapterAction { EDIT, MOVE, DELETE }
 
 /** Prefixes that keep a picked candidate's key unambiguous between the catalogue and the manga's own pages. */
-private const val WEB_KEY = "web:"
-
-private const val PAGE_KEY = "page:"
-
 @Composable
 fun MangaScreen(
     onBack: () -> Unit,

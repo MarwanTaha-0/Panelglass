@@ -78,6 +78,11 @@ import com.smnexstudio.panelglass.core.ui.fonts.FontChoices
 import com.smnexstudio.panelglass.core.ui.fonts.FontField
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.R as UiR
+import com.smnexstudio.panelglass.feature.studio.cover.CoverOption
+import com.smnexstudio.panelglass.feature.studio.cover.CoverScreen
+import com.smnexstudio.panelglass.feature.studio.cover.PAGE_KEY
+import com.smnexstudio.panelglass.feature.studio.cover.WEB_KEY
+import com.smnexstudio.panelglass.feature.studio.cover.WebState
 
 /** How much of the screen the sheet takes: three quarters, and what does not fit scrolls inside it. */
 
@@ -830,13 +835,14 @@ internal fun GateSheet(
     onlineStopped: Boolean = false,
     onlineQuery: String = "",
     chosenCover: CoverPick? = null,
-    onChooseCover: (CoverPick?) -> Unit = {},
+    onChooseCover: (CoverPick?, Float, Float) -> Unit = { _, _, _ -> },
     onCancelSearch: () -> Unit = {},
     onSearchAgain: () -> Unit = {},
     initialScroll: Int = 0,
     chosenFolder: String? = null,
     onChooseFolder: (String?) -> Unit = {},
     folder: BatchPreflight.FolderChoice? = null,
+    coverPreview: suspend (CoverCandidate, Int) -> Bitmap? = { _, _ -> null },
 ) {
     StudioSheet(onDismiss = { onChoice(MihonViewModel.GateChoice.CANCEL) }) {
         GateSheetBody(
@@ -857,6 +863,7 @@ internal fun GateSheet(
             chosenFolder = chosenFolder,
             onChooseFolder = onChooseFolder,
             folder = folder,
+            coverPreview = coverPreview,
         )
     }
 }
@@ -875,41 +882,61 @@ internal fun GateSheetBody(
     onlineStopped: Boolean = false,
     onlineQuery: String = "",
     chosenCover: CoverPick? = null,
-    onChooseCover: (CoverPick?) -> Unit = {},
+    onChooseCover: (CoverPick?, Float, Float) -> Unit = { _, _, _ -> },
     onCancelSearch: () -> Unit = {},
     onSearchAgain: () -> Unit = {},
     chosenFolder: String? = null,
     onChooseFolder: (String?) -> Unit = {},
     folder: BatchPreflight.FolderChoice? = null,
     initialScroll: Int = 0,
+    coverPreview: suspend (CoverCandidate, Int) -> Bitmap? = { _, _ -> null },
 ) {
     // As tall as the questions need and no taller, up to the sheet's cap: the questions scroll inside the sheet and the
     // answers stay at its foot, so the primary button lands in the same place whether there is one question or twenty.
     // The cover is a screen of its own when it is the only thing to decide, with the words Marwan approved for it: a
     // count of "1 thing to decide" over a picture grid reads like a warning about the grid, which is not what it is.
     val coverOnly = folder == null && questions.size == 1 && questions[0] is BatchPreflight.Question.CoverChoice
+    // One cover screen, two callers: the batch gate shows the same screen the series screen shows, and only the footer
+    // below the pictures differs, because only the answer differs. So the gate hands the screen its pictures and stops
+    // drawing a grid of its own.
+    if (coverOnly) {
+        GateCoverScreen(
+            covers = covers,
+            online = online,
+            thumbs = onlineThumbs,
+            loading = onlineLoading,
+            asked = onlineAsked,
+            reached = onlineReached,
+            stopped = onlineStopped,
+            chosen = chosenCover,
+            onChoose = onChooseCover,
+            onCancelSearch = onCancelSearch,
+            onSearchAgain = onSearchAgain,
+            onChoice = onChoice,
+            coverPreview = coverPreview,
+        )
+        return
+    }
     // The grid records where its rows end so the scroll can stop in a gap rather than through a picture. A new record per
     // content, because clearing it in an effect would wipe the edges the layout had just written.
     val gridRows = remember(questions, covers, online) { SheetRows() }
     Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
             Text(
-                stringResource(if (coverOnly) UiR.string.studio_cover_screen_title else UiR.string.studio_gate_title),
+                stringResource(UiR.string.studio_gate_title),
                 fontFamily = headingFont(), fontWeight = FontWeight.W800,
                 fontSize = 20.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
             )
             Text(
-                stringResource(if (coverOnly) UiR.string.studio_cover_screen_note else UiR.string.studio_gate_note),
+                stringResource(UiR.string.studio_gate_note),
                 fontSize = 12.sp, color = Tokens.InkFaint,
                 modifier = Modifier.padding(start = 4.dp, top = 2.dp),
             )
             // How many there are, in the sheet's own words: with the list scrolling at the cap, the count is what tells
             // him the list he can see is not the whole of it. The cover screen has one question by construction.
-            if (!coverOnly) {
-                Text(
-                    numberedPlural(UiR.plurals.studio_gate_questions, questions.size, questions.size),
-                    fontSize = 12.sp, color = Tokens.InkSoft, modifier = Modifier.padding(start = 4.dp, top = 6.dp),
-                )
-            }
+            Text(
+                numberedPlural(UiR.plurals.studio_gate_questions, questions.size, questions.size),
+                fontSize = 12.sp, color = Tokens.InkSoft, modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+            )
             Spacer(Modifier.height(10.dp))
             SheetScroller(
                 Modifier.weight(1f, fill = false).fillMaxWidth(),
@@ -939,9 +966,7 @@ internal fun GateSheetBody(
                     }
                 }
                 questions.forEach { question ->
-                    if (!coverOnly) {
-                        Text(gateLine(question), fontSize = 14.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp))
-                    }
+                    Text(gateLine(question), fontSize = 14.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp))
                     if (question is BatchPreflight.Question.CoverChoice) {
                         CoverGrid(
                             covers = covers,
@@ -953,7 +978,9 @@ internal fun GateSheetBody(
                             stopped = onlineStopped,
                             query = onlineQuery,
                             chosen = chosenCover,
-                            onChoose = onChooseCover,
+                            // The gate's own step is the cover screen now; this grid stays for the mixed sheet, where the
+                            // cover is one question among others, and a tile there has no crop to carry yet.
+                            onChoose = { pick -> onChooseCover(pick, 0f, 0f) },
                             onCancelSearch = onCancelSearch,
                             onSearchAgain = onSearchAgain,
                             rowEdges = gridRows,
@@ -1087,6 +1114,113 @@ private fun FolderOption(name: String, picked: Boolean, onClick: () -> Unit) {
  * know nothing. "No cover" is a full-width answer of its own rather than a seventh tile, since it is not a picture and
  * must not be read as one: it says the folder keeps whatever it has.
  */
+@Composable
+/**
+ * The gate's cover step, drawn by the cover screen the series screen uses.
+ *
+ * The pictures come from the folder this batch is about to read and from the catalogue it searched, and the footer is the
+ * one thing the gate adds: start the batch with what he chose, or leave the folder's cover alone and start anyway. He can
+ * also leave the whole thing, which is why the way out sits beside the primary rather than replacing it.
+ */
+private fun GateCoverScreen(
+    covers: List<CoverCandidate>,
+    online: List<OnlineCover>,
+    thumbs: Map<String, Bitmap>,
+    loading: Boolean,
+    asked: Boolean,
+    reached: Boolean,
+    stopped: Boolean,
+    chosen: CoverPick?,
+    onChoose: (CoverPick?, Float, Float) -> Unit,
+    onCancelSearch: () -> Unit,
+    onSearchAgain: () -> Unit,
+    onChoice: (MihonViewModel.GateChoice) -> Unit,
+    coverPreview: suspend (CoverCandidate, Int) -> Bitmap?,
+) {
+    val webOptions = online.map { cover ->
+        CoverOption(
+            key = WEB_KEY + cover.catalogueId,
+            caption = cover.display,
+            // A catalogue cover is already framed, so its window starts centred; the tiles are decoded once, by the
+            // search that found them, so the option hands back what is already there instead of fetching it again.
+            preview = { _ -> thumbs[cover.catalogueId] },
+        )
+    }
+    val pageOptions = covers.map { candidate ->
+        CoverOption(
+            key = PAGE_KEY + candidate.uri,
+            caption = coverTitle(candidate),
+            // A page's own top edge is where its title sits, so a page starts there.
+            biasY = -1f,
+            preview = { px -> coverPreview(candidate, px) },
+        )
+    }
+    val picked = when (chosen) {
+        is CoverPick.FromFolder -> PAGE_KEY + chosen.uri
+        is CoverPick.FromCatalogue -> WEB_KEY + chosen.cover.catalogueId
+        null -> null
+    }
+    var bias by remember(picked) {
+        mutableStateOf(0f to (pageOptions.firstOrNull { it.key == picked }?.biasY ?: 0f))
+    }
+    CoverScreen(
+        web = webOptions,
+        // A search that has not been asked for yet is a search about to start, and the screen says so in its own words
+        // rather than claiming the catalogue had nothing.
+        webState = when {
+            stopped -> WebState.Stopped
+            loading || !asked -> WebState.Loading
+            !reached -> WebState.Failed
+            online.isEmpty() -> WebState.Empty
+            else -> WebState.Ready
+        },
+        pages = pageOptions,
+        current = picked,
+        onPick = { key, bx, by ->
+            bias = bx to by
+            // The crop goes out with the pick, in the same breath: the caller stores both, so a picture and the window
+            // it was framed in can never be remembered separately and disagree later.
+            onChoose(
+                when {
+                    key == null -> null
+                    key.startsWith(WEB_KEY) -> online.firstOrNull { WEB_KEY + it.catalogueId == key }
+                        ?.let(CoverPick::FromCatalogue)
+                    else -> covers.firstOrNull { PAGE_KEY + it.uri == key }?.let { CoverPick.FromFolder(it.uri) }
+                },
+                bx,
+                by,
+            )
+        },
+        onStopSearch = onCancelSearch,
+        onRetrySearch = onSearchAgain,
+        onDismiss = { onChoice(MihonViewModel.GateChoice.CANCEL) },
+    ) { ready ->
+        // The crop lives in the screen, so the button waits for it: a start pressed before the picture is decoded would
+        // save the crop the screen has not drawn yet.
+        Column(Modifier.fillMaxWidth()) {
+            PrimaryPill(
+                text = stringResource(
+                    if (chosen != null) UiR.string.studio_gate_start_cover else UiR.string.studio_gate_start_no_cover,
+                ),
+                onClick = { onChoice(MihonViewModel.GateChoice.START_ALL) },
+                enabled = chosen == null || ready,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
+                TextAction(
+                    stringResource(UiR.string.studio_cover_cancel),
+                    onClick = { onChoice(MihonViewModel.GateChoice.CANCEL) },
+                )
+            }
+            Text(
+                stringResource(UiR.string.studio_cover_keep_note), fontSize = 12.sp, color = Tokens.InkFaint,
+                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
 @Composable
 private fun CoverGrid(
     covers: List<CoverCandidate>,

@@ -236,6 +236,14 @@ private fun Note(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier = modifier.padding(top = 8.dp), fontFamily = Jakarta, fontSize = 13.sp, color = Tokens.InkSoft)
 }
 
+/**
+ * How a pick is named while the screen is open: by what it is, not by where it came from, because the batch gate and the
+ * series screen both hand the same key space to the screen. The key never leaves the screen's caller.
+ */
+internal const val WEB_KEY = "web:"
+
+internal const val PAGE_KEY = "page:"
+
 private const val PREVIEW_PX = 600
 
 private const val THUMB_PX = 320

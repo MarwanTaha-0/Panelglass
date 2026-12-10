@@ -95,6 +95,9 @@ class CoverChoices @Inject constructor(
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
     }.getOrNull()
 
+    /** A candidate's picture at tile size, for a screen that shows options rather than files. */
+    suspend fun preview(uri: Uri, targetPx: Int): Bitmap? = bytes(uri)?.let { bitmap(it, targetPx) }
+
     /** The cover as the settings remember it: the picture he picked for this series, if he picked one. */
     fun remembered(saved: String?): Uri? = saved?.takeIf { it.isNotBlank() }?.let(Uri::parse)
 
