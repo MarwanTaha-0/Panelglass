@@ -164,9 +164,11 @@ class StudioBatchRunnerTest {
     }
 
     @Test fun aChapterWithAPageThatCannotBeTranslatedIsRecordedAndTheNextOneStillRuns() = runBlocking<Unit> {
-        val broken = chapter(2)
+        // Three pages against one, and the third one fails: the second chapter's only page is named p1, so the failure
+        // planted in the first chapter cannot reach it.
+        val broken = chapter(3)
         val good = chapter(1)
-        stages.failOn += "p1"
+        stages.failOn += "p3"
         val runner = StudioBatchRunner(translator(), repo, settings)
         runner.start(listOf(broken, good))
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }

@@ -53,15 +53,24 @@ class ChapterImportTest {
 
     private fun source(name: String) = SourceChapter(name, Uri.EMPTY, ChapterFormat.FOLDER, null, name, 1, 10L, null)
 
-    /** Imports one real chapter, so the rollback deletes something that exists. */
+    /**
+     * Imports one real chapter the way the copy-in does: the first one makes the series, the rest join it, so the series
+     * in the Studio is one series with several chapters rather than one per chapter.
+     */
+    private var series: Long? = null
+
     private suspend fun importOne(name: String): Long {
         val (rel, dir) = repo.files.newPageDir()
         File(dir, "original.png").writeText(name)
         val pages = listOf(StudioPage(chapterId = 0, index = 0, file = "$rel/original.png", width = 10, height = 10))
-        return repo.import(
-            ImportTarget.NewManga(Manga(title = "M", srcLang = Lang.JA, tgtLang = Lang.EN), Chapter(mangaId = 0, title = name)),
-            pages,
-        )
+        val row = Chapter(mangaId = 0, title = name)
+        val open = series
+        return if (open == null) {
+            repo.import(ImportTarget.NewManga(Manga(title = "M", srcLang = Lang.JA, tgtLang = Lang.EN), row), pages)
+                .also { series = repo.getChapter(it)?.mangaId }
+        } else {
+            repo.import(ImportTarget.NewChapter(open, row), pages)
+        }
     }
 
     @Test
