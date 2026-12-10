@@ -587,6 +587,9 @@ internal fun GateSheet(
     }
 }
 
+/** The share of the sheet's height the gate takes: enough for its questions, and the footer at the foot of it. */
+private const val GATE_HEIGHT = 0.75f
+
 /** The sheet's content on its own, so it can be rendered without a sheet around it (the batch sheet's body does the same). */
 @Composable
 internal fun GateSheetBody(
@@ -596,7 +599,11 @@ internal fun GateSheetBody(
     chosenCover: Uri? = null,
     onChooseCover: (Uri?) -> Unit = {},
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    // Three quarters of the sheet's height, with the questions at the top and the answers at the foot of it: the
+    // primary button lands near the bottom of the screen where a thumb already is, and the sheet still shows the
+    // screen behind it rather than covering it. A content-height sheet put the button wherever the questions ended,
+    // which for one question was the middle of the screen.
+    Column(Modifier.fillMaxWidth().fillMaxHeight(GATE_HEIGHT).padding(horizontal = 16.dp)) {
             Text(
                 stringResource(UiR.string.studio_gate_title), fontFamily = Jakarta, fontWeight = FontWeight.W800,
                 fontSize = 20.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
@@ -607,7 +614,7 @@ internal fun GateSheetBody(
             )
             Spacer(Modifier.height(10.dp))
             Column(
-                Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 questions.forEach { question ->
