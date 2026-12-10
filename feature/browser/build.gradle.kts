@@ -57,6 +57,7 @@ dependencies {
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.junit.vintage)
     testRuntimeOnly(libs.junit.platform.launcher)
+    testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
     testImplementation(libs.robolectric)

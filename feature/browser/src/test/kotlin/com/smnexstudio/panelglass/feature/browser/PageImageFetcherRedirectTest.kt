@@ -1,0 +1,101 @@
+package com.smnexstudio.panelglass.feature.browser
+
+import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Where the site's cookies may go when a page image redirects.
+ *
+ * The fetch carries this site's session cookies because a page image behind a login is the normal case. A redirect is
+ * the one place that header can leave the site, so both halves are pinned here: another origin never sees it, and a hop
+ * down to plain http is never followed at all.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class PageImageFetcherRedirectTest {
+
+    private val servers = mutableListOf<MockWebServer>()
+    private val cookie = "session=secret-value"
+
+    @After fun stopServers() = servers.forEach { it.shutdown() }
+
+    private fun server(): MockWebServer = MockWebServer().also { it.start(); servers += it }
+
+    private fun fetcher() = PageImageFetcher(
+        client = OkHttpClient(),
+        cookiesFor = { cookie },
+    )
+
+    @Test
+    fun aRedirectToAnotherOriginArrivesWithoutTheCookie() {
+        val other = server()
+        other.enqueue(MockResponse().setBody(okio.Buffer().write(PNG_BYTES)).addHeader("Content-Type", "image/png"))
+        val site = server()
+        site.enqueue(
+            MockResponse().setResponseCode(302)
+                .addHeader("Location", other.url("/page.png").toString()),
+        )
+
+        runBlocking { fetcher().fetch(site.url("/page.png").toString()) }
+
+        // The first hop is the site's own, so it carries the cookies.
+        assertEquals(cookie, site.takeRequest().getHeader("Cookie"))
+        // The hop that left the site does not, which is the whole point.
+        assertNull(other.takeRequest().getHeader("Cookie"))
+    }
+
+    @Test
+    fun aRedirectOnTheSameOriginKeepsTheCookie() {
+        val site = server()
+        site.enqueue(
+            MockResponse().setResponseCode(302)
+                .addHeader("Location", site.url("/moved.png").toString()),
+        )
+        site.enqueue(MockResponse().setBody(okio.Buffer().write(PNG_BYTES)).addHeader("Content-Type", "image/png"))
+
+        runBlocking { fetcher().fetch(site.url("/page.png").toString()) }
+
+        assertEquals(cookie, site.takeRequest().getHeader("Cookie"))
+        // An ordinary same-site redirect keeps working with the cookies it needs.
+        assertEquals(cookie, site.takeRequest().getHeader("Cookie"))
+    }
+
+    @Test
+    fun aHopFromHttpsToPlainHttpIsRefused() {
+        assertEquals(
+            RedirectHop.DOWNGRADE,
+            redirectHop("https://site.example/page.png".toHttpUrl(), "http://site.example/page.png".toHttpUrl()),
+        )
+    }
+
+    @Test
+    fun aHopToAnotherOriginIsNotCredentialed() {
+        val from = "https://site.example/page.png".toHttpUrl()
+        assertEquals(RedirectHop.OTHER_ORIGIN, redirectHop(from, "https://cdn.example/page.png".toHttpUrl()))
+        assertEquals(RedirectHop.OTHER_ORIGIN, redirectHop(from, "https://site.example:8443/page.png".toHttpUrl()))
+        assertEquals(RedirectHop.SAME_ORIGIN, redirectHop(from, "https://site.example/moved.png".toHttpUrl()))
+    }
+
+    private companion object {
+        /** A 1x1 transparent PNG: enough for the decode path to be the real one. */
+        val PNG_BYTES: ByteArray = byteArrayOf(
+            0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+            0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15.toByte(), 0xC4.toByte(),
+            0x89.toByte(), 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C.toByte(), 0x63, 0x00, 0x01, 0x00,
+            0x00, 0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4.toByte(), 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44,
+            0xAE.toByte(), 0x42, 0x60, 0x82.toByte(),
+        )
+    }
+}

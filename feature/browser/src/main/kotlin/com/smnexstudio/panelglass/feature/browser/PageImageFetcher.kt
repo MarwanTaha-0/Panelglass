@@ -5,6 +5,8 @@ import android.graphics.BitmapFactory
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -20,32 +22,76 @@ import okhttp3.Request
  * reads; without them the request would be served a login page and the comparison would compare nonsense.
  */
 class PageImageFetcher(
-    private val client: OkHttpClient,
+    client: OkHttpClient,
     /** The cookies this WebView session would send to [url], or null when there are none. */
     private val cookiesFor: (String) -> String?,
     /** The largest side a page image may decode to, so a deliberately huge file cannot exhaust the phone. */
     private val maxSide: Int = MAX_SIDE,
 ) {
+    /**
+     * This fetcher follows redirects itself instead of letting the client do it.
+     *
+     * The request carries the site's session cookies, and a redirect is where that header can escape: the client's own
+     * follow-up copies request headers onto the next hop, and a hop that lands on another origin would hand that site's
+     * cookies to a host that never had them. Following the hops here is what makes it possible to drop the header the
+     * moment the origin changes, and to refuse a hop down from https to plain http.
+     */
+    private val client = client.newBuilder().followRedirects(false).followSslRedirects(false).build()
+
     suspend fun fetch(identity: String): Bitmap? {
         val url = pageImageUrl(identity) ?: return null
         return withContext(Dispatchers.IO) {
-            runCatching {
-                val request = Request.Builder().url(url).apply {
-                    cookiesFor(url)?.takeIf { it.isNotBlank() }?.let { header("Cookie", it) }
-                }.build()
-                client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        Log.i(PREFETCH_LOG_TAG, "prefetch image=$url status=${response.code}")
-                        return@use null
-                    }
-                    val bytes = response.body?.bytes() ?: return@use null
-                    decodeWithin(bytes, maxSide)
-                }
-            }.getOrElse {
+            runCatching { get(url) }.getOrElse {
                 Log.i(PREFETCH_LOG_TAG, "prefetch image=$url failed=${it.javaClass.simpleName}")
                 null
             }
         }
+    }
+
+    /**
+     * Fetches [url], following up to [MAX_REDIRECTS] hops and holding the Cookie header to the origin it was read for.
+     *
+     * A same-origin hop keeps the header, which is what ordinary image redirects on a site need. A hop to another origin
+     * follows without it: the bytes are still worth having, and the cookies are not the target's to see. A hop from
+     * https down to plain http is not followed at all, because everything after it would be readable on the wire.
+     */
+    private fun get(url: String): Bitmap? {
+        var target: HttpUrl = url.toHttpUrlOrNull() ?: return null
+        val origin = target
+        var credentialed = true
+        repeat(MAX_REDIRECTS + 1) {
+            val request = Request.Builder().url(target).apply {
+                if (credentialed) {
+                    cookiesFor(target.toString())?.takeIf { it.isNotBlank() }?.let { header("Cookie", it) }
+                }
+            }.build()
+            client.newCall(request).execute().use { response ->
+                if (response.isRedirect) {
+                    val next = response.header("Location")?.let { target.resolve(it) } ?: return null
+                    when (redirectHop(target, next)) {
+                        RedirectHop.DOWNGRADE -> {
+                            Log.i(PREFETCH_LOG_TAG, "prefetch image=$target refused=redirect-to-http")
+                            return null
+                        }
+                        RedirectHop.OTHER_ORIGIN -> {
+                            credentialed = false
+                            Log.i(PREFETCH_LOG_TAG, "prefetch image=$target redirect-other-origin=${next.host}")
+                        }
+                        RedirectHop.SAME_ORIGIN -> Unit
+                    }
+                    target = next
+                    return@use
+                }
+                if (!response.isSuccessful) {
+                    Log.i(PREFETCH_LOG_TAG, "prefetch image=$target status=${response.code}")
+                    return null
+                }
+                val bytes = response.body?.bytes() ?: return null
+                return decodeWithin(bytes, maxSide)
+            }
+        }
+        Log.i(PREFETCH_LOG_TAG, "prefetch image=$origin too-many-redirects")
+        return null
     }
 
     /** Decodes [bytes] no larger than [maxSide] on either side, or null when it is not an image we can read. */
@@ -62,6 +108,9 @@ class PageImageFetcher(
     companion object {
         /** The largest side a page image is decoded at. A page wider than this is prepared smaller, never refused. */
         const val MAX_SIDE = 4096
+
+        /** How many redirects a page image may take before it is treated as a failure, as a browser would. */
+        const val MAX_REDIRECTS = 5
     }
 }
 
@@ -74,4 +123,23 @@ fun pageImageUrl(identity: String): String? {
     if (trimmed.isEmpty()) return null
     if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) return null
     return trimmed
+}
+
+/** What a redirect hop means for the request that carries this site's cookies. */
+internal enum class RedirectHop {
+    /** Same scheme, host and port: the cookies belong to this hop and the header stays. */
+    SAME_ORIGIN,
+
+    /** Another scheme, host or port: the bytes may still be wanted, the cookies are not this host's to see. */
+    OTHER_ORIGIN,
+
+    /** https to plain http: refused, because everything after it would be readable on the wire. */
+    DOWNGRADE,
+}
+
+/** Which of the three a hop from [from] to [to] is. */
+internal fun redirectHop(from: HttpUrl, to: HttpUrl): RedirectHop = when {
+    from.isHttps && !to.isHttps -> RedirectHop.DOWNGRADE
+    from.scheme == to.scheme && from.host == to.host && from.port == to.port -> RedirectHop.SAME_ORIGIN
+    else -> RedirectHop.OTHER_ORIGIN
 }
