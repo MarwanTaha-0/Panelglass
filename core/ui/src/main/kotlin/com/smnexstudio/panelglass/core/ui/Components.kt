@@ -900,22 +900,38 @@ fun <T> ChoiceSheet(
     subtitle: ((T) -> String?)? = null,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Tokens.Card) {
-        LazyColumn(Modifier.padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
-            item { Text(title, style = MaterialTheme.typography.titleLarge, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)) }
-            items(options) { o ->
-                val sel = o == selected
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(Radii.row))
-                        .background(if (sel) Tokens.YellowTint else Color.Transparent)
-                        .clickable { onPick(o); onDismiss() }.padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(render(o), style = MaterialTheme.typography.bodyLarge, color = Tokens.Ink)
-                        subtitle?.invoke(o)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft) }
-                    }
-                    CheckDisc(sel)
+        ChoiceSheetBody(title, options, selected, render, onPick = { onPick(it); onDismiss() }, subtitle)
+    }
+}
+
+/**
+ * What [ChoiceSheet] draws inside its window: the title, then one row per option, the picked one tinted and ticked.
+ *
+ * It is kept apart from the sheet itself so a frame can be drawn of it. A sheet is a window of its own, and a capture
+ * taken in a test only reaches the activity's window, so a frame of the whole sheet came out blank; and that window keeps
+ * Robolectric's left-to-right direction whatever the locale says, so a frame of it showed an Arabic list laid out the
+ * English way. Drawn inside the screen, it follows the screen.
+ */
+@Composable
+fun <T> ChoiceSheetBody(
+    title: String, options: List<T>, selected: T, render: (T) -> String, onPick: (T) -> Unit,
+    subtitle: ((T) -> String?)? = null,
+) {
+    LazyColumn(Modifier.padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item { Text(title, style = MaterialTheme.typography.titleLarge, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)) }
+        items(options) { o ->
+            val sel = o == selected
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(Radii.row))
+                    .background(if (sel) Tokens.YellowTint else Color.Transparent)
+                    .clickable { onPick(o) }.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(render(o), style = MaterialTheme.typography.bodyLarge, color = Tokens.Ink)
+                    subtitle?.invoke(o)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft) }
                 }
+                CheckDisc(sel)
             }
         }
     }
