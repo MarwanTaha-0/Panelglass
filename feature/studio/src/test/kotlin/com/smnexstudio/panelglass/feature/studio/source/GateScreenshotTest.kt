@@ -352,11 +352,12 @@ class GateScreenshotTest {
     }
 
     /**
-     * The sheet on a dark ground, once per identity, so the four dark palettes can be looked at as a set. The ground is
-     * drawn by the theme itself rather than a plain box, because the ground is half of what a theme is: the comic's dot
-     * grid, the bloom's aura, the flat paper.
+     * The sheet on a theme's own ground, once per identity and once per tone, so the eight palettes can be looked at as
+     * a set. The ground is drawn by the theme itself rather than a plain box, because the ground is half of what a theme
+     * is: the comic's dot grid, the bloom's aura, the flat paper. The light tone is rendered by the same code path as the
+     * dark one on purpose: a palette that only ever gets looked at in one tone can be wrong in the other and nobody sees it.
      */
-    private fun captureDark(theme: AppTheme, name: String) {
+    private fun captureTheme(theme: AppTheme, name: String) {
         compose.setContent {
             PanelglassTheme(theme) {
                 Column(Modifier.fillMaxSize().themeBackground(theme)) {
@@ -376,16 +377,28 @@ class GateScreenshotTest {
     }
 
     @Test
-    fun theDefaultThemeAtNightIsDrawn() = captureDark(AppTheme.DEFAULT_DARK, "dark-default")
+    fun theDefaultThemeAtNightIsDrawn() = captureTheme(AppTheme.DEFAULT_DARK, "dark-default")
 
     @Test
-    fun panelPopAtNightIsDrawn() = captureDark(AppTheme.PANEL_POP_DARK, "dark-panel-pop")
+    fun panelPopAtNightIsDrawn() = captureTheme(AppTheme.PANEL_POP_DARK, "dark-panel-pop")
 
     @Test
-    fun softBloomAtNightIsDrawn() = captureDark(AppTheme.SOFT_BLOOM_DARK, "dark-soft-bloom")
+    fun softBloomAtNightIsDrawn() = captureTheme(AppTheme.SOFT_BLOOM_DARK, "dark-soft-bloom")
 
     @Test
-    fun paperAndInkAtNightIsDrawn() = captureDark(AppTheme.PAPER_INK_DARK, "dark-paper-ink")
+    fun paperAndInkAtNightIsDrawn() = captureTheme(AppTheme.PAPER_INK_DARK, "dark-paper-ink")
+
+    @Test
+    fun theDefaultThemeInDaylightIsDrawn() = captureTheme(AppTheme.DEFAULT, "light-default")
+
+    @Test
+    fun panelPopInDaylightIsDrawn() = captureTheme(AppTheme.PANEL_POP, "light-panel-pop")
+
+    @Test
+    fun softBloomInDaylightIsDrawn() = captureTheme(AppTheme.SOFT_BLOOM, "light-soft-bloom")
+
+    @Test
+    fun paperAndInkInDaylightIsDrawn() = captureTheme(AppTheme.PAPER_INK, "light-paper-ink")
 
     private fun capture(name: String) {
         val dir = File("build/screenshots").apply { mkdirs() }
