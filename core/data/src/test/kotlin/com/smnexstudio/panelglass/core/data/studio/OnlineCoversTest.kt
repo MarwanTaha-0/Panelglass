@@ -21,17 +21,20 @@ class OnlineCoversTest {
     private lateinit var anilist: MockWebServer
     private lateinit var mangaDex: MockWebServer
     private lateinit var kitsu: MockWebServer
+    private lateinit var images: MockWebServer
 
     @BeforeEach fun setUp() {
         anilist = MockWebServer().apply { start() }
         mangaDex = MockWebServer().apply { start() }
         kitsu = MockWebServer().apply { start() }
+        images = MockWebServer().apply { start() }
     }
 
     @AfterEach fun tearDown() {
         anilist.shutdown()
         mangaDex.shutdown()
         kitsu.shutdown()
+        images.shutdown()
     }
 
     private fun cover(titles: List<String>, service: CoverService = CoverService.ANILIST, id: String = "1") =
@@ -187,4 +190,28 @@ class OnlineCoversTest {
         assertEquals(2, anilist.requestCount)
     }
 
+
+    private fun imagesBody(vararg ids: String): String =
+        """{"results":[${ids.joinToString(",") { """{"title":"Picture $it","url":"https://images.example/$it.jpg"}""" }}]}"""
+
+    @Test fun aPlainImageSearchAnswersPicturesAndNothingMore() = runBlocking {
+        images.enqueue(MockResponse().setBody(imagesBody("a", "b")))
+        val found = OnlineCovers().picturesFor("Solo Leveling", images.url("/v1/images/").toString())
+        assertEquals(2, found.size)
+        assertEquals("https://images.example/a.jpg", found.first().imageUrl)
+        assertNull(found.first().title?.takeIf { it.contains("Solo") }, "a picture from a search names no series")
+    }
+
+    @Test fun aPictureThatIsNotHttpsIsNotOffered() {
+        val found = CoverSearch.parseImages(
+            """{"results":[{"url":"http://images.example/insecure.jpg"},{"url":"https://images.example/ok.jpg"}]}""",
+        )
+        assertEquals(1, found.size)
+        assertEquals("https://images.example/ok.jpg", found.first().imageUrl)
+    }
+
+    @Test fun anImageSearchThatFailsAnswersNothingRatherThanThrowing() = runBlocking {
+        images.enqueue(MockResponse().setResponseCode(503))
+        assertEquals(0, OnlineCovers().picturesFor("Solo Leveling", images.url("/v1/images/").toString()).size)
+    }
 }

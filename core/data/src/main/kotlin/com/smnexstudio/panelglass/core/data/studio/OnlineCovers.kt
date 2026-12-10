@@ -49,6 +49,15 @@ data class OnlineCover(
 }
 
 /**
+ * A picture a plain image search returned for the series name.
+ *
+ * It is not a cover and cannot become one by being shown: the search matched the words he typed into the folder name, not
+ * the book, so the only true caption for it is that it came from a web search. It is the last thing the screen offers,
+ * after every catalogue has had its turn, because a picture with no series attached to it must never win over one with.
+ */
+data class WebPicture(val imageUrl: String, val title: String?)
+
+/**
  * What the catalogues said, and whether any of them was reached at all.
  *
  * [reached] is false only when every request failed, and the screen says so: a phone with no signal must not be told the
@@ -88,6 +97,24 @@ object CoverSearch {
             else -> append(c)
         }
         append('"')
+    }
+
+    /**
+     * A plain image search's answer: the pictures it matched, in its own order, as pictures and nothing more.
+     *
+     * Openverse is the service behind it because it answers without a key and without an account, which is the same rule
+     * the three catalogues follow. Its answer names a creator and a licence rather than a series, which is exactly why
+     * the screen may not present these as covers of this book.
+     */
+    fun parseImages(body: String): List<WebPicture> {
+        val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return emptyList()
+        val results = root["results"]?.let { runCatching { it.jsonArray }.getOrNull() } ?: return emptyList()
+        return results.mapNotNull { element ->
+            val o = runCatching { element.jsonObject }.getOrNull() ?: return@mapNotNull null
+            val url = o["url"]?.jsonPrimitive?.contentOrNull?.takeIf { it.startsWith("https://") } ?: return@mapNotNull null
+            val title = o["title"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            WebPicture(url, title)
+        }
     }
 
     /** AniList's page of results in its own order. An error body, a missing page and an empty page all read as none. */
@@ -324,6 +351,25 @@ class OnlineCovers @Inject constructor() {
         }
     }
 
+    /**
+     * Up to [PICTURES] pictures from a plain image search, for when every catalogue has failed or found nothing.
+     *
+     * Its own call rather than a fourth step in [coversFor], because its answer is a different kind of thing: the chain
+     * above returns covers of a series, this returns pictures that matched a name. Keeping them apart is what lets the
+     * screen put them below the covers and caption them for what they are.
+     */
+    suspend fun picturesFor(seriesName: String, url: String = OPENVERSE): List<WebPicture> = withContext(Dispatchers.IO) {
+        val search = url.toHttpUrlOrNull()?.newBuilder()
+            ?.addQueryParameter("q", seriesName)
+            ?.addQueryParameter("page_size", PICTURES.toString())
+            ?.build() ?: return@withContext emptyList()
+        runCatching {
+            http.newCall(Request.Builder().url(search).header("Accept", "application/json").build()).execute().use { r ->
+                if (!r.isSuccessful) emptyList() else CoverSearch.parseImages(r.body?.string().orEmpty()).take(PICTURES)
+            }
+        }.getOrDefault(emptyList())
+    }
+
     /** The picked cover's bytes, read once and written into the app's own cover file. */
     suspend fun image(imageUrl: String): ByteArray? = withContext(Dispatchers.IO) {
         runCatching {
@@ -338,9 +384,13 @@ class OnlineCovers @Inject constructor() {
     companion object {
         /** The cover grid shows six tiles, three of them from these catalogues. */
         const val TILES = 3
+
+        /** The plain image search offers three, under the three covers. */
+        const val PICTURES = 3
         private const val ANILIST = "https://graphql.anilist.co"
         private const val MANGA_DEX = "https://api.mangadex.org/manga"
         private const val KITSU = "https://kitsu.io/api/edge/manga"
+        private const val OPENVERSE = "https://api.openverse.org/v1/images/"
         private val JSON = "application/json; charset=utf-8".toMediaType()
     }
 }
