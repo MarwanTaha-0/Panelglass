@@ -7,17 +7,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.PageFailure
 import com.smnexstudio.panelglass.core.model.ProblemKind
 import com.smnexstudio.panelglass.core.model.SaveFailure
-import com.smnexstudio.panelglass.core.ui.PanelglassTheme
+import com.smnexstudio.panelglass.feature.studio.ArabicFrame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,14 +58,9 @@ class ProblemsSheetArabicScreenshotTest {
             ),
         )
         compose.setContent {
-            // The locale qualifier gives the screen its Arabic strings, but Robolectric's window keeps an LTR layout
-            // direction, so every row came out in code order with the text left-aligned. On a phone the direction comes
-            // from the locale; here it has to be said out loud or the frame proves nothing about an Arabic reader.
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                PanelglassTheme(AppTheme.DEFAULT) {
-                    Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
-                        ProblemsSheetBody(problems = problems)
-                    }
+            ArabicFrame {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
+                    ProblemsSheetBody(problems = problems)
                 }
             }
         }

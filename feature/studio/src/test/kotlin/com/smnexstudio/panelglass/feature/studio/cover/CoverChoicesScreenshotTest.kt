@@ -18,7 +18,7 @@ import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.model.Chapter
-import com.smnexstudio.panelglass.core.ui.PanelglassTheme
+import com.smnexstudio.panelglass.feature.studio.ArabicFrame
 import com.smnexstudio.panelglass.core.ui.Tokens
 import okhttp3.OkHttpClient
 import org.junit.Rule
@@ -68,7 +68,7 @@ class CoverChoicesScreenshotTest {
         val state = mutableStateOf(WebState.Ready)
         val theme = mutableStateOf(AppTheme.DEFAULT)
         compose.setContent {
-            PanelglassTheme(theme.value) {
+            ArabicFrame(theme.value) {
                 Box(Modifier.fillMaxSize().background(Tokens.Bg)) {
                     CoverChoicesSheet(
                         web = web, webState = state.value, pages = pages, current = null, covers = covers,
@@ -112,7 +112,7 @@ class CoverChoicesScreenshotTest {
             CoverCandidate(3, "Only I Level Up", "https://example.invalid/3.jpg"),
         )
         compose.setContent {
-            PanelglassTheme(AppTheme.DEFAULT) {
+            ArabicFrame(AppTheme.DEFAULT) {
                 Box(Modifier.fillMaxSize().background(Tokens.Bg)) {
                     CoverChoicesSheet(
                         web = web, webState = WebState.Ready, pages = pages, current = null, covers = covers,
