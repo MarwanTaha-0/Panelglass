@@ -244,8 +244,14 @@ class StudioBatchRunnerTest {
         runner.start(listOf(first, alreadyThere, third))
         withTimeout(20_000) { runner.queue.first { it != null && it.items.all { item -> item.status == BatchStatus.DONE } } }
         assertEquals("every chapter of the batch reached the library", 3, saver.library.size)
+        assertEquals(
+            "the batch recorded which entries it wrote, and only its own",
+            listOf("local/M/Ch $first", null, "local/M/Ch $third"),
+            runner.queue.value!!.items.map { it.wrote },
+        )
         runner.cancel(removeSaved = true)
-        withTimeout(10_000) { runner.queue.first { it != null && it.items.all { item -> item.wrote == null } } }
+        withTimeout(10_000) { while (saver.library.size > 1) delay(20) }
+        delay(50)
         assertEquals(
             "only the chapter that was already in the library is left",
             setOf("local/M/Ch $alreadyThere"),

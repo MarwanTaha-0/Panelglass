@@ -171,8 +171,11 @@ class StudioBatchRunner @Inject constructor(
         }
         _queue.value = stopped.copy(paused = false, updatedAt = now())
         scope.launch {
-            settings.setStudioBatch(_queue.value)
+            // The removal runs before the record is written, so the record that is kept is the one that is true once
+            // the chapters are gone, and so a slow or failing record write cannot leave chapters removed on disk and
+            // still listed as this batch's own.
             if (removeSaved) removeWritten()
+            settings.setStudioBatch(_queue.value)
         }
     }
 
