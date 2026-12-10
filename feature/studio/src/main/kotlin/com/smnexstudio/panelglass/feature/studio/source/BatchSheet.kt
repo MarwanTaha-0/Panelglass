@@ -704,8 +704,13 @@ internal fun GateSheetBody(
                 // Where the batch writes is the first thing on the sheet when the series already has a folder, because
                 // every other answer is about chapters that land in it.
                 if (folder != null) {
+                    // The line says only what is true of this sheet: with a " trans" folder already in the way there is
+                    // no second folder to keep, so the promise about "both folders" would be a lie on the screen.
                     Text(
-                        stringResource(UiR.string.studio_gate_folder_line, folder.folder),
+                        stringResource(
+                            if (folder.canChooseTrans) UiR.string.studio_gate_folder_line else UiR.string.studio_gate_folder_line_alone,
+                            folder.folder,
+                        ),
                         fontSize = 14.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp),
                     )
                     if (folder.canChooseTrans) {
@@ -759,6 +764,10 @@ internal fun GateSheetBody(
                 val asks = questions.any { it is BatchPreflight.Question.CoverChoice || it is BatchPreflight.Question.CoverNotOurs }
                 val keepsOurs = questions.any { it is BatchPreflight.Question.CoverNotOurs }
                 val start = when {
+                    // Where the batch writes is the answer that changes what runs, so the button says it before it says
+                    // anything about the cover.
+                    folder != null && chosenFolder != null -> stringResource(UiR.string.studio_gate_start_in, folder.trans)
+                    folder != null -> stringResource(UiR.string.studio_gate_start_in, folder.folder)
                     chosenCover != null -> stringResource(UiR.string.studio_gate_start_cover)
                     keepsOurs -> stringResource(UiR.string.studio_gate_start_keep_cover)
                     asks -> stringResource(UiR.string.studio_gate_start_no_cover)

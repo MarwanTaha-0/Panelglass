@@ -438,6 +438,124 @@
    "scripts": [
     "latin"
    ]
+  },
+  {
+   "id": "amiri",
+   "name": "Amiri",
+   "role": "dialogue",
+   "tags": [
+    "arabic",
+    "naskh",
+    "book",
+    "serif"
+   ],
+   "licence": "OFL-1.1",
+   "files": {
+    "regular": "amiri/Amiri-Regular.ttf",
+    "bold": "amiri/Amiri-Bold.ttf",
+    "italic": "amiri/Amiri-Italic.ttf",
+    "boldItalic": "amiri/Amiri-BoldItalic.ttf"
+   },
+   "sha256": {
+    "regular": "ab391c4147d054c48976e98322ad0eefe1427aa0e0502a12a4c75d80a70cfcd7",
+    "bold": "cfccb794268e7d573d857e6d6a67f89cf8a053e8ffd85dfa0c8ec1bb36fc4827",
+    "italic": "770e4da44d0459c0ddd6484483d475b95f2d088dd27ce472427624081eb68c70",
+    "boldItalic": "241300e2dcb2c541ac3617872960d99683d261e4f526dc4691d0727e7bef130b"
+   },
+   "scripts": [
+    "arabic",
+    "latin"
+   ]
+  },
+  {
+   "id": "almarai",
+   "name": "Almarai",
+   "role": "caption",
+   "tags": [
+    "arabic",
+    "sans",
+    "clean"
+   ],
+   "licence": "OFL-1.1",
+   "files": {
+    "regular": "almarai/Almarai-Regular.ttf",
+    "bold": "almarai/Almarai-Bold.ttf"
+   },
+   "sha256": {
+    "regular": "5b5cad33c8e5922083728d271cdcda91f96ba291f1307eccc4f4ef732dc19622",
+    "bold": "06401391b5b39fbcf2bc0c6a6e03faf992435e7b011183a1861737e913af8613"
+   },
+   "scripts": [
+    "arabic",
+    "latin"
+   ]
+  },
+  {
+   "id": "aref_ruqaa",
+   "name": "Aref Ruqaa",
+   "role": "caption",
+   "tags": [
+    "arabic",
+    "ruqaa",
+    "calligraphic"
+   ],
+   "licence": "OFL-1.1",
+   "files": {
+    "regular": "aref_ruqaa/ArefRuqaa-Regular.ttf",
+    "bold": "aref_ruqaa/ArefRuqaa-Bold.ttf"
+   },
+   "sha256": {
+    "regular": "ceb786d83ba92f35e96efcd8623c2858d288e0c543c8761ba35b1020989464f9",
+    "bold": "247071015b7eefd63f94d6e47949c5d10294ed31bd432f809ba9a219d93f91bb"
+   },
+   "scripts": [
+    "arabic",
+    "latin"
+   ]
+  },
+  {
+   "id": "tajawal",
+   "name": "Tajawal",
+   "role": "dialogue",
+   "tags": [
+    "arabic",
+    "sans",
+    "modern"
+   ],
+   "licence": "OFL-1.1",
+   "files": {
+    "regular": "tajawal/Tajawal-Regular.ttf",
+    "bold": "tajawal/Tajawal-Bold.ttf"
+   },
+   "sha256": {
+    "regular": "6882892da3e03527d5db2bbab3b48bde6ef2e878a43f522d1a4eebda90010a19",
+    "bold": "0342ab6b74b6bd1b4b5bf7beda45a9734a2b3147a31e8a3a45b6a3417a52d9d7"
+   },
+   "scripts": [
+    "arabic",
+    "latin"
+   ]
+  },
+  {
+   "id": "rakkas",
+   "name": "Rakkas",
+   "role": "sfx",
+   "tags": [
+    "arabic",
+    "display",
+    "heavy"
+   ],
+   "licence": "OFL-1.1",
+   "files": {
+    "regular": "rakkas/Rakkas-Regular.ttf"
+   },
+   "sha256": {
+    "regular": "54278882e4774c14d50c3b555f127d0fe586366d5b787316ebbcbd8108829e60"
+   },
+   "scripts": [
+    "arabic",
+    "latin"
+   ]
   }
  ]
 }
