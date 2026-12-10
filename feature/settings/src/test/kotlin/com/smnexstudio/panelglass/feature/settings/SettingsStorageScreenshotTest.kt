@@ -51,6 +51,16 @@ class SettingsStorageScreenshotTest {
             compose.waitForIdle()
             capture("settings-reader-cache-${identity.id}")
         }
+        // The same cache rows on the Storage page, which now carries the cap too: back to the hub first.
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        compose.onNodeWithText(compose.activity.getString(UiR.string.settings_storage)).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        for (identity in AppTheme.entries) {
+            theme.value = identity
+            compose.waitForIdle()
+            capture("settings-storage-cache-${identity.id}")
+        }
     }
 
     /** The window is drawn into a bitmap directly: captureToImage waits for a redraw Robolectric never performs. */

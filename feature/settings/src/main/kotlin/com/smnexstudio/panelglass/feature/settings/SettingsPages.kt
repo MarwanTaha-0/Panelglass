@@ -636,30 +636,7 @@ private fun ReaderPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
             ActionRow(stringResource(UiR.string.settings_history), stringResource(UiR.string.settings_history_clear), stringResource(UiR.string.action_clear), Tokens.ErrorText, onAction = { vm.clearHistory() })
             CardDivider()
-            ActionRow(
-                stringResource(UiR.string.set_cache_title),
-                stringResource(UiR.string.set_cache_note, storage?.let { Formatter.formatShortFileSize(context, it.cache) } ?: "…"),
-                stringResource(UiR.string.action_clear), Tokens.ErrorText, onAction = { vm.clearPageCache() },
-            )
-            CardDivider()
-            Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(UiR.string.set_cache_cap), style = MaterialTheme.typography.bodyLarge, color = Tokens.Ink, modifier = Modifier.weight(1f))
-                CapButton("-", s.pageCacheMb > SettingsRepository.PAGE_CACHE_MB.first) {
-                    vm.setPageCacheMb(s.pageCacheMb - SettingsRepository.PAGE_CACHE_MB_STEP)
-                }
-                Text(
-                    stringResource(UiR.string.set_cache_cap_value, s.pageCacheMb.toString()),
-                    fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink,
-                    textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 68.dp),
-                )
-                CapButton("+", s.pageCacheMb < SettingsRepository.PAGE_CACHE_MB.last) {
-                    vm.setPageCacheMb(s.pageCacheMb + SettingsRepository.PAGE_CACHE_MB_STEP)
-                }
-            }
-            Text(
-                stringResource(UiR.string.set_cache_cap_note), style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft,
-                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 12.dp),
-            )
+            CacheRows(vm, storage?.cache)
         }
     }
 }
@@ -779,7 +756,7 @@ private fun StoragePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: (
             StorageLine(Tokens.Sky, stringResource(UiR.string.settings_studio_storage),
                 studioList?.let { stringResource(UiR.string.set_storage_manga, it.size) } ?: "…", st?.let { size(it.studio) })
             CardDivider()
-            StorageLine(Tokens.InkSoft, stringResource(UiR.string.set_cache_title), stringResource(UiR.string.set_storage_cache_note), st?.let { size(it.cache) })
+            CacheRows(vm, st?.cache)
         }
 
         StudioStorage(studioList, onDelete = { sheets.deleting = it })
@@ -1009,6 +986,43 @@ private fun CapButton(mark: String, enabled: Boolean, onClick: () -> Unit) {
         Text(
             mark, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 17.sp,
             color = if (enabled) Tokens.Ink else Tokens.InkFaint,
+        )
+    }
+}
+
+/**
+ * The translated-pages cache, in one place for the two pages that show it: what it takes, the cap he set, and the way to
+ * clear it. One composable because both pages read the same stored cap and the same measurement - a second copy would
+ * drift the first time either changed.
+ */
+@Composable
+internal fun CacheRows(vm: SettingsViewModel, cacheBytes: Long?) {
+    val context = LocalContext.current
+    val s by vm.settings.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxWidth()) {
+        ActionRow(
+            stringResource(UiR.string.set_cache_title),
+            stringResource(UiR.string.set_cache_note, cacheBytes?.let { Formatter.formatShortFileSize(context, it) } ?: "…"),
+            stringResource(UiR.string.action_clear), Tokens.ErrorText, onAction = { vm.clearPageCache() },
+        )
+        CardDivider()
+        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(UiR.string.set_cache_cap), style = MaterialTheme.typography.bodyLarge, color = Tokens.Ink, modifier = Modifier.weight(1f))
+            CapButton("-", s.pageCacheMb > SettingsRepository.PAGE_CACHE_MB.first) {
+                vm.setPageCacheMb(s.pageCacheMb - SettingsRepository.PAGE_CACHE_MB_STEP)
+            }
+            Text(
+                stringResource(UiR.string.set_cache_cap_value, s.pageCacheMb.toString()),
+                fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink,
+                textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 68.dp),
+            )
+            CapButton("+", s.pageCacheMb < SettingsRepository.PAGE_CACHE_MB.last) {
+                vm.setPageCacheMb(s.pageCacheMb + SettingsRepository.PAGE_CACHE_MB_STEP)
+            }
+        }
+        Text(
+            stringResource(UiR.string.set_cache_cap_note), style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft,
+            modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 12.dp),
         )
     }
 }
