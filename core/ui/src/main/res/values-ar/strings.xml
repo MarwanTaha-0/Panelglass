@@ -864,7 +864,7 @@
     <string name="set_cache_title">ذاكرة الصفحات المترجمة</string>
     <string name="set_cache_note">تُحفظ لتفتح الصفحة التي رأيتها فورًا · %1$s</string>
     <string name="set_cache_cap">أقصى حجم</string>
-    <string name="set_cache_cap_note">أقدم الصفحات بتتمسح الأول لما الذاكرة تمتلي</string>
+    <string name="set_cache_cap_note">أقدم الصفحات بتتمسح الأول لما الكاش يتمتلي</string>
     <string name="set_cache_cap_value">%1$s م.ب</string>
     <string name="set_cache_cap_less">أقل</string>
     <string name="set_cache_cap_more">أكبر</string>
