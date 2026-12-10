@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.model.Site
 import com.smnexstudio.panelglass.core.model.WebUrl
 import com.smnexstudio.panelglass.core.ui.CardDivider
@@ -214,7 +215,7 @@ private fun SiteCard(site: Site, onOpen: () -> Unit, onLong: () -> Unit, onPin: 
         Column(Modifier.weight(1f)) {
             Text(
                 site.name,
-                fontFamily = if (theme == com.smnexstudio.panelglass.core.model.AppTheme.PAPER_INK) androidx.compose.ui.text.font.FontFamily.Serif else Jakarta,
+                fontFamily = if (theme.light == AppTheme.PAPER_INK) androidx.compose.ui.text.font.FontFamily.Serif else Jakarta,
                 fontWeight = FontWeight.W700,
                 fontSize = 15.sp,
                 color = Tokens.Ink,
@@ -231,13 +232,13 @@ private fun SiteCard(site: Site, onOpen: () -> Unit, onLong: () -> Unit, onPin: 
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (theme == com.smnexstudio.panelglass.core.model.AppTheme.PAPER_INK && site.pinned) {
+        if (theme.light == com.smnexstudio.panelglass.core.model.AppTheme.PAPER_INK && site.pinned) {
             Box(
                 Modifier
                     .padding(end = 4.dp)
                     .size(6.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF3A4562)),
+                    .background(Tokens.Yellow),
             )
         }
         IconButton(onClick = onPin, modifier = Modifier.size(40.dp)) {
@@ -246,7 +247,7 @@ private fun SiteCard(site: Site, onOpen: () -> Unit, onLong: () -> Unit, onPin: 
                 contentDescription = stringResource(if (site.pinned) UiR.string.cd_unpin else UiR.string.cd_pin),
                 modifier = Modifier.size(20.dp),
                 tint = if (site.pinned) {
-                    if (theme == com.smnexstudio.panelglass.core.model.AppTheme.PAPER_INK) Color(0xFF3A4562) else Tokens.Orange
+                    if (theme.light == AppTheme.PAPER_INK) Tokens.Yellow else Tokens.Orange
                 } else Tokens.InkFaint,
             )
         }

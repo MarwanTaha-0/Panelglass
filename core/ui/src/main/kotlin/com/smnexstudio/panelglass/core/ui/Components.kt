@@ -84,14 +84,14 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, pinned: Boolean = 
     when (theme.light) {
         AppTheme.PANEL_POP -> {
             val isPinned = pinned
-            val badgeBg = if (isPinned) Color(0xFFFF3B30) else Color(0xFF111318)
-            val textColor = if (isPinned) Color.White else Color(0xFFFFD23F)
+            val badgeBg = if (isPinned) Tokens.Orange else Tokens.Ink
+            val textColor = if (isPinned) Tokens.Bg else Tokens.Yellow
             Box(modifier = modifier.padding(start = inset, top = 18.dp, bottom = 8.dp)) {
                 Box(
                     Modifier
                         .clip(RoundedCornerShape(6.dp))
                         .background(badgeBg)
-                        .border(2.dp, Color(0xFF111318), RoundedCornerShape(6.dp))
+                        .border(2.dp, Tokens.Ink, RoundedCornerShape(6.dp))
                         .padding(horizontal = 10.dp, vertical = 3.dp),
                 ) {
                     Text(
@@ -115,7 +115,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, pinned: Boolean = 
                     Icon(
                         Icons.Filled.PushPin,
                         contentDescription = null,
-                        tint = Color(0xFFB7A8F0),
+                        tint = Tokens.Yellow,
                         modifier = Modifier.size(14.dp).padding(end = 4.dp),
                     )
                 }
@@ -124,7 +124,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, pinned: Boolean = 
                     fontFamily = Jakarta,
                     fontWeight = FontWeight.W700,
                     fontSize = 13.sp,
-                    color = Color(0xFFB7A8F0),
+                    color = Tokens.Yellow,
                 )
             }
         }
@@ -179,14 +179,14 @@ fun TokenCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
                         .matchParentSize()
                         .offset(x = 3.5.dp, y = 3.5.dp)
                         .clip(shape)
-                        .background(Color(0xFF111318)),
+                        .background(Tokens.Ink),
                 )
                 Column(
                     Modifier
                         .fillMaxWidth()
                         .clip(shape)
                         .background(Tokens.Card)
-                        .border(2.5.dp, Color(0xFF111318), shape),
+                        .border(2.5.dp, Tokens.Ink, shape),
                     content = content,
                 )
             }
@@ -199,7 +199,7 @@ fun TokenCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
                     .drawBehind {
                         val rPx = 22.dp.toPx()
                         drawRoundRect(
-                            color = Color(0x30B7A8F0),
+                            color = Tokens.Yellow.copy(alpha = 0.19f),
                             topLeft = Offset(0f, 3.dp.toPx()),
                             size = size,
                             cornerRadius = CornerRadius(rPx, rPx),
@@ -257,14 +257,14 @@ fun PanelCard(
                         .matchParentSize()
                         .offset(x = 3.5.dp, y = 3.5.dp)
                         .clip(shape)
-                        .background(Color(0xFF111318)),
+                        .background(Tokens.Ink),
                 )
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .clip(shape)
                         .background(Tokens.Card)
-                        .border(2.5.dp, Color(0xFF111318), shape)
+                        .border(2.5.dp, Tokens.Ink, shape)
                         .then(
                             if (onLongClick != null) Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
                             else Modifier.clickable(onClick = onClick),
@@ -284,7 +284,7 @@ fun PanelCard(
                     .drawBehind {
                         val rPx = 22.dp.toPx()
                         drawRoundRect(
-                            color = Color(0x30B7A8F0),
+                            color = Tokens.Yellow.copy(alpha = 0.19f),
                             topLeft = Offset(0f, 3.dp.toPx()),
                             size = size,
                             cornerRadius = CornerRadius(rPx, rPx),
@@ -416,7 +416,7 @@ fun ToggleCardRow(label: String, checked: Boolean, secondary: String? = null, on
             checked = checked, onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 // A dark track (Paper & Ink's navy, Soft Bloom's lavender) needs a white knob: Ink vanished on it.
-                checkedThumbColor = if (theme.light == AppTheme.SOFT_BLOOM || theme.light == AppTheme.PAPER_INK) Color.White else Tokens.Ink,
+                checkedThumbColor = Tokens.OnAccent,
                 checkedTrackColor = Tokens.Yellow,
                 uncheckedThumbColor = Tokens.Card,
                 uncheckedTrackColor = Tokens.Border,
@@ -440,12 +440,12 @@ fun IconTile(name: String, size: Int = 44, radius: Int = 12, tint: Color = Token
     }
     // Letter colour from the tile's own lightness, not the theme: the engine picker's pale provider tints need dark
     // ink in every theme, Panel Pop's red and blue need white.
-    val textColor = if (tint.luminance() > 0.5f) Tokens.Ink else Color.White
+    val textColor = if (tint.luminance() > 0.5f) Tokens.OnAccent else Color.White
     val tileModifier = Modifier
         .size(size.dp)
         .clip(RoundedCornerShape(tileRadius.dp))
         .background(tint)
-        .then(if (theme.light == AppTheme.PANEL_POP) Modifier.border(2.5.dp, Color(0xFF111318), RoundedCornerShape(tileRadius.dp)) else Modifier)
+        .then(if (theme.light == AppTheme.PANEL_POP) Modifier.border(2.5.dp, Tokens.Ink, RoundedCornerShape(tileRadius.dp)) else Modifier)
 
     Box(
         modifier = tileModifier,
@@ -470,7 +470,7 @@ fun PrimaryPill(text: String, onClick: () -> Unit, enabled: Boolean = true, modi
     val pillModifier = modifier
         .clip(shape)
         .background(bg)
-        .then(if (theme.light == AppTheme.PANEL_POP && enabled) Modifier.border(2.5.dp, Color(0xFF111318), shape) else Modifier)
+        .then(if (theme.light == AppTheme.PANEL_POP && enabled) Modifier.border(2.5.dp, Tokens.Ink, shape) else Modifier)
         .clickable(enabled = enabled, onClick = onClick)
         .padding(horizontal = 22.dp, vertical = 12.dp)
 
@@ -485,12 +485,7 @@ fun PrimaryPill(text: String, onClick: () -> Unit, enabled: Boolean = true, modi
             fontSize = 14.sp,
             letterSpacing = if (letterSpaced) 0.08.em else 0.em,
             // Soft Bloom's lavender and Paper & Ink's indigo pills are dark: light text on them.
-            color = when {
-                !enabled -> Tokens.InkFaint
-                theme.light == AppTheme.SOFT_BLOOM -> Color.White
-                theme.light == AppTheme.PAPER_INK -> Tokens.Bg
-                else -> Tokens.Ink
-            },
+            color = if (enabled) Tokens.OnAccent else Tokens.InkFaint,
         )
     }
 }
@@ -508,22 +503,22 @@ fun DashedRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) 
                 Canvas(Modifier.matchParentSize()) {
                     val stroke = Stroke(width = 2.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())))
                     val r = 10.dp.toPx()
-                    drawRoundRect(color = Color(0xFF111318), cornerRadius = CornerRadius(r, r), style = stroke)
+                    drawRoundRect(color = Tokens.Ink, cornerRadius = CornerRadius(r, r), style = stroke)
                 }
-                Text(text, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 15.sp, color = Color(0xFF111318))
+                Text(text, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 15.sp, color = Tokens.Ink)
             }
         }
         AppTheme.SOFT_BLOOM -> {
             Box(
-                modifier = modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(Radii.card)).background(Color(0xFFF6F0FE)).clickable(onClick = onClick),
+                modifier = modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(Radii.card)).background(Tokens.YellowTint).clickable(onClick = onClick),
                 contentAlignment = Alignment.Center,
             ) {
                 Canvas(Modifier.matchParentSize()) {
                     val stroke = Stroke(width = 1.8.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())))
                     val r = 22.dp.toPx()
-                    drawRoundRect(color = Color(0xFFB7A8F0), cornerRadius = CornerRadius(r, r), style = stroke)
+                    drawRoundRect(color = Tokens.Yellow, cornerRadius = CornerRadius(r, r), style = stroke)
                 }
-                Text(text, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Color(0xFF9C87E8))
+                Text(text, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.YellowDeep)
             }
         }
         AppTheme.PAPER_INK -> {
@@ -587,17 +582,17 @@ fun SearchField(value: String, onValueChange: (String) -> Unit, placeholder: Str
             Row(
                 modifier = modifier.fillMaxWidth().height(48.dp)
                     .clip(shape).background(Tokens.Card)
-                    .border(2.5.dp, Color(0xFF111318), shape).padding(start = 14.dp, end = 16.dp),
+                    .border(2.5.dp, Tokens.Ink, shape).padding(start = 14.dp, end = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Filled.Search, contentDescription = null, tint = Color(0xFF111318), modifier = Modifier.size(20.dp))
+                Icon(Icons.Filled.Search, contentDescription = null, tint = Tokens.Ink, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f)) {
                     if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = Tokens.InkFaint)
                     BasicTextField(
                         value = value, onValueChange = onValueChange, singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color(0xFF111318), fontWeight = FontWeight.W600),
-                        cursorBrush = SolidColor(Color(0xFF111318)),
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = Tokens.Ink, fontWeight = FontWeight.W600),
+                        cursorBrush = SolidColor(Tokens.Ink),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                         keyboardActions = KeyboardActions(onGo = { onGo() }),
                         modifier = Modifier.fillMaxWidth(),
@@ -611,7 +606,7 @@ fun SearchField(value: String, onValueChange: (String) -> Unit, placeholder: Str
                 modifier = modifier.fillMaxWidth().drawBehind {
                     val rPx = 24.dp.toPx()
                     drawRoundRect(
-                        color = Color(0x28B7A8F0),
+                        color = Tokens.Yellow.copy(alpha = 0.16f),
                         topLeft = Offset(0f, 2.dp.toPx()),
                         size = size,
                         cornerRadius = CornerRadius(rPx, rPx),
@@ -624,7 +619,7 @@ fun SearchField(value: String, onValueChange: (String) -> Unit, placeholder: Str
                         .border(1.dp, Tokens.Border, shape).padding(start = 14.dp, end = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Filled.Search, contentDescription = null, tint = Color(0xFFB7A8F0), modifier = Modifier.size(20.dp))
+                    Icon(Icons.Filled.Search, contentDescription = null, tint = Tokens.Yellow, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(10.dp))
                     Box(Modifier.weight(1f)) {
                         if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = Tokens.InkFaint)
@@ -670,13 +665,13 @@ fun CheckDisc(selected: Boolean) {
     val theme = LocalAppTheme.current
     if (selected) {
         val bg = Tokens.Yellow
-        val checkTint = if (theme.light == AppTheme.PANEL_POP) Color(0xFF111318) else if (theme.light == AppTheme.SOFT_BLOOM || theme.light == AppTheme.PAPER_INK) Color.White else Tokens.Ink
+        val checkTint = Tokens.OnAccent
         Box(
             Modifier
                 .size(22.dp)
                 .clip(CircleShape)
                 .background(bg)
-                .then(if (theme.light == AppTheme.PANEL_POP) Modifier.border(2.dp, Color(0xFF111318), CircleShape) else Modifier),
+                .then(if (theme.light == AppTheme.PANEL_POP) Modifier.border(2.dp, Tokens.Ink, CircleShape) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.cd_selected), tint = checkTint, modifier = Modifier.size(14.dp))
@@ -686,7 +681,7 @@ fun CheckDisc(selected: Boolean) {
             Modifier
                 .size(22.dp)
                 .clip(CircleShape)
-                .border(if (theme.light == AppTheme.PANEL_POP) 2.dp else 1.5.dp, if (theme.light == AppTheme.PANEL_POP) Color(0xFF111318) else Tokens.InkFaint, CircleShape),
+                .border(if (theme.light == AppTheme.PANEL_POP) 2.dp else 1.5.dp, if (theme.light == AppTheme.PANEL_POP) Tokens.Ink else Tokens.InkFaint, CircleShape),
         )
     }
 }
@@ -739,15 +734,15 @@ fun PillNavBar(tabs: List<NavTab>, selected: String?, onSelect: (String) -> Unit
                         .drawBehind {
                             val rPx = 30.dp.toPx()
                             drawRoundRect(
-                                color = Color(0x35B7A8F0),
+                                color = Tokens.Yellow.copy(alpha = 0.21f),
                                 topLeft = Offset(0f, 4.dp.toPx()),
                                 size = size,
                                 cornerRadius = CornerRadius(rPx, rPx),
                             )
                         }
                         .clip(RoundedCornerShape(30.dp))
-                        .background(Color.White)
-                        .border(1.dp, Color(0xFFEFE7FB), RoundedCornerShape(30.dp))
+                        .background(Tokens.Card)
+                        .border(1.dp, Tokens.Border, RoundedCornerShape(30.dp))
                         .padding(horizontal = 14.dp, vertical = 6.dp),
                 ) {
                     Row(
@@ -761,14 +756,14 @@ fun PillNavBar(tabs: List<NavTab>, selected: String?, onSelect: (String) -> Unit
                                 Modifier
                                     .size(44.dp)
                                     .clip(CircleShape)
-                                    .background(if (active) Color(0xFFB7A8F0) else Color.Transparent)
+                                    .background(if (active) Tokens.Yellow else Color.Transparent)
                                     .clickable { onSelect(t.key) },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     t.icon,
                                     contentDescription = t.label,
-                                    tint = if (active) Color.White else Color(0xFFA59AB8),
+                                    tint = if (active) Tokens.OnAccent else Tokens.InkFaint,
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
@@ -779,8 +774,8 @@ fun PillNavBar(tabs: List<NavTab>, selected: String?, onSelect: (String) -> Unit
         }
         AppTheme.PAPER_INK -> {
             // Minimal editorial bar with active item underline
-            Column(Modifier.fillMaxWidth().background(Color(0xFFF7F5F0))) {
-                HorizontalDivider(thickness = 1.dp, color = Color(0xFFE4DFD3))
+            Column(Modifier.fillMaxWidth().background(Tokens.Bg)) {
+                HorizontalDivider(thickness = 1.dp, color = Tokens.Border)
                 Row(
                     Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 10.dp, bottom = 12.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
@@ -797,14 +792,14 @@ fun PillNavBar(tabs: List<NavTab>, selected: String?, onSelect: (String) -> Unit
                                 fontFamily = FontFamily.Serif,
                                 fontSize = 14.sp,
                                 fontWeight = if (active) FontWeight.W700 else FontWeight.W500,
-                                color = if (active) Color(0xFF211E1A) else Color(0xFF6B6459),
+                                color = if (active) Tokens.Ink else Tokens.InkSoft,
                             )
                             Spacer(Modifier.height(4.dp))
                             Box(
                                 Modifier
                                     .width(26.dp)
                                     .height(2.5.dp)
-                                    .background(if (active) Color(0xFF3A4562) else Color.Transparent),
+                                    .background(if (active) Tokens.Yellow else Color.Transparent),
                             )
                         }
                     }
@@ -812,8 +807,8 @@ fun PillNavBar(tabs: List<NavTab>, selected: String?, onSelect: (String) -> Unit
             }
         }
         AppTheme.PANEL_POP -> {
-            Column(Modifier.fillMaxWidth().background(Color(0xFFFFF6E9))) {
-                Box(Modifier.fillMaxWidth().height(2.5.dp).background(Color(0xFF111318)))
+            Column(Modifier.fillMaxWidth().background(Tokens.Bg)) {
+                Box(Modifier.fillMaxWidth().height(2.5.dp).background(Tokens.Ink))
                 Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 8.dp, bottom = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     for (t in tabs) {
                         val active = t.key == selected
@@ -825,16 +820,16 @@ fun PillNavBar(tabs: List<NavTab>, selected: String?, onSelect: (String) -> Unit
                                 Modifier
                                     .size(width = 54.dp, height = 30.dp)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(if (active) Color(0xFFFFD23F) else Color.Transparent)
-                                    .then(if (active) Modifier.border(2.5.dp, Color(0xFF111318), RoundedCornerShape(10.dp)) else Modifier),
+                                    .background(if (active) Tokens.Yellow else Color.Transparent)
+                                    .then(if (active) Modifier.border(2.5.dp, Tokens.Ink, RoundedCornerShape(10.dp)) else Modifier),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(t.icon, contentDescription = t.label, tint = Color(0xFF111318), modifier = Modifier.size(20.dp))
+                                Icon(t.icon, contentDescription = t.label, tint = Tokens.Ink, modifier = Modifier.size(20.dp))
                             }
                             Text(
                                 t.label, fontFamily = Jakarta, fontSize = 11.5.sp,
                                 fontWeight = if (active) FontWeight.W800 else FontWeight.W600,
-                                color = if (active) Color(0xFF111318) else Color(0xFF4A4E58),
+                                color = if (active) Tokens.Ink else Tokens.InkSoft,
                                 modifier = Modifier.padding(top = 4.dp),
                             )
                         }

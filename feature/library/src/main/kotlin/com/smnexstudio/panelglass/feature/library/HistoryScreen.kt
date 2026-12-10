@@ -57,7 +57,7 @@ fun HistoryScreen(onOpen: (String) -> Unit, vm: LibraryViewModel = hiltViewModel
                     InitialsTile(h.host, 36)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(h.title, fontFamily = if (theme == com.smnexstudio.panelglass.core.model.AppTheme.PAPER_INK) androidx.compose.ui.text.font.FontFamily.Serif else Jakarta, fontWeight = FontWeight.W600, fontSize = 15.sp, color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(h.title, fontFamily = if (theme.light == com.smnexstudio.panelglass.core.model.AppTheme.PAPER_INK) androidx.compose.ui.text.font.FontFamily.Serif else Jakarta, fontWeight = FontWeight.W600, fontSize = 15.sp, color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(h.host + " · " + fmt.format(Date(h.visitedAt)), fontFamily = Jakarta, fontWeight = FontWeight.W500, fontSize = 12.5.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     IconButton(onClick = { vm.deleteHistory(h) }, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Close, contentDescription = stringResource(UiR.string.cd_remove), tint = Tokens.InkFaint, modifier = Modifier.size(16.dp)) }

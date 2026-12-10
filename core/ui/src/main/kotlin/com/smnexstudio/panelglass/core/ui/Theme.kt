@@ -99,14 +99,7 @@ private fun shapesFor(theme: AppTheme): Shapes = when (theme.light) {
 @Composable
 fun PanelglassTheme(theme: AppTheme = AppTheme.DEFAULT, content: @Composable () -> Unit) {
     val colors = colorsFor(theme)
-    // The dark versions keep the same accent roles; only what sits on the accent flips, because a dark accent needs
-    // dark lettering under it and a light one needs the ink the theme already uses.
-    val onAccent = when {
-        theme.light == AppTheme.PANEL_POP -> Color(0xFF0B0C10)
-        theme.light == AppTheme.SOFT_BLOOM -> if (theme.dark) Color(0xFF170F2B) else Color.White
-        theme.dark -> Color(0xFF14120E)
-        else -> colors.ink
-    }
+    val onAccent = colors.onAccent
     val scheme = if (theme.dark) darkColorScheme(
         primary = colors.yellow,
         onPrimary = onAccent,

@@ -22,6 +22,12 @@ data class PanelglassColors(
     val sky: Color,
     val skyDeep: Color,
     val error: Color,
+    /**
+     * What sits on [yellow]: the pill's lettering, a check mark, an icon on the accent. It cannot be [ink] in a dark
+     * theme, because there the ink is the light colour and the accent is still a light accent; it is the tone the
+     * accent itself needs under it.
+     */
+    val onAccent: Color,
     val tiles: List<Color>,
 ) {
     fun tileFor(name: String): Color = tiles[(name.hashCode() and 0x7fffffff) % tiles.size]
@@ -43,6 +49,7 @@ val DefaultColors = PanelglassColors(
     sky = Color(0xFFA2D4E6),
     skyDeep = Color(0xFF5BA9C7),
     error = Color(0xFFE5484D),
+    onAccent = Color(0xFF0A1019),
     tiles = listOf(
         Color(0xFFFFE9B8), Color(0xFFD5EEF7), Color(0xFFFFD9C2), Color(0xFFDDF3E1),
         Color(0xFFECE3FA), Color(0xFFFCE1EA), Color(0xFFE2ECFA), Color(0xFFEFF0C9),
@@ -65,6 +72,7 @@ val PanelPopColors = PanelglassColors(
     sky = Color(0xFFFFD23F),
     skyDeep = Color(0xFF2F6FED), // Comic blue
     error = Color(0xFFFF3B30),
+    onAccent = Color(0xFF111318),
     tiles = listOf(
         Color(0xFFFF3B30), // Red
         Color(0xFF2F6FED), // Blue
@@ -88,6 +96,7 @@ val SoftBloomColors = PanelglassColors(
     sky = Color(0xFFEDE7FA),
     skyDeep = Color(0xFF9C87E8),
     error = Color(0xFFE5484D),
+    onAccent = Color.White,
     tiles = listOf(
         Color(0xFFA6E3C4), // Mint
         Color(0xFFFFC9B3), // Peach
@@ -111,6 +120,7 @@ val PaperInkColors = PanelglassColors(
     sky = Color(0xFFEAE6DF),
     skyDeep = Color(0xFF3A4562),
     error = Color(0xFFB33A3A),
+    onAccent = Color(0xFF211E1A),
     tiles = listOf(
         Color(0xFFEAE6DF), Color(0xFFE2DDD5), Color(0xFFD9D4CB),
     ),
@@ -136,6 +146,7 @@ val DefaultDarkColors = PanelglassColors(
     sky = Color(0xFF2A3F49),
     skyDeep = Color(0xFF7FC0D6),
     error = Color(0xFFFF6B6E),
+    onAccent = Color(0xFF14120E),
     tiles = listOf(
         Color(0xFF3A2F1D), Color(0xFF23353C), Color(0xFF3D2A22), Color(0xFF22322A),
         Color(0xFF2F2740), Color(0xFF3B2630), Color(0xFF24303F), Color(0xFF33341F),
@@ -162,6 +173,7 @@ val PanelPopDarkColors = PanelglassColors(
     sky = Color(0xFFFFD23F),
     skyDeep = Color(0xFF6E9BFF),
     error = Color(0xFFFF4B40),
+    onAccent = Color(0xFF0B0C10),
     tiles = listOf(
         Color(0xFFFF4B40),
         Color(0xFF6E9BFF),
@@ -189,6 +201,7 @@ val SoftBloomDarkColors = PanelglassColors(
     sky = Color(0xFF2B2340),
     skyDeep = Color(0xFFA78BEF),
     error = Color(0xFFFF7A85),
+    onAccent = Color(0xFF170F2B),
     tiles = listOf(
         Color(0xFF2F4C40),
         Color(0xFF4C352B),
@@ -215,6 +228,7 @@ val PaperInkDarkColors = PanelglassColors(
     sky = Color(0xFF232220),
     skyDeep = Color(0xFFA8B6D8),
     error = Color(0xFFD9736F),
+    onAccent = Color(0xFF121211),
     tiles = listOf(
         Color(0xFF232220), Color(0xFF2A2724), Color(0xFF312D29),
     ),
@@ -246,6 +260,7 @@ object Tokens {
     val Card: Color @Composable get() = LocalPanelglassColors.current.card
     val Border: Color @Composable get() = LocalPanelglassColors.current.border
     val Error: Color @Composable get() = LocalPanelglassColors.current.error
+    val OnAccent: Color @Composable get() = LocalPanelglassColors.current.onAccent
     val Tiles: List<Color> @Composable get() = LocalPanelglassColors.current.tiles
 
     @Composable

@@ -253,7 +253,7 @@ private fun EngineOption(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(e.tileTint), contentAlignment = Alignment.Center) {
-                    Text(e.shortName, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 13.sp, color = Color(0xFF0A1019))
+                    Text(e.shortName, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 13.sp, color = Tokens.OnAccent)
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
