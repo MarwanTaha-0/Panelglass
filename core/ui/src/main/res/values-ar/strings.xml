@@ -1004,7 +1004,7 @@
     <string name="studio_cancel_ask_remove">إيقاف مع حذف ما حفظته</string>
     <string name="studio_cancel_ask_keep">إبقاؤها تعمل</string>
     <string name="studio_problems_title">فصول بحاجة إلى إجراء</string>
-    <string name="studio_problems_note">الدفعة تابعت بدونها.</string>
+    <string name="studio_problems_note">الدفعة كمّلت الباقي.</string>
     <string name="studio_problems_retry">جرّب مرة أخرى</string>
     <string name="studio_problems_open">افتح في الاستوديو</string>
     <string name="studio_problems_open_list">افتح</string>
@@ -1064,12 +1064,12 @@
         <item quantity="other">لم يُبدأ %1$d فصل: توقفت الدفعة عند خطأ كان سيصيب كل فصل.</item>
     </plurals>
     <plurals name="studio_problem_save_stopped">
-        <item quantity="zero">لم يُكتب أي فصل: لم يعد بالإمكان الوصول إلى مجلد الحفظ. اختره مرة أخرى ثم جرّب هذا.</item>
-        <item quantity="one">لم يُكتب فصل واحد: لم يعد بالإمكان الوصول إلى مجلد الحفظ. اختره مرة أخرى ثم جرّب هذا.</item>
-        <item quantity="two">لم يُكتب فصلان: لم يعد بالإمكان الوصول إلى مجلد الحفظ. اختره مرة أخرى ثم جرّب هذين.</item>
-        <item quantity="few">لم تُكتب %1$d فصول: لم يعد بالإمكان الوصول إلى مجلد الحفظ. اختره مرة أخرى ثم جرّب هذه.</item>
-        <item quantity="many">لم يُكتب %1$d فصلًا: لم يعد بالإمكان الوصول إلى مجلد الحفظ. اختره مرة أخرى ثم جرّب هذه.</item>
-        <item quantity="other">لم يُكتب %1$d فصل: لم يعد بالإمكان الوصول إلى مجلد الحفظ. اختره مرة أخرى ثم جرّب هذه.</item>
+        <item quantity="zero">الدفعة ما كتبتش أي فصل: مجلد الحفظ مابقاش متاح. اختره تاني وكمّل الباقي.</item>
+        <item quantity="one">الدفعة ما كتبتش فصل واحد: مجلد الحفظ مابقاش متاح. اختره تاني وكمّل الباقي.</item>
+        <item quantity="two">الدفعة ما كتبتش فصلين: مجلد الحفظ مابقاش متاح. اختره تاني وكمّل الباقي.</item>
+        <item quantity="few">الدفعة ما كملتش %1$d فصول: مجلد الحفظ مابقاش متاح. اختره تاني وكمّل الباقي.</item>
+        <item quantity="many">الدفعة ما كملتش %1$d فصلًا: مجلد الحفظ مابقاش متاح. اختره تاني وكمّل الباقي.</item>
+        <item quantity="other">الدفعة ما كملتش %1$d فصل: مجلد الحفظ مابقاش متاح. اختره تاني وكمّل الباقي.</item>
     </plurals>
     <plurals name="studio_progress_left_out">
         <item quantity="zero">لم يُستثنَ أي ملف: قُرئت كلها كصفحات.</item>
