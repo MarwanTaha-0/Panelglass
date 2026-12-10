@@ -92,6 +92,16 @@ internal fun afterCancelScan(previous: MihonUi?, library: List<SourceSeries>): M
 }
 
 /**
+ * The folder a scan reads, given the half of the bar that is picked.
+ *
+ * It is one line and it is still a function, because the two folder settings look alike enough that swapping them would
+ * compile: the list would then be the library while the bar said "save folder", which is the one lie this screen must
+ * never tell. The two tests beside it pin each direction.
+ */
+internal fun rootFor(side: MihonSide, mihonTree: String?, saveTree: String?): String? =
+    if (side == MihonSide.SAVE) saveTree else mihonTree
+
+/**
  * The Mihon folder as the screen needs it: the folder the user picked (remembered between visits, read-only), what a
  * scan of it found, and the series whose chapters are on screen. Nothing here writes to the folder: the only change it
  * ever makes to the phone is to keep or drop the grant on it.
@@ -539,7 +549,7 @@ class MihonViewModel @Inject constructor(
             val now = settings.settings.first()
             sourceName.value = now.mihonTreeUri?.let { withContext(Dispatchers.IO) { folders.name(it) } }
             saveName.value = now.studioSaveTreeUri?.let { withContext(Dispatchers.IO) { folders.name(it) } }
-            val saved = if (side.value == MihonSide.SAVE) now.studioSaveTreeUri else now.mihonTreeUri
+            val saved = rootFor(side.value, mihonTree = now.mihonTreeUri, saveTree = now.studioSaveTreeUri)
             uri = saved
             if (saved == null) {
                 folder.value = null

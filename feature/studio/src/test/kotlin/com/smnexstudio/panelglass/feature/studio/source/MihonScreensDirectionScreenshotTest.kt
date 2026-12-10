@@ -113,6 +113,44 @@ class MihonScreensDirectionScreenshotTest {
         }
     }
 
+    /** The ordinary state: the library is what the list is, and the save folder is one tap away. */
+    @Test
+    @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
+    fun theSourceSideOfTheFolderBarReadsLeftToRight() = capture("mihon-folders-source-en.png") {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+            FolderBar(MihonSide.SOURCE, "Mihon", "Saved", onSide = {})
+            SeriesList(library) {}
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rEG-ldrtl-w411dp-h914dp-xxhdpi")
+    fun theSourceSideOfTheFolderBarReadsRightToLeft() = capture("mihon-folders-source-ar.png") {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+            FolderBar(MihonSide.SOURCE, "Mihon", "الحفظ", onSide = {})
+            SeriesList(library) {}
+        }
+    }
+
+    /** First run: neither folder picked, so each half says so and the bar still leads to both pickers. */
+    @Test
+    @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
+    fun theFolderBarSaysWhichFolderIsNotPickedYet() = capture("mihon-folders-none-en.png") {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+            FolderBar(MihonSide.SOURCE, null, null, onSide = {})
+            SeriesList(library) {}
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rEG-ldrtl-w411dp-h914dp-xxhdpi")
+    fun theFolderBarSaysWhichFolderIsNotPickedYetRightToLeft() = capture("mihon-folders-none-ar.png") {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+            FolderBar(MihonSide.SOURCE, null, null, onSide = {})
+            SeriesList(library) {}
+        }
+    }
+
     private fun capture(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
         compose.setContent {
             LocalizedFrame {
