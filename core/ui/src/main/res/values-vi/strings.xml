@@ -255,11 +255,11 @@
     <string name="studio_move_to_manga">Chuyển sang manga khác</string>
     <string name="studio_move_to_chapter">Chuyển sang chương</string>
     <string name="studio_delete_manga">Xóa manga</string>
-    <string name="studio_delete_manga_confirm">Xóa manga này cùng các chương và mọi trang? Không thể hoàn tác.</string>
+    <string name="studio_delete_manga_confirm">Xóa manga này cùng các chương và mọi trang? Nó nằm trong thùng rác mười lăm ngày rồi biến mất.</string>
     <string name="studio_delete_chapter">Xóa chương</string>
-    <string name="studio_delete_chapter_confirm">Xóa chương này và mọi trang của nó? Không thể hoàn tác.</string>
+    <string name="studio_delete_chapter_confirm">Xóa chương này và mọi trang của nó? Nó nằm trong thùng rác mười lăm ngày rồi biến mất.</string>
     <string name="studio_delete_pages">Xóa trang</string>
-    <string name="studio_delete_pages_confirm">Xóa các trang đã chọn? Không thể hoàn tác.</string>
+    <string name="studio_delete_pages_confirm">Xóa các trang đã chọn? Nó nằm trong thùng rác mười lăm ngày rồi biến mất.</string>
     <string name="studio_select">Chọn</string>
     <string name="studio_selected_count">Đã chọn: %1$d</string>
     <string name="studio_add_images_row">+ Thêm ảnh</string>
@@ -446,7 +446,7 @@
     <string name="settings_studio_empty">Chưa có gì trong Studio.</string>
     <string name="settings_studio_total">%1$s trên điện thoại này: trang gốc, trang đã làm sạch và chỉnh sửa.</string>
     <string name="settings_studio_delete_title">Xóa “%1$s”?</string>
-    <string name="settings_studio_delete_message">Thao tác này xóa %1$s (%2$s) khỏi điện thoại: trang gốc, bản dịch, chỉnh sửa và trang đã làm sạch, khoảng %3$s. Các trang đã xuất vẫn ở nơi bạn đã lưu. Không thể hoàn tác.</string>
+    <string name="settings_studio_delete_message">Thao tác này xóa %1$s (%2$s) khỏi điện thoại: trang gốc, bản dịch, chỉnh sửa và trang đã làm sạch, khoảng %3$s. Các trang đã xuất vẫn ở nơi bạn đã lưu. Nó nằm trong thùng rác mười lăm ngày rồi biến mất.</string>
     <string name="script_latin">Latinh</string>
     <string name="script_vietnamese">Tiếng Việt</string>
     <string name="script_cyrillic">Kirin</string>
@@ -1024,4 +1024,33 @@
     <string name="cover_write_body">Bìa sẽ được lưu vào thư mục bộ truyện bên trong thư mục local của Mihon. Quyền này áp dụng cho toàn bộ thư mục local, gồm mọi bộ truyện bên trong, và chỉ hỏi một lần.</string>
     <string name="cover_write_allow">Chọn thư mục local</string>
     <string name="cover_write_later">Để sau</string>
+
+    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <string name="studio_trash">Thùng rác</string>
+    <string name="studio_trash_subtitle">Mười lăm ngày rồi mất</string>
+    <string name="studio_trash_empty">Thùng rác trống.</string>
+    <string name="studio_trash_note">Manga, chương hoặc trang đã xóa chờ ở đây mười lăm ngày. Khi vượt 1 GB, cái cũ nhất đi trước.</string>
+    <string name="studio_trash_total">%1$s trong thùng rác</string>
+    <string name="studio_trash_deleted">Đã xóa %1$s</string>
+    <string name="studio_trash_restore">Khôi phục</string>
+    <string name="studio_trash_delete_forever">Xóa vĩnh viễn</string>
+    <string name="studio_trash_delete_title">Xóa vĩnh viễn “%1$s”?</string>
+    <string name="studio_trash_delete_message">Không thể hoàn tác: các trang, bản dịch và chỉnh sửa của bạn bị xóa, và giải phóng %1$s.</string>
+    <string name="studio_trash_empty_all">Dọn sạch thùng rác</string>
+    <string name="studio_trash_empty_title">Dọn sạch thùng rác?</string>
+    <string name="studio_trash_empty_message">Mọi thứ trong đó bị xóa. Không thể hoàn tác.</string>
+    <string name="studio_trash_restored">%1$s đã về lại thư viện.</string>
+    <string name="studio_trash_restore_series_gone">Bộ truyện của nó đã bị xóa nên không thể khôi phục.</string>
+    <string name="studio_trash_restore_chapter_gone">Chương gốc của nó đã bị xóa nên không thể khôi phục.</string>
+    <string name="studio_trash_restore_snapshot_gone">Dữ liệu của nó không còn được lưu nên không thể khôi phục.</string>
+    <string name="studio_trash_swept_age">Đã gỡ %1$s: đã qua mười lăm ngày.</string>
+    <string name="studio_trash_swept_cap">Đã gỡ %1$s: thùng rác vượt %2$s.</string>
+    <plurals name="studio_trash_items">
+        <item quantity="one">%d mục</item>
+        <item quantity="other">%d mục</item>
+    </plurals>
+    <plurals name="studio_trash_days_left">
+        <item quantity="one">còn %d ngày</item>
+        <item quantity="other">còn %d ngày</item>
+    </plurals>
 </resources>

@@ -255,11 +255,11 @@
     <string name="studio_move_to_manga">Pindahkan ke manga lain</string>
     <string name="studio_move_to_chapter">Pindahkan ke bab</string>
     <string name="studio_delete_manga">Hapus manga</string>
-    <string name="studio_delete_manga_confirm">Hapus manga ini beserta bab dan semua halamannya? Tindakan ini tidak dapat diurungkan.</string>
+    <string name="studio_delete_manga_confirm">Hapus manga ini beserta bab dan semua halamannya? Item ini menunggu di tempat sampah selama 15 hari, lalu hilang.</string>
     <string name="studio_delete_chapter">Hapus bab</string>
-    <string name="studio_delete_chapter_confirm">Hapus bab ini beserta semua halamannya? Tindakan ini tidak dapat diurungkan.</string>
+    <string name="studio_delete_chapter_confirm">Hapus bab ini beserta semua halamannya? Item ini menunggu di tempat sampah selama 15 hari, lalu hilang.</string>
     <string name="studio_delete_pages">Hapus halaman</string>
-    <string name="studio_delete_pages_confirm">Hapus halaman yang dipilih? Tindakan ini tidak dapat diurungkan.</string>
+    <string name="studio_delete_pages_confirm">Hapus halaman yang dipilih? Item ini menunggu di tempat sampah selama 15 hari, lalu hilang.</string>
     <string name="studio_select">Pilih</string>
     <string name="studio_selected_count">Dipilih: %1$d</string>
     <string name="studio_add_images_row">+ Tambah gambar lagi</string>
@@ -446,7 +446,7 @@
     <string name="settings_studio_empty">Belum ada apa pun di Studio.</string>
     <string name="settings_studio_total">%1$s di ponsel ini: halaman asli, halaman yang dibersihkan, dan suntingan.</string>
     <string name="settings_studio_delete_title">Hapus “%1$s”?</string>
-    <string name="settings_studio_delete_message">Ini menghapus %1$s (%2$s) dari ponsel ini: halaman asli, terjemahan, suntingan, dan halaman yang dibersihkan, sekitar %3$s. Halaman yang Anda ekspor tetap di tempat Anda menyimpannya. Tindakan ini tidak bisa dibatalkan.</string>
+    <string name="settings_studio_delete_message">Ini menghapus %1$s (%2$s) dari ponsel ini: halaman asli, terjemahan, suntingan, dan halaman yang dibersihkan, sekitar %3$s. Halaman yang Anda ekspor tetap di tempat Anda menyimpannya. Item ini menunggu di tempat sampah selama 15 hari, lalu hilang.</string>
     <string name="script_latin">Latin</string>
     <string name="script_vietnamese">Vietnam</string>
     <string name="script_cyrillic">Sirilik</string>
@@ -1022,4 +1022,33 @@
     <string name="cover_write_body">Sampul masuk ke folder seri di dalam folder local Mihon. Izinnya untuk folder local secara keseluruhan, mencakup setiap seri di dalamnya, dan hanya diminta sekali.</string>
     <string name="cover_write_allow">Pilih folder local</string>
     <string name="cover_write_later">Nanti saja</string>
+
+    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <string name="studio_trash">Tempat sampah</string>
+    <string name="studio_trash_subtitle">Lima belas hari, lalu hilang</string>
+    <string name="studio_trash_empty">Tempat sampah kosong.</string>
+    <string name="studio_trash_note">Manga, bab, atau halaman yang dihapus menunggu di sini selama lima belas hari. Jika melewati 1 GB, yang paling lama pergi lebih dulu.</string>
+    <string name="studio_trash_total">%1$s di tempat sampah</string>
+    <string name="studio_trash_deleted">Dihapus %1$s</string>
+    <string name="studio_trash_restore">Pulihkan</string>
+    <string name="studio_trash_delete_forever">Hapus permanen</string>
+    <string name="studio_trash_delete_title">Hapus “%1$s” permanen?</string>
+    <string name="studio_trash_delete_message">Tindakan ini tidak bisa dibatalkan: halamannya, terjemahannya, dan suntinganmu dihapus, dan %1$s dibebaskan.</string>
+    <string name="studio_trash_empty_all">Kosongkan tempat sampah</string>
+    <string name="studio_trash_empty_title">Kosongkan tempat sampah?</string>
+    <string name="studio_trash_empty_message">Semua isinya dihapus. Tindakan ini tidak bisa dibatalkan.</string>
+    <string name="studio_trash_restored">%1$s kembali ke pustaka.</string>
+    <string name="studio_trash_restore_series_gone">Serinya sudah dihapus, jadi tidak bisa kembali.</string>
+    <string name="studio_trash_restore_chapter_gone">Bab asalnya sudah dihapus, jadi tidak bisa kembali.</string>
+    <string name="studio_trash_restore_snapshot_gone">Datanya tidak lagi tersimpan, jadi tidak bisa kembali.</string>
+    <string name="studio_trash_swept_age">%1$s dihapus: sudah lima belas hari.</string>
+    <string name="studio_trash_swept_cap">%1$s dihapus: tempat sampah melewati %2$s.</string>
+    <plurals name="studio_trash_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d item</item>
+    </plurals>
+    <plurals name="studio_trash_days_left">
+        <item quantity="one">sisa %d hari</item>
+        <item quantity="other">sisa %d hari</item>
+    </plurals>
 </resources>

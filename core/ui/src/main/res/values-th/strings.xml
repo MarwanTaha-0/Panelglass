@@ -255,11 +255,11 @@
     <string name="studio_move_to_manga">ย้ายไปมังงะเรื่องอื่น</string>
     <string name="studio_move_to_chapter">ย้ายไปยังตอน</string>
     <string name="studio_delete_manga">ลบมังงะ</string>
-    <string name="studio_delete_manga_confirm">ลบมังงะเรื่องนี้ รวมทั้งทุกตอนและทุกหน้าใช่ไหม การดำเนินการนี้ย้อนกลับไม่ได้</string>
+    <string name="studio_delete_manga_confirm">ลบมังงะเรื่องนี้ รวมทั้งทุกตอนและทุกหน้าใช่ไหม จะอยู่ในถังขยะ 15 วัน แล้วหายไป</string>
     <string name="studio_delete_chapter">ลบตอน</string>
-    <string name="studio_delete_chapter_confirm">ลบตอนนี้และทุกหน้าใช่ไหม การดำเนินการนี้ย้อนกลับไม่ได้</string>
+    <string name="studio_delete_chapter_confirm">ลบตอนนี้และทุกหน้าใช่ไหม จะอยู่ในถังขยะ 15 วัน แล้วหายไป</string>
     <string name="studio_delete_pages">ลบหน้า</string>
-    <string name="studio_delete_pages_confirm">ลบหน้าที่เลือกใช่ไหม การดำเนินการนี้ย้อนกลับไม่ได้</string>
+    <string name="studio_delete_pages_confirm">ลบหน้าที่เลือกใช่ไหม จะอยู่ในถังขยะ 15 วัน แล้วหายไป</string>
     <string name="studio_select">เลือก</string>
     <string name="studio_selected_count">เลือกแล้ว: %1$d</string>
     <string name="studio_add_images_row">+ เพิ่มรูปภาพ</string>
@@ -446,7 +446,7 @@
     <string name="settings_studio_empty">ยังไม่มีอะไรใน Studio</string>
     <string name="settings_studio_total">ใช้ %1$s บนโทรศัพท์นี้: หน้าต้นฉบับ หน้าที่ทำความสะอาดแล้ว และการแก้ไข</string>
     <string name="settings_studio_delete_title">ลบ “%1$s” ไหม</string>
-    <string name="settings_studio_delete_message">การลบจะนำ %1$s (%2$s) ออกจากโทรศัพท์นี้: หน้าต้นฉบับ คำแปล การแก้ไข และหน้าที่ทำความสะอาดแล้ว ประมาณ %3$s หน้าที่ส่งออกไว้จะยังอยู่ที่เดิม ย้อนกลับไม่ได้</string>
+    <string name="settings_studio_delete_message">การลบจะนำ %1$s (%2$s) ออกจากโทรศัพท์นี้: หน้าต้นฉบับ คำแปล การแก้ไข และหน้าที่ทำความสะอาดแล้ว ประมาณ %3$s หน้าที่ส่งออกไว้จะยังอยู่ที่เดิม จะอยู่ในถังขยะ 15 วัน แล้วหายไป</string>
     <string name="script_latin">ละติน</string>
     <string name="script_vietnamese">เวียดนาม</string>
     <string name="script_cyrillic">ซีริลลิก</string>
@@ -1024,4 +1024,33 @@
     <string name="cover_write_body">หน้าปกจะถูกบันทึกในโฟลเดอร์ซีรีส์ภายในโฟลเดอร์ local ของ Mihon สิทธิ์นี้ใช้กับโฟลเดอร์ local ทั้งหมด ครอบคลุมทุกซีรีส์ข้างใน และถามเพียงครั้งเดียว</string>
     <string name="cover_write_allow">เลือกโฟลเดอร์ local</string>
     <string name="cover_write_later">ไว้ทีหลัง</string>
+
+    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <string name="studio_trash">ถังขยะ</string>
+    <string name="studio_trash_subtitle">15 วันแล้วหายไป</string>
+    <string name="studio_trash_empty">ถังขยะว่าง</string>
+    <string name="studio_trash_note">มังงะ ตอน หรือหน้าที่ลบไว้จะรออยู่ที่นี่ 15 วัน ถ้าเกิน 1 GB ของเก่าจะออกก่อน</string>
+    <string name="studio_trash_total">%1$s ในถังขยะ</string>
+    <string name="studio_trash_deleted">ลบเมื่อ %1$s</string>
+    <string name="studio_trash_restore">กู้คืน</string>
+    <string name="studio_trash_delete_forever">ลบถาวร</string>
+    <string name="studio_trash_delete_title">ลบ “%1$s” ถาวรหรือไม่</string>
+    <string name="studio_trash_delete_message">ย้อนกลับไม่ได้: หน้า คำแปล และการแก้ไขของคุณจะถูกทำลาย และคืนพื้นที่ %1$s</string>
+    <string name="studio_trash_empty_all">ล้างถังขยะ</string>
+    <string name="studio_trash_empty_title">ล้างถังขยะหรือไม่</string>
+    <string name="studio_trash_empty_message">ทุกอย่างในถังจะถูกทำลาย ย้อนกลับไม่ได้</string>
+    <string name="studio_trash_restored">%1$s กลับเข้าคลังแล้ว</string>
+    <string name="studio_trash_restore_series_gone">เรื่องต้นทางถูกลบไปแล้ว จึงกู้คืนไม่ได้</string>
+    <string name="studio_trash_restore_chapter_gone">ตอนต้นทางถูกลบไปแล้ว จึงกู้คืนไม่ได้</string>
+    <string name="studio_trash_restore_snapshot_gone">ข้อมูลเดิมไม่ได้ถูกเก็บไว้แล้ว จึงกู้คืนไม่ได้</string>
+    <string name="studio_trash_swept_age">ลบ %1$s แล้ว: ครบ 15 วัน</string>
+    <string name="studio_trash_swept_cap">ลบ %1$s แล้ว: ถังขยะเกิน %2$s</string>
+    <plurals name="studio_trash_items">
+        <item quantity="one">%d รายการ</item>
+        <item quantity="other">%d รายการ</item>
+    </plurals>
+    <plurals name="studio_trash_days_left">
+        <item quantity="one">เหลือ %d วัน</item>
+        <item quantity="other">เหลือ %d วัน</item>
+    </plurals>
 </resources>

@@ -260,11 +260,11 @@
     <string name="studio_move_to_manga">दूसरी मांगा में ले जाएँ</string>
     <string name="studio_move_to_chapter">अध्याय में ले जाएँ</string>
     <string name="studio_delete_manga">मांगा हटाएँ</string>
-    <string name="studio_delete_manga_confirm">यह मांगा, इसके अध्याय और सभी पेज हटाएँ? इसे पूर्ववत नहीं किया जा सकता।</string>
+    <string name="studio_delete_manga_confirm">यह मांगा, इसके अध्याय और सभी पेज हटाएँ? यह पंद्रह दिन रीसायकल बिन में रहेगा, फिर चला जाएगा।</string>
     <string name="studio_delete_chapter">अध्याय हटाएँ</string>
-    <string name="studio_delete_chapter_confirm">यह अध्याय और इसके सभी पेज हटाएँ? इसे पूर्ववत नहीं किया जा सकता।</string>
+    <string name="studio_delete_chapter_confirm">यह अध्याय और इसके सभी पेज हटाएँ? यह पंद्रह दिन रीसायकल बिन में रहेगा, फिर चला जाएगा।</string>
     <string name="studio_delete_pages">पेज हटाएँ</string>
-    <string name="studio_delete_pages_confirm">चुने गए पेज हटाएँ? इसे पूर्ववत नहीं किया जा सकता।</string>
+    <string name="studio_delete_pages_confirm">चुने गए पेज हटाएँ? यह पंद्रह दिन रीसायकल बिन में रहेगा, फिर चला जाएगा।</string>
     <string name="studio_select">चुनें</string>
     <string name="studio_selected_count">चुने गए: %1$d</string>
     <string name="studio_add_images_row">+ और इमेज जोड़ें</string>
@@ -1048,4 +1048,33 @@
     <string name="cover_write_body">कवर Mihon के local फ़ोल्डर के अंदर सीरीज़ फ़ोल्डर में जाएगा। अनुमति पूरे local फ़ोल्डर के लिए है, उसकी हर सीरीज़ पर लागू होती है, और एक बार ही माँगी जाती है।</string>
     <string name="cover_write_allow">local फ़ोल्डर चुनें</string>
     <string name="cover_write_later">अभी नहीं</string>
+
+    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <string name="studio_trash">रीसायकल बिन</string>
+    <string name="studio_trash_subtitle">पंद्रह दिन, फिर गायब</string>
+    <string name="studio_trash_empty">बिन खाली है।</string>
+    <string name="studio_trash_note">हटाया गया मांगा, अध्याय या पेज यहाँ पंद्रह दिन रहता है। बिन 1 GB से बड़ा होने पर सबसे पुराना पहले जाता है।</string>
+    <string name="studio_trash_total">बिन में %1$s</string>
+    <string name="studio_trash_deleted">%1$s को हटाया गया</string>
+    <string name="studio_trash_restore">बहाल करें</string>
+    <string name="studio_trash_delete_forever">हमेशा के लिए हटाएँ</string>
+    <string name="studio_trash_delete_title">“%1$s” हमेशा के लिए हटाएँ?</string>
+    <string name="studio_trash_delete_message">इसे वापस नहीं किया जा सकता: इसके पेज, उनके अनुवाद और आपके बदलाव नष्ट हो जाएँगे, और %1$s खाली होगा।</string>
+    <string name="studio_trash_empty_all">बिन खाली करें</string>
+    <string name="studio_trash_empty_title">बिन खाली करें?</string>
+    <string name="studio_trash_empty_message">इसका सब कुछ नष्ट हो जाएगा। इसे वापस नहीं किया जा सकता।</string>
+    <string name="studio_trash_restored">%1$s फिर से लाइब्रेरी में है।</string>
+    <string name="studio_trash_restore_series_gone">इसकी सीरीज़ हट गई है, इसलिए यह वापस नहीं आ सकता।</string>
+    <string name="studio_trash_restore_chapter_gone">जिस अध्याय से यह आया था वह हट गया है, इसलिए यह वापस नहीं आ सकता।</string>
+    <string name="studio_trash_restore_snapshot_gone">इसका डेटा अब सहेजा नहीं गया है, इसलिए यह वापस नहीं आ सकता।</string>
+    <string name="studio_trash_swept_age">%1$s हटाया गया: पंद्रह दिन पूरे हो गए थे।</string>
+    <string name="studio_trash_swept_cap">%1$s हटाया गया: बिन %2$s से बड़ा था।</string>
+    <plurals name="studio_trash_items">
+        <item quantity="one">%d आइटम</item>
+        <item quantity="other">%d आइटम</item>
+    </plurals>
+    <plurals name="studio_trash_days_left">
+        <item quantity="one">%d दिन बाकी</item>
+        <item quantity="other">%d दिन बाकी</item>
+    </plurals>
 </resources>

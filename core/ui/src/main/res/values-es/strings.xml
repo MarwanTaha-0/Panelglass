@@ -260,11 +260,11 @@
     <string name="studio_move_to_manga">Mover a otro manga</string>
     <string name="studio_move_to_chapter">Mover a capítulo</string>
     <string name="studio_delete_manga">Eliminar manga</string>
-    <string name="studio_delete_manga_confirm">¿Eliminar este manga, sus capítulos y todas sus páginas? No se puede deshacer.</string>
+    <string name="studio_delete_manga_confirm">¿Eliminar este manga, sus capítulos y todas sus páginas? Se queda en la papelera quince días y luego desaparece.</string>
     <string name="studio_delete_chapter">Eliminar capítulo</string>
-    <string name="studio_delete_chapter_confirm">¿Eliminar este capítulo y todas sus páginas? No se puede deshacer.</string>
+    <string name="studio_delete_chapter_confirm">¿Eliminar este capítulo y todas sus páginas? Se queda en la papelera quince días y luego desaparece.</string>
     <string name="studio_delete_pages">Eliminar páginas</string>
-    <string name="studio_delete_pages_confirm">¿Eliminar las páginas seleccionadas? No se puede deshacer.</string>
+    <string name="studio_delete_pages_confirm">¿Eliminar las páginas seleccionadas? Se queda en la papelera quince días y luego desaparece.</string>
     <string name="studio_select">Seleccionar</string>
     <string name="studio_selected_count">Seleccionadas: %1$d</string>
     <string name="studio_add_images_row">+ Añadir más imágenes</string>
@@ -456,7 +456,7 @@
     <string name="settings_studio_empty">Aún no hay nada en Studio.</string>
     <string name="settings_studio_total">%1$s en este teléfono: páginas originales, páginas limpias y ediciones.</string>
     <string name="settings_studio_delete_title">¿Eliminar “%1$s”?</string>
-    <string name="settings_studio_delete_message">Se eliminarán sus %1$s (%2$s) de este teléfono: las páginas originales, las traducciones, las ediciones y las páginas limpias, unos %3$s. Las páginas que exportaste se quedan donde las guardaste. No se puede deshacer.</string>
+    <string name="settings_studio_delete_message">Se eliminarán sus %1$s (%2$s) de este teléfono: las páginas originales, las traducciones, las ediciones y las páginas limpias, unos %3$s. Las páginas que exportaste se quedan donde las guardaste. Se queda en la papelera quince días y luego desaparece.</string>
     <string name="script_latin">Latino</string>
     <string name="script_vietnamese">Vietnamita</string>
     <string name="script_cyrillic">Cirílico</string>
@@ -1048,4 +1048,33 @@
     <string name="cover_write_body">La portada va a la carpeta de la serie dentro de la carpeta local de Mihon. El permiso es para la carpeta local entera, cubre todas las series que contiene y se pide una vez.</string>
     <string name="cover_write_allow">Elegir la carpeta local</string>
     <string name="cover_write_later">Ahora no</string>
+
+    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <string name="studio_trash">Papelera</string>
+    <string name="studio_trash_subtitle">Quince días y desaparece</string>
+    <string name="studio_trash_empty">La papelera está vacía.</string>
+    <string name="studio_trash_note">Un manga, un capítulo o una página borrados esperan aquí quince días. Cuando la papelera pasa de 1 GB, se van los más antiguos.</string>
+    <string name="studio_trash_total">%1$s en la papelera</string>
+    <string name="studio_trash_deleted">Borrado el %1$s</string>
+    <string name="studio_trash_restore">Restaurar</string>
+    <string name="studio_trash_delete_forever">Borrar para siempre</string>
+    <string name="studio_trash_delete_title">¿Borrar «%1$s» para siempre?</string>
+    <string name="studio_trash_delete_message">No se puede deshacer: se destruyen sus páginas, sus traducciones y tus ediciones, y se liberan %1$s.</string>
+    <string name="studio_trash_empty_all">Vaciar la papelera</string>
+    <string name="studio_trash_empty_title">¿Vaciar la papelera?</string>
+    <string name="studio_trash_empty_message">Todo lo que hay dentro se destruye. No se puede deshacer.</string>
+    <string name="studio_trash_restored">%1$s vuelve a la biblioteca.</string>
+    <string name="studio_trash_restore_series_gone">Su serie ya no existe, así que no puede volver.</string>
+    <string name="studio_trash_restore_chapter_gone">El capítulo del que salió ya no existe, así que no puede volver.</string>
+    <string name="studio_trash_restore_snapshot_gone">Sus datos ya no están guardados, así que no puede volver.</string>
+    <string name="studio_trash_swept_age">Se quitó %1$s: habían pasado quince días.</string>
+    <string name="studio_trash_swept_cap">Se quitó %1$s: la papelera superaba %2$s.</string>
+    <plurals name="studio_trash_items">
+        <item quantity="one">%d elemento</item>
+        <item quantity="other">%d elementos</item>
+    </plurals>
+    <plurals name="studio_trash_days_left">
+        <item quantity="one">queda %d día</item>
+        <item quantity="other">quedan %d días</item>
+    </plurals>
 </resources>

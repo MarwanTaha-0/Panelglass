@@ -280,11 +280,11 @@
     <string name="studio_move_to_manga">نقل إلى مانغا أخرى</string>
     <string name="studio_move_to_chapter">نقل إلى فصل</string>
     <string name="studio_delete_manga">حذف المانغا</string>
-    <string name="studio_delete_manga_confirm">هل تريد حذف هذه المانغا وفصولها وكل صفحاتها؟ لا يمكن التراجع عن ذلك.</string>
+    <string name="studio_delete_manga_confirm">هل تريد حذف هذه المانغا وفصولها وكل صفحاتها؟ تبقى في السلة 15 يوم ثم تختفي.</string>
     <string name="studio_delete_chapter">حذف الفصل</string>
-    <string name="studio_delete_chapter_confirm">هل تريد حذف هذا الفصل وكل صفحاته؟ لا يمكن التراجع عن ذلك.</string>
+    <string name="studio_delete_chapter_confirm">هل تريد حذف هذا الفصل وكل صفحاته؟ تبقى في السلة 15 يوم ثم تختفي.</string>
     <string name="studio_delete_pages">حذف الصفحات</string>
-    <string name="studio_delete_pages_confirm">هل تريد حذف الصفحات المحددة؟ لا يمكن التراجع عن ذلك.</string>
+    <string name="studio_delete_pages_confirm">هل تريد حذف الصفحات المحددة؟ تبقى في السلة 15 يوم ثم تختفي.</string>
     <string name="studio_select">تحديد</string>
     <string name="studio_selected_count">المحدد: %1$d</string>
     <string name="studio_add_images_row">+ إضافة المزيد من الصور</string>
@@ -496,7 +496,7 @@
     <string name="settings_studio_empty">لا يوجد شيء في Studio بعد.</string>
     <string name="settings_studio_total">%1$s على هذا الهاتف: الصفحات الأصلية والصفحات المنظَّفة والتعديلات.</string>
     <string name="settings_studio_delete_title">حذف “%1$s”؟</string>
-    <string name="settings_studio_delete_message">سيُحذف من هذا الهاتف %1$s (%2$s): الصفحات الأصلية والترجمات والتعديلات والصفحات المنظَّفة، نحو %3$s. تبقى الصفحات التي صدّرتها حيث حفظتها. لا يمكن التراجع عن ذلك.</string>
+    <string name="settings_studio_delete_message">سيُحذف من هذا الهاتف %1$s (%2$s): الصفحات الأصلية والترجمات والتعديلات والصفحات المنظَّفة، نحو %3$s. تبقى الصفحات التي صدّرتها حيث حفظتها. تبقى في السلة 15 يوم ثم تختفي.</string>
     <string name="script_latin">اللاتينية</string>
     <string name="script_vietnamese">الفيتنامية</string>
     <string name="script_cyrillic">السيريلية</string>
@@ -1148,4 +1148,33 @@
     <string name="cover_write_body">الغلاف هيتحفظ في مجلد السلسلة جوه مجلد local بتاع ميهون. الإذن بيبقى على مجلد local كله، وبيغطي كل السلاسل اللي جواه، وبيتطلب مرة واحدة بس.</string>
     <string name="cover_write_allow">اختيار مجلد local</string>
     <string name="cover_write_later">ليس الآن</string>
+
+    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <string name="studio_trash">السلة</string>
+    <string name="studio_trash_subtitle">15 يوم وبعدها تروح</string>
+    <string name="studio_trash_empty">مفيش حاجة في السلة.</string>
+    <string name="studio_trash_note">أي مانجا أو فصل أو صفحة تحذفها تستنى هنا 15 يوم. لو السلة عدّت 1 جيجا، الأقدم يمشي الأول.</string>
+    <string name="studio_trash_total">%1$s في السلة</string>
+    <string name="studio_trash_deleted">اتحذفت %1$s</string>
+    <string name="studio_trash_restore">استرجاع</string>
+    <string name="studio_trash_delete_forever">مسح نهائي</string>
+    <string name="studio_trash_delete_title">تمسح “%1$s” نهائي؟</string>
+    <string name="studio_trash_delete_message">مش هينفع ترجع فيه: صفحاته وترجماتها وتعديلاتك هتتمسح، و%1$s هيتفك.</string>
+    <string name="studio_trash_empty_all">فضّي السلة</string>
+    <string name="studio_trash_empty_title">تفضّي السلة؟</string>
+    <string name="studio_trash_empty_message">كل اللي فيها هيتمسح. مش هينفع ترجع فيه.</string>
+    <string name="studio_trash_restored">%1$s رجعت للمكتبة.</string>
+    <string name="studio_trash_restore_series_gone">المانجا بتاعتها اتمسحت، فمش هينفع ترجع.</string>
+    <string name="studio_trash_restore_chapter_gone">الفصل اللي كانت فيه اتمسح، فمش هينفع ترجع.</string>
+    <string name="studio_trash_restore_snapshot_gone">بياناتها مش محفوظة خلاص، فمش هينفع ترجع.</string>
+    <string name="studio_trash_swept_age">%1$s اتمسحت: عدّى عليها 15 يوم.</string>
+    <string name="studio_trash_swept_cap">%1$s اتمسحت: السلة عدّت %2$s.</string>
+    <plurals name="studio_trash_items">
+        <item quantity="one">%d عنصر</item>
+        <item quantity="other">%d عنصر</item>
+    </plurals>
+    <plurals name="studio_trash_days_left">
+        <item quantity="one">باقي %d يوم</item>
+        <item quantity="other">باقي %d يوم</item>
+    </plurals>
 </resources>

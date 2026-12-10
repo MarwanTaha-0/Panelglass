@@ -270,11 +270,11 @@
     <string name="studio_move_to_manga">Перенести в другую мангу</string>
     <string name="studio_move_to_chapter">Перенести в главу</string>
     <string name="studio_delete_manga">Удалить мангу</string>
-    <string name="studio_delete_manga_confirm">Удалить эту мангу, её главы и все страницы? Это нельзя отменить.</string>
+    <string name="studio_delete_manga_confirm">Удалить эту мангу, её главы и все страницы? Оно полежит в корзине пятнадцать дней, потом исчезнет.</string>
     <string name="studio_delete_chapter">Удалить главу</string>
-    <string name="studio_delete_chapter_confirm">Удалить эту главу и все её страницы? Это нельзя отменить.</string>
+    <string name="studio_delete_chapter_confirm">Удалить эту главу и все её страницы? Оно полежит в корзине пятнадцать дней, потом исчезнет.</string>
     <string name="studio_delete_pages">Удалить страницы</string>
-    <string name="studio_delete_pages_confirm">Удалить выбранные страницы? Это нельзя отменить.</string>
+    <string name="studio_delete_pages_confirm">Удалить выбранные страницы? Оно полежит в корзине пятнадцать дней, потом исчезнет.</string>
     <string name="studio_select">Выбрать</string>
     <string name="studio_selected_count">Выбрано: %1$d</string>
     <string name="studio_add_images_row">+ Добавить изображения</string>
@@ -476,7 +476,7 @@
     <string name="settings_studio_empty">В Studio пока ничего нет.</string>
     <string name="settings_studio_total">%1$s на этом телефоне: исходные страницы, очищенные страницы и правки.</string>
     <string name="settings_studio_delete_title">Удалить «%1$s»?</string>
-    <string name="settings_studio_delete_message">С телефона будут удалены %1$s (%2$s): исходные страницы, переводы, правки и очищенные страницы, около %3$s. Экспортированные страницы останутся там, где вы их сохранили. Это нельзя отменить.</string>
+    <string name="settings_studio_delete_message">С телефона будут удалены %1$s (%2$s): исходные страницы, переводы, правки и очищенные страницы, около %3$s. Экспортированные страницы останутся там, где вы их сохранили. Оно полежит в корзине пятнадцать дней, потом исчезнет.</string>
     <string name="script_latin">Латиница</string>
     <string name="script_vietnamese">Вьетнамский</string>
     <string name="script_cyrillic">Кириллица</string>
@@ -1096,4 +1096,33 @@
     <string name="cover_write_body">Обложка попадёт в папку серии внутри папки local библиотеки Mihon. Разрешение даётся на всю папку local, охватывает все серии в ней и запрашивается один раз.</string>
     <string name="cover_write_allow">Выбрать папку local</string>
     <string name="cover_write_later">Не сейчас</string>
+
+    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <string name="studio_trash">Корзина</string>
+    <string name="studio_trash_subtitle">Пятнадцать дней, потом исчезнет</string>
+    <string name="studio_trash_empty">Корзина пуста.</string>
+    <string name="studio_trash_note">Удалённая манга, глава или страница ждёт здесь пятнадцать дней. Если корзина больше 1 ГБ, первым уходит самое старое.</string>
+    <string name="studio_trash_total">%1$s в корзине</string>
+    <string name="studio_trash_deleted">Удалено %1$s</string>
+    <string name="studio_trash_restore">Восстановить</string>
+    <string name="studio_trash_delete_forever">Удалить навсегда</string>
+    <string name="studio_trash_delete_title">Удалить «%1$s» навсегда?</string>
+    <string name="studio_trash_delete_message">Это нельзя отменить: её страницы, переводы и ваши правки будут уничтожены, а %1$s освободятся.</string>
+    <string name="studio_trash_empty_all">Очистить корзину</string>
+    <string name="studio_trash_empty_title">Очистить корзину?</string>
+    <string name="studio_trash_empty_message">Всё в ней будет уничтожено. Это нельзя отменить.</string>
+    <string name="studio_trash_restored">%1$s снова в библиотеке.</string>
+    <string name="studio_trash_restore_series_gone">Её серия удалена, поэтому вернуть нельзя.</string>
+    <string name="studio_trash_restore_chapter_gone">Глава, из которой она взята, удалена, поэтому вернуть нельзя.</string>
+    <string name="studio_trash_restore_snapshot_gone">Её данные больше не сохранены, поэтому вернуть нельзя.</string>
+    <string name="studio_trash_swept_age">%1$s удалено: прошло пятнадцать дней.</string>
+    <string name="studio_trash_swept_cap">%1$s удалено: корзина превышала %2$s.</string>
+    <plurals name="studio_trash_items">
+        <item quantity="one">%d объект</item>
+        <item quantity="other">%d объектов</item>
+    </plurals>
+    <plurals name="studio_trash_days_left">
+        <item quantity="one">остался %d день</item>
+        <item quantity="other">осталось %d дней</item>
+    </plurals>
 </resources>

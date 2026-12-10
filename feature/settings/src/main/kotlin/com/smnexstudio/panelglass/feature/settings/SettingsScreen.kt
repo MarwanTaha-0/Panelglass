@@ -143,9 +143,15 @@ internal class SettingsSheets {
  * @param openKeyFor an `EngineId` name whose key dialog opens on arrival (the reader hands off here); the Engine page
  *   opens with it.
  * @param onManageFonts the Studio's My fonts screen, where the user adds their own (the font picker's Add).
+ * @param onOpenTrash the Studio's trash, where a deleted series, chapter or page waits to be restored.
  */
 @Composable
-fun SettingsScreen(openKeyFor: String? = null, onManageFonts: () -> Unit = {}, vm: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(
+    openKeyFor: String? = null,
+    onManageFonts: () -> Unit = {},
+    onOpenTrash: () -> Unit = {},
+    vm: SettingsViewModel = hiltViewModel(),
+) {
     val needsKey by vm.needsKey.collectAsStateWithLifecycle()
     val sheets = remember { SettingsSheets() }
     var page by rememberSaveable { mutableStateOf(if (openKeyFor != null) SettingsPage.ENGINE else SettingsPage.HUB) }
@@ -171,13 +177,13 @@ fun SettingsScreen(openKeyFor: String? = null, onManageFonts: () -> Unit = {}, v
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     // Beside the hub only a page opened from another page (About's documents) has a Back arrow.
                     val back = if (shown.parent != SettingsPage.HUB) ({ page = shown.parent }) else null
-                    SettingsPageContent(shown, vm, sheets, onBack = back, onOpen = { page = it }, onManageFonts = onManageFonts)
+                    SettingsPageContent(shown, vm, sheets, onBack = back, onOpen = { page = it }, onManageFonts = onManageFonts, onOpenTrash = onOpenTrash)
                 }
             }
         } else if (page == SettingsPage.HUB) {
             SettingsHub(vm, selected = null, query = query, onQuery = { query = it }, onOpen = { page = it })
         } else {
-            SettingsPageContent(page, vm, sheets, onBack = { page = page.parent }, onOpen = { page = it }, onManageFonts = onManageFonts)
+            SettingsPageContent(page, vm, sheets, onBack = { page = page.parent }, onOpen = { page = it }, onManageFonts = onManageFonts, onOpenTrash = onOpenTrash)
         }
     }
     SettingsSheetsHost(vm, sheets, onManageFonts)

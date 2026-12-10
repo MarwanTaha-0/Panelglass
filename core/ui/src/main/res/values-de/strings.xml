@@ -260,11 +260,11 @@
     <string name="studio_move_to_manga">In anderen Manga verschieben</string>
     <string name="studio_move_to_chapter">In Kapitel verschieben</string>
     <string name="studio_delete_manga">Manga löschen</string>
-    <string name="studio_delete_manga_confirm">Diesen Manga mit allen Kapiteln und Seiten löschen? Das lässt sich nicht rückgängig machen.</string>
+    <string name="studio_delete_manga_confirm">Diesen Manga mit allen Kapiteln und Seiten löschen? Es bleibt 15 Tage im Papierkorb, danach ist es weg.</string>
     <string name="studio_delete_chapter">Kapitel löschen</string>
-    <string name="studio_delete_chapter_confirm">Dieses Kapitel mit allen Seiten löschen? Das lässt sich nicht rückgängig machen.</string>
+    <string name="studio_delete_chapter_confirm">Dieses Kapitel mit allen Seiten löschen? Es bleibt 15 Tage im Papierkorb, danach ist es weg.</string>
     <string name="studio_delete_pages">Seiten löschen</string>
-    <string name="studio_delete_pages_confirm">Die ausgewählten Seiten löschen? Das lässt sich nicht rückgängig machen.</string>
+    <string name="studio_delete_pages_confirm">Die ausgewählten Seiten löschen? Es bleibt 15 Tage im Papierkorb, danach ist es weg.</string>
     <string name="studio_select">Auswählen</string>
     <string name="studio_selected_count">Ausgewählt: %1$d</string>
     <string name="studio_add_images_row">+ Weitere Bilder hinzufügen</string>
@@ -456,7 +456,7 @@
     <string name="settings_studio_empty">Noch nichts im Studio.</string>
     <string name="settings_studio_total">%1$s auf diesem Telefon: Originalseiten, bereinigte Seiten und Bearbeitungen.</string>
     <string name="settings_studio_delete_title">„%1$s“ löschen?</string>
-    <string name="settings_studio_delete_message">Das entfernt %1$s (%2$s) von diesem Telefon: Originalseiten, Übersetzungen, Bearbeitungen und bereinigte Seiten, etwa %3$s. Exportierte Seiten bleiben, wo du sie gespeichert hast. Das lässt sich nicht rückgängig machen.</string>
+    <string name="settings_studio_delete_message">Das entfernt %1$s (%2$s) von diesem Telefon: Originalseiten, Übersetzungen, Bearbeitungen und bereinigte Seiten, etwa %3$s. Exportierte Seiten bleiben, wo du sie gespeichert hast. Es bleibt 15 Tage im Papierkorb, danach ist es weg.</string>
     <string name="script_latin">Lateinisch</string>
     <string name="script_vietnamese">Vietnamesisch</string>
     <string name="script_cyrillic">Kyrillisch</string>
@@ -1048,4 +1048,33 @@
     <string name="cover_write_body">Das Cover kommt in den Serienordner im local-Ordner von Mihon. Die Erlaubnis gilt für den local-Ordner als Ganzes, deckt jede Serie darin ab und wird einmal erfragt.</string>
     <string name="cover_write_allow">local-Ordner wählen</string>
     <string name="cover_write_later">Nicht jetzt</string>
+
+    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <string name="studio_trash">Papierkorb</string>
+    <string name="studio_trash_subtitle">Fünfzehn Tage, dann weg</string>
+    <string name="studio_trash_empty">Der Papierkorb ist leer.</string>
+    <string name="studio_trash_note">Ein gelöschter Manga, ein Kapitel oder eine Seite bleibt fünfzehn Tage hier. Wird der Papierkorb größer als 1 GB, geht das Älteste zuerst.</string>
+    <string name="studio_trash_total">%1$s im Papierkorb</string>
+    <string name="studio_trash_deleted">Gelöscht am %1$s</string>
+    <string name="studio_trash_restore">Wiederherstellen</string>
+    <string name="studio_trash_delete_forever">Endgültig löschen</string>
+    <string name="studio_trash_delete_title">„%1$s“ endgültig löschen?</string>
+    <string name="studio_trash_delete_message">Das lässt sich nicht rückgängig machen: die Seiten, ihre Übersetzungen und deine Bearbeitungen werden gelöscht, %1$s werden frei.</string>
+    <string name="studio_trash_empty_all">Papierkorb leeren</string>
+    <string name="studio_trash_empty_title">Papierkorb leeren?</string>
+    <string name="studio_trash_empty_message">Alles darin wird gelöscht. Das lässt sich nicht rückgängig machen.</string>
+    <string name="studio_trash_restored">%1$s ist wieder in der Bibliothek.</string>
+    <string name="studio_trash_restore_series_gone">Die Reihe dazu ist gelöscht, deshalb kann es nicht zurück.</string>
+    <string name="studio_trash_restore_chapter_gone">Das Kapitel, aus dem es kam, ist gelöscht, deshalb kann es nicht zurück.</string>
+    <string name="studio_trash_restore_snapshot_gone">Die Daten dazu sind nicht mehr gespeichert, deshalb kann es nicht zurück.</string>
+    <string name="studio_trash_swept_age">%1$s wurde entfernt: fünfzehn Tage waren vorbei.</string>
+    <string name="studio_trash_swept_cap">%1$s wurde entfernt: der Papierkorb war über %2$s.</string>
+    <plurals name="studio_trash_items">
+        <item quantity="one">%d Eintrag</item>
+        <item quantity="other">%d Einträge</item>
+    </plurals>
+    <plurals name="studio_trash_days_left">
+        <item quantity="one">noch %d Tag</item>
+        <item quantity="other">noch %d Tage</item>
+    </plurals>
 </resources>

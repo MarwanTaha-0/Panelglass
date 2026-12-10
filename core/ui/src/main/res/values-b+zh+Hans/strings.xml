@@ -255,11 +255,11 @@
     <string name="studio_move_to_manga">移到其他漫画</string>
     <string name="studio_move_to_chapter">移到章节</string>
     <string name="studio_delete_manga">删除漫画</string>
-    <string name="studio_delete_manga_confirm">删除这部漫画及其所有章节和页面？此操作无法撤消。</string>
+    <string name="studio_delete_manga_confirm">删除这部漫画及其所有章节和页面？它会先放进回收站 15 天，然后才消失。</string>
     <string name="studio_delete_chapter">删除章节</string>
-    <string name="studio_delete_chapter_confirm">删除这一章及其所有页面？此操作无法撤消。</string>
+    <string name="studio_delete_chapter_confirm">删除这一章及其所有页面？它会先放进回收站 15 天，然后才消失。</string>
     <string name="studio_delete_pages">删除页面</string>
-    <string name="studio_delete_pages_confirm">删除所选页面？此操作无法撤消。</string>
+    <string name="studio_delete_pages_confirm">删除所选页面？它会先放进回收站 15 天，然后才消失。</string>
     <string name="studio_select">选择</string>
     <string name="studio_selected_count">已选 %1$d</string>
     <string name="studio_add_images_row">+ 添加更多图片</string>
@@ -446,7 +446,7 @@
     <string name="settings_studio_empty">Studio 中还没有内容。</string>
     <string name="settings_studio_total">在此设备上占用 %1$s：原始页面、清理后的页面和编辑内容。</string>
     <string name="settings_studio_delete_title">删除“%1$s”？</string>
-    <string name="settings_studio_delete_message">将从此设备删除它的 %1$s（%2$s）：原始页面、翻译、编辑和清理后的页面，约 %3$s。已导出的页面仍保留在你保存的位置。此操作无法撤销。</string>
+    <string name="settings_studio_delete_message">将从此设备删除它的 %1$s（%2$s）：原始页面、翻译、编辑和清理后的页面，约 %3$s。已导出的页面仍保留在你保存的位置。它会先放进回收站 15 天，然后才消失。</string>
     <string name="script_latin">拉丁文</string>
     <string name="script_vietnamese">越南文</string>
     <string name="script_cyrillic">西里尔文</string>
@@ -1024,4 +1024,33 @@
     <string name="cover_write_body">封面会写进 Mihon 的 local 文件夹里的系列文件夹。这个权限针对整个 local 文件夹，涵盖其中的每个系列，并且只询问一次。</string>
     <string name="cover_write_allow">选择 local 文件夹</string>
     <string name="cover_write_later">以后再说</string>
+
+    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <string name="studio_trash">回收站</string>
+    <string name="studio_trash_subtitle">保留 15 天</string>
+    <string name="studio_trash_empty">回收站是空的。</string>
+    <string name="studio_trash_note">删除的漫画、章节或页面会在这里保留 15 天。回收站超过 1 GB 时，最旧的先被清除。</string>
+    <string name="studio_trash_total">回收站占用 %1$s</string>
+    <string name="studio_trash_deleted">删除于 %1$s</string>
+    <string name="studio_trash_restore">恢复</string>
+    <string name="studio_trash_delete_forever">永久删除</string>
+    <string name="studio_trash_delete_title">永久删除“%1$s”？</string>
+    <string name="studio_trash_delete_message">此操作无法撤销：它的页面、翻译和你的编辑都会被销毁，并释放 %1$s。</string>
+    <string name="studio_trash_empty_all">清空回收站</string>
+    <string name="studio_trash_empty_title">清空回收站？</string>
+    <string name="studio_trash_empty_message">里面的一切都会被销毁，此操作无法撤销。</string>
+    <string name="studio_trash_restored">%1$s 已回到书库。</string>
+    <string name="studio_trash_restore_series_gone">它所属的漫画已被删除，无法恢复。</string>
+    <string name="studio_trash_restore_chapter_gone">它原来的章节已被删除，无法恢复。</string>
+    <string name="studio_trash_restore_snapshot_gone">它的原始数据已不再保存，无法恢复。</string>
+    <string name="studio_trash_swept_age">已移除 %1$s：已满十五天。</string>
+    <string name="studio_trash_swept_cap">已移除 %1$s：回收站超过了 %2$s。</string>
+    <plurals name="studio_trash_items">
+        <item quantity="one">%d 项</item>
+        <item quantity="other">%d 项</item>
+    </plurals>
+    <plurals name="studio_trash_days_left">
+        <item quantity="one">还剩 %d 天</item>
+        <item quantity="other">还剩 %d 天</item>
+    </plurals>
 </resources>

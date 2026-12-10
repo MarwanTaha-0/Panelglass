@@ -260,11 +260,11 @@
     <string name="studio_move_to_manga">Sposta in un altro manga</string>
     <string name="studio_move_to_chapter">Sposta nel capitolo</string>
     <string name="studio_delete_manga">Elimina manga</string>
-    <string name="studio_delete_manga_confirm">Eliminare questo manga, i suoi capitoli e tutte le pagine? L’operazione non si può annullare.</string>
+    <string name="studio_delete_manga_confirm">Eliminare questo manga, i suoi capitoli e tutte le pagine? Resta nel cestino per quindici giorni, poi sparisce.</string>
     <string name="studio_delete_chapter">Elimina capitolo</string>
-    <string name="studio_delete_chapter_confirm">Eliminare questo capitolo e tutte le sue pagine? L’operazione non si può annullare.</string>
+    <string name="studio_delete_chapter_confirm">Eliminare questo capitolo e tutte le sue pagine? Resta nel cestino per quindici giorni, poi sparisce.</string>
     <string name="studio_delete_pages">Elimina pagine</string>
-    <string name="studio_delete_pages_confirm">Eliminare le pagine selezionate? L’operazione non si può annullare.</string>
+    <string name="studio_delete_pages_confirm">Eliminare le pagine selezionate? Resta nel cestino per quindici giorni, poi sparisce.</string>
     <string name="studio_select">Seleziona</string>
     <string name="studio_selected_count">Selezionate: %1$d</string>
     <string name="studio_add_images_row">+ Aggiungi altre immagini</string>
@@ -456,7 +456,7 @@
     <string name="settings_studio_empty">Ancora niente nello Studio.</string>
     <string name="settings_studio_total">%1$s su questo telefono: pagine originali, pagine pulite e modifiche.</string>
     <string name="settings_studio_delete_title">Eliminare “%1$s”?</string>
-    <string name="settings_studio_delete_message">Rimuove da questo telefono i suoi %1$s (%2$s): pagine originali, traduzioni, modifiche e pagine pulite, circa %3$s. Le pagine esportate restano dove le hai salvate. Non si può annullare.</string>
+    <string name="settings_studio_delete_message">Rimuove da questo telefono i suoi %1$s (%2$s): pagine originali, traduzioni, modifiche e pagine pulite, circa %3$s. Le pagine esportate restano dove le hai salvate. Resta nel cestino per quindici giorni, poi sparisce.</string>
     <string name="script_latin">Latino</string>
     <string name="script_vietnamese">Vietnamita</string>
     <string name="script_cyrillic">Cirillico</string>
@@ -1048,4 +1048,33 @@
     <string name="cover_write_body">La copertina va nella cartella della serie dentro la cartella local di Mihon. Il permesso vale per l\'intera cartella local, copre ogni serie che contiene e viene chiesto una volta sola.</string>
     <string name="cover_write_allow">Scegli la cartella local</string>
     <string name="cover_write_later">Non ora</string>
+
+    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <string name="studio_trash">Cestino</string>
+    <string name="studio_trash_subtitle">Quindici giorni, poi sparisce</string>
+    <string name="studio_trash_empty">Il cestino è vuoto.</string>
+    <string name="studio_trash_note">Un manga, un capitolo o una pagina eliminati restano qui quindici giorni. Oltre 1 GB se ne vanno prima i più vecchi.</string>
+    <string name="studio_trash_total">%1$s nel cestino</string>
+    <string name="studio_trash_deleted">Eliminato il %1$s</string>
+    <string name="studio_trash_restore">Ripristina</string>
+    <string name="studio_trash_delete_forever">Elimina per sempre</string>
+    <string name="studio_trash_delete_title">Eliminare «%1$s» per sempre?</string>
+    <string name="studio_trash_delete_message">L’operazione non si può annullare: le sue pagine, le traduzioni e le tue modifiche vengono distrutte e %1$s vengono liberati.</string>
+    <string name="studio_trash_empty_all">Svuota il cestino</string>
+    <string name="studio_trash_empty_title">Svuotare il cestino?</string>
+    <string name="studio_trash_empty_message">Tutto ciò che contiene viene distrutto. L’operazione non si può annullare.</string>
+    <string name="studio_trash_restored">%1$s è di nuovo in libreria.</string>
+    <string name="studio_trash_restore_series_gone">La sua serie non c’è più, quindi non può tornare.</string>
+    <string name="studio_trash_restore_chapter_gone">Il capitolo da cui veniva non c’è più, quindi non può tornare.</string>
+    <string name="studio_trash_restore_snapshot_gone">I suoi dati non sono più salvati, quindi non può tornare.</string>
+    <string name="studio_trash_swept_age">%1$s è stato rimosso: erano passati quindici giorni.</string>
+    <string name="studio_trash_swept_cap">%1$s è stato rimosso: il cestino superava %2$s.</string>
+    <plurals name="studio_trash_items">
+        <item quantity="one">%d elemento</item>
+        <item quantity="other">%d elementi</item>
+    </plurals>
+    <plurals name="studio_trash_days_left">
+        <item quantity="one">%d giorno</item>
+        <item quantity="other">%d giorni</item>
+    </plurals>
 </resources>

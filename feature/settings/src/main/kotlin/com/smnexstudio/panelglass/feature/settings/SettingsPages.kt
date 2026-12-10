@@ -110,6 +110,7 @@ import com.smnexstudio.panelglass.core.ui.tileTint
 import com.smnexstudio.panelglass.core.ui.uiName
 import kotlinx.coroutines.delay
 import com.smnexstudio.panelglass.core.ui.bidiIsolated
+import com.smnexstudio.panelglass.core.ui.numberedPlural
 import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.R as UiR
 import androidx.compose.material.icons.filled.Add
@@ -121,6 +122,7 @@ import com.smnexstudio.panelglass.core.data.prefs.READER_PREFETCH_MAX
 internal fun SettingsPageContent(
     page: SettingsPage, vm: SettingsViewModel, sheets: SettingsSheets, onBack: (() -> Unit)?, onOpen: (SettingsPage) -> Unit,
     onManageFonts: () -> Unit,
+    onOpenTrash: () -> Unit = {},
 ) {
     val context = LocalContext.current
     when (page) {
@@ -130,7 +132,7 @@ internal fun SettingsPageContent(
         SettingsPage.MODELS -> ModelsPage(vm, sheets, onBack)
         SettingsPage.READER -> ReaderPage(vm, sheets, onBack)
         SettingsPage.STUDIO -> StudioPage(vm, onBack, onManageFonts)
-        SettingsPage.STORAGE -> StoragePage(vm, sheets, onBack, onOpen)
+        SettingsPage.STORAGE -> StoragePage(vm, sheets, onBack, onOpen, onOpenTrash)
         SettingsPage.APPEARANCE -> AppearancePage(vm, sheets, onBack)
         SettingsPage.BACKUP -> BackupPage(vm, onBack)
         SettingsPage.ABOUT -> AboutPage(vm, onBack, onOpen)
@@ -778,9 +780,16 @@ private fun WaitRule(icon: ImageVector, text: String) {
 // ---- storage ---------------------------------------------------------------------------------
 
 @Composable
-private fun StoragePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: (() -> Unit)?, onOpen: (SettingsPage) -> Unit) {
+private fun StoragePage(
+    vm: SettingsViewModel,
+    sheets: SettingsSheets,
+    onBack: (() -> Unit)?,
+    onOpen: (SettingsPage) -> Unit,
+    onOpenTrash: () -> Unit,
+) {
     val storage by vm.storage.collectAsStateWithLifecycle()
     val studioList by vm.studioStorage.collectAsStateWithLifecycle()
+    val trash by vm.trash.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LaunchedEffect(Unit) { vm.loadStorage() }
     fun size(b: Long) = westernFileSize(context, b)
@@ -809,6 +818,13 @@ private fun StoragePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: (
             CardDivider()
             StorageLine(Tokens.SkyDeep, stringResource(UiR.string.settings_studio_storage),
                 studioList?.let { numberedString(UiR.string.set_storage_manga, it.size) } ?: "…", st?.let { size(it.studio) })
+            CardDivider()
+            // What is waiting to be thrown away, and the way to get it back: the only place a delete can be undone.
+            StorageLine(
+                Tokens.InkSoft, stringResource(UiR.string.studio_trash),
+                numberedPlural(UiR.plurals.studio_trash_items, trash.size, trash.size),
+                size(trash.sumOf { it.bytes }), onClick = onOpenTrash,
+            )
             CardDivider()
             CacheRows(vm, st?.cache)
         }

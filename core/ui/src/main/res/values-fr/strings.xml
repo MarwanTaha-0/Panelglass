@@ -260,11 +260,11 @@
     <string name="studio_move_to_manga">Déplacer vers un autre manga</string>
     <string name="studio_move_to_chapter">Déplacer vers un chapitre</string>
     <string name="studio_delete_manga">Supprimer le manga</string>
-    <string name="studio_delete_manga_confirm">Supprimer ce manga, ses chapitres et toutes leurs pages ? Cette action est irréversible.</string>
+    <string name="studio_delete_manga_confirm">Supprimer ce manga, ses chapitres et toutes leurs pages ? Il reste quinze jours dans la corbeille, puis il disparaît.</string>
     <string name="studio_delete_chapter">Supprimer le chapitre</string>
-    <string name="studio_delete_chapter_confirm">Supprimer ce chapitre et toutes ses pages ? Cette action est irréversible.</string>
+    <string name="studio_delete_chapter_confirm">Supprimer ce chapitre et toutes ses pages ? Il reste quinze jours dans la corbeille, puis il disparaît.</string>
     <string name="studio_delete_pages">Supprimer les pages</string>
-    <string name="studio_delete_pages_confirm">Supprimer les pages sélectionnées ? Cette action est irréversible.</string>
+    <string name="studio_delete_pages_confirm">Supprimer les pages sélectionnées ? Il reste quinze jours dans la corbeille, puis il disparaît.</string>
     <string name="studio_select">Sélectionner</string>
     <string name="studio_selected_count">Sélection : %1$d</string>
     <string name="studio_add_images_row">+ Ajouter des images</string>
@@ -456,7 +456,7 @@
     <string name="settings_studio_empty">Rien dans le Studio pour l\'instant.</string>
     <string name="settings_studio_total">%1$s sur ce téléphone : pages originales, pages nettoyées et modifications.</string>
     <string name="settings_studio_delete_title">Supprimer « %1$s » ?</string>
-    <string name="settings_studio_delete_message">Cela retire ses %1$s (%2$s) de ce téléphone : pages originales, traductions, modifications et pages nettoyées, environ %3$s. Les pages exportées restent là où vous les avez enregistrées. Cette action est irréversible.</string>
+    <string name="settings_studio_delete_message">Cela retire ses %1$s (%2$s) de ce téléphone : pages originales, traductions, modifications et pages nettoyées, environ %3$s. Les pages exportées restent là où vous les avez enregistrées. Il reste quinze jours dans la corbeille, puis il disparaît.</string>
     <string name="script_latin">Latin</string>
     <string name="script_vietnamese">Vietnamien</string>
     <string name="script_cyrillic">Cyrillique</string>
@@ -1048,4 +1048,33 @@
     <string name="cover_write_body">La couverture va dans le dossier de la série, dans le dossier local de Mihon. L\'autorisation porte sur le dossier local entier, couvre toutes les séries qu\'il contient et n\'est demandée qu\'une fois.</string>
     <string name="cover_write_allow">Choisir le dossier local</string>
     <string name="cover_write_later">Pas maintenant</string>
+
+    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <string name="studio_trash">Corbeille</string>
+    <string name="studio_trash_subtitle">Quinze jours, puis c’est fini</string>
+    <string name="studio_trash_empty">La corbeille est vide.</string>
+    <string name="studio_trash_note">Un manga, un chapitre ou une page supprimés attendent ici quinze jours. Au-delà de 1 Go, les plus anciens partent d’abord.</string>
+    <string name="studio_trash_total">%1$s dans la corbeille</string>
+    <string name="studio_trash_deleted">Supprimé le %1$s</string>
+    <string name="studio_trash_restore">Restaurer</string>
+    <string name="studio_trash_delete_forever">Supprimer définitivement</string>
+    <string name="studio_trash_delete_title">Supprimer « %1$s » définitivement ?</string>
+    <string name="studio_trash_delete_message">Cette action est irréversible : ses pages, leurs traductions et vos modifications sont détruites, et %1$s sont libérés.</string>
+    <string name="studio_trash_empty_all">Vider la corbeille</string>
+    <string name="studio_trash_empty_title">Vider la corbeille ?</string>
+    <string name="studio_trash_empty_message">Tout ce qu’elle contient est détruit. Cette action est irréversible.</string>
+    <string name="studio_trash_restored">%1$s est de retour dans la bibliothèque.</string>
+    <string name="studio_trash_restore_series_gone">Sa série a été supprimée, il ne peut donc pas revenir.</string>
+    <string name="studio_trash_restore_chapter_gone">Le chapitre d’origine a été supprimé, il ne peut donc pas revenir.</string>
+    <string name="studio_trash_restore_snapshot_gone">Ses données ne sont plus conservées, il ne peut donc pas revenir.</string>
+    <string name="studio_trash_swept_age">%1$s a été retiré : quinze jours étaient passés.</string>
+    <string name="studio_trash_swept_cap">%1$s a été retiré : la corbeille dépassait %2$s.</string>
+    <plurals name="studio_trash_items">
+        <item quantity="one">%d élément</item>
+        <item quantity="other">%d éléments</item>
+    </plurals>
+    <plurals name="studio_trash_days_left">
+        <item quantity="one">%d jour restant</item>
+        <item quantity="other">%d jours restants</item>
+    </plurals>
 </resources>

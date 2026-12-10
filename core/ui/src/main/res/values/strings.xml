@@ -296,11 +296,11 @@
     <string name="studio_move_to_manga">Move to another manga</string>
     <string name="studio_move_to_chapter">Move to chapter</string>
     <string name="studio_delete_manga">Delete manga</string>
-    <string name="studio_delete_manga_confirm">Delete this manga, its chapters and all their pages? This can\'t be undone.</string>
+    <string name="studio_delete_manga_confirm">Delete this manga, its chapters and all their pages? It waits in the trash for fifteen days, then it\'s gone.</string>
     <string name="studio_delete_chapter">Delete chapter</string>
-    <string name="studio_delete_chapter_confirm">Delete this chapter and all its pages? This can\'t be undone.</string>
+    <string name="studio_delete_chapter_confirm">Delete this chapter and all its pages? It waits in the trash for fifteen days, then it\'s gone.</string>
     <string name="studio_delete_pages">Delete pages</string>
-    <string name="studio_delete_pages_confirm">Delete the selected pages? This can\'t be undone.</string>
+    <string name="studio_delete_pages_confirm">Delete the selected pages? It waits in the trash for fifteen days, then it\'s gone.</string>
     <string name="studio_select">Select</string>
     <string name="studio_selected_count">Selected: %1$d</string>
     <string name="studio_add_images_row">+ Add more images</string>
@@ -494,7 +494,7 @@
     <string name="settings_studio_empty">Nothing in the Studio yet.</string>
     <string name="settings_studio_total">%1$s on this phone: original pages, cleaned pages and edits.</string>
     <string name="settings_studio_delete_title">Delete “%1$s”?</string>
-    <string name="settings_studio_delete_message">This removes its %1$s (%2$s) from this phone: the original pages, translations, edits and cleaned pages, about %3$s. Pages you exported stay where you saved them. This cannot be undone.</string>
+    <string name="settings_studio_delete_message">This removes its %1$s (%2$s) from this phone: the original pages, translations, edits and cleaned pages, about %3$s. Pages you exported stay where you saved them. It waits in the trash for fifteen days, then it is gone.</string>
     <string name="script_latin">Latin</string>
     <string name="script_vietnamese">Vietnamese</string>
     <string name="script_cyrillic">Cyrillic</string>
@@ -1082,4 +1082,33 @@
     <string name="cover_write_body">The cover goes into the series folder inside Mihon\'s local folder. The permission is for the local folder as a whole, covers every series in it, and is asked for once.</string>
     <string name="cover_write_allow">Choose the local folder</string>
     <string name="cover_write_later">Not now</string>
+
+    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <string name="studio_trash">Trash</string>
+    <string name="studio_trash_subtitle">Fifteen days, then gone</string>
+    <string name="studio_trash_empty">Nothing in the trash.</string>
+    <string name="studio_trash_note">A deleted series, chapter or page waits here for fifteen days. When the trash passes 1 GB, the oldest go first.</string>
+    <string name="studio_trash_total">%1$s in the trash</string>
+    <string name="studio_trash_deleted">Deleted %1$s</string>
+    <string name="studio_trash_restore">Restore</string>
+    <string name="studio_trash_delete_forever">Delete forever</string>
+    <string name="studio_trash_delete_title">Delete “%1$s” for good?</string>
+    <string name="studio_trash_delete_message">This cannot be undone: its pages, their translations and your edits are destroyed, and %1$s is freed.</string>
+    <string name="studio_trash_empty_all">Empty the trash</string>
+    <string name="studio_trash_empty_title">Empty the trash?</string>
+    <string name="studio_trash_empty_message">Everything in it is destroyed. This cannot be undone.</string>
+    <string name="studio_trash_restored">%1$s is back in the library.</string>
+    <string name="studio_trash_restore_series_gone">Its series is gone, so it cannot go back.</string>
+    <string name="studio_trash_restore_chapter_gone">The chapter it came from is gone, so it cannot go back.</string>
+    <string name="studio_trash_restore_snapshot_gone">What it was made of is no longer saved, so it cannot go back.</string>
+    <string name="studio_trash_swept_age">%1$s was removed: fifteen days had passed.</string>
+    <string name="studio_trash_swept_cap">%1$s was removed: the trash was over %2$s.</string>
+    <plurals name="studio_trash_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <plurals name="studio_trash_days_left">
+        <item quantity="one">%d day left</item>
+        <item quantity="other">%d days left</item>
+    </plurals>
 </resources>

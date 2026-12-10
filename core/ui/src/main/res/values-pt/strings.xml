@@ -260,11 +260,11 @@
     <string name="studio_move_to_manga">Mover para outro mangá</string>
     <string name="studio_move_to_chapter">Mover para capítulo</string>
     <string name="studio_delete_manga">Excluir mangá</string>
-    <string name="studio_delete_manga_confirm">Excluir este mangá, seus capítulos e todas as páginas? Não é possível desfazer.</string>
+    <string name="studio_delete_manga_confirm">Excluir este mangá, seus capítulos e todas as páginas? Fica na lixeira por quinze dias e depois some.</string>
     <string name="studio_delete_chapter">Excluir capítulo</string>
-    <string name="studio_delete_chapter_confirm">Excluir este capítulo e todas as suas páginas? Não é possível desfazer.</string>
+    <string name="studio_delete_chapter_confirm">Excluir este capítulo e todas as suas páginas? Fica na lixeira por quinze dias e depois some.</string>
     <string name="studio_delete_pages">Excluir páginas</string>
-    <string name="studio_delete_pages_confirm">Excluir as páginas selecionadas? Não é possível desfazer.</string>
+    <string name="studio_delete_pages_confirm">Excluir as páginas selecionadas? Fica na lixeira por quinze dias e depois some.</string>
     <string name="studio_select">Selecionar</string>
     <string name="studio_selected_count">Selecionadas: %1$d</string>
     <string name="studio_add_images_row">+ Adicionar mais imagens</string>
@@ -456,7 +456,7 @@
     <string name="settings_studio_empty">Ainda não há nada no Studio.</string>
     <string name="settings_studio_total">%1$s neste telefone: páginas originais, páginas limpas e edições.</string>
     <string name="settings_studio_delete_title">Excluir “%1$s”?</string>
-    <string name="settings_studio_delete_message">Isso remove os seus %1$s (%2$s) deste telefone: páginas originais, traduções, edições e páginas limpas, cerca de %3$s. As páginas que você exportou continuam onde foram salvas. Não é possível desfazer.</string>
+    <string name="settings_studio_delete_message">Isso remove os seus %1$s (%2$s) deste telefone: páginas originais, traduções, edições e páginas limpas, cerca de %3$s. As páginas que você exportou continuam onde foram salvas. Fica na lixeira por quinze dias e depois some.</string>
     <string name="script_latin">Latino</string>
     <string name="script_vietnamese">Vietnamita</string>
     <string name="script_cyrillic">Cirílico</string>
@@ -1048,4 +1048,33 @@
     <string name="cover_write_body">A capa vai para a pasta da série dentro da pasta local do Mihon. A permissão é para a pasta local inteira, cobre todas as séries nela e é pedida uma vez.</string>
     <string name="cover_write_allow">Escolher a pasta local</string>
     <string name="cover_write_later">Agora não</string>
+
+    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <string name="studio_trash">Lixeira</string>
+    <string name="studio_trash_subtitle">Quinze dias e some</string>
+    <string name="studio_trash_empty">A lixeira está vazia.</string>
+    <string name="studio_trash_note">Um mangá, capítulo ou página excluídos ficam aqui por quinze dias. Quando passa de 1 GB, os mais antigos saem primeiro.</string>
+    <string name="studio_trash_total">%1$s na lixeira</string>
+    <string name="studio_trash_deleted">Excluído em %1$s</string>
+    <string name="studio_trash_restore">Restaurar</string>
+    <string name="studio_trash_delete_forever">Excluir para sempre</string>
+    <string name="studio_trash_delete_title">Excluir “%1$s” para sempre?</string>
+    <string name="studio_trash_delete_message">Não é possível desfazer: as páginas, as traduções e as suas edições são destruídas, e %1$s são liberados.</string>
+    <string name="studio_trash_empty_all">Esvaziar a lixeira</string>
+    <string name="studio_trash_empty_title">Esvaziar a lixeira?</string>
+    <string name="studio_trash_empty_message">Tudo o que está nela é destruído. Não é possível desfazer.</string>
+    <string name="studio_trash_restored">%1$s voltou para a biblioteca.</string>
+    <string name="studio_trash_restore_series_gone">A série dele foi excluída, então não pode voltar.</string>
+    <string name="studio_trash_restore_chapter_gone">O capítulo de onde veio foi excluído, então não pode voltar.</string>
+    <string name="studio_trash_restore_snapshot_gone">Os dados dele não estão mais guardados, então não pode voltar.</string>
+    <string name="studio_trash_swept_age">%1$s foi removido: já tinham passado quinze dias.</string>
+    <string name="studio_trash_swept_cap">%1$s foi removido: a lixeira passava de %2$s.</string>
+    <plurals name="studio_trash_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d itens</item>
+    </plurals>
+    <plurals name="studio_trash_days_left">
+        <item quantity="one">%d dia restante</item>
+        <item quantity="other">%d dias restantes</item>
+    </plurals>
 </resources>

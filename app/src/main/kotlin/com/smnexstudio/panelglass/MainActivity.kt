@@ -69,6 +69,7 @@ import com.smnexstudio.panelglass.feature.studio.MangaScreen
 import com.smnexstudio.panelglass.feature.studio.StudioHomeScreen
 import com.smnexstudio.panelglass.feature.studio.export.ExportScreen
 import com.smnexstudio.panelglass.feature.studio.fonts.FontsScreen
+import com.smnexstudio.panelglass.feature.studio.trash.TrashScreen
 import com.smnexstudio.panelglass.feature.studio.importer.ImportSource
 import com.smnexstudio.panelglass.feature.studio.review.ReviewScreen
 import com.smnexstudio.panelglass.feature.studio.source.MihonScreen
@@ -250,6 +251,9 @@ private object Routes {
     const val STUDIO_REVIEW = "studio/review/{chapterId}?page={page}"
     const val STUDIO_FONTS = "studio/fonts"
 
+    /** The trash: what a delete removed, with restore and permanent delete. */
+    const val STUDIO_TRASH = "studio/trash"
+
     /** The Mihon folder: the series and chapters a Mihon install holds on the card, read-only. */
     const val STUDIO_MIHON = "studio/mihon"
     const val STUDIO_EXPORT = "studio/export/{id}?chapter={chapter}"
@@ -429,6 +433,7 @@ private fun PanelglassMain(startUrl: String? = null, startEngine: String? = null
                     Column(Modifier.statusBarsPadding()) { ExportScreen(onBack = { nav.popBackStack() }) }
                 }
                 composable(Routes.STUDIO_FONTS) { Column(tabPadding) { FontsScreen(onBack = { nav.popBackStack() }) } }
+                composable(Routes.STUDIO_TRASH) { Column(tabPadding) { TrashScreen(onBack = { nav.popBackStack() }) } }
                 composable(Routes.STUDIO_MIHON) {
                     Column(tabPadding) {
                         MihonScreen(
@@ -460,7 +465,13 @@ private fun PanelglassMain(startUrl: String? = null, startEngine: String? = null
                 }
                 composable(Routes.SETTINGS, arguments = listOf(navArgument("key") { type = NavType.StringType; defaultValue = "" })) { entry ->
                     val keyFor = entry.arguments?.getString("key").orEmpty().ifBlank { null }
-                    Column(tabPadding) { SettingsScreen(openKeyFor = keyFor, onManageFonts = { nav.navigate(Routes.STUDIO_FONTS) }) }
+                    Column(tabPadding) {
+                        SettingsScreen(
+                            openKeyFor = keyFor,
+                            onManageFonts = { nav.navigate(Routes.STUDIO_FONTS) },
+                            onOpenTrash = { nav.navigate(Routes.STUDIO_TRASH) },
+                        )
+                    }
                 }
                 // Slide only, never a fade: an alpha layer over the WebView forces a full-screen offscreen buffer each
                 // frame and the page's hardware draw does not land in it, so the reader showed up blank until the

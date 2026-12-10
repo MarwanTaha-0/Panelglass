@@ -336,6 +336,9 @@ class SettingsViewModel @Inject constructor(
 
     /** What each Studio manga takes on the phone; null until measured (it walks the page files). */
     val studioStorage = MutableStateFlow<List<MangaStorage>?>(null)
+
+    /** What the Studio's trash holds: the only place a delete can be undone. Kept current by the repository. */
+    val trash = studio.trashEntries
     /** Deletes the manga with its chapters, pages and their files; exported files are not touched. */
     fun deleteStudioManga(m: Manga) = viewModelScope.launch {
         studio.deleteManga(m)
@@ -412,6 +415,9 @@ class SettingsViewModel @Inject constructor(
      * opened while one runs shares it, so two never race to the screen.
      */
     fun loadStorage(): Job = storageJob?.takeIf { it.isActive } ?: viewModelScope.launch {
+        // The trash's own limits are applied before it is read, so the row and the screen agree on what is in there.
+        studio.sweepTrash()
+        studio.refreshTrash()
         val studioList = studio.storage()
         studioStorage.value = studioList
         measured.value = studioList.sumOf { it.bytes } to patchCache.sizeBytes()

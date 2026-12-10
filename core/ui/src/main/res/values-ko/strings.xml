@@ -255,11 +255,11 @@
     <string name="studio_move_to_manga">다른 만화로 이동</string>
     <string name="studio_move_to_chapter">챕터로 이동</string>
     <string name="studio_delete_manga">만화 삭제</string>
-    <string name="studio_delete_manga_confirm">이 만화와 모든 챕터, 페이지를 삭제할까요? 되돌릴 수 없습니다.</string>
+    <string name="studio_delete_manga_confirm">이 만화와 모든 챕터, 페이지를 삭제할까요? 15일 동안 휴지통에 있다가 사라집니다.</string>
     <string name="studio_delete_chapter">챕터 삭제</string>
-    <string name="studio_delete_chapter_confirm">이 챕터와 모든 페이지를 삭제할까요? 되돌릴 수 없습니다.</string>
+    <string name="studio_delete_chapter_confirm">이 챕터와 모든 페이지를 삭제할까요? 15일 동안 휴지통에 있다가 사라집니다.</string>
     <string name="studio_delete_pages">페이지 삭제</string>
-    <string name="studio_delete_pages_confirm">선택한 페이지를 삭제할까요? 되돌릴 수 없습니다.</string>
+    <string name="studio_delete_pages_confirm">선택한 페이지를 삭제할까요? 15일 동안 휴지통에 있다가 사라집니다.</string>
     <string name="studio_select">선택</string>
     <string name="studio_selected_count">선택됨: %1$d</string>
     <string name="studio_add_images_row">+ 이미지 더 추가</string>
@@ -446,7 +446,7 @@
     <string name="settings_studio_empty">Studio에 아직 아무것도 없습니다.</string>
     <string name="settings_studio_total">이 기기에서 %1$s 사용 중: 원본 페이지, 정리된 페이지, 편집 내용.</string>
     <string name="settings_studio_delete_title">“%1$s”을(를) 삭제할까요?</string>
-    <string name="settings_studio_delete_message">%1$s(%2$s)을(를) 이 기기에서 삭제합니다. 원본 페이지, 번역, 편집 내용, 정리된 페이지(약 %3$s)가 사라집니다. 내보낸 파일은 저장한 곳에 그대로 남습니다. 되돌릴 수 없습니다.</string>
+    <string name="settings_studio_delete_message">%1$s(%2$s)을(를) 이 기기에서 삭제합니다. 원본 페이지, 번역, 편집 내용, 정리된 페이지(약 %3$s)가 사라집니다. 내보낸 파일은 저장한 곳에 그대로 남습니다. 15일 동안 휴지통에 있다가 사라집니다.</string>
     <string name="script_latin">라틴 문자</string>
     <string name="script_vietnamese">베트남어</string>
     <string name="script_cyrillic">키릴 문자</string>
@@ -1024,4 +1024,33 @@
     <string name="cover_write_body">표지는 Mihon의 local 폴더 안 시리즈 폴더에 저장됩니다. 권한은 local 폴더 전체에 대한 것이고 그 안의 모든 시리즈에 적용되며, 한 번만 묻습니다.</string>
     <string name="cover_write_allow">local 폴더 고르기</string>
     <string name="cover_write_later">나중에</string>
+
+    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <string name="studio_trash">휴지통</string>
+    <string name="studio_trash_subtitle">15일 뒤 사라집니다</string>
+    <string name="studio_trash_empty">휴지통이 비어 있습니다.</string>
+    <string name="studio_trash_note">삭제한 만화, 챕터, 페이지는 여기서 15일 동안 기다립니다. 1GB를 넘으면 오래된 것부터 지워집니다.</string>
+    <string name="studio_trash_total">휴지통 %1$s</string>
+    <string name="studio_trash_deleted">%1$s에 삭제됨</string>
+    <string name="studio_trash_restore">복원</string>
+    <string name="studio_trash_delete_forever">영구 삭제</string>
+    <string name="studio_trash_delete_title">“%1$s”을(를) 영구 삭제할까요?</string>
+    <string name="studio_trash_delete_message">되돌릴 수 없습니다. 페이지와 번역, 편집 내용이 사라지고 %1$s이(가) 비워집니다.</string>
+    <string name="studio_trash_empty_all">휴지통 비우기</string>
+    <string name="studio_trash_empty_title">휴지통을 비울까요?</string>
+    <string name="studio_trash_empty_message">안에 있는 모든 것이 삭제됩니다. 되돌릴 수 없습니다.</string>
+    <string name="studio_trash_restored">%1$s이(가) 라이브러리로 돌아왔습니다.</string>
+    <string name="studio_trash_restore_series_gone">원래 작품이 삭제되어 되돌릴 수 없습니다.</string>
+    <string name="studio_trash_restore_chapter_gone">원래 챕터가 삭제되어 되돌릴 수 없습니다.</string>
+    <string name="studio_trash_restore_snapshot_gone">원본 데이터가 더 이상 저장되어 있지 않아 되돌릴 수 없습니다.</string>
+    <string name="studio_trash_swept_age">%1$s을(를) 삭제했습니다. 15일이 지났습니다.</string>
+    <string name="studio_trash_swept_cap">%1$s을(를) 삭제했습니다. 휴지통이 %2$s을(를) 넘었습니다.</string>
+    <plurals name="studio_trash_items">
+        <item quantity="one">%d개</item>
+        <item quantity="other">%d개</item>
+    </plurals>
+    <plurals name="studio_trash_days_left">
+        <item quantity="one">%d일 남음</item>
+        <item quantity="other">%d일 남음</item>
+    </plurals>
 </resources>

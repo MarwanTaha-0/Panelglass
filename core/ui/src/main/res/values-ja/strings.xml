@@ -255,11 +255,11 @@
     <string name="studio_move_to_manga">別のマンガへ移動</string>
     <string name="studio_move_to_chapter">章へ移動</string>
     <string name="studio_delete_manga">マンガを削除</string>
-    <string name="studio_delete_manga_confirm">このマンガと、その章とすべてのページを削除しますか？元に戻せません。</string>
+    <string name="studio_delete_manga_confirm">このマンガと、その章とすべてのページを削除しますか？15 日間ゴミ箱に残り、その後消えます。</string>
     <string name="studio_delete_chapter">章を削除</string>
-    <string name="studio_delete_chapter_confirm">この章とすべてのページを削除しますか？元に戻せません。</string>
+    <string name="studio_delete_chapter_confirm">この章とすべてのページを削除しますか？15 日間ゴミ箱に残り、その後消えます。</string>
     <string name="studio_delete_pages">ページを削除</string>
-    <string name="studio_delete_pages_confirm">選択したページを削除しますか？元に戻せません。</string>
+    <string name="studio_delete_pages_confirm">選択したページを削除しますか？15 日間ゴミ箱に残り、その後消えます。</string>
     <string name="studio_select">選択</string>
     <string name="studio_selected_count">選択中: %1$d</string>
     <string name="studio_add_images_row">＋ 画像を追加</string>
@@ -446,7 +446,7 @@
     <string name="settings_studio_empty">Studio にはまだ何もありません。</string>
     <string name="settings_studio_total">この端末で %1$s 使用中：元のページ、クリーン済みページ、編集内容。</string>
     <string name="settings_studio_delete_title">「%1$s」を削除しますか？</string>
-    <string name="settings_studio_delete_message">%1$s（%2$s）をこの端末から削除します。元のページ、翻訳、編集内容、クリーン済みページ（約 %3$s）が消えます。書き出したファイルは保存先に残ります。元に戻せません。</string>
+    <string name="settings_studio_delete_message">%1$s（%2$s）をこの端末から削除します。元のページ、翻訳、編集内容、クリーン済みページ（約 %3$s）が消えます。書き出したファイルは保存先に残ります。15 日間ゴミ箱に残り、その後消えます。</string>
     <string name="script_latin">ラテン文字</string>
     <string name="script_vietnamese">ベトナム語</string>
     <string name="script_cyrillic">キリル文字</string>
@@ -1024,4 +1024,33 @@
     <string name="cover_write_body">表紙はMihonのlocalフォルダー内のシリーズフォルダーに保存されます。許可はlocalフォルダー全体に対するもので、その中のすべてのシリーズが対象になり、尋ねるのは一度だけです。</string>
     <string name="cover_write_allow">localフォルダーを選ぶ</string>
     <string name="cover_write_later">あとで</string>
+
+    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <string name="studio_trash">ゴミ箱</string>
+    <string name="studio_trash_subtitle">15 日で消えます</string>
+    <string name="studio_trash_empty">ゴミ箱は空です。</string>
+    <string name="studio_trash_note">削除したマンガ・章・ページはここに 15 日残ります。1 GB を超えると古いものから消えます。</string>
+    <string name="studio_trash_total">ゴミ箱の %1$s</string>
+    <string name="studio_trash_deleted">%1$s に削除</string>
+    <string name="studio_trash_restore">復元</string>
+    <string name="studio_trash_delete_forever">完全に削除</string>
+    <string name="studio_trash_delete_title">「%1$s」を完全に削除しますか？</string>
+    <string name="studio_trash_delete_message">元に戻せません。ページ、翻訳、編集内容が削除され、%1$s が空きます。</string>
+    <string name="studio_trash_empty_all">ゴミ箱を空にする</string>
+    <string name="studio_trash_empty_title">ゴミ箱を空にしますか？</string>
+    <string name="studio_trash_empty_message">中身はすべて削除されます。元に戻せません。</string>
+    <string name="studio_trash_restored">%1$s がライブラリに戻りました。</string>
+    <string name="studio_trash_restore_series_gone">元の作品が削除されているため戻せません。</string>
+    <string name="studio_trash_restore_chapter_gone">元の章が削除されているため戻せません。</string>
+    <string name="studio_trash_restore_snapshot_gone">元のデータが保存されていないため戻せません。</string>
+    <string name="studio_trash_swept_age">%1$s を削除しました。15 日経過していました。</string>
+    <string name="studio_trash_swept_cap">%1$s を削除しました。ゴミ箱が %2$s を超えていました。</string>
+    <plurals name="studio_trash_items">
+        <item quantity="one">%d 件</item>
+        <item quantity="other">%d 件</item>
+    </plurals>
+    <plurals name="studio_trash_days_left">
+        <item quantity="one">残り %d 日</item>
+        <item quantity="other">残り %d 日</item>
+    </plurals>
 </resources>
