@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import java.io.File
+import com.smnexstudio.panelglass.core.ui.westernFileSize
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /**
@@ -45,7 +46,7 @@ internal fun noSpaceText(needed: Long, free: Long): String {
     val context = LocalContext.current
     return if (needed > 0) stringResource(
         UiR.string.studio_no_space,
-        Formatter.formatShortFileSize(context, needed + StorageSpace.RESERVE),
-        Formatter.formatShortFileSize(context, free),
+        westernFileSize(context, needed + StorageSpace.RESERVE),
+        westernFileSize(context, free),
     ) else stringResource(UiR.string.studio_storage_full)
 }

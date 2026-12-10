@@ -70,6 +70,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.smnexstudio.panelglass.core.ui.westernFileSize
 import com.smnexstudio.panelglass.core.data.db.ChapterSummary
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.model.Manga
@@ -811,4 +812,4 @@ private fun ColumnScope.Finished(vm: ExportViewModel, run: ExportRun, onDone: ()
 }
 
 @Composable
-private fun bytes(n: Long): String = Formatter.formatShortFileSize(LocalContext.current, n)
+private fun bytes(n: Long): String = westernFileSize(LocalContext.current, n)

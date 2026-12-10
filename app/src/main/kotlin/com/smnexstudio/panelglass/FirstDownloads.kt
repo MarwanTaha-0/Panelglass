@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smnexstudio.panelglass.core.ui.westernFileSize
 import com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore
 import com.smnexstudio.panelglass.core.model.ModelState
 import com.smnexstudio.panelglass.core.ocr.LamaStore
@@ -92,7 +93,7 @@ fun FirstDownloadsDialog(items: List<FirstDownload>, onDownload: (wifiOnly: Bool
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            pluralStringResource(UiR.plurals.setup_components, items.size, items.size, Formatter.formatShortFileSize(context, total)),
+            pluralStringResource(UiR.plurals.setup_components, items.size, items.size, westernFileSize(context, total)),
             fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 13.sp, color = Tokens.InkSoft,
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
         )
@@ -101,7 +102,7 @@ fun FirstDownloadsDialog(items: List<FirstDownload>, onDownload: (wifiOnly: Bool
             for (item in items) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(item.name, fontFamily = Jakarta, fontSize = 14.sp, color = Tokens.Ink, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(8.dp))
-                Text(Formatter.formatShortFileSize(context, item.bytes), fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 13.sp, color = Tokens.InkSoft)
+                Text(westernFileSize(context, item.bytes), fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 13.sp, color = Tokens.InkSoft)
             }
         }
         Spacer(Modifier.height(16.dp))

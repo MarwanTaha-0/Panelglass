@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.smnexstudio.panelglass.core.ui.westernFileSize
 import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.RoleFonts
@@ -332,7 +333,7 @@ private fun Note(text: String) {
 }
 
 @Composable
-private fun SeriesList(series: List<SourceSeries>, onOpen: (SourceSeries) -> Unit) {
+internal fun SeriesList(series: List<SourceSeries>, onOpen: (SourceSeries) -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         items(series, key = { it.key }) { one ->
             Row(
@@ -357,7 +358,7 @@ private fun seriesLine(series: SourceSeries): String =
         numberedPlural(UiR.plurals.mihon_pages, series.pages, series.pages) + " · " + shortSize(series.size)
 
 @Composable
-private fun ChapterList(series: SourceSeries) {
+internal fun ChapterList(series: SourceSeries) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "meta") { SeriesMeta(series) }
         items(series.chapters, key = { it.uri.toString() }) { chapter ->
@@ -433,7 +434,7 @@ private fun formatName(format: ChapterFormat): String = when (format) {
 }
 
 @Composable
-private fun shortSize(n: Long): String = Formatter.formatShortFileSize(LocalContext.current, n)
+private fun shortSize(n: Long): String = westernFileSize(LocalContext.current, n)
 
 /** A series' cover, decoded small so a shelf of them costs little; a placeholder when there is none. */
 @Composable

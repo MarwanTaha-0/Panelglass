@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import com.smnexstudio.panelglass.core.ui.westernFileSize
 import com.smnexstudio.panelglass.core.data.update.AppUpdates
 import com.smnexstudio.panelglass.core.data.update.UpdateState
 import com.smnexstudio.panelglass.core.ui.Jakarta
@@ -65,7 +66,7 @@ internal fun UpdateHost(state: UpdateState, onUpdate: () -> Unit, onDismiss: () 
             Spacer(Modifier.height(12.dp))
             if (state.total > 0) LinearProgressIndicator(progress = { (state.bytes.toFloat() / state.total).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = Tokens.Ink)
             else LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Tokens.Ink)
-            Body(stringResource(UiR.string.update_progress, Formatter.formatShortFileSize(context, state.bytes), Formatter.formatShortFileSize(context, state.total)))
+            Body(stringResource(UiR.string.update_progress, westernFileSize(context, state.bytes), westernFileSize(context, state.total)))
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onCancel)
