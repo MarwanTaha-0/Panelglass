@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,6 +29,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -37,9 +39,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -69,6 +69,8 @@ import com.smnexstudio.panelglass.core.ui.SectionLabel
 import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.feature.studio.PageThumb
+import com.smnexstudio.panelglass.feature.studio.source.StudioSheet
+import com.smnexstudio.panelglass.feature.studio.source.sheetCap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -101,70 +103,74 @@ internal fun CoverSheet(
     val previewPx = with(density) { 300.dp.roundToPx() }
     val bmp by produceState<Bitmap?>(null, source) { value = source?.let { covers.preview(it, previewPx) } }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Tokens.Card, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(UiR.string.studio_cover_title), style = MaterialTheme.typography.titleLarge, color = Tokens.Ink, modifier = Modifier.weight(1f))
-                TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onDismiss)
-            }
-            Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                CropPreview(bmp, biasX, biasY, onBias = { x, y -> biasX = x; biasY = y }, modifier = Modifier.size(width = 104.dp, height = 156.dp))
-                Spacer(Modifier.width(16.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        stringResource(if (source is CoverSource.Picked) UiR.string.studio_cover_your_image else UiR.string.studio_cover_a_page),
-                        fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink,
-                    )
-                    Text(stringResource(UiR.string.studio_cover_hint), fontFamily = Jakarta, fontSize = 12.sp, color = Tokens.InkSoft)
+    StudioSheet(onDismiss = onDismiss) {
+        Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+            // The picture, the ways to pick another and the pages of a chapter can be more than three quarters of the
+            // screen between them, so they scroll inside the sheet; the way out of the sheet, "Save", stays at its foot.
+            Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(UiR.string.studio_cover_title), style = MaterialTheme.typography.titleLarge, color = Tokens.Ink, modifier = Modifier.weight(1f))
+                    TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onDismiss)
                 }
-            }
-            Row(
-                Modifier.padding(top = 18.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(1.dp, Tokens.Border, RoundedCornerShape(16.dp))
-                    .clickable { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Tokens.YellowTint), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.Image, null, tint = Tokens.Ink, modifier = Modifier.size(20.dp))
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(UiR.string.studio_cover_choose_image), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink)
-                    Text(stringResource(UiR.string.studio_cover_choose_image_note), fontFamily = Jakarta, fontSize = 12.sp, color = Tokens.InkSoft)
-                }
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Tokens.InkFaint)
-            }
-            if (chapters.isNotEmpty()) {
-                SectionLabel(stringResource(UiR.string.studio_cover_use_page), inset = 0.dp)
-                Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    chapters.forEachIndexed { i, (c, _) ->
-                        val on = i == chapterIndex
+                Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CropPreview(bmp, biasX, biasY, onBias = { x, y -> biasX = x; biasY = y }, modifier = Modifier.size(width = 104.dp, height = 156.dp))
+                    Spacer(Modifier.width(16.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            c.numberLabel?.let { stringResource(UiR.string.studio_chapter_short, it) } ?: "#${i + 1}",
-                            fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.sp, color = if (on) Tokens.Card else Tokens.Ink,
-                            modifier = Modifier.padding(end = 6.dp).clip(RoundedCornerShape(50)).background(if (on) Tokens.Ink else Tokens.Ink.copy(alpha = 0.06f))
-                                .clickable { chapterIndex = i }.padding(horizontal = 12.dp, vertical = 6.dp),
+                            stringResource(if (source is CoverSource.Picked) UiR.string.studio_cover_your_image else UiR.string.studio_cover_a_page),
+                            fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink,
                         )
+                        Text(stringResource(UiR.string.studio_cover_hint), fontFamily = Jakarta, fontSize = 12.sp, color = Tokens.InkSoft)
                     }
                 }
-                val pages = chapters.getOrNull(chapterIndex)?.second.orEmpty()
-                LazyVerticalGrid(
-                    GridCells.Fixed(4), modifier = Modifier.fillMaxWidth().height(220.dp).padding(top = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                Row(
+                    Modifier.padding(top = 18.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(1.dp, Tokens.Border, RoundedCornerShape(16.dp))
+                        .clickable { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    items(pages, key = { it.id }) { p ->
-                        val f = pageFile(p.file)
-                        val on = (source as? CoverSource.Page)?.file == f
-                        Box(
-                            Modifier.aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp))
-                                .border(if (on) 3.dp else 1.dp, if (on) Tokens.Yellow else Tokens.Border, RoundedCornerShape(8.dp))
-                                .clickable { source = CoverSource.Page(f); biasX = 0f; biasY = -1f },
-                        ) {
-                            PageThumb(f, Modifier.matchParentSize(), targetDp = 80)
-                            if (on) Box(
-                                Modifier.align(Alignment.TopEnd).padding(4.dp).size(18.dp).clip(CircleShape).background(Tokens.Yellow),
-                                contentAlignment = Alignment.Center,
-                            ) { Icon(Icons.Filled.Check, null, tint = Tokens.Ink, modifier = Modifier.size(12.dp)) }
+                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Tokens.YellowTint), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Outlined.Image, null, tint = Tokens.Ink, modifier = Modifier.size(20.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(UiR.string.studio_cover_choose_image), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink)
+                        Text(stringResource(UiR.string.studio_cover_choose_image_note), fontFamily = Jakarta, fontSize = 12.sp, color = Tokens.InkSoft)
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Tokens.InkFaint)
+                }
+                if (chapters.isNotEmpty()) {
+                    SectionLabel(stringResource(UiR.string.studio_cover_use_page), inset = 0.dp)
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        chapters.forEachIndexed { i, (c, _) ->
+                            val on = i == chapterIndex
+                            Text(
+                                c.numberLabel?.let { stringResource(UiR.string.studio_chapter_short, it) } ?: "#${i + 1}",
+                                fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.sp, color = if (on) Tokens.Card else Tokens.Ink,
+                                modifier = Modifier.padding(end = 6.dp).clip(RoundedCornerShape(50)).background(if (on) Tokens.Ink else Tokens.Ink.copy(alpha = 0.06f))
+                                    .clickable { chapterIndex = i }.padding(horizontal = 12.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+                    val pages = chapters.getOrNull(chapterIndex)?.second.orEmpty()
+                    LazyVerticalGrid(
+                        GridCells.Fixed(4), modifier = Modifier.fillMaxWidth().height(220.dp).padding(top = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(pages, key = { it.id }) { p ->
+                            val f = pageFile(p.file)
+                            val on = (source as? CoverSource.Page)?.file == f
+                            Box(
+                                Modifier.aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp))
+                                    .border(if (on) 3.dp else 1.dp, if (on) Tokens.Yellow else Tokens.Border, RoundedCornerShape(8.dp))
+                                    .clickable { source = CoverSource.Page(f); biasX = 0f; biasY = -1f },
+                            ) {
+                                PageThumb(f, Modifier.matchParentSize(), targetDp = 80)
+                                if (on) Box(
+                                    Modifier.align(Alignment.TopEnd).padding(4.dp).size(18.dp).clip(CircleShape).background(Tokens.Yellow),
+                                    contentAlignment = Alignment.Center,
+                                ) { Icon(Icons.Filled.Check, null, tint = Tokens.Ink, modifier = Modifier.size(12.dp)) }
+                            }
                         }
                     }
                 }

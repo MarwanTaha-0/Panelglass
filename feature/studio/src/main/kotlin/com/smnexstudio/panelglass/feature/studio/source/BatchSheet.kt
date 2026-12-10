@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -20,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,7 +53,6 @@ import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /** How much of the screen the sheet takes: three quarters, and what does not fit scrolls inside it. */
-private const val SHEET_HEIGHT = 0.75f
 
 /** How far a row fades when it is not in use yet: visible, plainly not tappable. */
 private const val DISABLED_ALPHA = 0.38f
@@ -94,7 +91,7 @@ internal fun BatchSheet(
 
     val chosen = if (rangeOn) ChapterSelection.pick(numbers, numbers[from], numbers[to]) else ChapterSelection.pick(numbers)
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Tokens.Card) {
+    StudioSheet(onDismiss = onDismiss) {
         BatchSheetBody(
             name = series.name,
             numbers = numbers,
@@ -215,11 +212,12 @@ internal fun BatchSheetBody(
     onToggleRange: (Boolean) -> Unit,
     onStart: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().fillMaxHeight(SHEET_HEIGHT).padding(horizontal = 16.dp)) {
-        // The rows scroll in the space above the pill; the pill itself never scrolls, so it stays at the bottom of the
-        // sheet and within a thumb's reach however long the list gets.
+    // The sheet wraps what it holds and stops at three quarters of the space it has (see StudioSheet): a short list is
+    // a short sheet, and a long one scrolls in the space above the pill. `fill = false` is what lets the list keep its
+    // own height instead of stretching to the cap, and the pill never scrolls, so it stays at the foot of the sheet.
+    Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
@@ -314,23 +312,25 @@ internal fun BatchSheetBody(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StartingSheet(starting: MihonViewModel.Starting, onCancel: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onCancel, containerColor = Tokens.Card) {
-        StartingSheetBody(starting = starting, onCancel = onCancel)
-    }
+    StudioSheet(onDismiss = onCancel) { StartingSheetBody(starting = starting, onCancel = onCancel) }
 }
 
 /** The starting sheet's content on its own, so it can be drawn without a sheet around it. */
 @Composable
 internal fun StartingSheetBody(starting: MihonViewModel.Starting, onCancel: () -> Unit = {}) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Text(
-            starting.series, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
-            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
-        )
-        Text(
-            stringResource(UiR.string.studio_start_copying, starting.done, starting.total),
-            fontSize = 14.sp, color = Tokens.InkSoft, modifier = Modifier.padding(start = 4.dp, top = 6.dp),
-        )
+    Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
+        // A copy-in of a big series names a long title, so the words scroll if they must while the way out stays at
+        // the foot of the sheet, under the thumb, and the sheet is only as tall as what it has to say.
+        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())) {
+            Text(
+                starting.series, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+            )
+            Text(
+                stringResource(UiR.string.studio_start_copying, starting.done, starting.total),
+                fontSize = 14.sp, color = Tokens.InkSoft, modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+            )
+        }
         Spacer(Modifier.height(14.dp))
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             TextAction(stringResource(UiR.string.studio_start_cancel), onClick = onCancel)
@@ -349,7 +349,6 @@ internal fun StartingSheetBody(starting: MihonViewModel.Starting, onCancel: () -
  * after the page it is on and says what that leaves behind; what it does not reach is not thrown away, so the sheet
  * offers to carry on from there. No "don't ask again" anywhere: the user asked for a question, not a remembered answer.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BatchProgressSheet(
     progress: MihonViewModel.Progress,
@@ -361,7 +360,7 @@ internal fun BatchProgressSheet(
     onHide: () -> Unit,
 ) {
     // Closing the sheet only puts it away: the batch keeps going, and the line on the screen brings it back.
-    ModalBottomSheet(onDismissRequest = onHide, containerColor = Tokens.Card) {
+    StudioSheet(onDismiss = onHide) {
         BatchProgressSheetBody(progress, onPause, onResume, onCancel, onCarryOn, onDismiss)
     }
 }
@@ -377,40 +376,44 @@ internal fun BatchProgressSheetBody(
     onDismiss: () -> Unit = {},
 ) {
     val left = progress.size - progress.position + 1
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Text(
-            stringResource(UiR.string.studio_batch_chapter, progress.position, progress.size),
-            fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
-            modifier = Modifier.padding(start = 4.dp, top = 4.dp),
-        )
-        Text(
-            stringResource(
-                UiR.string.studio_batch_pages,
-                progress.pagesDone,
-                progress.pagesTotal,
-                if (progress.pagesTotal > 0) progress.pagesDone * 100 / progress.pagesTotal else 0,
-            ),
-            fontSize = 14.sp, color = Tokens.InkSoft, modifier = Modifier.padding(start = 4.dp, top = 6.dp),
-        )
-        // What the copy-in could not bring in, said once on the sheet he is looking at: a chapter that arrives with
-        // fewer pages than its folder holds is otherwise a silence, and he asked for the skips to be reported.
-        if (progress.leftOut > 0) {
+    Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
+        // Where the batch is can carry several notes at once; they scroll, and the two things he can do about it stay
+        // at the foot of the sheet where his thumb is.
+        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())) {
             Text(
-                pluralStringResource(UiR.plurals.studio_progress_left_out, progress.leftOut, progress.leftOut),
-                fontSize = 12.sp, color = Tokens.InkFaint, modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                stringResource(UiR.string.studio_batch_chapter, progress.position, progress.size),
+                fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
+                modifier = Modifier.padding(start = 4.dp, top = 4.dp),
             )
-        }
-        if (progress.paused) {
             Text(
-                stringResource(UiR.string.studio_progress_paused_note), fontSize = 12.sp, color = Tokens.InkFaint,
-                modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                stringResource(
+                    UiR.string.studio_batch_pages,
+                    progress.pagesDone,
+                    progress.pagesTotal,
+                    if (progress.pagesTotal > 0) progress.pagesDone * 100 / progress.pagesTotal else 0,
+                ),
+                fontSize = 14.sp, color = Tokens.InkSoft, modifier = Modifier.padding(start = 4.dp, top = 6.dp),
             )
-        }
-        if (progress.canCarryOn) {
-            Text(
-                stringResource(UiR.string.studio_progress_stopped_note, left), fontSize = 12.sp, color = Tokens.InkFaint,
-                modifier = Modifier.padding(start = 4.dp, top = 2.dp),
-            )
+            // What the copy-in could not bring in, said once on the sheet he is looking at: a chapter that arrives with
+            // fewer pages than its folder holds is otherwise a silence, and he asked for the skips to be reported.
+            if (progress.leftOut > 0) {
+                Text(
+                    pluralStringResource(UiR.plurals.studio_progress_left_out, progress.leftOut, progress.leftOut),
+                    fontSize = 12.sp, color = Tokens.InkFaint, modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                )
+            }
+            if (progress.paused) {
+                Text(
+                    stringResource(UiR.string.studio_progress_paused_note), fontSize = 12.sp, color = Tokens.InkFaint,
+                    modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                )
+            }
+            if (progress.canCarryOn) {
+                Text(
+                    stringResource(UiR.string.studio_progress_stopped_note, left), fontSize = 12.sp, color = Tokens.InkFaint,
+                    modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                )
+            }
         }
         Spacer(Modifier.height(14.dp))
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -449,7 +452,7 @@ internal fun BatchProgressSheetBody(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CancelAskSheet(saved: Int, onStop: () -> Unit, onStopAndRemove: () -> Unit, onKeep: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onKeep, containerColor = Tokens.Card) {
+    StudioSheet(onDismiss = onKeep) {
         CancelAskSheetBody(saved, onStop, onStopAndRemove, onKeep)
     }
 }
@@ -462,31 +465,35 @@ internal fun CancelAskSheetBody(
     onStopAndRemove: () -> Unit = {},
     onKeep: () -> Unit = {},
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Text(
-            stringResource(UiR.string.studio_cancel_ask_title), fontFamily = Jakarta, fontWeight = FontWeight.W800,
-            fontSize = 20.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
-        )
-        Text(
-            stringResource(UiR.string.studio_cancel_ask_note), fontSize = 14.sp, color = Tokens.InkSoft,
-            modifier = Modifier.padding(start = 4.dp, top = 6.dp),
-        )
-        Spacer(Modifier.height(14.dp))
-        CancelAskRow(
-            stringResource(UiR.string.studio_cancel_ask_only),
-            pluralStringResource(UiR.plurals.studio_cancel_ask_only_note, saved, saved),
-            onStop,
-        )
-        // Nothing to take back is not a choice to offer: with none of this batch's chapters in the library the second
-        // answer would be a button that does nothing.
-        if (saved > 0) {
-            Spacer(Modifier.height(8.dp))
-            CancelAskRow(
-                stringResource(UiR.string.studio_cancel_ask_remove),
-                pluralStringResource(UiR.plurals.studio_cancel_ask_remove_note, saved, saved),
-                onStopAndRemove,
-                error = true,
+    Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
+        // The question and its answers scroll if they have to; "Keep it running" stays at the foot of the sheet, which
+        // is where a thumb already is, and the sheet is only as tall as what it holds.
+        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())) {
+            Text(
+                stringResource(UiR.string.studio_cancel_ask_title), fontFamily = Jakarta, fontWeight = FontWeight.W800,
+                fontSize = 20.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
             )
+            Text(
+                stringResource(UiR.string.studio_cancel_ask_note), fontSize = 14.sp, color = Tokens.InkSoft,
+                modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+            )
+            Spacer(Modifier.height(14.dp))
+            CancelAskRow(
+                stringResource(UiR.string.studio_cancel_ask_only),
+                pluralStringResource(UiR.plurals.studio_cancel_ask_only_note, saved, saved),
+                onStop,
+            )
+            // Nothing to take back is not a choice to offer: with none of this batch's chapters in the library the
+            // second answer would be a button that does nothing.
+            if (saved > 0) {
+                Spacer(Modifier.height(8.dp))
+                CancelAskRow(
+                    stringResource(UiR.string.studio_cancel_ask_remove),
+                    pluralStringResource(UiR.plurals.studio_cancel_ask_remove_note, saved, saved),
+                    onStopAndRemove,
+                    error = true,
+                )
+            }
         }
         Spacer(Modifier.height(16.dp))
         PrimaryPill(
@@ -529,7 +536,7 @@ internal fun ProblemsSheet(
     onSkip: (Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Tokens.Card) {
+    StudioSheet(onDismiss = onDismiss) {
         ProblemsSheetBody(
             problems = problems,
             onRetry = onRetry,
@@ -572,7 +579,7 @@ internal fun ProblemsSheetBody(
     onSkip: (Long) -> Unit = {},
     onDismiss: () -> Unit = {},
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
         Text(
             stringResource(UiR.string.studio_problems_title), fontFamily = Jakarta, fontWeight = FontWeight.W800,
             fontSize = 20.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
@@ -654,7 +661,7 @@ internal fun GateSheet(
     onChooseFolder: (String?) -> Unit = {},
     folder: BatchPreflight.FolderChoice? = null,
 ) {
-    ModalBottomSheet(onDismissRequest = { onChoice(MihonViewModel.GateChoice.CANCEL) }, containerColor = Tokens.Card) {
+    StudioSheet(onDismiss = { onChoice(MihonViewModel.GateChoice.CANCEL) }) {
         GateSheetBody(
             questions = questions,
             onChoice = onChoice,
@@ -667,9 +674,6 @@ internal fun GateSheet(
         )
     }
 }
-
-/** The share of the sheet's height the gate takes: enough for its questions, and the footer at the foot of it. */
-private const val GATE_HEIGHT = 0.75f
 
 /** The sheet's content on its own, so it can be rendered without a sheet around it (the batch sheet's body does the same). */
 @Composable
@@ -687,7 +691,7 @@ internal fun GateSheetBody(
     // primary button lands near the bottom of the screen where a thumb already is, and the sheet still shows the
     // screen behind it rather than covering it. A content-height sheet put the button wherever the questions ended,
     // which for one question was the middle of the screen.
-    Column(Modifier.fillMaxWidth().fillMaxHeight(GATE_HEIGHT).padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
             Text(
                 stringResource(UiR.string.studio_gate_title), fontFamily = Jakarta, fontWeight = FontWeight.W800,
                 fontSize = 20.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
@@ -698,7 +702,7 @@ internal fun GateSheetBody(
             )
             Spacer(Modifier.height(10.dp))
             Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // Where the batch writes is the first thing on the sheet when the series already has a folder, because

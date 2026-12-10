@@ -119,6 +119,23 @@ class GateScreenshotTest {
     }
 
     /** Where the batch writes when the series already has a folder: the one that is there, or a new one beside it. */
+    /**
+     * A sheet with more in it than three quarters of the screen holds: it stops at the cap and the list scrolls inside
+     * it, with the button still at the foot of the sheet rather than pushed off it.
+     */
+    @Test
+    fun aLongQuestionListStopsAtTheCapAndScrolls() {
+        val many = (1..8).map { BatchPreflight.Question.ChapterExists(it.toFloat(), "Ch 00$it - A Chapter With A Long Name") }
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
+                    GateSheetBody(questions = many)
+                }
+            }
+        }
+        capture("gate-capped")
+    }
+
     @Test
     fun theFolderChoiceIsDrawnWithTheNewFolderPicked() {
         compose.setContent {
