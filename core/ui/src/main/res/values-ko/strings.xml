@@ -988,6 +988,7 @@
     <string name="studio_cover_also">다른 이름 %1$s</string>
     <string name="studio_cover_searching">온라인에서 표지를 찾는 중…</string>
     <string name="studio_cover_search_stopped">검색을 중지했습니다</string>
+    <string name="studio_cover_search_stop">중지</string>
     <string name="studio_cover_screen_title">이 배치의 표지</string>
     <string name="studio_cover_screen_note">카탈로그나 폴더의 페이지에서 표지를 고르세요. 시작하기 전에는 아무것도 기록되지 않습니다.</string>
     <string name="studio_cover_cancel">취소, 아무것도 번역되지 않습니다</string>

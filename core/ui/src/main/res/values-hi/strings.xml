@@ -1012,6 +1012,7 @@
     <string name="studio_cover_also">यह भी %1$s</string>
     <string name="studio_cover_searching">कवर ऑनलाइन खोजा जा रहा है…</string>
     <string name="studio_cover_search_stopped">खोज रोक दी गई</string>
+    <string name="studio_cover_search_stop">रोकें</string>
     <string name="studio_cover_screen_title">इस बैच के लिए कवर</string>
     <string name="studio_cover_screen_note">कैटलॉग से या फ़ोल्डर के अपने पेजों से कवर चुनें। जब तक आप शुरू नहीं करते, कुछ नहीं लिखा जाता।</string>
     <string name="studio_cover_cancel">रद्द करें, कुछ भी अनुवाद नहीं होगा</string>

@@ -69,6 +69,7 @@ internal fun CoverChoicesSheet(
     onSave: (CoverSource, Float, Float) -> Unit,
     onNoCover: () -> Unit,
     onRetryWeb: () -> Unit,
+    onCancelWeb: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     var source by remember { mutableStateOf(current) }
@@ -113,7 +114,16 @@ internal fun CoverChoicesSheet(
 
                 SectionLabel(stringResource(UiR.string.studio_cover_web), inset = 0.dp)
                 when (webState) {
-                    WebState.Loading -> Note(stringResource(UiR.string.studio_cover_web_loading))
+                    // A search waits on a catalogue that can take as long as it likes, so the line that says it is
+                    // looking carries the way to stop looking, and stopping says it was his stop and not a dead network.
+                    WebState.Loading -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        Note(stringResource(UiR.string.studio_cover_web_loading), Modifier.weight(1f))
+                        TextAction(stringResource(UiR.string.studio_cover_search_stop), Tokens.Ink, onCancelWeb)
+                    }
+                    WebState.Stopped -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        Note(stringResource(UiR.string.studio_cover_search_stopped), Modifier.weight(1f))
+                        TextAction(stringResource(UiR.string.studio_cover_web_retry), Tokens.Ink, onRetryWeb)
+                    }
                     WebState.Failed -> Row(verticalAlignment = Alignment.CenterVertically) {
                         Note(stringResource(UiR.string.studio_cover_web_failed), Modifier.weight(1f))
                         TextAction(stringResource(UiR.string.studio_cover_web_retry), Tokens.Ink, onRetryWeb)
@@ -160,7 +170,7 @@ internal fun CoverChoicesSheet(
 }
 
 /** What the web search has to say right now, so the row of three is never silently blank. */
-internal enum class WebState { Loading, Ready, Empty, Failed }
+enum class WebState { Loading, Ready, Empty, Failed, Stopped }
 
 @Composable
 private fun Note(text: String, modifier: Modifier = Modifier) {

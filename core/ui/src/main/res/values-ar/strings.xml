@@ -1112,6 +1112,7 @@
     <string name="studio_cover_also">أيضًا %1$s</string>
     <string name="studio_cover_searching">جارٍ البحث عن غلاف على الإنترنت…</string>
     <string name="studio_cover_search_stopped">توقّف البحث</string>
+    <string name="studio_cover_search_stop">إيقاف</string>
     <string name="studio_cover_screen_title">غلاف هذه الدفعة</string>
     <string name="studio_cover_screen_note">اختر غلافًا من الفهرس أو من صفحات المجلد نفسه. لا يُكتب شيء حتى تبدأ.</string>
     <string name="studio_cover_cancel">إلغاء، لا يُترجم شيء</string>

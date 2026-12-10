@@ -87,6 +87,39 @@ class CoverChoicesScreenshotTest {
         theme.value = AppTheme.DEFAULT
         compose.waitForIdle()
         capture("cover-choices-failed")
+        // The search running, with the cancel beside its line, and the state after he stops it: the two rows this
+        // screen gained when the search learned how to be stopped.
+        state.value = WebState.Loading
+        compose.waitForIdle()
+        capture("cover-choices-searching")
+        state.value = WebState.Stopped
+        compose.waitForIdle()
+        capture("cover-choices-stopped")
+    }
+
+    /** The same two rows in English, so the pair reads as one screen in two languages. */
+    @Test
+    @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
+    fun theStoppedSearchReadsLeftToRight() {
+        val root = File(context.filesDir, "cover-rig-en").apply { deleteRecursively(); mkdirs() }
+        db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
+        val covers = Covers(context, StudioRepository(db, StudioFiles(File(root, "studio"))), OkHttpClient())
+        val state = mutableStateOf(WebState.Loading)
+        compose.setContent {
+            LocalizedFrame(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxSize().background(Tokens.Bg)) {
+                    CoverChoicesSheet(
+                        web = emptyList(), webState = state.value, pages = emptyList(), current = null, covers = covers,
+                        onSave = { _, _, _ -> }, onNoCover = {}, onRetryWeb = {}, onCancelWeb = {}, onDismiss = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        capture("cover-choices-searching-en")
+        state.value = WebState.Stopped
+        compose.waitForIdle()
+        capture("cover-choices-stopped-en")
     }
 
     /**

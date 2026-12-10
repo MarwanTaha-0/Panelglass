@@ -50,6 +50,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -108,6 +109,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -177,6 +179,39 @@ class MangaViewModel @Inject constructor(
 
     /** The three covers the web offers for this series: what AniList has under its name, kept only long enough to pick. */
     suspend fun webCovers(title: String): List<CoverCandidate> = anilist.search(title, limit = 3)
+
+    /**
+     * The cover screen's online search, held here rather than in the composition so it can be stopped.
+     *
+     * A search launched from a composable is cancelled only by leaving the screen, which leaves him with a spinner he
+     * cannot end while he sits and watches it. Holding the job here gives the screen a cancel that ends the work itself.
+     */
+    val coverWeb = MutableStateFlow(WebState.Loading)
+    val coverWebCovers = MutableStateFlow<List<CoverCandidate>>(emptyList())
+    private var coverSearchJob: Job? = null
+
+    fun startCoverSearch(title: String) {
+        coverSearchJob?.cancel()
+        coverWeb.value = WebState.Loading
+        coverWebCovers.value = emptyList()
+        coverSearchJob = viewModelScope.launch {
+            val found = runCatching { webCovers(title) }
+            coverWebCovers.value = found.getOrNull().orEmpty()
+            // Three different answers, said as three: the catalogue found nothing, nobody could reach it, or he stopped
+            // the search himself.
+            coverWeb.value = found.fold(
+                onSuccess = { if (it.isEmpty()) WebState.Empty else WebState.Ready },
+                onFailure = { WebState.Failed },
+            )
+        }
+    }
+
+    /** Ends the search itself, not just the spinner: the request is cancelled and the row says he stopped it. */
+    fun cancelCoverSearch() {
+        coverSearchJob?.cancel()
+        coverSearchJob = null
+        coverWeb.value = WebState.Stopped
+    }
 
     /** The first page of up to three chapters: the three the cover screen offers from the manga itself. */
     suspend fun coverPages(): List<Pair<Chapter, File>> = coverChoices().take(3).mapNotNull { (chapter, pages) ->
@@ -402,22 +437,20 @@ fun MangaScreen(
     if (changingCover) {
         val title = m.title
         val pages by produceState<List<Pair<Chapter, File>>?>(null) { value = vm.coverPages() }
-        var retry by remember { mutableIntStateOf(0) }
-        val web by produceState<Pair<WebState, List<CoverCandidate>>>(WebState.Loading to emptyList(), title, retry) {
-            value = runCatching { vm.webCovers(title) }.fold(
-                onSuccess = { if (it.isEmpty()) WebState.Empty to it else WebState.Ready to it },
-                onFailure = { WebState.Failed to emptyList() },
-            )
-        }
+        val web by vm.coverWeb.collectAsStateWithLifecycle()
+        val webCovers by vm.coverWebCovers.collectAsStateWithLifecycle()
+        // Opened, the screen asks once; asking again is his tap, not a new key.
+        LaunchedEffect(title) { vm.startCoverSearch(title) }
         CoverChoicesSheet(
-            web = web.second,
-            webState = web.first,
+            web = webCovers,
+            webState = web,
             pages = pages.orEmpty(),
             current = cover.file?.let { CoverSource.Page(it) },
             covers = vm.covers,
             onSave = { src, bx, by -> changingCover = false; vm.saveCover(src, bx, by) },
             onNoCover = { changingCover = false; vm.autoCover() },
-            onRetryWeb = { retry++ },
+            onRetryWeb = { vm.startCoverSearch(title) },
+            onCancelWeb = vm::cancelCoverSearch,
             onDismiss = { changingCover = false },
         )
     }

@@ -1121,7 +1121,7 @@ private fun CoverGrid(
                     stringResource(UiR.string.studio_cover_searching), fontSize = 12.sp, color = Tokens.InkSoft,
                     modifier = Modifier.weight(1f),
                 )
-                TextAction(stringResource(UiR.string.action_cancel), Tokens.Ink, onCancelSearch)
+                TextAction(stringResource(UiR.string.studio_cover_search_stop), Tokens.Ink, onCancelSearch)
             }
         } else if (stopped) {
             // His own stop, said as his own: not the catalogue being down, and with the way back beside it.
