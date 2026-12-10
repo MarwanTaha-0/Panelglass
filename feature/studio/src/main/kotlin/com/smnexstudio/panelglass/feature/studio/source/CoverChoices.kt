@@ -1,6 +1,8 @@
 package com.smnexstudio.panelglass.feature.studio.source
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +44,20 @@ class CoverChoices @Inject constructor(
     suspend fun bytes(uri: Uri): ByteArray? = withContext(Dispatchers.IO) {
         runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
     }
+
+    /**
+     * A picture that arrived as bytes rather than as a file: a catalogue's cover, decoded small for its tile.
+     *
+     * Sampled the same way a page on disk is, so a catalogue that answers with a large poster costs no more memory than
+     * a folder page does, and nothing full-size is ever held for a thumbnail.
+     */
+    fun bitmap(bytes: ByteArray, targetPx: Int): Bitmap? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= targetPx) sample *= 2
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+    }.getOrNull()
 
     /** The cover as the settings remember it: the picture he picked for this series, if he picked one. */
     fun remembered(saved: String?): Uri? = saved?.takeIf { it.isNotBlank() }?.let(Uri::parse)

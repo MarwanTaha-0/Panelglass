@@ -19,6 +19,8 @@ import android.graphics.Canvas
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.smnexstudio.panelglass.core.data.studio.CoverService
+import com.smnexstudio.panelglass.core.data.studio.OnlineCover
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.ProblemKind
@@ -105,7 +107,7 @@ class GateScreenshotTest {
                     GateSheetBody(
                         questions = listOf(BatchPreflight.Question.CoverChoice(6)),
                         covers = covers,
-                        chosenCover = covers[2].uri,
+                        chosenCover = CoverPick.FromFolder(covers[2].uri),
                     )
                 }
             }
@@ -114,6 +116,37 @@ class GateScreenshotTest {
     }
 
     /** The same question with nothing ringed, which is the state the sheet opens in and a different button. */
+    /**
+     * The cover grid as the screen now shows it: three pictures from the catalogues at the front, the folder's own pages
+     * after them, and "No cover" as a full-width answer under both.
+     */
+    @Test
+    fun theCoverGridShowsThreeCatalogPicturesThenTheFoldersOwn() {
+        val folder = (1..3).map { CoverCandidate(Uri.parse("content://mihon/cover-$it.jpg"), "Chapter $it") }
+        val catalogue = listOf(
+            OnlineCover(listOf("Solo Leveling", "Na Honjaman Level Up"), 2018, CoverService.ANILIST, "1", "https://s4.anilist.co/1.jpg"),
+            OnlineCover(listOf("Only I Level Up"), 2014, CoverService.ANILIST, "2", "https://s4.anilist.co/2.jpg"),
+            OnlineCover(listOf("Solo Leveling: Ragnarok"), 2023, CoverService.KITSU, "3", "https://media.kitsu.app/3.jpg"),
+        )
+        val thumb = Bitmap.createBitmap(60, 90, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFB9C4D6.toInt()) }
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
+                    GateSheetBody(
+                        questions = listOf(BatchPreflight.Question.CoverChoice(6)),
+                        covers = folder,
+                        online = catalogue,
+                        onlineThumbs = catalogue.associate { it.catalogueId to thumb },
+                        onlineAsked = true,
+                        onlineQuery = "Solo Leveling",
+                        chosenCover = CoverPick.FromCatalogue(catalogue[0]),
+                    )
+                }
+            }
+        }
+        capture("gate-cover-online")
+    }
+
     @Test
     fun theCoverQuestionWithNothingPickedIsDrawn() {
         val covers = (1..6).map { CoverCandidate(Uri.parse("content://mihon/cover-$it.jpg"), "Chapter $it") }

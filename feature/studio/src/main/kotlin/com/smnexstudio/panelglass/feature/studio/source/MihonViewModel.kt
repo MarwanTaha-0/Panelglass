@@ -4,6 +4,9 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.data.studio.CoverSearch
+import com.smnexstudio.panelglass.core.data.studio.OnlineCover
+import com.smnexstudio.panelglass.core.data.studio.OnlineCovers
 import com.smnexstudio.panelglass.core.data.repo.ImportTarget
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.model.BatchProblem
@@ -86,6 +89,7 @@ class MihonViewModel @Inject constructor(
     private val saveDestination: SaveDestination,
     private val chapters: ChapterImport,
     private val covers: CoverChoices,
+    private val online: OnlineCovers,
 ) : ViewModel() {
 
     /** The settings the batch sheet shows; every row writes straight back through its setter. */
@@ -201,7 +205,23 @@ class MihonViewModel @Inject constructor(
 
     /** The cover pictures the gate offers, and the one he picked; empty and null when there is nothing to choose. */
     val coverChoices = MutableStateFlow<List<CoverCandidate>>(emptyList())
-    val chosenCover = MutableStateFlow<Uri?>(null)
+    val chosenCover = MutableStateFlow<CoverPick?>(null)
+
+    /**
+     * The catalogue's covers for this series, and whether the search is still running.
+     *
+     * They are asked for when the sheet opens rather than when it is drawn, because the answer comes over the network
+     * and a sheet that waited for it would open blank on a slow connection.
+     */
+    val onlineCovers = MutableStateFlow<List<OnlineCover>>(emptyList())
+    val onlineLoading = MutableStateFlow(false)
+    /** True once a search has answered, so the sheet can tell "nothing found" from "not asked yet". */
+    val onlineAsked = MutableStateFlow(false)
+    /** The name the catalogue was asked about: the series' own, which is what the folder is named after. */
+    val onlineQuery = MutableStateFlow("")
+
+    /** The catalogue pictures themselves, decoded once per search and keyed by catalogue id for their tiles. */
+    val onlineThumbs = MutableStateFlow<Map<String, android.graphics.Bitmap>>(emptyMap())
 
     /**
      * The series folder this batch writes into when the gate offered a choice beside a folder that is already there:
@@ -215,10 +235,40 @@ class MihonViewModel @Inject constructor(
     /** Where this batch can write when the series already has a folder in the save folder; null when there is no choice. */
     val folderChoice = MutableStateFlow<BatchPreflight.FolderChoice?>(null)
 
-    /** Picks a cover, or clears the pick: a second tap on the same picture, and "leave it as it is", both clear it. */
-    fun chooseCover(uri: Uri?) {
-        chosenCover.value = uri
+    /**
+     * Asks the catalogues for this series' covers, once per opening, and preselects one only when the rule allows it.
+     *
+     * A pick he already made is never overwritten: the remembered answer is his, and the search only fills the grid.
+     */
+    private fun searchOnline(series: SourceSeries) {
+        onlineQuery.value = series.name
+        onlineAsked.value = false
+        onlineCovers.value = emptyList()
+        onlineLoading.value = true
+        viewModelScope.launch {
+            val found = runCatching { online.coversFor(series.name) }.getOrDefault(emptyList())
+            onlineCovers.value = found
+            // The three pictures are fetched here rather than while the grid draws: a tile that loaded its own image
+            // would hit the network on every recomposition and show nothing the first time it was looked at.
+            onlineThumbs.value = found.mapNotNull { cover ->
+                runCatching { online.image(cover.imageUrl) }.getOrNull()
+                    ?.let { bytes -> covers.bitmap(bytes, 200)?.let { cover.catalogueId to it } }
+            }.toMap()
+            onlineAsked.value = true
+            onlineLoading.value = false
+            if (chosenCover.value == null) {
+                CoverSearch.preselect(series.name, found)?.let { chosenCover.value = CoverPick.FromCatalogue(it) }
+            }
+        }
     }
+
+    /** Picks a cover, or clears the pick: a second tap on the same picture, and "leave it as it is", both clear it. */
+    fun chooseCover(pick: CoverPick?) {
+        chosenCover.value = pick
+    }
+
+    /** A folder picture as a pick, for the callers that still hold a Uri (the sheet's folder tiles). */
+    fun chooseFolderCover(uri: Uri?) = chooseCover(uri?.let { CoverPick.FromFolder(it) })
 
     /** The chapters waiting behind the gate, in the order the sheet picked them. */
     private var held: Pair<SourceSeries, List<Int>>? = null
@@ -415,7 +465,7 @@ class MihonViewModel @Inject constructor(
         if (run.isEmpty()) return
         val cover = chosenCover.value
         val folder = chosenFolder.value
-        viewModelScope.launch { settings.setStudioCover(series.key, cover?.toString()) }
+        viewModelScope.launch { settings.setStudioCover(series.key, cover?.remembered()) }
         coverChoices.value = emptyList()
         chosenCover.value = null
         chosenFolder.value = null
@@ -443,7 +493,8 @@ class MihonViewModel @Inject constructor(
         }
         val found = covers.of(series)
         coverChoices.value = found
-        chosenCover.value = covers.remembered(settings.studioCover(series.key))
+        chosenCover.value = covers.remembered(settings.studioCover(series.key))?.let { CoverPick.FromFolder(it) }
+        searchOnline(series)
         return if (found.isEmpty()) emptyList() else listOf(BatchPreflight.Question.CoverChoice(found.size))
     }
 
@@ -473,7 +524,7 @@ class MihonViewModel @Inject constructor(
     }
 
     /** Copies the chosen chapters in and starts the batch over them. */
-    private suspend fun runBatch(series: SourceSeries, chosen: List<SourceChapter>, cover: Uri?, folder: String?) {
+    private suspend fun runBatch(series: SourceSeries, chosen: List<SourceChapter>, cover: CoverPick?, folder: String?) {
             val base = settings.settings.first()
             val info = series.info
             val template = Manga(
@@ -520,7 +571,12 @@ class MihonViewModel @Inject constructor(
                 // The cover he picked goes in before the batch starts, and only into a folder that holds none: the
                 // write itself refuses anything else, so nothing here can replace a cover this tool did not write.
                 if (cover != null) {
-                    val bytes = covers.bytes(cover)
+                    // A folder picture is read through the resolver; a catalogue one is fetched once, here, and never
+                    // kept: the address is all that was remembered, so nothing stale can be written days later.
+                    val bytes = when (cover) {
+                        is CoverPick.FromFolder -> covers.bytes(cover.uri)
+                        is CoverPick.FromCatalogue -> online.image(cover.cover.imageUrl)
+                    }
                     val now = settings.current()
                     val ready = saveDestination.ready(now.studioSaveTreeUri, now.studioSaveFormat)
                     if (bytes != null && ready is SaveDestination.Ready.Ok) {

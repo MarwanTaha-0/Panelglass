@@ -5,10 +5,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -25,6 +30,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -37,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.ChapterSelection
+import com.smnexstudio.panelglass.core.data.studio.CoverService
+import com.smnexstudio.panelglass.core.data.studio.OnlineCover
 import com.smnexstudio.panelglass.core.model.ProblemKind
 import com.smnexstudio.panelglass.core.model.SaveFailure
 import com.smnexstudio.panelglass.core.model.ContextMode
@@ -701,8 +710,13 @@ internal fun GateSheet(
     questions: List<BatchPreflight.Question>,
     onChoice: (MihonViewModel.GateChoice) -> Unit,
     covers: List<CoverCandidate> = emptyList(),
-    chosenCover: Uri? = null,
-    onChooseCover: (Uri?) -> Unit = {},
+    online: List<OnlineCover> = emptyList(),
+    onlineThumbs: Map<String, Bitmap> = emptyMap(),
+    onlineLoading: Boolean = false,
+    onlineAsked: Boolean = false,
+    onlineQuery: String = "",
+    chosenCover: CoverPick? = null,
+    onChooseCover: (CoverPick?) -> Unit = {},
     chosenFolder: String? = null,
     onChooseFolder: (String?) -> Unit = {},
     folder: BatchPreflight.FolderChoice? = null,
@@ -712,6 +726,11 @@ internal fun GateSheet(
             questions = questions,
             onChoice = onChoice,
             covers = covers,
+            online = online,
+            onlineThumbs = onlineThumbs,
+            onlineLoading = onlineLoading,
+            onlineAsked = onlineAsked,
+            onlineQuery = onlineQuery,
             chosenCover = chosenCover,
             onChooseCover = onChooseCover,
             chosenFolder = chosenFolder,
@@ -727,8 +746,13 @@ internal fun GateSheetBody(
     questions: List<BatchPreflight.Question>,
     onChoice: (MihonViewModel.GateChoice) -> Unit = {},
     covers: List<CoverCandidate> = emptyList(),
-    chosenCover: Uri? = null,
-    onChooseCover: (Uri?) -> Unit = {},
+    online: List<OnlineCover> = emptyList(),
+    onlineThumbs: Map<String, Bitmap> = emptyMap(),
+    onlineLoading: Boolean = false,
+    onlineAsked: Boolean = false,
+    onlineQuery: String = "",
+    chosenCover: CoverPick? = null,
+    onChooseCover: (CoverPick?) -> Unit = {},
     chosenFolder: String? = null,
     onChooseFolder: (String?) -> Unit = {},
     folder: BatchPreflight.FolderChoice? = null,
@@ -779,7 +803,16 @@ internal fun GateSheetBody(
                 questions.forEach { question ->
                     Text(gateLine(question), fontSize = 14.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp))
                     if (question is BatchPreflight.Question.CoverChoice) {
-                        CoverPicker(covers = covers, chosen = chosenCover, onChoose = onChooseCover)
+                        CoverGrid(
+                            covers = covers,
+                            online = online,
+                            thumbs = onlineThumbs,
+                            loading = onlineLoading,
+                            asked = onlineAsked,
+                            query = onlineQuery,
+                            chosen = chosenCover,
+                            onChoose = onChooseCover,
+                        )
                     }
                 }
             }
@@ -824,6 +857,7 @@ internal fun GateSheetBody(
                     folder != null -> stringResource(UiR.string.studio_gate_start_in, folder.folder)
                     chosenCover != null -> stringResource(UiR.string.studio_gate_start_cover)
                     keepsOurs -> stringResource(UiR.string.studio_gate_start_keep_cover)
+                    // The grid always offers "No cover" now, so an untouched grid is that answer already given.
                     asks -> stringResource(UiR.string.studio_gate_start_no_cover)
                     else -> stringResource(UiR.string.studio_gate_start)
                 }
@@ -877,40 +911,152 @@ private fun FolderOption(name: String, picked: Boolean, onClick: () -> Unit) {
 }
 
 /**
- * The six pictures he can put in the save folder, and the answer that leaves it alone.
+ * The cover grid: three pictures from the catalogues, three from the folder's own pages, and one answer that is not a
+ * picture at all.
  *
- * A picture is picked, not assumed: the one already remembered is the one marked, and "Leave it as it is" is a real
- * answer rather than a cancel. Nothing is written until the batch runs.
+ * The order is the point. A catalogue's cover is the series' actual cover rather than whichever page came first, so it
+ * takes the front of the grid; the folder's pages follow, because they are what is certainly there when the catalogues
+ * know nothing. "No cover" is a full-width answer of its own rather than a seventh tile, since it is not a picture and
+ * must not be read as one: it says the folder keeps whatever it has.
  */
 @Composable
-private fun CoverPicker(covers: List<CoverCandidate>, chosen: Uri?, onChoose: (Uri?) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(start = 4.dp, top = 2.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            covers.take(6).forEach { candidate ->
-                val picked = chosen == candidate.uri
-                Box(
-                    Modifier.size(52.dp, 74.dp).clip(RoundedCornerShape(6.dp))
-                        .border(if (picked) 2.dp else 1.dp, if (picked) Tokens.Ink else Tokens.Border, RoundedCornerShape(6.dp))
-                        .clickable { onChoose(if (picked) null else candidate.uri) },
-                ) {
-                    Cover(candidate.uri, Modifier.matchParentSize())
+private fun CoverGrid(
+    covers: List<CoverCandidate>,
+    online: List<OnlineCover>,
+    thumbs: Map<String, Bitmap>,
+    loading: Boolean,
+    asked: Boolean,
+    query: String,
+    chosen: CoverPick?,
+    onChoose: (CoverPick?) -> Unit,
+) {
+    val pickedCatalogue = (chosen as? CoverPick.FromCatalogue)?.cover?.catalogueId
+    val pickedFolder = (chosen as? CoverPick.FromFolder)?.uri
+    Column(Modifier.fillMaxWidth().padding(top = 2.dp)) {
+        if (loading) {
+            Text(
+                stringResource(UiR.string.studio_cover_searching), fontSize = 12.sp, color = Tokens.InkSoft,
+                modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+            )
+        } else if (asked && online.isEmpty()) {
+            Text(
+                stringResource(UiR.string.studio_cover_none, query), fontSize = 12.sp, color = Tokens.InkSoft,
+                modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+            )
+        }
+        val folderTiles = covers.take(6)
+        val catalogueTiles = online.take(3)
+        val rows = listOf(
+            catalogueTiles.map { it as Any } + folderTiles.map { it as Any },
+        ).flatten().chunked(3)
+        rows.forEach { row ->
+            // Every card in a row ends on the same line: a row of pictures whose bottoms stair-step reads as a
+            // loading glitch, and the third name in a row is often the one that wraps.
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 8.dp).height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                row.forEach { item ->
+                    when (item) {
+                        is OnlineCover -> CoverTile(
+                            picked = item.catalogueId == pickedCatalogue,
+                            onClick = {
+                                val same = item.catalogueId == pickedCatalogue
+                                onChoose(if (same) null else CoverPick.FromCatalogue(item))
+                            },
+                            modifier = Modifier.weight(1f),
+                            picture = thumbs[item.catalogueId]?.let { bitmap -> { CoverBitmap(bitmap) } },
+                            title = item.display,
+                            meta = listOfNotNull(item.year?.toString(), item.service.label()).joinToString(" · "),
+                            alias = item.alias,
+                        )
+                        is CoverCandidate -> CoverTile(
+                            picked = pickedFolder != null && pickedFolder == item.uri,
+                            onClick = {
+                                val same = pickedFolder != null && pickedFolder == item.uri
+                                onChoose(if (same) null else CoverPick.FromFolder(item.uri))
+                            },
+                            modifier = Modifier.weight(1f),
+                            picture = { Cover(item.uri, Modifier.matchParentSize()) },
+                            title = item.label,
+                            meta = stringResource(UiR.string.studio_cover_from_folder),
+                            alias = null,
+                        )
+                    }
                 }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        // Always here, ringed tile or not: with a tile picked it is the way back to no cover, and it is the only
-        // answer that says so in words. One step larger than the sheet's other text actions, because it is the
-        // answer next to the pictures rather than a link at the foot.
-        Box(Modifier.padding(top = 4.dp)) {
-            // Drawn here rather than with TextAction so it can be one step larger than the sheet's other actions: it
-            // is the answer next to the pictures, not a link at the foot of the sheet.
+        // Not a tile: a full-width answer, so it cannot be mistaken for a seventh picture and cannot compete with the
+        // pictures for attention. Picking it is how the folder keeps whatever cover it already has.
+        Row(
+            Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(Radii.card))
+                .border(if (chosen == null) 2.dp else 1.dp, if (chosen == null) Tokens.Yellow else Tokens.Border, RoundedCornerShape(Radii.card))
+                .clickable { onChoose(null) },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+        ) {
             Text(
-                stringResource(UiR.string.studio_gate_cover_leave),
-                fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 16.sp, color = Tokens.SkyDeep,
-                modifier = Modifier.clip(RoundedCornerShape(Radii.round)).clickable { onChoose(null) }
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                stringResource(UiR.string.studio_cover_no_cover),
+                fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp,
+                color = if (chosen == null) Tokens.Ink else Tokens.InkSoft,
             )
         }
     }
+}
+
+/** One picture in the grid: the image when it is known, its catalogue name, and the line that tells two of them apart. */
+@Composable
+private fun CoverTile(
+    picked: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    picture: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)?,
+    title: String,
+    meta: String,
+    alias: String?,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(Radii.card))
+            .border(if (picked) 2.dp else 1.dp, if (picked) Tokens.Yellow else Tokens.Border, RoundedCornerShape(Radii.card))
+            .clickable(onClick = onClick)
+            .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 6.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(6.dp)).background(Tokens.Bg)) {
+            picture?.invoke(this)
+        }
+        Text(
+            title, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 11.sp, color = Tokens.Ink,
+            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp),
+        )
+        Text(
+            meta, fontSize = 10.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        if (alias != null) {
+            Text(
+                stringResource(UiR.string.studio_cover_also, alias), fontSize = 10.sp, color = Tokens.InkFaint,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 1.dp),
+            )
+        }
+    }
+}
+
+/** A catalogue picture, drawn from the bytes the search already fetched: the grid never loads an image while scrolling. */
+@Composable
+private fun CoverBitmap(bitmap: Bitmap) {
+    Image(
+        bitmap = bitmap.asImageBitmap(), contentDescription = null,
+        contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+    )
+}
+
+/** The service's own name: these are proper nouns and stay as they are in every language. */
+private fun CoverService.label(): String = when (this) {
+    CoverService.ANILIST -> "AniList"
+    CoverService.MANGADEX -> "MangaDex"
+    CoverService.KITSU -> "Kitsu"
 }
 
 /** One question as the sentence it is; the strings carry the names, so a question never reads as a bare code. */

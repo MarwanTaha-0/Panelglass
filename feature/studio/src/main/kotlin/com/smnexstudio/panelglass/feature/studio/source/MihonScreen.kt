@@ -98,6 +98,11 @@ fun MihonScreen(
     val progress by vm.progress.collectAsStateWithLifecycle()
     val coverChoices by vm.coverChoices.collectAsStateWithLifecycle()
     val chosenCover by vm.chosenCover.collectAsStateWithLifecycle()
+    val onlineCovers by vm.onlineCovers.collectAsStateWithLifecycle()
+    val onlineThumbs by vm.onlineThumbs.collectAsStateWithLifecycle()
+    val onlineLoading by vm.onlineLoading.collectAsStateWithLifecycle()
+    val onlineAsked by vm.onlineAsked.collectAsStateWithLifecycle()
+    val onlineQuery by vm.onlineQuery.collectAsStateWithLifecycle()
     val problemsOpen by vm.problemsOpen.collectAsStateWithLifecycle()
     val cancelAsk by vm.cancelAsk.collectAsStateWithLifecycle()
     val folderChoice by vm.folderChoice.collectAsStateWithLifecycle()
@@ -189,6 +194,11 @@ fun MihonScreen(
                 questions = gate,
                 onChoice = vm::confirmGate,
                 covers = coverChoices,
+                online = onlineCovers,
+                onlineThumbs = onlineThumbs,
+                onlineLoading = onlineLoading,
+                onlineAsked = onlineAsked,
+                onlineQuery = onlineQuery,
                 chosenCover = chosenCover,
                 onChooseCover = vm::chooseCover,
                 chosenFolder = chosenFolder,
