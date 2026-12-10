@@ -97,6 +97,10 @@ import com.smnexstudio.panelglass.feature.studio.cover.AniListCovers
 import com.smnexstudio.panelglass.feature.studio.cover.CoverCandidate
 import com.smnexstudio.panelglass.feature.studio.cover.CoverChoicesSheet
 import com.smnexstudio.panelglass.feature.studio.cover.CoverOption
+import com.smnexstudio.panelglass.core.data.studio.OnlineCovers
+import com.smnexstudio.panelglass.core.data.studio.CoverAnswer
+import com.smnexstudio.panelglass.core.data.studio.WebPicture
+import com.smnexstudio.panelglass.feature.studio.cover.PICTURE_KEY
 import com.smnexstudio.panelglass.feature.studio.cover.CoverScreen
 import com.smnexstudio.panelglass.feature.studio.cover.PAGE_KEY
 import com.smnexstudio.panelglass.feature.studio.cover.WEB_KEY
@@ -133,6 +137,7 @@ class MangaViewModel @Inject constructor(
     private val repo: StudioRepository,
     val covers: Covers,
     private val anilist: AniListCovers,
+    private val online: OnlineCovers,
     private val folders: SourceFolders,
     private val tree: SourceTree,
     private val scan: MihonScan,
@@ -181,8 +186,15 @@ class MangaViewModel @Inject constructor(
         }
     }
 
-    /** The three covers the web offers for this series: what AniList has under its name, kept only long enough to pick. */
-    suspend fun webCovers(title: String): List<CoverCandidate> = anilist.search(title, limit = 3)
+    /**
+     * The covers the catalogues offer for this series, through the same chain the batch gate uses: AniList first, then
+     * MangaDex, then Kitsu, and each one asked only when the one before it left a gap. One screen, one chain: a series
+     * opened from the library must not be limited to a catalogue the gate would have moved past.
+     */
+    suspend fun webCovers(title: String): CoverAnswer = online.coversFor(title)
+
+    /** Pictures from a plain image search, asked only when the catalogues had nothing to give. */
+    suspend fun webPictures(title: String): List<WebPicture> = online.picturesFor(title)
 
     /**
      * The cover screen's online search, held here rather than in the composition so it can be stopped.
@@ -192,21 +204,34 @@ class MangaViewModel @Inject constructor(
      */
     val coverWeb = MutableStateFlow(WebState.Loading)
     val coverWebCovers = MutableStateFlow<List<CoverCandidate>>(emptyList())
+
+    /** Pictures a plain image search returned, kept apart from the covers because they are not covers of this series. */
+    val coverWebPictures = MutableStateFlow<List<WebPicture>>(emptyList())
     private var coverSearchJob: Job? = null
 
     fun startCoverSearch(title: String) {
         coverSearchJob?.cancel()
         coverWeb.value = WebState.Loading
         coverWebCovers.value = emptyList()
+        coverWebPictures.value = emptyList()
         coverSearchJob = viewModelScope.launch {
-            val found = runCatching { webCovers(title) }
-            coverWebCovers.value = found.getOrNull().orEmpty()
-            // Three different answers, said as three: the catalogue found nothing, nobody could reach it, or he stopped
-            // the search himself.
-            coverWeb.value = found.fold(
-                onSuccess = { if (it.isEmpty()) WebState.Empty else WebState.Ready },
+            val answer = runCatching { webCovers(title) }
+            val covers = answer.getOrNull()?.covers.orEmpty()
+            coverWebCovers.value = covers.mapIndexed { i, cover -> CoverCandidate(i, cover.display, cover.imageUrl) }
+            // The last stage only when the catalogues gave nothing to choose from, which is the same rule the gate
+            // follows: a named cover always comes first.
+            coverWebPictures.value = if (covers.isEmpty()) {
+                runCatching { webPictures(title) }.getOrDefault(emptyList())
+            } else {
+                emptyList()
+            }
+            // Three different answers, said as three: nothing was found, nobody could be reached, or he stopped it.
+            coverWeb.value = answer.fold(
+                onSuccess = { if (it.covers.isEmpty() && coverWebPictures.value.isEmpty()) WebState.Empty else WebState.Ready },
                 onFailure = { WebState.Failed },
             )
+            // A chain nobody answered is a failure whatever came back after it, and the screen says so in its own words.
+            if (answer.getOrNull()?.reached == false) coverWeb.value = WebState.Failed
         }
     }
 
@@ -214,6 +239,8 @@ class MangaViewModel @Inject constructor(
     fun cancelCoverSearch() {
         coverSearchJob?.cancel()
         coverSearchJob = null
+        // Stopping stops the whole chain, pictures included: nothing further is asked for a search he ended.
+        coverWebPictures.value = emptyList()
         coverWeb.value = WebState.Stopped
     }
 
@@ -464,12 +491,21 @@ fun MangaScreen(
                 preview = { px -> vm.covers.preview(CoverSource.Page(file), px) },
             )
         }
+        val webPictures by vm.coverWebPictures.collectAsStateWithLifecycle()
+        val pictureOptions = webPictures.map { picture ->
+            CoverOption(
+                key = PICTURE_KEY + picture.imageUrl,
+                caption = stringResource(UiR.string.studio_cover_picture_caption),
+                preview = { px -> vm.covers.preview(CoverSource.Web(picture.imageUrl), px) },
+            )
+        }
         var picked by remember { mutableStateOf(cover.file?.let { PAGE_KEY + it.absolutePath }) }
         var bias by remember { mutableStateOf(0f to -1f) }
         CoverScreen(
             web = webOptions,
             webState = web,
             pages = pageOptions,
+            pictures = pictureOptions,
             current = picked,
             onPick = { key, bx, by -> picked = key; bias = bx to by },
             onStopSearch = vm::cancelCoverSearch,
@@ -487,10 +523,10 @@ fun MangaScreen(
                     onClick = {
                         val key = picked
                         if (key != null) {
-                            val source = if (key.startsWith(WEB_KEY)) {
-                                CoverSource.Web(key.removePrefix(WEB_KEY))
-                            } else {
-                                CoverSource.Page(File(key.removePrefix(PAGE_KEY)))
+                            val source = when {
+                                key.startsWith(WEB_KEY) -> CoverSource.Web(key.removePrefix(WEB_KEY))
+                                key.startsWith(PICTURE_KEY) -> CoverSource.Web(key.removePrefix(PICTURE_KEY))
+                                else -> CoverSource.Page(File(key.removePrefix(PAGE_KEY)))
                             }
                             changingCover = false
                             vm.saveCover(source, bias.first, bias.second)

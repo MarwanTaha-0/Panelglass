@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.data.studio
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -289,7 +290,15 @@ class OnlineCovers @Inject constructor() {
         // different answers, and the screen has to be able to tell them apart, so the count is kept rather than lost.
         suspend fun ask(step: suspend () -> List<OnlineCover>): List<OnlineCover> {
             asked += 1
-            val more = runCatching { step() }.getOrNull() ?: return emptyList()
+            // A cancelled search is not a catalogue that failed: runCatching would swallow the cancellation and walk on
+            // to the next catalogue, so a stop would keep asking after the screen had ended the search.
+            val more = try {
+                step()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return emptyList()
+            }
             answered += 1
             return more
         }
@@ -302,8 +311,13 @@ class OnlineCovers @Inject constructor() {
                 if (!sameEntry && !sameTitle) found += cover
             }
         }
+        // The requests themselves block, so a cancelled search is not noticed while one is in flight: the check between
+        // the stages is what makes a stop stop the chain instead of walking on to the next catalogue after it returns.
+        kotlin.coroutines.coroutineContext.ensureActive()
         add(ask { anilist(seriesName, anilistUrl) })
+        kotlin.coroutines.coroutineContext.ensureActive()
         if (found.size < TILES) add(ask { mangaDex(seriesName, mangaDexUrl) })
+        kotlin.coroutines.coroutineContext.ensureActive()
         if (found.size < TILES) add(ask { kitsu(seriesName, kitsuUrl) })
         val answer = found.take(TILES)
         // An empty answer from a catalogue that answered is remembered: a series the catalogues do not know should not be
@@ -363,11 +377,15 @@ class OnlineCovers @Inject constructor() {
             ?.addQueryParameter("q", seriesName)
             ?.addQueryParameter("page_size", PICTURES.toString())
             ?.build() ?: return@withContext emptyList()
-        runCatching {
+        try {
             http.newCall(Request.Builder().url(search).header("Accept", "application/json").build()).execute().use { r ->
                 if (!r.isSuccessful) emptyList() else CoverSearch.parseImages(r.body?.string().orEmpty()).take(PICTURES)
             }
-        }.getOrDefault(emptyList())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
     }
 
     /** The picked cover's bytes, read once and written into the app's own cover file. */

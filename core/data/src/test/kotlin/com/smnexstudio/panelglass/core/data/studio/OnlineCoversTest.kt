@@ -2,8 +2,13 @@ package com.smnexstudio.panelglass.core.data.studio
 
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.mockwebserver.MockWebServer
+import java.util.concurrent.TimeUnit
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -213,5 +218,26 @@ class OnlineCoversTest {
     @Test fun anImageSearchThatFailsAnswersNothingRatherThanThrowing() = runBlocking {
         images.enqueue(MockResponse().setResponseCode(503))
         assertEquals(0, OnlineCovers().picturesFor("Solo Leveling", images.url("/v1/images/").toString()).size)
+    }
+
+    @Test fun stoppingTheSearchStopsTheWholeChain() = runBlocking {
+        // A catalogue that takes its time: the stop lands while AniList is still being asked.
+        anilist.enqueue(MockResponse().setBody(anilistBody(1)).setBodyDelay(5, TimeUnit.SECONDS))
+        val search = launch {
+            runCatching {
+                OnlineCovers().coversFor(
+                    "Solo Leveling",
+                    anilist.url("/").toString(),
+                    mangaDex.url("/manga").toString(),
+                    kitsu.url("/manga").toString(),
+                )
+            }
+        }
+        withTimeout(5_000) { while (anilist.requestCount == 0) delay(20) }
+        search.cancelAndJoin()
+        // Nothing after the stop: the two catalogues behind AniList are never asked, which is what "stop stops the whole
+        // chain" means and what a stop that only cancelled the current request would fail.
+        assertEquals(0, mangaDex.requestCount)
+        assertEquals(0, kitsu.requestCount)
     }
 }
