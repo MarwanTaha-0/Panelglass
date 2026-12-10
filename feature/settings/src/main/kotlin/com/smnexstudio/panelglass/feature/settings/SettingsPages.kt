@@ -110,6 +110,7 @@ import com.smnexstudio.panelglass.core.ui.tileTint
 import com.smnexstudio.panelglass.core.ui.uiName
 import kotlinx.coroutines.delay
 import com.smnexstudio.panelglass.core.ui.bidiIsolated
+import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /** One page of Settings, by [page]; [onBack] is null beside the hub on a wide window. */
@@ -155,7 +156,7 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
             val all = com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore.ALL_TAGS
             EngineOption(EngineId.GOOGLE, s.engineId == EngineId.GOOGLE,
-                stringResource(UiR.string.packs_count, all.count { packs.has(it) }, all.size), onSelect = { vm.selectEngine(EngineId.GOOGLE) },
+                numberedString(UiR.string.packs_count, all.count { packs.has(it) }, all.size), onSelect = { vm.selectEngine(EngineId.GOOGLE) },
                 trailing = { TextAction(stringResource(UiR.string.packs_manage)) { sheets.packs = true } })
             for (m in vm.localModels) {
                 val state by vm.modelStates.getValue(m).collectAsStateWithLifecycle()
@@ -224,13 +225,13 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
 /** An on-device model's line under its name, by its download state. */
 @Composable
 private fun localSubtitle(m: LocalModel, state: ModelState): String = when (state) {
-    ModelState.Missing -> stringResource(UiR.string.set_engine_local_missing, mb((m.bytes)))
+    ModelState.Missing -> numberedString(UiR.string.set_engine_local_missing, mb((m.bytes)))
     is ModelState.Downloading -> stringResource(
         UiR.string.set_engine_local_downloading,
         if (state.total > 0) (state.bytes * 100 / state.total).toInt() else 0,
     )
     is ModelState.Ready -> stringResource(UiR.string.picker_local_ready)
-    is ModelState.Failed -> stringResource(UiR.string.model_failed, "LiteRT-LM", downloadText(state.reason))
+    is ModelState.Failed -> numberedString(UiR.string.model_failed, "LiteRT-LM", downloadText(state.reason))
 }
 
 /**
@@ -363,7 +364,7 @@ private fun LanguagesPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack:
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
             ActionRow(
                 stringResource(UiR.string.set_glossary_title),
-                stringResource(UiR.string.set_glossary_summary, glossary.series, glossary.terms), action = null,
+                numberedString(UiR.string.set_glossary_summary, glossary.series, glossary.terms), action = null,
             )
         }
         PageNote(stringResource(UiR.string.settings_notes_note))
@@ -423,7 +424,7 @@ private fun LanguagesPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack:
                 val shown = budgets.minByOrNull { kotlin.math.abs(it - s.pagePixelBudget / 1_000_000) } ?: 18
                 SegmentedChoice(
                     budgets, shown,
-                    label = { stringResource(UiR.string.set_megapixels, it) },
+                    label = { numberedString(UiR.string.set_megapixels, it) },
                     onPick = { vm.setPagePixelBudget(it * 1_000_000) },
                 )
                 Text(
@@ -516,7 +517,7 @@ private fun ModelsPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(UiR.string.set_on_phone), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink, modifier = Modifier.weight(1f))
                         Text(
-                            st.free?.let { stringResource(UiR.string.set_used_free, westernFileSize(context, used), westernFileSize(context, it)) }
+                            st.free?.let { numberedString(UiR.string.set_used_free, westernFileSize(context, used), westernFileSize(context, it)) }
                                 ?: westernFileSize(context, used),
                             fontWeight = FontWeight.W700, fontSize = 13.sp, color = Tokens.Ink,
                         )
@@ -548,7 +549,7 @@ private fun ModelsPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                 val state by vm.modelStates.getValue(m).collectAsStateWithLifecycle()
                 ModelRow(
                     title = m.label, name = "LiteRT-LM", sizeMb = (m.bytes / 1_048_576).toInt(), state = state,
-                    missingNote = if (m.minRamGb > 0) stringResource(UiR.string.model_needs_ram, m.minRamGb) else null,
+                    missingNote = if (m.minRamGb > 0) numberedString(UiR.string.model_needs_ram, m.minRamGb) else null,
                     onDownload = { vm.downloadModel(m) }, onCancel = { vm.cancelDownload(m) }, onDelete = { vm.deleteModel(m) },
                 )
                 if (m == LocalModel.QWEN15) QwenBackendChoice(s.qwenBackend, vm)
@@ -568,7 +569,7 @@ private fun ModelsPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                 stringResource(UiR.string.model_lama), "LaMa", 208, lama,
                 readyNote = stringResource(UiR.string.model_lama_ready), missingNote = stringResource(UiR.string.model_lama_missing),
                 onDownload = { vm.downloadLama() }, onCancel = { vm.cancelLama() }, onDelete = { vm.deleteLama() },
-            ) else ActionRow(stringResource(UiR.string.model_lama), stringResource(UiR.string.model_lama_needs_ram, 4), null)
+            ) else ActionRow(stringResource(UiR.string.model_lama), numberedString(UiR.string.model_lama_needs_ram, 4), null)
         }
 
         SectionLabel(stringResource(UiR.string.packs_title))
@@ -591,8 +592,8 @@ private fun QwenBackendChoice(current: QwenBackend, vm: SettingsViewModel) {
         )
         Text(
             when (current) {
-                QwenBackend.AUTO -> stringResource(UiR.string.qwen_backend_auto, if (vm.qwenAutoOnCpu) cpu else gpu) + " · " +
-                    stringResource(UiR.string.qwen_backend_auto_note, DeviceMemory.AUTO_GPU_MIN_GB)
+                QwenBackend.AUTO -> numberedString(UiR.string.qwen_backend_auto, if (vm.qwenAutoOnCpu) cpu else gpu) + " · " +
+                    numberedString(UiR.string.qwen_backend_auto_note, DeviceMemory.AUTO_GPU_MIN_GB)
                 QwenBackend.GPU -> stringResource(UiR.string.qwen_backend_gpu_note)
                 QwenBackend.CPU -> stringResource(UiR.string.qwen_backend_cpu_note)
             },
@@ -756,18 +757,18 @@ private fun StoragePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: (
                 )
             }
             st?.free?.let {
-                Text(stringResource(UiR.string.set_storage_free, size(it)), fontSize = 12.sp, color = Tokens.Card.copy(alpha = 0.75f), modifier = Modifier.padding(top = 10.dp))
+                Text(numberedString(UiR.string.set_storage_free, size(it)), fontSize = 12.sp, color = Tokens.Card.copy(alpha = 0.75f), modifier = Modifier.padding(top = 10.dp))
             }
         }
 
         SectionLabel(stringResource(UiR.string.set_storage_breakdown))
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
             StorageLine(Tokens.YellowDeep, stringResource(UiR.string.set_storage_models),
-                st?.let { stringResource(UiR.string.set_storage_packs, it.packCount, size(it.packs)) } ?: "…",
+                st?.let { numberedString(UiR.string.set_storage_packs, it.packCount, size(it.packs)) } ?: "…",
                 st?.let { size(it.models + it.packs) }) { onOpen(SettingsPage.MODELS) }
             CardDivider()
             StorageLine(Tokens.SkyDeep, stringResource(UiR.string.settings_studio_storage),
-                studioList?.let { stringResource(UiR.string.set_storage_manga, it.size) } ?: "…", st?.let { size(it.studio) })
+                studioList?.let { numberedString(UiR.string.set_storage_manga, it.size) } ?: "…", st?.let { size(it.studio) })
             CardDivider()
             CacheRows(vm, st?.cache)
         }
@@ -825,7 +826,7 @@ private fun AppearancePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack
             }
             CardDivider()
             Row(Modifier.fillMaxWidth().clickable { sheets.appLang = true }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(UiR.string.set_all_languages, AppLocale.tags.size), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.SkyDeep, modifier = Modifier.weight(1f))
+                Text(numberedString(UiR.string.set_all_languages, AppLocale.tags.size), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.SkyDeep, modifier = Modifier.weight(1f))
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Tokens.InkFaint, modifier = Modifier.size(20.dp))
             }
         }
@@ -885,7 +886,7 @@ private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
                 java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(it))
             }
         }
-        val made = day?.let { stringResource(UiR.string.backup_made_on, it) + " " }.orEmpty()
+        val made = day?.let { numberedString(UiR.string.backup_made_on, it) + " " }.orEmpty()
         StickerDialog(onDismiss = { vm.dismissBackup() }) {
             Text(stringResource(UiR.string.backup_confirm_title), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 17.sp, color = Tokens.Ink)
             Spacer(Modifier.height(8.dp))
@@ -906,7 +907,7 @@ private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
 /** "Sites: 4 · Glossary terms: 12 · Series: 3", with the translation notes when there are any. */
 @Composable
 private fun backupCounts(s: BackupSummary): String {
-    val counts = stringResource(UiR.string.backup_counts, s.sites, s.terms, s.series)
+    val counts = numberedString(UiR.string.backup_counts, s.sites, s.terms, s.series)
     return if (s.translationNotes) counts + " · " + stringResource(UiR.string.settings_notes) else counts
 }
 
@@ -944,7 +945,7 @@ private fun AboutPage(vm: SettingsViewModel, onBack: (() -> Unit)?, onOpen: (Set
                 )
                 // The name is never translated.
                 Text("Panelglass", fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 22.sp, color = Tokens.Ink, modifier = Modifier.padding(top = 12.dp))
-                Text(stringResource(UiR.string.update_version, vm.appVersion), style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft)
+                Text(numberedString(UiR.string.update_version, vm.appVersion), style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft)
                 Spacer(Modifier.height(14.dp))
                 PrimaryPill(stringResource(UiR.string.update_check), onClick = { vm.checkForUpdates() })
             }
@@ -954,7 +955,7 @@ private fun AboutPage(vm: SettingsViewModel, onBack: (() -> Unit)?, onOpen: (Set
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
             ToggleCardRow(stringResource(UiR.string.update_auto), s.autoUpdateCheck, secondary = stringResource(UiR.string.update_auto_note)) { vm.setAutoUpdateCheck(it) }
             CardDivider()
-            LinkRow(stringResource(UiR.string.set_whats_new, vm.appVersion), stringResource(UiR.string.set_whats_new_note)) { open(SettingsLinks.release(vm.appVersion)) }
+            LinkRow(numberedString(UiR.string.set_whats_new, vm.appVersion), stringResource(UiR.string.set_whats_new_note)) { open(SettingsLinks.release(vm.appVersion)) }
         }
 
         SectionLabel(stringResource(UiR.string.set_project))
@@ -1015,7 +1016,7 @@ internal fun CacheRows(vm: SettingsViewModel, cacheBytes: Long?) {
     Column(Modifier.fillMaxWidth()) {
         ActionRow(
             stringResource(UiR.string.set_cache_title),
-            stringResource(UiR.string.set_cache_note, cacheBytes?.let { westernFileSize(context, it) } ?: "…"),
+            numberedString(UiR.string.set_cache_note, cacheBytes?.let { westernFileSize(context, it) } ?: "…"),
             stringResource(UiR.string.action_clear), Tokens.ErrorText, onAction = { vm.clearPageCache() },
         )
         CardDivider()
@@ -1025,7 +1026,7 @@ internal fun CacheRows(vm: SettingsViewModel, cacheBytes: Long?) {
                 vm.setPageCacheMb(s.pageCacheMb - SettingsRepository.PAGE_CACHE_MB_STEP)
             }
             Text(
-                stringResource(UiR.string.set_cache_cap_value, s.pageCacheMb.toString()),
+                numberedString(UiR.string.set_cache_cap_value, s.pageCacheMb.toString()),
                 fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink,
                 textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 68.dp),
             )

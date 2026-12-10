@@ -44,6 +44,7 @@ import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.westernFileSize
 import com.smnexstudio.panelglass.core.ui.themeName
 import com.smnexstudio.panelglass.core.ui.uiName
+import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /**
@@ -78,7 +79,7 @@ internal fun SettingsHub(
             val hits = searchSettings(query, settingsIndex(vm))
             if (hits.isEmpty()) {
                 Text(
-                    stringResource(UiR.string.set_search_none, query.trim()), style = MaterialTheme.typography.bodyMedium,
+                    numberedString(UiR.string.set_search_none, query.trim()), style = MaterialTheme.typography.bodyMedium,
                     color = Tokens.InkSoft, modifier = Modifier.padding(start = 32.dp, end = 24.dp, top = 20.dp),
                 )
             } else {
@@ -106,7 +107,7 @@ internal fun SettingsHub(
                 listOfNotNull(s.engineId.uiName(), model).joinToString(" · "), selected == SettingsPage.ENGINE) { onOpen(SettingsPage.ENGINE) }
             CardDivider()
             HubRow(Icons.Outlined.Translate, "languages", pageTitle(SettingsPage.LANGUAGES),
-                stringResource(UiR.string.set_page_languages_sub, s.defaultSourceLang.uiName(), s.defaultTargetLang.uiName(), sfx),
+                numberedString(UiR.string.set_page_languages_sub, s.defaultSourceLang.uiName(), s.defaultTargetLang.uiName(), sfx),
                 selected == SettingsPage.LANGUAGES) { onOpen(SettingsPage.LANGUAGES) }
             CardDivider()
             HubRow(Icons.Outlined.Download, "models", pageTitle(SettingsPage.MODELS), stringResource(UiR.string.set_page_models_sub),
@@ -122,7 +123,7 @@ internal fun SettingsHub(
                 selected == SettingsPage.STUDIO) { onOpen(SettingsPage.STUDIO) }
             CardDivider()
             HubRow(Icons.Outlined.Storage, "storage", pageTitle(SettingsPage.STORAGE),
-                storage?.let { stringResource(UiR.string.set_page_storage_sub, westernFileSize(context, it.total)) }
+                storage?.let { numberedString(UiR.string.set_page_storage_sub, westernFileSize(context, it.total)) }
                     ?: stringResource(UiR.string.set_measuring),
                 selected == SettingsPage.STORAGE) { onOpen(SettingsPage.STORAGE) }
         }
@@ -135,7 +136,7 @@ internal fun SettingsHub(
             HubRow(Icons.Outlined.SettingsBackupRestore, "backup", pageTitle(SettingsPage.BACKUP), stringResource(UiR.string.set_page_backup_sub),
                 selected == SettingsPage.BACKUP) { onOpen(SettingsPage.BACKUP) }
             CardDivider()
-            HubRow(Icons.Outlined.Info, "about", pageTitle(SettingsPage.ABOUT), stringResource(UiR.string.update_version, vm.appVersion),
+            HubRow(Icons.Outlined.Info, "about", pageTitle(SettingsPage.ABOUT), numberedString(UiR.string.update_version, vm.appVersion),
                 selected == SettingsPage.ABOUT) { onOpen(SettingsPage.ABOUT) }
         }
     }
