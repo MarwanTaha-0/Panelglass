@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.IntOffset
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
+import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.Tokens
 
 /** The share of the space a sheet may take before its content starts scrolling inside it. */
@@ -152,6 +153,10 @@ internal fun SheetScroller(
     var viewport by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
     val gap = 8.dp
+    // The shadow under a row the edge cuts. Dark grey over a light card reads as depth; the same grey over a dark card
+    // is a pale smear, so a dark theme gets black at a higher alpha, which deepens the card instead of washing it out.
+    // Subtle either way: it says "more below" without drawing a border under the row.
+    val cutShadow = if (LocalAppTheme.current.dark) Color.Black.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.16f)
     val gapPx = with(density) { gap.toPx() }
     // The maximum is zero until the content has been measured, so the first frame that knows shows the shadow.
     val more = sheetSaysThereIsMore(scroll.value, scroll.maxValue)
@@ -170,7 +175,7 @@ internal fun SheetScroller(
             // then away to the card's colour, so the row that is cut there is signalled without being outlined.
             Box(
                 Modifier.align(Alignment.TopStart).fillMaxWidth().height(gap)
-                    .background(Brush.verticalGradient(listOf(Tokens.Border.copy(alpha = 0.9f), Color.Transparent))),
+                    .background(Brush.verticalGradient(listOf(cutShadow, Color.Transparent))),
             )
         }
         if (more) {
@@ -183,7 +188,7 @@ internal fun SheetScroller(
                     Modifier.offset { IntOffset(0, topPx.roundToInt()) }.fillMaxWidth().height(gap)
                         // Darkest against the row it belongs to, then away to the card's own colour: a shadow that is
                         // strongest at the edge is clipped at full strength and reads as a line drawn under the card.
-                        .background(Brush.verticalGradient(listOf(Tokens.Border.copy(alpha = 0.9f), Color.Transparent))),
+                        .background(Brush.verticalGradient(listOf(cutShadow, Color.Transparent))),
                 )
             }
         }
