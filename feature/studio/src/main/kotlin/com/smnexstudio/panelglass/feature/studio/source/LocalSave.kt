@@ -256,6 +256,28 @@ class LocalSave(private val target: ExportTarget) {
     }
 
     /**
+     * Deletes the chapter [name] in [series] for good, and says whether it is gone.
+     *
+     * Mihon's own bin keeps a deleted chapter for fifteen days, but the save folder is a tree this app only writes
+     * into: there is no bin here, so nothing removed through this call can be brought back. That is why the sheet asks
+     * for this answer by the folder's exact name, in a confirmation of its own, and never preselects it. A false answer
+     * means the folder is still on disk, and a batch that was told to remove it must not go on as though it were gone.
+     */
+    fun deleteForever(series: String, name: String): Boolean {
+        val local = runCatching { target.list(local()) }.getOrDefault(emptyList())
+        val seriesDir = local.firstOrNull { it.isDir && FolderName.key(it.name) == FolderName.key(series) }
+            ?: return false
+        val entry = runCatching { target.list(seriesDir.id) }.getOrDefault(emptyList())
+            .firstOrNull { FolderName.key(it.name) == FolderName.key(name) } ?: return false
+        val removed = remove(entry.id)
+        // Asked of the folder rather than trusted from the removal: a document provider can refuse a delete without
+        // raising anything, so the name still being listed is the only proof that it did not go.
+        val stillThere = runCatching { target.list(seriesDir.id) }.getOrDefault(emptyList())
+            .any { FolderName.key(it.name) == FolderName.key(name) }
+        return removed && !stillThere
+    }
+
+    /**
      * The series folder's own `ComicInfo.xml`, as it is written, or null when the folder holds none.
      *
      * Read, never remembered: the file is the record, and a screen that shows the writer or the year reads them here

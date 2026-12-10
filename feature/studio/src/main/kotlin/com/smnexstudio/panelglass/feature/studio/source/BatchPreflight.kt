@@ -180,13 +180,16 @@ object BatchPreflight {
      * starts on an answer nobody gave, and a row that recommends nothing changes nothing here.
      *
      * Only the answers that decide which chapters run are applied: leaving one out, keeping one of two that share a
-     * number, and starting with the first chapters up to the cap. Every other answer is about where or how the run
-     * writes, which the runner is given separately, so this stays the one place that says what runs.
+     * number, and starting with the first chapters up to the cap. An answer that removes a folder of his is recorded
+     * rather than carried out, so the removal happens once, on disk, where a failure can still stop the run. Every
+     * other answer is about where or how the run writes, which the runner is given separately, so this stays the one
+     * place that says what runs.
      */
     fun plan(questions: List<Question>, answers: List<Option?>, chosen: List<SourceChapter>): Plan {
         var run = chosen
         var cap: Int? = null
         var beside = emptyList<String>()
+        var delete = emptyList<String>()
         questions.forEachIndexed { index, question ->
             val answer = answers.getOrNull(index) ?: recommended(question) ?: return@forEachIndexed
             when (answer) {
@@ -209,17 +212,33 @@ object BatchPreflight {
                 is Option.CopyBeside -> {
                     beside = beside + answer.chapter
                 }
+                // His chapter goes, and ours takes its place: the row is not left out, because the chapter that was
+                // in the way is exactly what this answer removes.
+                is Option.DeleteForever -> {
+                    delete = delete + answer.target
+                }
                 // The cap is applied last, after the rows above have taken chapters out: cutting first and then
                 // dropping one would leave a batch shorter than the number of chapters he agreed to run.
                 is Option.FirstChapters -> cap = answer.cap
                 else -> Unit
             }
         }
-        return Plan(cap?.let { run.take(it) } ?: run, beside)
+        return Plan(cap?.let { run.take(it) } ?: run, beside, delete)
     }
 
-    /** What a batch runs once every row has its answer: the chapters, and the ones written beside what is there. */
-    data class Plan(val chapters: List<SourceChapter>, val beside: List<String> = emptyList())
+    /**
+     * What a batch runs once every row has its answer: the chapters, the ones written beside what is there, and the
+     * folders in the save folder he answered with [Option.DeleteForever], which the run removes before it writes.
+     *
+     * [delete] is kept apart from the run rather than applied here because removing something from his library is not
+     * a decision a list can carry out: it happens on disk, once, and a removal that fails stops the batch instead of
+     * letting it write as if the folder were gone.
+     */
+    data class Plan(
+        val chapters: List<SourceChapter>,
+        val beside: List<String> = emptyList(),
+        val delete: List<String> = emptyList(),
+    )
 
     /**
      * The name a chapter is written under when it is written beside one the folder already holds.

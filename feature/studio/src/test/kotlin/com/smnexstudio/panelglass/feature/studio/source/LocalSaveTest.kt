@@ -210,4 +210,41 @@ class LocalSaveTest {
         assertTrue(thrown is LocalSave.SaveFailed)
         assertFalse(File(root, "local/Solo Leveling/Chapter 1").exists())
     }
+
+    @Test
+    fun aChapterDeletedForGoodIsGoneFromTheFolder() = runBlocking<Unit> {
+        val (save, root) = rig()
+        save.chapter("Solo Leveling", chapter(1f, "Chapter 1"), listOf("001.jpg")) { _, out -> out.write("p".toByteArray()) }
+        val folder = File(root, "local/Solo Leveling/Chapter 1")
+        assertTrue(folder.exists())
+
+        assertTrue(save.deleteForever("Solo Leveling", "Chapter 1"))
+        assertFalse("the folder and its pages are gone, not moved", folder.exists())
+    }
+
+    @Test
+    fun aDeleteTheFolderRefusesIsReportedAsNotGone() = runBlocking<Unit> {
+        // The whole point of the answer: a removal that did not happen must not be reported as one, because the batch
+        // that asked for it goes on to write where the folder still is.
+        val (save, root) = rig()
+        save.chapter("Solo Leveling", chapter(1f, "Chapter 1"), listOf("001.jpg")) { _, out -> out.write("p".toByteArray()) }
+        val series = File(root, "local/Solo Leveling")
+        assertTrue(series.setWritable(false))
+        try {
+            assertFalse(save.deleteForever("Solo Leveling", "Chapter 1"))
+            assertTrue("the chapter is still there", File(series, "Chapter 1").exists())
+        } finally {
+            series.setWritable(true)
+        }
+    }
+
+    @Test
+    fun aDeleteNamesAChapterThatIsNotThereAsNotGone() = runBlocking<Unit> {
+        val (save, root) = rig()
+        save.chapter("Solo Leveling", chapter(1f, "Chapter 1"), listOf("001.jpg")) { _, out -> out.write("p".toByteArray()) }
+
+        assertFalse(save.deleteForever("Solo Leveling", "Chapter 9"))
+        assertFalse(save.deleteForever("No Such Series", "Chapter 1"))
+        assertTrue(File(root, "local/Solo Leveling/Chapter 1").exists())
+    }
 }

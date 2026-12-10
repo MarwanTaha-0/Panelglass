@@ -110,4 +110,31 @@ class GatePlanTest {
 
         assertEquals(chapters.map { it.name }, run.chapters.map { it.name })
     }
+
+    @Test
+    fun aChapterHeMarkedForDeletionIsNamedInThePlan() {
+        val questions = listOf(BatchPreflight.Question.ChapterExists(2f, "Ch 002 - The Gate"))
+        val run = BatchPreflight.plan(questions, listOf(BatchPreflight.Option.DeleteForever("Ch 002 - The Gate")), chapters)
+
+        assertEquals(listOf("Ch 002 - The Gate"), run.delete)
+        assertEquals("nothing of his is written beside", emptyList<String>(), run.beside)
+    }
+
+    @Test
+    fun theChapterStillRunsWhenHisCopyIsMarkedForDeletion() {
+        // Unlike leaving it out, this answer clears the way: the folder that was in the way is the thing being removed,
+        // so the chapter the sheet selected is written into the place it made.
+        val questions = listOf(BatchPreflight.Question.ChapterExists(2f, "Ch 002 - The Gate"))
+        val run = BatchPreflight.plan(questions, listOf(BatchPreflight.Option.DeleteForever("Ch 002 - The Gate")), chapters)
+
+        assertEquals(chapters.map { it.name }, run.chapters.map { it.name })
+    }
+
+    @Test
+    fun aRowNobodyAnsweredDeletesNothing() {
+        val questions = listOf(BatchPreflight.Question.ChapterExists(2f, "Ch 002 - The Gate"))
+        val run = BatchPreflight.plan(questions, listOf(null), chapters)
+
+        assertEquals("the recommended answer leaves his folder alone", emptyList<String>(), run.delete)
+    }
 }
