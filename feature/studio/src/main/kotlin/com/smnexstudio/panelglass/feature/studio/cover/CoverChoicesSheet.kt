@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,6 +75,11 @@ internal fun CoverChoicesSheet(
     var biasX by remember { mutableFloatStateOf(0f) }
     var biasY by remember { mutableFloatStateOf(if (current is CoverSource.Page) -1f else 0f) }
     val bmp by produceState<Bitmap?>(null, source) { value = source?.let { covers.preview(source = it, targetPx = PREVIEW_PX) } }
+    // The preview keeps a cover's 2 : 3 but takes its size from the height the phone has. A fixed 156dp preview pushed
+    // the first row of candidates under the footer on a short screen, and a row cut by the footer is exactly what the
+    // sheet must not show: one whole row of three has to be visible, with the rest scrolling below it.
+    val previewH = (LocalConfiguration.current.screenHeightDp * 0.17f).coerceIn(96f, 156f).dp
+    val tight = previewH < 140.dp
 
     StudioSheet(onDismiss = onDismiss) {
         Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
@@ -82,8 +88,11 @@ internal fun CoverChoicesSheet(
                     Text(stringResource(UiR.string.studio_cover_title), style = MaterialTheme.typography.titleLarge, color = Tokens.Ink, modifier = Modifier.weight(1f))
                     TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onDismiss)
                 }
-                Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CropPreview(bmp, biasX, biasY, onBias = { x, y -> biasX = x; biasY = y }, modifier = Modifier.size(width = 104.dp, height = 156.dp))
+                Row(Modifier.padding(top = if (tight) 8.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CropPreview(
+                        bmp, biasX, biasY, onBias = { x, y -> biasX = x; biasY = y },
+                        modifier = Modifier.size(width = previewH * (2f / 3f), height = previewH),
+                    )
                     Spacer(Modifier.width(16.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (source == null) {
@@ -111,11 +120,11 @@ internal fun CoverChoicesSheet(
                     }
                     WebState.Empty -> Note(stringResource(UiR.string.studio_cover_web_empty))
                     WebState.Ready -> if (web.isEmpty()) Note(stringResource(UiR.string.studio_cover_web_empty)) else Row(
-                        Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        Modifier.fillMaxWidth().padding(top = if (tight) 6.dp else 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         web.take(3).forEach { candidate ->
                             val src = CoverSource.Web(candidate.url)
-                            Candidate(src, covers, selected = (source as? CoverSource.Web)?.url == candidate.url, caption = candidate.title, modifier = Modifier.weight(1f).height(CANDIDATE_H)) {
+                            Candidate(src, covers, selected = (source as? CoverSource.Web)?.url == candidate.url, caption = candidate.title, modifier = Modifier.weight(1f)) {
                                 source = src
                                 biasX = 0f
                                 biasY = 0f
@@ -126,10 +135,10 @@ internal fun CoverChoicesSheet(
 
                 if (pages.isNotEmpty()) {
                     SectionLabel(stringResource(UiR.string.studio_cover_pages), inset = 0.dp)
-                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(top = if (tight) 6.dp else 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         pages.take(3).forEach { (chapter, file) ->
                             val src = CoverSource.Page(file)
-                            Candidate(src, covers, selected = (source as? CoverSource.Page)?.file == file, caption = chapter.numberLabel?.let { stringResource(UiR.string.studio_chapter_short, it) }.orEmpty(), modifier = Modifier.weight(1f).height(CANDIDATE_H)) {
+                            Candidate(src, covers, selected = (source as? CoverSource.Page)?.file == file, caption = chapter.numberLabel?.let { stringResource(UiR.string.studio_chapter_short, it) }.orEmpty(), modifier = Modifier.weight(1f)) {
                                 source = src
                                 biasX = 0f
                                 biasY = -1f
@@ -171,7 +180,10 @@ private fun Candidate(
     val bmp by produceState<Bitmap?>(null, source) { value = covers.preview(source = source, targetPx = THUMB_PX) }
     Column(modifier) {
         Box(
-            Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(10.dp))
+            // A cover is 2 : 3, the same proportion the library cards use, so a candidate is drawn in the shape it will
+            // take. The picture is cropped to fill that shape (CropPreview draws the 2 : 3 window), so a wide web image
+            // fills the box instead of sitting in it with bars.
+            Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp))
                 .border(if (selected) 3.dp else 1.dp, if (selected) Tokens.Yellow else Tokens.Border, RoundedCornerShape(10.dp))
                 .background(Tokens.Border).clickable(onClick = onPick),
         ) {
@@ -190,6 +202,4 @@ private fun Candidate(
 
 private const val PREVIEW_PX = 600
 
-/** Tall enough to read a cover at a glance and short enough that both rows of three sit above the footer. */
-private val CANDIDATE_H = 130.dp
 private const val THUMB_PX = 320

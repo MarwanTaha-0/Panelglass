@@ -89,6 +89,42 @@ class CoverChoicesScreenshotTest {
         capture("cover-choices-failed")
     }
 
+    /**
+     * The same sheet on the smallest screen worth supporting: with 2 : 3 candidates the list is taller than the phone,
+     * so this frame is the check that it scrolls under the pinned "Save" instead of being cut off by it.
+     */
+    @Test
+    @Config(qualifiers = "ar-rEG-ldrtl-w360dp-h640dp-xxhdpi")
+    fun theCoverScreenFitsAShortPhone() {
+        val root = File(context.filesDir, "cover-rig-small").apply { deleteRecursively(); mkdirs() }
+        db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
+        val covers = Covers(context, StudioRepository(db, StudioFiles(File(root, "studio"))), OkHttpClient())
+        val pages = (1..3).map { n ->
+            val f = File(root, "page$n.png")
+            val bmp = Bitmap.createBitmap(300, 450, Bitmap.Config.ARGB_8888)
+            Canvas(bmp).drawColor(Color.rgb(40 * n, 60, 120))
+            f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            Chapter(mangaId = 1, number = n.toFloat()) to f
+        }
+        val web = listOf(
+            CoverCandidate(1, "Solo Leveling", "https://example.invalid/1.jpg"),
+            CoverCandidate(2, "Solo Leveling: Ragnarok", "https://example.invalid/2.jpg"),
+            CoverCandidate(3, "Only I Level Up", "https://example.invalid/3.jpg"),
+        )
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxSize().background(Tokens.Bg)) {
+                    CoverChoicesSheet(
+                        web = web, webState = WebState.Ready, pages = pages, current = null, covers = covers,
+                        onSave = { _, _, _ -> }, onNoCover = {}, onRetryWeb = {}, onDismiss = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        capture("cover-choices-small")
+    }
+
     private fun capture(name: String) {
         val dir = File("build/screenshots").apply { mkdirs() }
         runCatching {
