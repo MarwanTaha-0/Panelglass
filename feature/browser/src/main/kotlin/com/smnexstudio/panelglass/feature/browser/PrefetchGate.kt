@@ -43,6 +43,18 @@ private fun words(s: String): List<String> =
     s.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
 
 /**
+ * Whether an offscreen render of a page may be trusted, given what that page said about itself and how its text compared
+ * with the viewport path.
+ *
+ * A page that reports itself hidden is not drawn: Chrome does not call requestAnimationFrame for a backgrounded page,
+ * and a scrambled-tile reader draws on exactly that, so its offscreen render can be blank or half finished. So the
+ * visibility answer is checked first and nothing else matters if it is not "visible", and a render that cannot say what
+ * it is counts as hidden rather than as visible.
+ */
+fun offscreenRenderTrustworthy(visibility: String, agrees: Boolean): Boolean =
+    visibility.trim().equals("visible", ignoreCase = true) && agrees
+
+/**
  * The one line the app writes per checked site, so a run on his phone can be read back.
  *
  * It goes to Logcat under [PREFETCH_LOG_TAG]: `adb logcat -s PanelglassPrefetch` on a phone with USB debugging, and

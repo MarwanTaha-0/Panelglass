@@ -44,4 +44,18 @@ class PrefetchGateTest {
         val line = prefetchLogLine("plain.example", "MLKIT", 1f, agrees = true, agreement = 0.9375f, pages = 1)
         assertEquals("prefetch site=plain.example engine=MLKIT scale=1.00 agrees=true agreement=0.938 pages=1", line)
     }
+
+    @Test fun anOffscreenRenderOfAHiddenPageIsNeverTrusted() {
+        // Chrome does not call requestAnimationFrame for a backgrounded page, so a canvas reader drawn on rAF can
+        // render blank offscreen even when its text would have agreed.
+        assertFalse(offscreenRenderTrustworthy("hidden", agrees = true))
+        assertFalse(offscreenRenderTrustworthy("prerender", agrees = true))
+        assertFalse(offscreenRenderTrustworthy("", agrees = true))
+    }
+
+    @Test fun anOffscreenRenderIsTrustedOnlyWhenThePageIsVisibleAndTheTextAgrees() {
+        assertTrue(offscreenRenderTrustworthy("visible", agrees = true))
+        assertFalse(offscreenRenderTrustworthy("visible", agrees = false))
+        assertTrue(offscreenRenderTrustworthy("  visible  ", agrees = true))
+    }
 }
