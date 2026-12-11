@@ -353,8 +353,10 @@ internal fun PacksRow(p: PackState, onManage: () -> Unit) {
     // A pack ML Kit is holding for Wi-Fi says so: "downloading" over a wait with no end in sight was the one thing this
     // row got wrong, and it is the difference between a screen that is working and one that is stuck.
     val subtitle = when {
-        p.stalled && p.pending.isNotEmpty() -> stringResource(UiR.string.download_failed)
+        // A pack held for Wi-Fi is a wait, not a failure, and it is checked first: ML Kit says nothing while it waits,
+        // so a request that went quiet on a metered connection read "Download failed" while it was still coming.
         p.waitingForWifi -> stringResource(UiR.string.download_waiting_wifi)
+        p.stalled && p.pending.isNotEmpty() -> stringResource(UiR.string.download_failed)
         current != null -> stringResource(UiR.string.packs_downloading_one, packName(current))
         else -> numberedString(UiR.string.packs_count, all.count { p.has(it) }, all.size)
     }
@@ -384,8 +386,9 @@ internal fun PacksSheet(
                 val status = when {
                     tag == LanguagePackStore.BUILT_IN -> stringResource(UiR.string.pack_built_in)
                     p.has(tag) -> stringResource(UiR.string.pack_ready)
-                    busy && p.stalled -> stringResource(UiR.string.download_failed)
+                    // Waiting for Wi-Fi first, for the same reason as the row above: a held pack is not a failed one.
                     busy && p.waitingForWifi -> stringResource(UiR.string.download_waiting_wifi)
+                    busy && p.stalled -> stringResource(UiR.string.download_failed)
                     busy -> stringResource(UiR.string.pack_downloading)
                     p.failed == tag -> stringResource(UiR.string.pack_failed)
                     tag in LanguagePackStore.AUTOMATIC -> stringResource(UiR.string.pack_auto)
