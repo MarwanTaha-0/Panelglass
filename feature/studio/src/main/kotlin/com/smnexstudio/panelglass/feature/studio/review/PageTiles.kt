@@ -105,14 +105,31 @@ class PageTiles private constructor(
 ) {
     private val cache = TileLru<TileKey, Bitmap>(budget, { it.allocationByteCount.toLong() }, { it.recycle() })
     private var decoder: BitmapRegionDecoder? = null
+    /** Guards the cache, the decoder and the base: a tile being drawn is never evicted and recycled under the canvas. */
+    private val lock = Any()
 
-    operator fun get(key: TileKey): Bitmap? = cache[key]?.takeIf { !it.isRecycled }
+    operator fun get(key: TileKey): Bitmap? = synchronized(lock) { cache[key]?.takeIf { !it.isRecycled } }
 
-    /** Decodes [key] unless cached; call off the main thread. */
-    @Synchronized fun load(key: TileKey): Bitmap? {
-        cache[key]?.let { if (!it.isRecycled) return it }
+    /**
+     * Runs [block] on the tile for [key], or does nothing when the cache no longer holds one.
+     *
+     * The lock is the cache's own, so an eviction - which recycles what it drops - waits for the draw to finish. The
+     * canvas used to read a tile, check it was not recycled and then draw it, and a tile evicted between the check and
+     * the draw took the app down with "trying to use a recycled bitmap".
+     */
+    fun <R> use(key: TileKey, block: (Bitmap) -> R): R? = synchronized(lock) {
+        val bmp = cache[key] ?: return null
+        if (bmp.isRecycled) return null
+        block(bmp)
+    }
+
+    /** Decodes [key] unless cached; call off the main thread. The decode itself is outside the lock the canvas draws under. */
+    fun load(key: TileKey): Bitmap? {
+        synchronized(lock) { cache[key]?.let { if (!it.isRecycled) return it } }
         val path = file?.path ?: return null
-        val d = decoder ?: runCatching { BitmapRegionDecoder.newInstance(path) }.getOrNull()?.also { decoder = it } ?: return null
+        val d = synchronized(lock) {
+            decoder ?: runCatching { BitmapRegionDecoder.newInstance(path) }.getOrNull()?.also { decoder = it }
+        } ?: return null
         val r = TileGrid.rect(key, pageW, pageH)
         val bmp = runCatching {
             d.decodeRegion(
@@ -120,15 +137,17 @@ class PageTiles private constructor(
                 BitmapFactory.Options().apply { inSampleSize = key.sample },
             )
         }.getOrNull() ?: return null
-        cache.put(key, bmp)
+        synchronized(lock) { cache.put(key, bmp) }
         return bmp
     }
 
-    @Synchronized fun close() {
-        cache.clear()
-        decoder?.recycle()
-        decoder = null
-        base.recycle()
+    fun close() {
+        synchronized(lock) {
+            cache.clear()
+            decoder?.recycle()
+            decoder = null
+            base.recycle()
+        }
     }
 
     companion object {

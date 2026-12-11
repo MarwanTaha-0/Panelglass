@@ -447,15 +447,16 @@ fun PageCanvas(
             )
             TileGrid.sampleFor(v.scale, src.baseSample)?.let { sample ->
                 for (k in TileGrid.visible(t.visiblePage(v), sample, src.pageW, src.pageH)) {
-                    // Read and drawn in two steps: PageTiles.load evicts and recycles on another thread, so a tile the
-                    // cache handed back can be dead by the time it is drawn - the same guard the base gets above.
-                    val bmp = src[k]?.takeIf { !it.isRecycled } ?: continue
-                    val r = t.toScreen(v, TileGrid.rect(k, src.pageW, src.pageH))
-                    drawImage(
-                        bmp.asImageBitmap(),
-                        dstOffset = IntOffset(r.left.roundToInt(), r.top.roundToInt()),
-                        dstSize = IntSize(r.width.roundToInt().coerceAtLeast(1), r.height.roundToInt().coerceAtLeast(1)),
-                    )
+                    // Drawn inside the cache's lock: a tile evicted on the loading thread is recycled there, and reading
+                    // it here and drawing it after the check was a crash waiting for a zoom.
+                    src.use(k) { bmp ->
+                        val r = t.toScreen(v, TileGrid.rect(k, src.pageW, src.pageH))
+                        drawImage(
+                            bmp.asImageBitmap(),
+                            dstOffset = IntOffset(r.left.roundToInt(), r.top.roundToInt()),
+                            dstSize = IntSize(r.width.roundToInt().coerceAtLeast(1), r.height.roundToInt().coerceAtLeast(1)),
+                        )
+                    }
                 }
             }
             // Outlines in screen pixels: the same width at every zoom.
