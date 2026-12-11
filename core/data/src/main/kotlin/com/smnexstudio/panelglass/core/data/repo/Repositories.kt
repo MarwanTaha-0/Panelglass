@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.core.data.repo
 import androidx.room.withTransaction
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.db.SFX_KEEP_MS
+import com.smnexstudio.panelglass.core.data.prefs.NavigationAllowList
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.HistoryEntry
 import com.smnexstudio.panelglass.core.model.SeriesNotes
@@ -15,7 +16,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class SiteRepository @Inject constructor(private val db: PanelglassDb) {
+class SiteRepository @Inject constructor(
+    private val db: PanelglassDb,
+    /** The hosts the reader may move to by itself: a deleted site takes its host's standing answer with it. */
+    private val allowedHosts: NavigationAllowList,
+) {
     val sites: Flow<List<Site>> = db.sites().observeAll()
 
     suspend fun byId(id: Long): Site? = db.sites().byId(id)
@@ -31,20 +36,26 @@ class SiteRepository @Inject constructor(private val db: PanelglassDb) {
     suspend fun update(site: Site) = db.sites().update(site)
 
     /**
-     * Removes [site], and with it the memory that was scoped to it: its glossary and its notes.
+     * Removes [site], and with it the memory that was scoped to it: its glossary and its notes, and the host's standing
+     * "always allow" when no saved site shares that host.
      *
-     * Those rows are filed under the site's own key, which nothing else can reach once the site is gone - the reader
-     * would never show them again. A key another saved site still produces is kept, because those rows are still that
-     * site's: two sites on one reader can be saved at the same host and path, and deleting one must not empty the
-     * other's names. The site's row and the two tables go in one transaction, so a delete leaves neither half behind.
+     * The glossary and the notes are filed under the site's own key, which nothing else can reach once the site is gone
+     * - the reader would never show them again. A key another saved site still produces is kept, because those rows are
+     * still that site's: two sites on one reader can be saved at the same host and path, and deleting one must not
+     * empty the other's names. The bar that asks before a page moves the reader is the only guard there is, and a site
+     * he threw away must not keep the answer he gave it; a second saved site on the same host keeps it, because that
+     * host is still one he browses. The site's row and the tables go in one transaction, so a delete leaves no half.
      */
     suspend fun delete(site: Site) = db.withTransaction {
         val key = Site.seriesKeyFor(site)
+        val host = site.host
         db.sites().delete(site)
-        if (db.sites().all().none { Site.seriesKeyFor(it) == key }) {
+        val left = db.sites().all()
+        if (left.none { Site.seriesKeyFor(it) == key }) {
             db.glossary().deleteSeries(key)
             db.seriesNotes().delete(key)
         }
+        if (left.none { it.host == host }) allowedHosts.forget(host)
     }
 
     suspend fun setPinned(site: Site, pinned: Boolean) = db.sites().update(site.copy(pinned = pinned))

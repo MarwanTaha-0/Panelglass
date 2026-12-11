@@ -11,6 +11,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.smnexstudio.panelglass.core.data.prefs.NavigationAllowList
 import com.smnexstudio.panelglass.core.model.WebUrl
 import com.smnexstudio.panelglass.feature.browser.block.BlockList
 import com.smnexstudio.panelglass.feature.browser.block.CosmeticRules

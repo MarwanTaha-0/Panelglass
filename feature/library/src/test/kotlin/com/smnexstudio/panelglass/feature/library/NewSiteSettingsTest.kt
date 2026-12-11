@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
+import com.smnexstudio.panelglass.core.data.prefs.NavigationAllowList
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.HistoryRepository
 import com.smnexstudio.panelglass.core.data.repo.SiteRepository
@@ -54,7 +55,7 @@ class NewSiteSettingsTest {
     @Before fun setUp() {
         Dispatchers.setMain(main)
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).build()
-        sites = SiteRepository(db)
+        sites = SiteRepository(db, NavigationAllowList.onDisk(context))
     }
 
     @After fun tearDown() {

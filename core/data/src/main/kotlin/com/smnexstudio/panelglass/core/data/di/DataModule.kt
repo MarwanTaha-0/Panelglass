@@ -8,6 +8,7 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import com.smnexstudio.panelglass.core.data.db.DatabaseGate
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
+import com.smnexstudio.panelglass.core.data.prefs.NavigationAllowList
 import com.smnexstudio.panelglass.core.data.secure.BlobCrypto
 import com.smnexstudio.panelglass.core.data.secure.KeyStoreBlobCrypto
 import dagger.Module
@@ -55,6 +56,14 @@ object DataModule {
             .addMigrations(*PanelglassDb.MIGRATIONS)
             .build()
     }
+
+    /**
+     * The hosts the reader may navigate to by itself. One instance for the app is enough because the list is read and
+     * written as it stands: the reader, the Sites list and Settings all act on the same answer, with no copy to go
+     * stale in between.
+     */
+    @Provides @Singleton
+    fun allowedHosts(@ApplicationContext ctx: Context): NavigationAllowList = NavigationAllowList.onDisk(ctx)
 
     @Provides @Singleton
     fun dataStore(@ApplicationContext ctx: Context): DataStore<Preferences> =

@@ -7,6 +7,7 @@ import android.os.Looper
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.data.prefs.NavigationAllowList
 import com.smnexstudio.panelglass.feature.browser.block.BlockList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

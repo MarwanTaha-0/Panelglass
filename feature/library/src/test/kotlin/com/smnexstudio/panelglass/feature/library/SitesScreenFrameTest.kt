@@ -21,6 +21,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
+import com.smnexstudio.panelglass.core.data.prefs.NavigationAllowList
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.HistoryRepository
 import com.smnexstudio.panelglass.core.data.repo.SiteRepository
@@ -60,7 +61,7 @@ class SitesScreenArabicFrameTest {
 
     private fun setUpScreen() {
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
-        val sites = SiteRepository(db)
+        val sites = SiteRepository(db, NavigationAllowList.onDisk(context))
         val settings = SettingsRepository(object : DataStore<Preferences> {
             private val state = MutableStateFlow<Preferences>(emptyPreferences())
             override val data: Flow<Preferences> get() = state
@@ -126,7 +127,7 @@ class SitesScreenEnglishFrameTest {
 
     private fun setUpScreen() {
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
-        val sites = SiteRepository(db)
+        val sites = SiteRepository(db, NavigationAllowList.onDisk(context))
         val settings = SettingsRepository(object : DataStore<Preferences> {
             private val state = MutableStateFlow<Preferences>(emptyPreferences())
             override val data: Flow<Preferences> get() = state
