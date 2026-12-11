@@ -726,11 +726,18 @@ class MihonViewModel @Inject constructor(
             val chosen = indexes.mapNotNull { series.chapters.getOrNull(it) }
             if (chosen.isEmpty()) return@launch
             // Both sides are read before anything is copied or written, so a question about what is already in the
-            // folder is asked while the folder is still untouched.
-            val asked = preflight(series, chosen) + coverQuestion(series)
+            // folder is asked while the folder is still untouched. The save folder is listed once for all three
+            // questions: each of them used to read the same destination for itself, on the thread drawing the screen,
+            // and every listing is a binder call per entry.
+            val now = settings.current()
+            val save = withContext(Dispatchers.IO) {
+                (saveDestination.ready(now.studioSaveTreeUri, now.studioSaveFormat) as? SaveDestination.Ready.Ok)?.save
+            }
+            val destination = save?.destination(series.name)
+            val asked = preflight(chosen, destination) + coverQuestion(series, save, destination)
             // Where the batch writes is asked as well when the series already has a folder, even with nothing else to
             // ask: it is a choice he makes for this batch, not a rule the app keeps.
-            val where = folderQuestion(series)
+            val where = folderQuestion(series, save, destination)
             folderChoice.value = where
             if (asked.isNotEmpty() || where != null) {
                 held = series to indexes
@@ -788,11 +795,13 @@ class MihonViewModel @Inject constructor(
      * pictures to offer. The remembered pick is put back on the sheet, so the answer he gave last time is visible rather
      * than silently reapplied.
      */
-    private suspend fun coverQuestion(series: SourceSeries): List<BatchPreflight.Question> {
-        val now = settings.current()
-        val ready = saveDestination.ready(now.studioSaveTreeUri, now.studioSaveFormat)
-        val save = (ready as? SaveDestination.Ready.Ok)?.save ?: return emptyList()
-        val state = save.destination(series.name)?.cover
+    private suspend fun coverQuestion(
+        series: SourceSeries,
+        save: LocalSave?,
+        destination: BatchPreflight.Destination?,
+    ): List<BatchPreflight.Question> {
+        if (save == null) return emptyList()
+        val state = destination?.cover
         // Nothing to choose when a cover of someone else's is already there; a borrowed first page is worth offering.
         if (state != null && state != BatchPreflight.CoverState.NONE && state != BatchPreflight.CoverState.BORROWED_FIRST_PAGE) {
             return emptyList()
@@ -804,12 +813,8 @@ class MihonViewModel @Inject constructor(
         return if (found.isEmpty()) emptyList() else listOf(BatchPreflight.Question.CoverChoice(found.size))
     }
 
-    private suspend fun preflight(series: SourceSeries, chosen: List<SourceChapter>): List<BatchPreflight.Question> {
-        val now = settings.current()
-        val ready = saveDestination.ready(now.studioSaveTreeUri, now.studioSaveFormat)
-        val destination = (ready as? SaveDestination.Ready.Ok)?.save?.destination(series.name)
-        return BatchPreflight.run(chosen, destination).questions
-    }
+    private fun preflight(chosen: List<SourceChapter>, destination: BatchPreflight.Destination?): List<BatchPreflight.Question> =
+        BatchPreflight.run(chosen, destination).questions
 
     /**
      * The folder the batch would write into, when the save folder already holds one for this series: the folder that is
@@ -819,11 +824,12 @@ class MihonViewModel @Inject constructor(
      * A " trans" folder that already holds chapters is read too: the sheet then says it will not write into it instead
      * of merging this batch into work that is already in the library.
      */
-    private suspend fun folderQuestion(series: SourceSeries): BatchPreflight.FolderChoice? {
-        val now = settings.current()
-        val ready = saveDestination.ready(now.studioSaveTreeUri, now.studioSaveFormat)
-        val save = (ready as? SaveDestination.Ready.Ok)?.save ?: return null
-        val destination = save.destination(series.name) ?: return null
+    private suspend fun folderQuestion(
+        series: SourceSeries,
+        save: LocalSave?,
+        destination: BatchPreflight.Destination?,
+    ): BatchPreflight.FolderChoice? {
+        if (save == null || destination == null) return null
         val trans = BatchPreflight.transName(destination.folderName)
         val held = if (save.hasFolder(trans)) save.destination(trans)?.chapters?.size ?: 0 else null
         return BatchPreflight.folderChoice(destination, held)

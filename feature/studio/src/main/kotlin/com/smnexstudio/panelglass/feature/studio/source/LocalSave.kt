@@ -6,6 +6,8 @@ import com.smnexstudio.panelglass.core.model.FolderName
 import com.smnexstudio.panelglass.feature.studio.export.ExportNames
 import com.smnexstudio.panelglass.feature.studio.export.ExportTarget
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.io.OutputStream
 import java.util.zip.Deflater
@@ -354,18 +356,19 @@ class LocalSave(private val target: ExportTarget) {
     }
 
     /** Whether the library already holds a folder with this name, matched the way a series folder is matched. */
-    fun hasFolder(name: String): Boolean =
+    suspend fun hasFolder(name: String): Boolean = withContext(Dispatchers.IO) {
         runCatching { target.list(local()) }.getOrDefault(emptyList())
             .any { it.isDir && FolderName.key(it.name) == FolderName.key(name) }
+    }
 
     /**
      * What the series folder already holds, in the shape the pre-flight asks its questions about: its chapter folders
      * with their numbers, whether one is this tool's own output (it carries the marker), and whether the folder is
      * marked `.nomedia`. Null when there is no series folder yet, which is the new-series path.
      */
-    fun destination(series: String): BatchPreflight.Destination? {
+    suspend fun destination(series: String): BatchPreflight.Destination? = withContext(Dispatchers.IO) {
         val local = runCatching { target.list(local()) }.getOrDefault(emptyList())
-        val folder = local.firstOrNull { it.isDir && FolderName.key(it.name) == FolderName.key(series) } ?: return null
+        val folder = local.firstOrNull { it.isDir && FolderName.key(it.name) == FolderName.key(series) } ?: return@withContext null
         val children = runCatching { target.list(folder.id) }.getOrDefault(emptyList())
         val chapters = children.mapNotNull { entry ->
             when {
@@ -385,7 +388,7 @@ class LocalSave(private val target: ExportTarget) {
             }
         }
         val cover = children.firstOrNull { !it.isDir && it.name.substringBeforeLast('.', "").equals("cover", ignoreCase = true) }
-        return BatchPreflight.Destination(
+        BatchPreflight.Destination(
             folderName = folder.name,
             chapters = chapters,
             hasNomedia = children.any { it.name.equals(NOMEDIA, ignoreCase = true) },
