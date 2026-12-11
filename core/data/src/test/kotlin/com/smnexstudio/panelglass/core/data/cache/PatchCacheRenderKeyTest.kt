@@ -22,4 +22,14 @@ class PatchCacheRenderKeyTest {
         // A key written before the render part existed still has a stable shape of its own.
         assertNotEquals(cache.key("h", Lang.JA, Lang.AR, EngineId.GEMINI, 15), kept)
     }
+
+    /** The model a page was translated by is part of the key: another model is another translation. */
+    @Test fun theModelIsPartOfTheKey() {
+        val cache = PatchCache(dir)
+        val flash = cache.key("h", Lang.JA, Lang.AR, EngineId.GEMINI, 15, "cat:amiri", "abc", "SKIP/OVERLAY/100", "gemini-flash-latest|BATCHED")
+        val pro = cache.key("h", Lang.JA, Lang.AR, EngineId.GEMINI, 15, "cat:amiri", "abc", "SKIP/OVERLAY/100", "gemini-2.5-pro|BATCHED")
+        assertNotEquals(flash, pro)
+        // An engine with no model of its own keeps the key it always had.
+        assertEquals(cache.key("h", Lang.JA, Lang.AR, EngineId.GOOGLE, 15), cache.key("h", Lang.JA, Lang.AR, EngineId.GOOGLE, 15, model = ""))
+    }
 }

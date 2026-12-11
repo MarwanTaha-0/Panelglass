@@ -199,7 +199,10 @@ class TranslationPipeline @Inject constructor(
         val fontKey = if (fonts == null) cfg.fontId else fontKeyOf(cfg.fontId, fonts)
         // The render flags are part of the key: a page drawn with sound effects replaced is not the page drawn with
         // them kept, and changing that setting must not serve the old picture.
-        val cacheKey = patchCache.key(hash, cfg.src, cfg.tgt, cfg.engineId, PIPELINE_VERSION, fontKey, SeriesResolver.digest(cfg), RenderKey.of(cfg))
+        val cacheKey = patchCache.key(
+            hash, cfg.src, cfg.tgt, cfg.engineId, PIPELINE_VERSION, fontKey, SeriesResolver.digest(cfg), RenderKey.of(cfg),
+            registry.profileKey(cfg.engineId),
+        )
         // A private window reads the normal cache too - a page cached in an ordinary window leaks nothing back - and
         // then its own store, so going back inside one private session costs no engine call. A normal window never
         // reads the private store: those pages belong to a window that may be gone.
@@ -553,15 +556,30 @@ class TranslationPipeline @Inject constructor(
         const val STUDIO_TIMEOUT_MS = 240_000L
 
 
-        /** Bitmaps given directly have no byte stream; hash dimensions plus a sparse pixel sample. */
+        /** Rows of a page the hash reads in full; the rows between them are stepped over. */
+        private const val HASH_ROWS = 128
+
+        /**
+         * Bitmaps given directly have no byte stream; hash dimensions plus a sample of whole rows. Whole rows read in one
+         * call each are both denser and cheaper than a per-pixel walk, and the old grid (every 64th pixel both ways)
+         * stepped over a page's art often enough for two pages of one size to hash alike, which served one page's
+         * patches on the other.
+         */
         fun nativeHash(bmp: Bitmap): String {
             val md = MessageDigest.getInstance("SHA-256")
             md.update(bmp.width.toString().toByteArray()); md.update(bmp.height.toString().toByteArray())
-            val step = maxOf(1, minOf(bmp.width, bmp.height) / 64)
+            val step = maxOf(1, bmp.height / HASH_ROWS)
+            val row = IntArray(bmp.width)
+            val bytes = ByteArray(bmp.width * 4)
             var y = 0
             while (y < bmp.height) {
-                var x = 0
-                while (x < bmp.width) { val p = bmp.getPixel(x, y); md.update(byteArrayOf((p shr 16).toByte(), (p shr 8).toByte(), p.toByte())); x += step }
+                bmp.getPixels(row, 0, bmp.width, 0, y, bmp.width, 1)
+                for (k in row.indices) {
+                    val p = row[k]
+                    bytes[k * 4] = (p shr 16).toByte(); bytes[k * 4 + 1] = (p shr 8).toByte()
+                    bytes[k * 4 + 2] = p.toByte(); bytes[k * 4 + 3] = (p ushr 24).toByte()
+                }
+                md.update(bytes)
                 y += step
             }
             return md.digest().joinToString("") { "%02x".format(it) }

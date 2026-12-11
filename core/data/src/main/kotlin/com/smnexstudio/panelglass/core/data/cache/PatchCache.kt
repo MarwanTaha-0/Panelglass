@@ -57,14 +57,17 @@ class PatchCache(
      * digest of the glossary and notes the engine was given ("" when there were none, which keeps older keys), so
      * an edit to them translates the page again. [render]: how the page is drawn (the sound-effect mode, the free-text
      * mode, the patch quality: [com.smnexstudio.panelglass.core.model.RenderKey]), so a page is drawn again after one
-     * of those changes. Entries written before this part existed miss once and are drawn again.
+     * of those changes. Entries written before this part existed miss once and are drawn again. [model]: what the
+     * engine is asked with ([com.smnexstudio.panelglass.core.engine.EngineRegistry.profileKey]), so a page translated by
+     * one model is not served for another. Empty for the engines that have none, which keeps their keys as they were.
      */
     fun key(
         imageHash: String, src: Lang, tgt: Lang, engine: EngineId, pipelineVersion: Int,
-        font: String? = null, series: String = "", render: String = "",
+        font: String? = null, series: String = "", render: String = "", model: String = "",
     ): String =
         "$imageHash|${src.code}|${tgt.code}|${engine.name}|v$pipelineVersion|${font ?: "auto"}" +
-            (if (series.isEmpty()) "" else "|$series") + (if (render.isEmpty()) "" else "|r:$render")
+            (if (series.isEmpty()) "" else "|$series") + (if (render.isEmpty()) "" else "|r:$render") +
+            (if (model.isEmpty()) "" else "|m:$model")
 
     suspend fun get(key: String): CachedPage? = withContext(Dispatchers.IO) {
         val f = fileFor(key)

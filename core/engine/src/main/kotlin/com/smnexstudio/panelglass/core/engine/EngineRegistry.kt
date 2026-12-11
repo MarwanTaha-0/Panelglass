@@ -71,6 +71,18 @@ class EngineRegistry @Inject constructor(
         return EngineResolution.Ready(engine)
     }
 
+    /**
+     * What a page's translation depends on besides the engine's name: the model the user named for it, the address a
+     * Custom AI server answers at, and the context mode. Part of the patch-cache key, so changing any of them draws the
+     * page again instead of serving what the old setting produced.
+     */
+    suspend fun profileKey(id: EngineId): String {
+        val s = settings.current()
+        val model = if (id.hasModel) s.modelFor(id) else ""
+        val server = if (id == EngineId.CUSTOM) CustomEndpoint.normalize(s.customBaseUrl).orEmpty() else ""
+        return listOf(model, server, s.contextMode.name).joinToString("|")
+    }
+
     /** Translates with the selected engine; rate limits back off and retry, everything else surfaces typed. */
     suspend fun translate(req: TranslateRequest): TranslationOutcome {
         val engine = when (val r = resolveSelected()) {
