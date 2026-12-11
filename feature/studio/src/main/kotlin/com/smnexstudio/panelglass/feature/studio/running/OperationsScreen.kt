@@ -36,6 +36,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.BatchStatus
@@ -55,6 +56,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** What one batch is doing, as the list tells it apart: working, waiting for its turn, or paused by the user. */
 enum class OperationsState { RUNNING, WAITING, PAUSED }
@@ -76,6 +78,11 @@ data class OperationsRow(
      * also reads as waiting between two chapters, and its cancel is the run's own: the two must not share a button.
      */
     val queued: Boolean = false,
+    /**
+     * Whether this row is a batch the record still holds and nothing is driving: the process died under it, so no
+     * queue in memory describes it. Its Resume carries on the record, and its Cancel drops it.
+     */
+    val stored: Boolean = false,
 )
 
 /**
@@ -101,6 +108,8 @@ fun OperationsScreen(
         onStop = vm::stop,
         onOpenSeries = onOpenSeries,
         onCancelWaiting = vm::cancelWaiting,
+        onResumeStored = vm::resumeStored,
+        onDismissStored = vm::dismissStored,
     )
 }
 
@@ -114,6 +123,10 @@ internal fun OperationsList(
     onOpenSeries: (Long) -> Unit = {},
     /** Stops one batch that is waiting its turn, named by the stamp it was created with. */
     onCancelWaiting: (Long) -> Unit = {},
+    /** Carries on a batch the record holds and nothing is driving. */
+    onResumeStored: () -> Unit = {},
+    /** Drops that record, leaving the chapters it never reached where they are. */
+    onDismissStored: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current)) {
         Text(
@@ -139,7 +152,7 @@ internal fun OperationsList(
             // Two rows can name the same chapter - the batch that is working, and one waiting its turn that sits on the
             // same chapter - so the key is the batch's own stamp rather than the chapter's id.
             items(rows, key = { "${it.startedAt}:${it.chapterId}" }) { row ->
-                OperationsCard(row, onPause, onResume, onStop, onOpenSeries, onCancelWaiting)
+                OperationsCard(row, onPause, onResume, onStop, onOpenSeries, onCancelWaiting, onResumeStored, onDismissStored)
             }
         }
     }
@@ -153,6 +166,8 @@ private fun OperationsCard(
     onStop: () -> Unit,
     onOpenSeries: (Long) -> Unit,
     onCancelWaiting: (Long) -> Unit,
+    onResumeStored: () -> Unit,
+    onDismissStored: () -> Unit,
 ) {
     val shape = RoundedCornerShape(12.dp)
     Column(
@@ -207,8 +222,16 @@ private fun OperationsCard(
                     RowChip(stringResource(UiR.string.studio_progress_cancel), filled = false, onClick = onStop)
                 }
                 OperationsState.PAUSED -> {
-                    RowChip(stringResource(UiR.string.studio_progress_resume), filled = true, onClick = onResume)
-                    RowChip(stringResource(UiR.string.studio_progress_cancel), filled = false, onClick = onStop)
+                    // A stored row is the record of a batch the process died under: its Resume carries the record on and
+                    // its Cancel drops it, and neither is the running batch's own pause or stop.
+                    RowChip(
+                        stringResource(UiR.string.studio_progress_resume), filled = true,
+                        onClick = { if (row.stored) onResumeStored() else onResume() },
+                    )
+                    RowChip(
+                        stringResource(UiR.string.studio_progress_cancel), filled = false,
+                        onClick = { if (row.stored) onDismissStored() else onStop() },
+                    )
                 }
                 // Nothing to pause or carry on, but the quiet way out stays: a batch he queued by mistake must not sit
                 // there until its turn only to be droppable once it has started.
@@ -246,6 +269,7 @@ private fun RowChip(text: String, filled: Boolean, onClick: () -> Unit) {
 class OperationsViewModel @Inject constructor(
     private val runner: StudioBatchRunner,
     private val repo: StudioRepository,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
 
     /**
@@ -258,10 +282,16 @@ class OperationsViewModel @Inject constructor(
      * A batch that is done leaves here rather than being drawn as waiting: it keeps its queue until the summary is
      * closed, and a row offering to stop a batch that has already stopped is the one thing this screen must not show.
      */
-    val rows: StateFlow<List<OperationsRow>> = combine(runner.queue, runner.waiting) { queue, waiting ->
+    val rows: StateFlow<List<OperationsRow>> = combine(runner.queue, runner.waiting, settings.studioBatchFlow) { queue, waiting, saved ->
         buildList<OperationsRow> {
             queue?.takeIf { it.active }?.let { add(rowOf(it, working = true)) }
             waiting.forEach { add(rowOf(it, working = false)) }
+            // A batch the process died under is in the record and nowhere else: no queue in memory, no driver, and this
+            // tab used to draw an empty list for it while the batch sat there half done. The record is read-only here;
+            // the row says what can be done with it.
+            if (isEmpty() && saved?.active == true) {
+                add(rowOf(saved, working = false).copy(state = OperationsState.PAUSED, stored = true))
+            }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -297,4 +327,20 @@ class OperationsViewModel @Inject constructor(
 
     /** The cancel on a waiting row: that batch goes, the one that is running is untouched. */
     fun cancelWaiting(startedAt: Long) = runner.cancelWaiting(startedAt)
+
+    /** Carries on the batch the record holds and nothing is driving: the offer the prompt on open makes, answered here. */
+    fun resumeStored() {
+        viewModelScope.launch {
+            runner.pendingResume()
+            runner.resumePending()
+        }
+    }
+
+    /** Drops that record: the chapters it never reached stay in the library, and the tab stops offering it. */
+    fun dismissStored() {
+        viewModelScope.launch {
+            runner.dismissPending()
+            runner.dismiss()
+        }
+    }
 }
