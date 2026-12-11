@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -200,6 +201,8 @@ fun ChapterScreen(
     val engine by vm.engine.collectAsStateWithLifecycle()
     val run by vm.run.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf(false) }
+    // The chapter's unsaved fields, kept while the sheet is closed; saved or discarded, the draft goes.
+    val chapterDrafts = remember { mutableStateMapOf<Long, ChapterDraft>() }
     var confirmAgain by remember { mutableStateOf(false) }
     val userPaused by vm.userPaused.collectAsStateWithLifecycle()
     // A run goes on in the background with a progress notification: Android 13+ asks for it once, on the first run.
@@ -288,7 +291,13 @@ fun ChapterScreen(
         }
     }
 
-    if (editing) ChapterSheet(c, manga?.tgtLang ?: com.smnexstudio.panelglass.core.model.Lang.EN, onDismiss = { editing = false }) { editing = false; vm.save(it) }
+    if (editing) ChapterSheet(
+        initial = c, mangaLang = manga?.tgtLang ?: com.smnexstudio.panelglass.core.model.Lang.EN,
+        draft = chapterDrafts[c.id],
+        onDraft = { chapterDrafts[c.id] = it },
+        onDiscard = { chapterDrafts.remove(c.id) },
+        onDismiss = { editing = false },
+    ) { chapterDrafts.remove(c.id); editing = false; vm.save(it) }
     if (moving) {
         val names = others.associate { it.id to chapterName(it) }
         ChoiceSheet<Chapter?>(

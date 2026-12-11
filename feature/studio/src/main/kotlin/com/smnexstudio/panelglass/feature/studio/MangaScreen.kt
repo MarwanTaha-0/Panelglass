@@ -52,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
@@ -461,6 +462,11 @@ fun MangaScreen(
     }
     val others by vm.otherMangas.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf(false) }
+    // Edits to the series that are not saved yet, kept while the sheet is closed: closing a sheet is a way to look at the
+    // page, not a decision to throw away what was typed. Saved or discarded, the draft goes. Chapters edited from this
+    // screen keep theirs the same way.
+    val sheetDrafts = remember { mutableStateMapOf<Long, Manga>() }
+    val chapterDrafts = remember { mutableStateMapOf<Long, ChapterDraft>() }
     var changingCover by remember { mutableStateOf(false) }
     var choosingSource by remember { mutableStateOf(false) }
     var deletingManga by remember { mutableStateOf(false) }
@@ -609,7 +615,12 @@ fun MangaScreen(
             }
         }
     }
-    if (editing) MangaSheet(m, stringResource(UiR.string.studio_edit_manga), onDismiss = { editing = false }) { edited, _ -> editing = false; vm.save(edited) }
+    if (editing) MangaSheet(
+        initial = sheetDrafts[m.id] ?: m, saved = m, title = stringResource(UiR.string.studio_edit_manga),
+        onDraft = { sheetDrafts[m.id] = it },
+        onDiscard = { sheetDrafts.remove(m.id) },
+        onDismiss = { editing = false },
+    ) { edited, _ -> sheetDrafts.remove(m.id); editing = false; vm.save(edited) }
     if (choosingSource) ImportSourceSheet(onPick = { onImport(it, m.id) }, onDismiss = { choosingSource = false })
     coverWriteAsk?.let { series ->
         CoverWriteDialog(
@@ -644,7 +655,15 @@ fun MangaScreen(
             onDismiss = { menuFor = null },
         )
     }
-    editingChapter?.let { c -> ChapterSheet(c, m.tgtLang, onDismiss = { editingChapter = null }) { editingChapter = null; vm.save(it) } }
+    editingChapter?.let { c ->
+        ChapterSheet(
+            initial = c, mangaLang = m.tgtLang,
+            draft = chapterDrafts[c.id],
+            onDraft = { chapterDrafts[c.id] = it },
+            onDiscard = { chapterDrafts.remove(c.id) },
+            onDismiss = { editingChapter = null },
+        ) { chapterDrafts.remove(c.id); editingChapter = null; vm.save(it) }
+    }
     movingChapter?.let { c ->
         ChoiceSheet<Manga?>(
             stringResource(UiR.string.studio_move_to_manga), others, null, render = { it?.title.orEmpty() },

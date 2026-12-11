@@ -37,12 +37,14 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -76,18 +78,43 @@ internal fun statusName(s: MangaStatus): String = stringResource(
 /**
  * The manga's own fields, for a new manga or an edit. Save needs a title. [withCover] (a new manga) adds an optional
  * cover slot beside the titles; Save hands back the picture picked, if any.
+ *
+ * [initial] is the draft to show, which is the row itself unless the sheet is being reopened on unsaved edits; [saved]
+ * is the row as it is stored, so the sheet can say whether there is anything to discard. [onDraft] carries every edit
+ * out to whoever keeps it while the sheet is closed, and [onDiscard] puts the fields back to [saved].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MangaSheet(initial: Manga, title: String, onDismiss: () -> Unit, withCover: Boolean = false, onSave: (Manga, Uri?) -> Unit) {
+internal fun MangaSheet(
+    initial: Manga, title: String, onDismiss: () -> Unit, withCover: Boolean = false,
+    saved: Manga = initial, onDraft: (Manga) -> Unit = {}, onDiscard: () -> Unit = {},
+    onSave: (Manga, Uri?) -> Unit,
+) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Tokens.Card, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        MangaFields(initial, title, withCover, onDismiss, onSave)
+        MangaFields(initial, title, withCover, onDismiss, saved, onDraft, onDiscard, onSave)
     }
 }
 
+/**
+ * The two fields a test types into, named.
+ *
+ * A sheet has several text fields and gains more over time; a test that picks one by its action or by its place finds
+ * six and then the wrong one. The tag is the field's identity, so a new field above it moves nothing.
+ */
+internal const val SHEET_SERIES_TITLE_TAG = "sheet_series_title"
+internal const val SHEET_CHAPTER_TITLE_TAG = "sheet_chapter_title"
+
 @Composable
-private fun MangaFields(initial: Manga, heading: String, withCover: Boolean, onDismiss: () -> Unit, onSave: (Manga, Uri?) -> Unit) {
-    var draft by remember(initial) { mutableStateOf(initial) }
+private fun MangaFields(
+    initial: Manga, heading: String, withCover: Boolean, onDismiss: () -> Unit,
+    saved: Manga, onDraft: (Manga) -> Unit, onDiscard: () -> Unit, onSave: (Manga, Uri?) -> Unit,
+) {
+    // Keyed on the series, not on the row: the row it is handed comes from a live flow, so a summary translation that
+    // lands while the sheet is open would otherwise start the form again and take what was typed with it. Saving is the
+    // moment this draft wins over the row, which is what an edit is.
+    var draft by remember(initial.id) { mutableStateOf(initial) }
+    // Every edit goes out to whoever keeps this draft: closing the sheet is not a decision to throw it away.
+    LaunchedEffect(draft) { onDraft(draft) }
     var cover by rememberSaveable { mutableStateOf<Uri?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) cover = uri }
     var pickSrc by remember { mutableStateOf(false) }
@@ -102,7 +129,10 @@ private fun MangaFields(initial: Manga, heading: String, withCover: Boolean, onD
                 Spacer(Modifier.width(12.dp))
             }
             Column(Modifier.weight(1f)) {
-                StudioField(draft.title, { draft = draft.copy(title = it) }, stringResource(UiR.string.studio_field_title))
+                StudioField(
+                    draft.title, { draft = draft.copy(title = it) }, stringResource(UiR.string.studio_field_title),
+                    Modifier.testTag(SHEET_SERIES_TITLE_TAG),
+                )
                 Spacer(Modifier.height(8.dp))
                 StudioField(draft.altTitle, { draft = draft.copy(altTitle = it) }, stringResource(UiR.string.studio_field_alt_title))
             }
@@ -132,6 +162,12 @@ private fun MangaFields(initial: Manga, heading: String, withCover: Boolean, onD
         }
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            // The way out of an edit that went wrong, offered only when there is one: without it the only way to drop a
+            // draft would be to save it first.
+            if (draft != saved) {
+                TextAction(stringResource(UiR.string.action_discard), Tokens.ErrorText) { draft = saved; onDiscard() }
+                Spacer(Modifier.width(8.dp))
+            }
             TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onDismiss)
             Spacer(Modifier.width(8.dp))
             PrimaryPill(
@@ -230,44 +266,60 @@ internal fun ChapterNumberFields(draft: ChapterDraft, onChange: (ChapterDraft) -
         )
     }
     Spacer(Modifier.height(8.dp))
-    StudioField(draft.title, { onChange(draft.copy(title = it)) }, stringResource(UiR.string.studio_field_chapter_title))
+    StudioField(
+        draft.title, { onChange(draft.copy(title = it)) }, stringResource(UiR.string.studio_field_chapter_title),
+        Modifier.testTag(SHEET_CHAPTER_TITLE_TAG),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ChapterSheet(initial: Chapter, mangaLang: Lang, onDismiss: () -> Unit, onSave: (Chapter) -> Unit) {
-    var draft by remember(initial) { mutableStateOf(ChapterDraft.of(initial)) }
+internal fun ChapterSheet(
+    initial: Chapter, mangaLang: Lang, onDismiss: () -> Unit,
+    draft: ChapterDraft? = null, onDraft: (ChapterDraft) -> Unit = {}, onDiscard: () -> Unit = {},
+    onSave: (Chapter) -> Unit,
+) {
+    // Same reason as the series sheet: the chapter row is live, and a background write must not empty the form. The row
+    // stays the base a save is applied to; an unsaved draft, kept by the screen while this sheet is closed, is what the
+    // fields show when there is one.
+    val saved = ChapterDraft.of(initial)
+    var edited by remember(initial.id) { mutableStateOf(draft ?: saved) }
+    LaunchedEffect(edited) { onDraft(edited) }
     var pickLang by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Tokens.Card, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()).imePadding()) {
             Text(stringResource(UiR.string.studio_edit_chapter), style = MaterialTheme.typography.titleLarge, color = Tokens.Ink)
             Spacer(Modifier.height(12.dp))
-            ChapterNumberFields(draft) { draft = it }
+            ChapterNumberFields(edited) { edited = it }
             Spacer(Modifier.height(8.dp))
-            StudioField(draft.releaseDate, { draft = draft.copy(releaseDate = it) }, stringResource(UiR.string.studio_field_release_date))
+            StudioField(edited.releaseDate, { edited = edited.copy(releaseDate = it) }, stringResource(UiR.string.studio_field_release_date))
             Spacer(Modifier.height(8.dp))
-            StudioField(draft.notes, { draft = draft.copy(notes = it) }, stringResource(UiR.string.studio_field_notes), singleLine = false)
+            StudioField(edited.notes, { edited = edited.copy(notes = it) }, stringResource(UiR.string.studio_field_notes), singleLine = false)
             Spacer(Modifier.height(12.dp))
             TokenCard {
                 ValueRow(
                     stringResource(UiR.string.studio_field_language),
-                    draft.language?.uiName() ?: stringResource(UiR.string.lang_default, mangaLang.uiName()),
+                    edited.language?.uiName() ?: stringResource(UiR.string.lang_default, mangaLang.uiName()),
                     onClick = { pickLang = true },
                 )
             }
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                if (edited != saved) {
+                    TextAction(stringResource(UiR.string.action_discard), Tokens.ErrorText) { edited = saved; onDiscard() }
+                    Spacer(Modifier.width(8.dp))
+                }
                 TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onDismiss)
                 Spacer(Modifier.width(8.dp))
                 PrimaryPill(
-                    stringResource(UiR.string.action_save).uppercase(), letterSpaced = true, enabled = draft.valid,
-                    onClick = { onSave(draft.applyTo(initial)) },
+                    stringResource(UiR.string.action_save).uppercase(), letterSpaced = true, enabled = edited.valid,
+                    onClick = { onSave(edited.applyTo(initial)) },
                 )
             }
         }
     }
     if (pickLang) ChoiceSheet(
-        stringResource(UiR.string.studio_field_language), Lang.targetChoices, draft.language ?: mangaLang, { it.uiName() },
-        onPick = { draft = draft.copy(language = it.takeIf { l -> l != mangaLang }) }, onDismiss = { pickLang = false },
+        stringResource(UiR.string.studio_field_language), Lang.targetChoices, edited.language ?: mangaLang, { it.uiName() },
+        onPick = { edited = edited.copy(language = it.takeIf { l -> l != mangaLang }) }, onDismiss = { pickLang = false },
     )
 }

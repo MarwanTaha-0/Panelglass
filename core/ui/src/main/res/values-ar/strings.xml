@@ -6,6 +6,7 @@
     <string name="action_download">تنزيل</string>
     <string name="action_clear">مسح</string>
     <string name="action_save">حفظ</string>
+    <string name="action_discard">إلغاء التعديلات</string>
     <string name="action_edit">تعديل</string>
     <string name="action_add">إضافة</string>
     <string name="action_add_key">إضافة مفتاح</string>
