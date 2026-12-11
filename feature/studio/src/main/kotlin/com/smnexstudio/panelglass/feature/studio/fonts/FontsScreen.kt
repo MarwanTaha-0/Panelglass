@@ -92,13 +92,18 @@ class FontsViewModel @Inject constructor(private val store: UserFontStore) : Vie
         if (uris.isEmpty()) return
         val stop = StopSignal()
         importStop = stop
+        // The last import's summary goes before this one starts: two summaries at once would describe work that is not
+        // what the spinner is doing.
+        result.value = null
         viewModelScope.launch {
             importing.value = true
             try {
                 result.value = store.import(uris, stop)
             } finally {
                 importing.value = false
-                importStop = null
+                // Only this import's own stop is cleared: a pick that started before this one finished keeps the stop its
+                // own Cancel asks for.
+                if (importStop === stop) importStop = null
             }
         }
     }
