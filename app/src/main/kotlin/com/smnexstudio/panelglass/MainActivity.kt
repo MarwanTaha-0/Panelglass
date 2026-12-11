@@ -96,11 +96,14 @@ import dagger.hilt.android.AndroidEntryPoint
 import androidx.compose.runtime.collectAsState
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.update.AppUpdates
+import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.model.PrivateWindowTint
 import com.smnexstudio.panelglass.core.model.Settings
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -196,23 +199,29 @@ class MainActivity : ComponentActivity() {
         askingNotifications = savedInstanceState?.getBoolean(ASKING_NOTIFICATIONS) == true
         if (startEngine == null && startExtras?.any != true) lifecycleScope.launch { askNotificationsOnce() }
         setContent {
-            val settings by settingsRepo.settings.collectAsState(initial = Settings())
+            // Only the three things this screen itself draws with. Collecting the whole Settings meant every write
+            // anywhere in the app - a run's record, a notification flag, a download choice - recomposed the entire
+            // navigation host, WebView screen included, for values that had not changed.
+            val look by settingsRepo.settings
+                .map { RootLook(it.appTheme, it.themeChosen, it.privateWindowTint) }
+                .distinctUntilChanged()
+                .collectAsState(initial = Settings().let { RootLook(it.appTheme, it.themeChosen, it.privateWindowTint) })
             // The bars' icons follow the theme the app was given, not the phone's night mode: enableEdgeToEdge() reads
             // the system setting, so a dark theme on a phone in light mode drew dark icons on the dark ground.
-            LaunchedEffect(settings.appTheme) {
-                val light = !settings.appTheme.dark
+            LaunchedEffect(look.appTheme) {
+                val light = !look.appTheme.dark
                 WindowCompat.getInsetsController(window, window.decorView).apply {
                     isAppearanceLightStatusBars = light
                     isAppearanceLightNavigationBars = light
                 }
             }
-            PanelglassTheme(theme = settings.appTheme) {
-                if (!settings.themeChosen) {
+            PanelglassTheme(theme = look.appTheme) {
+                if (!look.themeChosen) {
                     // A fresh install picks its look first; nothing else is reachable until it does.
                     ThemeChoiceScreen(onPick = { picked -> lifecycleScope.launch { settingsRepo.setAppTheme(picked) } })
                 } else {
                     PanelglassMain(
-                        startUrl, startEngine, startExtras, startChapter, settings.privateWindowTint,
+                        startUrl, startEngine, startExtras, startChapter, look.privateWindowTint,
                         // His call: from outside the window the close is immediate and wipes, with no question. The
                         // wipe runs here because the parked window's WebView is already gone, and the marker it leaves
                         // makes a kill mid-close finish the job at the next start.
@@ -275,6 +284,12 @@ class MainActivity : ComponentActivity() {
 
 /** Instance-state key: the notification dialog is up ([MainActivity.askNotificationsOnce]). */
 private const val ASKING_NOTIFICATIONS = "askingNotifications"
+
+/**
+ * What the activity's own composition reads out of [Settings]: the theme the app is drawn in, whether that look was
+ * picked yet, and the private window's tint. Held as one value so a write to any other setting is not a change here.
+ */
+private data class RootLook(val appTheme: AppTheme, val themeChosen: Boolean, val privateWindowTint: PrivateWindowTint)
 
 internal object Routes {
     const val SITES = "sites"
