@@ -95,6 +95,9 @@ class LamaStore @Inject constructor(
     fun cancel() {
         job?.cancel(); job = null
         downloads.cancel(KEY)
+        // The system writes the model as `lama_fp32.onnx.part` beside the final file; removing the download's record
+        // leaves that file on disk for good, and the Missing state offers Download only, never a delete. Up to 208 MB.
+        File(file.path + ".part").delete()
         _state.value = if (isGood()) ModelState.Ready(file.length()) else ModelState.Missing
     }
 

@@ -38,6 +38,8 @@ class MangaOcrStore @Inject constructor(
     /** Where DownloadManager writes and the checked files stay ([SystemDownloads.finalFile]). */
     private val externalDir: File? get() = downloads.finalFile(REL_DIR)
     private val downloadDir: File get() = externalDir ?: legacyDir
+    /** Where a cancelled download's half-written parts can be: the system writes beside the final file. */
+    private val partDirs: List<File> get() = listOfNotNull(externalDir, legacyDir)
 
     /** The older internal copy when it is complete, else the downloaded one. */
     val dir: File get() = if (isComplete(legacyDir)) legacyDir else downloadDir
@@ -139,6 +141,9 @@ class MangaOcrStore @Inject constructor(
     fun cancel() {
         job?.cancel(); job = null
         PARTS.forEach { downloads.cancel(key(it.name)) }
+        // The system writes each part as `<name>.part` beside its final file; removing the download's record leaves
+        // that file on disk for good, and the Missing state offers Download only, never a delete. Up to 140 MB.
+        partDirs.forEach { dir -> PARTS.forEach { File(dir, it.name + ".part").delete() } }
         _state.value = if (isReadyOnDisk()) ModelState.Ready(sizeOnDisk()) else ModelState.Missing
     }
 
