@@ -441,10 +441,12 @@ class StudioExporter @Inject constructor(
                     // Only what the manifest names is the app's: a replace is the user handing the folder over, and is
                     // the one case where a page file the app never wrote may go.
                     val ours = manifest(target, dir).orEmpty().toSet()
-                    target.list(dir)
+                    // The pages this chapter no longer has. They go after the last page of the new export has landed,
+                    // never before the first: a cancel or a failure in the loop then leaves the folder holding what it
+                    // held, instead of an emptied folder with nothing left to go back to.
+                    val stale = target.list(dir)
                         .filter { !it.isDir && ExportNames.isPageFile(it.name) && it.name !in files }
                         .filter { foreign == ForeignChoice.REPLACE || it.name in ours }
-                        .forEach(target::delete)
                     var bytes = 0L
                     for ((i, page) in pages.withIndex()) {
                         coroutineContext.ensureActive()
@@ -455,6 +457,8 @@ class StudioExporter @Inject constructor(
                         }
                         set(state.copy(page = i + 1, written = state.written + 1))
                     }
+                    // Every page of the new export is written: only now do the ones it does not have go.
+                    stale.forEach(target::delete)
                     target.write(dir, ExportNames.COMIC_INFO, "text/xml") { it.write(info) }
                     // The record the next export reads to know what here is the app's. Written last, so a folder whose
                     // pages were interrupted has no manifest and is asked about rather than taken over.
