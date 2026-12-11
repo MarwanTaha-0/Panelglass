@@ -1173,11 +1173,15 @@
     <string name="studio_trash_unreadable">Корзину не удалось прочитать, поэтому ничего не удалено. Твои страницы на месте.</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d объект</item>
-        <item quantity="other">%d объектов</item>
+        <item quantity="few">%d объекта</item>
+        <item quantity="many">%d объектов</item>
+        <item quantity="other">%d объекта</item>
     </plurals>
     <plurals name="studio_trash_days_left">
         <item quantity="one">остался %d день</item>
-        <item quantity="other">осталось %d дней</item>
+        <item quantity="few">осталось %d дня</item>
+        <item quantity="many">осталось %d дней</item>
+        <item quantity="other">осталось %d дня</item>
     </plurals>
     <!-- The private window's button, one description per state so the control says what it is doing. -->
     <string name="cd_private_closed">Открыть приватное окно</string>
