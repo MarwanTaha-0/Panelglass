@@ -98,7 +98,15 @@ interface SeriesNotesDao {
     suspend fun delete(seriesKey: String)
 }
 
-const val HISTORY_LIMIT = 15
+/**
+ * How many visits the history keeps on disk, and how long one may stay.
+ *
+ * Fifteen was the whole history, which made the screen a list of the last few pages rather than a record of what was
+ * read. Two thousand and a month are the limits it is held to now: the app generates this by itself, so it has to have a
+ * bound it keeps without anyone asking, and a bound big enough that the screen is still worth opening.
+ */
+const val HISTORY_LIMIT = 2000
+const val HISTORY_KEEP_MS = 30L * 24 * 60 * 60 * 1000
 
 @Dao
 interface HistoryDao {
@@ -112,10 +120,25 @@ interface HistoryDao {
     @Query("DELETE FROM history WHERE url NOT IN (SELECT url FROM history ORDER BY visitedAt DESC LIMIT $HISTORY_LIMIT)")
     suspend fun trim()
 
-    /** Only the [HISTORY_LIMIT] most recent visits are kept on disk. */
+    /** How many visits the history holds: what Settings shows, and what the limits above are measured against. */
+    @Query("SELECT COUNT(*) FROM history")
+    suspend fun count(): Int
+
+    /** Drops every visit older than [cutoff]. */
+    @Query("DELETE FROM history WHERE visitedAt < :cutoff")
+    suspend fun deleteOlderThan(cutoff: Long)
+
+    /**
+     * Only the [HISTORY_LIMIT] most recent visits, and none older than [HISTORY_KEEP_MS], are kept on disk.
+     *
+     * Both limits are applied on the way in, so the table never grows past them and there is no sweep to remember to run.
+     * The age is measured from the visit being recorded rather than from a clock here: a row's own timestamp is what the
+     * limit is about, and a test can then say what "a month ago" means without waiting.
+     */
     @Transaction
     suspend fun put(entry: HistoryEntry) {
         insert(entry)
+        deleteOlderThan(entry.visitedAt - HISTORY_KEEP_MS)
         trim()
     }
 
