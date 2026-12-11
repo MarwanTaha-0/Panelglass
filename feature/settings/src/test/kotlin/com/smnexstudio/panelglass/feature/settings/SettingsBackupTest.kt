@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.data.backup.AppBackup
+import com.smnexstudio.panelglass.core.data.backup.BackupStopped
+import com.smnexstudio.panelglass.core.data.work.StopSignal
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -119,6 +121,47 @@ class SettingsBackupTest {
         vm.settled() as BackupUi.Confirm
         vm.confirmRestore()
         assertEquals(BackupUi.Failed(BackupFailure.RESTORE), vm.settled())
+    }
+
+    @Test fun aStopInsideARestoreLeavesThePhoneExactlyAsItWas() = runBlocking<Unit> {
+        // The stop is read inside the transaction, after the file's sites have been written: the rollback is the only
+        // thing that keeps a stopped restore from leaving half a file behind, so this asserts the rows are gone too.
+        file.writeText(
+            """{"format":"panelglass-backup","version":1,"sites":[{"name":"A","url":"https://a.example/"},{"name":"B","url":"https://b.example/"}]}""",
+        )
+        val vm = rig.vm()
+        vm.openBackup(Uri.fromFile(file))
+        val pending = vm.settled() as BackupUi.Confirm
+        val stop = StopSignal().apply { ask() }
+        val thrown = runCatching { AppBackup(rig.db, rig.settings).restore(pending.file, stop) }.exceptionOrNull()
+        assertTrue("a stopped restore reports BackupStopped, not a failure: " + thrown, thrown is BackupStopped)
+        assertTrue("a stopped restore applies nothing", rig.db.sites().all().isEmpty())
+    }
+
+    @Test fun theCancelOnARestoreStopsItAndSaysStopped() = runBlocking<Unit> {
+        // What the page's Cancel does: the stop is asked for the restore itself, so the answer is Stopped and the
+        // sites the file holds are not applied. Before, the signal had been cleared by the read and this said Restored.
+        file.writeText("""{"format":"panelglass-backup","version":1,"sites":[{"name":"A","url":"https://a.example/"}]}""")
+        val vm = rig.vm()
+        vm.openBackup(Uri.fromFile(file))
+        vm.settled() as BackupUi.Confirm
+        val stop = StopSignal().apply { ask() }
+        vm.newStop = { stop }
+        vm.confirmRestore()
+        assertEquals(BackupUi.Stopped, vm.settled())
+        assertTrue(rig.db.sites().all().isEmpty())
+    }
+
+    @Test fun aRestoreHeLetsFinishStillAppliesTheFile() = runBlocking<Unit> {
+        // The stop is per operation: a restore nobody stopped still lands, so the new signal cannot swallow a good one.
+        file.writeText("""{"format":"panelglass-backup","version":1,"sites":[{"name":"A","url":"https://a.example/"}]}""")
+        val vm = rig.vm()
+        vm.openBackup(Uri.fromFile(file))
+        vm.settled() as BackupUi.Confirm
+        vm.confirmRestore()
+        val restored = vm.settled() as BackupUi.Restored
+        assertEquals(1, restored.summary.sites)
+        assertEquals(listOf("https://a.example/"), rig.db.sites().all().map { it.url })
     }
 
     /** Preferences that read as empty and refuse every write, as a full or failing disk would. */

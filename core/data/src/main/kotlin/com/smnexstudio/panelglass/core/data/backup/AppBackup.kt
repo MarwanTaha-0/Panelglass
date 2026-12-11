@@ -160,8 +160,11 @@ class AppBackup @Inject constructor(
      * [WebUrl.https] and one that cannot be https is skipped. A term of the same series and source is updated, others
      * added; a series' notes are replaced by the backup's. The translation notes are replaced when the file has them.
      * Every text is cut to the limit the app keeps on save.
+     *
+     * [stop] is asked inside the transaction, between its steps: the whole restore is one transaction, so a stop rolls
+     * it back and leaves the phone with none of the file's rows, which is what "stopped" has to mean.
      */
-    suspend fun restore(backup: BackupFile): BackupSummary {
+    suspend fun restore(backup: BackupFile, stop: StopSignal? = null): BackupSummary {
         var sites = 0
         var terms = 0
         val series = HashSet<String>()
@@ -191,6 +194,9 @@ class AppBackup @Inject constructor(
                 }
                 sites++
             }
+            // Read inside the transaction, after the file's sites are written: a stop from here takes the whole
+            // transaction with it, so nothing half-applied is ever left behind.
+            if (stop?.asked() == true) throw BackupStopped()
 
             val glossary = db.glossary().all().associateBy { it.seriesKey to it.source }.toMutableMap()
             for (t in backup.glossary) {
@@ -205,6 +211,7 @@ class AppBackup @Inject constructor(
                 series += entry.seriesKey
                 terms++
             }
+            if (stop?.asked() == true) throw BackupStopped()
 
             for (n in backup.seriesNotes) {
                 val key = n.seriesKey.trim().take(MAX_NAME_CHARS)
@@ -213,6 +220,8 @@ class AppBackup @Inject constructor(
                 db.seriesNotes().put(SeriesNotes(key, text))
                 series += key
             }
+            // The last chance to stop before the preferences write, which the transaction cannot roll back.
+            if (stop?.asked() == true) throw BackupStopped()
             // In the transaction, and last: a restore leaves the app with the file's notes and its rows, or with
             // neither. The preferences write cannot be rolled back, so it goes as late as possible - a failure before
             // it takes the whole transaction with it, and a failure after it has nothing left to undo.

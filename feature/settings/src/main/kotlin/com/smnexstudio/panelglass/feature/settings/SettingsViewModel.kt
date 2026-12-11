@@ -248,8 +248,14 @@ class SettingsViewModel @Inject constructor(
     private val _backup = MutableStateFlow<BackupUi>(BackupUi.Idle)
     val backup: StateFlow<BackupUi> = _backup
 
-    /** The stop the page's Cancel asks, for the save or read under way; null when nothing is running. */
+    /** The stop the page's Cancel asks, for the save, the read or the restore under way; null when nothing is running. */
     private var backupStop: StopSignal? = null
+
+    /**
+     * A fresh stop per operation, swappable in tests the way [SettingsRepository.now] is: a test can hand in a signal it
+     * has already asked and read the answer without racing the work.
+     */
+    internal var newStop: () -> StopSignal = { StopSignal() }
 
     /** The name the save dialog offers: the day's date in it. */
     fun backupFileName(): String = AppBackup.fileName(java.time.LocalDate.now())
@@ -259,7 +265,7 @@ class SettingsViewModel @Inject constructor(
      * before anything is written, so a backup that fails deletes it again: no empty file is left behind.
      */
     fun saveBackup(target: Uri) {
-        val stop = StopSignal()
+        val stop = newStop()
         backupStop = stop
         viewModelScope.launch {
             _backup.value = BackupUi.Working
@@ -307,7 +313,7 @@ class SettingsViewModel @Inject constructor(
 
     /** Reads and checks [source]; the restore waits for [confirmRestore]. */
     fun openBackup(source: Uri) {
-        val stop = StopSignal()
+        val stop = newStop()
         backupStop = stop
         viewModelScope.launch {
             _backup.value = BackupUi.Working
@@ -331,22 +337,36 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /** Applies the backup [openBackup] read. A failure here is the phone's (its storage), never the file's. */
+    /**
+     * Applies the backup [openBackup] read. A failure here is the phone's (its storage), never the file's.
+     *
+     * The stop is the page's Cancel, and it now reaches this work: asked before the transaction opens (nothing is
+     * written at all) and again between the steps inside it, where the restore rolls back as a whole. Before, the
+     * signal had already been cleared by the read that produced [BackupUi.Confirm], so the Cancel on a running restore
+     * was a button that did nothing.
+     */
     fun confirmRestore() = viewModelScope.launch {
         val pending = _backup.value as? BackupUi.Confirm ?: return@launch
-        // Asked before the transaction opens and not during it: a restore is one transaction, so it either lands
-        // whole or not at all, and the only honest place to stop is before it starts.
-        if (backupStop?.asked() == true) {
-            _backup.value = BackupUi.Stopped
-            return@launch
-        }
-        _backup.value = BackupUi.Working
-        _backup.value = try {
-            BackupUi.Restored(backups.restore(pending.file))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            BackupUi.Failed(BackupFailure.RESTORE)
+        val stop = newStop()
+        backupStop = stop
+        try {
+            if (stop.asked()) {
+                _backup.value = BackupUi.Stopped
+                return@launch
+            }
+            _backup.value = BackupUi.Working
+            _backup.value = try {
+                BackupUi.Restored(backups.restore(pending.file, stop))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: BackupStopped) {
+                // Rolled back: the phone is as it was, and the page says stopped rather than restored.
+                BackupUi.Stopped
+            } catch (_: Exception) {
+                BackupUi.Failed(BackupFailure.RESTORE)
+            }
+        } finally {
+            backupStop = null
         }
     }
 
