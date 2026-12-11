@@ -122,9 +122,12 @@ class StudioRepository @Inject constructor(
 
     /** Every manga with the storage it uses, largest first (Settings › Storage). Walks the page directories. */
     suspend fun storage(): List<MangaStorage> = withContext(Dispatchers.IO) {
+        // One walk of `pages/` for the whole list: a page directory used to be walked on its own, once per page.
+        val bytes = files.pageBytesByDir()
         dao.allMangas().map { m ->
             val pages = dao.pagesOfManga(m.id)
-            MangaStorage(m, dao.chapters(m.id).size, pages.size, pages.sumOf { files.pageBytes(it.dir) } + files.cover(m.id).length())
+            val pageBytes = pages.sumOf { bytes[files.pageDir(it.dir)] ?: 0L }
+            MangaStorage(m, dao.chapters(m.id).size, pages.size, pageBytes + files.cover(m.id).length())
         }.sortedByDescending { it.bytes }
     }
 

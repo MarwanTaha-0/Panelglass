@@ -61,12 +61,32 @@ class StudioFiles(
     // Unused today: Covers.clear deletes the file itself. Kept as the delete a caller can use without knowing the path.
     fun deleteCover(mangaId: Long) { cover(mangaId).delete() }
 
+    /** The page directory a Studio-relative path belongs to (`pages/<key>`, or the directory of a file inside it). */
+    fun pageDir(relFileOrDir: String): String =
+        if (relFileOrDir.count { it == '/' } >= 2) relFileOrDir.substringBeforeLast('/') else relFileOrDir
+
     /** Bytes a page directory holds (`pages/<key>`, or a file inside it: its directory): the original and its layers. */
     fun pageBytes(relFileOrDir: String): Long {
-        val rel = if (relFileOrDir.count { it == '/' } >= 2) relFileOrDir.substringBeforeLast('/') else relFileOrDir
+        val rel = pageDir(relFileOrDir)
         if (!rel.startsWith("$PAGES/")) return 0
         return runCatching { file(rel).walkTopDown().filter { it.isFile }.sumOf { it.length() } }.getOrDefault(0)
     }
+
+    /**
+     * Bytes under every page directory, by [pageDir], from one walk of `pages/`: what [pageBytes] answers page by page,
+     * for a caller that wants the whole library at once. A library of a few thousand pages is a few thousand directory
+     * listings the other way round.
+     */
+    fun pageBytesByDir(): Map<String, Long> = runCatching {
+        val out = HashMap<String, Long>()
+        File(root, PAGES).listFiles()?.forEach { dir ->
+            if (!dir.isDirectory) return@forEach
+            var sum = 0L
+            dir.walkTopDown().forEach { if (it.isFile) sum += it.length() }
+            out["$PAGES/" + dir.name] = sum
+        }
+        out
+    }.getOrDefault(emptyMap())
 
     // ---- the trash ---------------------------------------------------------------------------------
 
