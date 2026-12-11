@@ -144,12 +144,11 @@ internal fun ReaderTopBar(
                 if (adBlockEnabled) Icons.Filled.Shield else Icons.Outlined.Shield,
                 contentDescription = stringResource(if (adBlockEnabled) UiR.string.reader_adblock_on else UiR.string.reader_adblock_off),
                 tint = if (adBlockEnabled) Tokens.Yellow else Tokens.InkFaint,
-                // The whole 48 dp is the target and the glyph stays 16 dp: a tap toggles the shield, and the long press
-                // that used to be the only way to reach it still works. A 16 dp icon with an empty onClick read as a
-                // control and did nothing, which is worse than not being one.
+                // The long press is the action, as it always was; a tap does nothing. The 48 dp target stays: the glyph
+                // is 16 dp and the target around it is what the finger gets, and a bigger target changes no behaviour.
                 modifier = Modifier
                     .size(48.dp)
-                    .combinedClickable(onClick = onToggleAdBlock, onLongClick = onToggleAdBlock)
+                    .combinedClickable(onClick = {}, onLongClick = onToggleAdBlock)
                     .padding(16.dp),
             )
             Spacer(Modifier.size(8.dp))
@@ -507,10 +506,10 @@ fun ReaderScreen(
         // ---- blocked-requests strip --------------------------------------------------------
         if (ui.blockedCount > 0 && !ui.stripDismissed) {
             Row(
-                // Same rule as the shield it reports on: a tap toggles, and the row keeps a finger-sized height instead
-                // of the 32 dp it used to ask for.
+                // Same rule as the shield it reports on: the long press toggles, a tap does nothing, and the row keeps
+                // a finger-sized height instead of the 32 dp it used to ask for.
                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .combinedClickable(onClick = { vm.toggleAdBlock() }, onLongClick = { vm.toggleAdBlock() })
+                    .combinedClickable(onClick = {}, onLongClick = { vm.toggleAdBlock() })
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
