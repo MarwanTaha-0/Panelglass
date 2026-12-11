@@ -85,6 +85,8 @@ class TranslationPipelineTest {
     private lateinit var db: PanelglassDb
     private lateinit var root: File
     private lateinit var cache: PatchCache
+    /** The private window's store: its own directory, emptied whole when that window closes. */
+    private lateinit var privateCache: PatchCache
     private lateinit var glossary: GlossaryRepository
     private lateinit var pipeline: TranslationPipeline
     private lateinit var locals: LocalEngines
@@ -104,11 +106,12 @@ class TranslationPipelineTest {
             GoogleTranslateEngine(), OpenRouterEngine(http, keys, settings), keys, settings,
         )
         cache = PatchCache(File(root, "patches"))
+        privateCache = PatchCache(File(root, "patches-private"))
         glossary = GlossaryRepository(db)
         pipeline = TranslationPipeline(
             context, detector, RegionRenderer(TextEraser(), PatchEncoder()),
             BatchingTranslator(registry, SfxDictionary(context), SfxCacheRepository(db)),
-            cache, glossary, registry, StageGates(),
+            cache, privateCache, glossary, registry, StageGates(),
         )
         useRunner(EchoRunner())
     }
@@ -174,11 +177,17 @@ class TranslationPipelineTest {
         }
     }
 
-    private suspend fun run(bmp: Bitmap = page(), c: TranslateConfig = cfg, roi: RegionOfInterest? = null, bypass: Boolean = false): Pair<Result<com.smnexstudio.panelglass.core.model.PageResult>, List<Patch>> {
+    private suspend fun run(
+        bmp: Bitmap = page(), c: TranslateConfig = cfg, roi: RegionOfInterest? = null, bypass: Boolean = false,
+        privatePage: Boolean = false,
+    ): Pair<Result<com.smnexstudio.panelglass.core.model.PageResult>, List<Patch>> {
         val patches = mutableListOf<Patch>()
-        val r = pipeline.translate(ImageSource.Native(bmp), c, imageId = "img", roi = roi, bypassCache = bypass) { patches += it }
+        val r = pipeline.translate(ImageSource.Native(bmp), c, imageId = "img", roi = roi, bypassCache = bypass, privatePage = privatePage) { patches += it }
         return r to patches
     }
+
+    /** Every file in one of the two stores, so a test can say which store a page landed in. */
+    private fun filesIn(dir: String): List<File> = File(root, dir).walkTopDown().filter { it.isFile }.toList()
 
     /**
      * The patch cache is written in the background after an image (WEBP encoding): wait for it, a condition and not a
@@ -217,6 +226,31 @@ class TranslationPipelineTest {
         assertEquals(first.getOrThrow().regionCount, second.getOrThrow().regionCount)
         assertEquals("no second engine call", 1, runner.calls)
         assertEquals("no second detection", 1, detector.calls)
+    }
+
+    /**
+     * A page shown in a private window is written to the private store, never to the normal cache.
+     *
+     * The cache file is the page itself, so where it lands decides whether it outlives the window: an entry in the
+     * normal cache is one the app keeps, and one in the private store is deleted whole when that window closes.
+     */
+    @Test fun aPrivatePageIsWrittenToThePrivateStoreAndNotTheNormalOne() = runBlocking<Unit> {
+        val bmp = page()
+        run(bmp, privatePage = true)
+        pipeline.awaitCacheWrites()
+        assertEquals("nothing of a private page in the normal cache", emptyList<File>(), filesIn("patches"))
+        assertEquals("the page is in the private store", 1, filesIn("patches-private").size)
+    }
+
+    /** A private window still reads the normal cache: a page cached in an ordinary window leaks nothing back into it. */
+    @Test fun aPrivatePageIsServedFromTheNormalCache() = runBlocking<Unit> {
+        val runner = EchoRunner().also { useRunner(it) }
+        val bmp = page()
+        run(bmp); awaitCached(bmp)
+        val (again, _) = run(bmp, privatePage = true)
+        assertTrue("served from the cache the app already had", again.getOrThrow().fromCache)
+        assertEquals("no second engine call", 1, runner.calls)
+        assertEquals("a cache hit writes nothing to the private store", emptyList<File>(), filesIn("patches-private"))
     }
 
     @Test fun reTranslateBypassesTheCache() = runBlocking<Unit> {

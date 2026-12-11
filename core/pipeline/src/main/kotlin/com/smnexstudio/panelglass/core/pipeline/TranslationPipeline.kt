@@ -32,10 +32,12 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -97,6 +99,8 @@ class TranslationPipeline @Inject constructor(
     private val renderer: RegionRenderer,
     private val translator: BatchingTranslator,
     private val patchCache: PatchCache,
+    /** Where a private window's pages are written instead of [patchCache]: deleted whole when that window closes. */
+    @com.smnexstudio.panelglass.core.data.cache.PrivatePatches private val privatePatches: PatchCache,
     private val glossary: GlossaryRepository,
     private val registry: EngineRegistry,
     private val gates: StageGates,
@@ -104,6 +108,12 @@ class TranslationPipeline @Inject constructor(
     private val detection = DetectionStage(detector)
     /** Patch-cache writes: they encode every patch's WEBP, which nothing on screen waits for. */
     private val cacheWrites = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** The cache writes still in flight, so a test can wait for the encoder rather than sleep on it. */
+    private val writesInFlight = java.util.concurrent.CopyOnWriteArrayList<Job>()
+
+    /** Waits for every background cache write to finish. For tests: nothing on screen waits for the encoder. */
+    internal suspend fun awaitCacheWrites() = writesInFlight.toList().joinAll()
     private val series = SeriesResolver(glossary)
     /** The reader's per-group translate cap ([STAGE_TIMEOUT_MS]); tests shorten it. */
     internal var stageTimeoutMs = STAGE_TIMEOUT_MS
@@ -116,13 +126,18 @@ class TranslationPipeline @Inject constructor(
         onStage: (Stage) -> Unit = {},
         roi: RegionOfInterest? = null,
         bypassCache: Boolean = false,
+        /**
+         * The page is being shown in a private window: it may still be served from the normal cache, but what this run
+         * writes goes to the private store, which is deleted when that window closes.
+         */
+        privatePage: Boolean = false,
         // The font for each text type; null keeps the single font the config names (see [RoleFonts]).
         fonts: RoleFonts? = null,
         onPatch: (Patch) -> Unit,
     ): Result<PageResult> = withContext(Dispatchers.Default) {
         val started = System.currentTimeMillis()
         try {
-            Result.success(run(source, cfg, imageId, priorContext, onStage, onPatch, started, roi, bypassCache, fonts))
+            Result.success(run(source, cfg, imageId, priorContext, onStage, onPatch, started, roi, bypassCache, fonts, privatePage))
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: EngineException) {
@@ -165,6 +180,7 @@ class TranslationPipeline @Inject constructor(
         source: ImageSource, baseCfg: TranslateConfig, imageId: String, priorContext: List<ContextPair>,
         onStage: (Stage) -> Unit, onPatch: (Patch) -> Unit, started: Long,
         roi: RegionOfInterest? = null, bypassCache: Boolean = false, fonts: RoleFonts? = null,
+        privatePage: Boolean = false,
     ): PageResult {
         // ---- cache -------------------------------------------------------------------------
         onStage(Stage.CACHE)
@@ -178,7 +194,11 @@ class TranslationPipeline @Inject constructor(
         // word "null", or every entry written before the per-type choice would be orphaned and the cache never hit again.
         val fontKey = if (fonts == null) cfg.fontId else fontKeyOf(cfg.fontId, fonts)
         val cacheKey = patchCache.key(hash, cfg.src, cfg.tgt, cfg.engineId, PIPELINE_VERSION, fontKey, SeriesResolver.digest(cfg))
-        (if (bypassCache) null else patchCache.get(cacheKey))?.let { hit ->
+        // A private window reads the normal cache too - a page cached in an ordinary window leaks nothing back - and
+        // then its own store, so going back inside one private session costs no engine call. A normal window never
+        // reads the private store: those pages belong to a window that may be gone.
+        val cached = if (bypassCache) null else patchCache.get(cacheKey) ?: if (privatePage) privatePatches.get(cacheKey) else null
+        cached?.let { hit ->
             hit.patches.forEach(onPatch)
             onStage(Stage.DONE)
             return PageResult(imageId, hit.width, hit.height, hit.regionCount, hit.patches.size, fromCache = true, timingMs = elapsed(started))
@@ -276,7 +296,10 @@ class TranslationPipeline @Inject constructor(
             return withContext(NonCancellable) {
                 // Every patch is on screen already; encoding them for the cache happens after this image is done.
                 val page = CachedPage(width, height, regions.size, patches.toList())
-                cacheWrites.launch { runCatching { patchCache.put(cacheKey, page) } }
+                // A private window's page goes to its own store: the cache file is the page itself, so where it lands
+                // decides whether it outlives the window. Bypassing the cache still means no file at all.
+                val store = if (privatePage) privatePatches else patchCache
+                if (!bypassCache) writesInFlight += cacheWrites.launch { runCatching { store.put(cacheKey, page) } }
                 onStage(Stage.DONE)
                 // Durations only (no text, no URLs): where a slow page spent its time.
                 android.util.Log.i(

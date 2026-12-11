@@ -80,6 +80,9 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -325,6 +328,11 @@ fun ReaderScreen(
                     override fun clearCache() = webView.clearCache(true)
                     override fun clearHistory() = webView.clearHistory()
                     override fun clearFormData() = webView.clearFormData()
+                    // The pages this window translated: its own store, so the whole of it goes at once. Its own scope,
+                    // because the screen is already on its way out and the view model's scope goes with it.
+                    override fun clearPatches() {
+                        CoroutineScope(Dispatchers.IO).launch { vm.privatePatches.clear() }
+                    }
                 },
             )
         }

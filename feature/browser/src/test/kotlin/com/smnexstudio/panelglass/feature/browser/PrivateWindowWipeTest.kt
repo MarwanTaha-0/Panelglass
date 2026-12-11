@@ -16,13 +16,14 @@ class PrivateWindowWipeTest {
         override fun clearCache() { wiped += "cache" }
         override fun clearHistory() { wiped += "history" }
         override fun clearFormData() { wiped += "form data" }
+        override fun clearPatches() { wiped += "patches" }
     }
 
     @Test
     fun closingAPrivateWindowWipesEverySurfaceTheWebViewKept() {
         val store = Recording()
         wipePrivateWindow(store)
-        assertEquals(listOf("cookies", "web storage", "cache", "history", "form data"), store.wiped)
+        assertEquals(listOf("cookies", "web storage", "cache", "history", "form data", "patches"), store.wiped)
     }
 
     /** One surface refusing to clear must not stop the others: a failure on the way out still leaves the rest wiped. */
@@ -35,8 +36,9 @@ class PrivateWindowWipeTest {
             override fun clearCache() { wiped += "cache" }
             override fun clearHistory() { wiped += "history" }
             override fun clearFormData() { wiped += "form data" }
+            override fun clearPatches() { wiped += "patches" }
         }
         wipePrivateWindow(store)
-        assertEquals(listOf("web storage", "cache", "history", "form data"), store.wiped)
+        assertEquals(listOf("web storage", "cache", "history", "form data", "patches"), store.wiped)
     }
 }

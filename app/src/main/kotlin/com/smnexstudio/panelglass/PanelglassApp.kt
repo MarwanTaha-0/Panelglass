@@ -39,6 +39,8 @@ class PanelglassApp : Application() {
     @Inject lateinit var packs: LanguagePackStore
     @Inject lateinit var settingsRepo: SettingsRepository
     @Inject lateinit var patchCache: PatchCache
+    /** The private window's own patch store: emptied at every start, because a kill never runs the window's close. */
+    @Inject @com.smnexstudio.panelglass.core.data.cache.PrivatePatches lateinit var privatePatches: PatchCache
     @Inject lateinit var userFonts: UserFontStore
     @Inject lateinit var lama: LamaInpainter
     @Inject lateinit var mangaOcrStore: MangaOcrStore
@@ -57,6 +59,10 @@ class PanelglassApp : Application() {
         if (LlmCompare.trigger(this) != null) {
             CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { LlmCompare.run(this@PanelglassApp, locals, modelStores) }
         }
+        // A private window deletes its own patch store when it closes. A crash or a swipe-kill never runs that close,
+        // so the store is emptied again here, before anything can read it: the pages of a window that no longer exists
+        // are gone by the time the app can show anything.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { privatePatches.clear() }
         // The page cache cap follows Settings › Storage: applied at every start, and the moment he moves it.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             settingsRepo.settings.map { it.pageCacheMb }.distinctUntilChanged()

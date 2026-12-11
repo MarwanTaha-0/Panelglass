@@ -203,6 +203,8 @@ class ReaderViewModel @Inject constructor(
     val warmup: ReaderWarmup,
     private val glossary: GlossaryRepository,
     private val localModelUse: LocalModelUse,
+    /** The private window's own patch store, emptied when that window closes and again at every app start. */
+    @com.smnexstudio.panelglass.core.data.cache.PrivatePatches val privatePatches: com.smnexstudio.panelglass.core.data.cache.PatchCache,
 ) : ViewModel(), MangaWebViewClient.Listener {
 
     private val _ui = MutableStateFlow(ReaderUiState())
@@ -741,7 +743,11 @@ class ReaderViewModel @Inject constructor(
         val bypass = bypassCacheOnce; bypassCacheOnce = false
         var failure: EngineFailure? = null
         try {
-            val result = pipeline.translate(ImageSource.Native(c.bitmap), cfg, imageId = "screen", roi = roi, bypassCache = bypass) { patch ->
+            val result = pipeline.translate(
+                ImageSource.Native(c.bitmap), cfg, imageId = "screen", roi = roi, bypassCache = bypass,
+                // A private window's page is written to its own store, which the close deletes whole.
+                privatePage = privateWindow,
+            ) { patch ->
                 // onPatch runs on the pipeline's worker: decode here, never in composition.
                 val img = decodePatch(patch) ?: return@translate
                 val vx = (patch.xPct / 100f * w).toInt(); val vy = (patch.yPct / 100f * h).toInt()
