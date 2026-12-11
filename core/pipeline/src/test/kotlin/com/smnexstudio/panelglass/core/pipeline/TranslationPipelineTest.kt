@@ -296,13 +296,18 @@ class TranslationPipelineTest {
         assertEquals("a private page wrote to the shared sfx table", 0, sfxRows())
     }
 
-    /** Outside a private window the setting decides: with Replace on, the sound effect goes to the engine as any text. */
+    /**
+     * Outside a private window the setting decides: with Replace on the sound effect is translated like any other text
+     * (by the bundled dictionary or the engine, whichever answers first), so it comes back as a translation.
+     */
     @Test fun anOrdinaryWindowTranslatesSoundEffectsWhenTheSettingSaysSo() = runBlocking<Unit> {
         val runner = EchoRunner().also { useRunner(it) }
         detector.sfx = true
         val (r, _) = run(sfxPage(), c = cfg.copy(sfxMode = SfxMode.REPLACE))
-        assertEquals("the engine was asked about the sound effect", 1, runner.calls)
-        assertEquals("the sound effect is still a region", 1, r.getOrThrow().regionCount)
+        val page = r.getOrThrow()
+        assertEquals("the sound effect is still a region", 1, page.regionCount)
+        assertEquals("the sound effect was left untranslated with Replace on", 1, page.contextPairs.size)
+        assertTrue("no more than the one call it needs", runner.calls <= 1)
     }
 
     /**
