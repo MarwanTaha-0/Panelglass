@@ -108,6 +108,44 @@ class SfxCacheLimitTest {
     }
 
     /**
+     * Deleting one page takes that page's translations and leaves the rest of the chapter alone.
+     *
+     * The record is kept per chapter, so a delete that forgot the whole chapter threw away the cache rows of the pages
+     * that stayed with it - rows nothing could put back, and translations the next open pays for again.
+     */
+    @Test fun aDeletedPageTakesOnlyItsOwnSoundEffects() = runBlocking<Unit> {
+        val mangaId = repo.createManga(Manga(title = "M", srcLang = Lang.JA, tgtLang = Lang.EN))
+        fun newPage(index: Int): StudioPage {
+            val (rel, dir) = files.newPageDir()
+            File(dir, "original.png").writeText("art")
+            return StudioPage(chapterId = 0, index = index, file = "$rel/original.png", width = 10, height = 20)
+        }
+        val chapterId = repo.import(
+            ImportTarget.NewChapter(mangaId, Chapter(mangaId = 0, number = 1f)), listOf(newPage(0), newPage(1)),
+        )
+        val texts = listOf("ドン", "バン")
+        val pages = db.studio().pages(chapterId)
+        pages.forEachIndexed { i, p ->
+            db.studio().insertBubbles(
+                listOf(
+                    Bubble(
+                        pageId = p.id, order = 0, kind = RegionKind.SFX,
+                        polygon = listOf(Pt(0f, 0f), Pt(1f, 0f), Pt(0f, 1f)), sourceText = texts[i],
+                    ),
+                ),
+            )
+        }
+        val keys = texts.map { SfxCacheEntry.keyOf(TextNorm.sfxKey(it), Lang.JA, Lang.EN) }
+        sfx.store(keys.associateWith { "x" })
+        sfx.record(chapterId, keys)
+
+        repo.deletePages(listOf(pages[0].id))
+
+        assertEquals("the page that stayed keeps its translation", setOf(keys[1]), sfx.lookup(keys).keys)
+        assertEquals("and its record", listOf(keys[1]), db.sfxKeyChapter().keysOf(chapterId))
+    }
+
+    /**
      * A chapter takes the keys it recorded with it, even when nothing it holds now would produce them.
      *
      * This chapter has no bubbles at all, so nothing in it can be read back into a key: the only thing that ties the

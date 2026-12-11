@@ -233,7 +233,10 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
         val chapters = pages.map { it.chapterId }.distinct().mapNotNull { dao.chapter(it) }
         if (chapters.isEmpty()) return@withLock
         dao.manga(chapters.first().mangaId)?.let { forgetSfx(bubbles, it) }
-        forgetRecordedSfx(chapters.map { it.id })
+        // Only the keys of the pages that went: forgetSfx above named them from their own bubbles, and what has to go
+        // from the record is the lines pointing at rows the cache no longer holds. Forgetting the whole chapter here
+        // took the translations of the pages that stayed with it, for a page they were never about.
+        db.sfxCache().deleteOrphanRecords()
         val id = newTrashId()
         val snapshot = TrashSnapshot(
             chapters = chapters.map { c ->
