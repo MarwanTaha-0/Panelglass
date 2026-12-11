@@ -9,7 +9,9 @@ import com.smnexstudio.panelglass.core.model.EngineId
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -41,6 +43,9 @@ class PageTranslator @Inject constructor() {
     private val ready = HashSet<String>()
     private val lock = Mutex()
 
+    /** Texts in flight: the page's own blocks, queued rather than all at once on the phone's single native model. */
+    private val parallel = Semaphore(MAX_PARALLEL)
+
     /**
      * The ML Kit tag of [sample]'s language, or null. [hint] is the page's `<html lang>`, used only when the text
      * itself is inconclusive (too short, mixed scripts).
@@ -64,7 +69,9 @@ class PageTranslator @Inject constructor() {
         if (texts.isEmpty() || srcTag == tgtTag) return texts
         val t = translator(srcTag, tgtTag)
         val out = coroutineScope {
-            texts.map { text -> async { runCatching { t.translate(text) }.getOrNull() } }.map { it.await() }
+            texts.map { text ->
+                async { parallel.withPermit { runCatching { t.translate(text) }.getOrNull() } }
+            }.map { it.await() }
         }
         if (out.all { it == null }) throw EngineException(EngineFailure.Unavailable(EngineId.GOOGLE, "Translation failed"))
         return out.mapIndexed { i, s -> s ?: texts[i] }
@@ -96,6 +103,8 @@ class PageTranslator @Inject constructor() {
     }
 
     companion object {
+        /** Texts one page may have in flight. */
+        const val MAX_PARALLEL = 4
         private const val MAX_PAIRS = 3
 
         /** Every language ML Kit translates, as ML Kit tags. */

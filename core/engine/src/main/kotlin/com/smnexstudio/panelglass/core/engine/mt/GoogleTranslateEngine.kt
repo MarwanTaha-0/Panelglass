@@ -16,7 +16,9 @@ import com.smnexstudio.panelglass.core.model.TranslatedItem
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -44,6 +46,13 @@ class GoogleTranslateEngine @Inject constructor() : TranslationEngine {
     private val translators = HashMap<String, PairTranslator>()
     private val ready = HashSet<String>()
     private val lock = Mutex()
+
+    /**
+     * Translations in flight. ML Kit's translator is one native session on a phone, and a page used to start one call
+     * per bubble at once: 60 on a 60-bubble page, on a device that cannot take it. [MAX_PARALLEL] keeps the page's
+     * calls in a short queue instead.
+     */
+    private val parallel = Semaphore(MAX_PARALLEL)
 
     /** Production builds ML Kit clients; tests swap in a scripted translator. */
     var translatorFactory: (src: Lang, tgt: Lang) -> PairTranslator = { src, tgt -> MlKitPairTranslator(tag(src), tag(tgt)) }
@@ -85,11 +94,13 @@ class GoogleTranslateEngine @Inject constructor() : TranslationEngine {
         return coroutineScope {
             req.items.map { item ->
                 async {
-                    val input = sourceGlossary(if (ja) JaPrep.prepare(item.text, names) else item.text, req.glossary)
-                    val out = try { t.translate(input) } catch (e: Exception) {
-                        throw EngineException(EngineFailure.Unavailable(id, "Translation failed"), e)
+                    parallel.withPermit {
+                        val input = sourceGlossary(if (ja) JaPrep.prepare(item.text, names) else item.text, req.glossary)
+                        val out = try { t.translate(input) } catch (e: Exception) {
+                            throw EngineException(EngineFailure.Unavailable(id, "Translation failed"), e)
+                        }
+                        TranslatedItem(item.i, applyGlossary(echoFallback(item.text, out, req), req.glossary))
                     }
-                    TranslatedItem(item.i, applyGlossary(echoFallback(item.text, out, req), req.glossary))
                 }
             }.map { it.await() }
         }
@@ -131,6 +142,8 @@ class GoogleTranslateEngine @Inject constructor() : TranslationEngine {
     }
 
     companion object {
+        /** Translations one page may have in flight. */
+        const val MAX_PARALLEL = 4
         private const val MAX_NAMES = 200
         private val LATIN_TARGETS = setOf(Lang.EN, Lang.ES, Lang.FR, Lang.DE, Lang.IT, Lang.PT, Lang.ID, Lang.VI)
 
