@@ -447,7 +447,9 @@ fun PageCanvas(
             )
             TileGrid.sampleFor(v.scale, src.baseSample)?.let { sample ->
                 for (k in TileGrid.visible(t.visiblePage(v), sample, src.pageW, src.pageH)) {
-                    val bmp = src[k] ?: continue
+                    // Read and drawn in two steps: PageTiles.load evicts and recycles on another thread, so a tile the
+                    // cache handed back can be dead by the time it is drawn - the same guard the base gets above.
+                    val bmp = src[k]?.takeIf { !it.isRecycled } ?: continue
                     val r = t.toScreen(v, TileGrid.rect(k, src.pageW, src.pageH))
                     drawImage(
                         bmp.asImageBitmap(),
