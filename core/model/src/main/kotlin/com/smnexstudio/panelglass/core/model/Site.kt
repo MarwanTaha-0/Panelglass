@@ -114,8 +114,12 @@ data class SfxKeyChapter(val key: String, val chapterId: Long)
 /**
  * A name or term always rendered the same way in one series. A character's entry may carry the [pronoun] the source
  * language leaves out (Japanese and Korean drop the subject), which the AI engines are told.
+ *
+ * One row per series and term, held by the table itself: a series has one rendering of a name, and a second write of the
+ * same source has to replace the first rather than sit beside it. Without the index, `upsert`'s REPLACE had nothing to
+ * conflict with, and every entry written with id 0 ("remember this effect") added a row of its own.
  */
-@Entity(tableName = "glossary")
+@Entity(tableName = "glossary", indices = [Index(value = ["seriesKey", "source"], unique = true)])
 data class GlossaryEntry(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val seriesKey: String,

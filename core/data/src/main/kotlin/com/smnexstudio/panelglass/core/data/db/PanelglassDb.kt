@@ -25,7 +25,7 @@ import com.smnexstudio.panelglass.core.model.UserFont
  */
 object DbSchema {
     /** Bump this with the annotation; everything that needs the number reads it here. */
-    const val VERSION = 8
+    const val VERSION = 9
 }
 
 @Database(
@@ -58,7 +58,7 @@ abstract class PanelglassDb : RoomDatabase() {
          * that is actually on the phone.
          */
         val MIGRATIONS: Array<Migration> get() =
-            arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+            arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
     }
 }
 
@@ -126,5 +126,25 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS `sfx_key_chapter` (`key` TEXT NOT NULL, `chapterId` INTEGER NOT NULL, PRIMARY KEY(`key`, `chapterId`))")
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_sfx_key_chapter_chapterId` ON `sfx_key_chapter` (`chapterId`)")
+    }
+}
+
+/**
+ * 8 -> 9: one glossary row per term, held by the table instead of by the code that writes it.
+ *
+ * The table had no key but its own id, so the REPLACE that saves a term had nothing to conflict with: a term written
+ * with id 0 - which is how "remember this effect" writes one - was added again every time it was tapped, and the
+ * translation a series was handed was whichever of the rows was read last. The unique index is what makes that write a
+ * replacement. Rows already in the file are folded first, keeping the highest id of each pair: that is the row saved
+ * last, so the user's newest rendering is the one that survives, and the alternative - refusing the file - is not
+ * something this app does.
+ */
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "DELETE FROM `glossary` WHERE `id` NOT IN " +
+                "(SELECT MAX(`id`) FROM `glossary` GROUP BY `seriesKey`, `source`)",
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_glossary_seriesKey_source` ON `glossary` (`seriesKey`, `source`)")
     }
 }
