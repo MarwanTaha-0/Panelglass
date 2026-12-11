@@ -143,7 +143,7 @@ private class StudioRig(context: Context) {
     init {
         val repo = StudioRepository(db, StudioFiles(File(root, "studio")))
         val translator = StudioTranslator(repo, NoStages, NoLoader, NoEngines, settings)
-        vm = StudioHomeViewModel(repo, Covers(context, repo, OkHttpClient()), StudioBatchRunner(translator, repo, settings), settings)
+        vm = StudioHomeViewModel(repo, Covers(context, repo, OkHttpClient()), StudioBatchRunner(translator, repo, settings), settings, context)
     }
 
     /** Only the files sit outside the database: an in-memory one dies with the test. */

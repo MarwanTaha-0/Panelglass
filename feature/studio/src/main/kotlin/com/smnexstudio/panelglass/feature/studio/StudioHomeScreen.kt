@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.feature.studio
 
 import com.smnexstudio.panelglass.core.ui.languagePair
+import android.content.Context
 import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -72,6 +73,7 @@ import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
+import com.smnexstudio.panelglass.core.ui.AppLocale
 import com.smnexstudio.panelglass.core.ui.IconTile
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.SkeletonTile
@@ -94,6 +96,7 @@ import com.smnexstudio.panelglass.feature.studio.importer.ImportSource
 import com.smnexstudio.panelglass.feature.studio.source.MihonTile
 import com.smnexstudio.panelglass.feature.studio.translate.StudioBatchRunner
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import kotlin.math.roundToInt
@@ -133,9 +136,17 @@ class StudioHomeViewModel @Inject constructor(
     private val covers: Covers,
     private val batch: StudioBatchRunner,
     settingsRepo: SettingsRepository,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
     val query = MutableStateFlow("")
     val sort = MutableStateFlow(MangaSort.NEWEST)
+
+    /**
+     * The language the app is drawn in, which is the one a title is sorted by. Read from the app's own locale rather
+     * than the phone's: on Android 13+ a per-app language does not move `Locale.getDefault()`, so an Arabic app on an
+     * English phone sorted its Arabic titles by the English alphabet.
+     */
+    private fun appLocale(): Locale = Locale.forLanguageTag(AppLocale.current(context))
 
     /**
      * The series a batch is on right now and how far through that batch it is, or null when nothing is running.
@@ -164,8 +175,10 @@ class StudioHomeViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val mangas: StateFlow<List<MangaTile>?> = combine(all, query, sort) { list, q, s ->
-        list?.let { sorted(filtered(it, q), s) }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        list?.let { sorted(filtered(it, q), s, appLocale()) }
+        // Off the main thread: the sort itself is work on every title in the library, and reading the app's locale on
+        // Android 12 is a preferences read.
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /**
      * "Continue reviewing" on wide screens: up to three chapters with something translated and a page not reviewed

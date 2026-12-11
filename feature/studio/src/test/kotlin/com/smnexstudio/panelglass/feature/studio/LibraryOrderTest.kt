@@ -4,6 +4,7 @@ import com.smnexstudio.panelglass.core.data.db.MangaSummary
 import com.smnexstudio.panelglass.core.model.Manga
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import java.util.Locale
 
 /** The Studio library's search (title or alternative title) and its two orders. */
 class LibraryOrderTest {
@@ -24,5 +25,17 @@ class LibraryOrderTest {
         val reordered = listOf(tile(1, "b", created = 5), tile(2, "A", created = 9), tile(3, "c", created = 1))
         assertEquals(listOf(2L, 1L, 3L), StudioHomeViewModel.sorted(reordered, MangaSort.NEWEST).map { it.summary.manga.id })
         assertEquals(listOf(2L, 1L, 3L), StudioHomeViewModel.sorted(reordered, MangaSort.TITLE).map { it.summary.manga.id })
+    }
+
+    /**
+     * An Arabic library in the Arabic alphabet: alef, then ba, then meem. Compared as characters instead, the hamza form
+     * of alef fell past the end of the alphabet and a vowel mark pushed a name away from the same name without one.
+     */
+    @Test fun arabicTitlesSortByTheArabicAlphabet() {
+        val arabic = listOf(tile(1, "محمد"), tile(2, "مُحمد"), tile(3, "أحمد"), tile(4, "بكر"))
+        assertEquals(
+            listOf(3L, 4L, 1L, 2L),
+            StudioHomeViewModel.sorted(arabic, MangaSort.TITLE, Locale.forLanguageTag("ar")).map { it.summary.manga.id },
+        )
     }
 }
