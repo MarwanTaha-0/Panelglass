@@ -82,7 +82,10 @@ class LocalSave(private val target: ExportTarget) {
         // A chapter folder is written into again only when this tool made it, or when the gate's "run it anyway" answer
         // for this chapter said so. One the user's own tool made is never replaced, however well its number matches: an
         // answer nobody gave is not permission, and a page he made is not ours to lose.
-        val reuse = found != null && (replace || isOurs(found.id))
+        // Whether the folder is this tool's own work. It decides two things: that the folder may be written into again,
+        // and that the pages it no longer holds are this tool's to take away.
+        val mine = found != null && isOurs(found.id)
+        val reuse = found != null && (replace || mine)
         val dir = if (reuse && found != null) {
             found.id
         } else {
@@ -110,6 +113,10 @@ class LocalSave(private val target: ExportTarget) {
             pages.forEachIndexed { index, name ->
                 write(dir, name, mimeOf(name), created) { out -> body(index, out) }
             }
+            // A chapter written again over its own folder holds exactly the pages it has now. A page left behind by an
+            // earlier, longer write would be read back as part of the chapter (Mihon takes every image in the folder as
+            // a page), so it goes. Only a folder this tool made, and only names that are one of its own page files.
+            if (mine) dropStalePages(dir, names)
             // Mihon's local source reads a chapter's number and title from this file; only a folder this call created
             // gets one, so a folder that was already there keeps whatever it had.
             if (!reusedChapter) {
@@ -156,6 +163,20 @@ class LocalSave(private val target: ExportTarget) {
             if (existing.none { it.name.equals(candidate, ignoreCase = true) }) return candidate
         }
         return base.take(ExportNames.MAX_NAME - 12).trimEnd('.', ' ') + "$BESIDE $MAX_TRIES"
+    }
+
+    /**
+     * Removes the page files of a folder this tool wrote that the chapter no longer has.
+     *
+     * Pages are named by how many there are (`001.png` … `020.png`), so a chapter that comes back shorter leaves the
+     * tail of the last write behind, and every image in the folder is a page to Mihon. Nothing else in the folder is
+     * ever removed: a name that is not one of this tool's own page files is left exactly where it is.
+     */
+    private fun dropStalePages(dir: String, names: List<String>) {
+        val keep = names.toSet()
+        runCatching { target.list(dir) }.getOrDefault(emptyList())
+            .filter { !it.isDir && it.name !in keep && ExportNames.isPageFile(it.name) }
+            .forEach { stale -> runCatching { target.delete(stale) } }
     }
 
     /** Writes [name] into [dir] and records the entry it created, so a failure can take it back. */
