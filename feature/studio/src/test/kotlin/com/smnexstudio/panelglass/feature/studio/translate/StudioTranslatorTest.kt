@@ -71,6 +71,32 @@ class StudioTranslatorTest {
     private val stages = ScriptedStages()
     private val resolver = FakeResolver()
 
+    /**
+     * The phone's own room is not the engine's failure.
+     *
+     * A full disk, a clean layer that could not be written and a page too big to hold are one page's write: stopping the
+     * whole run on them said "the engine failed", which names nothing he can do, and left the rest of the series in a row
+     * about a shared failure. They are the page's own now, and a batch stops on [StudioTranslator.outOfRoom] instead,
+     * with the reason that has a fix.
+     */
+    @Test fun thePhonesOwnRoomIsNotASharedEngineFailure() {
+        val full = EngineFailure.Unavailable(EngineId.GOOGLE, StudioTranslator.STORAGE_FULL)
+        val layer = EngineFailure.Unavailable(EngineId.GOOGLE, StudioTranslator.CLEAN_WRITE_FAILED)
+        val big = EngineFailure.Unavailable(EngineId.GOOGLE, StudioTranslator.OUT_OF_MEMORY)
+
+        assertFalse("a full disk is this page's write", StudioTranslator.stopsTheRun(full))
+        assertFalse("and so is a clean layer that could not be written", StudioTranslator.stopsTheRun(layer))
+        assertFalse("and a page too big to hold", StudioTranslator.stopsTheRun(big))
+
+        assertTrue("a full disk does stop the batch", StudioTranslator.outOfRoom(full))
+        assertFalse("a layer that would not write does not", StudioTranslator.outOfRoom(layer))
+        assertTrue(
+            "a missing key still stops every chapter the same way",
+            StudioTranslator.stopsTheRun(EngineFailure.MissingKey(EngineId.GEMINI)),
+        )
+        assertFalse(StudioTranslator.outOfRoom(EngineFailure.MissingKey(EngineId.GEMINI)))
+    }
+
     @Before fun setUp() {
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
         root = File(context.filesDir, "translator-test").apply { deleteRecursively(); mkdirs() }

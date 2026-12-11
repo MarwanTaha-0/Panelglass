@@ -788,7 +788,9 @@ private fun fixFor(problem: BatchProblem): ProblemFix = when (problem.kind) {
     ProblemKind.CHAPTER_COPY_FAILED -> ProblemFix.RETRY
     ProblemKind.SAVE_FAILED -> when (problem.failure) {
         SaveFailure.NO_LOCAL, SaveFailure.NO_SERIES_FOLDER, SaveFailure.NO_CHAPTER_FOLDER -> ProblemFix.PICK_FOLDER
-        SaveFailure.NO_SPACE -> ProblemFix.NOTHING
+        // A full phone is not a dead end: the picker is the one answer that can put the chapter somewhere with room,
+        // and its own answer runs the remainder, which is what the row's sentence already tells him to do.
+        SaveFailure.NO_SPACE -> ProblemFix.PICK_FOLDER
         SaveFailure.WRITE_FAILED, SaveFailure.PAGE_FAILED -> ProblemFix.RETRY
         null -> ProblemFix.RETRY
     }

@@ -682,6 +682,30 @@ class StudioBatchRunnerTest {
         assertTrue(translated(good))
     }
 
+    /**
+     * A phone with no room left stops the batch on the one row that has a fix.
+     *
+     * It used to be filed as a shared engine failure, whose row says the batch stopped on something every chapter would
+     * hit and offers nothing: the answer is space, or a folder on a card that has some, and that is the picker's answer.
+     */
+    @Test fun aPhoneWithNoRoomStopsTheBatchOnSomethingHeCanFix() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        stages.throwInstead = EngineFailure.Unavailable(EngineId.GOOGLE, StudioTranslator.STORAGE_FULL)
+        val runner = runnerFor(translator())
+        runner.start(listOf(first, second))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+
+        val rows = settings.studioProblems()
+        val failed = rows.first { it.kind == ProblemKind.SAVE_FAILED }
+        assertEquals("the reason is the space", SaveFailure.NO_SPACE, failed.failure)
+        assertEquals("and it is kept in the writer's own words", StudioTranslator.STORAGE_FULL, failed.detail)
+        assertTrue(
+            "the chapters behind it are on a row that can be started again",
+            rows.any { it.kind == ProblemKind.SAVE_STOPPED },
+        )
+    }
+
     @Test fun theReasonAChapterFailedIsOnItsRow() = runBlocking<Unit> {
         // A page the engine could not answer for in time is that page's failure, not the batch's: the run stops the
         // chapter, and the reason it stopped is what the row has to carry.
@@ -856,6 +880,9 @@ class StudioBatchRunnerTest {
 
         /** Pages whose translation throws, so a chapter can fail on its own content the way a bad page does. */
         val failOn = mutableSetOf<String>()
+
+        /** A failure every page throws, for the ones that are the phone's own state rather than a page's content. */
+        var throwInstead: EngineFailure? = null
         private fun name(b: Bitmap) = "p${b.density}"
 
         override suspend fun detect(bitmap: Bitmap, cfg: TranslateConfig): List<TextRegion> {
@@ -884,6 +911,7 @@ class StudioBatchRunnerTest {
         ): TranslationPipeline.StudioTranslation {
             val n = name(bitmap)
             log += "translate $n"
+            throwInstead?.let { throw EngineException(it) }
             if (n in failOn) throw EngineException(EngineFailure.Unavailable(EngineId.GOOGLE, "Watchdog: translate 50s"))
             val out = regions.map { "EN:" + it.text }
             return TranslationPipeline.StudioTranslation(regions, out, regions.zip(out) { r, t -> ContextPair(r.text, t) }.takeLast(2))

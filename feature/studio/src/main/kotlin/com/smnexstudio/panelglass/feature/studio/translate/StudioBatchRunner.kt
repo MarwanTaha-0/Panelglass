@@ -652,6 +652,15 @@ class StudioBatchRunner @Inject constructor(
             // the batch stops instead of walking the rest of the series into it.
             if (end.phase == RunPhase.FAILED) {
                 val failure = end.failure
+                // The phone ran out of room: every chapter behind this one would fail at the same byte, and the fix is
+                // space rather than the engine. The chapter is recorded with the reason that has a fix, and the batch
+                // stops on a save failure the folder picker can answer.
+                val noRoom = (failure as? EngineFailure.Unavailable)?.takeIf { StudioTranslator.outOfRoom(it) }
+                if (noRoom != null) {
+                    record(chapterId, ProblemKind.SAVE_FAILED, detail = noRoom.reason, failure = SaveFailure.NO_SPACE)
+                    recordStopped(q.items.drop(index).map { it.chapterId }, ProblemKind.SAVE_STOPPED)
+                    break
+                }
                 if (failure != null && StudioTranslator.stopsTheRun(failure)) {
                     // The chapters behind this one are not abandoned: the whole remainder goes on the problem list as
                     // one entry that can be started again, so fixing the key or the connection brings them back.

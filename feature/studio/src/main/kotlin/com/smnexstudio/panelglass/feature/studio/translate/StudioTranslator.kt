@@ -679,10 +679,25 @@ class StudioTranslator @Inject constructor(
             // A page too large to hold is that page's failure, not the batch's: the next page may decode, and a series
             // is not worth stopping over one strip. Everything else an Unavailable says (no key, no model, no quota, no
             // network) fails every page behind it the same way, and that is what stopping the run is for.
+            //
+            // The phone's own room is not one of those. A full disk, a clean layer that could not be written and a page
+            // too big to hold are this page's own failure: they are recorded as the page failure they are, and the batch
+            // decides what to do about them - [outOfRoom] is the one that stops it, because space is not the engine's
+            // fault and "the engine failed" is not what the row should say about it.
             is EngineFailure.Unavailable ->
-                !f.reason.startsWith("Watchdog") && f.reason != UNREADABLE_PAGE && f.reason != OUT_OF_MEMORY
+                !f.reason.startsWith("Watchdog") && f.reason != UNREADABLE_PAGE && f.reason != OUT_OF_MEMORY &&
+                    f.reason != STORAGE_FULL && f.reason != CLEAN_WRITE_FAILED
             else -> true
         }
+
+        /**
+         * Whether the phone had no room left to write in.
+         *
+         * Every chapter behind this one would hit the same wall, so a batch stops on it - but not as a shared engine
+         * failure, which names nothing he can do: it stops on a save failure whose reason is the space, and whose row
+         * offers the folder picker, because another folder may be on a card that has room.
+         */
+        fun outOfRoom(f: EngineFailure): Boolean = f is EngineFailure.Unavailable && f.reason == STORAGE_FULL
 
         fun encode(f: EngineFailure): String = json.encodeToString(EngineFailure.serializer(), f)
         // Written on a failed page but never read back: the tile says "failed" and nothing names the reason yet.
