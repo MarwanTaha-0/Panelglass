@@ -430,9 +430,9 @@ private fun BatchRing(progress: Float, modifier: Modifier = Modifier) {
 }
 
 /**
- * The text under a cover, always the same height so every tile in a row lines up: the title on two lines (a short
- * one keeps its second line empty), the chapters and the reviewed count on a line each (a third of the screen has
- * no room for both on one), and the progress bar.
+ * The text under a cover, always the same height so every tile in a row lines up: the title on two lines (a short one
+ * keeps its second line empty) and the chapter count under it. The reviewed count and the progress bar that used to
+ * sit here are one tap in, on the series screen (see [MangaCard]).
  */
 @Composable
 private fun CardText(title: String, chapters: String, faded: Boolean = false) {
