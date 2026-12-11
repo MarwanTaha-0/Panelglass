@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.feature.browser
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -42,6 +43,29 @@ class PrefetchNetworkTest {
             "an unanswerable network blocked prepare-ahead",
             prefetchAllowed(wifiOnly = true, network = PrefetchNetwork.UNKNOWN),
         )
+    }
+
+    /**
+     * The hidden-window control is drawn only where prepare-ahead may run. On a refused network it is withheld in every
+     * state it could have had, because a tap there would record an ask that nothing follows.
+     */
+    @Test
+    fun theHiddenWindowControlIsWithheldOnANetworkPrepareAheadRefuses() {
+        HiddenWindowOffer.entries.forEach { offer ->
+            assertEquals(
+                "the hidden-window control was drawn on a network prepare-ahead refuses: $offer",
+                HiddenWindowOffer.NONE,
+                hiddenWindowOfferOnNetwork(offer, prepareAheadMayRun = false),
+            )
+        }
+    }
+
+    /** On a network prepare-ahead runs on, the control keeps whatever state the site and its proof gave it. */
+    @Test
+    fun theHiddenWindowControlKeepsItsStateWhenPrepareAheadMayRun() {
+        HiddenWindowOffer.entries.forEach { offer ->
+            assertEquals(offer, hiddenWindowOfferOnNetwork(offer, prepareAheadMayRun = true))
+        }
     }
 
     @Test

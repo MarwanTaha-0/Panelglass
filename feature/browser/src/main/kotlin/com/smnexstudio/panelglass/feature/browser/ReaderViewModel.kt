@@ -561,12 +561,19 @@ class ReaderViewModel @Inject constructor(
      * [OFFERED] only where the normal path cannot work at all - a site with nothing to fetch - because that is the one
      * place the hidden window is the difference between a prepared page and none. [DRAWN] once its proof has passed, and
      * [REFUSED] after a proof that failed, so the bar can say so instead of offering it again.
+     *
+     * The connection answers last: on a network prepare-ahead is refused on, the control is withheld rather than drawn
+     * dead, and it comes back by itself when the phone is on Wi-Fi again ([hiddenWindowOfferOnNetwork]).
      */
     fun hiddenWindowOffer(
         served: Boolean = hiddenServed.value,
         testing: Boolean = prefetchChecking.value,
         off: Set<String> = hiddenWindowOff.value,
-    ): HiddenWindowOffer {
+    ): HiddenWindowOffer =
+        hiddenWindowOfferOnNetwork(hiddenWindowOfferFor(served, testing, off), prefetchMayRunNow())
+
+    /** The offer this site, engine and zoom would get if the connection allowed prepare-ahead at all. */
+    private fun hiddenWindowOfferFor(served: Boolean, testing: Boolean, off: Set<String>): HiddenWindowOffer {
         val host = runCatching { java.net.URI(_ui.value.url).host.orEmpty() }.getOrDefault("")
         val engine = _ui.value.config?.engineId?.name ?: return HiddenWindowOffer.NONE
         if (host.isBlank()) return HiddenWindowOffer.NONE

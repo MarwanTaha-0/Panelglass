@@ -41,3 +41,13 @@ fun currentPrefetchNetwork(context: Context): PrefetchNetwork {
         else -> PrefetchNetwork.OTHER
     }
 }
+
+/**
+ * The hidden-window control on the connection the phone is on.
+ *
+ * That control exists only to prepare pages ahead, and prepare-ahead does not run on a network the setting refuses.
+ * Drawn there it would be a button that does nothing: the tap records the ask, and the proof behind it never runs. So it
+ * is withheld rather than drawn dead, and it comes back on its own the next time the reader is on Wi-Fi.
+ */
+fun hiddenWindowOfferOnNetwork(offer: HiddenWindowOffer, prepareAheadMayRun: Boolean): HiddenWindowOffer =
+    if (prepareAheadMayRun) offer else HiddenWindowOffer.NONE
