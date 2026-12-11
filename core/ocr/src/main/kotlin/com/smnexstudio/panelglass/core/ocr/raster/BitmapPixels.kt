@@ -14,6 +14,8 @@ class BitmapPixelSource(private val bitmap: Bitmap) : PixelSource {
         if (!r.isEmpty) bitmap.getPixels(out, 0, r.width, r.left, r.top, r.width, r.height)
         return Raster(r.width, r.height, out)
     }
+
+    override fun downsampledGray(factor: Int): Gray = BitmapGray.downsampled(bitmap, factor)
 }
 
 object BitmapGray {

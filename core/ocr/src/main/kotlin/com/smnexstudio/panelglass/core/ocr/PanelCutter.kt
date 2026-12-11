@@ -32,8 +32,9 @@ class PanelCutter(
         if (w <= 0 || h <= 0) return emptyList()
 
         val fullRect = IntRect(0, 0, w, h)
-        val fullCrop = pixels.crop(fullRect)
-        val gray = fullCrop.toGray().downsample(scaleFactor)
+        // Luminance at 1/[scaleFactor], read straight from the source: copying the page into an IntArray and then into a
+        // ByteArray was two full-page allocations per page, and a webtoon strip is tens of megabytes of each.
+        val gray = pixels.downsampledGray(scaleFactor)
 
         val thr = gray.otsuThreshold()
         val scaledPanels = recursiveCut(

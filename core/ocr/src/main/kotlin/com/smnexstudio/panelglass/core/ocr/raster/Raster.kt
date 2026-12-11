@@ -37,6 +37,12 @@ interface PixelSource {
     val height: Int
     /** [rect] is clamped to the image; the returned raster is the clamped size. */
     fun crop(rect: IntRect): Raster
+
+    /**
+     * The whole image as luminance at 1/[factor], box-averaged. The default copies the page into a raster and greys it,
+     * which is two full-page arrays; a source that holds a bitmap overrides this with a single row buffer ([BitmapGray]).
+     */
+    fun downsampledGray(factor: Int): Gray = crop(IntRect(0, 0, width, height)).toGray().downsample(factor)
 }
 
 class RasterPixelSource(private val raster: Raster) : PixelSource {
@@ -48,6 +54,8 @@ class RasterPixelSource(private val raster: Raster) : PixelSource {
         for (y in 0 until r.height) System.arraycopy(raster.argb, (r.top + y) * width + r.left, out, y * r.width, r.width)
         return Raster(r.width, r.height, out)
     }
+
+    override fun downsampledGray(factor: Int): Gray = raster.toGray().downsample(factor)
 }
 
 /** 8-bit luminance image. */
