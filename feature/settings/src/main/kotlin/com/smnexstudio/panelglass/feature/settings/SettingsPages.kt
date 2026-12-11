@@ -804,10 +804,21 @@ private fun StudioPage(vm: SettingsViewModel, onBack: (() -> Unit)?, onManageFon
                 secondary = stringResource(UiR.string.studio_only_charging_note),
             ) { vm.setStudioOnlyWhileCharging(it) }
             CardDivider()
+            // The phone's own strain, and his switch over it: a run that keeps going through a severe thermal state is
+            // how a phone gets throttled mid-series, but whether it stands aside is his to decide.
+            ToggleCardRow(
+                stringResource(UiR.string.set_auto_pause), s.studioAutoPause,
+                secondary = stringResource(UiR.string.set_auto_pause_note),
+            ) { vm.setStudioAutoPause(it) }
+            CardDivider()
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(UiR.string.set_studio_waits), fontWeight = FontWeight.W700, fontSize = 13.sp, color = Tokens.Ink)
-                WaitRule(Icons.Outlined.Thermostat, stringResource(UiR.string.set_wait_hot))
-                WaitRule(Icons.Outlined.BatterySaver, stringResource(UiR.string.set_wait_battery))
+                // The two the switch above governs are listed only while it is on: with it off a run does not wait for
+                // heat or a low battery, and a list that still said so would be describing another app.
+                if (s.studioAutoPause) {
+                    WaitRule(Icons.Outlined.Thermostat, stringResource(UiR.string.set_wait_hot))
+                    WaitRule(Icons.Outlined.BatterySaver, stringResource(UiR.string.set_wait_battery))
+                }
                 WaitRule(Icons.Outlined.WifiOff, stringResource(UiR.string.set_wait_network))
                 WaitRule(Icons.AutoMirrored.Outlined.MenuBook, stringResource(UiR.string.set_wait_reader))
             }

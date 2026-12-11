@@ -390,6 +390,8 @@
     <string name="action_resume">Tiếp tục</string>
     <string name="studio_only_charging">Studio chỉ chạy khi sạc</string>
     <string name="studio_only_charging_note">Chương Studio dùng Qwen hoặc Gemma sẽ chờ sạc. Trình đọc, Gemini và ML Kit không bị ảnh hưởng.</string>
+    <string name="set_auto_pause">Tạm dừng khi máy nóng hoặc pin yếu</string>
+    <string name="set_auto_pause_note">Lô sẽ chờ, nói lý do và tự chạy tiếp khi máy nguội đi hoặc được sạc lại.</string>
     <string name="studio_chapter_short">Ch. %1$s</string>
     <string name="studio_stage_new">Chưa dịch</string>
     <string name="studio_font">Phông</string>

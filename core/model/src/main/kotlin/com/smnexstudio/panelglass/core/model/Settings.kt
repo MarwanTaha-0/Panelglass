@@ -125,6 +125,12 @@ data class Settings(
      */
     val studioPageGapSeconds: Int = 0,
     /**
+     * Whether a Studio run stands aside while the phone is too hot or the battery is low, and carries on by itself when
+     * that clears (Settings › Studio). On by default: a run that keeps working through a severe thermal state is how a
+     * phone gets throttled mid-series. Off is a choice he can make, and then only the pauses he started himself stop it.
+     */
+    val studioAutoPause: Boolean = true,
+    /**
      * Where a Studio manga with no folder of its own is exported (Settings › Studio): a persisted SAF tree URI, or
      * null for `Download/Panelglass`.
      */

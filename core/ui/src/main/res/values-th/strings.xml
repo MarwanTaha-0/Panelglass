@@ -390,6 +390,8 @@
     <string name="action_resume">ทำต่อ</string>
     <string name="studio_only_charging">สตูดิโอทำงานเฉพาะขณะชาร์จ</string>
     <string name="studio_only_charging_note">ตอนในสตูดิโอที่ใช้ Qwen หรือ Gemma จะรอการชาร์จ ตัวอ่าน Gemini และ ML Kitไม่ได้รับผลกระทบ</string>
+    <string name="set_auto_pause">หยุดเมื่อเครื่องร้อนหรือแบตเตอรี่ต่ำ</string>
+    <string name="set_auto_pause_note">ชุดงานจะรอและบอกเหตุผล แล้วไปต่อเองเมื่อเครื่องเย็นลงหรือกลับมาชาร์จ</string>
     <string name="studio_chapter_short">ตอนที่ %1$s</string>
     <string name="studio_stage_new">ยังไม่ได้แปล</string>
     <string name="studio_font">ฟอนต์</string>

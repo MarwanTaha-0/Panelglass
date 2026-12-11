@@ -390,6 +390,8 @@
     <string name="action_resume">繼續</string>
     <string name="studio_only_charging">工作室僅在充電時執行</string>
     <string name="studio_only_charging_note">使用 Qwen 或 Gemma 的工作室章節會等待充電。閱讀器、Gemini 和 ML Kit不受影響。</string>
+    <string name="set_auto_pause">手機過熱或電量低時暫停</string>
+    <string name="set_auto_pause_note">任務會等待並說明原因，手機降溫或重新充電後自動繼續。</string>
     <string name="studio_chapter_short">第 %1$s 話</string>
     <string name="studio_stage_new">未翻譯</string>
     <string name="studio_font">字型</string>

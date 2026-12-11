@@ -390,6 +390,8 @@
     <string name="action_resume">再開</string>
     <string name="studio_only_charging">スタジオは充電中のみ実行</string>
     <string name="studio_only_charging_note">Qwen や Gemma を使うスタジオの章は充電を待ちます。リーダー、Gemini、ML Kitには影響しません。</string>
+    <string name="set_auto_pause">端末が熱い、またはバッテリーが少ないときに一時停止</string>
+    <string name="set_auto_pause_note">バッチは待機し、理由を表示します。端末が冷めるか充電が戻ると自動で再開します。</string>
     <string name="studio_chapter_short">第%1$s話</string>
     <string name="studio_stage_new">未翻訳</string>
     <string name="studio_font">フォント</string>

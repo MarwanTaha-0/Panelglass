@@ -390,6 +390,8 @@
     <string name="action_resume">다시 시작</string>
     <string name="studio_only_charging">충전 중에만 스튜디오 실행</string>
     <string name="studio_only_charging_note">Qwen 또는 Gemma를 쓰는 스튜디오 챕터는 충전기를 기다립니다. 리더, Gemini, ML Kit에는 영향이 없습니다.</string>
+    <string name="set_auto_pause">기기가 뜨겁거나 배터리가 부족하면 일시정지</string>
+    <string name="set_auto_pause_note">일괄 작업이 기다리며 이유를 알려 주고, 기기가 식거나 다시 충전되면 스스로 이어집니다.</string>
     <string name="studio_chapter_short">%1$s화</string>
     <string name="studio_stage_new">번역 안 됨</string>
     <string name="studio_font">글꼴</string>

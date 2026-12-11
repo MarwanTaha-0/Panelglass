@@ -397,6 +397,8 @@
     <string name="action_resume">Retomar</string>
     <string name="studio_only_charging">Estúdio só carregando</string>
     <string name="studio_only_charging_note">Um capítulo do Estúdio com Qwen ou Gemma aguarda o carregador. O leitor, o Gemini e o ML Kit não são afetados.</string>
+    <string name="set_auto_pause">Pausar quando o telemóvel está quente ou a bateria está fraca</string>
+    <string name="set_auto_pause_note">O lote espera, diz porquê e continua sozinho quando o telemóvel arrefece ou volta a carregar.</string>
     <string name="studio_chapter_short">Cap. %1$s</string>
     <string name="studio_stage_new">Não traduzida</string>
     <string name="studio_font">Fonte</string>

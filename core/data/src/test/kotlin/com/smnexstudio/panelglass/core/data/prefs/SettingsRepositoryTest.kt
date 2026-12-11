@@ -139,6 +139,15 @@ class SettingsRepositoryTest {
         assertNull(repo.studioRunChapter())
     }
 
+    /** The heat-and-battery switch is on out of the box, and stays where he put it. */
+    @Test fun theAutoPauseSwitchStartsOnAndIsStored() = runBlocking {
+        assertTrue(repo.current().studioAutoPause)
+        repo.setStudioAutoPause(false)
+        assertFalse(repo.current().studioAutoPause)
+        repo.setStudioAutoPause(true)
+        assertTrue(repo.current().studioAutoPause)
+    }
+
     /** The pause between two pages of a batch: off until he sets one, and kept inside what Settings offers. */
     @Test fun thePageGapIsOffUntilSetAndKeptInRange() = runBlocking {
         assertEquals(0, repo.current().studioPageGapSeconds)

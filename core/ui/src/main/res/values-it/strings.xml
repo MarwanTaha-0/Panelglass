@@ -397,6 +397,8 @@
     <string name="action_resume">Riprendi</string>
     <string name="studio_only_charging">Studio solo in carica</string>
     <string name="studio_only_charging_note">Un capitolo dello Studio con Qwen o Gemma attende il caricabatterie. Lettore, Gemini e ML Kit non cambiano.</string>
+    <string name="set_auto_pause">Metti in pausa se il telefono è caldo o la batteria è scarica</string>
+    <string name="set_auto_pause_note">Il lotto attende, dice perché e riprende da solo quando il telefono si è raffreddato o è di nuovo in carica.</string>
     <string name="studio_chapter_short">Cap. %1$s</string>
     <string name="studio_stage_new">Non tradotta</string>
     <string name="studio_font">Carattere</string>

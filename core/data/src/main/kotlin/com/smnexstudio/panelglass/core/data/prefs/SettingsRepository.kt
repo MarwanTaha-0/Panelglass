@@ -143,6 +143,8 @@ class SettingsRepository @Inject constructor(
         val localCpuThreads = intPreferencesKey("localCpuThreads")
         /** How long a batch waits between two pages, in seconds; absent until he sets one. */
         val studioPageGap = intPreferencesKey("studioPageGap")
+        /** Whether a run stands aside for heat and a low battery; absent until he turns it off. */
+        val studioAutoPause = booleanPreferencesKey("studioAutoPause")
         val studioExportFolder = stringPreferencesKey("studioExportFolder")
         /** The Mihon library folder (a tree URI with a read-only grant). */
         val mihonTree = stringPreferencesKey("mihonTreeUri")
@@ -210,6 +212,7 @@ class SettingsRepository @Inject constructor(
             autoUpdateCheck = p[K.autoUpdateCheck] ?: d.autoUpdateCheck,
             studioOnlyWhileCharging = p[K.studioOnlyWhileCharging] ?: d.studioOnlyWhileCharging,
             studioPageGapSeconds = (p[K.studioPageGap] ?: d.studioPageGapSeconds).coerceIn(STUDIO_PAGE_GAP_SECONDS),
+            studioAutoPause = p[K.studioAutoPause] ?: d.studioAutoPause,
             studioExportFolder = p[K.studioExportFolder]?.takeIf { it.isNotBlank() },
             mihonTreeUri = p[K.mihonTree]?.takeIf { it.isNotBlank() },
             studioSaveTreeUri = p[K.studioSaveTree]?.takeIf { it.isNotBlank() },
@@ -445,6 +448,9 @@ class SettingsRepository @Inject constructor(
 
     /** How long a batch waits between two pages, kept inside what Settings › Studio offers. */
     suspend fun setStudioPageGapSeconds(v: Int) { dataStore.edit { it[K.studioPageGap] = v.coerceIn(STUDIO_PAGE_GAP_SECONDS) } }
+
+    /** Whether a run stands aside while the phone is too hot or the battery is low. */
+    suspend fun setStudioAutoPause(v: Boolean) { dataStore.edit { it[K.studioAutoPause] = v } }
 
     /** The Studio's default export folder (a persisted tree URI); null goes back to `Download/Panelglass`. */
     suspend fun setStudioExportFolder(uri: String?) {

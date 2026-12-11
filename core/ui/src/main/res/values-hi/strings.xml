@@ -397,6 +397,8 @@
     <string name="action_resume">फिर शुरू करें</string>
     <string name="studio_only_charging">स्टूडियो सिर्फ़ चार्ज होते समय</string>
     <string name="studio_only_charging_note">Qwen या Gemma वाला स्टूडियो अध्याय चार्जर का इंतज़ार करता है। रीडर, Gemini और ML Kit पर असर नहीं पड़ता।</string>
+    <string name="set_auto_pause">फ़ोन गर्म होने या बैटरी कम होने पर रुकें</string>
+    <string name="set_auto_pause_note">बैच रुकता है, कारण बताता है, और फ़ोन ठंडा होने या फिर चार्ज होने पर खुद आगे बढ़ता है।</string>
     <string name="studio_chapter_short">अध्याय %1$s</string>
     <string name="studio_stage_new">अनुवाद नहीं हुआ</string>
     <string name="studio_font">फ़ॉन्ट</string>

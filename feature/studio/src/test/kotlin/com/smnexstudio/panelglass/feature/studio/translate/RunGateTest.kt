@@ -25,8 +25,9 @@ class RunGateTest {
     private val google = EngineId.GOOGLE
 
     private fun reason(
-        d: DeviceState = DeviceState(), engine: EngineId = gemini, user: Boolean = false, charging: Boolean = false, reader: Boolean = false,
-    ) = RunRules.reason(d, engine, user, charging, reader)
+        d: DeviceState = DeviceState(), engine: EngineId = gemini, user: Boolean = false, charging: Boolean = false,
+        reader: Boolean = false, autoPause: Boolean = true,
+    ) = RunRules.reason(d, engine, user, charging, reader, autoPause)
 
     @Test fun aHealthyPhoneNeverWaits() {
         for (e in listOf(gemini, qwen, google)) assertNull(reason(engine = e))
@@ -68,11 +69,26 @@ class RunGateTest {
         assertNull(reason(engine = gemini, reader = true))
     }
 
+    /**
+     * Settings › Studio's switch covers the phone's own strain and nothing else: with it off, heat and a low battery stop
+     * holding a run, while his own pause, the network and the reader still do.
+     */
+    @Test fun thePhonesStrainIsWaitedOnlyWhileTheSwitchIsOn() {
+        assertEquals(PauseReason.HOT, reason(DeviceState(severeThermal = true)))
+        assertNull(reason(DeviceState(severeThermal = true), autoPause = false))
+        assertNull(reason(DeviceState(batterySaver = true), autoPause = false))
+        assertNull(reason(DeviceState(batteryPercent = RunRules.LOW_BATTERY - 1), autoPause = false))
+        assertEquals(PauseReason.USER, reason(DeviceState(severeThermal = true), user = true, autoPause = false))
+        assertEquals(PauseReason.OFFLINE, reason(DeviceState(online = false), autoPause = false))
+        assertEquals(PauseReason.READER, reason(engine = qwen, reader = true, autoPause = false))
+    }
+
     // ---- the gate -----------------------------------------------------------------------------------------------
 
     private var device = DeviceState()
     private val use = LocalModelUse()
-    private val gate = StudioRunGate(object : DeviceProbe { override fun now() = device }, SettingsRepository(MemoryDataStore()), use)
+    private val settings = SettingsRepository(MemoryDataStore())
+    private val gate = StudioRunGate(object : DeviceProbe { override fun now() = device }, settings, use)
         .apply { pollMs = 30 }
 
     @Test fun anOpenGateReturnsAtOnceWithoutReporting() = runBlocking {
@@ -106,6 +122,15 @@ class RunGateTest {
         assertEquals(PauseReason.HOT, seen.first())
         assertTrue(PauseReason.BATTERY_SAVER in seen)
         assertNull(seen.last())
+    }
+
+    /** The switch reaches the gate: with it off, a hot phone with a nearly flat battery does not hold the run at all. */
+    @Test fun theGateLetsAHotPhoneGoWhileTheSwitchIsOff() = runBlocking {
+        settings.setStudioAutoPause(false)
+        device = DeviceState(severeThermal = true, batteryPercent = 5)
+        val seen = mutableListOf<PauseReason?>()
+        gate.await(gemini) { seen += it }
+        assertTrue("nothing to report: the run goes on", seen.isEmpty())
     }
 
     @Test fun theReaderLeavingWakesAnOnDeviceRun() = runBlocking {

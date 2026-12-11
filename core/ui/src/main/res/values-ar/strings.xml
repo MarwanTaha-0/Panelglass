@@ -434,6 +434,8 @@
     <string name="action_resume">استئناف</string>
     <string name="studio_only_charging">الاستوديو أثناء الشحن فقط</string>
     <string name="studio_only_charging_note">ينتظر فصل الاستوديو مع Qwen أو Gemma الشاحن. لا يتأثر القارئ ولا Gemini ولا ML Kit.</string>
+    <string name="set_auto_pause">التوقف عندما يسخن الهاتف أو تنخفض البطارية</string>
+    <string name="set_auto_pause_note">تنتظر المهمة وتقول السبب، ثم تكمل من نفسها عندما يبرد الهاتف أو يعود للشحن.</string>
     <string name="studio_chapter_short">الفصل %1$s</string>
     <string name="studio_stage_new">غير مترجمة</string>
     <string name="studio_font">الخط</string>

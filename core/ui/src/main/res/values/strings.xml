@@ -458,6 +458,8 @@
     <string name="action_resume">Resume</string>
     <string name="studio_only_charging">Studio runs only while charging</string>
     <string name="studio_only_charging_note">A Studio chapter on Qwen or Gemma waits for the charger. The reader, Gemini and ML Kit are not affected.</string>
+    <string name="set_auto_pause">Pause while the phone is hot or the battery is low</string>
+    <string name="set_auto_pause_note">The run waits, says why, and carries on by itself once the phone has cooled or is charging again.</string>
     <string name="studio_chapter_short">Ch. %1$s</string>
     <string name="studio_stage_new">Not translated</string>
     <string name="studio_font">Font</string>

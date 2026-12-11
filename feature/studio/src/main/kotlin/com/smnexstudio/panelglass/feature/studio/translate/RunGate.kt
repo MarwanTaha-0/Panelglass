@@ -82,14 +82,19 @@ data class DeviceState(
 object RunRules {
     const val LOW_BATTERY = 15
 
+    /**
+     * [autoPause] is Settings › Studio's switch: with it off, the phone's own heat and battery no longer hold a run, and
+     * only the pauses he started himself (and the ones his own settings ask for) still do.
+     */
     fun reason(
         device: DeviceState, engine: EngineId, userPaused: Boolean, onlyWhileCharging: Boolean, readerUsesModel: Boolean,
+        autoPause: Boolean = true,
     ): PauseReason? = when {
         userPaused -> PauseReason.USER
-        device.severeThermal -> PauseReason.HOT
+        autoPause && device.severeThermal -> PauseReason.HOT
         engine.isLocalLlm && onlyWhileCharging && !device.charging -> PauseReason.CHARGER
-        device.batterySaver && !device.charging -> PauseReason.BATTERY_SAVER
-        device.batteryPercent < LOW_BATTERY && !device.charging -> PauseReason.BATTERY_LOW
+        autoPause && device.batterySaver && !device.charging -> PauseReason.BATTERY_SAVER
+        autoPause && device.batteryPercent < LOW_BATTERY && !device.charging -> PauseReason.BATTERY_LOW
         // Gemini and the other cloud engines need the network; the on-device ones (ML Kit too) do not.
         engine.needsKey && !device.online -> PauseReason.OFFLINE
         engine.isLocalLlm && readerUsesModel -> PauseReason.READER
@@ -137,9 +142,12 @@ class StudioRunGate @Inject constructor(
 
     override fun setUserPaused(paused: Boolean) { _userPaused.value = paused }
 
-    private suspend fun reason(engine: EngineId): PauseReason? = RunRules.reason(
-        device.now(), engine, _userPaused.value, settings.current().studioOnlyWhileCharging, localModelUse.reader.value,
-    )
+    private suspend fun reason(engine: EngineId): PauseReason? {
+        val s = settings.current()
+        return RunRules.reason(
+            device.now(), engine, _userPaused.value, s.studioOnlyWhileCharging, localModelUse.reader.value, s.studioAutoPause,
+        )
+    }
 
     override suspend fun await(engine: EngineId, paused: suspend (PauseReason?) -> Unit) {
         var why = reason(engine) ?: return
@@ -174,6 +182,7 @@ interface DeviceProbe {
 
 /** [DeviceProbe] from the system services: thermal status, the battery's sticky broadcast, the active network. */
 class AndroidDeviceProbe @Inject constructor(@ApplicationContext private val context: Context) : DeviceProbe {
+    // No Build guard on the thermal status: the app's floor is API 31, and the status arrived in API 29.
     override fun now(): DeviceState {
         val power = context.getSystemService(PowerManager::class.java)
         val battery: Intent? = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))

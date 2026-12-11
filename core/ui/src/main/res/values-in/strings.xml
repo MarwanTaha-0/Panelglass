@@ -390,6 +390,8 @@
     <string name="action_resume">Lanjutkan</string>
     <string name="studio_only_charging">Studio hanya saat mengisi daya</string>
     <string name="studio_only_charging_note">Bab Studio dengan Qwen atau Gemma menunggu pengisi daya. Pembaca, Gemini, dan ML Kit tidak terpengaruh.</string>
+    <string name="set_auto_pause">Jeda saat ponsel panas atau baterai lemah</string>
+    <string name="set_auto_pause_note">Batch menunggu, menjelaskan alasannya, dan lanjut sendiri setelah ponsel mendingin atau kembali diisi.</string>
     <string name="studio_chapter_short">Bab %1$s</string>
     <string name="studio_stage_new">Belum diterjemahkan</string>
     <string name="studio_font">Font</string>

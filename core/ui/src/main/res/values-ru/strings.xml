@@ -411,6 +411,8 @@
     <string name="action_resume">Продолжить</string>
     <string name="studio_only_charging">Студия только при зарядке</string>
     <string name="studio_only_charging_note">Глава Студии на Qwen или Gemma ждёт зарядки. Читалку, Gemini и ML Kit это не затрагивает.</string>
+    <string name="set_auto_pause">Пауза, когда телефон нагрелся или садится батарея</string>
+    <string name="set_auto_pause_note">Пакет ждёт, сообщает причину и продолжает сам, когда телефон остыл или снова заряжается.</string>
     <string name="studio_chapter_short">Гл. %1$s</string>
     <string name="studio_stage_new">Не переведено</string>
     <string name="studio_font">Шрифт</string>

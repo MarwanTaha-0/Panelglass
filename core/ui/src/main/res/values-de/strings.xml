@@ -397,6 +397,8 @@
     <string name="action_resume">Fortsetzen</string>
     <string name="studio_only_charging">Studio nur beim Laden</string>
     <string name="studio_only_charging_note">Ein Studio-Kapitel mit Qwen oder Gemma wartet auf das Ladegerät. Reader, Gemini und ML Kit sind nicht betroffen.</string>
+    <string name="set_auto_pause">Pausieren, wenn das Telefon heiß oder der Akku leer wird</string>
+    <string name="set_auto_pause_note">Der Lauf wartet, sagt warum, und macht von selbst weiter, sobald das Telefon kühler ist oder wieder lädt.</string>
     <string name="studio_chapter_short">Kap. %1$s</string>
     <string name="studio_stage_new">Nicht übersetzt</string>
     <string name="studio_font">Schrift</string>

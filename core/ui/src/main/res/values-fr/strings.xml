@@ -397,6 +397,8 @@
     <string name="action_resume">Reprendre</string>
     <string name="studio_only_charging">Studio seulement en charge</string>
     <string name="studio_only_charging_note">Un chapitre du Studio avec Qwen ou Gemma attend le chargeur. Le lecteur, Gemini et ML Kit ne sont pas concernés.</string>
+    <string name="set_auto_pause">Mettre en pause si le téléphone chauffe ou la batterie est basse</string>
+    <string name="set_auto_pause_note">Le lot attend, dit pourquoi, et reprend de lui-même une fois le téléphone refroidi ou de nouveau en charge.</string>
     <string name="studio_chapter_short">Ch. %1$s</string>
     <string name="studio_stage_new">Non traduite</string>
     <string name="studio_font">Police</string>
