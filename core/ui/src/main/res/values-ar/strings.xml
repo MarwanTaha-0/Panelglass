@@ -596,7 +596,7 @@
     <string name="studio_cover_your_image">صورتك</string>
     <string name="studio_cover_a_page">صفحة من هذه المانغا</string>
     <string name="studio_cover_hint">اسحب الصورة لتختار ما يظهر في الغلاف.</string>
-        <string name="studio_cover_pick_prompt">اختار واحد من الستة</string>
+        <string name="studio_cover_pick_prompt">اختار غلاف</string>
     <string name="studio_cover_web">نتائج البحث من الإنترنت</string>
     <string name="studio_cover_pages">من صفحاتها</string>
     <string name="studio_cover_none_found">لم يُعثر على شيء باسم %1$s. هذه صفحات المجلد نفسه.</string>
