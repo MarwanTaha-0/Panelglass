@@ -796,6 +796,12 @@ class StudioTranslator @Inject constructor(
          */
         fun stopsTheRun(f: EngineFailure): Boolean = when (f) {
             is EngineFailure.Malformed -> false
+            // A call that timed out is this page's own, the way the watchdog's is: one slow reply on a flaky connection
+            // used to end the whole run and hold the chapters behind it, though nothing about the engine was wrong.
+            // Three in a row still stop it ([PAGES_IN_A_ROW_BEFORE_STOP]), which is what tells an engine that has
+            // stopped answering apart from one slow page. No connection at all, and a TLS handshake that fails (a proxy
+            // re-signing the connection), do fail every page behind them the same way.
+            is EngineFailure.Network -> f.kind != NetworkKind.TIMEOUT
             // A page too large to hold is that page's failure, not the batch's: the next page may decode, and a series
             // is not worth stopping over one strip. Everything else an Unavailable says (no key, no model, no quota, no
             // network) fails every page behind it the same way, and that is what stopping the run is for.
