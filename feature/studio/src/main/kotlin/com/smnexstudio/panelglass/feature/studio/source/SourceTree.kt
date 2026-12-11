@@ -138,8 +138,13 @@ class SystemSourceTree @Inject constructor(@ApplicationContext private val conte
             if (children(directory).any { it.name.equals(COVER_NAME, ignoreCase = true) }) return@runCatching false
             val doc = DocumentsContract.createDocument(resolver, directory, "image/jpeg", COVER_NAME)
                 ?: return@runCatching false
-            resolver.openOutputStream(doc, "wt")?.use { it.write(bytes) } ?: return@runCatching false
-            true
+            // The document exists from the create onwards, so a write that fails used to leave an empty cover.jpg in the
+            // user's own folder - and the check above then refused to replace it for good, leaving Mihon a blank cover.
+            // It is taken away again instead, so the next save starts from a folder that has no cover at all.
+            val written = runCatching { resolver.openOutputStream(doc, "wt")?.use { it.write(bytes) } != null }
+                .getOrDefault(false)
+            if (!written) runCatching { DocumentsContract.deleteDocument(resolver, doc) }
+            written
         }.getOrElse { false }
     }
 
