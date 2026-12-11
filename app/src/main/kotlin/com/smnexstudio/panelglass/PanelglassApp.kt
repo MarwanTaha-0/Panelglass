@@ -71,6 +71,13 @@ class PanelglassApp : Application() {
             this,
             isolated = PrivateBrowserStores.forDevice(this, privatePatches).store.isolated,
         ) { CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { privatePatches.clear() } }
+        // The other half of that debt: a private window whose profile is still on disk from a run that died with it
+        // open is deleted whole, before anything can load it. Only the profile store runs this: the shared store's
+        // recover() is its erase(), which clears the jar the user's own browsing lives in.
+        val privateChoice = PrivateBrowserStores.forDevice(this, privatePatches)
+        if (privateChoice.store.isolated) {
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { privateChoice.store.recover() }
+        }
         // The page cache cap follows Settings › Storage: applied at every start, and the moment he moves it.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             settingsRepo.settings.map { it.pageCacheMb }.distinctUntilChanged()
