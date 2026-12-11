@@ -159,9 +159,12 @@ internal fun CoverScreen(
                                 fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink,
                             )
                         } else {
+                            // The line names what was actually picked: "a page of this manga" over a catalogue cover
+                            // or a web picture described the wrong thing, and the option's own caption says which it is.
                             Text(
-                                stringResource(UiR.string.studio_cover_a_page),
+                                if (picked.key.startsWith(PAGE_KEY)) stringResource(UiR.string.studio_cover_a_page) else picked.caption,
                                 fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis,
                             )
                             // The drag hint only once there is a picture to drag.
                             Text(
