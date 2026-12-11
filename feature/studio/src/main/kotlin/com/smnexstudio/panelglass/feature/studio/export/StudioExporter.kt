@@ -66,7 +66,27 @@ data class ExportPlan(
     val unreviewed: Int,
 )
 
-enum class ExportPhase { RUNNING, DONE, FAILED, CANCELLED }
+enum class ExportPhase { RUNNING, DONE, FAILED, CANCELLED, BLOCKED }
+
+/**
+ * A chapter folder this export would write into that already holds page files the app cannot show it wrote.
+ *
+ * There is no mark in a ComicInfo.xml that says the app made it, and a folder downloaded from Mihon or made by another
+ * tool has one too, so the folder's contents cannot prove anything. What proves it is the app's own record: every export
+ * writes a manifest beside the pages naming the files it wrote, and only names in that manifest are the app's. A page
+ * file that is not in it, and a folder with no manifest or one that cannot be read, are the user's until he says
+ * otherwise: the export stops, lists them, and waits.
+ */
+data class ForeignFiles(val folder: String, val files: List<String>)
+
+/** The two answers that continue a blocked export; the third, choosing another destination, is the screen's own. */
+enum class ForeignChoice {
+    /** Write into a new folder beside the files, which are left untouched. The default, because it loses nothing. */
+    SUBFOLDER,
+
+    /** Write over them: the folder becomes this export's, and page files it does not write are deleted. */
+    REPLACE,
+}
 
 /** Why an export stopped. */
 enum class ExportError {
@@ -106,6 +126,8 @@ data class ExportRun(
     val finishedAt: Long = 0,
     /** What was written, chapter by chapter, as each one finishes. */
     val files: List<ExportedFile> = emptyList(),
+    /** Set only with [ExportPhase.BLOCKED]: the folders that hold files the app did not write. */
+    val foreign: List<ForeignFiles> = emptyList(),
 ) {
     val active: Boolean get() = phase == ExportPhase.RUNNING
     val bytes: Long get() = files.sumOf { it.bytes }
@@ -218,6 +240,54 @@ class StudioExporter @Inject constructor(
         )
     }
 
+    /**
+     * What the app wrote in a folder, from the manifest it leaves there; null when there is none or it cannot be read.
+     *
+     * Null is not "empty": it means the app cannot say what it wrote, and nothing in that folder may be deleted on a
+     * guess. Read without a JSON library on purpose - the file holds a list of names, and a parser that cannot be fooled
+     * into a half-read list is worth more here than one that can.
+     */
+    private fun manifest(target: ExportTarget, dir: String): List<String>? {
+        val text = target.read(dir, ExportNames.MANIFEST)?.toString(Charsets.UTF_8) ?: return null
+        if (!text.contains("\"panelglass-export\"")) return null
+        val body = Regex("\"files\"\\s*:\\s*\\[(.*?)]", RegexOption.DOT_MATCHES_ALL).find(text)?.groupValues?.get(1) ?: return null
+        return Regex("\"([^\"]+)\"").findAll(body).map { it.groupValues[1] }.toList()
+    }
+
+    /** The manifest written after a chapter's pages: the names this export put in the folder, and when. */
+    private fun manifestText(files: List<String>): String =
+        "{\"format\":\"panelglass-export\",\"version\":1,\"at\":" + now() + ",\"files\":[" +
+            files.joinToString(",") { "\"" + it.replace("\\", "\\\\").replace("\"", "\\\"") + "\"" } + "]}"
+
+    /**
+     * The chapter folders this export would write into that hold page files the app cannot show it wrote.
+     *
+     * Only folders that already exist are looked at, and nothing is created to look: an export that stops here leaves
+     * the destination exactly as it found it. The manifest is the whole answer: a page file it names is the app's, and
+     * one it does not name - or a folder with no manifest, or one that cannot be read - is the user's.
+     */
+    private fun foreignFiles(
+        target: ExportTarget, mangaDir: String, chapters: List<Chapter>, order: List<Chapter>, clean: Boolean,
+    ): List<ForeignFiles> = chapters.mapNotNull { c ->
+        val name = ExportNames.chapterFolder(c, order.indexOf(c) + 1, clean)
+        val dir = target.find(mangaDir, name)?.takeIf { it.isDir } ?: return@mapNotNull null
+        val pages = target.list(dir.id).filter { !it.isDir && ExportNames.isPageFile(it.name) }.map { it.name }.sorted()
+        if (pages.isEmpty()) return@mapNotNull null
+        val written = manifest(target, dir.id) ?: return@mapNotNull ForeignFiles(name, pages)
+        val notOurs = pages.filter { it !in written }
+        if (notOurs.isEmpty()) null else ForeignFiles(name, notOurs)
+    }
+
+    /** The first folder name beside [name] that is not taken: `Ch 012 - Title (2)`, `(3)`, … */
+    private fun freeFolderName(target: ExportTarget, mangaDir: String, name: String): String {
+        for (n in 2..99) {
+            val suffix = " ($n)"
+            val candidate = name.take(ExportNames.MAX_NAME - suffix.length).trimEnd('.', ' ') + suffix
+            if (target.find(mangaDir, candidate) == null) return candidate
+        }
+        return name.take(ExportNames.MAX_NAME - 9).trimEnd('.', ' ') + " (export)"
+    }
+
     /** The chapter's archive, or its folder (with a trailing `/`). */
     private fun fileName(c: Chapter, pos: Int, format: ExportFormat, content: ExportContent): String {
         val clean = content == ExportContent.CLEAN
@@ -252,11 +322,11 @@ class StudioExporter @Inject constructor(
 
     fun start(
         mangaId: Long, chapterIds: List<Long>, uri: String?, format: ExportFormat, quality: PageQuality,
-        content: ExportContent = ExportContent.TRANSLATED,
+        content: ExportContent = ExportContent.TRANSLATED, foreign: ForeignChoice? = null,
     ) {
         if (job?.isActive == true || chapterIds.isEmpty()) return
         _run.value = ExportRun(mangaId, chapterIds, ExportPhase.RUNNING, format, quality, content, startedAt = now())
-        job = scope.launch { export(mangaId, chapterIds, uri, format, quality, content) }
+        job = scope.launch { export(mangaId, chapterIds, uri, format, quality, content, foreign) }
     }
 
     fun cancel() {
@@ -314,7 +384,7 @@ class StudioExporter @Inject constructor(
     /** The export itself; tests call it directly. */
     internal suspend fun export(
         mangaId: Long, chapterIds: List<Long>, uri: String?, format: ExportFormat, quality: PageQuality = PageQuality.PNG,
-        content: ExportContent = ExportContent.TRANSLATED,
+        content: ExportContent = ExportContent.TRANSLATED, foreign: ForeignChoice? = null,
     ) {
         val clean = content == ExportContent.CLEAN
         var state = ExportRun(mangaId, chapterIds, ExportPhase.RUNNING, format, quality, content, startedAt = now())
@@ -340,6 +410,14 @@ class StudioExporter @Inject constructor(
             }
 
             val mangaName = ExportNames.mangaFolder(manga)
+            // Nothing is written before the folders are known to be the app's to write in: a page-shaped file the app
+            // cannot show it wrote stops the export here, with the destination untouched, until the user answers.
+            val existingManga = target.find(target.root, mangaName)?.takeIf { it.isDir }
+            val blocked = if (format != ExportFormat.IMAGES || existingManga == null) emptyList()
+            else foreignFiles(target, existingManga.id, chapters, order, clean)
+            if (blocked.isNotEmpty() && foreign == null) {
+                return set(state.copy(phase = ExportPhase.BLOCKED, foreign = blocked, total = pagesOf.values.sumOf { it.size }))
+            }
             val mangaDir = target.folder(target.root, mangaName)
             for ((ci, chapter) in chapters.withIndex()) {
                 val pages = pagesOf.getValue(chapter.id)
@@ -347,11 +425,21 @@ class StudioExporter @Inject constructor(
                 val tgt = chapter.language ?: manga.tgtLang
                 val info = ExportNames.comicInfo(manga, chapter, pages.size, clean).toXml().toByteArray(Charsets.UTF_8)
                 if (format == ExportFormat.IMAGES) {
-                    val name = ExportNames.chapterFolder(chapter, pos, clean)
+                    val named = ExportNames.chapterFolder(chapter, pos, clean)
+                    val holdsForeign = blocked.any { it.folder == named }
+                    // The answer to a blocked folder: beside the files or over them. Beside is a new folder, so nothing
+                    // of the user's is touched and there is nothing stale inside it to clean.
+                    val name = if (holdsForeign && foreign == ForeignChoice.SUBFOLDER) freeFolderName(target, mangaDir, named) else named
                     set(state.copy(chapter = ci, page = 0, pages = pages.size, where = "$label/$mangaName/$name"))
                     val dir = target.folder(mangaDir, name)
                     val files = pages.indices.map { ExportNames.pageFile(it, pages.size, quality.extension) }.toSet()
-                    target.list(dir).filter { !it.isDir && ExportNames.isPageFile(it.name) && it.name !in files }.forEach(target::delete)
+                    // Only what the manifest names is the app's: a replace is the user handing the folder over, and is
+                    // the one case where a page file the app never wrote may go.
+                    val ours = manifest(target, dir).orEmpty().toSet()
+                    target.list(dir)
+                        .filter { !it.isDir && ExportNames.isPageFile(it.name) && it.name !in files }
+                        .filter { foreign == ForeignChoice.REPLACE || it.name in ours }
+                        .forEach(target::delete)
                     var bytes = 0L
                     for ((i, page) in pages.withIndex()) {
                         coroutineContext.ensureActive()
@@ -363,6 +451,11 @@ class StudioExporter @Inject constructor(
                         set(state.copy(page = i + 1, written = state.written + 1))
                     }
                     target.write(dir, ExportNames.COMIC_INFO, "text/xml") { it.write(info) }
+                    // The record the next export reads to know what here is the app's. Written last, so a folder whose
+                    // pages were interrupted has no manifest and is asked about rather than taken over.
+                    target.write(dir, ExportNames.MANIFEST, "application/json") {
+                        it.write(manifestText(files + ExportNames.COMIC_INFO).toByteArray(Charsets.UTF_8))
+                    }
                     set(state.copy(files = state.files + ExportedFile(chapter.id, "$name/", pages.size, bytes + info.size)))
                 } else {
                     val name = ExportNames.archiveFile(chapter, pos, format, clean)

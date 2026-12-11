@@ -291,6 +291,21 @@ class ExportViewModel @Inject constructor(
 
     fun cancel() = exporter.cancel()
 
+    /**
+     * The answer to a blocked export: write beside the files it found, or over them.
+     *
+     * The run is started again with the answer rather than resumed, because nothing was written the first time: the
+     * export stopped before it touched the destination, so the whole thing is safe to repeat.
+     */
+    fun chooseForeign(choice: ForeignChoice) = viewModelScope.launch {
+        val ids = ids()
+        if (ids.isEmpty()) return@launch
+        exporter.start(mangaId, ids, uri, format.value, quality.value, content.value, foreign = choice)
+    }
+
+    /** The third answer: keep the files, and go back to pick another destination. */
+    fun dismissForeign() = exporter.dismiss()
+
     /** Back to the chapter list for another export. */
     fun again() {
         exporter.dismiss()
@@ -327,10 +342,45 @@ fun ExportScreen(onBack: () -> Unit, vm: ExportViewModel = hiltViewModel()) {
             val r = run
             when {
                 r == null -> ChooseChapters(vm, m, onBack)
+                r.phase == ExportPhase.BLOCKED -> Blocked(vm, r, onBack)
                 r.active -> Progress(vm, r, onBack)
                 else -> Finished(vm, r, onDone = { vm.done(); onBack() })
             }
         }
+    }
+}
+
+/**
+ * What an export stopped on: page files in the folders it would write into that the app cannot show it wrote. Nothing
+ * has been written, and nothing will be until the user answers. The answer that loses nothing is the one offered first.
+ */
+@Composable
+private fun Blocked(vm: ExportViewModel, r: ExportRun, onBack: () -> Unit) {
+    StickerDialog(onDismiss = { vm.dismissForeign(); onBack() }) {
+        Text(
+            stringResource(UiR.string.studio_export_blocked_title),
+            fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 17.sp, color = Tokens.Ink,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(UiR.string.studio_export_blocked_body),
+            fontFamily = Jakarta, fontSize = 13.sp, lineHeight = 18.sp, color = Tokens.InkSoft,
+        )
+        Spacer(Modifier.height(12.dp))
+        for (f in r.foreign) {
+            Text(f.folder, fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 13.sp, color = Tokens.Ink)
+            Text(f.files.joinToString(", "), fontFamily = Jakarta, fontSize = 12.sp, lineHeight = 16.sp, color = Tokens.InkSoft)
+            Spacer(Modifier.height(8.dp))
+        }
+        Spacer(Modifier.height(6.dp))
+        PrimaryPill(
+            stringResource(UiR.string.studio_export_blocked_subfolder).uppercase(),
+            letterSpaced = true,
+            onClick = { vm.chooseForeign(ForeignChoice.SUBFOLDER) },
+        )
+        Spacer(Modifier.height(6.dp))
+        TextAction(stringResource(UiR.string.studio_export_blocked_replace), Tokens.InkSoft) { vm.chooseForeign(ForeignChoice.REPLACE) }
+        TextAction(stringResource(UiR.string.studio_export_blocked_cancel), Tokens.InkSoft) { vm.dismissForeign(); onBack() }
     }
 }
 

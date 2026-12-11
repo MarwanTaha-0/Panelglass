@@ -479,6 +479,11 @@
     <string name="studio_export_error_folder">لم يعد بالإمكان استخدام المجلد. اختره مرة أخرى.</string>
     <string name="studio_export_error_write">تعذّرت كتابة ملف. تحقّق من المساحة الفارغة وحاول مرة أخرى.</string>
     <string name="studio_export_error_page">تعذّرت قراءة صفحة.</string>
+    <string name="studio_export_blocked_title">المجلد فيه ملفات مش من Panelglass</string>
+    <string name="studio_export_blocked_body">لم يُكتب أي شيء. اختر أين يوضع هذا التصدير:</string>
+    <string name="studio_export_blocked_subfolder">صدّر في مجلد جديد</string>
+    <string name="studio_export_blocked_replace">استبدل هذه الملفات</string>
+    <string name="studio_export_blocked_cancel">اختر مجلدًا آخر</string>
     <string name="studio_export_folder_refused">لا يستطيع Panelglass الاحتفاظ بالوصول إلى هذا المجلد. اختر مجلدًا آخر.</string>
     <plurals name="studio_export_unreviewed">
         <item quantity="zero">لا توجد صفحات غير مُراجعة.</item>

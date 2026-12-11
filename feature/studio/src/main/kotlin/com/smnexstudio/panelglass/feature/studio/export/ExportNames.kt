@@ -13,6 +13,13 @@ object ExportNames {
     const val MAX_NAME = 80
     const val COMIC_INFO = "ComicInfo.xml"
     /**
+     * The app's own record of what it wrote in a folder: a small JSON with the file names and the export's time.
+     *
+     * It is what makes "this file is the app's" a fact rather than a guess. A ComicInfo.xml cannot do that - every
+     * comic folder has one, whoever made it - so a page is the app's only when this file names it.
+     */
+    const val MANIFEST = ".panelglass-export.json"
+    /**
      * The manga folder's cover, beside its chapters: what Mihon's local source (and Kavita, Komga) shows for the
      * series. Without it Mihon showed none.
      */
