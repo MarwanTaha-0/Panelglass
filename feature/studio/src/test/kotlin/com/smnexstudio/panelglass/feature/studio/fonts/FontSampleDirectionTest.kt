@@ -1,6 +1,5 @@
 package com.smnexstudio.panelglass.feature.studio.fonts
 
-import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -49,7 +48,7 @@ class FontSampleDirectionTest {
         assertTrue(sampleRun(sample).contains(sample))
         assertTrue("it opens the run", sampleRun(sample).startsWith("\u2066"))
         assertTrue("and closes it", sampleRun(sample).endsWith("\u2069"))
-        // The app's own context is what draws it: no font or resource is needed for the run to be laid out.
-        assertTrue(ApplicationProvider.getApplicationContext<android.content.Context>() != null)
+        // Only the two marks are added: the words the user reads are the same characters in the same order.
+        assertEquals(sample, sampleRun(sample).replace("\u2066", "").replace("\u2069", ""))
     }
 }
