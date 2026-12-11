@@ -211,8 +211,7 @@ class SettingsViewModel @Inject constructor(
     /** On-device models this phone can hold (Gemma 4 E2B needs 8 GB of RAM); the rest are never shown. */
     val localModels: List<LocalModel> = LocalModel.entries.filter { DeviceMemory.meets(context, it.minRamGb) }
     val modelStates: Map<LocalModel, StateFlow<ModelState>> = localModels.associateWith { modelStores[it].state }
-    // Nothing reads this today. Kept, not removed, by the owner's call.
-    /** Engines of on-device models this phone cannot hold. */
+    /** Engines of on-device models this phone cannot hold; [engines] leaves them out, so no screen offers one. */
     val hiddenEngines: Set<EngineId> = LocalModel.entries.filter { it !in localModels }.map { it.engineId }.toSet()
     val mangaOcrState: StateFlow<ModelState> = mangaOcrStore.state
     /** LaMa, the Studio's cleanup model; offered only on phones with the memory for it. */
@@ -573,8 +572,8 @@ class SettingsViewModel @Inject constructor(
         blockListStop?.ask()
     }
 
-/** What [SettingsViewModel.loadStorage] measured once: three sizes in bytes, two counts of rows. */
-private data class Measured(val studio: Long, val cache: Long, val history: Int, val sfx: Int, val browsing: Long)
+    /** What [SettingsViewModel.loadStorage] measured once: three sizes in bytes, two counts of rows. */
+    private data class Measured(val studio: Long, val cache: Long, val history: Int, val sfx: Int, val browsing: Long)
 
     // ---- storage --------------------------------------------------------------------------------
     /** The Studio's pages, the page cache, the browsing data and the two row counts, as last measured ([loadStorage]); null until then. */

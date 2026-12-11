@@ -10,7 +10,6 @@ import com.smnexstudio.panelglass.core.ui.widthClass
 import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.ui.fonts.FontChoices
 import com.smnexstudio.panelglass.core.ui.fonts.FontBrowserSheet
-import com.smnexstudio.panelglass.core.ui.fonts.FontField
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -23,7 +22,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,12 +29,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
@@ -44,17 +37,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import com.smnexstudio.panelglass.core.engine.local.DeviceMemory
-import com.smnexstudio.panelglass.core.engine.local.LocalModel
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,51 +67,27 @@ import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.ModelState
-import com.smnexstudio.panelglass.core.model.QwenBackend
-import com.smnexstudio.panelglass.core.model.TranslationNotes
-import com.smnexstudio.panelglass.core.model.SfxMode
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.smnexstudio.panelglass.core.ui.ActionRow
 import com.smnexstudio.panelglass.core.ui.ApiKeyDialog
 import com.smnexstudio.panelglass.core.ui.CardDivider
-import com.smnexstudio.panelglass.core.ui.CheckDisc
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
-import com.smnexstudio.panelglass.core.ui.EnginePickerSheet
-import com.smnexstudio.panelglass.core.ui.colorsFor
-import com.smnexstudio.panelglass.core.ui.themeName
-import com.smnexstudio.panelglass.core.ui.themeTag
-import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.headingFont
-import com.smnexstudio.panelglass.core.ui.KeyedEngineState
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.SectionLabel
-import com.smnexstudio.panelglass.core.ui.SparkleIcon
 import com.smnexstudio.panelglass.core.ui.StickerDialog
 import com.smnexstudio.panelglass.core.ui.TextAction
-import com.smnexstudio.panelglass.core.ui.ToggleCardRow
 import com.smnexstudio.panelglass.core.ui.TokenCard
 import com.smnexstudio.panelglass.core.ui.ThemeChoiceGrid
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.westernFileSize
-import com.smnexstudio.panelglass.core.ui.ValueRow
 
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.themeBackground
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.Color
 
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.layout.offset
 
 /** Every sheet and dialog Settings opens, shared by the hub and its pages so each one is drawn once. */
 internal class SettingsSheets {

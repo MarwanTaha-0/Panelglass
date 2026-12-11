@@ -4,7 +4,6 @@ import com.smnexstudio.panelglass.core.ui.languagePair
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Image
