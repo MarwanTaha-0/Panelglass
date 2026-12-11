@@ -1223,6 +1223,7 @@
     <string name="studio_trash_restore_series_gone">المانجا بتاعتها اتمسحت، فمش هينفع ترجع.</string>
     <string name="studio_trash_restore_chapter_gone">الفصل اللي كانت فيه اتمسح، فمش هينفع ترجع.</string>
     <string name="studio_trash_restore_snapshot_gone">بياناتها مش محفوظة خلاص، فمش هينفع ترجع.</string>
+    <string name="studio_trash_restore_files_stuck">مش قادر أرجع بعض ملفاتها، فمارجعش حاجة. لسه في السلة.</string>
     <string name="studio_trash_swept_age">%1$s اتمسحت: عدّى عليها 15 يوم.</string>
     <string name="studio_trash_swept_cap">%1$s اتمسحت: السلة عدّت %2$s.</string>
     <string name="studio_trash_unreadable">مقدرناش نقرأ السلة، فمافيش حاجة اتشالت. صفحاتك زي ما هي.</string>

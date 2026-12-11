@@ -106,18 +106,24 @@ class StudioFiles(
         return TrashMove(moved, failed)
     }
 
-    /** Moves an entry's page directories back to `pages/<key>`. Returns how many returned. */
-    fun restoreFromTrash(entryId: String, rels: List<String>): Int {
-        var back = 0
-        for (rel in rels) {
+    /**
+     * Moves an entry's page directories back to `pages/<key>`, and answers which of them are still in the trash.
+     *
+     * A page whose files were already gone is not one of them: there is nothing left to lose. A move the file system
+     * refused is, because the entry is only deleted once everything still here has come back, and a path in this list
+     * is the reason it is not.
+     */
+    fun restoreFromTrash(entryId: String, rels: List<String>): List<String> {
+        val stuck = ArrayList<String>()
+        for (rel in rels.distinct()) {
             if (!rel.startsWith("$PAGES/")) continue
             val from = File(trashDir(entryId), rel)
             if (!from.exists()) continue
             val to = File(root, rel)
             to.parentFile?.mkdirs()
-            if (move(from, to)) back++
+            if (!move(from, to)) stuck += rel
         }
-        return back
+        return stuck
     }
 
     /** The series' cover into its trash entry, so a restore brings the cover back too. */

@@ -17,6 +17,9 @@ sealed interface TrashNotice {
     data object SeriesGone : TrashNotice
     data object ChapterGone : TrashNotice
     data object SnapshotGone : TrashNotice
+
+    /** Its files could not be moved back, so nothing was put back and it is still in the trash. */
+    data object FilesStuck : TrashNotice
 }
 
 /**
@@ -45,6 +48,7 @@ class TrashViewModel @Inject constructor(private val repo: StudioRepository) : V
             TrashRestore.SERIES_GONE -> TrashNotice.SeriesGone
             TrashRestore.CHAPTER_GONE -> TrashNotice.ChapterGone
             TrashRestore.SNAPSHOT_GONE -> TrashNotice.SnapshotGone
+            TrashRestore.FILES_STUCK -> TrashNotice.FilesStuck
         }
     }
 

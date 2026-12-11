@@ -1157,6 +1157,7 @@
     <string name="studio_trash_restore_series_gone">Its series is gone, so it cannot go back.</string>
     <string name="studio_trash_restore_chapter_gone">The chapter it came from is gone, so it cannot go back.</string>
     <string name="studio_trash_restore_snapshot_gone">What it was made of is no longer saved, so it cannot go back.</string>
+    <string name="studio_trash_restore_files_stuck">Some of its files could not be moved back, so nothing was put back. It is still in the trash.</string>
     <string name="studio_trash_swept_age">%1$s was removed: fifteen days had passed.</string>
     <string name="studio_trash_swept_cap">%1$s was removed: the trash was over %2$s.</string>
     <string name="studio_trash_unreadable">The trash could not be read, so nothing was removed. Your pages are still there.</string>

@@ -119,6 +119,37 @@ class StudioTrashTest {
         assertEquals(emptyList<Any>(), repo.trashEntries.value)
     }
 
+    @Test fun aRestoreThatCannotMoveItsFilesBackPutsNothingBackAndKeepsTheEntry() = runBlocking {
+        val dao = db.studio()
+        val mangaId = series(pages = 2)
+        repo.deleteManga(dao.manga(mangaId)!!)
+        val entry = repo.trashEntries.value.single()
+        // A file where the pages have to go: the move back is refused. A restore that wrote its rows first would leave a
+        // series whose pages are still in the trash, and the next orphan sweep would delete them.
+        entry.dirs.forEach { File(files.root, it).writeText("in the way") }
+
+        assertEquals(TrashRestore.FILES_STUCK, repo.restoreTrashEntry(entry.id))
+
+        assertEquals("no rows were written", emptyList<Any>(), dao.allMangas())
+        assertEquals("the entry is still listed", listOf(entry.id), repo.trashEntries.value.map { it.id })
+        assertTrue("and its files are still in the trash", File(files.trashDir(entry.id), entry.dirs.first()).isDirectory)
+    }
+
+    @Test fun thePagesThatDidComeBackGoBackToTheTrashWhenTheRestCannot() = runBlocking {
+        val dao = db.studio()
+        val mangaId = series(pages = 2)
+        repo.deleteManga(dao.manga(mangaId)!!)
+        val entry = repo.trashEntries.value.single()
+        // One page's way back is blocked and the other's is not. The one that moved must not be left in the library with
+        // no row pointing at it: the orphan sweep deletes what no row names.
+        File(files.root, entry.dirs.last()).writeText("in the way")
+
+        assertEquals(TrashRestore.FILES_STUCK, repo.restoreTrashEntry(entry.id))
+
+        entry.dirs.forEach { assertFalse("nothing stayed in the library", File(files.root, it).isDirectory) }
+        entry.dirs.forEach { assertTrue("both are in the trash", File(files.trashDir(entry.id), it).isDirectory) }
+    }
+
     @Test fun aChapterDeletedFromATrashedSeriesJoinsThatEntryInsteadOfStandingAlone() = runBlocking {
         val dao = db.studio()
         val mangaId = series(chapters = 2, pages = 2)

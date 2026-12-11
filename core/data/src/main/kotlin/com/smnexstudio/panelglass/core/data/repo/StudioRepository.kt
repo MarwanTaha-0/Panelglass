@@ -42,7 +42,19 @@ sealed interface ImportTarget {
 }
 
 /** How a restore ended: [DONE], or the reason it could not put anything back. */
-enum class TrashRestore { DONE, SERIES_GONE, CHAPTER_GONE, SNAPSHOT_GONE }
+enum class TrashRestore {
+    DONE,
+    SERIES_GONE,
+    CHAPTER_GONE,
+    SNAPSHOT_GONE,
+
+    /**
+     * Its files could not all be moved back out of the trash, so nothing was put back at all and the entry is still
+     * there. Its own answer rather than a failure of one of the others, because the cause is the folder rather than
+     * what the entry was made of: the same restore works once whatever is in the way is gone.
+     */
+    FILES_STUCK,
+}
 
 /** What one manga takes on the phone: its chapters, pages, and the bytes of their files (originals and layers). */
 data class MangaStorage(val manga: Manga, val chapters: Int, val pages: Int, val bytes: Long)
@@ -475,16 +487,32 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
     private suspend fun restoreSeries(entry: TrashEntry, snapshot: TrashSnapshot): TrashRestore {
         val manga = snapshot.manga ?: return TrashRestore.SNAPSHOT_GONE
         val now = System.currentTimeMillis()
-        val mangaId = db.withTransaction {
-            val newId = dao.insertManga(manga.copy(id = 0, createdAt = manga.createdAt.takeIf { it > 0 } ?: now))
-            for (c in snapshot.chapters) {
-                val chapterId = dao.insertChapter(c.chapter.copy(id = 0, mangaId = newId))
-                insertPagesAndBubbles(chapterId, c.pages)
-            }
-            newId
+        val dirs = dirsOf(snapshot)
+        // The files come back before a single row is written: a restore that cannot move them then leaves the entry
+        // exactly as it was, instead of a series whose pages are still in the trash and whose files the next sweep would
+        // take for the leftovers of a killed import.
+        val stuck = files.restoreFromTrash(entry.id, dirs)
+        if (stuck.isNotEmpty()) {
+            files.moveToTrash(entry.id, dirs - stuck.toSet())
+            return TrashRestore.FILES_STUCK
         }
-        files.restoreFromTrash(entry.id, snapshot.chapters.flatMap { c -> c.pages.map { it.page.dir } }.distinct())
-        if (entry.cover) files.restoreCover(entry.id, mangaId)
+        val mangaId = try {
+            db.withTransaction {
+                val newId = dao.insertManga(manga.copy(id = 0, createdAt = manga.createdAt.takeIf { it > 0 } ?: now))
+                for (c in snapshot.chapters) {
+                    val chapterId = dao.insertChapter(c.chapter.copy(id = 0, mangaId = newId))
+                    insertPagesAndBubbles(chapterId, c.pages)
+                }
+                newId
+            }
+        } catch (e: Throwable) {
+            // Nothing was written, so the pages go back where they came from and the entry stays restorable.
+            files.moveToTrash(entry.id, dirs)
+            throw e
+        }
+        // One picture, and the only part of a restore that is allowed to fail: the pages are back, so the series is back,
+        // and a cover that did not move leaves the first page standing in for it rather than the whole restore undone.
+        if (entry.cover) runCatching { files.restoreCover(entry.id, mangaId) }
         return TrashRestore.DONE
     }
 
@@ -496,22 +524,38 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
         if (entry.kind == TrashKind.PAGES && snapshot.chapters.any { dao.chapter(it.chapter.id) == null }) {
             return TrashRestore.CHAPTER_GONE
         }
+        val dirs = dirsOf(snapshot)
+        // The files first, for the same reason a series' are: a restore that cannot move them writes no rows at all, and
+        // the entry it could not empty stays whole in the trash.
+        val stuck = files.restoreFromTrash(entry.id, dirs)
+        if (stuck.isNotEmpty()) {
+            files.moveToTrash(entry.id, dirs - stuck.toSet())
+            return TrashRestore.FILES_STUCK
+        }
         val restored = mutableListOf<Long>()
-        db.withTransaction {
-            for (c in snapshot.chapters) {
-                val chapterId = if (entry.kind == TrashKind.CHAPTER) {
-                    dao.insertChapter(c.chapter.copy(id = 0, sortOrder = dao.nextChapterOrder(c.chapter.mangaId)))
-                } else {
-                    requireNotNull(dao.chapter(c.chapter.id)).id
+        try {
+            db.withTransaction {
+                for (c in snapshot.chapters) {
+                    val chapterId = if (entry.kind == TrashKind.CHAPTER) {
+                        dao.insertChapter(c.chapter.copy(id = 0, sortOrder = dao.nextChapterOrder(c.chapter.mangaId)))
+                    } else {
+                        requireNotNull(dao.chapter(c.chapter.id)).id
+                    }
+                    insertPagesAndBubbles(chapterId, c.pages)
+                    restored += chapterId
                 }
-                insertPagesAndBubbles(chapterId, c.pages)
-                restored += chapterId
             }
+        } catch (e: Throwable) {
+            files.moveToTrash(entry.id, dirs)
+            throw e
         }
         if (entry.kind == TrashKind.PAGES) restored.forEach { renumberPages(it) }
-        files.restoreFromTrash(entry.id, snapshot.chapters.flatMap { c -> c.pages.map { it.page.dir } }.distinct())
         return TrashRestore.DONE
     }
+
+    /** The page directories a snapshot's rows point at: what a restore has to bring back before it can write a row. */
+    private fun dirsOf(snapshot: TrashSnapshot): List<String> =
+        snapshot.chapters.flatMap { c -> c.pages.map { it.page.dir } }.distinct()
 
     /** Saves a deleted page's rows under a restored chapter, lettering and all. */
     private suspend fun insertPagesAndBubbles(chapterId: Long, pages: List<TrashedPage>) {
