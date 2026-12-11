@@ -87,10 +87,14 @@ class ImportViewModel @Inject constructor(
     val series = MutableStateFlow<List<SeriesGroup>>(emptyList())
     val perSeries = MutableStateFlow(true)
 
-    /** Survives a configuration change, so the picker is not opened twice. */
-    var pickerLaunched: Boolean
-        get() = handle.get<Boolean>("picked") == true
-        set(v) { handle["picked"] = v }
+    /**
+     * Whether the system picker has been opened for this screen.
+     *
+     * A plain field, so it survives a rotation - the view model does - and not a process death, which it should not: in
+     * the saved state it came back true to a screen that had nothing on it, and the picker, the only way out of that
+     * screen, never opened again.
+     */
+    var pickerLaunched: Boolean = false
 
     private var job: Job? = null
     private var saved = false

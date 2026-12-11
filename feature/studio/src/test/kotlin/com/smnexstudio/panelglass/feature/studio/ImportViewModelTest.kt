@@ -276,16 +276,21 @@ class ImportViewModelTest {
         assertTrue(leftovers().isEmpty())
     }
 
-    /** A rotation or a process death rebuilds the view model from its saved state: the picker is not opened twice. */
-    @Test fun thePickerIsNotOpenedAgainWhenTheScreenIsRebuilt() {
+    /**
+     * A rotation keeps the view model itself, so the picker is not opened twice; a process death rebuilds it from the
+     * saved state, and the blank screen that comes back has to open the picker again.
+     */
+    @Test fun thePickerIsNotOpenedAgainOnARotationButIsAfterAProcessDeath() {
         val saved = SavedStateHandle(mapOf("source" to "ARCHIVE"))
         val first = models.keep(ImportViewModel(importer, repo, settings, saved))
         assertFalse(first.pickerLaunched)
         first.pickerLaunched = true
-        // What survives is the handle's bundle-able state, nothing of the first instance.
+        // A rotation hands the same instance back to the new screen: the flag is still set, so the picker stays shut.
+        assertTrue(first.pickerLaunched)
+        // A process death rebuilds it from the handle's bundle-able state, nothing of the first instance.
         val restored = SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) })
         val again = models.keep(ImportViewModel(importer, repo, settings, restored))
-        assertTrue(again.pickerLaunched)
+        assertFalse("a killed screen must not come back to a picker that never opens", again.pickerLaunched)
         assertEquals(com.smnexstudio.panelglass.feature.studio.importer.ImportSource.ARCHIVE, again.source)
     }
 
