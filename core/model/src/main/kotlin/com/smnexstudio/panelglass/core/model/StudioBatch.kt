@@ -69,6 +69,16 @@ data class BatchSource(
     val number: Float? = null,
     val title: String = "",
     val pages: Int = 0,
+    /**
+     * The language pair the series was copied in with, as [Lang] codes, so a chapter copied back in after the series'
+     * own row is gone is read and written in the series' languages and not in the app's defaults.
+     *
+     * A batch drops a chapter's working copy once it is written, and the series row goes with the last chapter it held:
+     * a chapter copied back in afterwards had nothing to read the pair from, and a series the user had set to his own
+     * target language came back in the default one - or refused to run at all when the defaults are the same language.
+     */
+    val srcLang: String? = null,
+    val tgtLang: String? = null,
 )
 
 /**

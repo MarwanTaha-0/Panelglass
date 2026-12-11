@@ -6,6 +6,7 @@ import com.smnexstudio.panelglass.core.data.repo.ImportTarget
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.model.BatchSource
 import com.smnexstudio.panelglass.core.model.Chapter
+import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.feature.studio.importer.ImportRefused
 import com.smnexstudio.panelglass.feature.studio.importer.StudioImporter
@@ -66,13 +67,27 @@ class SourceCopier @Inject constructor(
         )
     }
 
-    /** The series a chapter is copied back into when the one it came from is gone: named as it was, in his languages. */
+    /**
+     * The series a chapter is copied back into when the one it came from is gone: named as it was, and in the languages it
+     * was copied in with.
+     *
+     * The record's own pair rather than the app's defaults: the batch dropped this series' row with its last chapter, and
+     * a chapter that came back in the default pair was translated into a language the user never chose for it - or not at
+     * all, when the defaults are one language on both sides.
+     */
     private suspend fun newSeries(source: BatchSource): Long {
         val now = settings.current()
         return repo.createManga(
-            Manga(title = source.series.trim(), srcLang = now.defaultSourceLang, tgtLang = now.defaultTargetLang),
+            Manga(
+                title = source.series.trim(),
+                srcLang = langOf(source.srcLang) ?: now.defaultSourceLang,
+                tgtLang = langOf(source.tgtLang) ?: now.defaultTargetLang,
+            ),
         )
     }
+
+    /** A language code from the record, or null when the record has none or names one this build does not know. */
+    private fun langOf(code: String?): Lang? = code?.let { c -> Lang.entries.firstOrNull { it.code.equals(c, ignoreCase = true) } }
 
     /** The source as the scanner's own chapter, or null when the record names a format nothing can read. */
     private fun BatchSource.chapter(): SourceChapter? {

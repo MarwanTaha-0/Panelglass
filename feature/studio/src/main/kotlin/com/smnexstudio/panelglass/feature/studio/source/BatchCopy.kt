@@ -124,6 +124,12 @@ class BatchCopy @Inject constructor(
         } finally {
             onSkipped(skipped)
         }
+        // The pair the series was copied in with goes into the record: a chapter this batch copies back in later has no
+        // series row left to read it from, and rebuilding the series from the app's defaults would translate the rest of
+        // it into the wrong language.
+        mangaId?.let { id -> repo.getManga(id)?.let { m ->
+            sources.replaceAll { _, source -> source.copy(srcLang = m.srcLang.code, tgtLang = m.tgtLang.code) }
+        } }
         if (copied.chapterIds.isNotEmpty() && cover != null) {
             // A folder picture is read through the resolver; a catalogue one is fetched once, here, and never kept: the
             // address is all that was remembered, so nothing stale can be written days later.
