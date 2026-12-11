@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -924,13 +925,18 @@ class StudioBatchRunner @Inject constructor(
     }
 
     private fun finish(q: BatchQueue) {
-        // A batch he put away while its last chapter was finishing stays put away: the drive's own end publishes the
-        // queue once more, and doing that over the null his answer left brought the summary back from the dead.
-        if (_queue.value == null) return
         val done = q.items.indices.fold(q) { acc, i ->
             if (acc.items[i].status == BatchStatus.QUEUED) acc.withStatus(i, BatchStatus.CANCELLED) else acc
         }
-        _queue.value = done.copy(paused = false, updatedAt = now())
+        // A batch he put away while its last chapter was finishing stays put away: the drive's own end publishes the
+        // queue once more, and doing that over the null his answer left brought the summary back from the dead.
+        //
+        // The reading and the writing are one step, and that is the whole point. They used to be a check - `if
+        // (_queue.value == null) return` - and then a separate write, which is a window rather than a decision: the
+        // "Done" he tapped inside that window was overwritten by the very next line, and the summary he had just closed
+        // came back on screen with a finished batch in it. [update] runs the change against the value it is replacing
+        // and is retried if another writer got there first, so a null his answer left is seen and left alone.
+        _queue.update { cur -> cur?.let { done.copy(paused = false, updatedAt = now()) } }
         // A batch that reached its end has nothing left to run: the record exists so a killed run can carry on, and
         // writing one here would leave every restart reading a finished batch no screen offers to continue. What is
         // left is read when the record is written rather than here, so a chapter started in the meantime keeps it.
