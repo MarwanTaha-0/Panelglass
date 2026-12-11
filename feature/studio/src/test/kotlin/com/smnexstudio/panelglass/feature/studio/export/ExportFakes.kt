@@ -50,6 +50,14 @@ internal class DirTargets : ExportTargets {
         override fun read(dir: String, name: String): ByteArray? =
             File(dir, name).takeIf { it.isFile }?.let { runCatching { it.readBytes() }.getOrNull() }
 
+        override fun rename(entry: ExportEntry, newName: String): ExportEntry? {
+            val from = File(entry.id)
+            val to = File(from.parentFile, newName)
+            // A destination that will not take the name - one already there, a folder that is read-only - answers null
+            // and leaves the file where it was, as the phone's own destinations do.
+            return if (from.renameTo(to)) ExportEntry(to.path, newName, false) else null
+        }
+
         override fun delete(entry: ExportEntry) { File(entry.id).delete() }
     }
 }

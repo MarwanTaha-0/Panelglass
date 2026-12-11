@@ -186,17 +186,22 @@ class LocalSave(private val target: ExportTarget) {
             .forEach { stale -> runCatching { target.delete(stale) } }
     }
 
-    /** Writes [name] into [dir] and records the entry it created, so a failure can take it back. */
+    /**
+     * Writes [name] into [dir] and records the entry it created, so a failure can take it back; null when nothing
+     * appeared under that name, which is a write the destination reported as done without doing.
+     */
     private suspend fun write(
         dir: String,
         name: String,
         mime: String,
         created: MutableList<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>,
         body: suspend (OutputStream) -> Unit,
-    ) {
+    ): com.smnexstudio.panelglass.feature.studio.export.ExportEntry? {
         val before = runCatching { target.list(dir).map { it.id } }.getOrDefault(emptyList())
         target.write(dir, name, mime, body)
-        runCatching { target.list(dir).firstOrNull { it.id !in before } }.getOrNull()?.let { created += it }
+        val entry = runCatching { target.list(dir).firstOrNull { it.id !in before } }.getOrNull()
+        if (entry != null) created += entry
+        return entry
     }
 
     /** Removes what this call created, newest first; a folder goes only once its own contents are gone. */
@@ -243,9 +248,16 @@ class LocalSave(private val target: ExportTarget) {
 
     /**
      * Writes the chapter as one archive, `<chapter>.cbz` or `<chapter>.zip` ([extension]), beside the folder chapters
-     * of its series. The archive holds
-     * the pages, the chapter's `ComicInfo.xml` and the marker this tool leaves in what it wrote, so a later batch can
-     * tell it apart. A failed write leaves no file behind: the archive is only kept once it is complete.
+     * of its series. The archive holds the pages, the chapter's `ComicInfo.xml` and the marker this tool leaves in
+     * what it wrote, so a later batch can tell it apart.
+     *
+     * It is built under a name of its own and only takes the chapter's name once it is whole: a cancel, a page that
+     * cannot be drawn or a device with no room then leaves an archive that was already there exactly as it was, where
+     * writing straight into the chapter's name cut it down to whatever had been written by then.
+     *
+     * [replace] is the gate's "run it anyway" answer and nothing else. An archive already under that name is the
+     * user's, so without that answer this save writes its own beside it, under a free name, the way a chapter folder
+     * is written beside one that is there: an answer nobody gave never costs him the file he had.
      */
     suspend fun archive(
         series: String,
@@ -253,6 +265,7 @@ class LocalSave(private val target: ExportTarget) {
         pages: List<String>,
         seriesInfo: ByteArray? = null,
         extension: String = "cbz",
+        replace: Boolean = false,
         body: suspend (index: Int, out: OutputStream) -> Unit,
     ): Written {
         if (pages.isEmpty()) throw SaveFailed(SaveFailed.Reason.PAGE_FAILED, chapter.name)
@@ -260,16 +273,25 @@ class LocalSave(private val target: ExportTarget) {
         // A file name inside the series folder, sanitised exactly as a folder's is: a separator in it is a path the
         // folder never shows, so the next run would write a second archive beside the one it cannot see.
         val name = ExportNames.sanitize(chapter.name, "Chapter") + "." + extension
-        // An archive that is already there is the user's, so the batch may replace its contents but may never take the
-        // file away again on a cancel: only a file this save created is recorded as removable.
-        val existed = runCatching { target.find(seriesDir, name) }.getOrNull() != null
+        // What the folder already holds decides where this save may write, so a folder that cannot be listed is a
+        // failed save rather than a folder guessed to be empty.
+        val children = runCatching { target.list(seriesDir) }
+            .getOrElse { throw SaveFailed(SaveFailed.Reason.WRITE_FAILED, seriesDir, it) }
+        val inTheWay = children.firstOrNull { !it.isDir && it.name.equals(name, ignoreCase = true) }
+        // Only the gate's answer for this chapter lets this save write over an archive that is already there.
+        val replacing = inTheWay != null && replace
+        val written = if (inTheWay == null || replacing) name else freeArchiveName(children, name)
         val created = ArrayList<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>()
         try {
             if (!reusedSeries) created += com.smnexstudio.panelglass.feature.studio.export.ExportEntry(seriesDir, series.trim(), true)
             if (!reusedSeries && seriesInfo != null) {
                 write(seriesDir, COMIC_INFO, "text/xml", created) { out -> out.write(seriesInfo) }
             }
-            write(seriesDir, name, "application/vnd.comicbook+zip", created) { out ->
+            // The archive is built under a name of its own. A copy left by a save that died in the middle of one is
+            // this tool's own and is cleared first: a listing that already held the name would hide the new file.
+            val stagedName = "." + written + PART
+            runCatching { target.find(seriesDir, stagedName)?.let { target.delete(it) } }
+            val staged = write(seriesDir, stagedName, ARCHIVE_MIME, created) { out ->
                 val zip = ZipOutputStream(out).apply { setLevel(Deflater.BEST_SPEED) }
                 pages.forEachIndexed { index, page ->
                     zip.putNextEntry(ZipEntry(page))
@@ -285,7 +307,12 @@ class LocalSave(private val target: ExportTarget) {
                 zip.putNextEntry(ZipEntry(OURS))
                 zip.closeEntry()
                 zip.finish()
-            }
+            } ?: throw SaveFailed(SaveFailed.Reason.WRITE_FAILED, seriesDir)
+            // Whole, and only now given its name: the archive it replaces is put back if that last step is refused.
+            val placed = place(seriesDir, staged, written, if (replacing) inTheWay else null)
+                ?: throw SaveFailed(SaveFailed.Reason.WRITE_FAILED, seriesDir)
+            created.remove(staged)
+            created += placed
         } catch (e: CancellationException) {
             undo(created)
             throw e
@@ -297,9 +324,58 @@ class LocalSave(private val target: ExportTarget) {
             throw SaveFailed(SaveFailed.Reason.WRITE_FAILED, seriesDir, e)
         }
         return Written(
-            seriesDir, "$seriesDir/$name", pages.size, reusedSeries, reusedChapterFolder = false,
-            entry = created.lastOrNull()?.id.orEmpty(), ours = !existed,
+            seriesDir, "$seriesDir/$written", pages.size, reusedSeries, reusedChapterFolder = false,
+            entry = created.lastOrNull()?.id.orEmpty(), ours = !replacing,
         )
+    }
+
+    /**
+     * Puts the whole file [staged] in place as [name], and answers the entry it became, or null when the destination
+     * would not take it.
+     *
+     * [replacing] is the archive already under that name, and only the gate's own answer brings one here: it is moved
+     * aside first and deleted only once the new file holds the name, so a destination that refuses the last rename
+     * still has the user's archive to put back under its own name. A destination that cannot rename at all fails
+     * here, with nothing of the user's changed.
+     */
+    private fun place(
+        dir: String,
+        staged: com.smnexstudio.panelglass.feature.studio.export.ExportEntry,
+        name: String,
+        replacing: com.smnexstudio.panelglass.feature.studio.export.ExportEntry?,
+    ): com.smnexstudio.panelglass.feature.studio.export.ExportEntry? {
+        if (replacing == null) return target.rename(staged, name)
+        // A name only this call makes. A copy a save that died between the two renames left there is older than the
+        // archive in the way, and it would be in the way of the first rename itself.
+        val aside = "." + name + ASIDE
+        runCatching { target.find(dir, aside)?.let { target.delete(it) } }
+        val moved = target.rename(replacing, aside) ?: return null
+        val placed = target.rename(staged, name)
+        if (placed == null) {
+            runCatching { target.rename(moved, name) }
+            return null
+        }
+        runCatching { target.delete(moved) }
+        return placed
+    }
+
+    /**
+     * The name an archive gets when one is already there and this save may not replace it: its own with the word a
+     * chapter folder written beside another carries, or one with a number after that, and never a name the series
+     * folder already holds.
+     */
+    private fun freeArchiveName(
+        existing: List<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>,
+        name: String,
+    ): String {
+        val base = name.substringBeforeLast('.')
+        val extension = name.substringAfterLast('.')
+        for (n in 1..MAX_TRIES) {
+            val suffix = if (n == 1) BESIDE else "$BESIDE $n"
+            val candidate = base.take(ExportNames.MAX_NAME - suffix.length).trimEnd('.', ' ') + suffix + "." + extension
+            if (existing.none { it.name.equals(candidate, ignoreCase = true) }) return candidate
+        }
+        return base.take(ExportNames.MAX_NAME - 12).trimEnd('.', ' ') + "$BESIDE $MAX_TRIES." + extension
     }
 
     /**
@@ -436,6 +512,16 @@ class LocalSave(private val target: ExportTarget) {
         const val MAX_TRIES = 99
 
         const val COMIC_INFO = "ComicInfo.xml"
+
+        /** What an archive is announced as: the type a chapter written as one file has. */
+        const val ARCHIVE_MIME = "application/vnd.comicbook+zip"
+
+        /**
+         * What a save leaves beside an archive while it is being built, and where the archive it replaces waits until
+         * the new one holds the name: `.Chapter 3.cbz.part` and `.Chapter 3.cbz.old`, both hidden from a file browser.
+         */
+        const val PART = ".part"
+        const val ASIDE = ".old"
 
         /** Image extensions a chapter's pages carry; the cover is compared against the first of them by name. */
         val PAGES = setOf("jpg", "jpeg", "png", "webp", "gif", "avif")

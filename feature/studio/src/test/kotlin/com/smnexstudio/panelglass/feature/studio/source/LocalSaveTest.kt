@@ -316,6 +316,55 @@ class LocalSaveTest {
     }
 
     @Test
+    fun aCancelPartWayLeavesTheArchiveThatWasThereWhole() = runBlocking<Unit> {
+        // The archive was written under its own name, so a cancel cut the file he already had down to the pages written
+        // by then. It is built beside it now and only takes the name once it is whole.
+        val (save, root) = rig()
+        val series = File(root, "local/Solo Leveling").apply { mkdirs() }
+        val his = File(series, "Chapter 3.cbz").apply { writeBytes(byteArrayOf(9, 9, 9)) }
+
+        val thrown = runCatching {
+            save.archive("Solo Leveling", chapter(3f, "Chapter 3"), listOf("001.jpg", "002.jpg"), replace = true) { i, out ->
+                if (i == 1) throw kotlinx.coroutines.CancellationException("stopped") else body(i, out)
+            }
+        }.exceptionOrNull()
+
+        assertTrue(thrown is kotlinx.coroutines.CancellationException)
+        assertEquals("his archive is exactly as it was", listOf<Byte>(9, 9, 9), his.readBytes().toList())
+        assertEquals("and nothing half-written is left beside it", listOf("Chapter 3.cbz"), series.list()!!.toList())
+    }
+
+    @Test
+    fun anArchiveHeAlreadyHasIsNotReplacedWithoutTheGatesAnswer() = runBlocking<Unit> {
+        val (save, root) = rig()
+        val series = File(root, "local/Solo Leveling").apply { mkdirs() }
+        val his = File(series, "Chapter 3.cbz").apply { writeBytes(byteArrayOf(9, 9, 9)) }
+
+        val written = save.archive("Solo Leveling", chapter(3f, "Chapter 3"), listOf("001.jpg")) { i, out -> body(i, out) }
+
+        assertEquals("his file is not ours to write over", listOf<Byte>(9, 9, 9), his.readBytes().toList())
+        assertEquals("ours goes beside it, under the word a folder written beside his carries", "Chapter 3 trans.cbz", File(written.chapterFolder).name)
+        assertTrue(File(series, "Chapter 3 trans.cbz").isFile)
+        assertTrue("and a cancel may take it back again", written.ours)
+    }
+
+    @Test
+    fun theGatesAnswerReplacesHisArchiveWithAWholeOne() = runBlocking<Unit> {
+        val (save, root) = rig()
+        val series = File(root, "local/Solo Leveling").apply { mkdirs() }
+        File(series, "Chapter 3.cbz").writeBytes(byteArrayOf(9, 9, 9))
+
+        val written = save.archive("Solo Leveling", chapter(3f, "Chapter 3"), listOf("001.jpg"), replace = true) { i, out -> body(i, out) }
+
+        assertEquals("Chapter 3.cbz", File(written.chapterFolder).name)
+        assertEquals("one archive, not two", listOf("Chapter 3.cbz"), series.list()!!.toList())
+        java.util.zip.ZipFile(File(series, "Chapter 3.cbz")).use { zip ->
+            assertTrue(zip.entries().toList().map { it.name }.contains("001.jpg"))
+        }
+        assertFalse("a file he had is not one a cancel may take back", written.ours)
+    }
+
+    @Test
     fun anArchiveNamedWithASeparatorIsOneFile() = runBlocking<Unit> {
         val (save, root) = rig()
         val written = save.archive("Solo Leveling", chapter(3f, "Ch 3/4"), listOf("001.jpg")) { i, out -> body(i, out) }

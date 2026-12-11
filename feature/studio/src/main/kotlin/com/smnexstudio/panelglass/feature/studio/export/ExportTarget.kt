@@ -26,7 +26,7 @@ data class ExportEntry(val id: String, val name: String, val isDir: Boolean)
 
 /**
  * Where an export is written, as the exporter needs it: list, create folders, write (replacing a file of the same
- * name) and delete. A seam: the phone writes to Downloads through MediaStore or to a picked folder through the
+ * name), rename and delete. A seam: the phone writes to Downloads through MediaStore or to a picked folder through the
  * Storage Access Framework, tests to a temp directory. Every call throws [IOException] (or [SecurityException] when a
  * folder's permission is gone).
  */
@@ -47,6 +47,17 @@ interface ExportTarget {
 
     /** Writes [name] in [dir]. */
     suspend fun write(dir: String, name: String, mime: String, body: suspend (OutputStream) -> Unit)
+
+    /**
+     * Puts the file [entry] under [newName] in the folder it already sits in, and answers the entry it became, or null
+     * when the destination would not do it.
+     *
+     * It is how a file is written whole and only then given its name: a destination that cannot rename answers null
+     * while the file it was going to replace is still where it was, so a save reports that rather than writing over
+     * something it could not put back.
+     */
+    fun rename(entry: ExportEntry, newName: String): ExportEntry?
+
     fun delete(entry: ExportEntry)
 }
 
@@ -189,6 +200,16 @@ class SystemExportTargets @Inject constructor(@ApplicationContext private val co
                 resolver.openInputStream(Uri.parse(id))?.use { it.readBytes() }
             }.getOrNull()
 
+        /**
+         * MediaStore has no move, and needs none: the row's own name is what a rename changes, and the row stays in the
+         * same folder. A provider that refuses answers nothing, which is the caller's null.
+         */
+        override fun rename(entry: ExportEntry, newName: String): ExportEntry? = runCatching {
+            val uri = Uri.parse(entry.id)
+            val renamed = resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, newName) }, null, null)
+            if (renamed <= 0) null else ExportEntry(entry.id, newName, false)
+        }.getOrNull()
+
         override fun delete(entry: ExportEntry) {
             resolver.delete(Uri.parse(entry.id), null, null)
         }
@@ -244,6 +265,11 @@ class SystemExportTargets @Inject constructor(@ApplicationContext private val co
         override fun read(dir: String, name: String): ByteArray? = runCatching {
             val id = find(dir, name)?.takeIf { !it.isDir }?.id ?: return null
             resolver.openInputStream(uri(id))?.use { it.readBytes() }
+        }.getOrNull()
+
+        override fun rename(entry: ExportEntry, newName: String): ExportEntry? = runCatching {
+            val doc = DocumentsContract.renameDocument(resolver, uri(entry.id), newName) ?: return@runCatching null
+            ExportEntry(DocumentsContract.getDocumentId(doc), newName, false)
         }.getOrNull()
 
         override fun delete(entry: ExportEntry) {

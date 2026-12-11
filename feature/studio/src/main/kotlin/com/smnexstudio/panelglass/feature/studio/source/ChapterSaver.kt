@@ -167,8 +167,8 @@ class ChapterSaver @Inject constructor(
         return try {
             val written = when (ok.format) {
                 SaveFormat.FOLDER -> ok.save.chapter(seriesName, source, names, seriesInfo, replace = replace, body = body)
-                SaveFormat.CBZ -> ok.save.archive(seriesName, source, names, seriesInfo, body = body)
-                SaveFormat.ZIP -> ok.save.archive(seriesName, source, names, seriesInfo, extension = "zip", body = body)
+                SaveFormat.CBZ -> ok.save.archive(seriesName, source, names, seriesInfo, replace = replace, body = body)
+                SaveFormat.ZIP -> ok.save.archive(seriesName, source, names, seriesInfo, extension = "zip", replace = replace, body = body)
             }
             ChapterSave.Saved(
                 written.chapterFolder, written.pages,
