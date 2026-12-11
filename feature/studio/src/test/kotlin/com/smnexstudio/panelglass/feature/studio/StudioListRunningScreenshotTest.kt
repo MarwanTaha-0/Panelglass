@@ -179,6 +179,6 @@ class StudioListRunningScreenshotTest {
             File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }.onFailure { e ->
             File(dir, "$name-failure.txt").writeText(e.stackTraceToString())
-        }
+        }.getOrThrow()
     }
 }

@@ -76,6 +76,8 @@ class PrivateTintScreenshotTest {
             val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             view.draw(Canvas(bitmap))
             File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        }.onFailure { e -> File(dir, "$name-failure.txt").writeText(e.stackTraceToString()) }
+        }.onFailure { e ->
+            File(dir, "$name-failure.txt").writeText(e.stackTraceToString())
+        }.getOrThrow()
     }
 }

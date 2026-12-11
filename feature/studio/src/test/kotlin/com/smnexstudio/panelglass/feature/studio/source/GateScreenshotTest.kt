@@ -686,7 +686,7 @@ class GateScreenshotTest {
             File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }.onFailure { e ->
             File(dir, "$name-failure.txt").writeText(e.stackTraceToString())
-        }
+        }.getOrThrow()
     }
 
     /**
@@ -723,7 +723,7 @@ class GateScreenshotTest {
             // The reason a render did not happen belongs in the artifact too: a test's own output does not reach the
             // job log, and an empty artifact with no explanation costs a whole round trip to find out.
             File(dir, "$name-failure.txt").writeText(e.stackTraceToString())
-        }
+        }.getOrThrow()
     }
 
     /**
