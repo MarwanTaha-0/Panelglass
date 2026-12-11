@@ -12,6 +12,7 @@ import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.TextLine
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
@@ -152,7 +153,7 @@ class ComicTextDetector @Inject constructor(
             if (r.width < 4 || r.height < 4) continue
             val crop = Bitmap.createBitmap(bitmap, r.left, r.top, r.width, r.height)
             try {
-                val read = recognizer.recognize(crop, lang)
+                val read = readCrop(recognizer, crop, lang)
                 // manga-ocr writes Japanese for any crop. A free-text box it is unsure of is speed lines, art or small
                 // print read as words (かかし, ン!! as sound effects): the box goes, so nothing is translated or erased
                 // there. Balloon text is always kept (every real balloon measured ≥ 0.87).
@@ -188,6 +189,20 @@ class ComicTextDetector @Inject constructor(
                 "in ${ocrMs}ms +${lines.size - fromCrops} backstop, ${rejected.size} unsure free-text read dropped",
         )
         PageDetection(lines, kept)
+    }
+
+    /**
+     * One crop's lines. A recogniser that throws - a model whose files are gone, a vocab that is not the one this build
+     * expects, a recogniser the platform refused - used to take the whole page with it: every bubble on it stayed as
+     * drawn and the page came back as one failure. It now costs that crop its manga-ocr reading and falls back to ML Kit.
+     */
+    private suspend fun readCrop(recognizer: CropRecognizer, crop: Bitmap, lang: Lang): List<TextLine> = try {
+        recognizer.recognize(crop, lang)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        android.util.Log.w(TAG, "crop read failed (${e::class.simpleName}); reading it with ML Kit")
+        if (recognizer === mlKitCrops) emptyList() else runCatching { mlKitCrops.recognize(crop, lang) }.getOrDefault(emptyList())
     }
 
     /** Text boxes, plus any balloon that has no text box of its own. */
