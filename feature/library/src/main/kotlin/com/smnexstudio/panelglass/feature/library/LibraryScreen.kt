@@ -164,26 +164,28 @@ fun LibraryScreen(
                 }
             }
         }
+        // One private window at a time, whichever way it is opened. A session he stepped out of is the page the next
+        // private window opens on - the field's button, the marker row and the keyboard's Go all make that same trip -
+        // so nothing typed here can quietly start a second window over a page he is still holding. A fresh window
+        // starts once the parked one is closed.
+        val parked = parkedPrivate
         // A link opens as a link; anything else is a name, and a name is not an address, so it goes to a browser that
-        // searches for it. Both end up in the private window, which is the only window this field can open.
-        val openTyped = {
+        // searches for it. Both end up in the private window.
+        val openInPrivate = {
             when {
+                parked != null -> onOpenPrivate(parked)
                 query.isBlank() -> onOpenPrivate(SEARCH_HOME)
                 looksLikeUrl(query) -> onOpenPrivate(query.trim())
                 else -> onOpenPrivate(searchUrl(query))
             }
         }
-        // One private window at a time. When a session is parked, the field's button is a second way back to it,
-        // the same trip the marker row below makes, so a typed address does not quietly start a second window
-        // over a page he is still holding. A fresh window starts once the parked one is closed.
-        val parked = parkedPrivate
-        val onEntryTap = { if (parked != null) onOpenPrivate(parked) else openTyped() }
         parked?.let { url -> PrivateReturnMarker(url, onClick = { onOpenPrivate(url) }, onClose = onClosePrivate) }
         SearchField(
             value = query, onValueChange = { query = it }, placeholder = stringResource(UiR.string.library_search),
-            onGo = { if (looksLikeUrl(query)) onOpen(query) else openTyped() },
+            // A typed address goes to the reader, which is a window of its own and leaves a parked page alone.
+            onGo = { if (looksLikeUrl(query)) onOpen(query) else openInPrivate() },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            trailing = { PrivateBrowsingButton(privatePhase, onClick = onEntryTap) },
+            trailing = { PrivateBrowsingButton(privatePhase, onClick = openInPrivate) },
         )
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
             if (pinned.isNotEmpty()) {

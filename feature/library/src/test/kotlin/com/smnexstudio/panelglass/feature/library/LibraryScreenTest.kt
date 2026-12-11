@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.datastore.core.DataStore
@@ -256,6 +257,19 @@ class LibraryScreenTest {
         library()
         compose.onNode(hasSetTextAction()).performTextInput("https://other.example")
         compose.onNodeWithContentDescription(s(UiR.string.cd_private_closed)).tap()
+        assertEquals(listOf("private https://parked.example/ch/9"), opened)
+    }
+
+    /**
+     * The keyboard's Go is the same door as the button. It used to open a second private window on the typed name,
+     * which took the parked page away without a word: the marker row vanished and the session he stepped out of was
+     * gone. Whichever way the field is used, a parked session is what opens.
+     */
+    @Test fun theKeyboardGoReturnsToTheParkedSessionInsteadOfStartingASecondWindow() {
+        PrivateWindowSession.stepOut("https://parked.example/ch/9")
+        library()
+        compose.onNode(hasSetTextAction()).performTextInput("vinland saga")
+        compose.onNode(hasSetTextAction()).performImeAction()
         assertEquals(listOf("private https://parked.example/ch/9"), opened)
     }
 
