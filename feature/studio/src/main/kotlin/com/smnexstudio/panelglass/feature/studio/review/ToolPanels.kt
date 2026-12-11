@@ -141,7 +141,9 @@ internal fun TextStylePanel(
                             .background(if (style.sizePx == null) Tokens.Ink else Tokens.Ink.copy(alpha = 0.06f))
                             .toggleable(
                                 value = style.sizePx == null, role = Role.Checkbox,
-                                onValueChange = { change(style.copy(sizePx = if (it) 32f else null)) },
+                                // The chip is "Auto", so it is on while no size is set: switching it off is what gives a
+                                // size, and switching it back on is what takes the size away again.
+                                onValueChange = { change(style.copy(sizePx = if (it) null else 32f)) },
                             ).padding(horizontal = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) {
