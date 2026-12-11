@@ -22,19 +22,24 @@ class ChapterImport @Inject constructor(private val repo: StudioRepository) {
     data class Copied(val mangaId: Long?, val chapterIds: List<Long>)
 
     /**
-     * Copies [chosen] in, one at a time, calling [onProgress] after each. [import] imports one chapter and answers its
-     * new id, or null when the chapter had no pages and was skipped. [madeManga] says the series itself was created by
-     * this pass, so a cancel can remove it too.
+     * Copies [chosen] in, one at a time, calling [onProgress] after each and [onChapter] before each. [import] imports
+     * one chapter and answers its new id, or null when the chapter had no pages and was skipped. [madeManga] says the
+     * series itself was created by this pass, so a cancel can remove it too.
+     *
+     * [onChapter] is what names the chapter a copy-in threw on: [import] is the only place that opens the chapter's
+     * file, and an importer that refuses it throws out of here, where nothing else knows which chapter it was.
      */
     suspend fun copy(
         madeManga: Boolean,
         chosen: List<SourceChapter>,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+        onChapter: (SourceChapter) -> Unit = {},
         import: suspend (SourceChapter) -> Long?,
     ): Copied {
         val created = ArrayList<Long>()
         try {
             chosen.forEachIndexed { index, chapter ->
+                onChapter(chapter)
                 import(chapter)?.let { id ->
                     created += id
                     onProgress(index + 1, chosen.size)

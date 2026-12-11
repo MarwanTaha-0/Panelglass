@@ -25,6 +25,7 @@ import com.smnexstudio.panelglass.core.model.RoleFonts
 import com.smnexstudio.panelglass.core.render.StudioFonts
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.SfxMode
+import com.smnexstudio.panelglass.feature.studio.importer.ImportRefused
 import com.smnexstudio.panelglass.feature.studio.importer.StudioImporter
 import com.smnexstudio.panelglass.feature.studio.translate.PauseReason
 import com.smnexstudio.panelglass.feature.studio.translate.StudioBatchRunner
@@ -486,7 +487,19 @@ class MihonViewModel @Inject constructor(
 
     private var startingJob: Job? = null
 
-    /** Stops the copy-in; the chapters it already imported are taken back, so nothing is left to tidy up. */
+    /**
+     * The chapter the copy-in is on right now, so a copy-in that throws can name it.
+     *
+     * The importer refuses a chapter it can stage no page of - no room on the phone, an archive it cannot open, a file it
+     * cannot read - and the folder itself can go away under a copy. Those throw before the runner holds the batch and has
+     * a record of its own, so the chapter is kept here to be named on the row that says what happened.
+     */
+    private var copying: SourceChapter? = null
+
+    /**
+     * Stops the start: the questions it is reading, or the copy-in, and the chapters the copy-in already imported are
+     * taken back, so nothing is left to tidy up.
+     */
     fun cancelStart() {
         startingJob?.cancel()
     }
@@ -732,16 +745,16 @@ class MihonViewModel @Inject constructor(
      */
     fun startBatch(series: SourceSeries, indexes: List<Int>) {
         if (indexes.isEmpty()) return
-        val chosen = indexes.mapNotNull { series.chapters.getOrNull(it) }
-        if (chosen.isEmpty()) return
-        // A batch that already holds these chapters is running or waiting its turn: starting them again would import
-        // each of them a second time and pay the engine for every page twice. Refused, and said on the screen.
-        if (BatchOverlap.count(series.name, chosen, runner.queue.value, runner.waiting.value) > 0) {
-            startBlocked.value = true
-            return
-        }
-        startBlocked.value = false
-        viewModelScope.launch {
+        launchStart(series) {
+            val chosen = indexes.mapNotNull { series.chapters.getOrNull(it) }
+            if (chosen.isEmpty()) return@launchStart
+            // A batch that already holds these chapters is running or waiting its turn: starting them again would import
+            // each of them a second time and pay the engine for every page twice. Refused, and said on the screen.
+            if (BatchOverlap.count(series.name, chosen, runner.queue.value, runner.waiting.value) > 0) {
+                startBlocked.value = true
+                return@launchStart
+            }
+            startBlocked.value = false
             // Both sides are read before anything is copied or written, so a question about what is already in the
             // folder is asked while the folder is still untouched. The save folder is listed once for all three
             // questions: each of them used to read the same destination for itself, on the thread drawing the screen,
@@ -762,11 +775,9 @@ class MihonViewModel @Inject constructor(
                 gateAnswers.value = asked.mapIndexed { index, question ->
                     index to BatchPreflight.recommended(question)
                 }.toMap()
-                return@launch
+                return@launchStart
             }
-            startingJob = viewModelScope.launch {
-                runBatch(series, chosen, chosenCover.value, coverCrop.value, chosenFolder.value)
-            }
+            runBatch(series, chosen, chosenCover.value, coverCrop.value, chosenFolder.value)
         }
     }
 
@@ -799,7 +810,7 @@ class MihonViewModel @Inject constructor(
         coverChoices.value = emptyList()
         chosenCover.value = null
         chosenFolder.value = null
-        startingJob = viewModelScope.launch { runBatch(series, plan.chapters, cover, crop, folder, plan.beside, plan.delete, plan.replace) }
+        launchStart(series) { runBatch(series, plan.chapters, cover, crop, folder, plan.beside, plan.delete, plan.replace) }
     }
 
     /**
@@ -873,6 +884,42 @@ class MihonViewModel @Inject constructor(
         runner.retry(ids)
     }
 
+    /**
+     * Runs one start - the questions, the copy-in and the batch - as a single job, and keeps a failure inside it from
+     * ending the app.
+     *
+     * The copy-in runs before the runner holds the queue: it copies each chapter into the Studio and asks the folder for
+     * its pages, so the importer's refusals (no room on the phone, an archive it cannot open, a file it cannot read)
+     * throw here rather than inside the runner, which has a catch of its own for everything after the hand-off. Without
+     * this the exception left the coroutine and took the app with it, and the chapters already copied stayed behind with
+     * no record that anything had been started. One row is written instead, naming the chapter the copy-in was on.
+     *
+     * One job and not two: the Starting sheet's cancel stops this, so the questions a start reads before the copy are
+     * covered by the same cancel as the copy itself.
+     */
+    private fun launchStart(series: SourceSeries, block: suspend () -> Unit) {
+        startingJob = viewModelScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                // A cancel is the user's, and the copy-in has already taken its chapters back: nothing to record.
+                throw e
+            } catch (t: Throwable) {
+                // The record is the only thing left to write here, so a write that fails has nowhere to be reported.
+                runCatching { runner.recordCopyFailed(series.name, copying?.name.orEmpty(), whyCopyFailed(t)) }
+            } finally {
+                copying = null
+                starting.value = null
+            }
+        }
+    }
+
+    /** Why a copy-in threw, in the words the problem row keeps: the importer's own reason, or the exception's name. */
+    private fun whyCopyFailed(t: Throwable): String = when (t) {
+        is ImportRefused -> t.reason.name
+        else -> t::class.simpleName.orEmpty()
+    }
+
     /** Copies the chosen chapters in and starts the batch over them. */
     private suspend fun runBatch(
         series: SourceSeries,
@@ -901,6 +948,7 @@ class MihonViewModel @Inject constructor(
                 onProgress = { done, total -> starting.value = Starting(series.name, done, total) },
                 onSkipped = { leftOut.value = it },
                 onDropped = { dropped += it },
+                onChapter = { copying = it },
             )
         } finally {
             starting.value = null

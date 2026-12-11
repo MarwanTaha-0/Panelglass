@@ -39,6 +39,9 @@ class BatchCopy @Inject constructor(
      * [onDropped] gets each chapter that opened and held no page. It is not the same as a file left out of a chapter
      * that still arrived ([onSkipped]): the chapter itself is missing from the batch, and the caller is the only place
      * that can say so.
+     *
+     * [onChapter] is called with each chapter as the copy-in reaches it, before it is opened. A chapter the importer
+     * refuses throws out of here, and the caller has nothing else that could name it.
      */
     suspend fun into(
         series: SourceSeries,
@@ -49,6 +52,7 @@ class BatchCopy @Inject constructor(
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
         onSkipped: (Int) -> Unit = {},
         onDropped: (SourceChapter) -> Unit = {},
+        onChapter: (SourceChapter) -> Unit = {},
     ): Map<Long, BatchSource> {
         val base = settings.settings.first()
         val info = series.info
@@ -70,7 +74,12 @@ class BatchCopy @Inject constructor(
         // is saved and copies it back in only if it has to, so the record has to name the chapter in the tree.
         val sources = HashMap<Long, BatchSource>()
         val copied = try {
-            chapters.copy(madeManga = existing == null, chosen = chosen, onProgress = onProgress) { chapter ->
+            chapters.copy(
+                madeManga = existing == null,
+                chosen = chosen,
+                onProgress = onProgress,
+                onChapter = onChapter,
+            ) { chapter ->
                 val staging = try {
                     when (chapter.format) {
                         ChapterFormat.FOLDER -> importer.images(scan.pages(chapter)) { _, _ -> }

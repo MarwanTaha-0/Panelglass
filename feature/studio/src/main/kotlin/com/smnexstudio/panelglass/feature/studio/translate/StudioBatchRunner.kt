@@ -757,6 +757,29 @@ class StudioBatchRunner @Inject constructor(
     }
 
     /**
+     * Puts a copy-in that threw on the problem list, naming the chapter it was on.
+     *
+     * The copy-in runs before the runner holds the queue: it copies each chapter into the Studio and asks the folder for
+     * its pages, so a chapter the importer refuses - no room on the phone, an archive it cannot open, a file it cannot
+     * read - throws where there is no batch record yet to carry the word. The batch does not start, and this row is the
+     * one thing that says why: the same kind the runner uses for a chapter it cannot copy back in from the tree, because
+     * the fix is the same one, the folder and the file the row names.
+     */
+    suspend fun recordCopyFailed(series: String, chapter: String, detail: String) {
+        val row = BatchProblem(
+            chapterId = 0,
+            chapter = chapter,
+            series = series,
+            kind = ProblemKind.CHAPTER_COPY_FAILED,
+            detail = detail,
+            at = now(),
+        )
+        val known = settings.studioProblems()
+        // The same chapter failing the same way again says the same thing, so it is replaced rather than piled up.
+        settings.setStudioProblems(listOf(row) + known.filterNot { other -> row.sameAs(other) })
+    }
+
+    /**
      * Keeps a chapter that went wrong in front of the user, beside any earlier one, newest first.
      *
      * The chapter's own name and series are read here rather than at the point of failure, so a record made from a run
