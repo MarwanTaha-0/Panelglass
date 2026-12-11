@@ -73,7 +73,7 @@ class StudioHomeArabicRtlTest {
 
     // The rig closes after the frame is gone: the screen's own queries are still reading the database until then.
     @get:Rule val rules: RuleChain =
-        RuleChain.outerRule(object : ExternalResource() { override fun after() = rig.close() }).around(compose)
+        RuleChain.outerRule(object : ExternalResource() { override fun after() { rig.close() } }).around(compose)
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private lateinit var rig: StudioRig
@@ -107,7 +107,7 @@ class StudioHomeEnglishRtlTest {
     private val compose = createAndroidComposeRule<ComponentActivity>()
 
     @get:Rule val rules: RuleChain =
-        RuleChain.outerRule(object : ExternalResource() { override fun after() = rig.close() }).around(compose)
+        RuleChain.outerRule(object : ExternalResource() { override fun after() { rig.close() } }).around(compose)
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private lateinit var rig: StudioRig
