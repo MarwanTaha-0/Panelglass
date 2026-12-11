@@ -1,9 +1,9 @@
 package com.smnexstudio.panelglass.core.model
 
 /**
- * How a finished chapter is written back into the Mihon library. Mihon's local source reads a chapter either as a
- * folder of images or as one archive, and nothing else, so these are the only two shapes a batch can produce: a
- * `.zip` is not offered here even though the Studio's own export has one, because Mihon would not open it.
+ * How a finished chapter is written back into the Mihon library: a folder of images, or one archive under either of the
+ * two extensions Mihon's local source opens. Its own guide lists `ZIP`/`CBZ` together as one kind of chapter file, so
+ * which of the two is written is the user's choice, not a difference in what the archive holds.
  */
 enum class SaveFormat {
     /** `local/<series>/<chapter>/` with the pages and a `ComicInfo.xml`. */
@@ -11,4 +11,7 @@ enum class SaveFormat {
 
     /** `local/<series>/<chapter>.cbz`, the pages and the `ComicInfo.xml` in one file. */
     CBZ,
+
+    /** `local/<series>/<chapter>.zip`: the same archive as [CBZ], under the plain zip extension. */
+    ZIP,
 }

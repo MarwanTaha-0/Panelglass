@@ -214,7 +214,8 @@ class LocalSave(private val target: ExportTarget) {
     }
 
     /**
-     * Writes the chapter as one archive, `<chapter>.cbz`, beside the folder chapters of its series. The archive holds
+     * Writes the chapter as one archive, `<chapter>.cbz` or `<chapter>.zip` ([extension]), beside the folder chapters
+     * of its series. The archive holds
      * the pages, the chapter's `ComicInfo.xml` and the marker this tool leaves in what it wrote, so a later batch can
      * tell it apart. A failed write leaves no file behind: the archive is only kept once it is complete.
      */
@@ -223,11 +224,12 @@ class LocalSave(private val target: ExportTarget) {
         chapter: SourceChapter,
         pages: List<String>,
         seriesInfo: ByteArray? = null,
+        extension: String = "cbz",
         body: suspend (index: Int, out: OutputStream) -> Unit,
     ): Written {
         if (pages.isEmpty()) throw SaveFailed(SaveFailed.Reason.PAGE_FAILED, chapter.name)
         val (seriesDir, reusedSeries) = seriesFolder(series)
-        val name = chapter.name.trim() + ".cbz"
+        val name = chapter.name.trim() + "." + extension
         // An archive that is already there is the user's, so the batch may replace its contents but may never take the
         // file away again on a cancel: only a file this save created is recorded as removable.
         val existed = runCatching { target.find(seriesDir, name) }.getOrNull() != null

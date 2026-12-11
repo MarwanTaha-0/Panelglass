@@ -797,7 +797,11 @@ private fun StudioPage(vm: SettingsViewModel, onBack: (() -> Unit)?, onManageFon
                     SaveFormat.entries, s.studioSaveFormat,
                     label = {
                         stringResource(
-                            if (it == SaveFormat.FOLDER) UiR.string.set_save_format_folder else UiR.string.set_save_format_cbz,
+                            when (it) {
+                                SaveFormat.FOLDER -> UiR.string.set_save_format_folder
+                                SaveFormat.CBZ -> UiR.string.set_save_format_cbz
+                                SaveFormat.ZIP -> UiR.string.set_save_format_zip
+                            },
                         )
                     },
                     onPick = { vm.setStudioSaveFormat(it) },
