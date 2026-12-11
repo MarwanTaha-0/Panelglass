@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.feature.browser
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -11,6 +12,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
 
 /**
  * One page image, fetched by the identity the page itself gave it, so it can be translated whole instead of from a
@@ -131,15 +133,39 @@ class PageImageFetcher(
         return out.toByteArray()
     }
 
-    /** Decodes [bytes] no larger than [maxSide] on either side, or null when it is not an image we can read. */
+    /**
+     * Decodes [bytes] no larger than [maxSide] on either side, or null when it is not an image we can read.
+     *
+     * [ImageDecoder] rather than [BitmapFactory] alone: a page served as a JPEG can carry its turn in EXIF, and the
+     * browser draws that turn while BitmapFactory reads pixels only. The prepared copy came back sideways from a page
+     * the reader was looking at upright, so the text found on it, and the lettering drawn over it, belonged to a page
+     * turned a quarter turn away from the one on screen.
+     */
     private fun decodeWithin(bytes: ByteArray, maxSide: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sample = 1
         while (bounds.outWidth / sample > maxSide || bounds.outHeight / sample > maxSide) sample *= 2
-        val options = BitmapFactory.Options().apply { inSampleSize = sample }
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        val decoded = runCatching {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { d, _, _ ->
+                // Software, as everywhere else here: the pipeline reads these pixels and draws with them.
+                d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                d.setTargetSampleSize(sample)
+            }
+        }.getOrNull() ?: return BitmapFactory.decodeByteArray(
+            bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample },
+        )
+        // A turn the decoder applied can leave the long side a step over the cap, and the cap is the memory guard: it is
+        // honoured rather than assumed.
+        val long = maxOf(decoded.width, decoded.height)
+        if (long <= maxSide) return decoded
+        val scale = maxSide.toFloat() / long
+        val small = Bitmap.createScaledBitmap(
+            decoded, (decoded.width * scale).toInt().coerceAtLeast(1), (decoded.height * scale).toInt().coerceAtLeast(1), true,
+        )
+        if (small !== decoded) decoded.recycle()
+        return small
     }
 
     companion object {
