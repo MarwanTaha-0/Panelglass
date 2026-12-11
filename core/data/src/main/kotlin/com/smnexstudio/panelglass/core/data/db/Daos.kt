@@ -68,8 +68,14 @@ interface SfxCacheDao {
     @Query("DELETE FROM sfx_cache WHERE `at` < :cutoff")
     suspend fun deleteOlderThan(cutoff: Long)
 
-    /** Keeps the [SFX_LIMIT] newest rows. */
-    @Query("DELETE FROM sfx_cache WHERE `key` NOT IN (SELECT `key` FROM sfx_cache ORDER BY `at` DESC LIMIT $SFX_LIMIT)")
+    /**
+     * Keeps the [SFX_LIMIT] newest rows.
+     *
+     * The tie is broken by insertion order: a chapter's translations are all written with one time, so at the cap the
+     * rows of a single batch share an `at` and `ORDER BY at` alone leaves the database free to keep an arbitrary half of
+     * it - the ones just written included. The newest-written of a tie is the one that survives.
+     */
+    @Query("DELETE FROM sfx_cache WHERE `key` NOT IN (SELECT `key` FROM sfx_cache ORDER BY `at` DESC, rowid DESC LIMIT $SFX_LIMIT)")
     suspend fun trim()
 
     /** Drops the keys of one chapter's sound effects, when that chapter goes. */
