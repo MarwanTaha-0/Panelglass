@@ -181,9 +181,14 @@ class StudioBatchRunnerTest {
         )
         watcher.cancel()
         gate.open.complete(Unit)
-        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
-        assertTrue(translated(first))
-        assertTrue(translated(second))
+        // Wait for both chapters, not for the queue to go quiet: the queue is marked finished when the first batch ends,
+        // and the batch behind it starts from that same exit, so "not active" can be true before the second has run.
+        withTimeout(20_000) { while (!(translated(first) && translated(second))) delay(10) }
+        val ended = runner.queue.value
+        val detail = "queue=" + ended?.items?.map { it.chapterId to it.status } + " active=" + ended?.active +
+            " waiting=" + runner.waiting.value.map { b -> b.items.map { it.chapterId } } + " stages=" + stages.log.size
+        assertTrue("the first batch's chapter was not translated; $detail", translated(first))
+        assertTrue("the second batch's chapter was not translated; $detail", translated(second))
     }
 
     /** The batch that was waiting starts by itself when the one before it ends, so nothing sits in the list forever. */
