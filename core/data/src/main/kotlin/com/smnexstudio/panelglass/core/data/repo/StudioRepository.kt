@@ -359,6 +359,10 @@ class StudioRepository @Inject constructor(
     fun bubbles(pageId: Long): Flow<List<Bubble>> = dao.observeBubbles(pageId)
     suspend fun bubbleList(pageId: Long): List<Bubble> = dao.bubbles(pageId)
 
+    /** Every bubble of these pages in one query, each page's own in its reading order. */
+    suspend fun bubblesOfPages(pageIds: Collection<Long>): List<Bubble> =
+        if (pageIds.isEmpty()) emptyList() else dao.bubblesOfPages(pageIds.toList())
+
     /** One bubble by its own id: what a save uses when the page it was typed on is no longer the page on screen. */
     suspend fun bubble(id: Long): Bubble? = dao.bubble(id)
     suspend fun updatePage(page: StudioPage) = dao.updatePage(page)

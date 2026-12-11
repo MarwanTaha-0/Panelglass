@@ -387,13 +387,16 @@ class StudioTranslator @Inject constructor(
         val pages = repo.pageList(chapterId)
         val toTranslate = pages.count { StudioStage.TRANSLATED !in it.stages }
         val toClean = pages.filter { StudioStage.DETECTED in it.stages && StudioStage.CLEANED !in it.stages }
+        // The context of the pages this run skips: their bubbles in one query for the chapter, not one query per page.
+        // A page already translated is not written again by this run, so its bubbles cannot change under the map.
+        val skipped = repo.bubblesOfPages(pages.filter { StudioStage.TRANSLATED in it.stages }.map { it.id }).groupBy { it.pageId }
         var context = emptyList<ContextPair>()
         var done = 0
         var failedPages = 0
         var last: EngineFailure? = null
         for (page in pages) {
             if (StudioStage.TRANSLATED in page.stages) {
-                context = contextOf(repo.bubbleList(page.id))
+                context = contextOf(skipped[page.id].orEmpty())
                 continue
             }
             ready(ChapterRun(chapterId, RunPhase.TRANSLATING, done, toTranslate, last, failedPages))
