@@ -113,6 +113,13 @@ class StudioTranslator @Inject constructor(
     }
     private val one = Mutex()
     private val jobs = ConcurrentHashMap<Long, Job>()
+
+    /**
+     * Chapters whose run was cancelled. A cancel only lands at the run's next suspension point, so the page it was in
+     * can still report a phase afterwards; nothing it says may put the card back to "working" once the user stopped
+     * it. A new run ([RunPhase.QUEUED]) clears the mark.
+     */
+    private val cancelled: MutableSet<Long> = ConcurrentHashMap.newKeySet()
     private val _runs = MutableStateFlow<Map<Long, ChapterRun>>(emptyMap())
     val runs: StateFlow<Map<Long, ChapterRun>> = _runs.asStateFlow()
 
@@ -146,6 +153,7 @@ class StudioTranslator @Inject constructor(
     }
 
     fun cancel(chapterId: Long) {
+        cancelled += chapterId
         jobs.remove(chapterId)?.cancel()
         gate.setUserPaused(false)
         set(ChapterRun(chapterId, RunPhase.CANCELLED))
@@ -551,7 +559,13 @@ class StudioTranslator @Inject constructor(
         else -> EngineFailure.Unavailable(engine, t.javaClass.simpleName.ifBlank { UNKNOWN_ERROR })
     }
 
-    private fun set(run: ChapterRun) = _runs.update { it + (run.chapterId to run) }
+    private fun set(run: ChapterRun) {
+        when {
+            run.phase == RunPhase.QUEUED -> cancelled -= run.chapterId
+            run.phase != RunPhase.CANCELLED && run.chapterId in cancelled -> return
+        }
+        _runs.update { it + (run.chapterId to run) }
+    }
 
     companion object {
         /** A re-read replaces the bubbles, so what was made from the old ones goes too. */
