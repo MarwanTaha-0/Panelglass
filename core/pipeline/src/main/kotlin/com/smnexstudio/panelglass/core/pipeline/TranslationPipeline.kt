@@ -263,6 +263,9 @@ class TranslationPipeline @Inject constructor(
             // ---- translate + render --------------------------------------------------------------
             val patches = ArrayList<Patch>()
             var renderMs = 0L
+            // Each region's own boxes, once: a region's layout keeps out of every other region's, and building that
+            // list per region inside the loop below made the render pass quadratic in the bubbles on the page.
+            val boxesByRegion = regions.map { listOfNotNull(it.bbox, it.container) }
             val outcome = translateGroups(
                 regions, crops, cfg, priorContext, started, onStage,
             ) { group, translated ->
@@ -286,7 +289,7 @@ class TranslationPipeline @Inject constructor(
                                 }
                                 continue
                             }
-                            val avoid = regions.filterIndexed { j, _ -> j != i }.flatMap { listOfNotNull(it.bbox, it.container) }
+                            val avoid = boxesByRegion.filterIndexed { j, _ -> j != i }.flatten()
                             val patch = renderer.render(
                                 canvas, region, text, cfg, energy, avoid,
                                 fonts = fonts ?: RoleFonts.single(cfg.fontId),
