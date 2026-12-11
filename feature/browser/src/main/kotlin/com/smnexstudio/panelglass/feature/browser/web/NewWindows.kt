@@ -22,11 +22,24 @@ import com.smnexstudio.panelglass.core.model.WebUrl
 object NewWindows {
     private const val TIMEOUT_MS = 10_000L
 
-    fun onCreateWindow(parent: WebView, isUserGesture: Boolean, resultMsg: Message?, client: MangaWebViewClient): Boolean {
+    /**
+     * [store] is the private window's store when the opener is a private window, and null for an ordinary reader. A
+     * popup the reader decides to open must land in the same profile as the window that opened it, or it would be the
+     * one hole through which a private page reached the app's own jar.
+     */
+    fun onCreateWindow(
+        parent: WebView,
+        isUserGesture: Boolean,
+        resultMsg: Message?,
+        client: MangaWebViewClient,
+        store: com.smnexstudio.panelglass.feature.browser.PrivateBrowserStore? = null,
+    ): Boolean {
         val msg = resultMsg ?: return false
         if (!isUserGesture) { client.allowsNewWindow(Uri.EMPTY, false); return false }
         val transport = msg.obj as? WebView.WebViewTransport ?: return false
         val probe = WebView(parent.context).apply {
+            // The same profile as the window that opened it, before anything is loaded or set on it.
+            store?.adopt(this)
             // It only has to see the first URL: no scripts and no local files.
             settings.javaScriptEnabled = false
             settings.allowFileAccess = false

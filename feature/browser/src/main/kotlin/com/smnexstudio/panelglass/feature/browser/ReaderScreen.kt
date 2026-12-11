@@ -243,7 +243,14 @@ fun ReaderScreen(
     // Page images behind a login ask the window's own store, not the app's jar, for as long as this window exists.
     LaunchedEffect(privateStore) { if (initialPrivate) vm.useStoreCookies(privateStore) }
     val webView = remember {
-        vm.hostedWebView(context) ?: vm.warmup.obtain(context).apply {
+        vm.hostedWebView(context) ?: (if (initialPrivate) {
+            // A private window builds its own WebView instead of taking the spare: the spare has already been touched
+            // (layout, settings) by the warm-up, and the platform refuses a profile choice after that. One construction
+            // cost, paid only by the window that needs the profile.
+            WebView(context)
+        } else {
+            vm.warmup.obtain(context)
+        }).apply {
             // Before anything else: a profile has to be chosen before this WebView loads or reports a setting, and the
             // platform refuses the choice after that. A shared store has nothing to choose and does nothing here.
             privateStore?.adopt(this)
@@ -278,7 +285,7 @@ fun ReaderScreen(
             }
             webChromeClient = object : WebChromeClient() {
                 override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message?) =
-                    view != null && NewWindows.onCreateWindow(view, isUserGesture, resultMsg, vm.client)
+                    view != null && NewWindows.onCreateWindow(view, isUserGesture, resultMsg, vm.client, privateStore)
                 override fun onJsBeforeUnload(view: WebView?, url: String?, message: String?, result: android.webkit.JsResult?): Boolean { result?.confirm(); return true }
                 override fun onProgressChanged(view: WebView?, newProgress: Int) { vm.onProgress(newProgress) }
             }
