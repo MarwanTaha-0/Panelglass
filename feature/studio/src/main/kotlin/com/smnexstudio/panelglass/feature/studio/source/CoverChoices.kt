@@ -59,17 +59,18 @@ class CoverChoices @Inject constructor(
     private fun paddedNumber(n: Float): String =
         if (n % 1f == 0f) String.format(java.util.Locale.US, "%03d", n.toInt()) else n.toString()
 
-    /** The picked picture's own bytes, read the moment they are needed rather than held in memory. */
-    suspend fun bytes(uri: Uri): ByteArray? = withContext(Dispatchers.IO) {
-        runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
-    }
-
     /**
      * The picked picture as the cover the folder will hold: cropped where he framed it on the cover screen and encoded
      * at the cover's size, so the batch writes the same picture the cover store would have saved for the series.
      */
-    suspend fun bytes(uri: Uri, biasX: Float, biasY: Float): ByteArray? =
-        bytes(uri)?.let { bytes(it, biasX, biasY) }
+    suspend fun bytes(uri: Uri, biasX: Float, biasY: Float): ByteArray? = withContext(Dispatchers.IO) {
+        val bmp = decode(uri, CoverCrop.H * 2) ?: return@withContext null
+        try {
+            CoverCrop.encode(bmp, biasX, biasY, CoverCrop.W, CoverCrop.H)
+        } finally {
+            bmp.recycle()
+        }
+    }
 
     /** The same crop for a picture that arrived as bytes, which is how a catalogue cover comes in. */
     suspend fun bytes(image: ByteArray, biasX: Float, biasY: Float): ByteArray? = withContext(Dispatchers.IO) {
@@ -96,7 +97,26 @@ class CoverChoices @Inject constructor(
     }.getOrNull()
 
     /** A candidate's picture at tile size, for a screen that shows options rather than files. */
-    suspend fun preview(uri: Uri, targetPx: Int): Bitmap? = bytes(uri)?.let { bitmap(it, targetPx) }
+    suspend fun preview(uri: Uri, targetPx: Int): Bitmap? = withContext(Dispatchers.IO) { decode(uri, targetPx) }
+
+    /**
+     * [uri]'s picture, decoded no larger than about [targetPx] on its long side, or null when it cannot be read.
+     *
+     * The stream is read twice - once for the size, once to decode at the sample size that size asks for - because the
+     * file's own bytes are never wanted. A picture picked from the gallery can be tens of megabytes, and reading it
+     * whole is what cost the heap its memory while the cover sheet was opening. It is the same two passes a page on
+     * disk gets, and a picture that lies about its own size is still bounded by the sample.
+     */
+    private fun decode(uri: Uri, targetPx: Int): Bitmap? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= targetPx) sample *= 2
+        context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+        }
+    }.getOrNull()
 
     /** The cover as the settings remember it: the picture he picked for this series, if he picked one. */
     fun remembered(saved: String?): Uri? = saved?.takeIf { it.isNotBlank() }?.let(Uri::parse)
