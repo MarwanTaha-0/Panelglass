@@ -151,7 +151,7 @@ class StudioRepository @Inject constructor(
      * before the trash's own limits remove it.
      */
     suspend fun deleteManga(manga: Manga) = trashLock.withLock {
-        withContext(NonCancellable) { deleteMangaLocked(manga) }
+        withContext(NonCancellable + Dispatchers.IO) { deleteMangaLocked(manga) }
     }
 
     /**
@@ -236,7 +236,7 @@ class StudioRepository @Inject constructor(
      * taking room from the entries he really deleted, which is the one thing the trash is not for.
      */
     suspend fun deleteChapter(chapter: Chapter, forGood: Boolean = false) = trashLock.withLock {
-        withContext(NonCancellable) { deleteChapterLocked(chapter, forGood) }
+        withContext(NonCancellable + Dispatchers.IO) { deleteChapterLocked(chapter, forGood) }
     }
 
     /**
@@ -344,7 +344,7 @@ class StudioRepository @Inject constructor(
 
     /** Removes [pageIds] from their chapters, closing the gaps they leave, and puts them in the trash. */
     suspend fun deletePages(pageIds: Collection<Long>) = trashLock.withLock {
-        withContext(NonCancellable) { deletePagesLocked(pageIds) }
+        withContext(NonCancellable + Dispatchers.IO) { deletePagesLocked(pageIds) }
     }
 
     /** The body of [deletePages], run to the end even when the screen that asked for it goes; see [deleteMangaLocked]. */
@@ -560,19 +560,21 @@ class StudioRepository @Inject constructor(
      * The entry stays in the trash unless the restore finished, so a refused one can still be restored later.
      */
     suspend fun restoreTrashEntry(id: String): TrashRestore = trashLock.withLock {
-        val entry = trash.load().firstOrNull { it.id == id } ?: return@withLock TrashRestore.SNAPSHOT_GONE
-        val snapshot = trash.readSnapshot(id) ?: return@withLock TrashRestore.SNAPSHOT_GONE
-        val result = when (entry.kind) {
-            TrashKind.MANGA -> restoreSeries(entry, snapshot)
-            TrashKind.CHAPTER, TrashKind.PAGES -> restoreIntoChapter(entry, snapshot)
+        withContext(Dispatchers.IO) {
+            val entry = trash.load().firstOrNull { it.id == id } ?: return@withContext TrashRestore.SNAPSHOT_GONE
+            val snapshot = trash.readSnapshot(id) ?: return@withContext TrashRestore.SNAPSHOT_GONE
+            val result = when (entry.kind) {
+                TrashKind.MANGA -> restoreSeries(entry, snapshot)
+                TrashKind.CHAPTER, TrashKind.PAGES -> restoreIntoChapter(entry, snapshot)
+            }
+            if (result == TrashRestore.DONE) {
+                trash.delete(id)
+                val left = trash.load().filterNot { it.id == id }
+                trash.save(left)
+                _trashEntries.value = left
+            }
+            result
         }
-        if (result == TrashRestore.DONE) {
-            trash.delete(id)
-            val left = trash.load().filterNot { it.id == id }
-            trash.save(left)
-            _trashEntries.value = left
-        }
-        result
     }
 
     /** Destroys one entry for good: its files and the rows it was holding. */
