@@ -265,17 +265,25 @@ private object Routes {
         "studio/import?source=${source.name}" + (mangaId?.let { "&manga=$it" } ?: "") + (chapterId?.let { "&chapter=$it" } ?: "")
     /** `key` names a provider whose key dialog should open on arrival (the reader's "set API key" hand-off). */
     const val SETTINGS = "settings?key={key}"
-    const val READER = "reader?url={url}&engine={engine}&src={src}&tgt={tgt}&start={start}&site={site}&ext={ext}"
+    const val READER = "reader?url={url}&engine={engine}&src={src}&tgt={tgt}&start={start}&site={site}&ext={ext}&private={private}"
     fun settings(keyFor: String? = null) = "settings" + (if (!keyFor.isNullOrBlank()) "?key=" + Uri.encode(keyFor) else "")
     /**
      * [siteId]: the library site that was tapped; the reader keeps its settings while it stays on that host.
      * [external]: the URL came from another app's intent, so the reader never translates it on open.
      */
-    fun reader(url: String, engine: String? = null, launch: LaunchExtras? = null, siteId: Long? = null, external: Boolean = false) =
+    fun reader(
+        url: String,
+        engine: String? = null,
+        launch: LaunchExtras? = null,
+        siteId: Long? = null,
+        external: Boolean = false,
+        /** The private window: it carries its own promise through the route, so it cannot outlive the screen. */
+        private: Boolean = false,
+    ) =
         "reader?url=" + Uri.encode(url) + (if (!engine.isNullOrBlank()) "&engine=" + Uri.encode(engine) else "") +
             (launch?.src?.let { "&src=" + Uri.encode(it) } ?: "") + (launch?.tgt?.let { "&tgt=" + Uri.encode(it) } ?: "") +
             (if (launch?.start == true) "&start=true" else "") + (if (siteId != null) "&site=$siteId" else "") +
-            (if (external) "&ext=true" else "")
+            (if (external) "&ext=true" else "") + (if (private) "&private=true" else "")
 }
 
 /** Scripted-run extras on the launch intent: `src`/`tgt` (`Lang` names) and `start` (auto-Start). Session only. */
@@ -486,6 +494,7 @@ private fun PanelglassMain(startUrl: String? = null, startEngine: String? = null
                         navArgument("start") { type = NavType.StringType; defaultValue = "" },
                         navArgument("site") { type = NavType.StringType; defaultValue = "" },
                         navArgument("ext") { type = NavType.StringType; defaultValue = "" },
+                        navArgument("private") { type = NavType.StringType; defaultValue = "" },
                     ),
                     enterTransition = { slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(240)) },
                     exitTransition = { slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(200)) },
@@ -503,6 +512,7 @@ private fun PanelglassMain(startUrl: String? = null, startEngine: String? = null
                         startNow = entry.arguments?.getString("start") == "true",
                         initialSiteId = entry.arguments?.getString("site")?.toLongOrNull(),
                         initialExternal = entry.arguments?.getString("ext") == "true",
+                        initialPrivate = entry.arguments?.getString("private") == "true",
                         onBack = { nav.popBackStack() },
                         onOpenSettings = { nav.navigate(Routes.settings()) },
                         onOpenKeySheet = { engine -> nav.navigate(Routes.settings(engine)) },

@@ -210,6 +210,9 @@ class ReaderViewModel @Inject constructor(
 
     // ---- the series' names, pronouns and notes (⋮ › Glossary & pronouns) ------------------------------------
 
+    /** Whether this reader is the private window. Set once, when the screen attaches, and never remembered. */
+    private var privateWindow = false
+
     private val series = SeriesMemory(
         glossary, viewModelScope,
         seriesKey = _ui.map { it.config?.seriesKey.orEmpty() },
@@ -261,9 +264,16 @@ class ReaderViewModel @Inject constructor(
      */
     private val prefetchRecord: PrefetchRecord = StoredPrefetchRecord(
         checks = { settings.value.prefetchChecks },
-        save = { host, engine, scale, agrees -> settingsRepo.setPrefetchVerdict(host, engine, scale, agrees) },
-        saveOffscreen = { host, engine, scale, agrees -> settingsRepo.setOffscreenVerdict(host, engine, scale, agrees) },
-        saveNoFetch = { host, engine, scale -> settingsRepo.setNoFetchVerdict(host, engine, scale) },
+        // What the gate learns about a host is a write like any other, so a private window teaches the app nothing.
+        save = { host, engine, scale, agrees ->
+            if (!privateWindow) settingsRepo.setPrefetchVerdict(host, engine, scale, agrees)
+        },
+        saveOffscreen = { host, engine, scale, agrees ->
+            if (!privateWindow) settingsRepo.setOffscreenVerdict(host, engine, scale, agrees)
+        },
+        saveNoFetch = { host, engine, scale ->
+            if (!privateWindow) settingsRepo.setNoFetchVerdict(host, engine, scale)
+        },
     )
 
     /** Fetches a page image by its own identity, with the cookies this WebView session would send. */
@@ -1237,7 +1247,19 @@ class ReaderViewModel @Inject constructor(
      * [external]: [requestedUrl] came from another app's intent. Such a page is never translated on open, whatever
      * translate-on-open says, or any installed app could spend the user's provider quota on a page of its choosing.
      */
-    fun attach(webView: WebView, requestedUrl: String, siteId: Long? = null, external: Boolean = false) {
+    fun attach(
+        webView: WebView,
+        requestedUrl: String,
+        siteId: Long? = null,
+        external: Boolean = false,
+        /**
+         * The private window: while it is open nothing about what he reads may be written to the phone. It arrives as a
+         * navigation argument rather than a remembered setting, so it dies with the window that carried it, and every
+         * write below asks this one flag instead of each call site deciding for itself.
+         */
+        privateWindow: Boolean = false,
+    ) {
+        this.privateWindow = privateWindow
         pinnedSiteId = siteId
         web?.takeIf { it !== webView }?.destroy()
         web = webView
@@ -1296,7 +1318,8 @@ class ReaderViewModel @Inject constructor(
         siteAdBlockOverride = next
         client.adBlockEnabled = next
         _ui.update { it.copy(adBlockEnabled = next) }
-        viewModelScope.launch { _ui.value.site?.let { sites.update(it.copy(adBlockEnabled = next)) } }
+        // The toggle still works for this page; it just does not become a fact about the site on disk.
+        viewModelScope.launch { if (!privateWindow) _ui.value.site?.let { sites.update(it.copy(adBlockEnabled = next)) } }
         reload()
     }
 
@@ -1357,6 +1380,8 @@ class ReaderViewModel @Inject constructor(
 
 
     suspend fun addCurrentSite(): Site? {
+        // A private window has no site list to add to: what it read is not kept, and that includes the address of it.
+        if (privateWindow) return null
         val url = _ui.value.url
         if (url.isBlank()) return null
         val host = Site.hostOf(url)
@@ -1388,7 +1413,8 @@ class ReaderViewModel @Inject constructor(
 
     override fun onPageFinished(url: String, title: String?) {
         _ui.update { it.copy(title = title.orEmpty(), canGoBack = web?.canGoBack() == true, progress = 100) }
-        viewModelScope.launch { history.record(url, title.orEmpty()) }
+        // The one write the private window exists to prevent: a page he read must leave no row behind.
+        if (!privateWindow) viewModelScope.launch { history.record(url, title.orEmpty()) }
         pageText.onPageFinished()
         detectPageLanguage(url)
         if (_screen.value.active) onScroll(_scroll.value.first, _scroll.value.second, _zoom.value)

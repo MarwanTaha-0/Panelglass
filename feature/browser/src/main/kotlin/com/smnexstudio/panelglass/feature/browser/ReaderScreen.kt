@@ -2,8 +2,10 @@ package com.smnexstudio.panelglass.feature.browser
 
 import android.annotation.SuppressLint
 import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
+import android.webkit.WebStorage
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -103,6 +105,12 @@ fun ReaderScreen(
     initialSiteId: Long? = null,
     /** [initialUrl] came from another app's intent: never translated on open. */
     initialExternal: Boolean = false,
+    /**
+     * The private window. It arrives as a navigation argument, so it belongs to this screen for as long as the screen
+     * exists and is forgotten with it: nothing about what he reads here may be written to the phone, and the page's own
+     * storage is wiped when the window closes.
+     */
+    initialPrivate: Boolean = false,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenKeySheet: (engineName: String) -> Unit = {},
@@ -170,6 +178,13 @@ fun ReaderScreen(
             settings.setSupportMultipleWindows(true)
             settings.javaScriptCanOpenWindowsAutomatically = false
             settings.cacheMode = WebSettings.LOAD_DEFAULT
+            if (initialPrivate) {
+                // Nothing the page writes survives: no localStorage or IndexedDB on disk, and no HTTP cache. The page
+                // still works; it just cannot leave anything behind in the app's own storage.
+                settings.domStorageEnabled = false
+                settings.databaseEnabled = false
+                settings.cacheMode = WebSettings.LOAD_NO_CACHE
+            }
             webChromeClient = object : WebChromeClient() {
                 override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message?) =
                     view != null && NewWindows.onCreateWindow(view, isUserGesture, resultMsg, vm.client)
@@ -189,12 +204,32 @@ fun ReaderScreen(
                 if (e.actionMasked == android.view.MotionEvent.ACTION_UP) vm.onGestureEnd()
                 false
             }
-            vm.attach(this, initialUrl, initialSiteId, initialExternal)
+            vm.attach(this, initialUrl, initialSiteId, initialExternal, initialPrivate)
         }
     }
     // Off screen (Settings on top) the page keeps loading but its timers and media stop; the view model destroys it
     // when the reader is closed for good.
     DisposableEffect(Unit) { onDispose { vm.cancelScan(restore = false); webView.onPause() } }
+
+    /**
+     * Closing the private window takes its traces with it.
+     *
+     * The reader itself writes nothing in a private window, but the WebView keeps its own store: cookies for every site
+     * visited, and the app-wide web storage. Wiping on dispose is what makes "it is all gone the moment you close it"
+     * true rather than nearly true. It runs only for a private window, so an ordinary reader never pays for it.
+     */
+    DisposableEffect(initialPrivate) {
+        onDispose {
+            if (initialPrivate) runCatching {
+                CookieManager.getInstance().removeAllCookies(null)
+                CookieManager.getInstance().flush()
+                WebStorage.getInstance().deleteAllData()
+                webView.clearCache(true)
+                webView.clearHistory()
+                webView.clearFormData()
+            }
+        }
+    }
 
     // Translate-on-open (settings or the site): start once; Stop is then the user's to keep.
     LaunchedEffect(autoStart, ui.config != null) {
