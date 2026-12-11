@@ -75,6 +75,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -143,7 +145,15 @@ internal fun ReaderTopBar(
                 value = url,
                 onValueChange = onUrlChange,
                 singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium.copy(color = Tokens.Bg, fontSize = 13.sp),
+                // An address is left to right in every language. Left to the layout, an Arabic window laid the address
+                // out right to left and clipped its start, so the pill showed a host with no scheme: the part that says
+                // where the page really came from was the part that got eaten.
+                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                    color = Tokens.Bg,
+                    fontSize = 13.sp,
+                    textDirection = TextDirection.Ltr,
+                    textAlign = TextAlign.Start,
+                ),
                 cursorBrush = SolidColor(Tokens.Yellow),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { onGo() }),
