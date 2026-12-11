@@ -210,6 +210,8 @@ fun ReaderScreen(
     val seriesNotes by vm.seriesNotes.collectAsStateWithLifecycle()
     // The number of screens a whole-page scan would translate; not null means the confirm dialog is up.
     var confirmScan by remember { mutableStateOf<Int?>(null) }
+    // The X in a private window asks before it leaves: step out and come back, or close it for good.
+    var askingExit by remember { mutableStateOf(false) }
 
     LaunchedEffect(initialEngine) {
         if (!initialEngine.isNullOrBlank()) {
@@ -227,7 +229,14 @@ fun ReaderScreen(
     }
 
     LaunchedEffect(ui.url) { if (!editing) urlText = ui.url }
-    BackHandler { if (!vm.goBack()) onBack() }
+    // Back walks the page history, as a browser does, and only leaving the window closes it. That exit drops any page
+    // parked by an earlier step-out first, so back is never the path that keeps a session alive by accident.
+    BackHandler {
+        if (!vm.goBack()) {
+            if (initialPrivate) PrivateWindowSession.clearParked()
+            onBack()
+        }
+    }
 
     // The spare made on the idle frame after launch when there is one: AwContents' construction is the largest
     // single cost of this composition.
@@ -299,7 +308,8 @@ fun ReaderScreen(
         if (initialPrivate) PrivateWindowStatus.opened()
         onDispose {
             if (initialPrivate) PrivateWindowStatus.closed()
-            if (initialPrivate) wipePrivateWindow(
+            // A stepped-out session is not a closed one: it keeps its page, and closing it later is what wipes.
+            if (initialPrivate && PrivateWindowSession.leavingWipes()) wipePrivateWindow(
                 object : PrivateWindowStore {
                     override fun clearCookies() {
                         CookieManager.getInstance().removeAllCookies(null)
@@ -330,6 +340,37 @@ fun ReaderScreen(
         val engine = ui.config?.engineId
         if (engine != null && (engine.needsKey || engine.isLocalLlm)) confirmScan = steps
         else vm.startFullPage { captureViewport(webView) }
+    }
+
+    // Leaving has two meanings and only one of them throws the session away, so the X asks instead of guessing.
+    if (askingExit) {
+        StickerDialog(onDismiss = { askingExit = false }) {
+            Text(
+                stringResource(UiR.string.private_exit_title),
+                fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 17.sp, color = Tokens.Ink,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(UiR.string.private_exit_body),
+                fontFamily = Jakarta, fontSize = 12.5.sp, lineHeight = 17.sp, color = Tokens.InkSoft,
+            )
+            Spacer(Modifier.height(18.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+                TextAction(stringResource(UiR.string.private_exit_close), Tokens.ErrorText) {
+                    askingExit = false
+                    // Closing completely: the parked page is forgotten, and the window that goes away wipes.
+                    PrivateWindowSession.clearParked()
+                    onBack()
+                }
+                Spacer(Modifier.width(4.dp))
+                TextAction(stringResource(UiR.string.private_exit_step_out), Tokens.AccentTextOnYellow) {
+                    askingExit = false
+                    // Stepping out: the page stays reachable from the reader and nothing is wiped.
+                    PrivateWindowSession.stepOut(ui.url)
+                    onBack()
+                }
+            }
+        }
     }
 
     // A whole-page scan may cost a lot (a provider's quota) or take a while (on the device): it asks first.
@@ -371,7 +412,7 @@ fun ReaderScreen(
             menuOpen = menu,
             onMenuOpen = { menu = true },
             onMenuDismiss = { menu = false },
-            onBack = onBack,
+            onBack = { if (initialPrivate) askingExit = true else onBack() },
         ) {
                     DropdownMenuItem(text = { Text(stringResource(UiR.string.reader_reload)) }, onClick = { menu = false; vm.reload() })
                     DropdownMenuItem(text = { Text(stringResource(if (ui.adBlockEnabled) UiR.string.reader_adblock_turn_off else UiR.string.reader_adblock_turn_on)) }, onClick = { menu = false; vm.toggleAdBlock() })

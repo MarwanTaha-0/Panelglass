@@ -1087,4 +1087,9 @@
     <string name="private_tint_navy">딥 네이비</string>
     <string name="private_tint_purple">딥 퍼플</string>
     <string name="private_tint_teal">딥 틸</string>
+    <string name="private_exit_title">프라이빗 창을 나갈까요?</string>
+    <string name="private_exit_body">잠시 나갔다가 이 페이지로 돌아오거나, 완전히 닫고 모두 지웁니다.</string>
+    <string name="private_exit_step_out">잠시 나가기</string>
+    <string name="private_exit_close">완전히 닫기</string>
+    <string name="private_return_marker">프라이빗 창으로 돌아가기</string>
 </resources>

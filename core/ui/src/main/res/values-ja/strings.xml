@@ -1087,4 +1087,9 @@
     <string name="private_tint_navy">ディープネイビー</string>
     <string name="private_tint_purple">ディープパープル</string>
     <string name="private_tint_teal">ディープティール</string>
+    <string name="private_exit_title">プライベートウィンドウを離れますか？</string>
+    <string name="private_exit_body">一時的に離れてこのページに戻るか、完全に閉じてすべて消去します。</string>
+    <string name="private_exit_step_out">一時的に離れる</string>
+    <string name="private_exit_close">完全に閉じる</string>
+    <string name="private_return_marker">プライベートウィンドウに戻る</string>
 </resources>

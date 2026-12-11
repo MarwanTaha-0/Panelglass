@@ -1087,4 +1087,9 @@
     <string name="private_tint_navy">深海军蓝</string>
     <string name="private_tint_purple">深紫</string>
     <string name="private_tint_teal">深青</string>
+    <string name="private_exit_title">离开隐私窗口？</string>
+    <string name="private_exit_body">暂时离开并回到此页面，或彻底关闭并清除全部内容。</string>
+    <string name="private_exit_step_out">暂时离开</string>
+    <string name="private_exit_close">彻底关闭</string>
+    <string name="private_return_marker">返回隐私窗口</string>
 </resources>

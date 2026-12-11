@@ -1145,4 +1145,9 @@
     <string name="private_tint_navy">Deep navy</string>
     <string name="private_tint_purple">Deep purple</string>
     <string name="private_tint_teal">Deep teal</string>
+    <string name="private_exit_title">Leave the private window?</string>
+    <string name="private_exit_body">Step out and come back to this page, or close it completely and wipe everything.</string>
+    <string name="private_exit_step_out">Leave for now</string>
+    <string name="private_exit_close">Close completely</string>
+    <string name="private_return_marker">Back to the private window</string>
 </resources>

@@ -1111,4 +1111,9 @@
     <string name="private_tint_navy">Tiefes Marineblau</string>
     <string name="private_tint_purple">Tiefes Violett</string>
     <string name="private_tint_teal">Tiefes Petrol</string>
+    <string name="private_exit_title">Privates Fenster verlassen?</string>
+    <string name="private_exit_body">Steig vorübergehend aus und komm zu dieser Seite zurück, oder schließe es ganz und lösche alles.</string>
+    <string name="private_exit_step_out">Vorerst verlassen</string>
+    <string name="private_exit_close">Ganz schließen</string>
+    <string name="private_return_marker">Zurück zum privaten Fenster</string>
 </resources>

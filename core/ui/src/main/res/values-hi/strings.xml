@@ -1111,4 +1111,9 @@
     <string name="private_tint_navy">गहरा नीवी</string>
     <string name="private_tint_purple">गहरा बैंगनी</string>
     <string name="private_tint_teal">गहरा टील</string>
+    <string name="private_exit_title">निजी विंडो छोड़ें?</string>
+    <string name="private_exit_body">थोड़ी देर के लिए बाहर जाकर इस पेज पर लौटें, या पूरी तरह बंद करके सब मिटा दें।</string>
+    <string name="private_exit_step_out">अभी के लिए बाहर</string>
+    <string name="private_exit_close">पूरी तरह बंद करें</string>
+    <string name="private_return_marker">निजी विंडो पर लौटें</string>
 </resources>

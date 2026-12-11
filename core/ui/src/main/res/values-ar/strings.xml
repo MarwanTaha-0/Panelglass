@@ -1211,4 +1211,9 @@
     <string name="private_tint_navy">كحلي غامق</string>
     <string name="private_tint_purple">بنفسجي غامق</string>
     <string name="private_tint_teal">أخضر مزرق غامق</string>
+    <string name="private_exit_title">تخرج من النافذة الخاصة؟</string>
+    <string name="private_exit_body">تقدر تطلع مؤقتًا وترجع لنفس الصفحة، أو تقفلها بالكامل وتتمسح كل حاجة.</string>
+    <string name="private_exit_step_out">أطلع مؤقتًا</string>
+    <string name="private_exit_close">اقفل بالكامل</string>
+    <string name="private_return_marker">رجوع للنافذة الخاصة</string>
 </resources>

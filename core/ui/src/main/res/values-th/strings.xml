@@ -1087,4 +1087,9 @@
     <string name="private_tint_navy">น้ำเงินเข้ม</string>
     <string name="private_tint_purple">ม่วงเข้ม</string>
     <string name="private_tint_teal">เขียวน้ำทะเลเข้ม</string>
+    <string name="private_exit_title">ออกจากหน้าต่างส่วนตัว?</string>
+    <string name="private_exit_body">ออกไปชั่วคราวแล้วกลับมาที่หน้านี้ หรือปิดทั้งหมดแล้วล้างทุกอย่าง</string>
+    <string name="private_exit_step_out">ออกชั่วคราว</string>
+    <string name="private_exit_close">ปิดทั้งหมด</string>
+    <string name="private_return_marker">กลับไปที่หน้าต่างส่วนตัว</string>
 </resources>

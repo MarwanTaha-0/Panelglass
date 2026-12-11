@@ -1159,4 +1159,9 @@
     <string name="private_tint_navy">Глубокий тёмно-синий</string>
     <string name="private_tint_purple">Глубокий фиолетовый</string>
     <string name="private_tint_teal">Глубокий бирюзовый</string>
+    <string name="private_exit_title">Выйти из приватного окна?</string>
+    <string name="private_exit_body">Выйдите на время и вернитесь на эту страницу или закройте его полностью и всё сотрите.</string>
+    <string name="private_exit_step_out">Выйти пока</string>
+    <string name="private_exit_close">Закрыть полностью</string>
+    <string name="private_return_marker">Вернуться в приватное окно</string>
 </resources>

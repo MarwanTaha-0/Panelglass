@@ -1087,4 +1087,9 @@
     <string name="private_tint_navy">Xanh navy đậm</string>
     <string name="private_tint_purple">Tím đậm</string>
     <string name="private_tint_teal">Xanh mòng két đậm</string>
+    <string name="private_exit_title">Rời cửa sổ riêng tư?</string>
+    <string name="private_exit_body">Rời tạm rồi quay lại trang này, hoặc đóng hẳn và xoá tất cả.</string>
+    <string name="private_exit_step_out">Rời tạm</string>
+    <string name="private_exit_close">Đóng hẳn</string>
+    <string name="private_return_marker">Quay lại cửa sổ riêng tư</string>
 </resources>
