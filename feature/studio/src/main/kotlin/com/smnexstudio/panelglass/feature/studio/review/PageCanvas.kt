@@ -55,6 +55,7 @@ import com.smnexstudio.panelglass.core.model.BrushStroke
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.ui.Jakarta
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
@@ -531,7 +532,7 @@ fun PageCanvas(
         // Zoom chip: shows the zoom, taps back to the fit.
         if (state.zoom > 1.05f) {
             Text(
-                "%.1f×".format(state.zoom), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.sp, color = Color.White,
+                "%.1f×".format(Locale.US, state.zoom), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.sp, color = Color.White,
                 modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(50))
                     .background(Color(0xCC000000)).clickable { state.fit() }.padding(horizontal = 10.dp, vertical = 4.dp),
             )

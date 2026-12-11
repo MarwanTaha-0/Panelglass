@@ -23,6 +23,7 @@ import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.channels.SeekableByteChannel
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.coroutineContext
@@ -162,7 +163,7 @@ class StudioImporter @Inject constructor(
                 ensureSpace(r.pageCount * PDF_PAGE_BYTES)
                 for (i in 0 until r.pageCount) {
                     coroutineContext.ensureActive()
-                    val label = "%04d".format(i + 1)
+                    val label = "%04d".format(Locale.US, i + 1)
                     val result = r.openPage(i).use { page ->
                         stager.stageRendered(label) { out -> renderPdfPage(page, out) }
                     }
