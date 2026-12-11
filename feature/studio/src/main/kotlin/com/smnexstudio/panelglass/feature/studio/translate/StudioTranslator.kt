@@ -16,6 +16,7 @@ import com.smnexstudio.panelglass.core.model.ContextPair
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.NetworkKind
@@ -661,7 +662,7 @@ class StudioTranslator @Inject constructor(
 
         private val json = Json { ignoreUnknownKeys = true }
 
-        fun seriesKey(mangaId: Long) = "studio/$mangaId"
+        fun seriesKey(mangaId: Long) = GlossaryEntry.studioKey(mangaId)
 
         /**
          * A page needs reading when it never was, or when it was detected for an engine that reads the crops (no OCR

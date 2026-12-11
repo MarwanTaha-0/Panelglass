@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.core.data.repo
 
+import androidx.room.withTransaction
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.db.SFX_KEEP_MS
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
@@ -28,7 +29,24 @@ class SiteRepository @Inject constructor(private val db: PanelglassDb) {
     }
 
     suspend fun update(site: Site) = db.sites().update(site)
-    suspend fun delete(site: Site) = db.sites().delete(site)
+
+    /**
+     * Removes [site], and with it the memory that was scoped to it: its glossary and its notes.
+     *
+     * Those rows are filed under the site's own key, which nothing else can reach once the site is gone - the reader
+     * would never show them again. A key another saved site still produces is kept, because those rows are still that
+     * site's: two sites on one reader can be saved at the same host and path, and deleting one must not empty the
+     * other's names. The site's row and the two tables go in one transaction, so a delete leaves neither half behind.
+     */
+    suspend fun delete(site: Site) = db.withTransaction {
+        val key = Site.seriesKeyFor(site)
+        db.sites().delete(site)
+        if (db.sites().all().none { Site.seriesKeyFor(it) == key }) {
+            db.glossary().deleteSeries(key)
+            db.seriesNotes().delete(key)
+        }
+    }
+
     suspend fun setPinned(site: Site, pinned: Boolean) = db.sites().update(site.copy(pinned = pinned))
 }
 

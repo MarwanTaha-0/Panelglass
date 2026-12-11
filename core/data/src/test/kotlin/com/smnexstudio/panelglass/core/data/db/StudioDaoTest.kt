@@ -9,6 +9,7 @@ import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.BubbleStyle
 import com.smnexstudio.panelglass.core.model.Chapter
+import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
@@ -139,6 +140,19 @@ class StudioDaoTest {
         assertTrue(db.studio().pages(ch).isEmpty())
         assertTrue(db.studio().bubbles(page.id).isEmpty())
         assertFalse(File(files.root, page.dir).exists())
+    }
+
+    @Test fun deletingAMangaTakesItsRememberedEffects() = runBlocking {
+        val ch = importManga(1)
+        val manga = db.studio().manga(db.studio().chapter(ch)!!.mangaId)!!
+        db.glossary().upsert(GlossaryEntry(seriesKey = GlossaryEntry.studioKey(manga.id), source = "ドン", target = "بوم"))
+        db.glossary().upsert(GlossaryEntry(seriesKey = "one.example/series", source = "ドン", target = "بوم"))
+
+        repo.deleteManga(manga)
+
+        // The series' own scope goes with it; another series' identical term is not touched.
+        assertTrue(db.glossary().forSeries(GlossaryEntry.studioKey(manga.id)).isEmpty())
+        assertEquals(1, db.glossary().forSeries("one.example/series").size)
     }
 
     @Test fun deletingAChapterRenumbersTheRest() = runBlocking {

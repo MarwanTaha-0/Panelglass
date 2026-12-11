@@ -18,6 +18,7 @@ import com.smnexstudio.panelglass.core.data.studio.TrashedChapter
 import com.smnexstudio.panelglass.core.data.studio.TrashedPage
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.Chapter
+import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.SfxCacheEntry
@@ -213,7 +214,12 @@ class StudioRepository @Inject constructor(
         // The rows are written before a single row is deleted, and a write that did not land stops the delete: an entry
         // whose files are there and whose rows are not can never be restored.
         if (!trash.writeSnapshot(id, snapshot)) refuseDelete(id, moved, moved)
-        db.withTransaction { dao.deleteManga(manga) } // pages and bubbles go with it (foreign keys cascade)
+        db.withTransaction {
+            dao.deleteManga(manga) // pages and bubbles go with it (foreign keys cascade)
+            // The series' remembered effects go with it. Their scope is the manga's id, and an id is never handed out
+            // again, so rows left behind could only ever be read by a series that no longer exists.
+            db.glossary().deleteSeries(GlossaryEntry.studioKey(manga.id))
+        }
         val cover = files.moveCoverToTrash(id, manga.id)
         // What the entry takes on the phone, measured from the entry's own directory once everything is in it: its page
         // folders, its cover, and the rows.json that describes them. The page files alone left the rows out, and a

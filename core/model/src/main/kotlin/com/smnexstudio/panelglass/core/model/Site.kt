@@ -68,10 +68,13 @@ data class Site(
          * The glossary and notes scope for a reader page: the saved [site] that owns it, by its own host and path (a
          * site saved as one series, `/manga/a/`, keeps its names apart from `/manga/b/`), else [seriesKeyOf].
          */
-        fun seriesKeyFor(site: Site?, url: String): String {
-            if (site == null) return seriesKeyOf(url)
-            return site.host + dirOf(site.url).trimEnd('/')
-        }
+        fun seriesKeyFor(site: Site?, url: String): String = if (site == null) seriesKeyOf(url) else seriesKeyFor(site)
+
+        /**
+         * The scope a saved [site]'s glossary and notes are filed under: its host and its saved path. This is the key a
+         * delete has to name, so it is worked out here rather than at the call sites that write those rows.
+         */
+        fun seriesKeyFor(site: Site): String = site.host + dirOf(site.url).trimEnd('/')
 
         /** host + first path segment; used to scope glossaries and reading context. */
         fun seriesKeyOf(url: String): String {
@@ -137,6 +140,16 @@ data class GlossaryEntry(
          * and raise a cloud engine's bill on every call.
          */
         const val MAX_CHARS = 60
+
+        /**
+         * The scope the Studio files one series' remembered effects under: `studio/<mangaId>`.
+         *
+         * Named here, below the Studio, because what has to delete those rows is not in the Studio: a backup, and the
+         * series' own delete, both work from this key without the feature module being able to hand them one.
+         */
+        const val STUDIO_PREFIX = "studio/"
+
+        fun studioKey(mangaId: Long) = "$STUDIO_PREFIX$mangaId"
     }
 }
 

@@ -144,6 +144,10 @@ interface GlossaryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entry: GlossaryEntry)
 
+    /** Every term one series holds, when the series itself goes. */
+    @Query("DELETE FROM glossary WHERE seriesKey = :seriesKey")
+    suspend fun deleteSeries(seriesKey: String)
+
     @Delete
     suspend fun delete(entry: GlossaryEntry)
 }
