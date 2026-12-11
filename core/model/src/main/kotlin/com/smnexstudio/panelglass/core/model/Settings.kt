@@ -156,11 +156,17 @@ data class Settings(
         val RETIRED_MODELS = setOf("gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite")
     }
 
-    /** Resolves per-site overrides onto the global defaults. */
+    /**
+     * Resolves a saved site's own languages onto the global defaults.
+     *
+     * The engine is not a site's to choose: one engine serves the whole app, so a page translates with [engineId]
+     * whatever site it is on. [Site.engineId] is kept and deliberately not read here - the owner's call of 2026-12-11 -
+     * and that comment is where the reason lives.
+     */
     fun resolve(site: Site?): TranslateConfig = TranslateConfig(
         src = site?.sourceLang ?: defaultSourceLang,
         tgt = site?.targetLang ?: defaultTargetLang,
-        engineId = site?.engineId ?: engineId,
+        engineId = engineId,
         sfxMode = sfxMode,
         freeTextMode = freeTextMode,
         fontId = readerFontId,

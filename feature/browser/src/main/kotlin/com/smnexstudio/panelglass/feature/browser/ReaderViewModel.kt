@@ -1341,13 +1341,38 @@ class ReaderViewModel @Inject constructor(
     }
 
     /**
+     * The engine Settings held when this session last resolved its config.
+     *
+     * A session can translate with an engine Settings does not name: a private window's picker never writes to the phone,
+     * and the error row's "keep reading with Google Translate" is a choice for this session. Such a pick is kept, and an
+     * engine named in Settings since is the user's later word on the same question and wins.
+     */
+    @Volatile private var agreedEngine: EngineId? = null
+
+    /**
+     * The config for the page at [url]: Settings' languages and a saved site's own, and the engine the reader is
+     * translating with.
+     *
+     * The engine is the session's own pick while Settings still holds the engine that pick was made under; a different
+     * engine in Settings takes over. A page load and the return from Settings both come through here, so neither can
+     * undo the other - they used to disagree, and a pick made in the reader was quietly dropped by one of them.
+     */
+    private fun configFor(s: Settings, site: Site?, url: String): TranslateConfig {
+        val cfg = withOverride(s.resolve(site).copy(seriesKey = Site.seriesKeyFor(site, url)), site)
+        val session = _ui.value.config?.engineId
+        val settingsNamedAnother = agreedEngine != null && agreedEngine != s.engineId
+        agreedEngine = s.engineId
+        return if (session != null && !settingsNamedAnother) cfg.copy(engineId = session) else cfg
+    }
+
+    /**
      * Settings may have changed the engine or the languages while the reader was off screen, and there was no page
      * load to pick them up: re-resolve, and re-translate what is on screen when the result would differ.
      */
     private suspend fun reloadConfig() {
         val url = _ui.value.url
         val (s, site) = withContext(Dispatchers.IO) { settingsRepo.current() to siteFor(url) }
-        val cfg = withOverride(s.resolve(site).copy(seriesKey = Site.seriesKeyFor(site, url)), site)
+        val cfg = configFor(s, site, url)
         val old = _ui.value.config
         _ui.update { it.copy(site = site, config = cfg) }
         // A different model was saved in Settings for the same engine while a translation ran: what it is waiting on
@@ -1441,7 +1466,7 @@ class ReaderViewModel @Inject constructor(
             val site = first.site
             val adBlock = first.adBlock
             val hideBoxes = first.hideBoxes
-            var cfg = withOverride(s.resolve(site).copy(seriesKey = Site.seriesKeyFor(site, initialUrl)), site)
+            var cfg = configFor(s, site, initialUrl)
             pendingEngine?.let { cfg = cfg.copy(engineId = it); pendingEngine = null }
             knownModel = cfg.engineId to s.modelFor(cfg.engineId)
             _ui.update { it.copy(site = site, adBlockEnabled = adBlock, hideAdBoxes = hideBoxes, config = cfg) }
@@ -1587,10 +1612,9 @@ class ReaderViewModel @Inject constructor(
             val s = settingsRepo.current()
             val adBlock = siteAdBlockOverride ?: site?.adBlockEnabled ?: s.adBlockDefault
             client.adBlockEnabled = adBlock
-            // Keep the session's engine: a page load must not undo a pick made in the reader.
-            val engine = _ui.value.config?.engineId
-            var cfg = withOverride(s.resolve(site).copy(seriesKey = Site.seriesKeyFor(site, url)), site)
-            if (engine != null) cfg = cfg.copy(engineId = engine)
+            // The same resolution the reader uses when it comes back from Settings: a page load must not undo a pick
+            // made in the reader, and neither must that return.
+            val cfg = configFor(s, site, url)
             _ui.update { it.copy(site = site, adBlockEnabled = adBlock, config = cfg) }
         }
     }
