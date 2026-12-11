@@ -34,11 +34,14 @@ class MissedTextDetector @Inject constructor(@ApplicationContext private val con
     private val mutex = Mutex()
     private var env: OrtEnvironment? = null
     private var session: OrtSession? = null
-    private var initialized = false
+    /** When the last load was tried: a failure is retried on a later page ([RetryGate]), never on every one. */
+    private var lastLoadAttempt = 0L
 
     private fun ensureSession() {
-        if (initialized) return
-        initialized = true
+        if (session != null) return
+        val now = System.currentTimeMillis()
+        if (!RetryGate.shouldAttempt(now, lastLoadAttempt)) return
+        lastLoadAttempt = now
         runCatching {
             val e = OrtEnvironment.getEnvironment().also { env = it }
             val bytes = context.assets.open(MODEL_ASSET).use { it.readBytes() }
@@ -97,7 +100,7 @@ class MissedTextDetector @Inject constructor(@ApplicationContext private val con
         return DbPostProcess.merge(found)
     }
 
-    fun close() { runCatching { session?.close() }; session = null; initialized = false }
+    fun close() { runCatching { session?.close() }; session = null; lastLoadAttempt = 0L }
 
     companion object {
         private const val TAG = "MissedTextDetector"

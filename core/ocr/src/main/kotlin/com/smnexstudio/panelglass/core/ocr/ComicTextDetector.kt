@@ -49,11 +49,14 @@ class ComicTextDetector @Inject constructor(
     private val mutex = Mutex()
     private var env: OrtEnvironment? = null
     private var session: OrtSession? = null
-    private var initialized = false
+    /** When the last load was tried: a failure is retried on a later page ([RetryGate]), never on every one. */
+    private var lastLoadAttempt = 0L
 
     private fun ensureSession() {
-        if (initialized) return
-        initialized = true
+        if (session != null) return
+        val now = System.currentTimeMillis()
+        if (!RetryGate.shouldAttempt(now, lastLoadAttempt)) return
+        lastLoadAttempt = now
         runCatching {
             val e = OrtEnvironment.getEnvironment().also { env = it }
             val model = extractedModel() ?: return
@@ -252,7 +255,7 @@ class ComicTextDetector @Inject constructor(
     }
 
     override fun close() {
-        runCatching { session?.close() }; session = null; initialized = false
+        runCatching { session?.close() }; session = null; lastLoadAttempt = 0L
         mlKit.close(); mangaOcr.close(); missed.close()
     }
 
