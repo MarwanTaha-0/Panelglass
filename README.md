@@ -142,8 +142,9 @@ Make translations more consistent and natural ([more](docs/TRANSLATION_QUALITY.m
 Enjoy a cleaner reading experience.
 
 - Public filter lists fetched at runtime: AdGuard DNS and HaGeZi pop-up ads (StevenBlack as a fallback).
-- Native pop-up and pop-under blocking.
-- Protection against unwanted redirects and tap-hijacking overlays.
+- Native pop-up blocking, and pop-unders from hosts on those lists.
+- Protection against tap-hijacking overlays and redirects to non-web schemes. An ordinary navigation to a domain
+  outside the lists is allowed through, so a page is never stalled by the blocker.
 - Site-specific reading preferences: languages, auto-translate and ad blocking per site.
 
 ### 6. Languages
