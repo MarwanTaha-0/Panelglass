@@ -17,6 +17,12 @@ workflow publishes the version's section as the GitHub Release notes.
 - **Opening a Mihon folder** no longer closes the app on an archive that declares more entries than the cap allows: the count is read from the archive's own index, Zip64 included, before that index is built, and an archive that still runs out of memory becomes one chapter with no page count while the rest of the series lists.
 - **Saving a chapter into Mihon's local library** sanitises the series and chapter names it writes, as an export already did: a `ComicInfo` series like "Fate/stay night" makes one folder the next run finds again, instead of a nested path it can never list or a batch that fails.
 - **Choosing a cover** decodes each candidate at the size it is shown at instead of reading the whole picture first, so a very large cover or first page no longer takes the app down while the sheet opens.
+- **A release date on an Arabic phone** is read in the digits that phone writes (`٢٠٢٤-٠٥-٠١`, or with its own separator between the parts) instead of being refused with Save greyed out and no reason given, and the digits a chapter's `ComicInfo.xml` brings in are written back as Western ones, so an exported chapter keeps its Year, Month and Day.
+- **Numbers stay Western** on a phone whose digits are not: the model's size and its download percentage, the language-pack count, a batch's cost estimate, the reader's count of the parts of a page it could not translate, the zoom chip in the Studio and a PDF's page names no longer turn into Arabic-Indic digits while the rest of the app is Western.
+- **The warning that the library on this phone is the only copy** is now in all fifteen app languages instead of English and Arabic alone, and so is the page count in the Mihon folder's list.
+- **Arabic and Russian counts** read right at every number: three items or three days no longer take the singular form in Arabic, and Russian no longer says "3 объектов".
+- **The scrollbar** sits on the left in an Arabic interface, where every other bar on the phone is, instead of on the right.
+- **A batch that cannot reach its save folder** tells you to pick the folder again and try that chapter, in Arabic as in English, instead of telling you to carry on without it.
 
 ## [0.7.0] - 2026-11-23
 
