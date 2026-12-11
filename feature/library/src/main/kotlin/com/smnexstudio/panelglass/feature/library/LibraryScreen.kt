@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -181,11 +182,15 @@ fun LibraryScreen(
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
             if (pinned.isNotEmpty()) {
                 item { SectionLabel(stringResource(UiR.string.library_pinned), pinned = true) }
-                items(pinned, key = { "p" + it.id }) { s -> SiteCard(s, onOpen = { opening = s }, onLong = { configuring = s }, onPin = { vm.togglePin(s) }) }
+                items(pinned, key = { "p" + it.id }) { s ->
+                    SiteCard(s, onOpen = { opening = s }, onConfig = { configuring = s }, onPin = { vm.togglePin(s) })
+                }
             }
             item { SectionLabel(stringResource(UiR.string.library_all_sites)) }
             item { DashedRow(stringResource(UiR.string.library_add_site_row), onClick = { adding = true }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
-            items(rest, key = { "a" + it.id }) { s -> SiteCard(s, onOpen = { opening = s }, onLong = { configuring = s }, onPin = { vm.togglePin(s) }) }
+            items(rest, key = { "a" + it.id }) { s ->
+                SiteCard(s, onOpen = { opening = s }, onConfig = { configuring = s }, onPin = { vm.togglePin(s) })
+            }
             if (sites.isEmpty()) item {
                 Text(
                     stringResource(UiR.string.library_empty),
@@ -243,9 +248,16 @@ internal fun searchUrl(query: String) =
 
 /** Theme-styled site row/card. */
 @Composable
-private fun SiteCard(site: Site, onOpen: () -> Unit, onLong: () -> Unit, onPin: () -> Unit) {
+/**
+ * One site, with the two things that can be done to it besides opening it.
+ *
+ * [onConfig] is on the card's own menu button and on a long press: the sheet behind it holds the site's languages, its
+ * engine and the way to delete it, and a long press is not something a screen ever says out loud. The button is the
+ * discoverable door to the same sheet; the long press stays, because it is already in the fingers of whoever found it.
+ */
+private fun SiteCard(site: Site, onOpen: () -> Unit, onConfig: () -> Unit, onPin: () -> Unit) {
     val theme = LocalAppTheme.current
-    PanelCard(onClick = onOpen, onLongClick = onLong) {
+    PanelCard(onClick = onOpen, onLongClick = onConfig) {
         IconTile(site.name, size = 44, radius = 12)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -286,6 +298,9 @@ private fun SiteCard(site: Site, onOpen: () -> Unit, onLong: () -> Unit, onPin: 
                     if (theme.light == AppTheme.PAPER_INK) Tokens.Yellow else Tokens.Orange
                 } else Tokens.InkFaint,
             )
+        }
+        IconButton(onClick = onConfig, modifier = Modifier.size(40.dp)) {
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(UiR.string.cd_site_settings), tint = Tokens.InkSoft)
         }
     }
 }

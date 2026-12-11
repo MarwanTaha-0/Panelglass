@@ -16,6 +16,7 @@
     <string name="cd_select_engine">تحديد %1$s</string>
     <string name="cd_back">رجوع</string>
     <string name="cd_more">خيارات إضافية</string>
+    <string name="cd_site_settings">إعدادات الموقع</string>
     <string name="cd_dismiss">إغلاق</string>
     <string name="cd_remove">إزالة</string>
     <string name="cd_logo">شعار Panelglass</string>

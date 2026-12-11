@@ -198,6 +198,16 @@ class LibraryScreenTest {
         compose.onNodeWithText("Moonpress").assertExists()
     }
 
+    /** The card's own menu button opens the site's sheet, so the long press is no longer the only door to it. */
+    @Test fun theSiteSheetOpensFromTheCardMenuButton() {
+        add("Inkwell", "https://comics.example.org/")
+        library()
+        waitFor("Inkwell")
+        compose.onNodeWithContentDescription(s(UiR.string.cd_site_settings)).tap()
+        waitFor(s(UiR.string.site_pin_to_top))
+        compose.onNodeWithText(s(UiR.string.action_delete)).assertExists()
+    }
+
     /** A long press opens the site's own sheet; Delete there removes it. */
     @Test fun theSiteSheetDeletesTheSite() {
         add("Inkwell", "https://comics.example.org/")
