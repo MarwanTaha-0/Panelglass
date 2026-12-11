@@ -224,9 +224,9 @@ internal object RunNotifications {
 
     /** The line under the title: the page in progress, why the run waits, or that it pauses after this page. */
     fun status(
-        context: Context, run: ChapterRun?, userPaused: Boolean = false, batch: BatchQueue? = null, now: Long = System.currentTimeMillis(),
+        context: Context, run: ChapterRun?, userPaused: Boolean = false, batch: BatchQueue? = null,
     ): String = westernDigits(when {
-        run == null && batch != null && batch.active -> batchText(context, batch, now)
+        run == null && batch != null && batch.active -> batchText(context, batch)
         run == null -> context.getString(UiR.string.studio_waiting)
         run.paused != null -> pausedText(context, run.paused)
         userPaused -> context.getString(UiR.string.studio_pausing)
@@ -240,10 +240,11 @@ internal object RunNotifications {
      * The batch's line: which chapter of how many, the pages done of the batch's pages with the percentage, and a rough
      * time left once a page has been timed. It is the line shown between two chapters of a batch.
      */
-    fun batchText(context: Context, batch: BatchQueue, now: Long = System.currentTimeMillis()): String = buildList {
+    fun batchText(context: Context, batch: BatchQueue): String = buildList {
         add(context.getString(UiR.string.studio_batch_chapter, batch.position, batch.size))
         add(context.getString(UiR.string.studio_batch_pages, batch.pagesDone, batch.pagesTotal, batch.percent()))
-        batch.etaSeconds(now)?.let { add(context.getString(UiR.string.studio_batch_left, DateUtils.formatElapsedTime(it))) }
+        // The estimate comes from the run's own page times, so nothing here needs the clock.
+        batch.etaSeconds()?.let { add(context.getString(UiR.string.studio_batch_left, DateUtils.formatElapsedTime(it))) }
     }.joinToString(" · ").let(::westernDigits)
 
     /** The line under the title for a run that waits, from the one place the words for a pause live. */
@@ -254,14 +255,13 @@ internal object RunNotifications {
 
     fun build(
         context: Context, run: ChapterRun?, title: String, userPaused: Boolean = false, batch: BatchQueue? = null,
-        now: Long = System.currentTimeMillis(),
     ): Notification {
         val open = context.packageManager.getLaunchIntentForPackage(context.packageName)
             ?.apply { run?.let { putExtra(StudioRunService.EXTRA_CHAPTER, it.chapterId) }; addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP) }
         val builder = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_studio_run)
             .setContentTitle(title.ifBlank { context.getString(UiR.string.studio_run_channel) })
-            .setContentText(status(context, run, userPaused, batch, now))
+            .setContentText(status(context, run, userPaused, batch))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)

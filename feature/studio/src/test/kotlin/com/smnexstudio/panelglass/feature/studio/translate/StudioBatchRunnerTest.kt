@@ -818,6 +818,8 @@ class StudioBatchRunnerTest {
                 BatchItem(second, BatchStatus.RUNNING),
             ),
             current = 1, pagesBefore = 1, pagesTotal = 3, startedAt = 1_000L,
+            // An estimate built before the stop: the run that resumes starts it over rather than inheriting it.
+            workPages = 50, workMs = 600_000L,
         )
         settings.setStudioBatch(saved)
         stages.log.clear()
@@ -830,6 +832,31 @@ class StudioBatchRunnerTest {
         // The finished chapter is not read again: only the second chapter's two pages are logged.
         assertEquals(listOf("p1", "p2"), stages.log.map { it.substringAfterLast(' ') }.distinct())
         assertEquals(1, runner.queue.value!!.current)
+        // The fifty pages the record remembered from before the stop are not the base of the new estimate: the resumed
+        // run counts the pages it works, and there are only two in the chapter it came back to.
+        assertTrue(
+            "the estimate starts over: ${runner.queue.value!!.workPages} pages",
+            runner.queue.value!!.workPages in 1..10,
+        )
+    }
+
+    /**
+     * The estimate is built from the pages the run really worked, timed inside the run: a batch that sat waiting does
+     * not report the waiting as work, and a page that is read, translated and cleaned is one page of work.
+     */
+    @Test fun theBatchRecordsTheWorkItsPagesTook() = runBlocking<Unit> {
+        val ch = chapter(3)
+        val translator = translator()
+        // Every reading of the clock is a tenth of a second later, so each page's work has a length the test can see.
+        var clock = 0L
+        translator.now = { clock += 100; clock }
+        val runner = runnerFor(translator)
+        runner.start(listOf(ch))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        val q = runner.queue.value!!
+        assertTrue("pages of work: ${q.workPages}", q.workPages >= 6)
+        assertTrue("their work is timed: ${q.workMs}", q.workMs > 0L)
+        assertTrue("and it is the work, not the wall clock", q.workMs < q.workPages * 1_000L)
     }
 
     @Test fun nothingIsResumedWhenNoBatchWasCutShort() = runBlocking<Unit> {
@@ -897,8 +924,11 @@ class StudioBatchRunnerTest {
     }
 
     @Test fun theBatchLineSaysWhichChapterHowManyPagesAndHowLongIsLeft() {
-        val queue = BatchQueue(items = List(3) { BatchItem(1L + it) }, current = 1, pagesTotal = 30, pagesBefore = 10, startedAt = 1_000L)
-        val line = RunNotifications.batchText(context, queue, now = 61_000L)
+        // Ten timed pages in sixty seconds after the two the model loads during: six seconds a page, twenty left.
+        val queue = BatchQueue(items = List(3) { BatchItem(1L + it) }, current = 1, pagesTotal = 30, pagesBefore = 10)
+            .withWork(pages = BatchQueue.FREE_PAGES, ms = 12_000L)
+            .withWork(pages = 10, ms = 60_000L)
+        val line = RunNotifications.batchText(context, queue)
         assertTrue("which chapter of how many: $line", line.contains("2") && line.contains("3"))
         assertTrue("the batch's pages and percentage: $line", line.contains("10") && line.contains("30") && line.contains("33"))
         assertTrue("a rough time left: $line", line.contains("2:00"))

@@ -122,8 +122,20 @@ data class BatchQueue(
     val pagesTotal: Int = 0,
     /** The user's pause, so a batch paused before a process kill stays paused when it comes back. */
     val paused: Boolean = false,
-    /** When the batch started, in wall-clock milliseconds: the base of [etaSeconds]. */
+    /** When the batch started, in wall-clock milliseconds; what a row is named by, not what [etaSeconds] is built from. */
     val startedAt: Long = 0,
+    /**
+     * Pages whose work is in [workMs]: the pages this batch has worked through since it last started. Counted here rather
+     * than read off [pagesDone] because a page that is read, translated and cleaned is one page of work, and because a
+     * resumed batch starts the count again.
+     */
+    val workPages: Int = 0,
+    /**
+     * Milliseconds actually spent working on the pages after the first [FREE_PAGES], pauses taken out: the gate's waits
+     * (a hot phone, a low battery, the reader, the network, his own pause) and the pause between two pages never land
+     * here, because the run times the page itself and not the wall clock around it.
+     */
+    val workMs: Long = 0,
     /** When this record was last written, so a stale batch can be recognised. */
     val updatedAt: Long = 0,
 ) {
@@ -147,16 +159,43 @@ data class BatchQueue(
     }
 
     /**
-     * A rough time left, from how long the pages so far took: null until a page is done (nothing to estimate from), and
+     * A rough time left, from the average of the pages that were worked on: null until more pages are timed than
+     * [FREE_PAGES] (the model is loading during those, and their cost says nothing about the rest of the series), and
      * null when the batch has no page count yet.
+     *
+     * The wall clock is not the base of this. Time since [startedAt] counted the hours a batch sat paused, the waits a
+     * hot phone or a flat battery forced, and the pause between two pages, so a batch stopped overnight came back saying
+     * hours left.
      */
-    fun etaSeconds(now: Long): Long? {
-        if (pagesTotal <= 0 || pagesDone <= 0 || startedAt <= 0L) return null
+    fun etaSeconds(): Long? {
+        if (pagesTotal <= 0) return null
+        val timed = workPages - FREE_PAGES
+        if (timed <= 0 || workMs <= 0L) return null
         val left = pagesTotal - pagesDone
         if (left <= 0) return 0
-        val perPageMs = (now - startedAt).coerceAtLeast(0L) / pagesDone
-        return perPageMs * left / 1000
+        return (workMs / timed) * left / 1000
     }
+
+    /**
+     * This record with [pages] more finished pages behind it, [ms] of work across them. The first [FREE_PAGES] pages of
+     * a batch are counted and not timed, and their share of [ms] goes with them.
+     */
+    fun withWork(pages: Int, ms: Long): BatchQueue {
+        if (pages <= 0) return this
+        val timedBefore = (workPages - FREE_PAGES).coerceAtLeast(0)
+        val timedAfter = (workPages + pages - FREE_PAGES).coerceAtLeast(0)
+        val timed = timedAfter - timedBefore
+        // What is left of the time once the free pages have been taken out: a page and a half of two counts half of it.
+        val kept = if (timed <= 0) 0L else ms.coerceAtLeast(0L) * timed / pages
+        return copy(workPages = workPages + pages, workMs = workMs + kept)
+    }
+
+    /**
+     * This record with the estimate starting over: what a batch does when it carries on after a stop. The pages it did
+     * before the stop say nothing about this run - the model is loaded again, and the phone is in another state - so the
+     * estimate is built again from the pages this run works through.
+     */
+    fun withFreshEstimate(): BatchQueue = copy(workPages = 0, workMs = 0)
 
     /** This record with [item] replaced, so a status change cannot lose the rest of the queue. */
     fun withStatus(index: Int, status: BatchStatus): BatchQueue =
@@ -184,6 +223,12 @@ data class BatchQueue(
         .takeIf { it >= 0 }
 
     companion object {
+        /**
+         * Pages a batch works before its estimate starts counting: the model is loading during them, and on a phone that
+         * is seconds a page for the first one or two, which would make every estimate after them pessimistic.
+         */
+        const val FREE_PAGES = 2
+
         /** A batch of [chapterIds] in the order given, every chapter still to do. */
         fun of(chapterIds: List<Long>, now: Long): BatchQueue =
             BatchQueue(items = chapterIds.map { BatchItem(it) }, startedAt = now, updatedAt = now)

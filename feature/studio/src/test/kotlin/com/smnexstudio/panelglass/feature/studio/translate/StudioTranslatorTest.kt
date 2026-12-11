@@ -160,6 +160,26 @@ class StudioTranslatorTest {
         assertTrue("a chapter he started himself is not held", manual.isEmpty())
     }
 
+    /**
+     * The run times the page's own work, not the wall clock around it: the pause between two pages, and a wait for the
+     * phone, are outside the number the batch's estimate is built from.
+     */
+    @Test fun thePauseBetweenPagesIsNotCountedAsWork() = runBlocking {
+        val ch = chapter(2)
+        settings.setStudioPageGapSeconds(2)
+        var clock = 0L
+        val t = translator().apply {
+            now = { clock += 100; clock }
+            pageGap = { clock += 5_000 } // the breather, which the work timing must never see
+        }
+        t.run(ch, batch = true)
+        val run = t.runs.value.getValue(ch)
+        // Two pages read, then translated, then cleaned: six pages of work, a tenth of a second each.
+        assertEquals(6, run.workPages)
+        assertEquals(600L, run.workMs)
+        assertTrue("the pauses moved the clock, not the work: $clock", clock > 5_000L)
+    }
+
     @Test fun aStoppedRunResumesFromThePageMissingAStage() = runBlocking {
         val ch = chapter(3)
         stages.failOn["p2"] = EngineFailure.Network(EngineId.GOOGLE)

@@ -580,7 +580,9 @@ class StudioBatchRunner @Inject constructor(
      * active phases, so the next one never starts while this one is still reading or translating.
      */
     private suspend fun drive(queue: BatchQueue) {
-        var q = queue
+        // The estimate starts over here: a batch that carries on after a stop was loaded and warmed again, and the phone
+        // it resumes on is not the phone it stopped on, so the pages before the stop are not a base for what is left.
+        var q = queue.withFreshEstimate()
         val start = q.resumeIndex() ?: return finish(q)
         for (index in start until q.items.size) {
             if (q.items[index].status == BatchStatus.DONE) continue
@@ -610,13 +612,29 @@ class StudioBatchRunner @Inject constructor(
 
             // A batch's chapter, which is the run that takes the pause between pages he set (Settings › Studio).
             translator.start(chapterId, batch = true)
-            // Watch the chapter's run: report its page progress, then take its last state once it is no longer active.
+            // Watch the chapter's run: report its page progress and the work it has really done, then take its last
+            // state once it is no longer active.
+            //
+            // The work is taken as a delta of the run's own totals, which are timed inside the run between the gate
+            // letting a page through and its work ending: the waits (a hot phone, the network, the reader, his pause) and
+            // the breather between two pages are not in them, so a batch that waited an hour does not estimate one.
+            var takenPages = 0
+            var takenMs = 0L
             val end = translator.runs
                 .map { it[chapterId] }
                 .onEach { run ->
-                    if (run != null && run.active && run.done != q.pagesInCurrent) {
-                        q = q.copy(pagesInCurrent = run.done, updatedAt = now())
-                        publish(q)
+                    if (run != null && run.active) {
+                        val freshPages = run.workPages - takenPages
+                        if (freshPages > 0) {
+                            q = q.withWork(freshPages, run.workMs - takenMs).copy(updatedAt = now())
+                            takenPages = run.workPages
+                            takenMs = run.workMs
+                            publish(q)
+                        }
+                        if (run.done != q.pagesInCurrent) {
+                            q = q.copy(pagesInCurrent = run.done, updatedAt = now())
+                            publish(q)
+                        }
                     }
                 }
                 .first { it != null && !it.active } ?: break

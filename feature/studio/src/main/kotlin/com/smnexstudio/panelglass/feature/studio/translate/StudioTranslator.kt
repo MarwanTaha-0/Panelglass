@@ -68,6 +68,10 @@ data class ChapterRun(
     val failedPages: Int = 0,
     /** Why the run is waiting before its next page ([RunGate]); null while it works. */
     val paused: PauseReason? = null,
+    /** Pages of work this run has finished: read, translated or cleaned, each counted once. */
+    val workPages: Int = 0,
+    /** How long those pages took, in milliseconds, with the pauses around them taken out: the batch's estimate. */
+    val workMs: Long = 0,
 ) {
     val active: Boolean get() = phase == RunPhase.QUEUED || phase == RunPhase.READING || phase == RunPhase.TRANSLATING ||
         phase == RunPhase.CLEANING
@@ -115,6 +119,9 @@ class StudioTranslator @Inject constructor(
      * sitting through them.
      */
     internal var pageGap: suspend (Int) -> Unit = { seconds -> delay(seconds * 1000L) }
+
+    /** The clock a page's work is timed with; a test moves it by hand instead of waiting for real seconds. */
+    internal var now: () -> Long = System::currentTimeMillis
 
     @Inject fun bindRun(gate: RunGate, host: RunHost) {
         this.gate = gate
@@ -389,10 +396,24 @@ class StudioTranslator @Inject constructor(
         // missing a stage is done again, and a redo cut short (killed, cancelled) is finished by the next one.
         if (redo) repo.clearStages(chapterId, CLEARED_BY_READING)
         val read = !cfg.engineId.readsCrops
+        // The pages this run has worked, and how long they took with the waiting taken out. A page is timed from the
+        // moment the gate lets it through to the moment its work is done, so a pause before it, the breather after the
+        // one before it, and a wait for the network in the middle of it are all outside the number.
+        var worked = 0
+        var workedMs = 0L
+        suspend fun pageWork(block: suspend () -> Unit) {
+            val started = now()
+            block()
+            worked++
+            workedMs += (now() - started).coerceAtLeast(0L)
+        }
+
         // Before every page: the run waits while something stops it (paused, too hot, the reader using the model…).
         suspend fun ready(state: ChapterRun, gap: Boolean = true) {
-            set(state)
-            gate.await(cfg.engineId) { why -> set(state.copy(paused = why)) }
+            // The counters go with every state this run publishes, the paused one included: the batch reads them off the
+            // run, and a pause that dropped them would make it take the same page's work twice when the run came back.
+            set(state.copy(workPages = worked, workMs = workedMs))
+            gate.await(cfg.engineId) { why -> set(state.copy(paused = why, workPages = worked, workMs = workedMs)) }
             // A batch's own breather, after the gate has let it go: between two pages, never before the first (a
             // chapter started by hand is not held at all, and a batch does not wait before its opening page either).
             if (gap && batch && state.done > 0) {
@@ -405,7 +426,7 @@ class StudioTranslator @Inject constructor(
         val toRead = repo.pageList(chapterId).filter { needsReading(it, read) }
         for ((i, page) in toRead.withIndex()) {
             ready(ChapterRun(chapterId, RunPhase.READING, i, toRead.size))
-            readPage(page, cfg, read)
+            pageWork { readPage(page, cfg, read) }
         }
 
         // ---- translate: in page order, each page carrying the end of the one before --------------------------
@@ -441,7 +462,7 @@ class StudioTranslator @Inject constructor(
             var dropped = 0
             while (true) {
                 try {
-                    context = translatePage(page, cfg, context)
+                    pageWork { context = translatePage(page, cfg, context) }
                     break
                 } catch (e: EngineException) {
                     val f = e.failure
@@ -467,7 +488,8 @@ class StudioTranslator @Inject constructor(
         try {
             for ((i, page) in toClean.withIndex()) {
                 ready(ChapterRun(chapterId, RunPhase.CLEANING, i, toClean.size, last, failedPages))
-                val why = cleanOff(page) // already off the main thread, at the run's low priority
+                var why: String? = null
+                pageWork { why = cleanOff(page) } // already off the main thread, at the run's low priority
                 if (why != null) {
                     val failure = EngineFailure.Unavailable(cfg.engineId, why)
                     repo.getPage(page.id)?.let { repo.updatePage(it.copy(failed = encode(failure))) }
@@ -483,7 +505,12 @@ class StudioTranslator @Inject constructor(
             // Whatever ended the pass, the inpainter it loaded is let go: a stop part-way must not keep it in memory.
             if (toClean.isNotEmpty()) stages.cleaningDone()
         }
-        set(ChapterRun(chapterId, if (failedPages > 0) RunPhase.FAILED else RunPhase.DONE, done, toTranslate, last, failedPages))
+        set(
+            ChapterRun(
+                chapterId, if (failedPages > 0) RunPhase.FAILED else RunPhase.DONE, done, toTranslate, last, failedPages,
+                workPages = worked, workMs = workedMs,
+            ),
+        )
     }
 
     /**

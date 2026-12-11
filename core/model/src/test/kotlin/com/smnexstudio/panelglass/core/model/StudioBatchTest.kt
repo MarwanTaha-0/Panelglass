@@ -30,13 +30,43 @@ class StudioBatchTest {
         assertEquals(50, q.percent())
     }
 
-    @Test fun theTimeLeftComesFromHowLongThePagesSoFarTook() {
-        // Ten pages in sixty seconds: six seconds a page, twenty left, two minutes.
-        val q = BatchQueue.of(listOf(1L), now = 0).copy(pagesTotal = 30, pagesBefore = 10, startedAt = 1_000L)
-        assertEquals(120L, q.etaSeconds(now = 61_000L) ?: -1L)
-        assertNull(q.copy(pagesBefore = 0).etaSeconds(now = 61_000L), "nothing is estimated before the first page")
-        assertNull(q.copy(pagesTotal = 0).etaSeconds(now = 61_000L), "nor without a page count")
-        assertEquals(0L, q.copy(pagesTotal = 10).etaSeconds(now = 61_000L) ?: -1L)
+    @Test fun theTimeLeftComesFromTheWorkThePagesTook() {
+        // Ten timed pages in sixty seconds: six seconds a page, twenty left, two minutes.
+        val q = BatchQueue.of(listOf(1L), now = 0)
+            .copy(pagesTotal = 30, pagesBefore = 10)
+            .withWork(pages = BatchQueue.FREE_PAGES, ms = 9_000L)
+            .withWork(pages = 10, ms = 60_000L)
+        assertEquals(120L, q.etaSeconds() ?: -1L)
+        assertNull(q.copy(pagesTotal = 0).etaSeconds(), "nothing is estimated without a page count")
+        assertEquals(0L, q.copy(pagesTotal = 10).etaSeconds() ?: -1L, "nothing is left")
+    }
+
+    /**
+     * The first two pages of a batch are not timed: the model is loading during them, and their seconds per page say
+     * nothing about the rest of the series.
+     */
+    @Test fun theFirstTwoPagesAreCountedButNotTimed() {
+        val q = BatchQueue.of(listOf(1L), now = 0).copy(pagesTotal = 30, pagesBefore = 3)
+            .withWork(pages = 2, ms = 20_000L)
+        assertEquals(2, q.workPages)
+        assertEquals(0L, q.workMs, "the loading pages are counted and their time is dropped")
+        assertNull(q.etaSeconds(), "nothing is estimated from two pages")
+        val third = q.withWork(pages = 1, ms = 3_000L)
+        assertEquals(3, third.workPages)
+        assertEquals(3_000L, third.workMs)
+        assertEquals(81L, third.etaSeconds() ?: -1L, "three seconds a page, twenty-seven pages left: eighty-one seconds")
+    }
+
+    /** A batch that carries on after a stop builds its estimate again from the pages it works after the stop. */
+    @Test fun carryingOnStartsTheEstimateOver() {
+        val q = BatchQueue.of(listOf(1L), now = 0).copy(pagesTotal = 30)
+            .withWork(pages = 12, ms = 60_000L)
+        assertEquals(12, q.workPages)
+        val fresh = q.withFreshEstimate()
+        assertEquals(0, fresh.workPages)
+        assertEquals(0L, fresh.workMs)
+        assertNull(fresh.etaSeconds(), "no base for an estimate until three pages are worked again")
+        assertTrue(fresh.pagesTotal == 30 && fresh.size == 1, "and the rest of the record is untouched")
     }
 
     @Test fun aStatusChangeKeepsTheRestOfTheQueue() {
