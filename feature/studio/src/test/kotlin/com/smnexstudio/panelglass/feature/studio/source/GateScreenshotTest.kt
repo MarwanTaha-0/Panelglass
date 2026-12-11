@@ -151,7 +151,7 @@ class GateScreenshotTest {
     fun theCoverChoiceIsDrawnWithItsSixPictures() {
         val covers = (1..6).map { CoverCandidate(Uri.parse("content://mihon/cover-$it.jpg"), "Chapter $it") }
         compose.setContent {
-            PanelglassTheme(AppTheme.DEFAULT) {
+            LocalizedFrame {
                 Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
                     GateSheetBody(
                         questions = listOf(BatchPreflight.Question.CoverChoice(6)),
