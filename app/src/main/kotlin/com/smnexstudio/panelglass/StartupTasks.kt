@@ -23,6 +23,9 @@ internal class StartupTasks(
     private val fetchAutomaticModels: suspend () -> Boolean,
 ) {
     suspend fun run() {
+        // Before anything reads the store: what renamed and removed features left behind is not read by this version,
+        // and it is removed once so the store stops carrying every site and model the app has ever seen.
+        settings.purgeDeadKeys()
         if (!settings.hasEngineChoice() && qwenOnPhone()) settings.setEngine(EngineId.QWEN15_LOCAL)
         // Nothing is fetched before the first-open setup is answered (what, how big, which network: MainActivity).
         if (!settings.firstDownloadsChosen()) return

@@ -57,6 +57,21 @@ private const val MAX_PREFETCH_CHECKS_PER_HOST_ENGINE = 6
  */
 private const val MAX_STUDIO_PROBLEMS = 50
 
+/**
+ * What older versions wrote and nothing reads any more: two verdict sets a rename replaced with [K.prefetchChecks], a
+ * hidden-window switch and an update-skip flag a removed feature left behind. They are listed by name because the code
+ * that could have named them is gone.
+ */
+private val DEAD_KEYS = listOf(
+    stringSetPreferencesKey("prefetchTrustedSites"),
+    stringSetPreferencesKey("prefetchRejectedSites"),
+    stringPreferencesKey("offscreenRender"),
+    stringPreferencesKey("skippedUpdate"),
+)
+
+/** Set once the sweep below has run, so a start does not read and rewrite the whole store every time. */
+private val DEAD_KEYS_PURGED = booleanPreferencesKey("deadKeysPurged")
+
 /** The stored words each verdict family writes; a write replaces only its own. */
 private val IDENTITY_VERDICT_WORDS = setOf("pass", "fail", "nofetch")
 private val OFFSCREEN_VERDICT_WORDS = setOf("offscreen-pass", "offscreen-fail")
@@ -553,6 +568,25 @@ class SettingsRepository @Inject constructor(
             for (key in listOf(K.fontDialogue, K.fontCaption, K.fontSfx)) {
                 if (p[key] == id) p.remove(key)
             }
+        }
+    }
+
+    /**
+     * Removes the keys renamed or removed features left in the store, once per install.
+     *
+     * The request profiles are the wide one: the first ladder wrote one per model under `profile_<engine>_<model>`, the
+     * ladder that replaced it appends `|v2` to the model, so every profile without that suffix is a record nothing
+     * reads. The flag is written in the same edit, so a start that fails halfway runs the sweep again rather than
+     * leaving half the store cleaned.
+     */
+    suspend fun purgeDeadKeys() {
+        dataStore.edit { p ->
+            if (p[DEAD_KEYS_PURGED] == true) return@edit
+            DEAD_KEYS.forEach { p.remove(it) }
+            p.asMap().keys
+                .filter { it.name.startsWith("profile_") && !it.name.endsWith("|v2") }
+                .forEach { p.remove(it) }
+            p[DEAD_KEYS_PURGED] = true
         }
     }
 
