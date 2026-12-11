@@ -837,7 +837,7 @@
     <string name="set_storage_cache_note">Reconstruit quand vous relisez</string>
     <string name="set_storage_delete_note">Supprimer un manga efface ses pages, traductions et couverture. Les fichiers exportés restent là où vous les avez enregistrés.</string>
     <string name="set_browsing_title">Données de navigation</string>
-    <string name="set_browsing_note">Cookies, stockage des sites, cache et formulaires enregistrés des pages que vous lisez</string>
+    <string name="set_browsing_note">Cookies, stockage des sites, cache et formulaires enregistrés des pages que vous lisez · %1$s</string>
     <string name="set_browsing_clearing">Suppression…</string>
     <string name="set_browsing_cleared">Supprimé</string>
     <string name="set_browsing_partial">Supprimé ce qui a pu l’être ; le téléphone a gardé le reste</string>

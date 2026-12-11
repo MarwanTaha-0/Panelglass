@@ -22,4 +22,13 @@ interface BrowsingData {
      * not total instead of claiming one it cannot see.
      */
     suspend fun erase(): Int
+
+    /**
+     * What that data takes on this phone, in bytes, as it is now.
+     *
+     * The platform answers no size for any of these surfaces - there is no call for the jar, the web storage or the
+     * cache - so the answer is the one that can be checked: the files the WebView keeps for them on disk. A number that
+     * leaves this data out is the defect this row exists to fix, so it is measured here rather than estimated.
+     */
+    suspend fun bytes(): Long
 }

@@ -821,7 +821,7 @@
     <string name="set_storage_cache_note">もう一度読むと作り直されます</string>
     <string name="set_storage_delete_note">マンガを削除すると、ページ・翻訳・表紙が消えます。書き出したファイルは保存した場所に残ります。</string>
     <string name="set_browsing_title">閲覧データ</string>
-    <string name="set_browsing_note">読んだページの Cookie、サイトのストレージ、キャッシュ、保存されたフォーム</string>
+    <string name="set_browsing_note">読んだページの Cookie、サイトのストレージ、キャッシュ、保存されたフォーム · %1$s</string>
     <string name="set_browsing_clearing">削除中…</string>
     <string name="set_browsing_cleared">削除しました</string>
     <string name="set_browsing_partial">消せる分だけ削除しました。残りは端末が保持しています</string>

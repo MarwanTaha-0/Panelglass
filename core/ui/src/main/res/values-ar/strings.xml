@@ -929,7 +929,7 @@
     <string name="set_storage_cache_note">يُعاد إنشاؤها عند القراءة مجددًا</string>
     <string name="set_storage_delete_note">حذف مانغا يزيل صفحاتها وترجماتها وغلافها. تبقى الملفات المصدّرة حيث حفظتها.</string>
     <string name="set_browsing_title">بيانات التصفح</string>
-    <string name="set_browsing_note">الكوكيز وتخزين المواقع والكاش والنماذج المحفوظة من الصفحات التي تقرأها</string>
+    <string name="set_browsing_note">الكوكيز وتخزين المواقع والكاش والنماذج المحفوظة من الصفحات التي تقرأها · %1$s</string>
     <string name="set_browsing_clearing">جارٍ المسح…</string>
     <string name="set_browsing_cleared">تم المسح</string>
     <string name="set_browsing_partial">مُسح ما أمكن، واحتفظ الهاتف بالباقي</string>

@@ -821,7 +821,7 @@
     <string name="set_storage_cache_note">다시 읽으면 새로 만들어집니다</string>
     <string name="set_storage_delete_note">만화를 삭제하면 페이지, 번역, 표지가 지워집니다. 내보낸 파일은 저장한 곳에 그대로 남습니다.</string>
     <string name="set_browsing_title">탐색 데이터</string>
-    <string name="set_browsing_note">읽은 페이지의 쿠키, 사이트 저장소, 캐시, 저장된 양식</string>
+    <string name="set_browsing_note">읽은 페이지의 쿠키, 사이트 저장소, 캐시, 저장된 양식 · %1$s</string>
     <string name="set_browsing_clearing">지우는 중…</string>
     <string name="set_browsing_cleared">지웠습니다</string>
     <string name="set_browsing_partial">지울 수 있는 만큼 지웠고, 나머지는 휴대전화가 보관했습니다</string>

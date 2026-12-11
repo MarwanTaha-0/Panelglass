@@ -821,7 +821,7 @@
     <string name="set_storage_cache_note">再次閱讀時會重新產生</string>
     <string name="set_storage_delete_note">刪除漫畫會移除其頁面、翻譯和封面。已匯出的檔案保留在你儲存的位置。</string>
     <string name="set_browsing_title">瀏覽資料</string>
-    <string name="set_browsing_note">你讀過的頁面留下的 Cookie、網站儲存、快取和已儲存的表單</string>
+    <string name="set_browsing_note">你讀過的頁面留下的 Cookie、網站儲存、快取和已儲存的表單 · %1$s</string>
     <string name="set_browsing_clearing">正在清除…</string>
     <string name="set_browsing_cleared">已清除</string>
     <string name="set_browsing_partial">已盡量清除，其餘被手機保留</string>

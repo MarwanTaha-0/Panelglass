@@ -106,7 +106,7 @@ data class TryState(
 
 /**
  * Where Panelglass's space goes (Settings › Storage, Models). Read from the phone, except [packs] (an estimate); the
- * summary itself is null until the Studio and the cache are first measured.
+ * summary itself is null until the Studio, the cache and the browsing data are first measured.
  */
 data class StorageSummary(
     /** Downloaded models: the on-device translators, manga-ocr and LaMa. */
@@ -116,6 +116,12 @@ data class StorageSummary(
     val packCount: Int = 0,
     val studio: Long = 0,
     val cache: Long = 0,
+    /**
+     * What the reader's WebView keeps for the pages he read: cookies, site storage, the HTTP cache and saved form
+     * entries. It used to be left out of every number on this screen, which made the total read low by however much
+     * browsing had put there.
+     */
+    val browsing: Long = 0,
     /** Visits the history keeps: a count, not bytes - the history is rows, and it holds its own limits. */
     val historyCount: Int = 0,
     /** Sound-effect translations the cache keeps: rows too, with the same limits of their own. */
@@ -123,7 +129,7 @@ data class StorageSummary(
     /** Free space on the phone's storage; null when it cannot be read. */
     val free: Long? = null,
 ) {
-    val total: Long get() = models + packs + studio + cache
+    val total: Long get() = models + packs + studio + cache + browsing
 
     companion object {
         /** What one ML Kit language pack takes, roughly (the ML Kit documentation's figure). */
@@ -525,11 +531,11 @@ class SettingsViewModel @Inject constructor(
         blockListStop?.ask()
     }
 
-/** What [SettingsViewModel.loadStorage] measured once: two sizes in bytes, two counts of rows. */
-private data class Measured(val studio: Long, val cache: Long, val history: Int, val sfx: Int)
+/** What [SettingsViewModel.loadStorage] measured once: three sizes in bytes, two counts of rows. */
+private data class Measured(val studio: Long, val cache: Long, val history: Int, val sfx: Int, val browsing: Long)
 
     // ---- storage --------------------------------------------------------------------------------
-    /** The Studio's pages, the page cache and the two row counts, as last measured ([loadStorage]); null until then. */
+    /** The Studio's pages, the page cache, the browsing data and the two row counts, as last measured ([loadStorage]); null until then. */
     private val measured = MutableStateFlow<Measured?>(null)
     private var storageJob: Job? = null
 
@@ -555,6 +561,7 @@ private data class Measured(val studio: Long, val cache: Long, val history: Int,
             packCount = packCount,
             studio = m.studio,
             cache = m.cache,
+            browsing = m.browsing,
             historyCount = m.history,
             sfxCount = m.sfx,
             free = runCatching { android.os.StatFs(context.filesDir.path).availableBytes }.getOrNull(),
@@ -562,8 +569,8 @@ private data class Measured(val studio: Long, val cache: Long, val history: Int,
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /**
-     * Measures the Studio's pages (it walks every page file) and the page cache. One measurement at a time: a page
-     * opened while one runs shares it, so two never race to the screen.
+     * Measures the Studio's pages (it walks every page file), the page cache and the reader's browsing data. One
+     * measurement at a time: a page opened while one runs shares it, so two never race to the screen.
      */
     fun loadStorage(): Job = storageJob?.takeIf { it.isActive } ?: viewModelScope.launch {
         // The trash's own limits are applied before it is read, so the row and the screen agree on what is in there.
@@ -576,6 +583,8 @@ private data class Measured(val studio: Long, val cache: Long, val history: Int,
             cache = patchCache.sizeBytes(),
             history = history.count(),
             sfx = sfx.count(),
+            // The WebView's own files: the only honest answer for data the platform gives no size call for.
+            browsing = browsing.bytes(),
         )
     }.also { storageJob = it }
 

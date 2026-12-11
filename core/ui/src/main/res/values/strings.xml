@@ -957,7 +957,7 @@
     <string name="set_storage_cache_note">Rebuilt when you read again</string>
     <string name="set_storage_delete_note">Deleting a manga removes its pages, translations and cover. Exported files stay where you saved them.</string>
     <string name="set_browsing_title">Browsing data</string>
-    <string name="set_browsing_note">Cookies, site storage, cache and saved forms from the pages you read</string>
+    <string name="set_browsing_note">Cookies, site storage, cache and saved forms from the pages you read · %1$s</string>
     <string name="set_browsing_clearing">Clearing…</string>
     <string name="set_browsing_cleared">Cleared</string>
     <string name="set_browsing_partial">Cleared what it could; the phone kept the rest</string>

@@ -869,7 +869,7 @@
     <string name="set_storage_cache_note">Создаётся заново при чтении</string>
     <string name="set_storage_delete_note">Удаление манги стирает её страницы, переводы и обложку. Экспортированные файлы остаются там, где вы их сохранили.</string>
     <string name="set_browsing_title">Данные браузера</string>
-    <string name="set_browsing_note">Cookie, хранилище сайтов, кеш и сохранённые формы со страниц, которые вы читаете</string>
+    <string name="set_browsing_note">Cookie, хранилище сайтов, кеш и сохранённые формы со страниц, которые вы читаете · %1$s</string>
     <string name="set_browsing_clearing">Очистка…</string>
     <string name="set_browsing_cleared">Очищено</string>
     <string name="set_browsing_partial">Очищено всё, что удалось; остальное телефон сохранил</string>

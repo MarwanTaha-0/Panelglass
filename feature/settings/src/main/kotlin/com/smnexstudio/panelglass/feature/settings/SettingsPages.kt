@@ -892,12 +892,16 @@ private fun WaitRule(icon: ImageVector, text: String) {
  * empties it.
  *
  * The wipe is not new work - [SettingsViewModel.clearBrowsingData] runs the same store the private window's close runs,
- * over the app's jar - so the row's job is to say what that covers and what came of it. The subtitle names the surfaces
- * rather than saying "browsing data" twice, because the translated pages cache is the row under this one and the two
- * are not the same thing: one is what the sites left on the phone, the other is what the app paid an engine to draw.
+ * over the app's jar - so the row's job is to say what that covers, how much of the phone it takes, and what came of a
+ * tap. The subtitle names the surfaces rather than saying "browsing data" twice, because the translated pages cache is
+ * the row under this one and the two are not the same thing: one is what the sites left on the phone, the other is what
+ * the app paid an engine to draw.
+ *
+ * [bytes] is the measurement [SettingsViewModel.loadStorage] took, already written as a size; null while the screen is
+ * still measuring.
  */
 @Composable
-private fun BrowsingRow(vm: SettingsViewModel) {
+private fun BrowsingRow(vm: SettingsViewModel, bytes: String?) {
     val wipe by vm.browsingWipe.collectAsStateWithLifecycle()
     ActionRow(
         stringResource(UiR.string.set_browsing_title),
@@ -905,7 +909,7 @@ private fun BrowsingRow(vm: SettingsViewModel) {
             BrowsingWipe.RUNNING -> stringResource(UiR.string.set_browsing_clearing)
             BrowsingWipe.CLEARED -> stringResource(UiR.string.set_browsing_cleared)
             BrowsingWipe.PARTIAL -> stringResource(UiR.string.set_browsing_partial)
-            BrowsingWipe.IDLE -> stringResource(UiR.string.set_browsing_note)
+            BrowsingWipe.IDLE -> numberedString(UiR.string.set_browsing_note, bytes ?: "…")
         },
         // No action while it runs: a second tap would ask for a wipe that is already going.
         if (wipe == BrowsingWipe.RUNNING) null else stringResource(UiR.string.action_clear),
@@ -936,7 +940,14 @@ private fun StoragePage(
             if (st != null && st.total > 0) {
                 Spacer(Modifier.height(12.dp))
                 UsageBar(
-                    listOf((st.models + st.packs).toFloat() / st.total to Tokens.Yellow, st.studio.toFloat() / st.total to Tokens.Sky, st.cache.toFloat() / st.total to Tokens.Card),
+                    listOf(
+                        (st.models + st.packs).toFloat() / st.total to Tokens.Yellow,
+                        st.studio.toFloat() / st.total to Tokens.Sky,
+                        // The sites' own data, between the library and the app's cache: it is the one part of this bar
+                        // that no screen used to show at all.
+                        st.browsing.toFloat() / st.total to Tokens.Orange,
+                        st.cache.toFloat() / st.total to Tokens.Card,
+                    ),
                     Tokens.Card.copy(alpha = 0.18f), height = 12,
                 )
             }
@@ -961,7 +972,7 @@ private fun StoragePage(
                 size(trash.sumOf { it.bytes }), onClick = onOpenTrash,
             )
             CardDivider()
-            BrowsingRow(vm)
+            BrowsingRow(vm, st?.let { size(it.browsing) })
             CardDivider()
             CacheRows(vm, st?.cache, st?.sfxCount)
         }

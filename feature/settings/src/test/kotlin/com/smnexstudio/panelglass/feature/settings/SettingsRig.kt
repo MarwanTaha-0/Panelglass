@@ -64,6 +64,9 @@ internal class SettingsRig(private val context: Context) {
     var browsingKept = 0
     var browsingWipes = 0
 
+    /** What the row's size reads: the real one walks the WebView's files, which a rig has none of. */
+    var browsingBytes = 0L
+
     /** The stop the last update was handed, so a test can check that Cancel reaches the fetch that is running. */
     var lastStop: StopSignal? = null
         private set
@@ -123,6 +126,8 @@ internal class SettingsRig(private val context: Context) {
                     browsingWipes++
                     return browsingKept
                 }
+
+                override suspend fun bytes(): Long = browsingBytes
             },
         ))
     }

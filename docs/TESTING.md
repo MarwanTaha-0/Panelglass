@@ -199,6 +199,7 @@ Panelglass adheres to strict testing constraints to keep unit tests deterministi
 | `SameSiteTest` | 3 | Validates same-site popup rules using public suffix lists. |
 | `NavigationPolicyTest` | 11 | WebView security policy: blocks non-web schemes; handles mailto/tel; prevents ad redirects. |
 | `BlockListRepositoryTest`| 7 | Blocklist download, merging, and fallback mechanisms (AdGuard to StevenBlack). |
+| `WebBrowsingDataTest` | 1 | Settings' browsing-data figure: counts the WebView's profile and cache files and nothing else. |
 
 ### feature:studio (259 tests)
 | Test Class | Tests | Scope & Key Behaviors Verified |

@@ -24,6 +24,9 @@ workflow publishes the version's section as the GitHub Release notes.
 - **Arabic and Russian counts** read right at every number: three items or three days no longer take the singular form in Arabic, and Russian no longer says "3 объектов".
 - **The scrollbar** sits on the left in an Arabic interface, where every other bar on the phone is, instead of on the right.
 - **A batch that cannot reach its save folder** tells you to pick the folder again and try that chapter, in Arabic as in English, instead of telling you to carry on without it.
+### Changed
+
+- **Settings › Storage now counts the reader's browsing data.** The cookies, site storage, HTTP cache and saved forms the pages you read leave on the phone are measured on that page and in the figure at the top, instead of taking up space no number there admitted to.
 
 ## [0.7.0] - 2026-11-23
 

@@ -821,7 +821,7 @@
     <string name="set_storage_cache_note">Dibuat ulang saat membaca lagi</string>
     <string name="set_storage_delete_note">Menghapus manga menghapus halaman, terjemahan, dan sampulnya. File ekspor tetap di tempat Anda menyimpannya.</string>
     <string name="set_browsing_title">Data penjelajahan</string>
-    <string name="set_browsing_note">Cookie, penyimpanan situs, cache, dan formulir tersimpan dari halaman yang kamu baca</string>
+    <string name="set_browsing_note">Cookie, penyimpanan situs, cache, dan formulir tersimpan dari halaman yang kamu baca · %1$s</string>
     <string name="set_browsing_clearing">Menghapus…</string>
     <string name="set_browsing_cleared">Terhapus</string>
     <string name="set_browsing_partial">Terhapus sebisanya; sisanya ditahan ponsel</string>

@@ -837,7 +837,7 @@
     <string name="set_storage_cache_note">Wird beim erneuten Lesen neu erstellt</string>
     <string name="set_storage_delete_note">Beim Löschen eines Mangas verschwinden Seiten, Übersetzungen und Cover. Exportierte Dateien bleiben, wo du sie gespeichert hast.</string>
     <string name="set_browsing_title">Browserdaten</string>
-    <string name="set_browsing_note">Cookies, Website-Speicher, Cache und gespeicherte Formulare der Seiten, die du liest</string>
+    <string name="set_browsing_note">Cookies, Website-Speicher, Cache und gespeicherte Formulare der Seiten, die du liest · %1$s</string>
     <string name="set_browsing_clearing">Wird gelöscht…</string>
     <string name="set_browsing_cleared">Gelöscht</string>
     <string name="set_browsing_partial">So weit wie möglich gelöscht; den Rest hat das Telefon behalten</string>

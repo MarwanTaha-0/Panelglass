@@ -248,8 +248,21 @@ class SettingsViewModelTest {
         vm.loadStorage().join()
         val st = withTimeout(5_000) { vm.storage.first { it != null } }!!
         assertEquals(0L, st.cache)
-        assertEquals(st.models + st.packs + st.studio + st.cache, st.total)
+        assertEquals(st.models + st.packs + st.studio + st.cache + st.browsing, st.total)
         assertEquals(st.packCount * StorageSummary.PACK_BYTES, st.packs)
+    }
+
+    /**
+     * The figure at the top of the page is honest about the reader's browsing data: it is measured and added, not left
+     * out of a total that used to read low by however much browsing had put on the phone.
+     */
+    @Test fun theReaderSBrowsingDataIsPartOfTheFigure() = runBlocking<Unit> {
+        rig.browsingBytes = 7_000_000
+        val vm = vm()
+        vm.loadStorage().join()
+        val st = withTimeout(5_000) { vm.storage.first { it != null } }!!
+        assertEquals(7_000_000L, st.browsing)
+        assertEquals(st.models + st.packs + st.studio + st.cache + st.browsing, st.total)
     }
 
     /**
