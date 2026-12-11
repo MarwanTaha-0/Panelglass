@@ -2,6 +2,8 @@ package com.smnexstudio.panelglass.feature.browser.web
 
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.os.Message
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -46,8 +48,20 @@ object NewWindows {
             settings.allowContentAccess = false
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         }
+        // A main-looper handler, not the probe's own post: a view that was never attached keeps its posts in a queue
+        // that only runs when it attaches, so `probe.post { destroy() }` was a destroy that never happened - and every
+        // popup kept its WebView, the client that captured the reader, and the reader's patch bitmaps with it.
+        val main = Handler(Looper.getMainLooper())
         var done = false
-        fun finish() { if (!done) { done = true; probe.post { probe.stopLoading(); probe.destroy() } } }
+        fun finish() {
+            if (done) return
+            done = true
+            // The wait below is not owed any more; nothing else is posted to this handler.
+            main.removeCallbacksAndMessages(null)
+            // Posted rather than called: this runs from the probe's own client callbacks, which must not tear the page
+            // down under themselves.
+            main.post { probe.stopLoading(); probe.destroy() }
+        }
         fun decide(url: String?) {
             if (done || url.isNullOrBlank() || url == "about:blank") return
             // https only: an http target is judged, and opened, as its https upgrade.
@@ -61,7 +75,7 @@ object NewWindows {
             }
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) = decide(url)
         }
-        parent.postDelayed({ finish() }, TIMEOUT_MS)
+        main.postDelayed({ finish() }, TIMEOUT_MS)
         transport.webView = probe
         msg.sendToTarget()
         return true
