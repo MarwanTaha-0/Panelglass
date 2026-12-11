@@ -1162,6 +1162,7 @@
     <string name="set_prefetch_wifi_only">Solo Wi-Fi</string>
     <string name="set_prefetch_wifi_only_note">Prepara le pagine qui sotto solo in Wi-Fi. Con i dati mobili la pagina che stai leggendo viene tradotta lo stesso, e aspettano solo le pagine successive. Un telefono che non sa dire su quale rete è viene trattato come Wi-Fi.</string>
     <string name="set_save_format_cbz">Archivio CBZ</string>
+    <string name="set_save_format_zip">Archivio ZIP</string>
     <string name="set_save_format_folder">Cartella di immagini</string>
     <string name="set_save_format_note">Come un capitolo finito viene scritto nella libreria Mihon: una cartella di immagini o un unico archivio. I nuovi lotti usano questa impostazione, e l’esportazione dello Studio sceglie il formato a ogni esecuzione.</string>
     <string name="set_save_format_title">Formato di salvataggio</string>

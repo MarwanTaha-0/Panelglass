@@ -1138,6 +1138,7 @@
     <string name="set_prefetch_wifi_only">Chỉ Wi-Fi</string>
     <string name="set_prefetch_wifi_only_note">Chuẩn bị các trang bên dưới chỉ khi có Wi-Fi. Khi dùng dữ liệu di động, trang bạn đang đọc vẫn được dịch, chỉ những trang phía sau phải chờ. Máy không cho biết đang dùng mạng nào được coi như Wi-Fi.</string>
     <string name="set_save_format_cbz">Tệp CBZ</string>
+    <string name="set_save_format_zip">Tệp ZIP</string>
     <string name="set_save_format_folder">Thư mục ảnh</string>
     <string name="set_save_format_note">Cách ghi một chương đã xong vào thư viện Mihon: một thư mục ảnh, hay một tệp nén duy nhất. Các lô mới dùng mục này, còn phần xuất của Studio tự chọn định dạng mỗi lần chạy.</string>
     <string name="set_save_format_title">Định dạng lưu</string>

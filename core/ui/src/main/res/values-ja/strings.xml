@@ -1138,6 +1138,7 @@
     <string name="set_prefetch_wifi_only">Wi-Fi のみ</string>
     <string name="set_prefetch_wifi_only_note">下のページは Wi-Fi のときだけ先に準備します。モバイルデータでも、いま読んでいるページは翻訳され、待つのは先のページだけです。どの回線か分からない端末は Wi-Fi として扱います。</string>
     <string name="set_save_format_cbz">CBZ アーカイブ</string>
+    <string name="set_save_format_zip">ZIP アーカイブ</string>
     <string name="set_save_format_folder">画像フォルダ</string>
     <string name="set_save_format_note">完成したチャプターを Mihon ライブラリにどう書き込むか: 画像フォルダか、1 つのアーカイブか。新しいバッチはこの設定を使い、Studio の書き出しは実行のたびに形式を選びます。</string>
     <string name="set_save_format_title">保存形式</string>

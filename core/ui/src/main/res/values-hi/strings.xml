@@ -1162,6 +1162,7 @@
     <string name="set_prefetch_wifi_only">सिर्फ़ Wi-Fi पर</string>
     <string name="set_prefetch_wifi_only_note">नीचे के पेज सिर्फ़ Wi-Fi पर पहले से तैयार होते हैं। मोबाइल डेटा पर भी जो पेज आप पढ़ रहे हैं वह अनुवाद होता रहता है, सिर्फ़ आगे के पेज रुकते हैं। जो फ़ोन यह नहीं बता सकता कि वह किस नेटवर्क पर है, उसे Wi-Fi माना जाता है।</string>
     <string name="set_save_format_cbz">CBZ आर्काइव</string>
+    <string name="set_save_format_zip">ZIP आर्काइव</string>
     <string name="set_save_format_folder">इमेज फ़ोल्डर</string>
     <string name="set_save_format_note">तैयार अध्याय Mihon लाइब्रेरी में कैसे लिखा जाए: इमेज का फ़ोल्डर, या एक ही आर्काइव। नए बैच इसी सेटिंग का इस्तेमाल करते हैं, और Studio का एक्सपोर्ट हर बार चलने पर अपना फ़ॉर्मैट ख़ुद चुनता है।</string>
     <string name="set_save_format_title">सेव फ़ॉर्मैट</string>

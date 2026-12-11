@@ -1138,6 +1138,7 @@
     <string name="set_prefetch_wifi_only">仅限 Wi-Fi</string>
     <string name="set_prefetch_wifi_only_note">只在 Wi-Fi 下预取下面的页面。用移动数据时，正在读的这一页仍会翻译，只有后面的页面等待。无法判断当前网络的手机按 Wi-Fi 处理。</string>
     <string name="set_save_format_cbz">CBZ 压缩包</string>
+    <string name="set_save_format_zip">ZIP 压缩包</string>
     <string name="set_save_format_folder">图片文件夹</string>
     <string name="set_save_format_note">完成的章节如何写入 Mihon 书库：一个图片文件夹，还是一个压缩包。新的批次使用这个设置，Studio 的导出每次运行都会自己选格式。</string>
     <string name="set_save_format_title">保存格式</string>

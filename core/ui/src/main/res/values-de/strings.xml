@@ -1162,6 +1162,7 @@
     <string name="set_prefetch_wifi_only">Nur WLAN</string>
     <string name="set_prefetch_wifi_only_note">Bereitet die Seiten weiter unten nur im WLAN vor. Über mobile Daten wird die Seite, die du gerade liest, trotzdem übersetzt; nur die Seiten danach warten. Ein Telefon, das sein Netz nicht nennen kann, gilt als WLAN.</string>
     <string name="set_save_format_cbz">CBZ-Archiv</string>
+    <string name="set_save_format_zip">ZIP-Archiv</string>
     <string name="set_save_format_folder">Bilderordner</string>
     <string name="set_save_format_note">Wie ein fertiges Kapitel in die Mihon-Bibliothek geschrieben wird: ein Ordner mit Bildern oder ein einzelnes Archiv. Neue Stapel nutzen das; der Export im Studio wählt sein Format bei jedem Lauf neu.</string>
     <string name="set_save_format_title">Speicherformat</string>

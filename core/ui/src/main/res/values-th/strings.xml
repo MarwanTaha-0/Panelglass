@@ -1138,6 +1138,7 @@
     <string name="set_prefetch_wifi_only">เฉพาะ Wi-Fi</string>
     <string name="set_prefetch_wifi_only_note">เตรียมหน้าด้านล่างเฉพาะบน Wi-Fi บนข้อมูลมือถือ หน้าที่คุณอ่านอยู่ยังแปลตามปกติ มีแค่หน้าถัดไปที่รออยู่ เครื่องที่บอกไม่ได้ว่าต่อเน็ตแบบไหนจะถือว่าเป็น Wi-Fi</string>
     <string name="set_save_format_cbz">ไฟล์ CBZ</string>
+    <string name="set_save_format_zip">ไฟล์ ZIP</string>
     <string name="set_save_format_folder">โฟลเดอร์รูปภาพ</string>
     <string name="set_save_format_note">วิธีเขียนตอนที่แปลเสร็จลงในคลัง Mihon: เป็นโฟลเดอร์รูปภาพ หรือเป็นไฟล์เดียว งานชุดใหม่ใช้ค่านี้ และการส่งออกของ Studio จะเลือกรูปแบบเองทุกครั้งที่รัน</string>
     <string name="set_save_format_title">รูปแบบการบันทึก</string>

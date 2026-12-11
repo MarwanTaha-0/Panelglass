@@ -1136,6 +1136,7 @@
     <string name="set_prefetch_wifi_only">Hanya Wi-Fi</string>
     <string name="set_prefetch_wifi_only_note">Menyiapkan halaman di bawah hanya lewat Wi-Fi. Di data seluler, halaman yang sedang Anda baca tetap diterjemahkan, dan hanya halaman berikutnya yang menunggu. Ponsel yang tidak bisa menyebut jaringannya dianggap Wi-Fi.</string>
     <string name="set_save_format_cbz">Arsip CBZ</string>
+    <string name="set_save_format_zip">Arsip ZIP</string>
     <string name="set_save_format_folder">Folder gambar</string>
     <string name="set_save_format_note">Cara bab yang sudah selesai ditulis ke pustaka Mihon: folder gambar, atau satu arsip. Batch baru memakai ini, dan ekspor Studio memilih formatnya sendiri setiap kali berjalan.</string>
     <string name="set_save_format_title">Format penyimpanan</string>

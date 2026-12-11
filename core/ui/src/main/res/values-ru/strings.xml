@@ -1210,6 +1210,7 @@
     <string name="set_prefetch_wifi_only">Только Wi-Fi</string>
     <string name="set_prefetch_wifi_only_note">Готовит страницы ниже только по Wi-Fi. На мобильных данных страница, которую вы читаете, всё равно переводится, ждут только следующие. Телефон, который не может сказать, в какой он сети, считается подключённым к Wi-Fi.</string>
     <string name="set_save_format_cbz">Архив CBZ</string>
+    <string name="set_save_format_zip">Архив ZIP</string>
     <string name="set_save_format_folder">Папка с изображениями</string>
     <string name="set_save_format_note">Как готовая глава записывается в библиотеку Mihon: папкой с изображениями или одним архивом. Новые пакеты используют этот выбор, а экспорт в Studio выбирает формат при каждом запуске.</string>
     <string name="set_save_format_title">Формат сохранения</string>

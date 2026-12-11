@@ -1138,6 +1138,7 @@
     <string name="set_prefetch_wifi_only">Wi-Fi에서만</string>
     <string name="set_prefetch_wifi_only_note">아래 페이지는 Wi-Fi에서만 미리 준비합니다. 모바일 데이터에서도 지금 읽는 페이지는 계속 번역되고, 기다리는 것은 다음 페이지뿐입니다. 어느 네트워크인지 알 수 없는 기기는 Wi-Fi로 봅니다.</string>
     <string name="set_save_format_cbz">CBZ 압축 파일</string>
+    <string name="set_save_format_zip">ZIP 압축 파일</string>
     <string name="set_save_format_folder">이미지 폴더</string>
     <string name="set_save_format_note">완료된 챕터를 Mihon 라이브러리에 어떻게 기록할지: 이미지 폴더 또는 압축 파일 하나. 새 배치가 이 설정을 쓰고, Studio의 내보내기는 실행할 때마다 형식을 고릅니다.</string>
     <string name="set_save_format_title">저장 형식</string>
