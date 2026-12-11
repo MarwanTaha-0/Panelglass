@@ -1265,11 +1265,19 @@
     <string name="studio_delete_refused_title">الحذف ماتمّش</string>
     <string name="studio_delete_refused_body">%1$d مجلدات صفحات ماقدرتش تتنقل لسلة المحذوفات، فمحصلش أي حذف وصفحاتك زي ما هي. جرّب تاني، ولو اتكرر فضّي شوية مساحة على الفون الأول.</string>
     <plurals name="studio_trash_items">
+        <item quantity="zero">مفيش عناصر</item>
         <item quantity="one">%d عنصر</item>
+        <item quantity="two">عنصرين</item>
+        <item quantity="few">%d عناصر</item>
+        <item quantity="many">%d عنصر</item>
         <item quantity="other">%d عنصر</item>
     </plurals>
     <plurals name="studio_trash_keep_days">
+        <item quantity="zero">مفيش أيام</item>
         <item quantity="one">%d يوم</item>
+        <item quantity="two">يومين</item>
+        <item quantity="few">%d أيام</item>
+        <item quantity="many">%d يوم</item>
         <item quantity="other">%d يوم</item>
     </plurals>
     <string name="set_studio_trash">سلة المحذوفات</string>
@@ -1278,7 +1286,11 @@
     <string name="set_trash_cap">أقصى حجم للسلة</string>
     <string name="set_trash_cap_note">لو عدّت الرقم ده الأقدم يمشي الأول، فآخر حاجة حذفتها تبقى آخر حاجة تخرج.</string>
     <plurals name="studio_trash_days_left">
+        <item quantity="zero">مش باقي حاجة</item>
         <item quantity="one">باقي %d يوم</item>
+        <item quantity="two">باقي يومين</item>
+        <item quantity="few">باقي %d أيام</item>
+        <item quantity="many">باقي %d يوم</item>
         <item quantity="other">باقي %d يوم</item>
     </plurals>
     <!-- The private window's button, one description per state so the control says what it is doing. -->
