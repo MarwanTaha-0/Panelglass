@@ -30,8 +30,14 @@ private const val CANCEL_DRAIN_MS = 5_000L
  * per completion (no history between calls). The GPU backend is tried first and the CPU is the fallback, as in the
  * Gallery; emulators, and [cpuOnly] (Settings › Run Qwen on the CPU), go straight to the CPU. LiteRT-LM exposes no
  * tokenizer, so [tokens] is null and the engine budgets by characters.
+ *
+ * [cpuThreads] is the one knob the runtime offers over the CPU backend's own threads (`Backend.CPU(numOfThreads)`, which
+ * `Engine.initialize` hands to the native engine). The GPU backend has no such setting, so a count only applies where the
+ * CPU is the backend in use; null leaves the runtime's default, which is what every build before the setting used.
  */
-class LiteRtLmRunner(context: Context, modelPath: String, maxTokens: Int, cpuOnly: Boolean = false) : LlmRunner {
+class LiteRtLmRunner(
+    context: Context, modelPath: String, maxTokens: Int, cpuOnly: Boolean = false, cpuThreads: Int? = null,
+) : LlmRunner {
     private val engine: Engine
     val backend: String
 
@@ -42,7 +48,7 @@ class LiteRtLmRunner(context: Context, modelPath: String, maxTokens: Int, cpuOnl
         var used = ""
         for (name in candidates) {
             val started = System.currentTimeMillis()
-            val e = Engine(EngineConfig(modelPath = modelPath, backend = if (name == "gpu") Backend.GPU() else Backend.CPU(), maxNumTokens = maxTokens, cacheDir = cache))
+            val e = Engine(EngineConfig(modelPath = modelPath, backend = if (name == "gpu") Backend.GPU() else Backend.CPU(cpuThreads), maxNumTokens = maxTokens, cacheDir = cache))
             try {
                 e.initialize()
                 loaded = e; used = name

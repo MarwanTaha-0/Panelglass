@@ -42,6 +42,10 @@
     <string name="qwen_backend_auto_note">CPU trên điện thoại có RAM dưới %1$d GB, còn lại dùng GPU</string>
     <string name="qwen_backend_gpu_note">Nhanh hơn khoảng 3 lần; cần khoảng 3 GB bộ nhớ trống</string>
     <string name="qwen_backend_cpu_note">Chậm hơn khoảng 3 lần; dùng ít bộ nhớ hơn nhiều</string>
+    <string name="set_cpu_threads">Luồng CPU</string>
+    <string name="set_cpu_threads_auto">Tự động</string>
+    <string name="set_cpu_threads_count">%1$d luồng</string>
+    <string name="set_cpu_threads_note">Chỉ áp dụng khi mô hình chạy trên CPU: Qwen đặt về CPU, hoặc GPU không tải được. Ít luồng thì mát hơn, nhiều luồng thì nhanh hơn.</string>
 
     <string name="library_subtitle">Danh sách đọc của bạn</string>
     <string name="library_search">Tìm trang web hoặc nhập URL</string>

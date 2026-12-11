@@ -42,6 +42,10 @@
     <string name="qwen_backend_auto_note">RAM이 %1$d GB 미만인 휴대전화는 CPU, 그 외에는 GPU</string>
     <string name="qwen_backend_gpu_note">약 3배 빠름. 여유 메모리 약 3 GB 필요</string>
     <string name="qwen_backend_cpu_note">약 3배 느림. 메모리를 훨씬 적게 사용</string>
+    <string name="set_cpu_threads">CPU 스레드</string>
+    <string name="set_cpu_threads_auto">자동</string>
+    <string name="set_cpu_threads_count">%1$d개 스레드</string>
+    <string name="set_cpu_threads_note">모델이 CPU에서 실행될 때만 적용됩니다(Qwen을 CPU로 설정했거나 GPU를 불러오지 못한 경우). 스레드가 적으면 덜 뜨겁고, 많으면 더 빠릅니다.</string>
 
     <string name="library_subtitle">읽기 목록</string>
     <string name="library_search">사이트 검색 또는 URL 입력</string>

@@ -42,6 +42,10 @@
     <string name="qwen_backend_auto_note">内存小于 %1$d GB 的手机用 CPU，其余用 GPU</string>
     <string name="qwen_backend_gpu_note">约快 3 倍；需要约 3 GB 可用内存</string>
     <string name="qwen_backend_cpu_note">约慢 3 倍；占用内存少得多</string>
+    <string name="set_cpu_threads">CPU 线程</string>
+    <string name="set_cpu_threads_auto">自动</string>
+    <string name="set_cpu_threads_count">%1$d 线程</string>
+    <string name="set_cpu_threads_note">仅在模型使用 CPU 时生效：Qwen 设为 CPU，或 GPU 无法加载。线程越少越凉，越多越快。</string>
 
     <string name="library_subtitle">你的阅读列表</string>
     <string name="library_search">搜索网站或输入网址</string>

@@ -358,6 +358,27 @@ class RegistryAndQwenTest {
         assertEquals(QwenBackend.CPU, settings.current().qwenBackend)
     }
 
+    /** The thread count applies at the next call too: a runner loaded with another count is released and loaded again once. */
+    @Test
+    fun changingTheCpuThreadCountReloadsTheModelOnItsNextCall() = runBlocking {
+        locals.bindSettings(settings)
+        val loaded = mutableListOf<TemplateFreeRunner>()
+        qwen.runnerFactory = { TemplateFreeRunner("0: a").also { loaded += it } }
+        val req = TranslateRequest(items(1), Lang.JA, Lang.EN)
+        qwen.translate(req)
+        qwen.translate(req)
+        assertEquals(1, loaded.size)
+        settings.setLocalCpuThreads(4)
+        qwen.translate(req)
+        assertEquals(2, loaded.size)
+        assertEquals(1, loaded[0].closed, "the runner loaded with the old count is let go")
+        qwen.translate(req)
+        assertEquals(2, loaded.size)
+        settings.setLocalCpuThreads(null)
+        qwen.translate(req)
+        assertEquals(3, loaded.size, "back to Automatic is another load")
+    }
+
     /** Automatic takes the CPU below a 6 GB phone (≥ 5 GiB reported); an explicit choice wins whatever the RAM. */
     @Test
     fun automaticRunsQwenOnTheCpuBelowSixGb() {

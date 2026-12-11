@@ -42,6 +42,10 @@
     <string name="qwen_backend_auto_note">%1$d GB से कम RAM वाले फ़ोन पर CPU, बाकी पर GPU</string>
     <string name="qwen_backend_gpu_note">लगभग 3 गुना तेज़; लगभग 3 GB खाली मेमोरी चाहिए</string>
     <string name="qwen_backend_cpu_note">लगभग 3 गुना धीमा; बहुत कम मेमोरी लेता है</string>
+    <string name="set_cpu_threads">CPU थ्रेड</string>
+    <string name="set_cpu_threads_auto">स्वचालित</string>
+    <string name="set_cpu_threads_count">%1$d थ्रेड</string>
+    <string name="set_cpu_threads_note">यह तभी लागू होता है जब मॉडल CPU पर चलता है: Qwen को CPU पर सेट किया हो, या GPU लोड न हो पाए। कम थ्रेड ठंडे रहते हैं, ज़्यादा तेज़ चलते हैं।</string>
 
     <string name="library_subtitle">आपकी पढ़ने की सूची</string>
     <string name="library_search">साइटें खोजें या URL डालें</string>

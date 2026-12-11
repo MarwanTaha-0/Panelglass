@@ -42,6 +42,10 @@
     <string name="qwen_backend_auto_note">記憶體小於 %1$d GB 的手機用 CPU，其餘用 GPU</string>
     <string name="qwen_backend_gpu_note">約快 3 倍；需要約 3 GB 可用記憶體</string>
     <string name="qwen_backend_cpu_note">約慢 3 倍；佔用記憶體少得多</string>
+    <string name="set_cpu_threads">CPU 執行緒</string>
+    <string name="set_cpu_threads_auto">自動</string>
+    <string name="set_cpu_threads_count">%1$d 執行緒</string>
+    <string name="set_cpu_threads_note">僅在模型使用 CPU 時生效：Qwen 設為 CPU，或 GPU 無法載入。執行緒越少越涼，越多越快。</string>
 
     <string name="library_subtitle">你的閱讀清單</string>
     <string name="library_search">搜尋網站或輸入網址</string>

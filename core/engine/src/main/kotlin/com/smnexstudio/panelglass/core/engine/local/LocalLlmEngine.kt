@@ -64,12 +64,15 @@ class LocalEngines @Inject constructor(@ApplicationContext private val context: 
     fun fits(model: LocalModel): Boolean = DeviceMemory.meets(context, model.minRamGb)
 
     /**
-     * Settings › Models › Qwen runs on, read at each load. Method-injected (Hilt calls it after construction) so the
-     * unit tests can build the engines without a DataStore; without it every model may use the GPU.
+     * Settings › Models › Qwen runs on and the thread count, read at each load. Method-injected (Hilt calls it after
+     * construction) so the unit tests can build the engines without a DataStore; without it every model may use the GPU
+     * with the runtime's own threads.
      */
     @Inject
     fun bindSettings(settings: SettingsRepository) {
         this[LocalModel.QWEN15].cpuOnly = { DeviceMemory.qwenOnCpu(context, settings.current().qwenBackend) }
+        // The thread count belongs to the runtime rather than to one model: both on-device models load through it.
+        all.forEach { it.cpuThreads = { settings.current().localCpuThreads } }
     }
 
     /** Memory pressure: unload whatever is idle; each reloads lazily on its next call. */
@@ -138,14 +141,19 @@ class LocalLlmEngine(
 
     /** Whether to skip the GPU backend; asked at every load, so a changed setting applies on the next call. */
     var cpuOnly: suspend () -> Boolean = { false }
+    /** Threads the CPU backend may use, null for the runtime's default; asked at every load, like [cpuOnly]. */
+    var cpuThreads: suspend () -> Int? = { null }
     /** The backend choice the next [runnerFactory] call loads with, and the one the current [runner] was loaded with. */
     private var loadCpuOnly = false
     private var loadedCpuOnly = false
+    /** The thread count the next [runnerFactory] call loads with, and the one the current [runner] was loaded with. */
+    private var loadThreads: Int? = null
+    private var loadedThreads: Int? = null
 
     /** Tests inject a fake; production loads the model file from disk. */
     var runnerFactory: () -> LlmRunner = {
         if (!store.isReady) throw EngineException(EngineFailure.ModelMissing(id))
-        LiteRtLmRunner(context, store.modelFile.absolutePath, model.maxTokens, cpuOnly = loadCpuOnly)
+        LiteRtLmRunner(context, store.modelFile.absolutePath, model.maxTokens, cpuOnly = loadCpuOnly, cpuThreads = loadThreads)
     }
 
     /**
@@ -242,11 +250,13 @@ class LocalLlmEngine(
     /**
      * Loading a model takes seconds and the runtimes do it synchronously: never on the caller's (UI) thread. Called
      * under the shared lock, so releasing the other models cannot cut into a generation of theirs. A runner loaded
-     * on the other backend than [cpuOnly] now asks for is released and loaded again.
+     * on the other backend than [cpuOnly] now asks for, or with another thread count than [cpuThreads] now asks for, is
+     * released and loaded again.
      */
     private suspend fun ensureRunner(): LlmRunner {
         val wantCpu = cpuOnly()
-        runner?.let { if (loadedCpuOnly == wantCpu) return it else release() }
+        val wantThreads = cpuThreads()
+        runner?.let { if (loadedCpuOnly == wantCpu && loadedThreads == wantThreads) return it else release() }
         // A model found on disk is hashed before it may be loaded, and the store reports "checking" while that runs. It
         // is on the phone, so a page asked for in that moment waits for the hash instead of being refused as if the
         // file were not there.
@@ -254,8 +264,9 @@ class LocalLlmEngine(
         return withContext(Dispatchers.Default) {
             siblings().filter { it !== this@LocalLlmEngine }.forEach { it.release() }
             loadCpuOnly = wantCpu
+            loadThreads = wantThreads
             runnerFactory()
-        }.also { runner = it; loadedCpuOnly = wantCpu }
+        }.also { runner = it; loadedCpuOnly = wantCpu; loadedThreads = wantThreads }
     }
 
     fun release() { runner?.close(); runner = null; warmed = false }

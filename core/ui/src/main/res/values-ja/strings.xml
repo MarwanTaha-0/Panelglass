@@ -42,6 +42,10 @@
     <string name="qwen_backend_auto_note">RAM が %1$d GB 未満の端末は CPU、それ以外は GPU</string>
     <string name="qwen_backend_gpu_note">約 3 倍高速。約 3 GB の空きメモリが必要</string>
     <string name="qwen_backend_cpu_note">約 3 倍低速。メモリ使用量は大幅に少ない</string>
+    <string name="set_cpu_threads">CPU スレッド</string>
+    <string name="set_cpu_threads_auto">自動</string>
+    <string name="set_cpu_threads_count">%1$d スレッド</string>
+    <string name="set_cpu_threads_note">モデルが CPU で動くときだけ使います（Qwen を CPU に設定した場合、または GPU を読み込めなかった場合）。少ないほど熱くなりにくく、多いほど速くなります。</string>
 
     <string name="library_subtitle">読書リスト</string>
     <string name="library_search">サイトを検索、または URL を入力</string>

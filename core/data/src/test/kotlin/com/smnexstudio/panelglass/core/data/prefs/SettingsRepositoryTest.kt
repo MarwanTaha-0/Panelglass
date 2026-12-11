@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.smnexstudio.panelglass.core.data.MemoryDataStore
 import com.smnexstudio.panelglass.core.model.BubbleFont
@@ -147,6 +148,18 @@ class SettingsRepositoryTest {
         assertEquals(3, repo.current().studioPageGapSeconds, "past the last choice the page offers, it reads as that one")
         repo.setStudioPageGapSeconds(-1)
         assertEquals(0, repo.current().studioPageGapSeconds, "below the first, it is off rather than a negative wait")
+    }
+
+    /** Threads are Automatic until he picks a count, and Automatic again when he clears it or the count is unusable. */
+    @Test fun theCpuThreadCountIsAutomaticUntilChosen() = runBlocking {
+        assertNull(repo.current().localCpuThreads)
+        repo.setLocalCpuThreads(4)
+        assertEquals(4, repo.current().localCpuThreads)
+        repo.setLocalCpuThreads(null)
+        assertNull(repo.current().localCpuThreads)
+        // A stored count the runtime cannot take (a value written by another version) reads as Automatic, not as a crash.
+        store.edit { it[intPreferencesKey("localCpuThreads")] = 999 }
+        assertNull(repo.current().localCpuThreads)
     }
 
     @Test fun translationNotesAreTrimmedAndCapped() = runBlocking {

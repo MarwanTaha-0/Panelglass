@@ -82,6 +82,7 @@ import com.smnexstudio.panelglass.core.ui.ChoiceSheet
 import com.smnexstudio.panelglass.core.data.export.ExportFolders
 import com.smnexstudio.panelglass.core.engine.PromptParts
 import com.smnexstudio.panelglass.core.model.ContextMode
+import com.smnexstudio.panelglass.core.model.CpuThreads
 import com.smnexstudio.panelglass.core.model.CustomProvider
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.FontRole
@@ -581,6 +582,12 @@ private fun ModelsPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                 )
                 if (m == LocalModel.QWEN15) QwenBackendChoice(s.qwenBackend, vm)
             }
+            // Only while an on-device model is the one translating: the count is the runtime's, and an engine that never
+            // loads it has nothing to count.
+            if (s.engineId.isLocalLlm) {
+                CardDivider()
+                CpuThreadsRow(s.localCpuThreads, vm)
+            }
         }
 
         SectionLabel(stringResource(UiR.string.set_models_reading))
@@ -630,6 +637,37 @@ private fun QwenBackendChoice(current: QwenBackend, vm: SettingsViewModel) {
 }
 
 // ---- reader ----------------------------------------------------------------------------------
+
+/**
+ * How many CPU threads an on-device model may use, as a row that opens a list: Automatic, then the counts the phone can
+ * actually run. It is a list rather than a segmented row because a phone with eight cores has six choices, which do not
+ * fit across a phone's width.
+ */
+@Composable
+private fun CpuThreadsRow(current: Int?, vm: SettingsViewModel) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    val cores = remember { Runtime.getRuntime().availableProcessors() }
+    val automatic = stringResource(UiR.string.set_cpu_threads_auto)
+    val labels = CpuThreads.offered(cores).associateWith { count ->
+        if (count == null) automatic else numberedString(UiR.string.set_cpu_threads_count, count)
+    }
+    Column(Modifier.fillMaxWidth()) {
+        ValueRow(stringResource(UiR.string.set_cpu_threads), labels[current] ?: automatic, onClick = { choosing = true })
+        Text(
+            stringResource(UiR.string.set_cpu_threads_note),
+            style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft,
+            modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 12.dp),
+        )
+    }
+    if (choosing) {
+        ChoiceSheet(
+            stringResource(UiR.string.set_cpu_threads), CpuThreads.offered(cores), current,
+            render = { labels[it] ?: automatic },
+            onPick = { vm.setLocalCpuThreads(it) },
+            onDismiss = { choosing = false },
+        )
+    }
+}
 
 @Composable
 private fun ReaderPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: (() -> Unit)?) {

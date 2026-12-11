@@ -42,6 +42,10 @@
     <string name="qwen_backend_auto_note">CPU на телефонах с ОЗУ меньше %1$d ГБ, иначе GPU</string>
     <string name="qwen_backend_gpu_note">Примерно в 3 раза быстрее; нужно около 3 ГБ свободной памяти</string>
     <string name="qwen_backend_cpu_note">Примерно в 3 раза медленнее; расходует гораздо меньше памяти</string>
+    <string name="set_cpu_threads">Потоки ЦП</string>
+    <string name="set_cpu_threads_auto">Автоматически</string>
+    <string name="set_cpu_threads_count">%1$d потоков</string>
+    <string name="set_cpu_threads_note">Действует, только когда модель работает на ЦП: Qwen переключён на ЦП или графический ускоритель не загрузился. Меньше потоков — холоднее, больше — быстрее.</string>
 
     <string name="library_subtitle">Ваш список для чтения</string>
     <string name="library_search">Поиск сайтов или ввод URL</string>

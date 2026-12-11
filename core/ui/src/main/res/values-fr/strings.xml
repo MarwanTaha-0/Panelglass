@@ -42,6 +42,10 @@
     <string name="qwen_backend_auto_note">CPU sur les téléphones avec moins de %1$d Go de RAM, GPU sinon</string>
     <string name="qwen_backend_gpu_note">Environ 3× plus rapide ; demande environ 3 Go de mémoire libre</string>
     <string name="qwen_backend_cpu_note">Environ 3× plus lent ; utilise beaucoup moins de mémoire</string>
+    <string name="set_cpu_threads">Threads CPU</string>
+    <string name="set_cpu_threads_auto">Automatique</string>
+    <string name="set_cpu_threads_count">%1$d threads</string>
+    <string name="set_cpu_threads_note">Utilisé seulement quand le modèle tourne sur le CPU : Qwen réglé sur CPU, ou un GPU qui n\'a pas pu se charger. Moins de threads chauffe moins ; plus de threads va plus vite.</string>
 
     <string name="library_subtitle">Votre liste de lecture</string>
     <string name="library_search">Rechercher un site ou saisir une URL</string>

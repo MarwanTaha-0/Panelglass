@@ -44,6 +44,10 @@
     <string name="qwen_backend_auto_note">المعالج (CPU) في الهواتف ذات ذاكرة أقل من %1$d غيغابايت، ووحدة الرسومات (GPU) في غيرها</string>
     <string name="qwen_backend_gpu_note">أسرع بنحو 3 مرات؛ يحتاج إلى نحو 3 غيغابايت من الذاكرة الحرة</string>
     <string name="qwen_backend_cpu_note">أبطأ بنحو 3 مرات؛ يحتاج إلى ذاكرة أقل بكثير</string>
+    <string name="set_cpu_threads">أنوية المعالج</string>
+    <string name="set_cpu_threads_auto">تلقائي</string>
+    <string name="set_cpu_threads_count">%1$d أنوية</string>
+    <string name="set_cpu_threads_note">يُستخدم فقط عندما يعمل النموذج على المعالج (CPU): Qwen مضبوط على CPU، أو وحدة رسومات لم تُحمَّل. الأنوية الأقل أبرد، والأكثر أسرع.</string>
 
     <string name="library_subtitle">قائمة قراءتك</string>
     <string name="library_search">ابحث عن موقع أو أدخِل عنوان URL</string>

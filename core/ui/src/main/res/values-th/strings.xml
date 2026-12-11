@@ -42,6 +42,10 @@
     <string name="qwen_backend_auto_note">ใช้ CPU บนโทรศัพท์ที่มี RAM น้อยกว่า %1$d GB นอกนั้นใช้ GPU</string>
     <string name="qwen_backend_gpu_note">เร็วกว่าประมาณ 3 เท่า ต้องมีหน่วยความจำว่างราว 3 GB</string>
     <string name="qwen_backend_cpu_note">ช้ากว่าประมาณ 3 เท่า ใช้หน่วยความจำน้อยกว่ามาก</string>
+    <string name="set_cpu_threads">เธรด CPU</string>
+    <string name="set_cpu_threads_auto">อัตโนมัติ</string>
+    <string name="set_cpu_threads_count">%1$d เธรด</string>
+    <string name="set_cpu_threads_note">ใช้เฉพาะเมื่อโมเดลทำงานบน CPU: ตั้ง Qwen เป็น CPU หรือ GPU โหลดไม่สำเร็จ เธรดน้อยเครื่องเย็นกว่า เธรดมากเร็วกว่า</string>
 
     <string name="library_subtitle">รายการอ่านของคุณ</string>
     <string name="library_search">ค้นหาเว็บไซต์หรือป้อน URL</string>

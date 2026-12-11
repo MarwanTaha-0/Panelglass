@@ -42,6 +42,10 @@
     <string name="qwen_backend_auto_note">CPU en teléfonos con menos de %1$d GB de RAM; GPU en los demás</string>
     <string name="qwen_backend_gpu_note">Unas 3× más rápido; necesita unos 3 GB de memoria libre</string>
     <string name="qwen_backend_cpu_note">Unas 3× más lento; usa mucha menos memoria</string>
+    <string name="set_cpu_threads">Hilos de CPU</string>
+    <string name="set_cpu_threads_auto">Automático</string>
+    <string name="set_cpu_threads_count">%1$d hilos</string>
+    <string name="set_cpu_threads_note">Solo se usa mientras el modelo corre en la CPU: Qwen puesto en CPU, o una GPU que no pudo cargar. Menos hilos corren más fríos; más hilos, más rápido.</string>
 
     <string name="library_subtitle">Tu lista de lectura</string>
     <string name="library_search">Busca sitios o escribe una URL</string>

@@ -249,6 +249,8 @@ class SettingsViewModel @Inject constructor(
     fun setHideAdBoxes(v: Boolean) = viewModelScope.launch { repo.setHideAdBoxesDefault(v) }
     /** Takes effect at Qwen's next call: a model already loaded on the other backend is reloaded then. */
     fun setQwenBackend(v: QwenBackend) = viewModelScope.launch { repo.setQwenBackend(v) }
+    /** Threads an on-device model may use; null is Automatic. Read at the next load, like the backend. */
+    fun setLocalCpuThreads(v: Int?) = viewModelScope.launch { repo.setLocalCpuThreads(v) }
     fun setStudioOnlyWhileCharging(v: Boolean) = viewModelScope.launch { repo.setStudioOnlyWhileCharging(v) }
     /** How long a batch waits between two pages; read at the next page, so a change lands without a restart. */
     fun setStudioPageGapSeconds(v: Int) = viewModelScope.launch { repo.setStudioPageGapSeconds(v) }

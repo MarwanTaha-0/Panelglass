@@ -106,6 +106,12 @@ data class Settings(
     val themeChosen: Boolean = false,
     /** Where Qwen runs; [QwenBackend.AUTO] decides by the phone's RAM. */
     val qwenBackend: QwenBackend = QwenBackend.AUTO,
+    /**
+     * How many CPU threads an on-device model may use, or null for Automatic, the runtime's own choice. LiteRT-LM takes
+     * the count on its CPU backend, which is the backend a model runs on when the GPU is not the one used: Qwen set to
+     * the CPU, or a GPU that could not load. A phone that runs hot at the default count can be turned down here.
+     */
+    val localCpuThreads: Int? = null,
     /** Notes for the AI engines on every series (tone, honorifics); a series adds its own in the reader. */
     val translationNotes: String = TranslationNotes.DEFAULT,
     /** Ask GitHub for a newer release once a day at start (Settings › About); the manual check works either way. */
@@ -181,4 +187,23 @@ data class Settings(
         contextMode = contextMode,
         notes = translationNotes,
     )
+}
+
+/**
+ * The thread counts Settings › Models offers for the on-device models, given the phone's cores. Automatic comes first and
+ * is null: the runtime's own choice, which is what every phone had before the setting existed. The counts above it are
+ * the ones worth choosing — one thread is not a choice anyone wants — and none beyond what the phone can run.
+ */
+object CpuThreads {
+    /** Automatic, then every count the app offers, given how many cores the phone has. */
+    fun offered(cores: Int): List<Int?> = listOf(null) + OFFERED.filter { it <= cores }
+
+    /** A stored count, or null for Automatic: a value the runtime cannot take reads as Automatic, never as a crash. */
+    fun stored(value: Int?): Int? = value?.takeIf { it in 1..MAX }
+
+    /** The counts offered above Automatic; a phone with fewer cores is offered only the ones it has. */
+    val OFFERED = listOf(2, 3, 4, 6, 8)
+
+    /** The most threads the setting will carry, whatever a stored value says. */
+    const val MAX = 16
 }

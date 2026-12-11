@@ -55,6 +55,10 @@
     <string name="qwen_backend_auto_note">CPU on phones with less than %1$d GB of RAM, GPU otherwise</string>
     <string name="qwen_backend_gpu_note">About 3× faster; needs about 3 GB of free memory</string>
     <string name="qwen_backend_cpu_note">About 3× slower; needs much less memory</string>
+    <string name="set_cpu_threads">CPU threads</string>
+    <string name="set_cpu_threads_auto">Automatic</string>
+    <string name="set_cpu_threads_count">%1$d threads</string>
+    <string name="set_cpu_threads_note">Used only while the model runs on the CPU: Qwen set to CPU, or a GPU that could not load. Fewer threads run cooler; more run faster.</string>
 
     <!-- Library -->
     <string name="library_subtitle">Your reading list</string>

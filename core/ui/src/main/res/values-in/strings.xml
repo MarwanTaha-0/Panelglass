@@ -42,6 +42,10 @@
     <string name="qwen_backend_auto_note">CPU pada ponsel dengan RAM kurang dari %1$d GB, selain itu GPU</string>
     <string name="qwen_backend_gpu_note">Sekitar 3× lebih cepat; butuh sekitar 3 GB memori kosong</string>
     <string name="qwen_backend_cpu_note">Sekitar 3× lebih lambat; memakai memori jauh lebih sedikit</string>
+    <string name="set_cpu_threads">Thread CPU</string>
+    <string name="set_cpu_threads_auto">Otomatis</string>
+    <string name="set_cpu_threads_count">%1$d thread</string>
+    <string name="set_cpu_threads_note">Hanya berlaku saat model berjalan di CPU: Qwen disetel ke CPU, atau GPU yang gagal dimuat. Thread lebih sedikit lebih dingin; lebih banyak lebih cepat.</string>
 
     <string name="library_subtitle">Daftar bacaan Anda</string>
     <string name="library_search">Cari situs atau masukkan URL</string>

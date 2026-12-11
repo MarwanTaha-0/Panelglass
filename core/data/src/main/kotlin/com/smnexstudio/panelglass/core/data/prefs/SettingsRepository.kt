@@ -19,6 +19,7 @@ import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.StudioCovers
 import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.ContextMode
+import com.smnexstudio.panelglass.core.model.CpuThreads
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.FreeTextMode
 import com.smnexstudio.panelglass.core.model.FontRole
@@ -138,6 +139,8 @@ class SettingsRepository @Inject constructor(
         val updateCheckedAt = longPreferencesKey("updateCheckedAt")
         val autoUpdateCheck = booleanPreferencesKey("autoUpdateCheck")
         val studioOnlyWhileCharging = booleanPreferencesKey("studioOnlyWhileCharging")
+        /** Threads an on-device model may use; absent is Automatic. */
+        val localCpuThreads = intPreferencesKey("localCpuThreads")
         /** How long a batch waits between two pages, in seconds; absent until he sets one. */
         val studioPageGap = intPreferencesKey("studioPageGap")
         val studioExportFolder = stringPreferencesKey("studioExportFolder")
@@ -202,6 +205,7 @@ class SettingsRepository @Inject constructor(
             // someone who has been using Paper & Ink for months.
             themeChosen = p[K.themeChosen] ?: (p[K.theme] != null),
             qwenBackend = p[K.qwenBackend]?.let { enumOrNull<QwenBackend>(it) } ?: d.qwenBackend,
+            localCpuThreads = CpuThreads.stored(p[K.localCpuThreads]),
             translationNotes = p[K.translationNotes] ?: d.translationNotes,
             autoUpdateCheck = p[K.autoUpdateCheck] ?: d.autoUpdateCheck,
             studioOnlyWhileCharging = p[K.studioOnlyWhileCharging] ?: d.studioOnlyWhileCharging,
@@ -300,6 +304,14 @@ class SettingsRepository @Inject constructor(
     /** Stores the night the private window is drawn in; it is a colour of its own, not a theme. */
     suspend fun setPrivateWindowTint(v: PrivateWindowTint) { dataStore.edit { it[K.privateTint] = v.id } }
     suspend fun setQwenBackend(v: QwenBackend) { dataStore.edit { it[K.qwenBackend] = v.name } }
+
+    /** Threads an on-device model may use; null is Automatic, which is the key being absent rather than a number. */
+    suspend fun setLocalCpuThreads(v: Int?) {
+        dataStore.edit { p ->
+            val count = CpuThreads.stored(v)
+            if (count == null) p.remove(K.localCpuThreads) else p[K.localCpuThreads] = count
+        }
+    }
     /** When GitHub was last asked for a newer release (the daily check). */
     suspend fun updateCheckedAt(): Long = dataStore.data.first()[K.updateCheckedAt] ?: 0L
     suspend fun setUpdateCheckedAt(v: Long) { dataStore.edit { it[K.updateCheckedAt] = v } }
