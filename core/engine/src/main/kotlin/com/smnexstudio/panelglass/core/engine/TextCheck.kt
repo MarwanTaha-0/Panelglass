@@ -91,10 +91,22 @@ object TextCheck {
         return items.map { item ->
             // What the engine read itself is the source too, for an engine that reads the crops.
             val source = item.source?.takeIf { it.isNotBlank() } ?: byI[item.i]?.text.orEmpty()
-            var text = withoutSource(item.text, source, req.tgt)
+            var text = withoutSource(withoutMarkup(item.text), source, req.tgt)
             if (hasStrayScript(text, req.tgt)) text = withoutStrayScript(text, req.tgt)
             item.copy(text = if (isUsable(text, req.tgt)) text else "")
         }
+    }
+
+    /**
+     * A line with the markup a model wraps it in taken out: HTML tags and their escapes, and the emphasis Markdown puts
+     * around a word. Drawn, they are lettering in the bubble. Only a pair of emphasis marks goes, so a line holding a
+     * lone `*` or `_` keeps it, and a `<` with no tag after it is a character.
+     */
+    fun withoutMarkup(text: String): String {
+        var t = TAG.replace(text, "")
+        t = ENTITY.replace(t) { e -> ENTITIES[e.value] ?: e.value }
+        for (r in EMPHASIS) t = r.replace(t, "$1")
+        return t.trim()
     }
 
     /** Whether [text] may be lettered into a bubble of [tgt]: not blank, not the source, in the target's own scripts. */
@@ -102,6 +114,20 @@ object TextCheck {
         text.isNotBlank() && (tgt.isCjk || !isEcho(text)) && !hasStrayScript(text, tgt)
 
     private fun oneLine(text: String) = text.replace(Regex("\\s*\\n\\s*"), " ").trim()
+
+    /** An HTML tag a reply wrapped a line in (`<b>`, `</i>`, `<br/>`): a letter after the `<`, so `a < b` is not one. */
+    private val TAG = Regex("</?[a-zA-Z][a-zA-Z0-9]*(\\s[^<>]*)?/?>")
+    /** An escape a reply wrote instead of the character (`&amp;`, `&#39;`). */
+    private val ENTITY = Regex("&(amp|lt|gt|quot|apos|#39|#x27|nbsp);")
+    private val ENTITIES = mapOf(
+        "&amp;" to "&", "&lt;" to "<", "&gt;" to ">", "&quot;" to "\"", "&apos;" to "'",
+        "&#39;" to "'", "&#x27;" to "'", "&nbsp;" to " ",
+    )
+    /** Emphasis around a word, as a pair. A lone mark is not markup. */
+    private val EMPHASIS = listOf(
+        Regex("\\*\\*(.+?)\\*\\*"), Regex("__(.+?)__"), Regex("~~(.+?)~~"), Regex("`([^`]+)`"),
+        Regex("\\*([^*\\s][^*]*?)\\*"), Regex("_([^_\\s][^_]*?)_"),
+    )
 
     /** `head: rest`, `head => rest`, `head → rest`: a possible copy of the source before the translation. */
     private val SOURCE_PREFIX = Regex("""^(.+?)\s*(?:=>|->|→|[:：])\s*(.+)$""")

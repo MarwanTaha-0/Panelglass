@@ -23,6 +23,20 @@ class PromptPartsTest {
         assertEquals("", PromptParts.glossaryList(emptyMap()))
     }
 
+    /** A series with hundreds of terms sent them all on every call: the cap keeps the page's own terms first. */
+    @Test
+    fun aHugeGlossaryIsCappedWithThePagesOwnTermsFirst() {
+        val many = linkedMapOf<String, String>().apply { for (i in 1..200) put("語$i", "word$i") }
+
+        val rendered = PromptParts.glossaryList(many, listOf("語150", "語199"))
+
+        assertEquals(PromptParts.MAX_TERMS, rendered.lines().count { it.isNotBlank() })
+        assertTrue(rendered.contains("- 語150 => word150"))
+        assertTrue(rendered.contains("- 語199 => word199"))
+        // A glossary inside the cap is shown whole, as before.
+        assertEquals("- ミナ => Mina\n- 先輩 => senpai\n", PromptParts.glossaryList(glossary))
+    }
+
     @Test
     fun cloudAndOnDevicePromptsShowTheSameRenderings() {
         val req = TranslateRequest(listOf(RegionItem(0, "p", RegionKind.ENCLOSED, "はい")), Lang.JA, Lang.EN, glossary, prior)

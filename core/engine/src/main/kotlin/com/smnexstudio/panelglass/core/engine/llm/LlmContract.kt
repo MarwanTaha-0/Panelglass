@@ -62,7 +62,7 @@ object LlmContract {
         }
         if (req.glossary.isNotEmpty()) {
             append("Glossary (always use these renderings):\n")
-            append(PromptParts.glossaryList(req.glossary))
+            append(PromptParts.glossaryList(req.glossary, req.items.map { it.text }))
         }
         if (req.priorContext.isNotEmpty()) {
             append("Preceding lines from this chapter, for continuity only — do not re-translate them and do not repeat them in your output:\n")

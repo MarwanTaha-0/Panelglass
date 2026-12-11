@@ -285,7 +285,7 @@ object LocalPrompt {
         if (req.tgt == Lang.EN) append("Example input:\n0: おはよう\n1: 何で知ってるの？\nExample reply:\n0: Good morning.\n1: How do you know that?\n")
         if (req.notes.isNotBlank()) append("Reader's notes (follow them; use these pronouns):\n").append(req.notes.trim()).append('\n')
         if (req.glossary.isNotEmpty()) {
-            append("Glossary: ").append(PromptParts.glossaryInline(req.glossary)).append('\n')
+            append("Glossary: ").append(PromptParts.glossaryInline(req.glossary, req.items.map { it.text })).append('\n')
         }
         if (req.priorContext.isNotEmpty()) {
             append("Earlier lines, for continuity only, do not output them:\n")
@@ -353,7 +353,7 @@ object LocalPrompt {
         var t = text.replace("\\\"", "\"").replace(SFX_NOTE, "").trim()
         t = t.removePrefix("(SFX)").trim()
         if (t.length >= 2 && (t.first() == '"' && t.last() == '"' || t.first() == '“' && t.last() == '”')) t = t.substring(1, t.length - 1).trim()
-        return t
+        return TextCheck.withoutMarkup(t)
     }
 
     private val LINE = Regex("""^\[?(\d{1,3})\]?\s*[:.)\-：]\s*(.*)$""")
@@ -364,7 +364,7 @@ object LocalPrompt {
         val kindHint = if (item.kind == RegionKind.SFX)
             "This is a comic sound effect; reply with a short ${req.tgt.displayName} onomatopoeia."
         else "This is comic dialogue; keep it short and natural."
-        val glossary = if (req.glossary.isEmpty()) "" else "\nGlossary: " + PromptParts.glossaryInline(req.glossary)
+        val glossary = if (req.glossary.isEmpty()) "" else "\nGlossary: " + PromptParts.glossaryInline(req.glossary, listOf(item.text))
         val notes = if (req.notes.isBlank()) "" else "\nReader's notes: " + req.notes.trim()
         return chat(
             "You translate ${req.src.displayName} to ${req.tgt.displayName}. $kindHint Reply with only the translation, nothing else.$glossary$notes",

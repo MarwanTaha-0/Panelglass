@@ -42,6 +42,17 @@ class TextCheckTest {
         assertEquals(listOf("मैं बहुत प्रभावित हुआ, Ren!"), tidy("とても感動した" to "मैं बहुत प्रभावित हुआ, Ren!", tgt = Lang.HI))
     }
 
+    /** A reply wrapped in markup is lettering too, if it is drawn as it came. */
+    @Test
+    fun markupIsNotLettering() {
+        assertEquals(listOf("Hello there"), tidy("こんにちは" to "<b>Hello</b> there"))
+        assertEquals(listOf("Boom!"), tidy("ドン" to "**Boom!**"))
+        assertEquals(listOf("5 & 6"), tidy("五と六" to "5 &amp; 6"))
+        // A lone < or * is a character, not markup.
+        assertEquals(listOf("a < b"), tidy("x" to "a < b"))
+        assertEquals(listOf("2 * 3"), tidy("x" to "2 * 3"))
+    }
+
     /** An engine that read the crop itself answers with what it read: an echo of that is cut the same way. */
     @Test
     fun whatTheEngineReadIsTheSourceToo() {
