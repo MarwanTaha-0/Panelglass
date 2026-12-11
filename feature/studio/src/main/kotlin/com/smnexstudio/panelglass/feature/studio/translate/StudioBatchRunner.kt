@@ -153,7 +153,13 @@ class StudioBatchRunner @Inject constructor(
             at = now(),
         )
         val known = settings.studioProblems()
-        settings.setStudioProblems(listOf(problem) + known.filterNot { it.kind == ProblemKind.DELETE_FAILED })
+        // The same folder in the same series failing again says the same thing, so it is replaced. A different folder is a
+        // different thing still waiting for him, and dropping it because it carries the same kind would leave a batch he
+        // was told about with nothing left to start it again from.
+        val sameFolder = { other: BatchProblem ->
+            other.kind == ProblemKind.DELETE_FAILED && other.series == series && other.detail == folder
+        }
+        settings.setStudioProblems(listOf(problem) + known.filterNot(sameFolder))
     }
 
     private fun launchDrive(queue: BatchQueue, resume: Boolean) {
@@ -523,7 +529,12 @@ class StudioBatchRunner @Inject constructor(
             at = now(),
         )
         val known = settings.studioProblems()
-        settings.setStudioProblems(listOf(problem) + known.filterNot { it.kind == kind })
+        // Replaced when it is about the same chapters: starting that batch again and stopping in the same place says the
+        // same thing. A stop that left other chapters behind is a separate thing waiting for him, and one entry per kind
+        // would erase the earlier one the moment a second series stopped, which is the failure this record exists to
+        // prevent.
+        val sameChapters = { other: BatchProblem -> other.kind == kind && other.chapterIds.any(chapterIds::contains) }
+        settings.setStudioProblems(listOf(problem) + known.filterNot(sameChapters))
     }
 
     /** A save's outcome as the batch records it: written or nothing to write into is done, a failure is a failure. */

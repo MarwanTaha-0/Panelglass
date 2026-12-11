@@ -765,6 +765,38 @@ class StudioBatchRunnerTest {
         assertTrue("nothing to report when it went", settings.studioProblems().none { it.kind == ProblemKind.DELETE_FAILED })
     }
 
+    @Test fun aSecondFolderThatWillNotGoDoesNotEraseTheFirstOne() = runBlocking<Unit> {
+        // Two answers from the gate, two folders that are still there. The list is what he starts the batch from, so the
+        // second folder must not take the first one's entry with it: they are different work, both still waiting.
+        val runner = StudioBatchRunner(translator(), repo, settings, DeletingSaver(goes = false))
+
+        runner.remove("M", listOf("Ch 002 - The Gate"))
+        runner.remove("N", listOf("Ch 004"))
+
+        val named = settings.studioProblems()
+            .filter { it.kind == ProblemKind.DELETE_FAILED }
+            .map { it.series to it.detail }
+        assertEquals(listOf("N" to "Ch 004", "M" to "Ch 002 - The Gate"), named)
+    }
+
+    @Test fun aSecondRunThatStopsDoesNotEraseTheChaptersTheFirstOneLeft() = runBlocking<Unit> {
+        // The key is still missing, so both runs stop the same way on different chapters. Each stop names the chapters it
+        // left; the second must not overwrite the first, or the first series has nothing left to start again from.
+        resolver.failure = EngineFailure.MissingKey(EngineId.GEMINI)
+        val runner = StudioBatchRunner(translator(), repo, settings)
+        val firstRun = listOf(chapter(1), chapter(1))
+        runner.start(firstRun)
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        val secondRun = listOf(chapter(1), chapter(1))
+        runner.start(secondRun)
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+
+        val stopped = settings.studioProblems().filter { it.kind == ProblemKind.RUN_STOPPED }
+        assertEquals("both stops are on the list", 2, stopped.size)
+        assertTrue("the first run's chapters are still there", stopped.any { it.chapterIds == firstRun })
+        assertTrue("and so are the second run's", stopped.any { it.chapterIds == secondRun })
+    }
+
     @Test fun aBatchWithNoDeletionsAsksTheFolderForNothing() = runBlocking<Unit> {
         // The default answer on every row leaves his folder alone, so the runner must not touch it at all.
         val runner = StudioBatchRunner(translator(), repo, settings, DeletingSaver(goes = false))
