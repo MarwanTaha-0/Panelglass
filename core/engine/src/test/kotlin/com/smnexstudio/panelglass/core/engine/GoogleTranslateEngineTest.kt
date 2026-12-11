@@ -42,6 +42,27 @@ class GoogleTranslateEngineTest {
         assertEquals(1, scripted.prepared)
     }
 
+    /** One bubble ML Kit cannot translate keeps the rest of the page: it comes back empty, so it stays as drawn. */
+    @Test
+    fun oneBubbleThatFailsDoesNotFailThePage() = runBlocking {
+        // ありがとう is not in the map: ML Kit throws for it, as a recognizer that gave up does.
+        val engine = GoogleTranslateEngine().apply { translatorFactory = { _, _ -> Scripted(mapOf("こんにちは" to "Hello")) } }
+
+        val out = engine.translate(TranslateRequest(items, Lang.JA, Lang.EN)).sortedBy { it.i }
+
+        assertEquals(listOf("Hello", ""), out.map { it.text })
+    }
+
+    /** Nothing translated at all is the engine, not the page: it stays a typed failure. */
+    @Test
+    fun everyBubbleFailingIsStillATypedFailure() = runBlocking {
+        val engine = GoogleTranslateEngine().apply { translatorFactory = { _, _ -> Scripted(emptyMap()) } }
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(TranslateRequest(items, Lang.JA, Lang.EN)) } }
+
+        assertTrue(e.failure is EngineFailure.Unavailable)
+    }
+
     @Test
     fun aPackTheUserHasNotDownloadedIsATypedFailureAndNothingIsFetched() = runBlocking {
         val scripted = Scripted(mapOf("こんにちは" to "नमस्ते", "ありがとう" to "धन्यवाद"))

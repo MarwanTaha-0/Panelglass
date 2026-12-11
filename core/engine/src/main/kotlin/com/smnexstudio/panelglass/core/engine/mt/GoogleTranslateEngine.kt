@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.core.engine.mt
 
+import android.util.Log
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.nl.translate.TranslateLanguage
 import com.google.mlkit.nl.translate.Translation
@@ -13,6 +14,7 @@ import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.TextNorm
 import com.smnexstudio.panelglass.core.model.TranslateRequest
 import com.smnexstudio.panelglass.core.model.TranslatedItem
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
@@ -91,19 +93,26 @@ class GoogleTranslateEngine @Inject constructor() : TranslationEngine {
         // Names are found across the whole request and remembered for the session: a viewport is one request, and the
         // bubble that shows a word is a name (レントさん) is often not in the same one as the bubble that only uses it.
         val names = if (ja) learnNames(JaPrep.names(req.items.map { it.text })) else emptyMap()
-        return coroutineScope {
+        val out = coroutineScope {
             req.items.map { item ->
                 async {
                     parallel.withPermit {
                         val input = sourceGlossary(if (ja) JaPrep.prepare(item.text, names) else item.text, req.glossary)
-                        val out = try { t.translate(input) } catch (e: Exception) {
-                            throw EngineException(EngineFailure.Unavailable(id, "Translation failed"), e)
+                        // One bubble ML Kit cannot translate is not the page's failure: it comes back empty, so the
+                        // bubble stays as drawn, and the rest of the page is still lettered.
+                        val one = try { t.translate(input) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                            runCatching { Log.w(TAG, "ML Kit failed one bubble: ${e::class.simpleName}") }
+                            null
                         }
-                        TranslatedItem(item.i, applyGlossary(echoFallback(item.text, out, req), req.glossary))
+                        one?.let { TranslatedItem(item.i, applyGlossary(echoFallback(item.text, it, req), req.glossary)) }
+                            ?: TranslatedItem(item.i, "")
                     }
                 }
             }.map { it.await() }
         }
+        // Every bubble failing is the engine, not the page: said plainly instead of showing nothing.
+        if (out.all { it.text.isBlank() }) throw EngineException(EngineFailure.Unavailable(id, "Translation failed"))
+        return out
     }
 
     /** Names seen this session (katakana → romanisation), most recent last; bounded so a long session cannot grow it. */
@@ -142,6 +151,8 @@ class GoogleTranslateEngine @Inject constructor() : TranslationEngine {
     }
 
     companion object {
+        private const val TAG = "GoogleTranslate"
+
         /** Translations one page may have in flight. */
         const val MAX_PARALLEL = 4
         private const val MAX_NAMES = 200
