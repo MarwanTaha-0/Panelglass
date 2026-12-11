@@ -26,6 +26,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,8 +35,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -259,6 +262,16 @@ private fun RenameDialog(f: UserFont, onDismiss: () -> Unit, onSave: (String) ->
     }
 }
 
+/**
+ * The sample sentence, isolated as one left-to-right run (U+2066 … U+2069).
+ *
+ * The card can sit in a right-to-left page, and the sample is an English sentence either way. Isolation is what keeps
+ * its punctuation where it belongs: the "?" is a neutral character, and in a right-to-left paragraph it is placed at the
+ * visual start of the line, so the sentence reads backwards at its end. The characters are invisible and cost nothing
+ * when the page is already left to right.
+ */
+internal fun sampleRun(text: String): String = "\u2066" + text + "\u2069"
+
 /** One of the user's fonts: its name, its role, a sample line in its own face, and the scripts it draws. */
 @Composable
 private fun FontCard(f: UserFont, scriptNames: Map<String, String>, onClick: () -> Unit) {
@@ -276,7 +289,16 @@ private fun FontCard(f: UserFont, scriptNames: Map<String, String>, onClick: () 
                 modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).background(Tokens.Ink.copy(alpha = 0.06f)).padding(horizontal = 7.dp, vertical = 2.dp),
             )
         }
-        Text(StudioFonts.sample(Lang.EN), fontFamily = family, fontSize = 22.sp, lineHeight = 28.sp, color = Tokens.Ink, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+        // The sample is an English sentence on a card that may sit in a right-to-left page. Without its own direction
+        // the page's wins: the trailing question mark is a neutral character, so it jumps to the visual start and the
+        // line reads "?Hey! What's this" on a phone set to Arabic.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Text(
+                sampleRun(StudioFonts.sample(Lang.EN)),
+                fontFamily = family, fontSize = 22.sp, lineHeight = 28.sp, color = Tokens.Ink, maxLines = 1,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
         Text(
             f.scripts.sortedBy { StudioFonts.SCRIPTS.indexOf(it) }.joinToString(", ") { scriptNames[it].orEmpty() } +
                 if (StudioFonts.isBroken(f.id)) " · " + stringResource(UiR.string.studio_font_unusable) else "",
