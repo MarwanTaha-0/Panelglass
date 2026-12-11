@@ -20,6 +20,7 @@ import com.smnexstudio.panelglass.feature.studio.importer.Staging
 import com.smnexstudio.panelglass.feature.studio.importer.StudioImporter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -58,6 +59,9 @@ class ImportViewModel @Inject constructor(
     private val startManga: Long? = handle.get<String>("manga")?.toLongOrNull()
 
     val ui = MutableStateFlow<ImportUi>(ImportUi.Picking)
+
+    /** Set when a save has run past [SAVE_PATIENCE_MS]: the screen stops holding him back and says what leaving costs. */
+    val saveSlow = MutableStateFlow(false)
     val pages = MutableStateFlow<List<StagedPage>>(emptyList())
     val skipped = MutableStateFlow<List<Pair<String, SkipReason>>>(emptyList())
 
@@ -149,7 +153,13 @@ class ImportViewModel @Inject constructor(
         val list = pages.value
         if (list.isEmpty() || ui.value != ImportUi.Review) return
         ui.value = ImportUi.Saving
-        viewModelScope.launch {
+        saveSlow.value = false
+        // The save's own job, so the warning below can stop it: it used to be launched where nothing held on to it.
+        job = viewModelScope.launch {
+            // A save that runs past the patience window is not held against him: the screen says so and lets him leave,
+            // instead of keeping him on a spinner with no way out. What he leaves behind may be unfinished, which is
+            // what the line on the screen says.
+            val patience = launch { delay(SAVE_PATIENCE_MS); saveSlow.value = true }
             // A write that fails has to end the wait: the screen draws a spinner while it is Saving and takes no back
             // press, so without this a full disk or a refused insert left it spinning with nothing said and no way out.
             try {
@@ -176,6 +186,8 @@ class ImportViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 ui.value = ImportUi.Failed(if (StorageSpace.isFull(e)) ImportRefused.Reason.NO_SPACE else ImportRefused.Reason.UNREADABLE)
+            } finally {
+                patience.cancel()
             }
         }
     }
@@ -380,3 +392,6 @@ internal object ImportGuess {
     /** `012` → `12`, `12.50` → `12.5`. */
     private fun plain(n: String): String = n.toBigDecimalOrNull()?.stripTrailingZeros()?.toPlainString().orEmpty()
 }
+
+/** How long a save may run before the screen offers a way out of it. */
+private const val SAVE_PATIENCE_MS = 20_000L

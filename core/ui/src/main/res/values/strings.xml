@@ -345,6 +345,7 @@
     <string name="studio_import_append_to">Adding pages to %1$s</string>
     <string name="studio_import_order_hint">Hold a page and drag it to reorder; tap × to leave it out.</string>
     <string name="studio_import_skipped">Left out: %1$s</string>
+    <string name="studio_import_saving_slow">Still saving. You can leave, but this import may stay unfinished.</string>
     <string name="studio_skip_not_image">not an image</string>
     <string name="studio_skip_too_large">file too large</string>
     <string name="studio_skip_too_many_pixels">image too large</string>

@@ -104,6 +104,7 @@ fun ImportScreen(
     vm: ImportViewModel = hiltViewModel(),
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val slow by vm.saveSlow.collectAsStateWithLifecycle()
     val many = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) onBack() else vm.onPicked(uris)
     }
@@ -124,19 +125,22 @@ fun ImportScreen(
     // Back cancels a read and leaves, because a read that is stopped leaves nothing behind. A save is the opposite: it
     // writes rows for pages that are already on disk, it takes seconds, and leaving in the middle of it is how an
     // import ends up as some of its chapters and not the others. So a save is waited for rather than cancelled.
-    BackHandler(ui is ImportUi.Reading || ui is ImportUi.Saving) {
+    BackHandler(ui is ImportUi.Reading || (ui is ImportUi.Saving && !slow)) {
         if (ui is ImportUi.Reading) { vm.cancelReading(); onBack() }
+        // A save that has run past the patience window is his to abandon: the screen has already said what it costs.
+        else if (slow) { vm.cancelReading(); onBack() }
     }
 
     Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current)) {
         StudioTopBar(stringResource(UiR.string.studio_import_title, sourceName(vm.source)), onBack = {
-            // The same rule as the system back: a save is waited for, a read is cancelled and left.
-            if (ui !is ImportUi.Saving) { vm.cancelReading(); onBack() }
+            // The same rule as the system back: a save is waited for - until the patience window has passed - and a
+            // read is cancelled and left.
+            if (ui !is ImportUi.Saving || slow) { vm.cancelReading(); onBack() }
         })
         when (val s = ui) {
             ImportUi.Picking, is ImportUi.Done -> Unit
             is ImportUi.Reading -> Reading(s) { vm.cancelReading(); onBack() }
-            ImportUi.Review, ImportUi.Saving -> Review(vm, saving = s == ImportUi.Saving)
+            ImportUi.Review, ImportUi.Saving -> Review(vm, saving = s == ImportUi.Saving, slow = slow)
             is ImportUi.Failed -> Failed(s.reason, s.needed, s.free, onBack)
         }
     }
@@ -199,7 +203,7 @@ private fun skipReason(r: SkipReason): String = stringResource(
 )
 
 @Composable
-private fun Review(vm: ImportViewModel, saving: Boolean) {
+private fun Review(vm: ImportViewModel, saving: Boolean, slow: Boolean) {
     val pages by vm.pages.collectAsStateWithLifecycle()
     val skipped by vm.skipped.collectAsStateWithLifecycle()
     val dest by vm.destManga.collectAsStateWithLifecycle()
@@ -291,6 +295,15 @@ private fun Review(vm: ImportViewModel, saving: Boolean) {
         }
         // The page count and Save, always in reach under the pages.
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Tokens.Card).navigationBarsPadding()) {
+            // A save that has taken too long says so where the save button was, and back works from then on: a spinner
+            // with no way out was the one state this screen could get stuck in.
+            if (saving && slow) {
+                Text(
+                    stringResource(UiR.string.studio_import_saving_slow),
+                    style = MaterialTheme.typography.bodySmall, color = Tokens.ErrorText,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Tokens.Border))
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
