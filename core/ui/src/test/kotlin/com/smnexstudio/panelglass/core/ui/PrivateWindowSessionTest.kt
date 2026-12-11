@@ -123,4 +123,25 @@ class PrivateWindowSessionTest {
         PrivateWindowSession.close(wipe)
         assertFalse(PrivateWindowSession.resumed)
     }
+
+    /**
+     * The second tap on the button that opens a private window, landing before the first open has finished navigating.
+     *
+     * A page he never stepped out of answers false, and that answer is what makes the Sites window clear the store
+     * before the page's first request. The second tap asked the same question a moment later and got "fresh window"
+     * again, so the clear ran under the window the first tap had just opened: the page he had just opened was logged out
+     * of, and the same screen was pushed twice. The page the window is already on is the same open.
+     */
+    @Test fun aSecondTapOnThePageTheWindowAlreadyHasIsNotAFreshWindow() {
+        assertFalse(PrivateWindowSession.open("https://example.test/chapter/12"), "the first open of a page is a fresh window")
+        assertTrue(PrivateWindowSession.open("https://example.test/chapter/12"), "the second tap is the same open, so nothing may be prepared for it")
+    }
+
+    /** The same on a window he stepped out of: the second tap must not turn the resume into a fresh window either. */
+    @Test fun aSecondTapOnAResumedSessionStaysAResume() {
+        PrivateWindowSession.stepOut("https://example.test/chapter/12")
+        assertTrue(PrivateWindowSession.open("https://example.test/chapter/12"))
+        assertTrue(PrivateWindowSession.open("https://example.test/chapter/12"), "the second tap is the same open")
+        assertTrue(PrivateWindowSession.resumed, "the window is still the one he stepped out of")
+    }
 }

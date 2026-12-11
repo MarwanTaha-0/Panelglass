@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -477,6 +478,10 @@ private fun PanelglassMain(
     preparePrivateWindow: suspend () -> Unit = {},
 ) {
     val openScope = rememberCoroutineScope()
+    // One private open at a time. The button that opens the window sits on a list row, and a second tap lands before the
+    // first open has finished clearing the store and navigating: the two then clear it under the window the first tap
+    // opened, which is the clear that logs him out of the page he came back to, and push the same screen twice.
+    val openingPrivate = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     val nav = rememberNavController()
     LaunchedEffect(startChapter) {
         startChapter?.let { nav.navigate(Routes.studioChapter(it)) { launchSingleTop = true } }
@@ -577,9 +582,18 @@ private fun PanelglassMain(
                                 // A page he stepped out from is the exception, and the session answers for it: that
                                 // window never closed, so clearing the jar before it reopens is what logged him out of
                                 // the page he came back to. Only a window that is starting fresh is prepared.
-                                openScope.launch {
-                                    if (!PrivateWindowSession.open(url)) preparePrivateWindow()
-                                    nav.navigate(Routes.privateWindow())
+                                //
+                                // The latch is the second tap: one open at a time, so a double tap cannot clear the
+                                // store under the window it just opened nor stack the window twice.
+                                if (openingPrivate.compareAndSet(false, true)) {
+                                    openScope.launch {
+                                        try {
+                                            if (!PrivateWindowSession.open(url)) preparePrivateWindow()
+                                            nav.navigate(Routes.privateWindow()) { launchSingleTop = true }
+                                        } finally {
+                                            openingPrivate.set(false)
+                                        }
+                                    }
                                 }
                             },
                             onClosePrivate = onCloseParkedPrivate,

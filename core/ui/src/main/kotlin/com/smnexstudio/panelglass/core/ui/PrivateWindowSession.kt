@@ -70,8 +70,15 @@ object PrivateWindowSession {
      *
      * Answers whether this window replaced the parked page, which is [resumed] for the route that follows. Only the page
      * he actually stepped out from counts: any other page is a new window, and a new window starts clean.
+     *
+     * A page the window is already on answers true as well, because that open has happened: a second tap on the button
+     * that opens the window arrives while the first open is still clearing the store and navigating, and the answer it
+     * used to get was "fresh window" a second time. The caller then cleared the store of the window it had just opened,
+     * which is the same clear that logs him out of a page he came back to. Nothing is prepared for an open that is
+     * already under way.
      */
     fun open(url: String): Boolean {
+        if (_current.value == url) return true
         val resuming = _parkedUrl.value == url
         _current.value = url
         _parkedUrl.value = null
