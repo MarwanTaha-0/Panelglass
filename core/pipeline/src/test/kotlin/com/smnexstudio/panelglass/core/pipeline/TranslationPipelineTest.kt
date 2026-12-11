@@ -93,6 +93,7 @@ class TranslationPipelineTest {
     /** The private window's store: its own directory, emptied whole when that window closes. */
     private lateinit var privateCache: PatchCache
     private lateinit var glossary: GlossaryRepository
+    private lateinit var registry: EngineRegistry
     private lateinit var pipeline: TranslationPipeline
     private lateinit var locals: LocalEngines
     private val detector = ScriptedDetector()
@@ -105,7 +106,7 @@ class TranslationPipelineTest {
         val keys = SecureKeyStore(MemoryDataStore(), Plain)
         val http = HttpEngineSupport(OkHttpClient(), Json { ignoreUnknownKeys = true })
         locals = LocalEngines(context, ModelStores(context, SystemDownloads(context)))
-        val registry = EngineRegistry(
+        registry = EngineRegistry(
             locals, GeminiEngine(http, keys, settings), com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine(http, keys, settings),
             DeepLEngine(http, keys),
             GoogleTranslateEngine(), OpenRouterEngine(http, keys, settings), keys, settings,
@@ -222,12 +223,12 @@ class TranslationPipelineTest {
      * sleep, with room for a machine busy running every module's tests.
      */
     private suspend fun awaitCached(bmp: Bitmap) = withTimeout(30_000) {
-        // The key the pipeline itself writes under. The font, the glossary digest and how the page is drawn all
-        // take part, so a key built from fewer parts never matches, and the wait below times out instead of failing
-        // on the thing it was meant to assert.
+        // The key the pipeline itself writes under. The font, the glossary digest, how the page is drawn and the
+        // engine's own profile all take part, so a key built from fewer parts never matches, and the wait below times
+        // out instead of failing on the thing it was meant to assert.
         val key = cache.key(
             TranslationPipeline.nativeHash(bmp), cfg.src, cfg.tgt, cfg.engineId, TranslationPipeline.PIPELINE_VERSION,
-            cfg.fontId, SeriesResolver.digest(cfg), RenderKey.of(cfg),
+            cfg.fontId, SeriesResolver.digest(cfg), RenderKey.of(cfg), registry.profileKey(cfg.engineId),
         )
         while (cache.get(key) == null) delay(20)
     }
