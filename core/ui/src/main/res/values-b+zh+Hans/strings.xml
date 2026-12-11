@@ -1148,6 +1148,7 @@
     <string name="reason_clean_failed">清理后的页面没能写入</string>
     <string name="reason_reply_too_large">服务商的回复太长</string>
     <string name="reason_reply_cap">%1$s 达到了 %2$d 个 token 的回复上限：这一页的文字超过了一次调用能写出的量</string>
+    <string name="reason_pages_in_a_row">连续 %1$d 页未能翻译</string>
     <string name="reason_blocked">%1$s 拦截了这一页（%2$s）</string>
     <string name="reason_unexpected">意外错误</string>
     <string name="reason_model_load_failed">设备上的模型没能载入</string>

@@ -1175,6 +1175,7 @@
     <string name="reason_clean_failed">La page nettoyée n’a pas pu être écrite</string>
     <string name="reason_reply_too_large">La réponse du fournisseur était trop longue</string>
     <string name="reason_reply_cap">%1$s a atteint la limite de réponse de %2$d jetons : la page contient plus de texte qu’un appel ne peut en écrire</string>
+    <string name="reason_pages_in_a_row">%1$d pages d’affilée n’ont pas pu être traduites</string>
     <string name="reason_blocked">%1$s a bloqué cette page (%2$s)</string>
     <string name="reason_unexpected">erreur inattendue</string>
     <string name="reason_model_load_failed">Le modèle sur l’appareil n’a pas pu être chargé</string>

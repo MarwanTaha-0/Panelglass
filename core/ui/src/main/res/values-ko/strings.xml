@@ -1148,6 +1148,7 @@
     <string name="reason_clean_failed">정리한 페이지를 기록하지 못했습니다</string>
     <string name="reason_reply_too_large">제공자의 응답이 너무 길었습니다</string>
     <string name="reason_reply_cap">%1$s이(가) 응답 한도 %2$d 토큰에 도달했습니다. 이 페이지의 텍스트가 한 번의 호출로 쓸 수 있는 양보다 많습니다</string>
+    <string name="reason_pages_in_a_row">연속 %1$d페이지를 번역하지 못했습니다</string>
     <string name="reason_blocked">%1$s이(가) 이 페이지를 차단했습니다(%2$s)</string>
     <string name="reason_unexpected">예기치 않은 오류</string>
     <string name="reason_model_load_failed">기기 내 모델을 불러오지 못했습니다</string>

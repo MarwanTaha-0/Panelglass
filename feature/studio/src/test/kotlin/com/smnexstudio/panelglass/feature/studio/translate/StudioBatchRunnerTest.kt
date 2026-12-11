@@ -664,8 +664,38 @@ class StudioBatchRunnerTest {
         assertNotNull("a cancel of his own is not a dead end", runner.pendingResume())
     }
 
-    @Test fun aChapterWithAPageThatCannotBeTranslatedIsRecordedAndTheNextOneStillRuns() = runBlocking<Unit> {
-        // Three pages against one, and the third one fails: the second chapter's only page is named p1, so the failure
+    /**
+     * A chapter whose pages keep failing the same way stops the batch, and the chapters behind it are held.
+     *
+     * A page the engine could not answer for is that page's own failure, so the run carried on to the next one: an
+     * engine that has stopped working properly then failed every page of every chapter, one paid call and one repair
+     * call at a time, and the batch walked the whole series into the same wall. [StudioTranslator.PAGES_IN_A_ROW_BEFORE_STOP]
+     * in a row end the run on a failure the batch stops on, so the rest is on the problem list to start again once the
+     * engine is back.
+     */
+    @Test fun aChapterWhosePagesKeepFailingStopsTheBatchAndHoldsTheRest() = runBlocking<Unit> {
+        val broken = chapter(5)
+        val good = chapter(2)
+        for (i in 1..5) stages.failOn += "p$i"
+        val runner = runnerFor(translator())
+        runner.start(listOf(broken, good))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertEquals(
+            "the chapter stopped and the one behind it was never walked into the same wall",
+            listOf(BatchStatus.FAILED, BatchStatus.CANCELLED),
+            runner.queue.value!!.items.map { it.status },
+        )
+        val stopped = settings.studioProblems().single()
+        assertEquals(ProblemKind.RUN_STOPPED, stopped.kind)
+        assertEquals(listOf(broken, good), stopped.chapterIds)
+        // Only the pages up to the third were paid for.
+        assertEquals(
+            StudioTranslator.PAGES_IN_A_ROW_BEFORE_STOP,
+            stages.log.count { it.startsWith("translate ") },
+        )
+    }
+
+    @Test fun aChapterWithAPageThatCannotBeTranslatedIsRecordedAndTheNextOneStillRuns() = runBlocking<Unit> {        // Three pages against one, and the third one fails: the second chapter's only page is named p1, so the failure
         // planted in the first chapter cannot reach it.
         val broken = chapter(3)
         val good = chapter(1)

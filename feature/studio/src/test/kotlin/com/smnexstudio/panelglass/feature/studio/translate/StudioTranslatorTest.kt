@@ -229,6 +229,39 @@ class StudioTranslatorTest {
         assertTrue(StudioStage.TRANSLATED in ps[2].stages)
     }
 
+    /**
+     * An engine that has stopped answering properly used to fail every page of the chapter and pay for each of them,
+     * with a repair call behind every one. [StudioTranslator.PAGES_IN_A_ROW_BEFORE_STOP] failures in a row end the run
+     * on a failure the batch stops on, so the chapters behind this one wait for the user instead.
+     */
+    @Test fun pageAfterPageFailingTheSameWayStopsTheRun() = runBlocking {
+        val ch = chapter(6)
+        for (i in 1..6) stages.failOn["p$i"] = EngineFailure.Malformed(EngineId.GOOGLE)
+        val t = translator()
+        t.run(ch)
+        val run = t.runs.value.getValue(ch)
+        assertEquals(RunPhase.FAILED, run.phase)
+        assertEquals(StudioTranslator.PAGES_IN_A_ROW_BEFORE_STOP, run.failedPages)
+        val failure = run.failure!!
+        assertTrue("the batch has to hold the rest of the series", StudioTranslator.stopsTheRun(failure))
+        assertFalse("and not as the phone's own room", StudioTranslator.outOfRoom(failure))
+        // The pages after the third were never paid for.
+        assertEquals(StudioTranslator.PAGES_IN_A_ROW_BEFORE_STOP, stages.log.count { it.startsWith("translate ") })
+    }
+
+    /** Failures with a translated page between them are each page's own: the run carries on to the end. */
+    @Test fun failuresThatAreNotInARowDoNotStopTheRun() = runBlocking {
+        val ch = chapter(5)
+        stages.failOn["p2"] = EngineFailure.Malformed(EngineId.GOOGLE)
+        stages.failOn["p4"] = EngineFailure.Malformed(EngineId.GOOGLE)
+        val t = translator()
+        t.run(ch)
+        val run = t.runs.value.getValue(ch)
+        assertEquals(2, run.failedPages)
+        assertEquals(5, stages.log.count { it.startsWith("translate ") })
+        assertTrue("the page after the last failure is still translated", StudioStage.TRANSLATED in pages(ch)[4].stages)
+    }
+
     @Test fun anEngineThatReadsCropsFillsTheSourceTextAndATextEngineReadsAgain() = runBlocking {
         val ch = chapter(1)
         settings.setEngine(EngineId.GEMINI)

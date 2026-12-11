@@ -1148,6 +1148,7 @@
     <string name="reason_clean_failed">きれいにしたページを書き込めませんでした</string>
     <string name="reason_reply_too_large">プロバイダーの返答が長すぎました</string>
     <string name="reason_reply_cap">%1$s が応答の上限 %2$d トークンに達しました。このページの文字数は 1 回の呼び出しで書ける量を超えています</string>
+    <string name="reason_pages_in_a_row">連続する %1$d ページを翻訳できませんでした</string>
     <string name="reason_blocked">%1$s がこのページをブロックしました（%2$s）</string>
     <string name="reason_unexpected">予期しないエラー</string>
     <string name="reason_model_load_failed">端末上のモデルを読み込めませんでした</string>

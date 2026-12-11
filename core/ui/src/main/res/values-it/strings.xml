@@ -1175,6 +1175,7 @@
     <string name="reason_clean_failed">Non è stato possibile scrivere la pagina pulita</string>
     <string name="reason_reply_too_large">La risposta del fornitore era troppo lunga</string>
     <string name="reason_reply_cap">%1$s ha raggiunto il limite di risposta di %2$d token: la pagina contiene più testo di quanto una chiamata possa scrivere</string>
+    <string name="reason_pages_in_a_row">%1$d pagine di seguito non sono state tradotte</string>
     <string name="reason_blocked">%1$s ha bloccato questa pagina (%2$s)</string>
     <string name="reason_unexpected">errore imprevisto</string>
     <string name="reason_model_load_failed">Non è stato possibile caricare il modello sul dispositivo</string>

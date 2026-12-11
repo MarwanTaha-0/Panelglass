@@ -99,6 +99,26 @@ abstract class LlmEngine(
 
     protected fun b64(bytes: ByteArray): String = Base64.encodeToString(bytes, Base64.NO_WRAP)
 
+    /**
+     * Fails the call when [finishReason] says the provider stopped writing because the reply hit the output cap.
+     *
+     * A reply cut at the cap is not a reply to read: what came back is the beginning of a JSON array, so the strict
+     * parse would refuse it as [EngineFailure.Malformed] - a per-page failure - and the run would ask for a repair
+     * that is cut in the same place. The failure raised here says the page holds more text than one call may write,
+     * which is what [com.smnexstudio.panelglass.core.model.EngineFailure] callers stop on, and it is raised before the
+     * parse so a cut costs one call instead of two. The sentence is the one Gemini's own cap failure uses, so the UI
+     * already words it in every language.
+     */
+    protected fun stopAtCap(finishReason: String?, model: String, cap: Int) {
+        if (finishReason !in CUT_AT_CAP) return
+        throw EngineException(
+            EngineFailure.Unavailable(
+                id,
+                "$model stopped at the reply cap of $cap tokens ($finishReason): the page holds more text than one call may write",
+            ),
+        )
+    }
+
     protected fun JsonElement.str(vararg path: String): String? {
         var cur: JsonElement = this
         for (p in path) {
@@ -116,4 +136,12 @@ abstract class LlmEngine(
     protected fun s(v: String) = JsonPrimitive(v)
     protected fun n(v: Number) = JsonPrimitive(v)
     protected fun b(v: Boolean) = JsonPrimitive(v)
+
+    companion object {
+        /**
+         * The `finish_reason` values that mean "cut at the output cap": `length` is the OpenAI spelling, and some
+         * compatible servers write `max_tokens` instead.
+         */
+        private val CUT_AT_CAP = setOf("length", "max_tokens")
+    }
 }

@@ -207,4 +207,28 @@ class ProviderEngineTest {
         val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
         assertTrue(e.failure is EngineFailure.MissingKey)
     }
+
+    /**
+     * The same cap the Gemini test above covers, in the Chat Completions shape: `finish_reason: "length"` is the
+     * provider saying it stopped writing, and the content behind it is a cut array. Read before the parse, so the cut
+     * costs one call and not a repair call that is cut in the same place.
+     */
+    @Test
+    fun openRouterNamesAReplyCutAtTheCap() = runBlocking {
+        keys.set(EngineId.OPENROUTER, "or-secret")
+        settings.setModel(EngineId.OPENROUTER, "anthropic/claude-3.5-haiku")
+        server.enqueue(
+            MockResponse().setBody(
+                """{"choices":[{"finish_reason":"length","message":{"content":"[{\"i\":0,\"text\":\"Hel"}}]}""",
+            ),
+        )
+        val engine = OpenRouterEngine(testSupport(), keys, settings).apply { endpoint = server.url("/api/v1/chat/completions").toString() }
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+
+        val failure = e.failure as EngineFailure.Unavailable
+        assertTrue(failure.reason.contains("anthropic/claude-3.5-haiku"), failure.reason)
+        assertTrue(failure.reason.contains("reply cap"), failure.reason)
+        assertEquals(1, server.requestCount)
+    }
 }

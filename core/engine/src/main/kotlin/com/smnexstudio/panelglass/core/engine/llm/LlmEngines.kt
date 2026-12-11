@@ -283,6 +283,9 @@ abstract class OpenAiCompatibleEngine(
         headers["Authorization"] = "Bearer $apiKey"
         headers["Content-Type"] = "application/json"
         val resp = support.post(id, endpoint, headers, body)
+        // A provider that cut the reply at max_tokens says so in choices[0].finish_reason, and the content behind it is
+        // a truncated array: read before the parse, so the cut stops the run instead of costing a repair call too.
+        stopAtCap(resp.str("choices", "0", "finish_reason"), model, maxOutputTokens)
         return resp.str("choices", "0", "message", "content") ?: throw EngineException(EngineFailure.Malformed(id))
     }
 }

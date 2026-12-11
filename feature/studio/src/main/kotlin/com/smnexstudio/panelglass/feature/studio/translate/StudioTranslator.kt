@@ -442,6 +442,9 @@ class StudioTranslator @Inject constructor(
         var done = 0
         var failedPages = 0
         var last: EngineFailure? = null
+        // Pages that failed one after another, with none translated in between: an engine that has stopped answering
+        // properly fails every page the same way, and a batch would pay for each one and a repair call behind it.
+        var inARow = 0
         for (page in pages) {
             if (StudioStage.TRANSLATED in page.stages) {
                 context = contextOf(skipped[page.id].orEmpty())
@@ -463,6 +466,8 @@ class StudioTranslator @Inject constructor(
             while (true) {
                 try {
                     pageWork { context = translatePage(page, cfg, context) }
+                    // The page was translated: whatever failed before it was this page's own trouble, not the engine's.
+                    inARow = 0
                     break
                 } catch (e: EngineException) {
                     val f = e.failure
@@ -479,6 +484,18 @@ class StudioTranslator @Inject constructor(
                     }
                     failedPages++
                     last = f
+                    // One page that cannot be read is that page's: it is recorded and the chapter carries on. A run of
+                    // them is the engine, so the run stops on a failure the batch stops on, and the chapters behind
+                    // this one are held for the user instead of being paid for one at a time.
+                    if (++inARow >= PAGES_IN_A_ROW_BEFORE_STOP) {
+                        set(
+                            ChapterRun(
+                                chapterId, RunPhase.FAILED, done, toTranslate,
+                                tooManyPagesFailed(cfg.engineId, inARow), failedPages,
+                            ),
+                        )
+                        return
+                    }
                     break
                 }
             }
@@ -712,6 +729,24 @@ class StudioTranslator @Inject constructor(
 
         /** How many times a page is tried again after the connection went away under it before the run stops. */
         private const val NETWORK_RETRIES = 2
+
+        /**
+         * Pages that may fail one after another before the run stops.
+         *
+         * A reply the engine could not read or a page that took too long fails its page and the chapter carries on,
+         * which is right for one page. An engine that has stopped working properly fails every page the same way, and
+         * the chapter then pays for each of them, a repair call behind every one, and so does every chapter after it in
+         * a batch. Three in a row is the point where the trouble is the engine and not the page: the run stops on a
+         * failure [stopsTheRun] holds the batch on, so the rest of the series waits for the user instead.
+         */
+        const val PAGES_IN_A_ROW_BEFORE_STOP = 3
+
+        /**
+         * The failure a run stops on when page after page fails: said as a shared one, so the batch holds the chapters
+         * behind this one rather than walking the rest of the series into the same wall.
+         */
+        private fun tooManyPagesFailed(engine: EngineId, pages: Int) =
+            EngineFailure.Unavailable(engine, "$pages pages in a row could not be translated")
 
         /** The image id a summary item carries: it belongs to no page, and nothing reads it back. */
         const val SUMMARY_KEY = "summary"

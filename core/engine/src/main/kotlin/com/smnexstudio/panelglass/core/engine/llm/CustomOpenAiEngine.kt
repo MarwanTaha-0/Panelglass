@@ -88,6 +88,9 @@ class CustomOpenAiEngine @Inject constructor(
             if (refused == null || !refused.reason.startsWith("HTTP 400")) throw e
             support.post(id, url, headers, body(model, system, turns, maxOutputTokens, withTemperature = false))
         }
+        // A server that cut the reply at max_tokens says so in choices[0].finish_reason; the content behind it is a
+        // truncated array, so the cut is read before the parse rather than becoming a repair call cut the same way.
+        stopAtCap(reply.at("choices")?.at(0)?.at("finish_reason")?.asString(), model, maxOutputTokens)
         return contentOf(reply) ?: throw EngineException(EngineFailure.Malformed(id))
     }
 

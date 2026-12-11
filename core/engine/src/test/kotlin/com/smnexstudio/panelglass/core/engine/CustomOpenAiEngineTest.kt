@@ -315,4 +315,56 @@ class CustomOpenAiEngineTest {
         val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
         assertTrue(e.failure is EngineFailure.Malformed)
     }
+
+    /**
+     * A server that stopped at `max_tokens` says so in `finish_reason`, and what it wrote is a truncated array. That is
+     * not a page to try again: it is the page holding more text than one call may write, so the call fails as a
+     * stopping failure and the repair call is not made at all.
+     */
+    @Test
+    fun aReplyCutAtTheCapStopsTheRunInsteadOfAskingForARepair() = runBlocking {
+        keys.set(EngineId.CUSTOM, "sk-custom")
+        server.enqueue(
+            MockResponse().setBody(
+                """{"choices":[{"finish_reason":"length","message":{"content":"[{\"i\":0,\"text\":\"Hel"}}]}""",
+            ),
+        )
+        val engine = engine()
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+
+        val failure = e.failure as EngineFailure.Unavailable
+        assertTrue(failure.reason.contains("my-model"), failure.reason)
+        assertTrue(failure.reason.contains("reply cap"), failure.reason)
+        assertEquals(1, server.requestCount, "one call, no repair behind it")
+    }
+
+    /** A server that spells the cap `max_tokens` is read the same way. */
+    @Test
+    fun theOtherSpellingOfTheCapIsReadTheSameWay() = runBlocking {
+        keys.set(EngineId.CUSTOM, "sk-custom")
+        server.enqueue(
+            MockResponse().setBody(
+                """{"choices":[{"finish_reason":"max_tokens","message":{"content":"[{\"i\":0,\"text\":\"Hel"}}]}""",
+            ),
+        )
+        val engine = engine()
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+
+        assertTrue((e.failure as EngineFailure.Unavailable).reason.contains("reply cap"))
+        assertEquals(1, server.requestCount)
+    }
+
+    /** A reply that ended on its own is read and translated as before. */
+    @Test
+    fun aReplyThatStoppedOnItsOwnIsTranslated() = runBlocking {
+        keys.set(EngineId.CUSTOM, "sk-custom")
+        server.enqueue(MockResponse().setBody("""{"choices":[{"finish_reason":"stop","message":{"content":"[{\"i\":0,\"text\":\"Hello\"},{\"i\":1,\"text\":\"Thanks\"}]"}}]}"""))
+        val engine = engine()
+
+        val out = engine.translate(req)
+
+        assertEquals(listOf("Hello", "Thanks"), out.sortedBy { it.i }.map { it.text })
+    }
 }

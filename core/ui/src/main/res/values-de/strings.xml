@@ -1175,6 +1175,7 @@
     <string name="reason_clean_failed">Die bereinigte Seite konnte nicht geschrieben werden</string>
     <string name="reason_reply_too_large">Die Antwort des Anbieters war zu lang</string>
     <string name="reason_reply_cap">%1$s hat die Antwortgrenze von %2$d Tokens erreicht: Die Seite enthält mehr Text, als ein Aufruf schreiben kann</string>
+    <string name="reason_pages_in_a_row">%1$d Seiten hintereinander konnten nicht übersetzt werden</string>
     <string name="reason_blocked">%1$s hat diese Seite blockiert (%2$s)</string>
     <string name="reason_unexpected">unerwarteter Fehler</string>
     <string name="reason_model_load_failed">Das Modell auf dem Gerät konnte nicht geladen werden</string>
