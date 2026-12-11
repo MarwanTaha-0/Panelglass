@@ -30,7 +30,11 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      # One writer per workflow: a branch run's Gradle home is read-only by default, so
+      # nothing it resolved survived to the next run on the same branch.
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
 
       # :core:model is plain Kotlin: its tests run under `test`, which testDebugUnitTest does not include. --continue
       # runs every module's tests even when one fails, so the report covers all of them; the job fails at the end.
@@ -50,13 +54,13 @@ jobs:
           ./gradlew
           -Dorg.gradle.internal.repository.max.retries=5
           -Dorg.gradle.internal.repository.initial.backoff=1000
-          testDebugUnitTest :core:model:test --continue --no-configuration-cache
+          testDebugUnitTest :core:model:test --continue
 
       # Its own invocation: each report reads every module's test run (build.gradle.kts › coverage).
       - name: Coverage
         if: always()
         continue-on-error: true
-        run: ./gradlew jacocoUnitTestReport --continue --no-configuration-cache
+        run: ./gradlew jacocoUnitTestReport --continue
 
       - name: Test report
         if: always()
@@ -110,7 +114,7 @@ jobs:
 
       - name: Debug build
         if: steps.tests.outcome == 'success'
-        run: ./gradlew assembleDebug --no-configuration-cache
+        run: ./gradlew assembleDebug
 
       - name: Verdict
         if: steps.tests.outcome != 'success'

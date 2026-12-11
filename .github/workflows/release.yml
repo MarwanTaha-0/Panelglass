@@ -38,10 +38,14 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      # One writer per workflow: a branch run's Gradle home is read-only by default, so
+      # nothing it resolved survived to the next run on the same branch.
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
 
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest :core:model:test --no-configuration-cache
+        run: ./gradlew testDebugUnitTest :core:model:test
 
       - name: Restore the signing key
         env:
@@ -60,7 +64,7 @@ jobs:
           PANELGLASS_KEY_ALIAS: ${{ secrets.PANELGLASS_KEY_ALIAS }}
           PANELGLASS_KEY_PASSWORD: ${{ secrets.PANELGLASS_KEY_PASSWORD }}
         # Updates come from the repository the release is built in, so a fork's releases update its own builds.
-        run: ./gradlew :app:assembleRelease -PversionName="$VERSION" -PupdateRepo="${{ github.repository }}" --no-configuration-cache
+        run: ./gradlew :app:assembleRelease -PversionName="$VERSION" -PupdateRepo="${{ github.repository }}"
 
       - name: Verify the signature and checksum
         run: |
