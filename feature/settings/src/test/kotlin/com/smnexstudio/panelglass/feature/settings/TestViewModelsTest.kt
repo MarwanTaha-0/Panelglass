@@ -50,10 +50,13 @@ class TestViewModelsTest {
         models.clear()
         assertTrue("cancelled is not finished: it still has to come back to Main", models.anyRunning())
         gate.complete(Unit)
-        repeat(200) {
+        // Stops the moment the coroutine has come back. `return@repeat` only ended the round it was in, so this loop
+        // always ran all two hundred rounds - a second of sleeps - whether the state it waited for arrived or not.
+        var rounds = 0
+        while (rounds++ < 200) {
             main.scheduler.runCurrent()
             main.scheduler.advanceUntilIdle()
-            if (!models.anyRunning()) return@repeat
+            if (!models.anyRunning()) break
             Thread.sleep(5)
         }
         assertFalse("finished is finished", models.anyRunning())
