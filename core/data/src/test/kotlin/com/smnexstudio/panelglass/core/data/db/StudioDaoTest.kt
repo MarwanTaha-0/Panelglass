@@ -168,6 +168,18 @@ class StudioDaoTest {
         assertFalse(File(files.root, page.dir).exists())
     }
 
+    @Test fun deletingASeriesWithNothingLeftInItLeavesNoTrashEntry() = runBlocking {
+        // A finished batch deletes the chapter for good and then the series it was the last chapter of: there are no rows
+        // and no folders left to restore, so the trash must not list a series with nothing in it.
+        val id = repo.createManga(Manga(title = "M", srcLang = Lang.JA, tgtLang = Lang.EN))
+        val manga = db.studio().manga(id)!!
+
+        repo.deleteManga(manga)
+
+        assertTrue("nothing is left to restore, so nothing is listed", repo.trashEntries.value.isEmpty())
+        assertTrue("and the series itself is gone", db.studio().manga(id) == null)
+    }
+
     @Test fun deletingAMangaTakesItsRememberedEffects() = runBlocking {
         val ch = importManga(1)
         val manga = db.studio().manga(db.studio().chapter(ch)!!.mangaId)!!

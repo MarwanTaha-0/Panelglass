@@ -210,6 +210,18 @@ class StudioRepository @Inject constructor(
             index.remove(e)
             pageCount += e.pages
         }
+        // A series with nothing left to restore - a finished batch took its only chapter for good, so there are no rows
+        // to keep and no page folder to move - would become a line in the trash with no pages, no folders and no cover:
+        // an entry that restores an empty series. Nothing is kept instead, and its rows go the way they would have.
+        if (snapshot.chapters.isEmpty() && moved.isEmpty() && !files.cover(manga.id).isFile) {
+            forgetSfx(bubbles, manga)
+            forgetRecordedSfx(chapters.map { it.id })
+            db.withTransaction {
+                dao.deleteManga(manga)
+                db.glossary().deleteSeries(GlossaryEntry.studioKey(manga.id))
+            }
+            return
+        }
         // Only now that every page folder is where a restore can find it: the cache entries, the rows, then the entry.
         // The series' sound-effect translations go with it: they are the cache's, and a cache of a series nobody has any
         // more is exactly the kind of thing that piles up unseen.
