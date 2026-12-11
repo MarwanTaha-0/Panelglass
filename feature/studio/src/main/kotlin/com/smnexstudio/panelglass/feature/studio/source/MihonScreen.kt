@@ -1,5 +1,7 @@
 package com.smnexstudio.panelglass.feature.studio.source
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -152,7 +154,8 @@ fun MihonScreen(
             Text(
                 text = open?.title ?: stringResource(UiR.string.mihon_title),
                 fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 22.sp, color = Tokens.Ink,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
             if (open != null) {
                 TextAction(stringResource(UiR.string.studio_batch_chapters), onClick = { batching = true })

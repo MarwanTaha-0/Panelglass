@@ -1,5 +1,7 @@
 package com.smnexstudio.panelglass.feature.studio.export
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.net.Uri
@@ -743,7 +745,10 @@ private fun SummaryRow(label: String, value: String) {
 private fun StepHeader(n: Int, title: String, subtitle: String?) {
     Column {
         Text(numberedString(UiR.string.studio_export_step, n, STEPS).uppercase(), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.sp, letterSpacing = 1.4.sp, color = Tokens.MutedText)
-        Text(title, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 21.sp, color = Tokens.Ink, modifier = Modifier.padding(top = 4.dp))
+        Text(
+            title, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 21.sp, color = Tokens.Ink,
+            modifier = Modifier.padding(top = 4.dp).semantics { heading() },
+        )
         subtitle?.let { Text(it, fontFamily = Jakarta, fontSize = 13.sp, color = Tokens.InkSoft, modifier = Modifier.padding(top = 4.dp)) }
     }
 }

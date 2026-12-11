@@ -1,5 +1,9 @@
 package com.smnexstudio.panelglass.feature.studio.source
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -319,7 +323,8 @@ internal fun BatchSheetBody(
         ) {
             Text(
                 name, fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
-                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp),
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 4.dp).semantics { heading() },
             )
 
             SheetRow(
@@ -452,7 +457,8 @@ internal fun StartingSheetBody(starting: MihonViewModel.Starting, onCancel: () -
         SheetScroller(Modifier.weight(1f, fill = false).fillMaxWidth()) {
             Text(
                 starting.series, fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
-                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 4.dp, top = 4.dp).semantics { heading() },
             )
             Text(
                 numberedString(UiR.string.studio_start_copying, starting.done, starting.total),
@@ -511,7 +517,7 @@ internal fun BatchProgressSheetBody(
             Text(
                 numberedString(UiR.string.studio_batch_chapter, progress.position, progress.size),
                 fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
-                modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                modifier = Modifier.padding(start = 4.dp, top = 4.dp).semantics { heading() },
             )
             Text(
                 numberedString(
@@ -520,7 +526,10 @@ internal fun BatchProgressSheetBody(
                     progress.pagesTotal,
                     if (progress.pagesTotal > 0) progress.pagesDone * 100 / progress.pagesTotal else 0,
                 ),
-                fontSize = 14.sp, color = Tokens.InkSoft, modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+                fontSize = 14.sp, color = Tokens.InkSoft,
+                // The sheet is open while the run moves; a reader watching it is told when the count changes rather than
+                // having to walk back to the line to find out.
+                modifier = Modifier.padding(start = 4.dp, top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
             )
             // What the copy-in could not bring in, said once on the sheet he is looking at: a chapter that arrives with
             // fewer pages than its folder holds is otherwise a silence, and he asked for the skips to be reported.
@@ -774,7 +783,8 @@ internal fun ProblemsSheetBody(
     Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
         Text(
             stringResource(UiR.string.studio_problems_title), fontFamily = headingFont(), fontWeight = FontWeight.W800,
-            fontSize = 20.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+            fontSize = 20.sp, color = Tokens.Ink,
+            modifier = Modifier.padding(start = 4.dp, top = 4.dp).semantics { heading() },
         )
         Text(
             stringResource(UiR.string.studio_problems_note), fontSize = 12.sp, color = Tokens.MutedText,
@@ -987,7 +997,8 @@ internal fun GateSheetBody(
             Text(
                 stringResource(UiR.string.studio_gate_title),
                 fontFamily = headingFont(), fontWeight = FontWeight.W800,
-                fontSize = 20.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                fontSize = 20.sp, color = Tokens.Ink,
+                modifier = Modifier.padding(start = 4.dp, top = 4.dp).semantics { heading() },
             )
             Text(
                 stringResource(UiR.string.studio_gate_note),

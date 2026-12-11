@@ -1,5 +1,7 @@
 package com.smnexstudio.panelglass.feature.studio.cover
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -154,7 +156,7 @@ internal fun CoverScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(UiR.string.studio_cover_title), style = MaterialTheme.typography.titleLarge,
-                    color = Tokens.Ink, modifier = Modifier.weight(1f),
+                    color = Tokens.Ink, modifier = Modifier.weight(1f).semantics { heading() },
                 )
                 TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onDismiss)
             }

@@ -1,5 +1,9 @@
 package com.smnexstudio.panelglass.feature.studio.running
 
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -115,7 +119,8 @@ internal fun OperationsList(
         Text(
             stringResource(UiR.string.running_tab),
             fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 22.sp, color = Tokens.Ink,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
+                .semantics { heading() },
         )
         if (rows.isEmpty()) {
             Text(
@@ -182,8 +187,13 @@ private fun OperationsCard(
             fontFamily = Jakarta, fontSize = 12.5.sp, color = Tokens.InkSoft,
         )
         Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Tokens.Border)) {
-            val share = if (row.pagesTotal > 0) row.pagesDone.toFloat() / row.pagesTotal else 0f
+        // The bar is six dp of colour: without a range on it, the only thing that says how far a batch has come is the
+        // line above, and a reader stepping through the card cannot hear the shape of it.
+        val share = if (row.pagesTotal > 0) row.pagesDone.toFloat() / row.pagesTotal else 0f
+        Box(
+            Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Tokens.Border)
+                .semantics { progressBarRangeInfo = ProgressBarRangeInfo(share.coerceIn(0f, 1f), 0f..1f) },
+        ) {
             Box(
                 Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).height(6.dp)
                     .background(if (row.state == OperationsState.PAUSED) Tokens.InkFaint else Tokens.Yellow),
