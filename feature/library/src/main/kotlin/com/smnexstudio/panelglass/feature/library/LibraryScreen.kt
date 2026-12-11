@@ -164,12 +164,17 @@ fun LibraryScreen(
                 else -> onOpenPrivate(searchUrl(query))
             }
         }
-        parkedPrivate?.let { url -> PrivateReturnMarker(url) { onOpenPrivate(url) } }
+        // One private window at a time. When a session is parked, the field's button is a second way back to it,
+        // the same trip the marker row below makes, so a typed address does not quietly start a second window
+        // over a page he is still holding. A fresh window starts once the parked one is closed.
+        val parked = parkedPrivate
+        val onEntryTap = { if (parked != null) onOpenPrivate(parked) else openTyped() }
+        parked?.let { url -> PrivateReturnMarker(url) { onOpenPrivate(url) } }
         SearchField(
             value = query, onValueChange = { query = it }, placeholder = stringResource(UiR.string.library_search),
             onGo = { if (looksLikeUrl(query)) onOpen(query) else openTyped() },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            trailing = { PrivateBrowsingButton(privatePhase, onClick = openTyped) },
+            trailing = { PrivateBrowsingButton(privatePhase, onClick = onEntryTap) },
         )
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
             if (pinned.isNotEmpty()) {

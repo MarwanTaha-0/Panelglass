@@ -23,6 +23,7 @@ import com.smnexstudio.panelglass.core.data.repo.HistoryRepository
 import com.smnexstudio.panelglass.core.data.repo.SiteRepository
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Site
+import com.smnexstudio.panelglass.core.ui.PrivateWindowSession
 import com.smnexstudio.panelglass.core.ui.uiName
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,6 +65,8 @@ class LibraryScreenTest {
     private val opened = mutableListOf<String>()
 
     @Before fun setUp() {
+        // The parked page lives in a process-wide object, so a test that parks one must not leak it into the next.
+        PrivateWindowSession.clearParked()
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
         sites = SiteRepository(db)
         history = HistoryRepository(db)
@@ -88,7 +91,12 @@ class LibraryScreenTest {
 
     private fun library(): LibraryViewModel {
         val vm = models.keep(LibraryViewModel(sites, settings, history))
-        compose.setContent { LibraryScreen(onOpen = { opened += "url $it" }, onOpenSite = { opened += "site ${it.url}" }, vm = vm) }
+        compose.setContent {
+            LibraryScreen(
+                onOpen = { opened += "url $it" }, onOpenSite = { opened += "site ${it.url}" },
+                onOpenPrivate = { opened += "private $it" }, vm = vm,
+            )
+        }
         return vm
     }
 
@@ -230,4 +238,19 @@ class LibraryScreenTest {
 
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithContentDescriptionFirst(cd: String) =
         onAllNodes(androidx.compose.ui.test.hasContentDescription(cd))[0]
+
+    @Test fun aParkedSessionMakesTheEntryButtonReturnToItInsteadOfOpeningTheTypedAddress() {
+        PrivateWindowSession.stepOut("https://parked.example/ch/9")
+        library()
+        compose.onNode(hasSetTextAction()).performTextInput("https://other.example")
+        compose.onNodeWithContentDescription(s(UiR.string.cd_private_closed)).tap()
+        assertEquals(listOf("private https://parked.example/ch/9"), opened)
+    }
+
+    @Test fun withNothingParkedTheEntryButtonStartsAFreshPrivateWindowOnTheTypedAddress() {
+        library()
+        compose.onNode(hasSetTextAction()).performTextInput("https://other.example")
+        compose.onNodeWithContentDescription(s(UiR.string.cd_private_closed)).tap()
+        assertEquals(listOf("private https://other.example"), opened)
+    }
 }

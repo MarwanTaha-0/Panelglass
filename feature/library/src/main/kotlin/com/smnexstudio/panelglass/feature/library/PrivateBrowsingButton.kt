@@ -21,11 +21,12 @@ import com.smnexstudio.panelglass.core.ui.R as UiR
 /**
  * The private window's button, at the end of the Sites window's field.
  *
- * The glyph is the crossed eye: Material's set has no pair of glasses, and of what it does have this is the one that
- * says "nothing here is being watched or kept" rather than "look at this". If he wants a different mark, it is one line.
+ * The glyph is a pair of glasses with a hat: Material's set has no pair of glasses, and the crossed eye it does have
+ * reads as "hide this" rather than "read without a trace". Marwan picked this shape from four candidates drawn on real
+ * frames, so it lives in our own icon set instead of Material's.
  *
- * Four states, because he asked to be able to see what it is doing: shut (outline glasses), opening (a spinner in the
- * icon's own slot), open (solid glasses, in the accent), and open with another page loading (the spinner again). The
+ * Four states, because he asked to be able to see what it is doing: shut (faint glasses), opening (a spinner in the
+ * icon's own slot), open (glasses in the accent), and open with another page loading (the spinner again). The
  * slot is a fixed 36dp with a 20dp box inside it, and the spinner is 16dp in that same box, so the row cannot move when
  * the first page lands or when a later one starts.
  */
