@@ -85,6 +85,13 @@ data class Site(
 data class SfxCacheEntry(
     @PrimaryKey val key: String,
     val translated: String,
+    /**
+     * When this translation was cached.
+     *
+     * The cache is written by the app alone, so it has to keep its own bound: a row older than a month goes, and the
+     * table keeps the newest few thousand. Without a time there is no age to measure, which is why the column exists.
+     */
+    val at: Long = 0,
 ) {
     companion object {
         fun keyOf(normalized: String, src: Lang, tgt: Lang) = "$normalized|${src.code}|${tgt.code}"

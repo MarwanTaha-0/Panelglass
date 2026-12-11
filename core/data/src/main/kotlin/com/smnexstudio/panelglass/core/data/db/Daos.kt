@@ -52,6 +52,33 @@ interface SfxCacheDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putAll(entries: List<SfxCacheEntry>)
 
+    /** Drops every row cached before [cutoff]. */
+    @Query("DELETE FROM sfx_cache WHERE `at` < :cutoff")
+    suspend fun deleteOlderThan(cutoff: Long)
+
+    /** Keeps the [SFX_LIMIT] newest rows. */
+    @Query("DELETE FROM sfx_cache WHERE `key` NOT IN (SELECT `key` FROM sfx_cache ORDER BY `at` DESC LIMIT $SFX_LIMIT)")
+    suspend fun trim()
+
+    /** Drops the keys of one chapter's sound effects, when that chapter goes. */
+    @Query("DELETE FROM sfx_cache WHERE `key` IN (:keys)")
+    suspend fun deleteKeys(keys: List<String>)
+
+    /** How many rows the cache holds: what Settings shows. */
+    @Query("SELECT COUNT(*) FROM sfx_cache")
+    suspend fun count(): Int
+
+    /**
+     * Writes [entries] and applies both limits in the same transaction, so the cache cannot grow past them and there is
+     * no sweep to remember: a month of rows, and the newest [SFX_LIMIT] of those.
+     */
+    @Transaction
+    suspend fun put(entries: List<SfxCacheEntry>, now: Long) {
+        putAll(entries)
+        deleteOlderThan(now - SFX_KEEP_MS)
+        trim()
+    }
+
     @Query("DELETE FROM sfx_cache")
     suspend fun clear()
 }
@@ -97,6 +124,10 @@ interface SeriesNotesDao {
     @Query("DELETE FROM series_notes WHERE seriesKey = :seriesKey")
     suspend fun delete(seriesKey: String)
 }
+
+/** How many sound-effect translations the cache keeps, and how long one may stay. */
+const val SFX_LIMIT = 5000
+const val SFX_KEEP_MS = 30L * 24 * 60 * 60 * 1000
 
 /**
  * How many visits the history keeps on disk, and how long one may stay.

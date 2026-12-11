@@ -24,7 +24,7 @@ import com.smnexstudio.panelglass.core.model.UserFont
  */
 object DbSchema {
     /** Bump this with the annotation; everything that needs the number reads it here. */
-    const val VERSION = 6
+    const val VERSION = 7
 }
 
 @Database(
@@ -47,7 +47,7 @@ abstract class PanelglassDb : RoomDatabase() {
 
     companion object {
         /** Every migration, in order. A version without a path here is rebuilt empty (`fallbackToDestructiveMigration`). */
-        val MIGRATIONS: Array<Migration> get() = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+        val MIGRATIONS: Array<Migration> get() = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
     }
 }
 
@@ -86,5 +86,18 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `glossary` ADD COLUMN `pronoun` TEXT")
         db.execSQL("CREATE TABLE IF NOT EXISTS `series_notes` (`seriesKey` TEXT NOT NULL, `notes` TEXT NOT NULL, PRIMARY KEY(`seriesKey`))")
+    }
+}
+
+/**
+ * 6 -> 7: the sound-effect cache gains the time each row was written, so it can be held to an age as well as a count.
+ *
+ * Rows written before this have no time and get 0, which is older than any cut-off, so they go on the next write. That
+ * is the intended reading - they are the oldest rows the cache has - and it is a cache: losing a row costs one more
+ * translation, never anything the user wrote.
+ */
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `sfx_cache` ADD COLUMN `at` INTEGER NOT NULL DEFAULT 0")
     }
 }

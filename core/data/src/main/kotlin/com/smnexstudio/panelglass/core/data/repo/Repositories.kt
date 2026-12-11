@@ -32,12 +32,30 @@ class SiteRepository @Inject constructor(private val db: PanelglassDb) {
 
 @Singleton
 class SfxCacheRepository @Inject constructor(private val db: PanelglassDb) {
+    /** The clock [store] measures the cache's age against; tests set it. */
+    internal var now: () -> Long = System::currentTimeMillis
+
     suspend fun lookup(keys: Collection<String>): Map<String, String> =
         if (keys.isEmpty()) emptyMap() else db.sfxCache().getAll(keys.toList()).associate { it.key to it.translated }
 
+    /**
+     * Writes [entries] with the time they were cached, and applies the cache's limits in the same transaction: a row older
+     * than a month goes, and the table keeps the newest [SFX_LIMIT]. The cache is written by the app alone, so nothing
+     * outside it asks it to stop growing - it has to keep its own bound.
+     */
     suspend fun store(entries: Map<String, String>) {
-        if (entries.isNotEmpty()) db.sfxCache().putAll(entries.map { SfxCacheEntry(it.key, it.value) })
+        if (entries.isEmpty()) return
+        val at = now()
+        db.sfxCache().put(entries.map { SfxCacheEntry(it.key, it.value, at) }, at)
     }
+
+    /** Drops the cached translations of one chapter's text, when that chapter is deleted. */
+    suspend fun forget(keys: Collection<String>) {
+        if (keys.isNotEmpty()) db.sfxCache().deleteKeys(keys.toList())
+    }
+
+    /** How many rows the cache holds: what Settings shows. */
+    suspend fun count(): Int = db.sfxCache().count()
 
     suspend fun clear() = db.sfxCache().clear()
 }

@@ -16,7 +16,9 @@ import com.smnexstudio.panelglass.core.data.studio.TrashedPage
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.Manga
+import com.smnexstudio.panelglass.core.model.SfxCacheEntry
 import com.smnexstudio.panelglass.core.model.StudioPage
+import com.smnexstudio.panelglass.core.model.TextNorm
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -124,6 +126,9 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
         )
         // Bytes are counted before anything moves: after the move they are the trash's, not the library's.
         var bytes = pages.sumOf { files.pageBytes(it.dir) } + files.cover(manga.id).length()
+        // The series' sound-effect translations go with it: they are the cache's, and a cache of a series nobody has any
+        // more is exactly the kind of thing that piles up unseen.
+        forgetSfx(bubbles, manga)
         var pageCount = pages.size
         val index = trash.load().toMutableList()
         // A chapter or a page deleted from this series earlier joins the series' own entry, so the trash never lists a
@@ -157,6 +162,7 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
         var snapshot = TrashSnapshot(
             chapters = listOf(TrashedChapter(chapter, pages.map { p -> TrashedPage(p, bubbles.filter { it.pageId == p.id }) })),
         )
+        dao.manga(chapter.mangaId)?.let { forgetSfx(bubbles, it) }
         var bytes = pages.sumOf { files.pageBytes(it.dir) }
         var pageCount = pages.size
         val index = trash.load().toMutableList()
@@ -186,6 +192,21 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
         settle(index)
     }
 
+    /**
+     * Forgets the sound-effect translations a chapter's bubbles used, when that chapter goes.
+     *
+     * The cache's key is the text plus the two languages, so it can be rebuilt from what the bubbles said - which means
+     * the same text in another chapter goes too. That is the accuracy the cache allows: the alternative is keeping every
+     * translation of a deleted chapter for ever, and it is a cache, so the cost of a wrong removal is one more
+     * translation later, never anything the user wrote.
+     */
+    private suspend fun forgetSfx(bubbles: List<Bubble>, manga: Manga) {
+        val texts = bubbles.mapNotNull { it.sourceText.takeIf { t -> t.isNotBlank() } }.distinct()
+        if (texts.isEmpty()) return
+        val keys = texts.map { SfxCacheEntry.keyOf(TextNorm.sfxKey(it), manga.srcLang, manga.tgtLang) }.distinct()
+        db.sfxCache().deleteKeys(keys)
+    }
+
     /** Removes [pageIds] from their chapters, closing the gaps they leave, and puts them in the trash. */
     suspend fun deletePages(pageIds: Collection<Long>) = trashLock.withLock {
         if (pageIds.isEmpty()) return@withLock
@@ -195,6 +216,7 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
         val bubbles = dao.bubblesOfPages(pages.map { it.id })
         val chapters = pages.map { it.chapterId }.distinct().mapNotNull { dao.chapter(it) }
         if (chapters.isEmpty()) return@withLock
+        dao.manga(chapters.first().mangaId)?.let { forgetSfx(bubbles, it) }
         val id = newTrashId()
         val snapshot = TrashSnapshot(
             chapters = chapters.map { c ->
