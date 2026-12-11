@@ -397,6 +397,14 @@ class StudioTranslator @Inject constructor(
                 continue
             }
             ready(ChapterRun(chapterId, RunPhase.TRANSLATING, done, toTranslate, last, failedPages))
+            // A page the read pass could not decode carries no detected regions at all, so translating it would do
+            // nothing but mark it translated: the chapter would read as finished with an untranslated page inside it,
+            // and the mark the read pass left on that page would be cleared on the way. It counts as a page that failed
+            // and stays unmarked, so the next run tries it again and the chapter is left unsaved rather than half-done.
+            if (StudioStage.DETECTED !in page.stages) {
+                failedPages++
+                continue
+            }
             try {
                 context = translatePage(page, cfg, context)
             } catch (e: EngineException) {
