@@ -3,7 +3,9 @@ package com.smnexstudio.panelglass.feature.browser.block
 import android.content.Context
 import com.smnexstudio.panelglass.feature.browser.MemoryDataStore
 import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.data.block.BlockListOutcome
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.data.work.StopSignal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -35,6 +37,8 @@ class BlockListRepositoryTest {
     /** URL → (status, body); a URL missing here fails as if the host were unreachable. */
     private val replies = HashMap<String, Pair<Int, String>>()
     private val asked = mutableListOf<String>()
+    /** Called with each URL before it is answered, so a test can ask for a stop at a chosen point of the fetch. */
+    private var onRequest: ((String) -> Unit)? = null
     private val dir get() = File(context.filesDir, "blocklist")
 
     private val adguard = BlockListRepository.SOURCES[0].urls[0]
@@ -48,6 +52,7 @@ class BlockListRepositoryTest {
     private val http = OkHttpClient.Builder().addInterceptor { chain ->
         val url = chain.request().url.toString()
         synchronized(asked) { asked += url }
+        onRequest?.invoke(url)
         val (code, body) = replies[url] ?: throw IOException("unreachable: $url")
         Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("x")
             .body(body.toResponseBody("text/plain".toMediaType())).build()
@@ -97,16 +102,55 @@ class BlockListRepositoryTest {
         assertTrue(r.list.value.blocksHost("p3.cachedpop.example"))
     }
 
-    /** Update tapped while the daily refresh runs: it joins that fetch and gets its answer, not a "failed". */
-    @Test fun anUpdateDuringARefreshSharesItsResult() = runBlocking<Unit> {
+    /**
+     * Update tapped while the daily refresh runs: it fetches for itself rather than joining, because it carries a
+     * Cancel the daily fetch has no way to read, and a Cancel that cannot stop the thing it names is a lie. Both land
+     * the same lists, and each source is written whole under the mutex, so neither leaves a torn file behind.
+     */
+    @Test fun anUpdateDuringARefreshFetchesForItselfAndBothLandTheLists() = runBlocking<Unit> {
         replies[adguard] = 200 to hosts("ads.example")
         replies[hagezi] = 200 to adblock("pop.example")
         val r = repo()
         val daily = async(Dispatchers.IO) { r.refresh() }
-        val update = async(Dispatchers.IO) { r.updateNow() }
+        val update = async(Dispatchers.IO) { r.updateNow(StopSignal()) }
         assertTrue(daily.await())
-        assertTrue("the second caller is not told it failed", update.await())
-        assertTrue("one fetch per list, not two", asked.count { it == adguard } <= 2)
+        assertEquals("the tap is not told it failed", BlockListOutcome.UPDATED, update.await())
+        assertTrue(r.list.value.blocksHost("h2.ads.example"))
+        assertTrue(r.list.value.blocksHost("p2.pop.example"))
+    }
+
+    /** Stopped before the first source: nothing is fetched, and every list already cached stays exactly as it was. */
+    @Test fun aStopBeforeTheFirstSourceFetchesNothingAndKeepsTheCache() = runBlocking<Unit> {
+        dir.mkdirs()
+        File(dir, "ads.txt").writeText(hosts("kept.example"))
+        File(dir, "popups.txt").writeText(adblock("keptpop.example"))
+        val ads = File(dir, "ads.txt").readText()
+        val popups = File(dir, "popups.txt").readText()
+        replies[adguard] = 200 to hosts("fresh.example")
+        replies[hagezi] = 200 to adblock("freshpop.example")
+        val stop = StopSignal().apply { ask() }
+        assertEquals(BlockListOutcome.STOPPED, repo().updateNow(stop))
+        assertTrue("nothing was downloaded", asked.isEmpty())
+        assertEquals(ads, File(dir, "ads.txt").readText())
+        assertEquals(popups, File(dir, "popups.txt").readText())
+    }
+
+    /** Stopped after the ad list landed: that list keeps its fresh copy, the pop-up list keeps its old one. */
+    @Test fun aStopBetweenSourcesKeepsWhatLandedAndLeavesTheRestAsItWas() = runBlocking<Unit> {
+        dir.mkdirs()
+        File(dir, "popups.txt").writeText(adblock("oldpop.example"))
+        val oldPopups = File(dir, "popups.txt").readText()
+        replies[adguard] = 200 to hosts("fresh.example")
+        replies[hagezi] = 200 to adblock("newpop.example")
+        val stop = StopSignal()
+        // Asked while the ad list downloads, so the pop-up list is where the fetch reads the flag - the gap between
+        // two sources, which is the only place a stop can land without a half-written list.
+        onRequest = { if (it == adguard) stop.ask() }
+        val r = repo()
+        assertEquals(BlockListOutcome.STOPPED, r.updateNow(stop))
+        assertTrue(File(dir, "ads.txt").readText().contains("fresh.example"))
+        assertEquals(oldPopups, File(dir, "popups.txt").readText())
+        assertFalse("the pop-up list was not fetched", asked.contains(hagezi))
     }
 
     /** One source failing keeps its own last copy in the merge while the other refreshes. */

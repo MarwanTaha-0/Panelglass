@@ -7,6 +7,7 @@ import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.Lang
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -19,6 +20,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -202,6 +204,34 @@ class SettingsViewModelTest {
         vm.updateBlockLists()
         withTimeout(5_000) { vm.blockListUpdate.first { it == BlockListUpdate.FAILED } }
         assertEquals(2, rig.blockListUpdates)
+    }
+
+    @Test fun cancellingAnUpdateAsksTheFetchThatIsRunningToStop() = runBlocking<Unit> {
+        // The row's Cancel reaches the fetch rather than the screen: what stops is the download, and it stops between
+        // sources so the list already cached stays whole.
+        val vm = vm()
+        rig.blockListHold = CompletableDeferred()
+        vm.updateBlockLists()
+        withTimeout(5_000) { vm.blockListUpdate.first { it == BlockListUpdate.RUNNING } }
+        val stop = rig.lastStop
+        assertNotNull("the update was handed a stop it can read", stop)
+        vm.cancelBlockListUpdate()
+        assertTrue("the fetch sees the ask", stop!!.asked())
+        rig.blockListHold!!.complete(Unit)
+    }
+
+    @Test fun aStoppedUpdateIsToldApartFromAFailedOne() = runBlocking<Unit> {
+        // His own tap is not the network failing: the row says the update stopped and his lists are as they were,
+        // where a broken fetch would say it failed.
+        val vm = vm()
+        rig.blockListsUpdate = false
+        val hold = CompletableDeferred<Unit>().also { rig.blockListHold = it }
+        vm.updateBlockLists()
+        withTimeout(5_000) { vm.blockListUpdate.first { it == BlockListUpdate.RUNNING } }
+        vm.cancelBlockListUpdate()
+        hold.complete(Unit)
+        withTimeout(5_000) { while (vm.blockListUpdate.value == BlockListUpdate.RUNNING) delay(10) }
+        assertEquals(BlockListUpdate.STOPPED, vm.blockListUpdate.value)
     }
 
     @Test fun theGlossaryIsCountedAcrossSeries() = runBlocking<Unit> {

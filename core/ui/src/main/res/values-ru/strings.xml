@@ -835,6 +835,7 @@
     <string name="set_update_now">Обновить</string>
     <string name="set_updating">Обновление…</string>
     <string name="set_update_failed">Не удалось обновить; используются прежние списки</string>
+    <string name="set_update_stopped">Обновление остановлено; используются сохранённые списки</string>
     <string name="set_history_section">История</string>
     <string name="set_cache_title">Кэш переведённых страниц</string>
     <string name="set_cache_note">Чтобы просмотренная страница открывалась сразу · %1$s</string>

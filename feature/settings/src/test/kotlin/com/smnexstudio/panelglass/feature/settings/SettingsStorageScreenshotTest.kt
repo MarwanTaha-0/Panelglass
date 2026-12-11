@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.test.core.app.ApplicationProvider
@@ -18,6 +19,7 @@ import com.smnexstudio.panelglass.core.ui.PanelglassTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -245,6 +247,39 @@ class SettingsStorageScreenshotTest {
         compose.onNodeWithText(compose.activity.getString(title)).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
         capture(name)
+    }
+
+    /**
+     * The block-list row while an update runs: it carries Cancel now, which is the one thing he can do to a fetch
+     * that is already going. Held open by the rig, because the real fetch would finish before the frame was drawn.
+     */
+    @Test
+    fun theRunningBlockListUpdateIsDrawnInArabic() = blockListRunning("settings-blocklist-running-ar")
+
+    /** The same row in the same state in English. */
+    @Test
+    @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
+    fun theRunningBlockListUpdateIsDrawnInEnglish() = blockListRunning("settings-blocklist-running-en")
+
+    private fun blockListRunning(name: String) {
+        rig = SettingsRig(ApplicationProvider.getApplicationContext())
+        val vm = rig.vm()
+        rig.blockListHold = CompletableDeferred()
+        compose.setContent {
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) { SettingsScreen(vm = vm) }
+            }
+        }
+        compose.onNodeWithText(compose.activity.getString(UiR.string.nav_sites)).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        vm.updateBlockLists()
+        compose.waitForIdle()
+        // The row sits below the fold on this page; the frame is of the row, so it has to be on screen to be captured.
+        compose.onNodeWithText(compose.activity.getString(UiR.string.set_block_lists)).performScrollTo()
+        compose.waitForIdle()
+        capture(name)
+        rig.blockListHold!!.complete(Unit)
     }
 
     /** The window is drawn into a bitmap directly: captureToImage waits for a redraw Robolectric never performs. */

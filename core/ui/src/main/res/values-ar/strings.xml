@@ -867,6 +867,7 @@
     <string name="set_update_now">تحديث</string>
     <string name="set_updating">جارٍ التحديث…</string>
     <string name="set_update_failed">تعذّر التحديث؛ تبقى القوائم الأخيرة قيد الاستخدام</string>
+    <string name="set_update_stopped">وقفت التحديث؛ شغّال على القوائم المحفوظة عندك</string>
     <string name="set_history_section">السجل</string>
     <string name="set_cache_title">التخزين المؤقت للصفحات المترجمة</string>
     <string name="set_cache_note">تُحفظ لتفتح الصفحة التي رأيتها فورًا · %1$s</string>

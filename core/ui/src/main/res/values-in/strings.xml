@@ -787,6 +787,7 @@
     <string name="set_update_now">Perbarui</string>
     <string name="set_updating">Memperbarui…</string>
     <string name="set_update_failed">Gagal memperbarui; daftar terakhir tetap dipakai</string>
+    <string name="set_update_stopped">Pembaruan dihentikan; daftar yang sudah tersimpan tetap dipakai</string>
     <string name="set_history_section">Riwayat</string>
     <string name="set_cache_title">Cache halaman terjemahan</string>
     <string name="set_cache_note">Agar halaman yang pernah dilihat langsung terbuka · %1$s</string>

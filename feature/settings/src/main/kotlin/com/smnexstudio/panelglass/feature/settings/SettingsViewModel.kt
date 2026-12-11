@@ -7,7 +7,9 @@ import com.smnexstudio.panelglass.core.data.backup.BackupException
 import com.smnexstudio.panelglass.core.data.backup.BackupFile
 import com.smnexstudio.panelglass.core.data.backup.BackupProblem
 import com.smnexstudio.panelglass.core.data.backup.BackupSummary
+import com.smnexstudio.panelglass.core.data.block.BlockListOutcome
 import com.smnexstudio.panelglass.core.data.block.BlockListUpdater
+import com.smnexstudio.panelglass.core.data.work.StopSignal
 import com.smnexstudio.panelglass.core.data.db.GlossarySummary
 import com.smnexstudio.panelglass.core.data.repo.GlossaryRepository
 import com.smnexstudio.panelglass.core.data.cache.PatchCache
@@ -137,8 +139,11 @@ sealed interface BackupUi {
  */
 enum class BackupFailure { WRITE, UNREADABLE, NEWER, RESTORE }
 
-/** Settings › Reader › Block lists › Update. */
-enum class BlockListUpdate { IDLE, RUNNING, DONE, FAILED }
+/**
+ * Settings > Reader > Block lists > Update. [STOPPED] is the user's own tap, so it is told apart from [FAILED]: the
+ * sentence after a stop says the lists he had are still in use, which is a different thing from a fetch that broke.
+ */
+enum class BlockListUpdate { IDLE, RUNNING, DONE, FAILED, STOPPED }
 
 /** A cloud Try that has not answered in this long is stopped as "took too long". */
 internal const val TRY_TIMEOUT_MS = 45_000L
@@ -376,12 +381,31 @@ class SettingsViewModel @Inject constructor(
 
     private val _blockListUpdate = MutableStateFlow(BlockListUpdate.IDLE)
     val blockListUpdate: StateFlow<BlockListUpdate> = _blockListUpdate
+
+    /** The fetch under way, so the row's Cancel has something to ask. Null when nothing is running. */
+    private var blockListStop: StopSignal? = null
+
     fun updateBlockLists() {
         if (_blockListUpdate.value == BlockListUpdate.RUNNING) return
+        val stop = StopSignal()
+        blockListStop = stop
         viewModelScope.launch {
             _blockListUpdate.value = BlockListUpdate.RUNNING
-            _blockListUpdate.value = if (blockLists.updateNow()) BlockListUpdate.DONE else BlockListUpdate.FAILED
+            _blockListUpdate.value = when (blockLists.updateNow(stop)) {
+                BlockListOutcome.UPDATED -> BlockListUpdate.DONE
+                BlockListOutcome.FAILED -> BlockListUpdate.FAILED
+                BlockListOutcome.STOPPED -> BlockListUpdate.STOPPED
+            }
+            blockListStop = null
         }
+    }
+
+    /**
+     * Stops the update at its next source, which is the only place a stop can land without leaving a half-written
+     * list behind. Safe to tap when nothing is running: there is nothing to ask, and the row is already idle.
+     */
+    fun cancelBlockListUpdate() {
+        blockListStop?.ask()
     }
 
     // ---- storage --------------------------------------------------------------------------------

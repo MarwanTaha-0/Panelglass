@@ -787,6 +787,7 @@
     <string name="set_update_now">更新</string>
     <string name="set_updating">更新中…</string>
     <string name="set_update_failed">更新できませんでした。前回のリストを使い続けます</string>
+    <string name="set_update_stopped">更新を停止しました。保存済みのリストを使っています</string>
     <string name="set_history_section">履歴</string>
     <string name="set_cache_title">翻訳済みページのキャッシュ</string>
     <string name="set_cache_note">一度見たページをすぐ開くために保存・%1$s</string>

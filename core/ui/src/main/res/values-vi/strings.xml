@@ -787,6 +787,7 @@
     <string name="set_update_now">Cập nhật</string>
     <string name="set_updating">Đang cập nhật…</string>
     <string name="set_update_failed">Không cập nhật được; vẫn dùng danh sách cũ</string>
+    <string name="set_update_stopped">Đã dừng cập nhật; vẫn dùng danh sách đã lưu</string>
     <string name="set_history_section">Lịch sử</string>
     <string name="set_cache_title">Bộ nhớ đệm trang đã dịch</string>
     <string name="set_cache_note">Lưu để trang đã xem mở ngay · %1$s</string>

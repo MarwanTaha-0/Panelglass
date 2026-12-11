@@ -3,7 +3,9 @@ package com.smnexstudio.panelglass.feature.settings
 import android.content.Context
 import androidx.room.Room
 import com.smnexstudio.panelglass.core.data.backup.AppBackup
+import com.smnexstudio.panelglass.core.data.block.BlockListOutcome
 import com.smnexstudio.panelglass.core.data.block.BlockListUpdater
+import com.smnexstudio.panelglass.core.data.work.StopSignal
 import com.smnexstudio.panelglass.core.data.cache.PatchCache
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.repo.GlossaryRepository
@@ -28,6 +30,7 @@ import com.smnexstudio.panelglass.core.engine.mt.PackManager
 import com.smnexstudio.panelglass.core.engine.mt.PairTranslator
 import com.smnexstudio.panelglass.core.ocr.LamaStore
 import com.smnexstudio.panelglass.core.ocr.MangaOcrStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import java.io.File
@@ -50,7 +53,16 @@ internal class SettingsRig(private val context: Context) {
     /** Settings › Reader › Block lists › Update: answers [blockListsUpdate] and counts the calls. */
     var blockListsUpdate = true
     var blockListUpdates = 0
+
+    /** The stop the last update was handed, so a test can check that Cancel reaches the fetch that is running. */
+    var lastStop: StopSignal? = null
         private set
+
+    /**
+     * Set to hold the fetch open, so a test has a running update to cancel; the real one is a download, and a fake
+     * that answers at once would finish before the Cancel could be tapped. Completing it lets the fetch return.
+     */
+    var blockListHold: CompletableDeferred<Unit>? = null
     lateinit var registry: EngineRegistry
         private set
     private val models = TestViewModels()
@@ -79,7 +91,18 @@ internal class SettingsRig(private val context: Context) {
             settings, history, registry, gemini, context, ModelStores(context, downloads), packs,
             MangaOcrStore(context, downloads), LamaStore(context, downloads), studio, AppUpdates(context, downloads, settings),
             patchCache, glossary, object : BlockListUpdater {
-                override suspend fun updateNow(): Boolean { blockListUpdates++; return blockListsUpdate }
+                override suspend fun updateNow(stop: StopSignal): BlockListOutcome {
+                    blockListUpdates++
+                    lastStop = stop
+                    blockListHold?.await()
+                    return when {
+                        blockListsUpdate -> BlockListOutcome.UPDATED
+                        // A stop asked for mid-fetch is what the row's Cancel does; the fake reports it as such rather
+                        // than as a failure, which is the distinction the screen turns into "idle" instead of "failed".
+                        stop.asked() -> BlockListOutcome.STOPPED
+                        else -> BlockListOutcome.FAILED
+                    }
+                }
             },
             backup,
         ))

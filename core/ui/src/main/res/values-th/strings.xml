@@ -787,6 +787,7 @@
     <string name="set_update_now">อัปเดต</string>
     <string name="set_updating">กำลังอัปเดต…</string>
     <string name="set_update_failed">อัปเดตไม่ได้ ยังใช้รายการล่าสุดอยู่</string>
+    <string name="set_update_stopped">หยุดอัปเดตแล้ว ยังใช้รายการที่บันทึกไว้</string>
     <string name="set_history_section">ประวัติ</string>
     <string name="set_cache_title">แคชหน้าที่แปลแล้ว</string>
     <string name="set_cache_note">เก็บไว้เพื่อให้หน้าที่เคยดูเปิดได้ทันที · %1$s</string>

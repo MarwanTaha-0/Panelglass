@@ -871,6 +871,7 @@
     <string name="set_update_now">Update</string>
     <string name="set_updating">Updating…</string>
     <string name="set_update_failed">Could not update; the last lists stay in use</string>
+    <string name="set_update_stopped">Update stopped; using the lists already saved</string>
     <string name="set_history_section">History</string>
     <string name="set_cache_title">Translated pages cache</string>
     <string name="set_cache_note">Kept so a page you saw opens at once · %1$s</string>

@@ -1,8 +1,10 @@
 package com.smnexstudio.panelglass.feature.browser.block
 
+import com.smnexstudio.panelglass.core.data.block.BlockListOutcome
 import com.smnexstudio.panelglass.core.data.block.BlockListUpdater
 import android.content.Context
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.data.work.StopSignal
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -97,8 +99,24 @@ class BlockListRepository @Inject constructor(
     private var inFlight: Deferred<Boolean>? = null
     private val inFlightLock = Any()
 
-    /** Settings › Sites › Block lists › Update: the same fetch as the daily one, now. */
-    override suspend fun updateNow(): Boolean = refresh()
+    /**
+     * Settings > Sites > Block lists > Update: a fetch of his own, which he can stop.
+     *
+     * Not the shared one: the daily refresh has no stop to read, so joining it would put a Cancel button on a fetch
+     * that cannot be stopped, and a button that does nothing is worse than no button. The two cannot fight over the
+     * cache either - every write lands through the mutex as a temporary file renamed into place, which is the same
+     * path a single fetch uses.
+     */
+    override suspend fun updateNow(stop: StopSignal): BlockListOutcome {
+        val changed = refreshSources(stop)
+        // Asked before "changed" is read: a stop that landed after the ad list and before the pop-up list did change
+        // one of the two, and calling that "updated" would leave him thinking both had arrived.
+        return when {
+            stop.asked() -> BlockListOutcome.STOPPED
+            changed -> BlockListOutcome.UPDATED
+            else -> BlockListOutcome.FAILED
+        }
+    }
 
     /**
      * Fetches every source; true when at least one fresh list replaced its cache. ensureLoaded is called from the
@@ -109,10 +127,14 @@ class BlockListRepository @Inject constructor(
         inFlight?.takeIf { it.isActive } ?: scope.async { refreshSources() }.also { inFlight = it }
     }.await()
 
-    private suspend fun refreshSources(): Boolean {
+    private suspend fun refreshSources(stop: StopSignal = StopSignal()): Boolean {
         var changed = false
         for (source in SOURCES) {
+            // Asked here, before a source is fetched and not inside one: a source is one download that either lands
+            // whole or not at all, so this is the point a stop leaves the cache as consistent as a finished run would.
+            if (stop.asked()) return changed
             for (url in source.urls) {
+                if (stop.asked()) return changed
                 val text = fetch(url) ?: continue
                 if (BlockList.parse(text).size < source.minHosts) continue
                 mutex.withLock {

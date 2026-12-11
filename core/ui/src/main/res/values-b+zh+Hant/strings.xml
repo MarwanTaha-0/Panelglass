@@ -787,6 +787,7 @@
     <string name="set_update_now">更新</string>
     <string name="set_updating">正在更新…</string>
     <string name="set_update_failed">無法更新；繼續使用上次的清單</string>
+    <string name="set_update_stopped">已停止更新；正在使用已儲存的清單</string>
     <string name="set_history_section">記錄</string>
     <string name="set_cache_title">已翻譯頁面快取</string>
     <string name="set_cache_note">儲存後，看過的頁面可立即開啟 · %1$s</string>

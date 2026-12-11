@@ -803,6 +803,7 @@
     <string name="set_update_now">अपडेट करें</string>
     <string name="set_updating">अपडेट हो रहा है…</string>
     <string name="set_update_failed">अपडेट नहीं हो सका; पिछली सूचियाँ ही चलेंगी</string>
+    <string name="set_update_stopped">अपडेट रोक दिया; सहेजी गई सूचियाँ ही चल रही हैं</string>
     <string name="set_history_section">इतिहास</string>
     <string name="set_cache_title">अनुवादित पेज कैश</string>
     <string name="set_cache_note">ताकि देखा हुआ पेज तुरंत खुले · %1$s</string>

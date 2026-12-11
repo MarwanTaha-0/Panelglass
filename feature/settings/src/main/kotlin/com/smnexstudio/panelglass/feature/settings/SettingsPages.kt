@@ -678,10 +678,19 @@ private fun ReaderPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                 when (update) {
                     BlockListUpdate.RUNNING -> stringResource(UiR.string.set_updating)
                     BlockListUpdate.FAILED -> stringResource(UiR.string.set_update_failed)
+                    BlockListUpdate.STOPPED -> stringResource(UiR.string.set_update_stopped)
                     else -> blockListAge(s.blockListUpdatedAt)
                 },
-                action = if (update == BlockListUpdate.RUNNING) null else stringResource(UiR.string.set_update_now),
-                onAction = { vm.updateBlockLists() },
+                // Cancel while it runs: a fetch of two lists can take a while on a bad line, and the row used to offer
+                // nothing at all until it finished.
+                action = if (update == BlockListUpdate.RUNNING) {
+                    stringResource(UiR.string.action_cancel)
+                } else {
+                    stringResource(UiR.string.set_update_now)
+                },
+                onAction = {
+                    if (update == BlockListUpdate.RUNNING) vm.cancelBlockListUpdate() else vm.updateBlockLists()
+                },
                 below = if (update == BlockListUpdate.RUNNING) ({
                     LinearProgressIndicator(color = Tokens.Yellow, trackColor = Tokens.Border, modifier = Modifier.fillMaxWidth().padding(top = 10.dp, end = 8.dp))
                 }) else null,

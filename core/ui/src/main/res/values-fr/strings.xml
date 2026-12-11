@@ -803,6 +803,7 @@
     <string name="set_update_now">Mettre à jour</string>
     <string name="set_updating">Mise à jour…</string>
     <string name="set_update_failed">Mise à jour impossible ; les dernières listes restent utilisées</string>
+    <string name="set_update_stopped">Mise à jour arrêtée ; les listes déjà enregistrées restent utilisées</string>
     <string name="set_history_section">Historique</string>
     <string name="set_cache_title">Cache des pages traduites</string>
     <string name="set_cache_note">Pour qu’une page déjà vue s’ouvre aussitôt · %1$s</string>

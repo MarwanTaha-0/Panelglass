@@ -803,6 +803,7 @@
     <string name="set_update_now">Actualizar</string>
     <string name="set_updating">Actualizando…</string>
     <string name="set_update_failed">No se pudo actualizar; se siguen usando las últimas listas</string>
+    <string name="set_update_stopped">Actualización detenida; se usan las listas ya guardadas</string>
     <string name="set_history_section">Historial</string>
     <string name="set_cache_title">Caché de páginas traducidas</string>
     <string name="set_cache_note">Para que una página vista se abra al instante · %1$s</string>

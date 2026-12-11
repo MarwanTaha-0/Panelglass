@@ -803,6 +803,7 @@
     <string name="set_update_now">Aggiorna</string>
     <string name="set_updating">Aggiornamento…</string>
     <string name="set_update_failed">Aggiornamento non riuscito; restano in uso gli ultimi elenchi</string>
+    <string name="set_update_stopped">Aggiornamento interrotto; restano in uso gli elenchi già salvati</string>
     <string name="set_history_section">Cronologia</string>
     <string name="set_cache_title">Cache delle pagine tradotte</string>
     <string name="set_cache_note">Così una pagina già vista si apre subito · %1$s</string>
