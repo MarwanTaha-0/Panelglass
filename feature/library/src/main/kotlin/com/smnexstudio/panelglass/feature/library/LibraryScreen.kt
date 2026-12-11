@@ -227,6 +227,9 @@ fun LibraryScreen(
         // Only a pair that differs from Settings is pinned to the site; otherwise it follows Settings.
         vm.add(n, u, src.takeIf { it != settings.defaultSourceLang }, tgt.takeIf { it != settings.defaultTargetLang })
         adding = false
+        // The list the new site lands in is the one the search filtered: a site whose name and host do not contain what
+        // he typed was saved and then not shown, under a line saying no site matched. The search starts over.
+        query = ""
     }
 
     opening?.let { site ->

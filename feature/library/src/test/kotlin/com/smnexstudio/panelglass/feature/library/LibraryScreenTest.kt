@@ -131,6 +131,23 @@ class LibraryScreenTest {
         compose.onNodeWithText(s(UiR.string.library_add_site_row)).assertExists()
     }
 
+    /**
+     * A site added while the field had text was saved and then hidden by that text: the list went on filtering by what
+     * he had typed and the screen said no site matched, which reads as a failed add.
+     */
+    @Test fun aSiteAddedWhileSearchingIsNotHiddenByTheSearch() {
+        add("Inkwell", "https://comics.example.org/")
+        library()
+        waitFor("Inkwell")
+        compose.onNode(hasSetTextAction()).performTextInput("zzz")
+        waitGone("Inkwell")
+        compose.onNodeWithText(s(UiR.string.library_add_site_row)).tap()
+        compose.onNode(hasSetTextAction() and hasText(s(UiR.string.site_url))).performTextInput("https://moon.example.net/")
+        compose.onNode(hasSetTextAction() and hasText(s(UiR.string.site_name_optional))).performTextInput("Moonpress")
+        compose.onNodeWithText(s(UiR.string.action_add).uppercase()).tap()
+        waitFor("Moonpress")
+    }
+
     /** TalkBack can name every button on the list (each site card, its pin, the add row and search). */
     @Test fun everyControlHasALabel() {
         add("Inkwell", "https://comics.example.org/")
