@@ -30,6 +30,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.feature.studio.MemoryDataStore
 
 /**
  * My fonts' view model over the real font store and database: a picked font is added under its family name, a second
@@ -52,7 +54,7 @@ class FontsViewModelTest {
     @Before fun setUp() {
         Dispatchers.setMain(main)
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
-        store = UserFontStore(context, UserFontRepository(db))
+        store = UserFontStore(context, UserFontRepository(db, SettingsRepository(MemoryDataStore())))
         store.dir.deleteRecursively()
         picked = File(context.filesDir, "picked-fonts").apply { deleteRecursively(); mkdirs() }
         PickedFiles.files.clear()

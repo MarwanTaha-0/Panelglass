@@ -134,7 +134,7 @@ class ReviewSavingTest {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T = ReviewViewModel(
                 context, repo, translator, StudioRenderer(), ReviewMemory(), settings, GlossaryRepository(db),
-                LamaInpainter(LamaStore(context, downloads)), UserFontStore(context, UserFontRepository(db)),
+                LamaInpainter(LamaStore(context, downloads)), UserFontStore(context, UserFontRepository(db, settings)),
                 SavedStateHandle(mapOf("chapterId" to chapterId.toString())),
             ) as T
         }

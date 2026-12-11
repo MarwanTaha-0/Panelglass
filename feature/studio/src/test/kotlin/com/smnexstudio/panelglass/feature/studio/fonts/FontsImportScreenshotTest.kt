@@ -25,6 +25,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.feature.studio.MemoryDataStore
 
 /**
  * My fonts with a pick running, and after a pick was stopped: the spinner's new Cancel beside it, and the line that
@@ -45,7 +47,7 @@ class FontsImportScreenshotTest {
 
     @Before fun setUp() {
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
-        store = UserFontStore(context, UserFontRepository(db))
+        store = UserFontStore(context, UserFontRepository(db, SettingsRepository(MemoryDataStore())))
         store.dir.deleteRecursively()
         picked = File(context.filesDir, "picked-fonts").apply { deleteRecursively(); mkdirs() }
         PickedFiles.files.clear()
