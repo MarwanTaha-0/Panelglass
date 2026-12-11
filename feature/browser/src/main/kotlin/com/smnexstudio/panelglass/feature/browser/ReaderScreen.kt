@@ -408,17 +408,22 @@ fun ReaderScreen(
     // still open, on a screen he had only stepped away from. So the close handlers below are the only callers.
     val wipeClosedWindow: () -> Unit = {
         val store = privateStore
-        if (store != null) {
-            // The store knows what it kept: a profile is deleted whole, a shared jar is cleared the way it always was.
-            // An empty set means everything went, and only then is the marker from the open no longer owed.
-            closePrivateWindow(
-                store = store,
-                // On this thread, before the erase: the reader is leaving and its view model destroys the WebView as the
-                // screen goes, so the store must not be left pointing at an instance that will answer nothing.
-                releaseWebView = { privateWebView.value = null },
-                scope = CoroutineScope(Dispatchers.IO),
-                forgetMarker = { PrivateWipePending.clear(context) },
-            )
+        // The session owns the fact that this exit wipes: it forgets the parked page and runs the wipe through the one
+        // entry point every close shares. Without it the answer lived in which handler ran, which is the shape
+        // [PrivateWindowSession] was written to replace.
+        PrivateWindowSession.close {
+            if (store != null) {
+                // The store knows what it kept: a profile is deleted whole, a shared jar is cleared the way it always
+                // was. An empty set means everything went, and only then is the marker from the open no longer owed.
+                closePrivateWindow(
+                    store = store,
+                    // On this thread, before the erase: the reader is leaving and its view model destroys the WebView as
+                    // the screen goes, so the store must not be left pointing at an instance that will answer nothing.
+                    releaseWebView = { privateWebView.value = null },
+                    scope = CoroutineScope(Dispatchers.IO),
+                    forgetMarker = { PrivateWipePending.clear(context) },
+                )
+            }
         }
     }
 
