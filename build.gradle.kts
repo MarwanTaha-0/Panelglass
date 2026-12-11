@@ -84,3 +84,23 @@ subprojects {
     pluginManager.withPlugin("com.android.application") { wireCoverage(android = true) }
     pluginManager.withPlugin("org.jetbrains.kotlin.jvm") { wireCoverage(android = false) }
 }
+
+// ---------------------------------------------------------------------------
+// Build-speed measurement. Off unless panelglass.taskTimings is set; one line per
+// task start and end so a CI log says where the time actually went.
+// ---------------------------------------------------------------------------
+if (providers.gradleProperty("panelglass.taskTimings").isPresent) {
+    val buildStart = System.nanoTime()
+    val taskStart = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    fun since(t: Long) = (System.nanoTime() - t) / 1_000_000
+    gradle.taskGraph.whenReady {
+        println("TIMING configuration ${since(buildStart)}ms")
+    }
+    gradle.taskGraph.beforeTask { task ->
+        taskStart[task.path] = System.nanoTime()
+        println("TIMING start ${task.path} ${since(buildStart)}ms")
+    }
+    gradle.taskGraph.afterTask { task ->
+        println("TIMING end ${task.path} ${since(taskStart[task.path] ?: buildStart)}ms")
+    }
+}
