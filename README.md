@@ -1,563 +1,371 @@
 <p align="center">
-  <img src="docs/assets/logo.svg" alt="Panelglass logo - AI Manga Translator for Android" width="112">
+  <img src="docs/assets/logo.svg" alt="Panelglass" width="112">
 </p>
 
-<h1 align="center">Panelglass – AI Manga, Manhwa &amp; Webtoon Translator for Android</h1>
+<h1 align="center">Panelglass</h1>
 
 <p align="center">
-  <strong>Read manga, manhwa, manhua and webtoons in your language. Translate comic pages in real time, directly inside
-  the reader, with AI-powered translation – even offline.</strong>
-</p>
-
-<p align="center">
-  <a href="https://github.com/smnexstudio/Panelglass/releases/latest"><img src="https://img.shields.io/github/v/release/smnexstudio/Panelglass?style=for-the-badge&label=Latest%20Release" alt="Latest release"></a>
-  <a href="https://github.com/smnexstudio/Panelglass/stargazers"><img src="https://img.shields.io/github/stars/smnexstudio/Panelglass?style=for-the-badge" alt="GitHub stars"></a>
-  <a href="https://github.com/smnexstudio/Panelglass/blob/main/LICENSE"><img src="https://img.shields.io/github/license/smnexstudio/Panelglass?style=for-the-badge" alt="License"></a>
-  <a href="https://github.com/smnexstudio/Panelglass"><img src="https://img.shields.io/badge/Platform-Android%2012%2B-green?style=for-the-badge" alt="Android 12+"></a>
+  <strong>An Android comic translator: it reads the page, erases the original lettering and draws the translation into
+  the same bubbles, in the reader or across a whole folder of chapters.</strong>
 </p>
 
 <p align="center">
-  <a href="https://github.com/smnexstudio/Panelglass/releases/latest">Download APK</a> ·
-  <a href="#features">Features</a> ·
-  <a href="#translation-engines">AI Engines</a> ·
-  <a href="#studio-translate-your-own-manga">Studio</a> ·
-  <a href="#getting-started">Getting Started</a> ·
-  <a href="#privacy--security">Privacy</a> ·
-  <a href="#roadmap">Roadmap</a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="Apache 2.0"></a>
+  <img src="https://img.shields.io/badge/Platform-Android%2012%2B-green.svg" alt="Android 12 or later">
+  <img src="https://img.shields.io/badge/Kotlin-2.2.10-purple.svg" alt="Kotlin 2.2.10">
+  <a href="https://github.com/MarwanTaha-0/Panelglass/actions/workflows/debug-apk.yml?query=branch%3Amihon-batch"><img src="https://github.com/MarwanTaha-0/Panelglass/actions/workflows/debug-apk.yml/badge.svg?branch=mihon-batch" alt="Build and tests on mihon-batch"></a>
 </p>
 
 ---
 
-Panelglass is a free, open-source **Android manga translator** that uses OCR, AI and image processing to translate
-raw Japanese manga, Korean manhwa and Chinese manhua. It replaces the original speech bubbles, captions and sound
-effects with translated text while preserving the original artwork and page layout.
+Panelglass translates comics where they are drawn. In its built-in browser it captures the page, finds the speech
+bubbles, captions and sound effects, erases the original lettering and typesets the translation back into the same
+bubble, so the artwork and the page layout stay as they were. The Studio does the same work on chapters you already
+own, and this branch adds a **Mihon folder** workflow: point it at your Mihon folder, pick a series and its chapters,
+and it translates them in order and writes the result back as images, CBZ or ZIP.
 
-Unlike traditional screen translators that display floating translation boxes, Panelglass **erases the original
-lettering and redraws the translation directly inside the comic artwork**.
+Translation runs either on the phone (Google ML Kit, or a small language model on LiteRT-LM) or through a provider you
+configure yourself (Gemini, or any OpenAI-compatible server). There is no Panelglass account and no Panelglass backend.
 
-It also includes a built-in **Studio** for translating your own manga chapters, editing individual speech bubbles,
-customizing lettering and exporting translated comics.
-
-<p align="center">
-  <img src="docs/ScreenRecordings/translate-peppercarrot.gif" width="280" alt="Panelglass Android comic translator demo - real-time in-place Japanese to English speech bubble translation of the Japanese edition of Pepper&amp;Carrot">
-  <br>
-  <sub>Real time, on a phone, fully offline (Gemma 4 E2B): the bubbles are redrawn in English as the model finishes them.<br>
-  <a href="docs/ScreenRecordings/translate-peppercarrot.mp4">Watch the full recording</a> (70 s, real speed).</sub>
-</p>
-
-## Why Panelglass?
-
-Most manga translation tools either require downloading comic pages separately or display translated text in
-floating overlays. Panelglass takes a different approach.
-
-- **Translate while reading:** translate manga and manhwa directly as you scroll through the reader sites you use.
-- **Natural in-place translation:** remove the original text and redraw the translation inside speech bubbles and
-  captions.
-- **Offline AI translation:** use on-device models without sending comic pages to cloud services.
-- **Multiple translation engines:** choose between Google ML Kit, Qwen, Gemma, Gemini or a custom AI provider.
-- **Built-in manga Studio:** translate, proofread, edit and export your own comic chapters.
-- **Privacy-focused:** no Panelglass backend or account. Your API keys are encrypted on your device.
+> [!NOTE]
+> This repository is a fork of [smnexstudio/Panelglass](https://github.com/smnexstudio/Panelglass) (Apache-2.0).
+> The `mihon-batch` branch carries the Mihon folder workflow and the fixes it needed. `main` follows upstream.
 
 ## Screenshots
 
-<table>
-  <tr>
-    <td align="center"><img src="docs/Screenshots/reader-peppercarrot-ja.jpg" width="240" alt="Japanese comic page open in the Panelglass reader, before translation"></td>
-    <td align="center"><img src="docs/Screenshots/reader-peppercarrot-en.jpg" width="240" alt="The same page with its speech bubbles redrawn in English by on-device Gemma 4"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>Before: the Japanese page, as the site serves it</sub></td>
-    <td align="center"><sub>After: translated into English, fully on device (Gemma 4 E2B)</sub></td>
-  </tr>
-</table>
+The captures are not in the repository yet. The table names the file each one should be saved as, and where it
+belongs.
 
-<table>
-  <tr>
-    <td align="center"><img src="docs/Screenshots/studio-original.jpg" width="180" alt="Panelglass Studio review editor showing the original Japanese page with every detected speech bubble outlined and numbered"></td>
-    <td align="center"><img src="docs/Screenshots/studio-review.jpg" width="180" alt="Panelglass Studio review editor showing the translated English page with a selected bubble's original and translation"></td>
-    <td align="center"><img src="docs/Screenshots/studio-style.jpg" width="180" alt="Panelglass Studio text style panel with font, size, bold, italic, colour and outline options"></td>
-    <td align="center"><img src="docs/Screenshots/studio-export.jpg" width="180" alt="Panelglass Studio export as ZIP, images or CBZ"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>Every bubble found and numbered</sub></td>
-    <td align="center"><sub>Check each translation</sub></td>
-    <td align="center"><sub>Restyle the lettering</sub></td>
-    <td align="center"><sub>Export as images, ZIP or CBZ</sub></td>
-  </tr>
-</table>
+<!--
+The pictures below are not in the repository yet. Drop each file at the path in the right column, then replace this
+table with the usual side-by-side <img> markup.
+-->
 
-<p>
-  <sub>The comic in these captures is <a href="https://www.peppercarrot.com">Pepper&amp;Carrot</a> by David Revoy,
-  in its Japanese translation by guruguru: Episode 3 "The Secret Ingredients" read on the Pepper&amp;Carrot site,
-  and Episodes 1–3 imported into the Studio as CBZ files. It is published under
-  <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; the English lettering is Panelglass's
-  machine translation, not the official English edition.</sub>
-</p>
+| What to capture | File to add |
+|---|---|
+| A reader page with the bubbles redrawn in the target language | `docs/Screenshots/reader-translated.png` |
+| Mihon folder: the series in the picked folder, with chapter and page counts | `docs/Screenshots/mihon-folder.png` |
+| A series open, chapters in reading order, the translated ones tagged | `docs/Screenshots/mihon-chapters.png` |
+| The batch sheet: chapter range, font, sound effects, context, quality | `docs/Screenshots/batch-sheet.png` |
+| Running: what is running and what is waiting, each with a cancel | `docs/Screenshots/running.png` |
+| The cover picker: pictures from the folder and covers from AniList | `docs/Screenshots/cover-picker.png` |
+| Studio import: pages staged before they are added, with what was left out | `docs/Screenshots/studio-import.png` |
 
 ## Features
 
-### 1. Real-time manga and manhwa translation
+### Translate the page you are reading
 
-- Translate raw manga, manhwa, manhua and webtoon pages directly in the built-in browser.
-- Automatically detect speech bubbles, captions and sound effects on the comic images.
-- Erase the original lettering and replace it with translated text.
-- Preserve the original artwork and comic layout.
-- Keep translated regions aligned with their original positions while scrolling and zooming.
-- Detect page changes in both scrolling and paginated readers.
-- Handle dynamically loaded comic pages.
-- Re-translate the current screen whenever needed.
-- Translate a whole chapter at once with ⋮ › *Translate whole page*.
-- Translate pages while browsing, without downloading individual images.
-- Translate the site's own text too (titles, chapter lists, comments) with ⋮ › *Translate page*, on the device.
+- Translate raw manga, manhwa, manhua and webtoon pages inside the built-in browser, without downloading images.
+- Detect speech bubbles, captions and sound effects on the comic itself, then erase the lettering and redraw the
+  translation in place.
+- Keep the translated patches anchored to the artwork while you scroll and zoom, and detect page changes in both
+  scrolling and paged readers.
+- Re-translate the current screen at any time.
+- **Translate whole page** (reader menu): the app scrolls a vertical reader from top to bottom by itself and
+  translates every screen, with 30% overlap so no bubble is cut in two, then returns you to where you were. A scan can
+  be cancelled, and touching the page stops it where you are.
+- **Translate page** translates the site's own text (titles, chapter lists, comments) on the device.
+- Prepare-ahead: the next pages are drawn and prepared in a hidden window while you read.
+- Per-site settings: languages, auto-translate and ad blocking per site.
 
-### 2. Advanced manga OCR and text detection
+### Ad and pop-up blocking
 
-Panelglass combines specialized computer vision and OCR components to identify comic text.
+- Public filter lists fetched at runtime: AdGuard's DNS filter and HaGeZi's pop-up list, with StevenBlack's hosts file
+  as the fallback, plus element-hiding rules so empty ad boxes do not stay behind.
+- Native pop-up blocking, and protection against tap-hijacking overlays and redirects to non-web schemes.
+- A page that tries to take you to another domain by itself asks first: allow once, or always for that site.
 
-- RT-DETR-v2 based comic text and bubble detection.
-- PP-OCRv6 secondary text detection for missed lettering and brush-lettered sound effects.
-- Japanese vertical text recognition.
-- Optional manga-ocr model for Japanese manga.
-- Google ML Kit text recognition.
-- Automatic source-language detection (Japanese, Korean, Chinese).
+### Private window
 
-### 3. Multiple AI translation engines
+- One private window at a time, opened from the Sites search field and drawn in its own dark scheme.
+- Step out of it and come back to the same page; close it and everything goes: cookies, web storage, the HTTP cache,
+  saved form data and the translated pages of that window.
+- A kill leaves nothing to restore, and a close interrupted halfway finishes at the next launch.
 
-Choose the engine that best fits your device, privacy requirements and quality preferences. See
-[Translation engines](#translation-engines).
+### Mihon folder (this branch)
 
-### 4. Translation customization
+Read a Mihon library, translate its chapters, write them back.
 
-Make translations more consistent and natural ([more](docs/TRANSLATION_QUALITY.md)).
+- **Pick the folder once.** The app remembers it and keeps a read-only grant, so nothing in your Mihon folder is ever
+  changed. Both layouts are read the same way: `<folder>/local/<series>/` and `<folder>/downloads/<source>/<series>/`.
+- **Series and chapters from disk.** Each series shows its cover and its `ComicInfo.xml` details (author, artist,
+  genres, status, summary, language). Each chapter shows its number, title, page count and storage: a folder of images,
+  CBZ, ZIP, CB7 or 7z. A RAR is listed and refused, because the importer cannot read it.
+- **Pick the chapters.** All of them are listed in the order the batch will run them, with the chapters the folder is
+  missing holding their places. Chapters the library already holds translated are tagged and left unticked. A From/To
+  range selects a block of them.
+- **Pre-flight before anything is written.** The batch reads both sides and turns everything it cannot decide into one
+  question up front: a series folder it cannot tell apart, a cover it did not write, a chapter that already exists, a
+  number used twice, a chapter with no number, an unreadable or empty chapter, a chapter over 400 pages, too many
+  chapters. Nothing is written until the questions are answered, and a folder this tool did not create is never
+  replaced.
+- **One sheet for the run.** Font for dialogue and for sound effects, sound effects mode, context mode, inpaint quality
+  and the page budget are set beside the chapter choice.
+- **A run that survives the screen going off.** Chapters run one after another in a foreground service with a progress
+  notification (Pause, Resume, Cancel), and a run pauses itself instead of pushing the phone: when it is hot, when the
+  battery is low, when Battery Saver is on, when it is offline on a cloud engine, or while the reader is using the same
+  on-device model.
+- **Resume, not restart.** A batch that stopped partway asks on the next open whether to continue from the chapter and
+  page it reached. The Running tab lists what is running and what is waiting, each with its own cancel, and a cancel
+  takes back only what that batch wrote.
+- **Choose where it lands.** Pick a save folder and a format: a folder of images, one CBZ per chapter, or one ZIP per
+  chapter. Each chapter is written as `<series>/<chapter>`, its `ComicInfo.xml` is copied from the source with only
+  `LanguageISO` updated, and a marker says the chapter came from Panelglass. Files this tool did not write are never
+  replaced, and a chapter that fails halfway leaves nothing behind. The destination is re-checked for every chapter, so
+  a revoked grant or a removed card stops the batch cleanly instead of failing mid-write.
+- **A cover you picked.** Six pictures are offered from the series folder (its own cover file, then the opening page of
+  the next chapters), and AniList's public API is searched for more. The chosen one is written as `cover.jpg`, and only
+  when the folder has no cover already.
+- **Point the save folder at Mihon's `local` folder** and the translated chapters show up in Mihon itself, because that
+  is the layout its local source reads.
 
-- **Glossary:** define character names and preferred spellings per series.
-- **Pronouns:** give characters a pronoun (*he*, *she*, *they*); Japanese and Korean leave subjects out.
-- **Translation notes:** customize tone, honorifics, terminology and translation behaviour.
-- **Sound effects:** keep the original sound effects or replace them with translations.
-- **Fonts:** choose from 21 bundled lettering fonts or import your own.
-- **Translation testing:** check an engine with *Try a translation* before reading a whole chapter.
+### Studio: your own chapters
 
-### 5. Built-in ad and pop-up blocker
+- Import images (PNG, JPEG, WebP, AVIF), a PDF, or a comic archive (CBZ, ZIP, CB7, 7z). A `ComicInfo.xml` fills in the
+  title, number and credits.
+- Translate a chapter, then review it bubble by bubble: correct the original and the translation, re-translate one
+  bubble, add a missed region, remove a wrong one, compare the original, cleaned and final page, undo and redo.
+- Lettering: the bundled font catalogue or your own TTF, OTF and TTC files, with size, weight, italic and colour,
+  outlines, fills, borders and rounded corners; sound effects can be moved, rotated, stretched and bent; a balloon is
+  traced to its real shape for text placement; leftover lettering can be brushed away and LaMa inpainting rebuilds the
+  art under it.
+- Export a chapter as images, CBZ or ZIP, with `ComicInfo.xml` and a cover so comic libraries pick up the details.
+- Deleted manga, chapters and pages wait in a trash you can restore from; how long it keeps them and how much room it
+  may take are settings.
 
-Enjoy a cleaner reading experience.
+### Translation engines
 
-- Public filter lists fetched at runtime: AdGuard DNS and HaGeZi pop-up ads (StevenBlack as a fallback).
-- Native pop-up blocking, and pop-unders from hosts on those lists.
-- Protection against tap-hijacking overlays and redirects to non-web schemes. An ordinary navigation to a domain
-  outside the lists is allowed through, so a page is never stalled by the blocker.
-- Site-specific reading preferences: languages, auto-translate and ad blocking per site.
-
-### 6. Languages
-
-**Source:** Japanese, Korean, Chinese (Simplified), Chinese (Traditional), English, Spanish, French, German, Italian,
-Portuguese, Russian, Indonesian, Vietnamese.
-
-**Target:** all source languages, plus Thai, Arabic and Hindi.
-
-The app interface is available in 16 languages, including Arabic with a right-to-left layout (English by default;
-Settings › Appearance & language).
-
-### 7. A private reading window
-
-The glasses-and-hat at the end of the Sites search field opens a private window: nothing you read in it is kept.
-
-- One private window at a time. Step out of it and the Sites screen offers it back on the page you left; the button in
-  the field goes back to it too, rather than starting a second one.
-- Step out and nothing is wiped, so you can come back. Close it and everything goes: cookies, web storage, the HTTP
-  cache, saved form data and the translated pages of that window. Closing from the Sites screen does not ask, because
-  there is nothing on screen to come back to; the X inside the window is the one that asks.
-- A kill leaves nothing to restore: the page lives in memory only, so a relaunch opens the Sites screen, not the page.
-- If the app is killed halfway through a close, the wipe finishes at the next launch.
-
-### 8. And more
-
-- Four themes.
-- Back up your sites, glossaries and notes to a file, and restore them on another phone (Settings › Backup & restore).
-- Updates itself: a newer release is offered once a day, downloaded, checked against its published SHA-256 and handed
-  to Android's installer.
-- Works on phones, tablets and Chromebooks.
-
-## Translation Engines
-
-Panelglass supports cloud-based and on-device translation engines.
-
-| Engine | Processing | Internet | Requirements |
+| Engine | Runs | Needs | Notes |
 |---|---|---|---|
-| **Google Translate (ML Kit)** | On-device | No, after language packs download | Language packs (~30 MB each) |
-| **Qwen 2.5 1.5B** | On-device AI | No, after model download | ~1.6 GB model |
-| **Gemma 4 E2B** | On-device AI | No, after model download | ~2.6 GB model, 8 GB RAM |
-| **Gemini** | Cloud AI | Yes | Your own API key |
-| **Custom AI** | Your configured server | Yes | OpenAI-compatible API and your own key |
+| Google Translate (ML Kit) | On the device | Nothing; language packs download on first use | Free, no key |
+| Qwen 2.5 1.5B | On the device, LiteRT-LM | About 1.6 GB model download | GPU when the phone supports it |
+| Gemma 4 E2B | On the device, LiteRT-LM | About 2.6 GB model; offered only on phones with 8 GB of RAM | The better offline quality of the two |
+| Gemini | Google's cloud | Your own API key | Reads the bubble crops itself, so no on-device OCR runs |
+| Custom AI | Your OpenAI-compatible server | HTTPS address, model name, key | Text only; no image ever leaves the phone |
 
-**Google Translate (ML Kit)**
-- Free, on-device translation, no API key.
-- Japanese, Korean and Chinese packs download at first start; other languages download with one tap when you need them.
-- Suitable for lightweight translation.
+DeepL and OpenRouter exist in the code as placeholders and are not offered in the picker.
 
-**Qwen 2.5 1.5B**
-- Runs an LLM directly on your Android device, powered by LiteRT-LM.
-- GPU acceleration when supported; runs on the CPU on phones under 6 GB of RAM (slower, far less memory).
+### Languages
 
-**Gemma 4 E2B**
-- On-device AI translation, powered by LiteRT-LM, GPU acceleration when available.
-- Higher-quality offline translation on phones with 8 GB of RAM.
+- **Interface:** 16 languages: English, Arabic (right to left), Chinese (Simplified and Traditional), French, German,
+  Hindi, Indonesian, Italian, Japanese, Korean, Portuguese, Russian, Spanish, Thai and Vietnamese.
+- **Read from:** Japanese, Korean, Chinese (Simplified and Traditional), English, Spanish, French, German, Italian,
+  Portuguese, Russian, Indonesian and Vietnamese.
+- **Translate into:** all 16.
 
-**Google Gemini**
-- Cloud-based AI translation that reads and translates the comic text from image crops itself, so no on-device OCR
-  is needed.
-- Uses your own [Google AI Studio](https://aistudio.google.com/apikey) API key; pick any Gemini or Gemma model your key
-  can use.
+### Appearance
 
-**Custom AI**
+Eight looks: four themes (Default, Panel Pop, Soft Bloom, Paper & Ink), each in light and dark, picked on first launch
+and changeable in Settings.
 
-Connect your preferred OpenAI-compatible provider or self-hosted inference server. Presets fill in the address for
-**GPT (OpenAI)**, **DeepSeek**, **Grok**, **Claude** and **OpenRouter**; **Custom** takes any other HTTPS endpoint.
-You set the API key and model. Only text (read on the device) is sent, never images.
+### Privacy
 
-## Studio: Translate Your Own Manga
-
-Panelglass is more than a real-time screen translator. The built-in Studio lets you import your own comic files,
-translate entire chapters, edit speech bubbles and export lettered pages. It uses the reader's detector, OCR and
-engines, so it runs fully offline too.
-
-### Supported import formats
-
-- Individual images.
-- PDF documents.
-- CBZ and ZIP archives.
-- CB7 and 7z archives.
-
-A ComicInfo.xml fills in the title, number and credits; an archive with a folder per chapter imports as several
-chapters, and a pack of several series as one manga per series. RAR (`.cbr`) is not supported yet.
-
-### Translation and editing
-
-- Automatically detect speech bubbles and text regions.
-- Translate entire chapters with your selected engine.
-- Process chapters in the background, with Pause, Resume and Cancel; runs wait while the phone is hot or low on
-  battery.
-- Review translations bubble by bubble, and correct the original and translated text.
-- Re-translate individual bubbles.
-- Add missing text regions manually, and remove incorrect detections.
-- Compare the original, cleaned and final pages.
-- Undo and redo every edit.
-
-### Advanced manga lettering
-
-- 21 bundled fonts, with a dialogue and a sound-effect default for every target language.
-- Import your own TTF, OTF and TTC fonts.
-- Adjust font size, weight, italic style and colour.
-- Customize text outlines, fills, borders and rounded corners.
-- Move, rotate, stretch and bend sound effects.
-- Speech balloons are traced to their real shape for natural text placement.
-- Clean remaining lettering with brush tools; LaMa inpainting (an optional 208 MB download) rebuilds the art under it.
-
-### Export options
-
-| Export | Description |
-|---|---|
-| Images | Individual translated pages |
-| CBZ | Comic chapters for compatible readers |
-| ZIP | Translated pages as an archive |
-| Clean pages | Pages with the original lettering removed, to letter elsewhere |
-
-Exports include ComicInfo.xml metadata and a cover, so comic library apps such as Kavita, Komga and Mihon pick up the
-details.
-
-## How Panelglass Works
-
-Panelglass combines computer vision, OCR, machine translation, image processing and Android rendering.
-
-```mermaid
-flowchart TD
-    A["Capture reader viewport"] --> B["Detect comic text and speech bubbles"]
-    B --> C{"Translation engine"}
-    C -->|On-device / Custom AI| D["OCR: manga-ocr / ML Kit"]
-    C -->|Gemini| E["Send text-region crops"]
-    D --> F["Translate extracted text"]
-    E --> G["Gemini reads and translates"]
-    F --> H["Erase original lettering"]
-    G --> H
-    H --> I["Render translated text"]
-    I --> J["Create image patches"]
-    J --> K["Anchor patches to comic artwork"]
-```
-
-1. **Screen capture:** capture the reader viewport with PixelCopy; only the page's comic images are considered.
-2. **Detection:** find speech bubbles and text regions (RT-DETR-v2, plus PP-OCRv6 for missed text).
-3. **OCR:** read the original text on the device, or send image crops to Gemini.
-4. **Translation:** translate the text with the selected engine.
-5. **Text removal:** erase the original lettering.
-6. **Typesetting:** fit the translation into the original speech bubble or caption.
-7. **Rendering:** create image patches and anchor them to their comic pages.
-
-Translations stay aligned with the artwork while scrolling or zooming; rotating the device translates the new layout.
-*Translate whole page* runs the same steps at every stop of an automatic scroll, with 30% overlap between screens so
-no bubble is cut in two. Details: [docs/FLOW.md](docs/FLOW.md).
-
-## Getting Started
-
-### Download Panelglass
-
-Panelglass is distributed through GitHub Releases and is not available on Google Play.
-
-<p align="center">
-  <a href="https://github.com/smnexstudio/Panelglass/releases/latest"><img alt="Get it on GitHub" src="docs/assets/get-it-on-github.svg" height="56"></a>
-</p>
-
-Requirements:
-
-- Android 12 or later (API 31+).
-- About 275 MB for the app.
-- Additional storage for downloaded AI models and language packs.
-
-### Installation
-
-1. Visit the [latest release](https://github.com/smnexstudio/Panelglass/releases/latest).
-2. Download `panelglass-<version>.apk`.
-3. Optionally verify it against the `.sha256` file next to it
-   (`sha256sum -c panelglass-<version>.apk.sha256`, or `certutil -hashfile <apk> SHA256` on Windows).
-4. Install the APK on your device (allow your browser or file manager to install unknown apps when Android asks).
-5. Open Panelglass. The first start lists the models and language packs it suggests and asks whether to download them
-   on Wi-Fi only.
-
-Later updates are offered in the app (**Update** or **Later**); Settings › About & updates checks on demand.
-
-### Configure translation
-
-1. Open **Settings › Languages & notes** and choose your source and target languages.
-2. Open **Settings › Engine & keys** and select your translation engine.
-3. For Gemini or Custom AI, tap **Set key**, paste your API key and choose a model.
-4. For Qwen or Gemma, download the model from its row (or Settings › Models & downloads).
-5. Check the setup with **Try a translation**.
-6. Add your manga website under **Sites**.
-7. Open a chapter and press **Start** to translate as you scroll, or choose ⋮ › **Translate whole page** to translate
-   the whole chapter at once.
-
-For offline Japanese manga translation, also download **Japanese manga OCR** (140 MB).
-
-### Translate your own manga
-
-1. Open the **Studio** tab.
-2. Import images, a PDF or a supported comic archive.
-3. Select the chapter and start the translation.
-4. Review and correct the detected speech bubbles.
-5. Customize the lettering and sound effects.
-6. Export the chapter as images, CBZ or ZIP.
-
-## Privacy & Security
-
-- No Panelglass account and no Panelglass backend server.
-- API keys are encrypted with the Android Keystore (AES-GCM) and never logged.
-- On-device engines keep translation on your phone.
-- **Gemini** sends crops of the comic text to Google's API.
-- **Custom AI** sends the extracted text to the provider you configured, never images.
-- Every connection is HTTPS; nothing is sent in clear text.
-- Logs contain no API keys, page URLs or page text.
+- No account, no Panelglass backend.
+- API keys are encrypted with an Android Keystore AES/GCM key and never logged.
+- On-device engines keep the page on the phone. Gemini receives crops of the text; Custom AI receives extracted text.
+- The Mihon folder grant is read-only, and a batch writes only into the save folder you pick.
 - Imported Studio files stay in the app's private storage.
-- The private window keeps nothing of what you read in it: no history entry, no cookies, no translated pages.
 
-Your choice of engine decides where translation happens. Read the full [Privacy Policy](PRIVACY.md), also in the app
-under Settings › About & updates › Privacy.
+## Requirements
 
-## Technology Stack
+- **To run it:** Android 12 or later (API 31). `targetSdk` and `compileSdk` are 35.
+- **To build it:** JDK 21, the Android SDK with Platform 35, and the Gradle wrapper that ships here (8.14.3).
+  `gradle/gradle-daemon-jvm.properties` pins the daemon to JDK 21, because AGP 8.x does not run on newer JDKs.
+- **On the phone:** room for the app plus any model and language pack you download. The two on-device language models
+  are downloaded on first use, never bundled.
 
-| Component | Technology |
-|---|---|
-| Language | Kotlin |
-| UI | Jetpack Compose |
-| Database | Room |
-| Preferences | DataStore |
-| Dependency injection | Hilt |
-| On-device LLMs | LiteRT-LM |
-| Text detection | RT-DETR-v2, PP-OCRv6 |
-| OCR | ML Kit, manga-ocr |
-| Model execution | ONNX Runtime |
-| Translation | Gemini, ML Kit, Qwen, Gemma, Custom AI |
-
-## Build from Source
-
-Requirements: **JDK 21** (Gradle finds it through `gradle/gradle-daemon-jvm.properties`; AGP 8.x does not run on
-newer JDKs), Android SDK Platform 35, Android Studio recommended.
+## Build and run
 
 ```bash
-git clone https://github.com/smnexstudio/Panelglass.git
+git clone -b mihon-batch https://github.com/MarwanTaha-0/Panelglass.git
 cd Panelglass
-echo "sdk.dir=/path/to/Android/Sdk" > local.properties   # Android Studio writes this for you
-./gradlew assembleDebug
-adb install -r app/build/outputs/apk/debug/panelglass-*-debug.apk
+
+# Android Studio writes this for you; from a terminal, point it at your SDK:
+echo "sdk.dir=$ANDROID_HOME" > local.properties
+
+./gradlew :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/panelglass-0.7.0-debug.apk
 ```
 
-Debug builds install beside the release app as "Panelglass Debug". Unit tests:
-`./gradlew testDebugUnitTest :core:model:test`. See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines.
+The APK is named `panelglass-<versionName>-<buildType>.apk`; a local build without `-PversionName` uses the default
+`0.7.0`. A debug build installs beside the release app as **Panelglass Debug** (`applicationIdSuffix = ".debug"`) and
+carries only the `arm64-v8a` native libraries, which keeps the CI build short. Release builds keep every ABI.
+
+### Tests
+
+```bash
+# JVM unit tests. :core:model is a plain Kotlin module, so its tests run under `test`, not testDebugUnitTest.
+./gradlew testDebugUnitTest :core:model:test
+
+# Coverage (reported, never a gate). Run it in its own invocation, after the tests.
+./gradlew jacocoUnitTestReport
+```
+
+The screenshot tests live in `:feature:studio` and `:feature:browser` and run with their module's unit tests. They are
+Robolectric tests, and the build resolves Robolectric's three runtime jars through Gradle into
+`build/robolectric-runtime` so the test JVM never downloads them.
+
+### Release builds
+
+```bash
+./gradlew :app:assembleRelease -PversionName=1.2.3
+```
+
+A release build is signed only when the signing environment variables are set (`PANELGLASS_KEYSTORE_FILE`,
+`PANELGLASS_KEYSTORE_PASSWORD`, `PANELGLASS_KEY_ALIAS`, `PANELGLASS_KEY_PASSWORD`). Without them the APK is built
+unsigned. `versionCode` is derived from `versionName`, so every release installs over the one before it.
+
+### Continuous integration
+
+| Workflow | When | What it does |
+|---|---|---|
+| `.github/workflows/debug-apk.yml` | every push to `mihon-batch` | debug APK, JVM tests in two groups, screenshot tests, artifacts |
+| `.github/workflows/ci.yml` | pull requests and pushes to `main` | unit tests, coverage report, debug build |
+| `.github/workflows/release.yml` | a `v*.*.*` tag on `main` | signed APK published as a GitHub Release |
+
+On `mihon-batch`, each push gets its own run: the concurrency group is keyed by commit, so a newer push neither
+cancels nor displaces an older commit's verdict.
+
+## Project layout
+
+```
+app/                     Android application: activity, navigation, startup, theme choice, updates
+core/model/              Plain Kotlin: languages, engines, chapters, settings, batch and save types
+core/data/               Room, DataStore, repositories, secure key store, backup, updates, export folders
+core/engine/             Translation engines: ML Kit, Gemini, Custom AI, on-device LiteRT-LM models
+core/ocr/                Text detection (RT-DETR-v2, PP-OCRv6), manga-ocr, ML Kit OCR, LaMa inpainting
+core/render/             Typesetting: balloon fitting, text fitting, erasing, fonts, page cleaning
+core/pipeline/           The translation pipeline: capture, detect, read, translate, render, anchor
+core/ui/                 Compose design system: themes, components, all UI strings in 16 languages
+feature/browser/         Sites and the reader: WebView, page translation, ad blocking, private window
+feature/library/         Library and history
+feature/settings/        The settings hub and its pages
+feature/studio/          Import, Mihon folder, batch runs, review editor, lettering, export, trash
+docs/                    Architecture, translation flow, detection, memory, testing, quality notes
+tools/                   Test report generator, font catalogue builder
+```
+
+The Mihon folder code is in `feature/studio/src/main/kotlin/.../studio/source/`: `MihonScan` reads the folder,
+`BatchPreflight` asks the questions, `StudioBatchRunner` runs the chapters, `LocalSave` writes them back and
+`ChapterSaver` decides what became of each one.
 
 ## Documentation
 
-| Document | Description |
+| Document | What it covers |
 |---|---|
-| [Documentation map](docs/README.md) | Where to start for any question |
-| [Architecture](docs/ARCHITECTURE.md) | Modules, components, engines, storage, security model |
-| [Translation Flow](docs/FLOW.md) | From screen capture to rendered translation; diagnostics |
-| [Detection & OCR](docs/DETECTION_AND_OCR.md) | Text detection, recognition and regions |
-| [Translation Quality](docs/TRANSLATION_QUALITY.md) | Engines, glossary, pronouns, notes, sound effects |
-| [Memory Usage](docs/MEMORY_USAGE.md) | RAM per engine on a phone |
-| [Testing](docs/TESTING.md) | Test coverage and checks on a phone |
-| [Contributing](CONTRIBUTING.md) | Contribution guidelines |
-| [Changelog](CHANGELOG.md) | Release history |
+| [docs/README.md](docs/README.md) | Where to start for any question |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modules, components, engines, storage, security |
+| [docs/FLOW.md](docs/FLOW.md) | From screen capture to rendered translation |
+| [docs/DETECTION_AND_OCR.md](docs/DETECTION_AND_OCR.md) | Text detection, recognition and regions |
+| [docs/TRANSLATION_QUALITY.md](docs/TRANSLATION_QUALITY.md) | Engines, glossary, pronouns, notes, sound effects |
+| [docs/MEMORY_USAGE.md](docs/MEMORY_USAGE.md) | RAM per engine on a phone |
+| [docs/TESTING.md](docs/TESTING.md) | Test coverage and what to check on a device |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Development guidelines |
+| [CHANGELOG.md](CHANGELOG.md) | User-visible changes, release by release |
 
-## Roadmap
-
-Pick an item, open an issue to say you are on it, and follow [CONTRIBUTING.md](CONTRIBUTING.md). Items marked
-**good first issue** need little context.
-
-### Engines
-
-- [ ] **OpenRouter** (`llm/OpenRouterEngine`): verify on a device; model dropdown from `/api/v1/models`.
-- [ ] **DeepL** (`mt/DeepLEngine`): verify the free and pro hosts, and glossary context.
-
-These exist as `@PlannedEngine` placeholders: request formats are unit-tested, but none has run against the real
-service. To offer one, finish its checks, set `offered = true` on its `EngineId`, remove `@PlannedEngine`, and add a
-model list if the provider hosts several (see `GeminiEngine.listModels`). OpenAI, DeepSeek and other
-OpenAI-compatible providers need no engine of their own: **Custom AI** reaches them at their own address.
-
-### Quality and performance
-
-- [ ] Gemini mode: recover text the detector misses (a cheap backstop or a second-pass prompt).
-
-### App
-
-- [ ] Native-speaker review of the UI translations (`core/ui/src/main/res/values-*`). **good first issue**
-- [ ] Accessibility pass: content descriptions, touch targets, contrast in every theme. **good first issue**
-
-## Frequently Asked Questions
+## FAQ
 
 <details>
 <summary>Is Panelglass free?</summary>
 
-Yes. Panelglass is open source and distributed through GitHub Releases. Some translation providers may charge for API
-usage.
-
+Yes. It is open source under Apache-2.0 and there is no paid tier. A cloud provider you configure (Gemini, or your own
+server) bills you for its own usage.
 </details>
 
 <details>
-<summary>Can I translate manga offline?</summary>
+<summary>Does it work offline?</summary>
 
-Yes. Google ML Kit, Qwen 2.5 and Gemma 4 translate on the device. Download the language packs or AI models
-beforehand.
-
+The ML Kit, Qwen and Gemma engines run on the phone, so translation works without a connection once their language
+packs or models are downloaded. Gemini and Custom AI need the network.
 </details>
 
 <details>
-<summary>Does Panelglass support Japanese manga?</summary>
+<summary>Do I need an API key?</summary>
 
-Yes. Panelglass supports Japanese, Korean and Chinese comics, including vertical Japanese text.
-
+No. The three on-device engines need no key. Gemini and Custom AI use your own provider key, encrypted on the device.
 </details>
 
 <details>
-<summary>Does it work with existing manga reader websites?</summary>
+<summary>What does the Mihon folder feature do to my Mihon files?</summary>
 
-Panelglass translates the visible comic content in its built-in browser instead of downloading individual comic
-images. No sites ship with the app: you add the reader websites you use.
-
+Nothing. The folder grant is read-only, so a scan and a batch only read from it. A batch writes into the save folder
+you pick, and that is a separate grant, one that allows writing.
 </details>
 
 <details>
-<summary>Does Panelglass require an API key?</summary>
+<summary>Where do translated chapters go?</summary>
 
-No. Google ML Kit and the on-device AI models need no API key. Gemini and Custom AI need your own provider key.
-
+Into the save folder you choose, as `<series>/<chapter>` holding a folder of images, or one CBZ, or one ZIP per
+chapter. Each chapter keeps its `ComicInfo.xml`, copied from the source with `LanguageISO` set to the language the
+pages are now in.
 </details>
 
 <details>
-<summary>Can I translate downloaded CBZ chapters?</summary>
+<summary>Will Mihon show the translated chapters?</summary>
 
-Yes. Import CBZ, ZIP, CB7, 7z, PDF or individual images in the Studio, then translate and export your chapters.
-
+If you point the save folder at Mihon's `local` folder. Mihon's local source reads `local/<series>/<chapter>/`, which is
+the layout a batch writes.
 </details>
 
 <details>
-<summary>Does Panelglass upload my manga pages?</summary>
+<summary>Which formats can it read?</summary>
 
-On-device engines process everything locally. Gemini receives image crops of the text, while Custom AI receives
-extracted text only. See the [Privacy Policy](PRIVACY.md).
-
+The Studio imports images, PDF, CBZ, ZIP, CB7 and 7z. RAR is recognised and refused, and the Mihon scan lists it as not
+supported rather than hiding it.
 </details>
 
 <details>
-<summary>Can I use my own AI model or server?</summary>
+<summary>What happens if a batch stops halfway?</summary>
 
-Yes. Custom AI works with any OpenAI-compatible HTTPS endpoint, so you can use your own provider or inference server.
+Nothing is lost and nothing is guessed at. The next time you open the app it says which chapter and page it reached and
+asks whether to continue. A cancelled batch takes back only the chapters it wrote itself.
+</details>
 
+<details>
+<summary>Does it work with the reader sites I already use?</summary>
+
+Yes. There is no site list built in: you add the reader sites you use, and each one gets its own language and ad
+blocking settings.
+</details>
+
+<details>
+<summary>Which Android versions are supported?</summary>
+
+Android 12 (API 31) and later.
 </details>
 
 ## Contributing
 
-Contributions, bug reports, feature requests and suggestions are welcome.
-
-1. Look through the existing [issues](https://github.com/smnexstudio/Panelglass/issues) and the [Roadmap](#roadmap).
-2. Read the [Contributing Guidelines](CONTRIBUTING.md).
-3. Fork the repository and create a feature branch.
-4. Submit a pull request.
-
-Found a bug? Please [open an issue](https://github.com/smnexstudio/Panelglass/issues/new).
+Read [CONTRIBUTING.md](CONTRIBUTING.md) first. In this fork, changes for the Mihon folder workflow go on the
+`mihon-batch` branch, and `main` follows upstream. Bug reports and feature requests about Panelglass itself belong to
+the upstream project, [smnexstudio/Panelglass](https://github.com/smnexstudio/Panelglass/issues).
 
 ## Acknowledgements
 
-- Comic text and bubble detector by [ogkalu](https://huggingface.co/ogkalu) (RT-DETR-v2, Apache-2.0).
-- Second-pass text detector [PP-OCRv6 tiny](https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_det_onnx) by
-  PaddlePaddle (Apache-2.0).
-- [manga-ocr](https://github.com/kha-white/manga-ocr) by kha-white, via the
-  [l0wgear/manga-ocr-2025-onnx](https://huggingface.co/l0wgear/manga-ocr-2025-onnx) export.
-- [Qwen2.5-1.5B-Instruct](https://huggingface.co/litert-community/Qwen2.5-1.5B-Instruct) (Alibaba, Apache-2.0) and
-  [Gemma 4 E2B](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm) (Google), LiteRT-LM builds by
-  litert-community, run with [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM).
-- [LaMa](https://github.com/advimman/lama) inpainting for the Studio's cleanup, via the
-  [Carve/LaMa-ONNX](https://huggingface.co/Carve/LaMa-ONNX) export (Apache-2.0).
-- [ONNX Runtime](https://onnxruntime.ai) and [ML Kit](https://developers.google.com/ml-kit) text recognition and
-  translation.
-- Block lists by [AdGuard](https://github.com/AdguardTeam/AdGuardSDNSFilter), [HaGeZi](https://github.com/hagezi/dns-blocklists)
-  and [StevenBlack](https://github.com/StevenBlack/hosts).
-- Lettering fonts, bundled with their licences (full copyright statements in [NOTICE](NOTICE)):
-  - SIL Open Font License 1.1: Plus Jakarta Sans (Tokotype), Comic Neue (Craig Rozynski), Bangers,
-    Shantell Sans (Arrow Type), Rubik Mono One (Hubert & Fischer), Zen Antique, Dela Gothic One, Gaegu,
-    Black Han Sans (Zess Type), ZCOOL KuaiLe, Smiley Sans 得意黑 (atelierAnchor), jf open 粉圓 (justfont),
-    Itim and Kanit (Cadson Demak), Reem Kufi Fun (Aliftype), Lalezar (Borna Izadpanah), Kalam (Indian Type
-    Foundry) and Baloo 2 (Ek Type).
-  - Apache-2.0: Coming Soon (Open Window) and Luckiest Guy (Astigmatic).
+Panelglass is built by [smnexstudio](https://github.com/smnexstudio), and this fork exists because of that work.
 
-Model files keep their own licences; check each model card before redistributing them.
+Third-party pieces the app relies on, with their licences recorded in [NOTICE](NOTICE) and
+[LICENSES.md](LICENSES.md):
+
+- Comic text and bubble detection by [ogkalu](https://huggingface.co/ogkalu) (RT-DETR-v2, Apache-2.0), and PP-OCRv6
+  tiny by PaddlePaddle for the second pass.
+- [manga-ocr](https://github.com/kha-white/manga-ocr) for Japanese lettering, through its ONNX export.
+- Qwen 2.5 1.5B (Alibaba) and Gemma 4 E2B (Google) through LiteRT-LM, and ONNX Runtime for the detector.
+- ML Kit text recognition and translation by Google.
+- [LaMa](https://github.com/advimman/lama) inpainting for the Studio's cleanup.
+- Block lists by [AdGuard](https://github.com/AdguardTeam/AdGuardSDNSFilter),
+  [HaGeZi](https://github.com/hagezi/dns-blocklists) and [StevenBlack](https://github.com/StevenBlack/hosts).
+- The bundled lettering fonts, each under its own licence (SIL Open Font License 1.1 or Apache-2.0).
 
 ## Disclaimer
 
-Panelglass is a reading aid. It ships with no content and no site list. Respect the terms of the sites you visit and
-the rights of creators and publishers, and support official releases where they exist.
+Panelglass is a reading aid. It ships with no content and no site list. Respect the terms of the sites you visit and the
+rights of the creators and publishers, and support official releases where they exist.
 
 ## License
 
 Copyright 2026 smnexstudio. Panelglass is licensed under the [Apache License 2.0](LICENSE).
 
-The licence covers the Panelglass source code and documentation. Third-party files in this repository (the two
-detector models and the fonts) keep their own licences; see [LICENSES.md](LICENSES.md) and [NOTICE](NOTICE).
-Downloaded models keep theirs.
-
----
-
-<p align="center">
-  <b>Enjoy reading manga in your language.</b>
-  <br>
-  Translate smarter. Read freely. Keep the original artwork.
-  <br><br>
-  <a href="https://github.com/smnexstudio/Panelglass">GitHub Repository</a> ·
-  <a href="https://github.com/smnexstudio/Panelglass/releases/latest">Download Panelglass</a> ·
-  <a href="https://github.com/smnexstudio/Panelglass/issues">Report an Issue</a>
-</p>
-
-<!--
-SEO keywords:
-manga translator android, manhwa translator, manhua translator,
-webtoon translator, offline manga translator, AI manga translator,
-Japanese manga OCR, Korean manhwa translation, comic translator,
-manga image translator, CBZ translator, manga lettering,
-on-device AI translation, manga OCR Android, raw manga translator.
--->
+The licence covers the source code and documentation in this repository. Third-party files (the two detector models,
+the bundled fonts) keep their own licences; see [LICENSES.md](LICENSES.md) and [NOTICE](NOTICE). Downloaded models keep
+theirs.
