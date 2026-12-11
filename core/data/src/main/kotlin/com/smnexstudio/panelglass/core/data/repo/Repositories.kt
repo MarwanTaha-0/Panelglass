@@ -152,7 +152,9 @@ class HistoryRepository @Inject constructor(private val db: PanelglassDb) {
     val recent: Flow<List<HistoryEntry>> = flow { emitAll(db.history().observeRecent(now() - HISTORY_KEEP_MS)) }
     suspend fun record(url: String, title: String) {
         if (!url.startsWith("http")) return
-        db.history().put(HistoryEntry(url, title.ifBlank { Site.hostOf(url) }, Site.hostOf(url), System.currentTimeMillis()))
+        // The same clock the month is measured against on the way out: [put] works the age limit out from the visit's
+        // own time, so a write that took the wall clock while the read took [now] disagreed about what a month is.
+        db.history().put(HistoryEntry(url, title.ifBlank { Site.hostOf(url) }, Site.hostOf(url), now()))
     }
     suspend fun delete(entry: HistoryEntry) = db.history().delete(entry)
     suspend fun clear() = db.history().clear()
