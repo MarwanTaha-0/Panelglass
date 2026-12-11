@@ -125,6 +125,9 @@ class MainActivity : ComponentActivity() {
     private var startUrl by mutableStateOf<String?>(null)
     /** The chapter whose Studio run notification was tapped. */
     private var startChapter by mutableStateOf<Long?>(null)
+
+    /** Whether the Studio's notification asked for the batch's cancel question rather than a chapter. */
+    private var askCancel by mutableStateOf(false)
     private var startEngine by mutableStateOf<String?>(null)
     private var startExtras by mutableStateOf<LaunchExtras?>(null)
 
@@ -196,6 +199,7 @@ class MainActivity : ComponentActivity() {
         startEngine = scriptedExtra(intent) { it.getStringExtra("engine") }
         startExtras = scriptedExtra(intent) { LaunchExtras.of(it) }
         startChapter = chapterOf(intent)
+        askCancel = intent?.getBooleanExtra(StudioRunService.EXTRA_ASK_CANCEL, false) == true
         // A Studio run the system stopped is not resumed here: it is offered by its own prompt once the app is open
         // (see StudioRunPromptViewModel), and starts only if the user says so.
 
@@ -240,7 +244,8 @@ class MainActivity : ComponentActivity() {
                     }
                     RootScreen.LIBRARY -> {
                         PanelglassMain(
-                            startUrl, startEngine, startExtras, startChapter, look.privateWindowTint,
+                            startUrl, startEngine, startExtras, startChapter,
+                            privateWindowTint = look.privateWindowTint, askCancel = askCancel,
                             // His call: from outside the window the close is immediate and wipes, with no question. The
                             // wipe runs here because the parked window's WebView is already gone, and the marker it leaves
                             // makes a kill mid-close finish the job at the next start.
@@ -290,6 +295,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         chapterOf(intent)?.let { startChapter = it }
+        askCancel = intent.getBooleanExtra(StudioRunService.EXTRA_ASK_CANCEL, false)
         val url = intent.getStringExtra("url") ?: intent.dataString
         if (!url.isNullOrBlank()) {
             startUrl = url
@@ -445,6 +451,8 @@ private fun PanelglassMain(
     startEngine: String? = null,
     startExtras: LaunchExtras? = null,
     startChapter: Long? = null,
+    /** The Studio's notification asked for the batch's cancel question: the screen that holds it comes up. */
+    askCancel: Boolean = false,
     /** The night the private window is drawn in. Its own setting, so it is passed in rather than read from the theme. */
     privateWindowTint: PrivateWindowTint = PrivateWindowTint.DEFAULT,
     /** Closing a parked private session from the Sites window: owned by the activity, which holds the wipe's stores. */
@@ -456,6 +464,11 @@ private fun PanelglassMain(
     val nav = rememberNavController()
     LaunchedEffect(startChapter) {
         startChapter?.let { nav.navigate(Routes.studioChapter(it)) { launchSingleTop = true } }
+    }
+    // The notification's Cancel asks instead of stopping: the question is a sheet on the Mihon screen, so that is where
+    // the app opens. Nothing stops until one of its two answers is given there.
+    LaunchedEffect(askCancel) {
+        if (askCancel) nav.navigate(Routes.STUDIO_MIHON) { launchSingleTop = true }
     }
     LaunchedEffect(startUrl, startEngine, startExtras) {
         if (!startUrl.isNullOrBlank()) {

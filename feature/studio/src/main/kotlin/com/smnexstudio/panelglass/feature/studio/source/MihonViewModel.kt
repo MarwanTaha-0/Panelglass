@@ -233,22 +233,22 @@ class MihonViewModel @Inject constructor(
     /**
      * Whether the cancel is asking first. He asked to be asked every time, so the cancel is a question and not a tap:
      * stop only, or stop and take back what this batch wrote. No answer is remembered, and no answer is assumed.
+     *
+     * The question lives on the runner rather than here, because the notification's Cancel asks it too, and that one has
+     * no view model behind it: the sheet reads the same answer wherever the question came from.
      */
-    val cancelAsk = MutableStateFlow(false)
+    val cancelAsk: StateFlow<Boolean> = runner.cancelAsked
 
-    fun askCancel() { cancelAsk.value = true }
+    fun askCancel() = runner.askCancel()
 
     /** The question answered with "keep it running": nothing is stopped. */
-    fun keepRunning() { cancelAsk.value = false }
+    fun keepRunning() = runner.keepRunning()
 
     /**
      * Stops the batch after the page it is on; the chapters already done stay, and the rest can be carried on later.
      * With [removeSaved] it first takes back the chapters this batch wrote, and only those.
      */
-    fun cancelBatch(removeSaved: Boolean = false) {
-        cancelAsk.value = false
-        runner.cancel(removeSaved)
-    }
+    fun cancelBatch(removeSaved: Boolean = false) = runner.cancel(removeSaved)
 
     /** Holds the batch between pages, and lets it go again. */
     fun pauseBatch() = runner.pause()

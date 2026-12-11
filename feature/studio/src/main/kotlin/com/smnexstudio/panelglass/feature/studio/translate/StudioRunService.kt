@@ -80,7 +80,10 @@ class StudioRunService : Service() {
         when (intent?.action) {
             ACTION_PAUSE -> if (inBatch) batch.pause() else translator.pause()
             ACTION_RESUME -> if (inBatch) batch.resume() else translator.resume()
-            ACTION_CANCEL -> if (chapterId != null) translator.cancel(chapterId) else batch.cancel()
+            // A batch is not stopped from the notification: he asked to be asked every time, and the question has two
+            // answers that do different things to his library. The app comes up on the question instead. A single chapter
+            // run has no such question, and stops here as it always did.
+            ACTION_CANCEL -> if (inBatch) askCancel() else if (chapterId != null) translator.cancel(chapterId)
         }
         if (!watching) {
             watching = true
@@ -91,6 +94,22 @@ class StudioRunService : Service() {
             }
         }
         return START_NOT_STICKY
+    }
+
+    /**
+     * The notification's Cancel on a batch: the question comes up in the app.
+     *
+     * A service cannot draw a sheet, and a batch stopped from the notification is exactly the case he asked to be asked
+     * about. The app is brought to the front on the screen that holds the question, which is also where either answer is
+     * carried out; the notification stays up, because nothing has stopped yet.
+     */
+    private fun askCancel() {
+        batch.askCancel()
+        val open = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra(EXTRA_ASK_CANCEL, true)
+        }
+        if (open != null) runCatching { startActivity(open) }
     }
 
     private suspend fun show(run: ChapterRun?, userPaused: Boolean, queue: BatchQueue?) {
@@ -145,6 +164,9 @@ class StudioRunService : Service() {
         const val ACTION_CANCEL = "com.smnexstudio.panelglass.studio.CANCEL"
         /** Extra on the launch intent: the chapter whose run the notification shows. */
         const val EXTRA_CHAPTER = "studio_chapter"
+
+        /** Extra on the launch intent: the notification's Cancel, so the app opens on the question it asks. */
+        const val EXTRA_ASK_CANCEL = "studio_ask_cancel"
         private const val WAKE_LOCK_MS = 30 * 60 * 1000L
         private val FOREGROUND_TYPE =
             if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0

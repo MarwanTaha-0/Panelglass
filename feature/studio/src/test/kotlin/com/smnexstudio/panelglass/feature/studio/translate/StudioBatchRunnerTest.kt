@@ -688,6 +688,45 @@ class StudioBatchRunnerTest {
      * It used to be filed as a shared engine failure, whose row says the batch stopped on something every chapter would
      * hit and offers nothing: the answer is space, or a folder on a card that has some, and that is the picker's answer.
      */
+    /**
+     * The cancel question can be raised with no screen behind it, which is what the notification's Cancel needs.
+     *
+     * The notification used to stop the batch outright, and the question he asked to be asked every time was skipped on
+     * the one surface that can be reached while the app is in the background.
+     */
+    @Test fun theCancelQuestionIsRaisedForABatchThatIsGoingAndNothingStops() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val gate = HoldingGate()
+        val runner = runnerFor(translator().also { it.gate = gate })
+        runner.start(listOf(ch))
+        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+
+        runner.askCancel()
+        assertTrue("the question is up", runner.cancelAsked.value)
+        assertTrue("and asking stops nothing", runner.queue.value!!.active)
+
+        runner.keepRunning()
+        assertFalse("answered with keep it running", runner.cancelAsked.value)
+        assertTrue("the batch is still going", runner.queue.value!!.active)
+        gate.open.complete(Unit)
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+    }
+
+    @Test fun answeringTheCancelQuestionTakesItDownWithTheBatch() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val gate = HoldingGate()
+        val runner = runnerFor(translator().also { it.gate = gate })
+        runner.start(listOf(ch))
+        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+
+        runner.askCancel()
+        runner.cancel()
+
+        assertFalse("the question goes with the answer", runner.cancelAsked.value)
+        assertFalse("and the batch is stopped", runner.queue.value!!.active)
+        gate.open.complete(Unit)
+    }
+
     @Test fun aPhoneWithNoRoomStopsTheBatchOnSomethingHeCanFix() = runBlocking<Unit> {
         val first = chapter(1)
         val second = chapter(1)

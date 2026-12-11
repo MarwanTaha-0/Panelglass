@@ -71,6 +71,26 @@ class StudioBatchRunner @Inject constructor(
     /** The batch as it is going: the run service reads it to stay up between chapters, the UI to show progress. */
     val queue: StateFlow<BatchQueue?> = _queue.asStateFlow()
 
+    private val _cancelAsked = MutableStateFlow(false)
+
+    /**
+     * Whether the cancel question is up.
+     *
+     * It is kept here rather than on a screen because the notification's own Cancel asks the same question, and a
+     * notification has no screen behind it: the sheet that carries the two answers reads this, whichever asked.
+     */
+    val cancelAsked: StateFlow<Boolean> = _cancelAsked.asStateFlow()
+
+    /** Raises the cancel question for the batch that is going. Nothing stops until it is answered. */
+    fun askCancel() {
+        if (_queue.value?.active == true) _cancelAsked.value = true
+    }
+
+    /** The question answered with "keep it running": nothing is stopped. */
+    fun keepRunning() {
+        _cancelAsked.value = false
+    }
+
     private val _waiting = MutableStateFlow<List<BatchQueue>>(emptyList())
 
     /**
@@ -425,6 +445,8 @@ class StudioBatchRunner @Inject constructor(
      */
     fun cancel(removeSaved: Boolean = false) {
         val queue = _queue.value ?: return
+        // The question is answered by the call itself: whichever sheet asked it comes down with the batch.
+        _cancelAsked.value = false
         job?.cancel()
         // The chapter in progress is stopped when there is one; the record below and the removal after it still happen
         // when there is not, because a cancel that leaves the record saying otherwise is worse than a no-op stop.
