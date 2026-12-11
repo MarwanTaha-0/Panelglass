@@ -482,7 +482,7 @@ class GateScreenshotTest {
                     BatchSheetBody(
                         name = "Solo Leveling",
                         numbers = listOf(1f, 2f, 3f, 4f, 5f),
-                        rangeOn = false, from = 0, to = 4, count = 5,
+                        rangeOn = false, from = 0, to = 4, count = 5, pages = 100,
                         settings = Settings(),
                         tgt = Lang.AR,
                         fonts = RoleFonts(dialogue = "cat:tajawal", caption = "cat:almarai", sfx = "cat:rakkas"),

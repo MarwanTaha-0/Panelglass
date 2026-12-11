@@ -1166,7 +1166,7 @@
     <string name="set_trash_cap_note">Lewat dari ini, entri terlama keluar lebih dulu, jadi yang terakhir dihapus paling lama tinggal.</string>
     <string name="set_trash_days">Simpan yang dihapus selama</string>
     <string name="set_trash_days_note">Berapa lama seri, bab, atau halaman yang dihapus menunggu di sini sebelum hilang selamanya.</string>
-    <string name="studio_batch_cost_estimate">≈ %1$d panggilan · %2$d gambar · %3$dk token masukan. Ini perkiraan, bukan angka pasti.</string>
+    <string name="studio_batch_cost_estimate">≈ %1$d panggilan · %2$d gambar · %3$dk token masukan · %4$dk token keluaran. Ini perkiraan, bukan angka pasti.</string>
     <string name="studio_cover_not_written">Sampul tersimpan di aplikasi, tetapi tidak bisa ditulis ke folder Mihon.</string>
     <string name="studio_export_format_cbz">CBZ</string>
     <string name="studio_export_format_zip">ZIP</string>

@@ -1192,7 +1192,7 @@
     <string name="set_trash_cap_note">Au-delà, les plus anciens partent d’abord : ce qui vient d’être supprimé reste donc le plus longtemps.</string>
     <string name="set_trash_days">Garder les éléments supprimés pendant</string>
     <string name="set_trash_days_note">Combien de temps une série, un chapitre ou une page supprimés attendent ici avant d’être détruits pour de bon.</string>
-    <string name="studio_batch_cost_estimate">≈ %1$d appels · %2$d images · %3$dk jetons d’entrée. Une estimation, pas un chiffre final.</string>
+    <string name="studio_batch_cost_estimate">≈ %1$d appels · %2$d images · %3$dk jetons d’entrée · %4$dk jetons de sortie. Une estimation, pas un chiffre final.</string>
     <string name="studio_cover_not_written">La couverture est enregistrée dans l’application, mais n’a pas pu être écrite dans le dossier Mihon.</string>
     <string name="studio_export_format_cbz">CBZ</string>
     <string name="studio_export_format_zip">ZIP</string>

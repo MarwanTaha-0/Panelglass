@@ -17,12 +17,21 @@ class CallBudgetEstimateTest {
     }
 
     @Test fun aVisionEnginePaysForOnePicturePerBubble() {
-        // 10 pages × 10 bubbles = 100 items, all pictures: 13 calls of eight crops.
+        // 10 pages × 10 bubbles = 100 items, all pictures: one call a page, ten calls.
         val cost = CallBudget.estimatePages(10, readsCrops = true)
         assertEquals(100, cost.images)
-        assertEquals(13, cost.calls)
-        assertEquals(100 * CallBudget.TOKENS_PER_ITEM + 100 * CallBudget.TOKENS_PER_IMAGE + 13 * CallBudget.TOKENS_PER_CALL, cost.inputTokens)
-        assertEquals(13 * 300 + 100 * 120, cost.outputTokens)
+        assertEquals(10, cost.calls)
+        assertEquals(100 * CallBudget.TOKENS_PER_ITEM + 100 * CallBudget.TOKENS_PER_IMAGE + 10 * CallBudget.TOKENS_PER_CALL, cost.inputTokens)
+        assertEquals(10 * 300 + 100 * 120, cost.outputTokens)
+    }
+
+    /**
+     * One call a page, because the pipeline sends each page's bubbles in their own request (`immediate = true`). A
+     * chapter of twenty pages used to read as four calls, and a paid engine bills the twenty.
+     */
+    @Test fun everyPageIsItsOwnCall() {
+        assertEquals(20, CallBudget.estimatePages(CallBudget.PAGES_PER_CHAPTER, readsCrops = false).calls)
+        assertEquals(20, CallBudget.estimatePages(CallBudget.PAGES_PER_CHAPTER, readsCrops = true).calls)
     }
 
     /**
@@ -38,8 +47,15 @@ class CallBudgetEstimateTest {
     @Test fun aTextEnginePaysForNoPictures() {
         val cost = CallBudget.estimatePages(10, readsCrops = false)
         assertEquals(0, cost.images)
-        assertEquals(2, cost.calls) // 100 text items: two calls of sixty.
-        assertEquals(100 * CallBudget.TOKENS_PER_ITEM + 2 * CallBudget.TOKENS_PER_CALL, cost.inputTokens)
+        assertEquals(10, cost.calls) // one call a page
+        assertEquals(100 * CallBudget.TOKENS_PER_ITEM + 10 * CallBudget.TOKENS_PER_CALL, cost.inputTokens)
+    }
+
+    /** The reply is billed too, and the sheet shows it: the estimate has always computed it. */
+    @Test fun theRepliesTokensArePartOfTheEstimate() {
+        val cost = CallBudget.estimatePages(10, readsCrops = false)
+        assertEquals(10 * (300 + CallBudget.REGIONS_PER_PAGE * 120), cost.outputTokens)
+        assertEquals(cost.inputTokens + cost.outputTokens, cost.totalTokens)
     }
 
     @Test fun theSamePagesCostMoreWithPictures() {

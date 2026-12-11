@@ -1165,7 +1165,7 @@
     <string name="set_trash_cap_note">이 한도를 넘으면 오래된 항목부터 지워지므로, 마지막에 삭제한 것이 가장 오래 남습니다.</string>
     <string name="set_trash_days">삭제한 항목 보관 기간</string>
     <string name="set_trash_days_note">삭제한 시리즈, 챕터, 페이지가 완전히 사라지기 전까지 여기서 기다리는 기간입니다.</string>
-    <string name="studio_batch_cost_estimate">≈ 호출 %1$d회 · 이미지 %2$d장 · 입력 토큰 %3$dk. 어림값이며 확정 수치가 아닙니다.</string>
+    <string name="studio_batch_cost_estimate">≈ 호출 %1$d회 · 이미지 %2$d장 · 입력 토큰 %3$dk · 출력 토큰 %4$dk. 어림값이며 확정 수치가 아닙니다.</string>
     <string name="studio_cover_not_written">표지는 앱에 저장했지만 Mihon 폴더에는 기록하지 못했습니다.</string>
     <string name="studio_export_format_cbz">CBZ</string>
     <string name="studio_export_format_zip">ZIP</string>

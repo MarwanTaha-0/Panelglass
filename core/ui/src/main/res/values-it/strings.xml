@@ -1192,7 +1192,7 @@
     <string name="set_trash_cap_note">Oltre questo limite escono prima le voci più vecchie, così l’ultima cosa eliminata è l’ultima ad andarsene.</string>
     <string name="set_trash_days">Conserva gli elementi eliminati per</string>
     <string name="set_trash_days_note">Quanto a lungo una serie, un capitolo o una pagina eliminati aspettano qui prima di essere distrutti per sempre.</string>
-    <string name="studio_batch_cost_estimate">≈ %1$d chiamate · %2$d immagini · %3$dk token in ingresso. È una stima, non un numero definitivo.</string>
+    <string name="studio_batch_cost_estimate">≈ %1$d chiamate · %2$d immagini · %3$dk token in ingresso · %4$dk token in uscita. È una stima, non un numero definitivo.</string>
     <string name="studio_cover_not_written">La copertina è salvata nell’app, ma non è stato possibile scriverla nella cartella Mihon.</string>
     <string name="studio_export_format_cbz">CBZ</string>
     <string name="studio_export_format_zip">ZIP</string>

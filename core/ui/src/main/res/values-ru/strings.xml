@@ -1252,7 +1252,7 @@
     <string name="set_trash_cap_note">После этого первыми уходят самые старые записи, поэтому последнее удалённое исчезнет последним.</string>
     <string name="set_trash_days">Хранить удалённое</string>
     <string name="set_trash_days_note">Сколько удалённая серия, глава или страница ждёт здесь, прежде чем исчезнуть навсегда.</string>
-    <string name="studio_batch_cost_estimate">≈ %1$d вызовов · %2$d изображений · %3$dk входных токенов. Это оценка, а не точное число.</string>
+    <string name="studio_batch_cost_estimate">≈ %1$d вызовов · %2$d изображений · %3$dk входных токенов · %4$dk выходных токенов. Это оценка, а не точное число.</string>
     <string name="studio_cover_not_written">Обложка сохранена в приложении, но записать её в папку Mihon не удалось.</string>
     <string name="studio_export_format_cbz">CBZ</string>
     <string name="studio_export_format_zip">ZIP</string>

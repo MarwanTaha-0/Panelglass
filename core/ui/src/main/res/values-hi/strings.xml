@@ -1192,7 +1192,7 @@
     <string name="set_trash_cap_note">इससे ज़्यादा होने पर सबसे पुरानी एंट्री पहले जाती हैं, इसलिए सबसे आख़िर में मिटाई गई चीज़ सबसे देर तक रहती है।</string>
     <string name="set_trash_days">मिटाई गई चीज़ें रखें</string>
     <string name="set_trash_days_note">मिटाया गया सीरीज़, अध्याय या पेज हमेशा के लिए जाने से पहले यहाँ कितने दिन रुकता है।</string>
-    <string name="studio_batch_cost_estimate">≈ %1$d कॉल · %2$d इमेज · %3$dk इनपुट टोकन। यह अनुमान है, पक्का आँकड़ा नहीं।</string>
+    <string name="studio_batch_cost_estimate">≈ %1$d कॉल · %2$d इमेज · %3$dk इनपुट टोकन · %4$dk आउटपुट टोकन। यह अनुमान है, पक्का आँकड़ा नहीं।</string>
     <string name="studio_cover_not_written">कवर ऐप में सेव है, पर Mihon फ़ोल्डर में नहीं लिखा जा सका।</string>
     <string name="studio_export_format_cbz">CBZ</string>
     <string name="studio_export_format_zip">ZIP</string>

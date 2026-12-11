@@ -157,6 +157,11 @@ internal fun BatchSheet(
         ticked = ChapterSelection.pick(numbers, numbers[a], numbers[b]).filterTo(mutableSetOf()) { it in untranslated }
     }
     val chosen = ChapterSelection.order(numbers).filter { it in ticked }
+    // The pages the selection really holds, from the scan: a chapter whose page count it could not read (an archive it
+    // could not index) falls back to the assumption, so the estimate is never short by a whole chapter.
+    val chosenPages = chosen.sumOf { index ->
+        series.chapters.getOrNull(index)?.pages?.takeIf { it > 0 } ?: CallBudget.PAGES_PER_CHAPTER
+    }
 
     StudioSheet(onDismiss = onDismiss) {
         BatchSheetBody(
@@ -166,6 +171,7 @@ internal fun BatchSheet(
             from = from,
             to = to,
             count = chosen.size,
+            pages = chosenPages,
             onToggleRange = { on ->
                 rangeOn = on
                 // A range opens on the whole series, so the two ends it shows are the ones that were listed.
@@ -307,6 +313,8 @@ internal fun BatchSheetBody(
     from: Int,
     to: Int,
     count: Int,
+    /** The pages the selected chapters hold, from the scan: what the cost estimate is about. */
+    pages: Int,
     settings: Settings,
     tgt: Lang,
     fonts: RoleFonts,
@@ -410,17 +418,17 @@ internal fun BatchSheetBody(
             FontField(fonts.caption, tgt, FontRole.CAPTION, onClick = { onFontRow(FontRole.CAPTION) })
             FontField(fonts.sfx, tgt, FontRole.SFX, onClick = { onFontRow(FontRole.SFX) })
         }
-        // What the run is likely to cost, before it starts: a paid engine bills per call and per picture, and a
-        // chapter is hundreds of them. [count] is chapters, so it becomes pages first; both numbers are assumptions
-        // (ten bubbles a page, twenty pages a chapter), and the line says the total is an estimate.
-        if (count > 0) {
-            val estimate = remember(count, settings.engineId) {
-                CallBudget.estimatePages(count * CallBudget.PAGES_PER_CHAPTER, settings.engineId.readsCrops)
+        // What the run is likely to cost, before it starts: a paid engine bills per call, per picture and per token it
+        // writes, and every page is a call of its own. [pages] is the selection's own page count, read by the scan; the
+        // bubbles a page holds are still an assumption (ten), and the line says the total is an estimate.
+        if (pages > 0) {
+            val estimate = remember(pages, settings.engineId) {
+                CallBudget.estimatePages(pages, settings.engineId.readsCrops)
             }
             Text(
                 numberedString(
                     UiR.string.studio_batch_cost_estimate,
-                    estimate.calls, estimate.images, estimate.inputTokens / 1000,
+                    estimate.calls, estimate.images, estimate.inputTokens / 1000, estimate.outputTokens / 1000,
                 ),
                 fontSize = 12.sp, color = Tokens.MutedText,
                 modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 6.dp),

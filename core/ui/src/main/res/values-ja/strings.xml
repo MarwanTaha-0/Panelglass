@@ -1165,7 +1165,7 @@
     <string name="set_trash_cap_note">これを超えると古いものから消えるので、最後に削除したものが最後まで残ります。</string>
     <string name="set_trash_days">削除したものを保持する期間</string>
     <string name="set_trash_days_note">削除したシリーズ、チャプター、ページが完全に消えるまでここに残る期間です。</string>
-    <string name="studio_batch_cost_estimate">≈ %1$d 回の呼び出し · %2$d 枚の画像 · %3$dk 入力トークン。目安であり、確定値ではありません。</string>
+    <string name="studio_batch_cost_estimate">≈ %1$d 回の呼び出し · %2$d 枚の画像 · 入力 %3$dk トークン · 出力 %4$dk トークン。目安であり、確定値ではありません。</string>
     <string name="studio_cover_not_written">表紙はアプリには保存されましたが、Mihon フォルダには書き込めませんでした。</string>
     <string name="studio_export_format_cbz">CBZ</string>
     <string name="studio_export_format_zip">ZIP</string>

@@ -1192,7 +1192,7 @@
     <string name="set_trash_cap_note">Ao passar disso, as entradas mais antigas saem primeiro, então o que foi apagado por último é o último a ir.</string>
     <string name="set_trash_days">Guardar o que foi apagado por</string>
     <string name="set_trash_days_note">Quanto tempo uma série, um capítulo ou uma página apagados esperam aqui antes de sumir de vez.</string>
-    <string name="studio_batch_cost_estimate">≈ %1$d chamadas · %2$d imagens · %3$dk tokens de entrada. É uma estimativa, não um número final.</string>
+    <string name="studio_batch_cost_estimate">≈ %1$d chamadas · %2$d imagens · %3$dk tokens de entrada · %4$dk tokens de saída. É uma estimativa, não um número final.</string>
     <string name="studio_cover_not_written">A capa foi salva no app, mas não pôde ser gravada na pasta do Mihon.</string>
     <string name="studio_export_format_cbz">CBZ</string>
     <string name="studio_export_format_zip">ZIP</string>

@@ -1192,7 +1192,7 @@
     <string name="set_trash_cap_note">Darüber hinaus gehen die ältesten Einträge zuerst, sodass das zuletzt Gelöschte am längsten bleibt.</string>
     <string name="set_trash_days">Gelöschtes aufbewahren für</string>
     <string name="set_trash_days_note">Wie lange eine gelöschte Serie, ein Kapitel oder eine Seite hier wartet, bevor sie endgültig weg ist.</string>
-    <string name="studio_batch_cost_estimate">≈ %1$d Aufrufe · %2$d Bilder · %3$dk Eingabe-Token. Eine Schätzung, keine feste Zahl.</string>
+    <string name="studio_batch_cost_estimate">≈ %1$d Aufrufe · %2$d Bilder · %3$dk Eingabe-Token · %4$dk Ausgabe-Token. Eine Schätzung, keine feste Zahl.</string>
     <string name="studio_cover_not_written">Das Cover ist in der App gespeichert, konnte aber nicht in den Mihon-Ordner geschrieben werden.</string>
     <string name="studio_export_format_cbz">CBZ</string>
     <string name="studio_export_format_zip">ZIP</string>

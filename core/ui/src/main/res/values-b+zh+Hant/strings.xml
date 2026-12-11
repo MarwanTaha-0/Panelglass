@@ -1165,7 +1165,7 @@
     <string name="set_trash_cap_note">超過上限時最舊的項目先離開，所以最後刪除的東西留得最久。</string>
     <string name="set_trash_days">刪除的內容保留</string>
     <string name="set_trash_days_note">刪除的系列、章節或頁面在徹底消失前在這裡等待多久。</string>
-    <string name="studio_batch_cost_estimate">≈ %1$d 次呼叫 · %2$d 張圖片 · %3$dk 輸入 token。這是估算，不是最終數字。</string>
+    <string name="studio_batch_cost_estimate">≈ %1$d 次呼叫 · %2$d 張圖片 · 輸入 %3$dk token · 輸出 %4$dk token。這是估算，不是最終數字。</string>
     <string name="studio_cover_not_written">封面已儲存在應用程式裡，但沒能寫進 Mihon 資料夾。</string>
     <string name="studio_export_format_cbz">CBZ</string>
     <string name="studio_export_format_zip">ZIP</string>

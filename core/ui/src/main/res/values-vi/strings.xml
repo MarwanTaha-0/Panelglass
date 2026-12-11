@@ -1168,7 +1168,7 @@
     <string name="set_trash_cap_note">Vượt mức này thì mục cũ nhất ra trước, nên thứ vừa xoá là thứ ở lại lâu nhất.</string>
     <string name="set_trash_days">Giữ những gì đã xoá trong</string>
     <string name="set_trash_days_note">Một bộ, chương hay trang đã xoá chờ ở đây bao lâu trước khi mất hẳn.</string>
-    <string name="studio_batch_cost_estimate">≈ %1$d lượt gọi · %2$d ảnh · %3$dk token đầu vào. Đây là ước tính, không phải con số cuối cùng.</string>
+    <string name="studio_batch_cost_estimate">≈ %1$d lượt gọi · %2$d ảnh · %3$dk token đầu vào · %4$dk token đầu ra. Đây là ước tính, không phải con số cuối cùng.</string>
     <string name="studio_cover_not_written">Ảnh bìa đã lưu trong ứng dụng, nhưng không ghi được vào thư mục Mihon.</string>
     <string name="studio_export_format_cbz">CBZ</string>
     <string name="studio_export_format_zip">ZIP</string>

@@ -902,7 +902,7 @@
     <string name="studio_batch_from">From</string>
     <string name="studio_batch_to">To</string>
     <string name="studio_batch_lettering">Lettering fonts</string>
-    <string name="studio_batch_cost_estimate">≈ %1$d calls · %2$d images · %3$dk input tokens. An estimate, not a final number.</string>
+    <string name="studio_batch_cost_estimate">≈ %1$d calls · %2$d images · %3$dk input tokens · %4$dk output tokens. An estimate, not a final number.</string>
     <string name="studio_batch_lettering_note">The font each kind of text is lettered with. Auto follows the language.</string>
     <string name="studio_batch_next_chapter">Applies from the next chapter</string>
     <string name="set_on_phone">On this phone</string>
