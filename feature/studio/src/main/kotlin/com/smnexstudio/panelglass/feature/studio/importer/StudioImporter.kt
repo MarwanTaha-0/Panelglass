@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
@@ -20,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileInputStream
 import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.channels.SeekableByteChannel
@@ -254,6 +256,14 @@ object PdfSizing {
 
 /** The platform decoders: [ImageDecoder] reads AVIF and animated formats (first frame) on Android 12. */
 internal object AndroidTranscoder : Transcoder {
+    /** EXIF orientations that ask for a turn or a flip; `1` is the picture as stored. */
+    private val TURNED = setOf(
+        ExifInterface.ORIENTATION_FLIP_HORIZONTAL, ExifInterface.ORIENTATION_ROTATE_180,
+        ExifInterface.ORIENTATION_FLIP_VERTICAL, ExifInterface.ORIENTATION_TRANSPOSE,
+        ExifInterface.ORIENTATION_ROTATE_90, ExifInterface.ORIENTATION_TRANSVERSE,
+        ExifInterface.ORIENTATION_ROTATE_270,
+    )
+
     override fun bounds(src: File): Pair<Int, Int>? {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(src.path, o)
@@ -271,12 +281,22 @@ internal object AndroidTranscoder : Transcoder {
         return size
     }
 
+    override fun needsUpright(src: File, format: ImageFormat): Boolean =
+        format == ImageFormat.JPEG && orientation(src) in TURNED
+
     override fun toPng(src: File, dst: File): Pair<Int, Int>? {
-        val bmp = runCatching {
-            ImageDecoder.decodeBitmap(ImageDecoder.createSource(src)) { d, _, _ ->
-                d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            }
-        }.getOrNull() ?: BitmapFactory.decodeFile(src.path) ?: return null
+        val turn = orientation(src)
+        val bmp = if (turn in TURNED) {
+            // BitmapFactory leaves EXIF alone, so the matrix is the only turn applied here: a decoder that uprighted the
+            // picture first would turn it twice.
+            BitmapFactory.decodeFile(src.path)?.let { upright(it, turn) }
+        } else {
+            runCatching {
+                ImageDecoder.decodeBitmap(ImageDecoder.createSource(src)) { d, _, _ ->
+                    d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                }
+            }.getOrNull() ?: BitmapFactory.decodeFile(src.path)
+        } ?: return null
         try {
             dst.outputStream().buffered().use { if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, it)) return null }
             return bmp.width to bmp.height
@@ -286,4 +306,29 @@ internal object AndroidTranscoder : Transcoder {
     }
 
     private class HeaderOnly : RuntimeException()
+
+    /** The file's EXIF orientation, or `1` when it carries none or cannot be read. */
+    private fun orientation(src: File): Int = runCatching {
+        FileInputStream(src).use { s ->
+            ExifInterface(s.fd).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        }
+    }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+
+    /** [bmp] turned and flipped the way its EXIF orientation says a viewer should draw it. */
+    private fun upright(bmp: Bitmap, orientation: Int): Bitmap {
+        val m = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.setScale(-1f, 1f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> m.setRotate(180f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.setScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> { m.setRotate(90f); m.postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_ROTATE_90 -> m.setRotate(90f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> { m.setRotate(270f); m.postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_ROTATE_270 -> m.setRotate(270f)
+            else -> return bmp
+        }
+        val out = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+        if (out !== bmp) bmp.recycle()
+        return out
+    }
 }

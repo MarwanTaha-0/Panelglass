@@ -46,6 +46,12 @@ interface Transcoder {
     fun bounds(src: File): Pair<Int, Int>?
     /** Writes the first frame of [src] to [dst] as PNG; returns its size, or null when it does not decode. */
     fun toPng(src: File, dst: File): Pair<Int, Int>?
+    /**
+     * Whether [src] has to be re-encoded to stand the right way up: a JPEG carries its turn in EXIF, not in its pixels,
+     * and every decoder in this app reads pixels alone. False for every format that cannot carry one, so the file is not
+     * even opened for them.
+     */
+    fun needsUpright(src: File, format: ImageFormat): Boolean = false
 }
 
 /**
@@ -69,7 +75,10 @@ class PageStager(private val files: StudioFiles, private val transcoder: Transco
             val header = tmp.inputStream().buffered().use { ImageHeader.probe(it) }
                 ?: return skip(rel, name, if (tmp.inputStream().use { ImageHeader.isUnsupportedImage(it) }) SkipReason.UNSUPPORTED_FORMAT else SkipReason.NOT_AN_IMAGE)
             if (header.pixels > limits.maxPixels) return skip(rel, name, SkipReason.TOO_MANY_PIXELS)
-            if (header.copyAsIs) {
+            // A phone photo and a phone scan keep their turn in EXIF rather than in their pixels. Copied byte for byte,
+            // the page is stored sideways and its stored width and height are the wrong way round, and the review
+            // canvas, the lettering and the export all read those. Such a picture is re-encoded upright instead.
+            if (header.copyAsIs && !transcoder.needsUpright(tmp, header.format)) {
                 val out = File(dir, "${StudioFiles.ORIGINAL}.${header.format.ext}")
                 if (!tmp.renameTo(out)) return skip(rel, name, SkipReason.UNREADABLE)
                 return staged(rel, out.name, name, header.width, header.height)
