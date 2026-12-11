@@ -137,13 +137,19 @@ class PageTextTranslation(
         // Arabic is written right to left, and the block the text lands in belongs to the page's own language.
         val rtl = tgt in RTL
         var first = true
+        // Polls that found nothing new, in a row. A page that has settled is looked at less and less often: the reader
+        // keeps this loop alive while the bar is on, so a page he has stopped scrolling must not cost an evaluation in
+        // the page every second and a half, on screen or with the app behind another one.
+        var quiet = 0
         while (true) {
             val batch = collect()
             if (batch.isEmpty()) {
                 if (_state.value.status == PageTextState.Status.TRANSLATING) status(PageTextState.Status.DONE)
-                delay(POLL_MS)
+                quiet++
+                delay(if (quiet > QUIET_POLLS) QUIET_POLL_MS else POLL_MS)
                 continue
             }
+            quiet = 0
             // Written in as each few texts are done: ML Kit translates one text at a time, so a whole batch would
             // keep the page unchanged for seconds (minutes on an emulator's CPU).
             for (group in batch.chunked(APPLY_GROUP)) {
@@ -175,5 +181,9 @@ class PageTextTranslation(
         const val APPLY_GROUP = 6
         /** How often a translated page is checked for new text (cheap in the page when nothing changed). */
         const val POLL_MS = 1_500L
+        /** Polls that found nothing before the check slows down: a page he is reading is not also a page being filled. */
+        const val QUIET_POLLS = 8
+        /** The slowed-down check: new text on a page he has left alone can wait this long to appear translated. */
+        const val QUIET_POLL_MS = 15_000L
     }
 }
