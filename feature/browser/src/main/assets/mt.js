@@ -106,13 +106,13 @@
     // scrolls to them. Same key as viewportMap uses (the image's URL, a canvas: its place among canvases), and the same
     // test for what counts as art: a large image or canvas of the reader's own, not an ad's.
     chapterPages: function () {
-      var vw = window.innerWidth, vh = window.innerHeight, floor = vw * vh * 0.2;
       var out = [], canvases = 0, media = document.querySelectorAll('img,canvas');
       for (var i = 0; i < media.length; i++) {
         var el = media[i];
         if (el.tagName === 'CANVAS') canvases++;
         var r = el.getBoundingClientRect();
-        if (r.width * r.height < floor) continue;
+        // The same size test viewportMap uses, so a page prepared here is a page the map can name.
+        if (r.width < 96 || r.height < 96) continue;
         if (el.closest && el.closest('iframe')) continue;
         var k = el.tagName === 'IMG' ? (el.currentSrc || el.src || '') : 'canvas#' + (canvases - 1);
         if (!k) continue;
