@@ -1,5 +1,7 @@
 package com.smnexstudio.panelglass.feature.browser
 
+import com.smnexstudio.panelglass.core.ui.numberedString
+import com.smnexstudio.panelglass.core.ui.numberedPlural
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
@@ -66,7 +68,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.ui.uiName
@@ -450,7 +451,7 @@ fun ReaderScreen(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                stringResource(UiR.string.reader_scan_confirm_body, steps, vm.engineLabel().substringBefore(" ·")),
+                numberedString(UiR.string.reader_scan_confirm_body, steps, vm.engineLabel().substringBefore(" ·")),
                 fontFamily = Jakarta, fontSize = 12.5.sp, lineHeight = 17.sp, color = Tokens.InkSoft,
             )
             Spacer(Modifier.height(18.dp))
@@ -556,7 +557,7 @@ fun ReaderScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    pluralStringResource(UiR.plurals.reader_blocked, ui.blockedCount, ui.blockedCount),
+                    numberedPlural(UiR.plurals.reader_blocked, ui.blockedCount, ui.blockedCount),
                     style = MaterialTheme.typography.labelSmall, color = Tokens.InkFaint,
                     modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
