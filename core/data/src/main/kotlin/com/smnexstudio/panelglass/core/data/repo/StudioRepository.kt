@@ -359,13 +359,13 @@ class StudioRepository @Inject constructor(
      */
     private suspend fun forgetProblems(chapterIds: Collection<Long>, series: String? = null) {
         val settings = settings ?: return
-        val problems = settings.studioProblems()
-        if (problems.isEmpty()) return
-        val kept = problems.filterNot { p ->
+        // The test runs inside the store's own edit, not against a list read before it: a delete and a run's failure land
+        // in either order, and a whole-list write from a list read a moment earlier put back the row the other had just
+        // added, or the one the sheet had just answered.
+        settings.dropProblem { p ->
             p.chapterId in chapterIds || p.chapterIds.any { it in chapterIds } ||
                 (series != null && p.series.equals(series, ignoreCase = true))
         }
-        if (kept.size != problems.size) settings.setStudioProblems(kept)
     }
 
     /**
