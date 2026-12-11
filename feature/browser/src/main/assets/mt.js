@@ -275,6 +275,11 @@
         var all = document.body ? document.body.getElementsByTagName('*') : [];
         for (var k = 0; k < all.length; k++) {
           var el = all[k];
+          // The rect first: an element that is not on screen cannot be an overlay, and its style is not asked for.
+          // getComputedStyle is the expensive read here, and a chapter's DOM is mostly below the fold; the answer is
+          // the same either way, because both tests only ever drop an element.
+          var er = el.getBoundingClientRect();
+          if (!visible(er) || er.width * er.height > vw * vh * 0.35) continue;
           var cs = window.getComputedStyle(el);
           var pinned = cs.position === 'fixed' || cs.position === 'sticky';
           // A reader drawn in a full-screen fixed layer lays its bars over the page with absolute positioning, so
@@ -283,8 +288,6 @@
             if (images.length === 0 || !ownText(el)) continue;
           }
           if (cs.visibility === 'hidden' || cs.display === 'none' || parseFloat(cs.opacity) === 0) continue;
-          var er = el.getBoundingClientRect();
-          if (!visible(er) || er.width * er.height > vw * vh * 0.35) continue;
           if (pinned) {
             var drawn = !transparent(cs) || el.querySelector('img,svg,canvas,button,input') || (el.textContent || '').trim().length > 0;
             if (drawn) overlays.push(rect(er));
