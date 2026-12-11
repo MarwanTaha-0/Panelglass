@@ -24,6 +24,7 @@ import com.smnexstudio.panelglass.core.model.SfxCacheEntry
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.TextNorm
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -150,6 +151,19 @@ class StudioRepository @Inject constructor(
      * before the trash's own limits remove it.
      */
     suspend fun deleteManga(manga: Manga) = trashLock.withLock {
+        withContext(NonCancellable) { deleteMangaLocked(manga) }
+    }
+
+    /**
+     * The body of [deleteManga], run to the end even when the screen that asked for it goes.
+     *
+     * The rows and the index line that describe what moved are written after the files have moved, and a cancel
+     * between the two leaves rows pointing at page folders that are no longer there - which the next sweep takes for
+     * the leftovers of a killed import and deletes. Backing out of the confirm dialog cancels the coroutine that got
+     * here, so the delete is not interruptible between the move and the record of it. It is short and already
+     * serialized by [trashLock], so nothing waits behind it.
+     */
+    private suspend fun deleteMangaLocked(manga: Manga) {
         val now = System.currentTimeMillis()
         val chapters = dao.chapters(manga.id)
         val pages = dao.pagesOfManga(manga.id)
@@ -220,7 +234,16 @@ class StudioRepository @Inject constructor(
      * taking room from the entries he really deleted, which is the one thing the trash is not for.
      */
     suspend fun deleteChapter(chapter: Chapter, forGood: Boolean = false) = trashLock.withLock {
-        if (forGood) return@withLock removeChapterForGood(chapter)
+        withContext(NonCancellable) { deleteChapterLocked(chapter, forGood) }
+    }
+
+    /**
+     * The body of [deleteChapter], run to the end even when the screen that asked for it goes; see [deleteMangaLocked].
+     *
+     * [forGood] keeps nothing to restore, so it takes the one path here that does not go through the trash at all.
+     */
+    private suspend fun deleteChapterLocked(chapter: Chapter, forGood: Boolean = false) {
+        if (forGood) return removeChapterForGood(chapter)
         val now = System.currentTimeMillis()
         val pages = dao.pages(chapter.id)
         val bubbles = if (pages.isEmpty()) emptyList() else dao.bubblesOfPages(pages.map { it.id })
@@ -317,13 +340,18 @@ class StudioRepository @Inject constructor(
 
     /** Removes [pageIds] from their chapters, closing the gaps they leave, and puts them in the trash. */
     suspend fun deletePages(pageIds: Collection<Long>) = trashLock.withLock {
-        if (pageIds.isEmpty()) return@withLock
+        withContext(NonCancellable) { deletePagesLocked(pageIds) }
+    }
+
+    /** The body of [deletePages], run to the end even when the screen that asked for it goes; see [deleteMangaLocked]. */
+    private suspend fun deletePagesLocked(pageIds: Collection<Long>) {
+        if (pageIds.isEmpty()) return
         val now = System.currentTimeMillis()
         val pages = dao.pagesById(pageIds.toList())
-        if (pages.isEmpty()) return@withLock
+        if (pages.isEmpty()) return
         val bubbles = dao.bubblesOfPages(pages.map { it.id })
         val chapters = pages.map { it.chapterId }.distinct().mapNotNull { dao.chapter(it) }
-        if (chapters.isEmpty()) return@withLock
+        if (chapters.isEmpty()) return
         val pagesOf = pages.groupBy { it.chapterId }
         val bubblesOf = bubbles.groupBy { it.pageId }
         val id = newTrashId()
