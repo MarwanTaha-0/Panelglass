@@ -499,7 +499,7 @@
     <string name="studio_sfx_keep">유지</string>
     <string name="studio_sfx_replace">바꾸기</string>
     <string name="studio_sfx_keep_note">원래 효과음을 그대로 둡니다.</string>
-    <string name="studio_sfx_studio_only">이 설정은 Studio에 적용됩니다. 리더는 항상 원래 효과를 그대로 둡니다.</string>
+    <string name="studio_sfx_studio_only">이 설정은 Studio와 리더 모두에 적용됩니다. 비공개 창에서는 원래 효과가 그대로 남습니다.</string>
     <string name="studio_sfx_replace_note">원래 효과음을 지우고 그 자리에 번역을 그립니다. 페이지에서 끌어서 옮기고, 위 핸들로 돌리고, 모서리로 크기를 바꿉니다.</string>
     <string name="studio_sfx_presets">프리셋</string>
     <string name="studio_sfx_preset_impact">임팩트</string>

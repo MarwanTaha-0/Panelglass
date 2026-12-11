@@ -535,7 +535,7 @@
     <string name="studio_sfx_keep">Оставить</string>
     <string name="studio_sfx_replace">Заменить</string>
     <string name="studio_sfx_keep_note">Оригинальный эффект остаётся как есть.</string>
-    <string name="studio_sfx_studio_only">Это действует в Studio. Читалка всегда оставляет исходный эффект.</string>
+    <string name="studio_sfx_studio_only">Это действует в Studio и в читалке. Приватное окно оставляет исходный эффект.</string>
     <string name="studio_sfx_replace_note">Оригинал стирается, а перевод рисуется на его месте. На странице: перетащите, чтобы сдвинуть; верхний маркер поворачивает, угол меняет размер.</string>
     <string name="studio_sfx_presets">Шаблон</string>
     <string name="studio_sfx_preset_impact">Удар</string>

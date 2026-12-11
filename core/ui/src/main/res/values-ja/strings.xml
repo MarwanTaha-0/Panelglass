@@ -499,7 +499,7 @@
     <string name="studio_sfx_keep">残す</string>
     <string name="studio_sfx_replace">置き換える</string>
     <string name="studio_sfx_keep_note">元の効果音をそのまま残します。</string>
-    <string name="studio_sfx_studio_only">これは Studio で適用されます。リーダーは常に元の効果をそのまま残します。</string>
+    <string name="studio_sfx_studio_only">これは Studio とリーダーの両方で適用されます。プライベートウィンドウでは元の効果がそのまま残ります。</string>
     <string name="studio_sfx_replace_note">元の効果音を消して、その場所に訳を描きます。ページ上でドラッグで移動、上のハンドルで回転、角でサイズ変更。</string>
     <string name="studio_sfx_presets">プリセット</string>
     <string name="studio_sfx_preset_impact">インパクト</string>

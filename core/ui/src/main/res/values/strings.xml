@@ -579,7 +579,7 @@
     <string name="studio_sfx_keep">Keep</string>
     <string name="studio_sfx_replace">Replace</string>
     <string name="studio_sfx_keep_note">The original effect stays as it is.</string>
-    <string name="studio_sfx_studio_only">This applies in Studio. The reader always keeps the original effect.</string>
+    <string name="studio_sfx_studio_only">This applies in Studio and in the reader. A private window keeps the original effect.</string>
     <string name="studio_sfx_replace_note">The original is erased and the translation drawn in its place. On the page, drag it to move, the top handle to turn, the corner to resize.</string>
     <string name="studio_sfx_presets">Start from</string>
     <string name="studio_sfx_preset_impact">Impact</string>

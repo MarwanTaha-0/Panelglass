@@ -511,7 +511,7 @@
     <string name="studio_sfx_keep">Garder</string>
     <string name="studio_sfx_replace">Remplacer</string>
     <string name="studio_sfx_keep_note">L\'effet original reste tel quel.</string>
-    <string name="studio_sfx_studio_only">Ce réglage s\'applique dans Studio. Le lecteur garde toujours l\'effet d\'origine.</string>
+    <string name="studio_sfx_studio_only">Ce réglage s\'applique dans Studio et dans le lecteur. Une fenêtre privée garde l\'effet d\'origine.</string>
     <string name="studio_sfx_replace_note">L\'original est effacé et la traduction dessinée à sa place. Sur la page : faites glisser pour déplacer, poignée du haut pour tourner, coin pour redimensionner.</string>
     <string name="studio_sfx_presets">Partir de</string>
     <string name="studio_sfx_preset_impact">Impact</string>

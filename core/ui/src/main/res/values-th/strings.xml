@@ -499,7 +499,7 @@
     <string name="studio_sfx_keep">คงไว้</string>
     <string name="studio_sfx_replace">แทนที่</string>
     <string name="studio_sfx_keep_note">เสียงประกอบเดิมคงไว้ตามเดิม</string>
-    <string name="studio_sfx_studio_only">ใช้ใน Studio เท่านั้น ตัวอ่านจะเก็บเอฟเฟกต์ต้นฉบับไว้เสมอ</string>
+    <string name="studio_sfx_studio_only">ใช้ทั้งใน Studio และในตัวอ่าน หน้าต่างส่วนตัวจะเก็บเอฟเฟกต์ต้นฉบับไว้</string>
     <string name="studio_sfx_replace_note">ลบต้นฉบับแล้ววาดคำแปลแทนที่ บนหน้า: ลากเพื่อย้าย จุดจับด้านบนเพื่อหมุน มุมเพื่อปรับขนาด</string>
     <string name="studio_sfx_presets">เริ่มจาก</string>
     <string name="studio_sfx_preset_impact">กระแทก</string>
