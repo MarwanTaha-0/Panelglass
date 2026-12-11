@@ -238,14 +238,15 @@ class SettingsRepositoryTest {
      * The save folder and the save format are their own two values: the folder a batch writes into is not the folder it
      * scans (that grant is read-only), and a format nobody chose reads as a folder, which is what Mihon opens by default.
      */
-    @Test fun theSaveFolderAndFormatAreRememberedAndDefaultToAFolder() = runBlocking {
+    /** CBZ is the default save format, and the folder is still remembered when he picks it. */
+    @Test fun theSaveFolderAndFormatAreRememberedAndDefaultToCBZ() = runBlocking {
         assertNull(repo.current().studioSaveTreeUri)
-        assertEquals(SaveFormat.FOLDER, repo.current().studioSaveFormat)
+        assertEquals(SaveFormat.CBZ, repo.current().studioSaveFormat)
         val tree = "content://com.android.externalstorage.documents/tree/primary%3AMihon"
         repo.setStudioSaveTreeUri(tree)
-        repo.setStudioSaveFormat(SaveFormat.CBZ)
+        repo.setStudioSaveFormat(SaveFormat.FOLDER)
         assertEquals(tree, repo.current().studioSaveTreeUri)
-        assertEquals(SaveFormat.CBZ, repo.current().studioSaveFormat)
+        assertEquals(SaveFormat.FOLDER, repo.current().studioSaveFormat)
         assertNull(repo.current().mihonTreeUri, "a save folder never writes the scan folder")
         repo.setStudioSaveTreeUri(null)
         assertNull(repo.current().studioSaveTreeUri)
