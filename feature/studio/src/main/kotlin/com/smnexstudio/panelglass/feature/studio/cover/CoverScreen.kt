@@ -105,10 +105,19 @@ internal fun CoverScreen(
     // The bias follows the pick rather than the other way round: choosing a candidate resets the window to the crop that
     // kind of picture wants, and dragging moves it from there. It is kept here because the preview has to follow the
     // finger, and it goes out through onPick so the caller can save exactly what is on screen.
-    val picked = remember(current) { web.firstOrNull { it.key == current } ?: pages.firstOrNull { it.key == current } }
+    // Resolved on every pass rather than remembered: the lists arrive after the first frame (a folder's pages, a
+    // search's answers), and a pick resolved against an empty list once stayed unresolved for the life of the screen.
+    // That left the preview empty and the footer's action disabled over a cover that was in fact chosen. A picture
+    // from the plain image search is a pick like the others and is looked up here too: without it, picking one showed
+    // a tick on the tile and nothing anywhere else, with no way forward but choosing something different.
+    val picked = web.firstOrNull { it.key == current }
+        ?: pages.firstOrNull { it.key == current }
+        ?: pictures.firstOrNull { it.key == current }
     var biasX by remember(current) { mutableFloatStateOf(0f) }
-    var biasY by remember(current) { mutableFloatStateOf(picked?.biasY ?: 0f) }
-    val bmp by produceState<Bitmap?>(null, current) { value = picked?.preview(PREVIEW_PX) }
+    // Keyed on the pick as well as on [current]: the crop a kind of picture wants is only known once it resolves.
+    var biasY by remember(current, picked?.key) { mutableFloatStateOf(picked?.biasY ?: 0f) }
+    // Same reason: a decode that could not start has to start when the pick resolves, or the footer never enables.
+    val bmp by produceState<Bitmap?>(null, current, picked?.key) { value = picked?.preview(PREVIEW_PX) }
     // The preview keeps a cover's 2 : 3 but takes its size from the height the phone has. A fixed 156dp preview pushed
     // the first row of candidates under the footer on a short screen, and a row cut by the footer is exactly what this
     // screen must not show: one whole row of three has to be visible, with the rest scrolling below it.
