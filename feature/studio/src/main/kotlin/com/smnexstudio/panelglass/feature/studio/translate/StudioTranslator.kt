@@ -280,7 +280,7 @@ class StudioTranslator @Inject constructor(
             is Setup.Refused -> return@withLock setup.failure
             null -> return@withLock null
         }
-        val loaded = loader.load(repo.files.file(page.file), cfg.pagePixelBudget)
+        val loaded = loadPage(repo.files.file(page.file), cfg.pagePixelBudget)
             ?: return@withLock EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)
         try {
             val out = stages.translate(
@@ -309,7 +309,7 @@ class StudioTranslator @Inject constructor(
             is Setup.Refused -> return@withLock addUnread(page, rect, kind) to setup.failure
             null -> return@withLock null to null
         }
-        val loaded = loader.load(repo.files.file(page.file), cfg.pagePixelBudget)
+        val loaded = loadPage(repo.files.file(page.file), cfg.pagePixelBudget)
             ?: return@withLock addUnread(page, rect, kind) to EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)
         try {
             val region = RegionScale.scale(stages.read(loaded.bitmap, RegionScale.rect(rect, loaded.scale), cfg, kind), 1f / loaded.scale)
@@ -467,7 +467,7 @@ class StudioTranslator @Inject constructor(
      * that is missing the stage), so a silent failure here comes out later as an export of untranslated pages.
      */
     private suspend fun cleanOff(page: StudioPage): String? {
-        val loaded = loader.load(repo.files.file(page.file), settings.current().pagePixelBudget) ?: return UNREADABLE_PAGE
+        val loaded = loadPage(repo.files.file(page.file), settings.current().pagePixelBudget) ?: return UNREADABLE_PAGE
         try {
             // Speech balloons still shaped as their detected box take the balloon's own outline first: fill, border,
             // cleaning and text then all follow the bubble, not the rectangle around it.
@@ -537,9 +537,21 @@ class StudioTranslator @Inject constructor(
         }
     }
 
+    /**
+     * A page decoded for a run, or null when it cannot be decoded or there is no room to hold it.
+     *
+     * A page too large for the phone's memory is that page's problem: it fails on its own and the rest of the chapter
+     * still runs, instead of one huge strip taking the whole batch down with it.
+     */
+    private fun loadPage(file: File, budgetPixels: Int): LoadedPage? = try {
+        loader.load(file, budgetPixels)
+    } catch (e: OutOfMemoryError) {
+        null
+    }
+
     /** Detects and reads one page and saves its bubbles; later stages are cleared (they belonged to the old ones). */
     private suspend fun readPage(page: StudioPage, cfg: TranslateConfig, read: Boolean) {
-        val loaded = loader.load(repo.files.file(page.file), cfg.pagePixelBudget)
+        val loaded = loadPage(repo.files.file(page.file), cfg.pagePixelBudget)
         if (loaded == null) {
             repo.getPage(page.id)?.let { repo.updatePage(it.copy(failed = encode(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)))) }
             return
@@ -567,7 +579,7 @@ class StudioTranslator @Inject constructor(
             repo.updatePage(latest.copy(stages = done, failed = null))
             return prior
         }
-        val loaded = loader.load(repo.files.file(page.file), cfg.pagePixelBudget)
+        val loaded = loadPage(repo.files.file(page.file), cfg.pagePixelBudget)
             ?: throw EngineException(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE))
         val out = try {
             val regions = bubbles.map { RegionScale.scale(regionOf(it), loaded.scale) }
@@ -641,7 +653,11 @@ class StudioTranslator @Inject constructor(
          */
         fun stopsTheRun(f: EngineFailure): Boolean = when (f) {
             is EngineFailure.Malformed -> false
-            is EngineFailure.Unavailable -> !f.reason.startsWith("Watchdog") && f.reason != UNREADABLE_PAGE
+            // A page too large to hold is that page's failure, not the batch's: the next page may decode, and a series
+            // is not worth stopping over one strip. Everything else an Unavailable says (no key, no model, no quota, no
+            // network) fails every page behind it the same way, and that is what stopping the run is for.
+            is EngineFailure.Unavailable ->
+                !f.reason.startsWith("Watchdog") && f.reason != UNREADABLE_PAGE && f.reason != OUT_OF_MEMORY
             else -> true
         }
 
