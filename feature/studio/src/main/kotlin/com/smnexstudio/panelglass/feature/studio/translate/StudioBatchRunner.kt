@@ -303,7 +303,11 @@ class StudioBatchRunner @Inject constructor(
         queue.items.getOrNull(queue.current)?.chapterId?.let { translator.cancel(it) }
         val stopped = queue.items.indices.fold(queue) { q, i ->
             when (q.items[i].status) {
-                BatchStatus.QUEUED, BatchStatus.RUNNING -> q.withStatus(i, BatchStatus.CANCELLED)
+                // NEEDS_COPY belongs here with the other two: a batch the user stopped has nothing left to do, and a
+                // queue that still reads as active with no driver behind it makes [busy] refuse every batch started
+                // afterwards (it waits its turn behind a driver that will never come). Carry on turns these back into
+                // chapters to run, and a chapter whose copy is gone is copied in again before it is started.
+                BatchStatus.QUEUED, BatchStatus.RUNNING, BatchStatus.NEEDS_COPY -> q.withStatus(i, BatchStatus.CANCELLED)
                 else -> q
             }
         }
@@ -329,12 +333,13 @@ class StudioBatchRunner @Inject constructor(
         queue.items.forEachIndexed { index, item ->
             val wrote = item.wrote ?: return@forEachIndexed
             if (saver.remove(wrote)) {
-                // A chapter taken back after it was saved has no working copy left to run: it is NEEDS_COPY, the state
-                // a batch picks up by copying the chapter in again, rather than QUEUED, which would run a chapter that
-                // is no longer in the Studio.
-                val still = repo.getChapter(item.chapterId) != null
-                next = next.withWrote(index, null)
-                    .withStatus(index, if (still) BatchStatus.QUEUED else BatchStatus.NEEDS_COPY)
+                // A chapter taken back after it was saved has no working copy left to run, and one taken back before
+                // its save finished still has one. Both are left cancelled, which is what the rest of the queue says
+                // and the one status a cancelled batch may hold: a queue that still reads as active with nothing
+                // driving it makes every batch started afterwards wait behind a driver that will never come. Carry on
+                // turns them back into chapters to run, and a chapter the Studio no longer holds is copied in again
+                // before the batch starts it.
+                next = next.withWrote(index, null).withStatus(index, BatchStatus.CANCELLED)
             }
         }
         if (next != queue) {

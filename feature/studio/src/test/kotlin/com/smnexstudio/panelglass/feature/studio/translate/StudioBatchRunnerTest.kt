@@ -513,10 +513,12 @@ class StudioBatchRunnerTest {
             saver.library,
         )
         assertEquals(
-            // The two taken back were saved, and a saved chapter's working copy goes with the save, so they come back
-            // as chapters to copy in again rather than chapters to run; the one that was already in the library is done.
-            "the chapters taken back are his to copy in again, the one that was already there is still done",
-            listOf(BatchStatus.NEEDS_COPY, BatchStatus.DONE, BatchStatus.NEEDS_COPY),
+            // The two taken back were saved, and a saved chapter's working copy goes with the save, so they come back as
+            // chapters the batch would copy in again rather than chapters it could run; the one that was already in the
+            // library is untouched and still done. They are left cancelled, which is what the rest of a stopped batch
+            // says, so the queue does not read as active with nothing driving it.
+            "the chapters taken back are his to run again, the one that was already there is still done",
+            listOf(BatchStatus.CANCELLED, BatchStatus.DONE, BatchStatus.CANCELLED),
             runner.queue.value!!.items.map { it.status },
         )
     }
