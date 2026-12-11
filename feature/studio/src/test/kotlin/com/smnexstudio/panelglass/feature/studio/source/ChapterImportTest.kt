@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -85,7 +86,8 @@ class ChapterImportTest {
                 importOne(chapter.name)
             }
         }
-        while (imported < 2) kotlinx.coroutines.delay(10)
+        // Bounded: an import that never reaches the second chapter fails the test rather than hanging the run.
+        withTimeout(10_000) { while (imported < 2) kotlinx.coroutines.delay(10) }
         var cause: Throwable? = null
         job.invokeOnCompletion { cause = it }
         job.cancelAndJoin()

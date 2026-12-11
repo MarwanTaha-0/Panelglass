@@ -24,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -184,7 +185,8 @@ class ChapterSaverTest {
         }
         val saver = ChapterSaver(repo, settings, SaveDestination(targets), composer, MihonScan(FakeSourceTree()))
         val job = launch(Dispatchers.IO) { saver.save(id) }
-        writing.await()
+        // Bounded: a save that never reaches the composer fails the test rather than hanging the run.
+        withTimeout(10_000) { writing.await() }
         job.cancelAndJoin()
         val left = File(mihon, "local").walkTopDown().filter { it.isFile }.toList()
         assertEquals("a cancelled save leaves no file behind", emptyList<File>(), left)
