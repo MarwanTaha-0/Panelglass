@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.ui
 
 import android.content.Context
+import android.util.Log
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.NetworkKind
 
@@ -10,13 +11,18 @@ import com.smnexstudio.panelglass.core.model.NetworkKind
  * whether to wait, pick another model or fix a setting. [packNames] names ML Kit language tags for
  * [EngineFailure.PackMissing]; [inReader] words an overload for a screen that translates as it scrolls.
  *
- * The provider's own reason is appended as it came (it is the provider's text, never ours).
+ * The reason a call failed is English, written by the engine layer or by the provider itself. One this file knows is
+ * said in the UI's language; any other - the provider's own sentence, a class name - goes to the log and the screen
+ * says only that the engine is unavailable, so no English reaches a screen in Japanese.
  */
 fun EngineFailure.message(context: Context, packNames: (List<String>) -> String, inReader: Boolean = false): String {
     val name = engine.uiName(context)
     fun plain(res: Int) = context.getString(res, name)
-    fun reasoned(res: Int, reason: String) =
-        plain(res).let { if (reason.isEmpty()) it else context.getString(R.string.error_with_reason, it, reason) }
+    fun reasoned(res: Int, reason: String): String {
+        val known = knownReason(context, reason)
+        if (known == null && reason.isNotEmpty()) Log.w(TAG, "$engine failed: $reason")
+        return plain(res).let { if (known.isNullOrEmpty()) it else context.getString(R.string.error_with_reason, it, known) }
+    }
     return when (this) {
         is EngineFailure.MissingKey -> plain(R.string.error_needs_key)
         is EngineFailure.ModelMissing -> context.getString(R.string.error_model_missing)
@@ -37,5 +43,39 @@ fun EngineFailure.message(context: Context, packNames: (List<String>) -> String,
             reason.startsWith("Watchdog") -> plain(R.string.error_too_long)
             else -> reasoned(R.string.error_unavailable, reason)
         }
+    }
+}
+
+private const val TAG = "EngineFailure"
+
+/** The provider's status code, when that is all the reason says: "HTTP 403", "HTTP 503: model is busy". */
+private val HTTP_CODE = Regex("""^HTTP (\d{3})""")
+
+/** `No model named "gemini-9" for this key; try gemini-2.5-flash`. */
+private val MODEL_NOT_NAMED = Regex("^No model named \"([^\"]+)\"")
+
+/**
+ * A reason the engine layer writes, in the UI's language; null when it is the provider's own text or a class name, which
+ * no translation would keep honest.
+ */
+private fun knownReason(context: Context, reason: String): String? {
+    if (reason.isEmpty()) return null
+    HTTP_CODE.find(reason)?.let { return context.getString(R.string.reason_http, it.groupValues[1].toInt()) }
+    MODEL_NOT_NAMED.find(reason)?.let { return context.getString(R.string.reason_model_not_named, it.groupValues[1]) }
+    return when {
+        reason == "No model configured" -> context.getString(R.string.reason_no_model)
+        reason == "No server address configured" -> context.getString(R.string.reason_no_server)
+        reason == "Unknown engine" -> context.getString(R.string.reason_unknown_engine)
+        reason.startsWith("Not offered yet") -> context.getString(R.string.reason_not_offered)
+        reason == "Translation failed" -> context.getString(R.string.error_translation_failed)
+        reason == "Language pack download failed" -> context.getString(R.string.reason_pack_failed)
+        reason == "Out of memory" -> context.getString(R.string.reason_out_of_memory)
+        reason == "Storage full" -> context.getString(R.string.reason_storage_full)
+        reason == "Unreadable page" -> context.getString(R.string.studio_error_unreadable)
+        reason == "The clean layer could not be written" -> context.getString(R.string.reason_clean_failed)
+        reason == "reply too large" -> context.getString(R.string.reason_reply_too_large)
+        reason.startsWith("On-device model failed") || reason.startsWith("LiteRT-LM") ->
+            context.getString(R.string.reason_model_load_failed)
+        else -> null
     }
 }

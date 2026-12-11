@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.feature.studio
 
+import com.smnexstudio.panelglass.core.ui.message
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -54,28 +55,13 @@ import java.io.File
 private fun packName(tag: String): String =
     Lang.entries.firstOrNull { GoogleTranslateEngine.tag(it) == tag }?.uiName() ?: LanguagePackStore.displayName(tag)
 
-/** What went wrong, in the app's words (the same messages Settings and the reader use). */
+/**
+ * What went wrong, in the app's words (the same messages Settings and the reader use). [EngineFailure.message] owns the
+ * wording, including the English reasons the engine layer gives, so this screen cannot drift from the others.
+ */
 @Composable
-internal fun failureText(f: EngineFailure): String {
-    val name = f.engine.uiName()
-    @Composable fun withReason(res: Int, reason: String): String =
-        stringResource(res, name).let { if (reason.isEmpty()) it else stringResource(UiR.string.error_with_reason, it, reason) }
-    return when (f) {
-        is EngineFailure.MissingKey -> stringResource(UiR.string.error_needs_key, name)
-        is EngineFailure.ModelMissing -> stringResource(UiR.string.error_model_missing)
-        is EngineFailure.PackMissing -> stringResource(UiR.string.error_pack_missing, f.tags.joinToString(", ") { packName(it) })
-        is EngineFailure.QuotaExceeded -> stringResource(UiR.string.error_quota, name)
-        is EngineFailure.RateLimited -> stringResource(UiR.string.error_rate_limited, name)
-        is EngineFailure.Overloaded -> withReason(UiR.string.error_overloaded, f.reason)
-        is EngineFailure.Malformed -> stringResource(UiR.string.error_malformed, name)
-        is EngineFailure.Network -> stringResource(UiR.string.error_network, name)
-        is EngineFailure.Unavailable -> when {
-            f.reason == StudioTranslator.UNREADABLE_PAGE -> stringResource(UiR.string.studio_error_unreadable)
-            f.reason.startsWith("Watchdog") -> stringResource(UiR.string.error_too_long, name)
-            else -> withReason(UiR.string.error_unavailable, f.reason)
-        }
-    }
-}
+internal fun failureText(f: EngineFailure): String =
+    f.message(LocalContext.current, packNames = { tags -> tags.joinToString(", ") { packName(it) } })
 
 /**
  * The chapter's translation: which engine and languages, how far it got, and the one action that fits (Translate,
