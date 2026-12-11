@@ -228,9 +228,12 @@ class MainActivity : ComponentActivity() {
                 val libraryState by databaseHealth.state.collectAsState()
                 val update by updates.state.collectAsState()
                 when (val library = libraryState) {
-                    // The check is a header read and one open, so this is normally a frame; a long migration is the
-                    // one case it is visible, and a line of text is better than a screen that looks stuck.
-                    null -> Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    // The check is a read and one open, so this is normally a frame; a long migration is the one case
+                    // it is visible, and a line of text is better than a screen that looks stuck. UNKNOWN keeps the same
+                    // line rather than the blocked screen: it means the version could not be read this moment, which the
+                    // open itself recovers, so a message saying the library cannot be read would be wrong about a file
+                    // that is about to open.
+                    null, DatabaseGate.State.UNKNOWN -> Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                         Text(stringResource(R.string.db_opening), color = Tokens.InkSoft, modifier = Modifier.padding(20.dp))
                     }
                     DatabaseGate.State.OK -> if (!look.themeChosen) {
@@ -263,10 +266,12 @@ class MainActivity : ComponentActivity() {
                             FirstDownloadsDialog(items, onDownload = ::startFirstDownloads, onLater = { firstDownloads = null })
                         }
                     }
-                    else -> {
-                        // The file on this phone cannot be read by this build. Nothing is imported, exported or deleted
-                        // until it can be, and the update offer is the way out when a newer build wrote the file.
-                        // (DatabaseGate.State.UNKNOWN never lands here: the start's probe always opens in that case.)
+                    // The three states that are known to be wrong for this build, named one by one so the list is the
+                    // compiler's to check and not a reader's to trust: a state added later has to be given a screen
+                    // here rather than silently inheriting this one.
+                    DatabaseGate.State.NEWER, DatabaseGate.State.NO_PATH, DatabaseGate.State.FAILED -> {
+                        // Nothing is imported, exported or deleted until the file can be read, and the update offer is
+                        // the way out when a newer build wrote it.
                         DatabaseBlockedScreen(library)
                         UpdateHost(update, updates)
                     }
