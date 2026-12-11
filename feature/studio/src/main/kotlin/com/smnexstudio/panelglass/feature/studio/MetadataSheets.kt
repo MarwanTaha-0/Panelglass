@@ -50,6 +50,7 @@ import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.MangaStatus
+import com.smnexstudio.panelglass.core.model.ReleaseDate
 import com.smnexstudio.panelglass.core.ui.CardDivider
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
@@ -194,7 +195,7 @@ data class ChapterDraft(
 ) {
     val numberValid: Boolean get() = number.isBlank() || number.trim().replace(',', '.').toFloatOrNull()?.let { it >= 0 } == true
     val volumeValid: Boolean get() = volume.isBlank() || volume.trim().toIntOrNull()?.let { it >= 0 } == true
-    val dateValid: Boolean get() = releaseDate.isBlank() || DATE.matches(releaseDate.trim())
+    val dateValid: Boolean get() = ReleaseDate.isValid(releaseDate)
     val valid: Boolean get() = numberValid && volumeValid && dateValid
 
     fun applyTo(c: Chapter): Chapter = c.copy(
@@ -207,7 +208,6 @@ data class ChapterDraft(
     )
 
     companion object {
-        private val DATE = Regex("\\d{4}-\\d{2}-\\d{2}")
         fun of(c: Chapter) = ChapterDraft(
             number = c.numberLabel.orEmpty(), volume = c.volume?.toString().orEmpty(), title = c.title,
             language = c.language, releaseDate = c.releaseDate, notes = c.notes,
