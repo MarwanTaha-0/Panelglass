@@ -10,8 +10,13 @@ data class TranslateConfig(
     val src: Lang,
     val tgt: Lang,
     val engineId: EngineId,
-    /** Left as drawn unless he asks for them lettered: sound effects are not translated by default. */
+    /**
+     * A request built without a [Settings] leaves sound effects as drawn ([SfxMode.SKIP]); a request built from Settings
+     * carries that object's own default, which is Replace. Both statements are true of their own default, and the
+     * difference is documented here rather than removed, because changing either one changes what the app draws.
+     */
     val sfxMode: SfxMode = SfxMode.SKIP,
+    /** A bare request overlays free text; a request built from [Settings] erases and redraws it. */
     val freeTextMode: FreeTextMode = FreeTextMode.OVERLAY,
     /** The lettering font, a Studio font id; null is the target language's default ([Settings.readerFontId]). */
     val fontId: String? = null,

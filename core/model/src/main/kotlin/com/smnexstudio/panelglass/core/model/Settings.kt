@@ -35,8 +35,16 @@ data class Settings(
     val fontDialogue: String? = null,
     val fontCaption: String? = null,
     val fontSfx: String? = null,
-    /** Left as drawn unless he asks for them lettered: sound effects are not translated by default. */
+    /**
+     * Sound effects are lettered by default: [SfxMode.REPLACE] draws the translation where the effect was, which is what
+     * the app has always done. [SfxMode.SKIP] is the switch that leaves them as drawn.
+     *
+     * [TranslateConfig.sfxMode] carries the other value on purpose: a request built without a [Settings] leaves effects
+     * as drawn. The two defaults disagree, and that is the current behaviour rather than a bug to be tidied away: the
+     * pipeline's own default is what a bare request gets, and the reader forces Skip in a private window on top of it.
+     */
     val sfxMode: SfxMode = SfxMode.REPLACE,
+    /** Free text outside a balloon is erased and redrawn by default; [TranslateConfig.freeTextMode] overlays it instead. */
     val freeTextMode: FreeTextMode = FreeTextMode.ERASE,
     val patchQuality: Int = 100,
     /**
