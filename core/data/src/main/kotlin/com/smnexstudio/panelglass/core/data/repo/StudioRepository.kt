@@ -202,7 +202,10 @@ class StudioRepository @Inject constructor(
         // entry it came from is only dropped once every one of them is here: a merge that failed after deleting the old
         // entry would leave pages with no rows in the library and no entry to restore them from.
         val merges = index.filter { it.kind != TrashKind.MANGA }.mapNotNull { e -> trash.readSnapshot(e.id)?.let { e to it } }
-            .filter { (_, other) -> other.chapters.firstOrNull()?.chapter?.mangaId == manga.id }
+            // Every chapter the other entry holds, not only its first: a set of pages taken out of more than one chapter
+            // belongs to this series only if all of them do, and folding in an entry that also holds another series'
+            // pages would restore those into this one.
+            .filter { (_, other) -> other.chapters.isNotEmpty() && other.chapters.all { it.chapter.mangaId == manga.id } }
         for ((e, _) in merges) moveIn(e.dirs)
         for ((e, other) in merges) {
             snapshot = snapshot.merge(other)
@@ -296,7 +299,9 @@ class StudioRepository @Inject constructor(
         // the whole chapter back rather than the part that happened to be deleted with it. Folders first, the old entry
         // only after they are all here - as in [deleteManga].
         val merges = index.filter { it.kind == TrashKind.PAGES }.mapNotNull { e -> trash.readSnapshot(e.id)?.let { e to it } }
-            .filter { (_, other) -> other.chapters.firstOrNull()?.chapter?.id == chapter.id }
+            // Every chapter it holds, as in [deleteMangaLocked]: an entry of pages taken from two chapters is this
+            // chapter's only if it holds nothing else.
+            .filter { (_, other) -> other.chapters.isNotEmpty() && other.chapters.all { it.chapter.id == chapter.id } }
         for ((e, _) in merges) moveIn(e.dirs)
         for ((e, other) in merges) {
             snapshot = snapshot.merge(other)
