@@ -233,6 +233,10 @@ jobs:
               while IFS= read -r f; do
                 [ -z "$f" ] && continue
                 case "$f" in
+                  # Never a screen, and the file below quotes the very words the content check looks for, so scanning it
+                  # would always say yes.
+                  .github/*|docs/*|*.md|*.txt)
+                    continue ;;
                   # The modules that carry the interface, the resources they draw from, and the files that decide
                   # which Compose and which Kotlin the build compiles.
                   feature/browser/*|feature/studio/*|core/ui/*|core/render/*|app/src/main/*|*/src/main/res/*|*/res/values*/*|gradle/libs.versions.toml|build.gradle.kts|app/build.gradle.kts)
@@ -246,7 +250,9 @@ jobs:
                 fi
               done <<< "$files"
             fi
-            if git log --format=%B "$base".."$head" | grep -q '\[shots\]'; then
+            # The token alone on a line, or at the end of one: a commit message that merely talks about it must not
+            # turn the screens on by accident.
+            if git log --format=%B "$base".."$head" | grep -qE '^\[shots\]|\[shots\]$'; then
               changed=true; echo "[shots] in the commit message"
             fi
           fi
