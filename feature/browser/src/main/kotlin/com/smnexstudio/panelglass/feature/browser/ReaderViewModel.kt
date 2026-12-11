@@ -15,6 +15,7 @@ import com.smnexstudio.panelglass.core.data.repo.SiteRepository
 import com.smnexstudio.panelglass.core.engine.EngineRegistry
 import com.smnexstudio.panelglass.core.engine.llm.GeminiEngine
 import com.smnexstudio.panelglass.core.ui.message
+import com.smnexstudio.panelglass.core.ui.westernDigits
 import com.smnexstudio.panelglass.core.engine.local.LocalModelUse
 import com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore
 import com.smnexstudio.panelglass.core.ui.languageName
@@ -1011,7 +1012,7 @@ class ReaderViewModel @Inject constructor(
                 step++
             }
             if (gaps > 0) {
-                _screen.update { it.copy(error = context.getString(UiR.string.reader_scan_gaps, gaps)) }
+                _screen.update { it.copy(error = westernDigits(context.getString(UiR.string.reader_scan_gaps, gaps))) }
             }
         } finally {
             scanning = false

@@ -418,7 +418,7 @@ internal fun BatchSheetBody(
                 CallBudget.estimatePages(count * CallBudget.PAGES_PER_CHAPTER, settings.engineId.readsCrops)
             }
             Text(
-                stringResource(
+                numberedString(
                     UiR.string.studio_batch_cost_estimate,
                     estimate.calls, estimate.images, estimate.inputTokens / 1000,
                 ),

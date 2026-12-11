@@ -316,7 +316,7 @@ internal fun ModelRow(
     onDownload: () -> Unit, onCancel: () -> Unit, onDelete: () -> Unit,
 ) {
     val subtitle = when (state) {
-        ModelState.Missing -> withNote(stringResource(UiR.string.model_missing, name, stringResource(UiR.string.size_mb, sizeMb)), missingNote)
+        ModelState.Missing -> withNote(stringResource(UiR.string.model_missing, name, numberedString(UiR.string.size_mb, sizeMb)), missingNote)
         is ModelState.Downloading -> stringResource(
             UiR.string.model_downloading, name,
             state.note?.let { downloadText(it) } ?: stringResource(UiR.string.download_downloading), mb(state.bytes), mb(state.total),
@@ -347,7 +347,7 @@ internal fun PacksRow(p: PackState, onManage: () -> Unit) {
         p.stalled && p.pending.isNotEmpty() -> stringResource(UiR.string.download_failed)
         p.waitingForWifi -> stringResource(UiR.string.download_waiting_wifi)
         current != null -> stringResource(UiR.string.packs_downloading_one, packName(current))
-        else -> stringResource(UiR.string.packs_count, all.count { p.has(it) }, all.size)
+        else -> numberedString(UiR.string.packs_count, all.count { p.has(it) }, all.size)
     }
     ActionRow(stringResource(UiR.string.packs_title), subtitle, stringResource(UiR.string.packs_manage), Tokens.AccentText, onAction = onManage,
         below = if (p.current != null) ({

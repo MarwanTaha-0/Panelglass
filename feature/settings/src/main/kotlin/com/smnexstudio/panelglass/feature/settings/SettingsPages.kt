@@ -235,7 +235,7 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
 @Composable
 private fun localSubtitle(m: LocalModel, state: ModelState): String = when (state) {
     ModelState.Missing -> numberedString(UiR.string.set_engine_local_missing, mb((m.bytes)))
-    is ModelState.Downloading -> stringResource(
+    is ModelState.Downloading -> numberedString(
         UiR.string.set_engine_local_downloading,
         if (state.total > 0) (state.bytes * 100 / state.total).toInt() else 0,
     )

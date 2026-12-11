@@ -66,9 +66,9 @@ private val BLOCKED_PAGE = Regex("^(.+?) blocked this page \\(([A-Z_]+)\\)")
  */
 private fun knownReason(context: Context, reason: String): String? {
     if (reason.isEmpty()) return null
-    HTTP_CODE.find(reason)?.let { return context.getString(R.string.reason_http, it.groupValues[1].toInt()) }
+    HTTP_CODE.find(reason)?.let { return westernDigits(context.getString(R.string.reason_http, it.groupValues[1].toInt())) }
     MODEL_NOT_NAMED.find(reason)?.let { return context.getString(R.string.reason_model_not_named, it.groupValues[1]) }
-    REPLY_CAP.find(reason)?.let { return context.getString(R.string.reason_reply_cap, it.groupValues[1], it.groupValues[2].toInt()) }
+    REPLY_CAP.find(reason)?.let { return westernDigits(context.getString(R.string.reason_reply_cap, it.groupValues[1], it.groupValues[2].toInt())) }
     BLOCKED_PAGE.find(reason)?.let { return context.getString(R.string.reason_blocked, it.groupValues[1], it.groupValues[2]) }
     return when {
         reason == "No model configured" -> context.getString(R.string.reason_no_model)
