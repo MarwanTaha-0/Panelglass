@@ -55,11 +55,13 @@ class TileDetectionTest {
         }
         assertEquals(listOf(IntRect(100, 1000, 300, 2500)), TileDetection.unreadBoxes(tall, 3000).map { it.bbox })
 
-        // One tile holding a copy whole means the box was read: nothing is reported.
-        val oneWhole = tall.mapIndexed { k, r ->
-            if (k == 1) TileDetection.TileResult(r.tile, listOf(box(100, 1000, 300, 2040)), emptyList()) else r
-        }
-        assertTrue(TileDetection.unreadBoxes(oneWhole, 3000).isEmpty())
+        // A box one tile held whole was read, and nothing is reported, though the tile above cut its copy. The whole
+        // copy must not reach the tile's own edge: a box that ends on it was cut there too, and would be no evidence.
+        val read = listOf(
+            TileDetection.TileResult(tiles[0], listOf(box(100, 1100, 300, 1200)), emptyList()),
+            TileDetection.TileResult(tiles[1], listOf(box(100, 1100, 300, 1300)), emptyList()),
+        )
+        assertTrue(TileDetection.unreadBoxes(read, 3000).isEmpty())
     }
 
     @Test fun theCopyATileSawWholeWins() {
