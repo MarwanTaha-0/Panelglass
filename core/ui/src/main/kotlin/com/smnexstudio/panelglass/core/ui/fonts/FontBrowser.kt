@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.core.ui.fonts
 
+import com.smnexstudio.panelglass.core.ui.numberedPlural
 import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.verticalScrollbar
 import android.content.Intent
@@ -28,7 +29,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -246,7 +246,7 @@ fun FontBrowser(
             FilterChip(stringResource(UiR.string.studio_font_fits, tgt.uiName()), fitsOnly, outlined = true) { fitsOnly = !fitsOnly }
         }
         Text(
-            pluralStringResource(UiR.plurals.studio_font_count, shown.size, shown.size), fontFamily = Jakarta, fontSize = 12.sp,
+            numberedPlural(UiR.plurals.studio_font_count, shown.size, shown.size), fontFamily = Jakarta, fontSize = 12.sp,
             color = Tokens.InkSoft, modifier = Modifier.padding(bottom = 4.dp),
         )
         LazyColumn(Modifier.fillMaxWidth().height(FONT_ROW * visibleRows).verticalScrollbar(list), state = list) {

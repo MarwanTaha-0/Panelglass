@@ -42,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -220,7 +219,7 @@ fun ApiKeyDialog(
                         when {
                             modelsLoading -> stringResource(R.string.key_models_loading)
                             modelsError != null -> modelsError
-                            modelChoices.isNotEmpty() -> pluralStringResource(R.plurals.key_models_count, modelChoices.size, modelChoices.size)
+                            modelChoices.isNotEmpty() -> numberedPlural(R.plurals.key_models_count, modelChoices.size, modelChoices.size)
                             else -> stringResource(R.string.key_models_hint)
                         },
                         fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp,
