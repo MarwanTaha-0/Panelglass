@@ -662,7 +662,10 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { p ->
             val list = favourites(p[K.fontFavourites])
             if (id in list) p[K.fontFavourites] = (list - id).joinToString(FAV_SEP)
-            if (p[K.readerFont] == id) p.remove(K.readerFont)
+            // "" is Auto, a choice of its own. Removing the key would send the reader back to the font saved before the
+            // catalogue existed (`bubbleFont`), so deleting a font would quietly change the lettering to an older one
+            // instead of leaving it to the language's default.
+            if (p[K.readerFont] == id) p[K.readerFont] = ""
             for (key in listOf(K.fontDialogue, K.fontCaption, K.fontSfx)) {
                 if (p[key] == id) p.remove(key)
             }

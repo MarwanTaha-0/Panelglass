@@ -210,6 +210,22 @@ class SettingsRepositoryTest {
         assertNull(repo.requestProfile(EngineId.GEMINI, "gemma-3-27b-it"))
     }
 
+    /**
+     * Deleting the reader's font leaves the reader on Auto, not on the font saved before the catalogue existed.
+     *
+     * The choice was removed from the store, and "never chosen" is spelled by an absent key - which reads as the old
+     * `bubbleFont`. A delete therefore changed the lettering to a font from years ago instead of to the default.
+     */
+    @Test fun forgettingTheChosenFontGoesBackToAuto() = runBlocking {
+        raw("bubbleFont", BubbleFont.COMING_SOON.name)
+        repo.setReaderFont("user:abc")
+        assertEquals("user:abc", repo.current().readerFontId)
+
+        repo.forgetFont("user:abc")
+
+        assertNull(repo.current().readerFontId, "the font saved before the catalogue is not the answer")
+    }
+
     @Test fun fontFavouritesToggleInOrder() = runBlocking {
         repo.toggleFontFavourite("cat:a"); repo.toggleFontFavourite("user:b"); repo.toggleFontFavourite("cat:c")
         repo.toggleFontFavourite("user:b")
