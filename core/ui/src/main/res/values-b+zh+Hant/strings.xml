@@ -1029,7 +1029,7 @@
     <string name="studio_cover_page_chapter">第 %1$d 頁 · 第 %2$s 話</string>
     <string name="theme_name_panel_pop">Panel Pop</string>
     <string name="theme_name_soft_bloom">Soft Bloom</string>
-    <string name="theme_name_paper_ink">Paper &amp;amp; Ink</string>
+    <string name="theme_name_paper_ink">Paper &amp; Ink</string>
     <string name="studio_cover_unreachable">無法連線到目錄。以下是資料夾中的頁面。</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">已翻譯</string>
