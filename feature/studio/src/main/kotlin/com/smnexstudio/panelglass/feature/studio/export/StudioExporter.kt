@@ -432,7 +432,8 @@ class StudioExporter @Inject constructor(
                     val name = if (holdsForeign && foreign == ForeignChoice.SUBFOLDER) freeFolderName(target, mangaDir, named) else named
                     set(state.copy(chapter = ci, page = 0, pages = pages.size, where = "$label/$mangaName/$name"))
                     val dir = target.folder(mangaDir, name)
-                    val files = pages.indices.map { ExportNames.pageFile(it, pages.size, quality.extension) }.toSet()
+                    // A list, not a set: the manifest lists the pages in the order they were written.
+                    val files = pages.indices.map { ExportNames.pageFile(it, pages.size, quality.extension) }
                     // Only what the manifest names is the app's: a replace is the user handing the folder over, and is
                     // the one case where a page file the app never wrote may go.
                     val ours = manifest(target, dir).orEmpty().toSet()

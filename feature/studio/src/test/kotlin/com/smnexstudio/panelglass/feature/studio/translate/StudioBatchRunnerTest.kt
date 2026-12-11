@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -155,21 +156,30 @@ class StudioBatchRunnerTest {
         runner.start(listOf(first))
         withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
 
+        // Recorded rather than sampled. The first drive's exit clears the waiting list, so a single read can land
+        // after that clear on a loaded machine - which is what CI kept catching and this box never did. Watching the
+        // flow records every state it passed through, and a batch that was dropped (the old behaviour) never appears
+        // in any of them, so the test still fails when the fix is taken away.
+        val seen = mutableListOf<List<List<Long>>>()
+        val watcher = launch { runner.waiting.collect { list -> seen += list.map { batch -> batch.items.map { it.chapterId } } } }
+        yield()
+
         runner.start(listOf(second))
-        trace(runner, "after the second start")
 
         assertEquals("the running batch is still the one published", listOf(first), runner.queue.value!!.items.map { it.chapterId })
-        // Read through the flow rather than off the value: the drive that ends clears the list on its way out, and on a
-        // loaded machine that can happen between two reads of the same test. A batch that was dropped never appears at
-        // all, so this still fails on the old behaviour - it just stops racing the end of the first drive.
-        val waiting = try {
-            withTimeout(5_000) { runner.waiting.first { it.isNotEmpty() } }
-        } catch (timeout: TimeoutCancellationException) {
-            trace(runner, "the waiting list never filled")
-            throw timeout
-        }
-        assertEquals("the second batch is waiting, not dropped", 1, waiting.size)
-        assertEquals(listOf(second), waiting.first().items.map { it.chapterId })
+        val started = System.currentTimeMillis()
+        while (seen.none { it.contains(listOf(second)) } && System.currentTimeMillis() - started < 5_000) delay(5)
+        // The state goes in the failure message itself: Gradle does not carry a test's stdout into the CI log, so a
+        // println is invisible there, while the assertion message is what the report shows.
+        val queue = runner.queue.value
+        assertEquals(
+            "the second batch never reached the waiting list; queue=" + queue?.items?.map { it.chapterId } +
+                " active=" + queue?.active + " waiting=" + runner.waiting.value.map { b -> b.items.map { it.chapterId } } +
+                " seen=" + seen,
+            true,
+            seen.any { it.contains(listOf(second)) },
+        )
+        watcher.cancel()
         gate.open.complete(Unit)
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
         assertTrue(translated(first))
