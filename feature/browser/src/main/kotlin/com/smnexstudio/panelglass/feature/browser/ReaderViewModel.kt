@@ -1396,6 +1396,10 @@ class ReaderViewModel @Inject constructor(
      *
      * The order is the promise - a page must never open into what the last session left in the profile - and it belongs
      * to this view model rather than to the screen's composition, which is cancelled the moment he leaves.
+     *
+     * [resume] is the one exception to that promise, and it is not a weaker one: the window he stepped out of never
+     * closed, so what the store holds is the session the page is in. Emptying it here is what logged him out of the page
+     * he came back to, twice over - once on the way in, once here.
      */
     fun attachPrivate(
         webView: WebView,
@@ -1403,11 +1407,12 @@ class ReaderViewModel @Inject constructor(
         requestedUrl: String,
         siteId: Long? = null,
         external: Boolean = false,
+        resume: Boolean = false,
     ) {
         // Owned from here on: whatever happens to the coroutine below, [onCleared] destroys it.
         web = webView
         viewModelScope.launch {
-            store?.open()
+            if (!resume) store?.open()
             attach(webView, requestedUrl, siteId, external, privateWindow = true)
         }
     }

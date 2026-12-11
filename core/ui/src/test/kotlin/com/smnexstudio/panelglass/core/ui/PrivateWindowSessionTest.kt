@@ -88,4 +88,39 @@ class PrivateWindowSessionTest {
         assertEquals(PrivateBack.HISTORY, privateBackAction(canGoBack = true), "there is a page behind this one")
         assertEquals(PrivateBack.CLOSE, privateBackAction(canGoBack = false), "nothing behind it: back leaves the window")
     }
+
+    /**
+     * Coming back to the parked page is the same session, and the session is what says so.
+     *
+     * The reader route needs the answer before it draws anything: a returned window is not prepared and its store is not
+     * emptied, because the jar still holds what the page logged in with. Clearing it there is what logged him out of the
+     * page he came back to. A page that is not the parked one is a new window, and a new window starts clean.
+     */
+    @Test fun comingBackToTheParkedPageIsAResumeAndAnyOtherPageIsANewWindow() {
+        PrivateWindowSession.open("https://example.test/chapter/12")
+        PrivateWindowSession.stepOut("https://example.test/chapter/12")
+        assertTrue(PrivateWindowSession.open("https://example.test/chapter/12"), "the parked page came back")
+        assertTrue(PrivateWindowSession.resumed, "the window now open is the one he stepped out of")
+        assertNull(PrivateWindowSession.parkedUrl.value, "it is open again, so nothing is parked")
+
+        PrivateWindowSession.stepOut("https://example.test/chapter/12")
+        assertFalse(PrivateWindowSession.open("https://example.test/other"), "another page is not the parked session")
+        assertFalse(PrivateWindowSession.resumed, "a new window opens clean")
+    }
+
+    @Test fun aWindowOpenedFromNothingIsNotAResume() {
+        PrivateWindowSession.clearParked()
+        assertFalse(PrivateWindowSession.open("https://example.test/chapter/12"))
+        assertFalse(PrivateWindowSession.resumed)
+    }
+
+    @Test fun steppingOutOrClosingForgetsThatTheWindowWasResumed() {
+        PrivateWindowSession.open("https://example.test/chapter/12")
+        PrivateWindowSession.stepOut("https://example.test/chapter/12")
+        PrivateWindowSession.open("https://example.test/chapter/12")
+        PrivateWindowSession.stepOut("https://example.test/chapter/12")
+        assertFalse(PrivateWindowSession.resumed, "a window he stepped out of is not one that is open")
+        PrivateWindowSession.close(wipe)
+        assertFalse(PrivateWindowSession.resumed)
+    }
 }

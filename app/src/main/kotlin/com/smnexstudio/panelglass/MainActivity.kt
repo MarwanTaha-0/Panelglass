@@ -573,9 +573,12 @@ private fun PanelglassMain(
                                 // The window starts clean before it opens: on a device without profiles the app's jar
                                 // is shared with ordinary browsing, so the clear has to run here, before the page's
                                 // first request, and the navigation waits for it.
+                                //
+                                // A page he stepped out from is the exception, and the session answers for it: that
+                                // window never closed, so clearing the jar before it reopens is what logged him out of
+                                // the page he came back to. Only a window that is starting fresh is prepared.
                                 openScope.launch {
-                                    preparePrivateWindow()
-                                    PrivateWindowSession.open(url)
+                                    if (!PrivateWindowSession.open(url)) preparePrivateWindow()
                                     nav.navigate(Routes.privateWindow())
                                 }
                             },
@@ -706,8 +709,11 @@ private fun PanelglassMain(
                     val url = entry.arguments?.getString("url").orEmpty()
                     val engine = entry.arguments?.getString("engine").orEmpty()
                     val privateWindow = entry.arguments?.getString("private") == "true"
-                    // A private window opens on the page the session holds, not on anything the route remembers.
+                    // A private window opens on the page the session holds, not on anything the route remembers, and it
+                    // says whether that page is one he stepped out of: a returned window is the same session, and the
+                    // clear a fresh one needs before its first request would end it.
                     val page = PrivateWindowSession.pageToOpen(privateWindow, url)
+                    val resuming = privateWindow && PrivateWindowSession.resumed
                     if (privateWindow && page == null) {
                         // Nothing to open: this route came back from a saved state, after a kill. Leaving is the fix,
                         // because a private window with no session is not one he can be in.
@@ -724,6 +730,7 @@ private fun PanelglassMain(
                         initialSiteId = entry.arguments?.getString("site")?.toLongOrNull(),
                         initialExternal = entry.arguments?.getString("ext") == "true",
                         initialPrivate = privateWindow,
+                        initialResume = resuming,
                         onBack = { nav.popBackStack() },
                         onOpenKeySheet = { engine -> nav.navigate(Routes.settings(engine)) },
                     )

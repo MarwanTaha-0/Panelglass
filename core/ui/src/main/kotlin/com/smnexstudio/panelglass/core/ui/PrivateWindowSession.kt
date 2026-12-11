@@ -49,25 +49,48 @@ object PrivateWindowSession {
     /** The page he stepped out from, or null when there is nothing to go back to. Read by the marker in the reader. */
     val parkedUrl: StateFlow<String?> = _parkedUrl.asStateFlow()
 
+    /** Whether the window now open is the parked session coming back. See [resumed]. */
+    private var resumedParked = false
+
+    /**
+     * Whether the private window now open is the one he stepped out of, rather than a new one.
+     *
+     * The reader route reads it once, to know whether this window starts where the last one stopped. A returned window is
+     * the same session: its store still holds what the page logged in with, so the clear a fresh window needs before its
+     * first request is the very thing that would log him out of the page he came back to. Memory only, like the page
+     * itself: after a kill there is no window and nothing to resume, so this is false and a new window opens clean.
+     */
+    val resumed: Boolean get() = resumedParked
+
     /** Whether the window that is going away must take its traces with it: it must, unless he only stepped out. */
     fun leavingWipes(): Boolean = _parkedUrl.value == null
 
-    /** A private window is opening on [url]: remembered here, not in the route, so it cannot outlive the process. */
-    fun open(url: String) {
+    /**
+     * A private window is opening on [url]: remembered here, not in the route, so it cannot outlive the process.
+     *
+     * Answers whether this window replaced the parked page, which is [resumed] for the route that follows. Only the page
+     * he actually stepped out from counts: any other page is a new window, and a new window starts clean.
+     */
+    fun open(url: String): Boolean {
+        val resuming = _parkedUrl.value == url
         _current.value = url
         _parkedUrl.value = null
+        resumedParked = resuming
+        return resuming
     }
 
     /** He stepped out: the page stays reachable and nothing is wiped. */
     fun stepOut(url: String) {
         _current.value = null
         _parkedUrl.value = url
+        resumedParked = false
     }
 
     /** He closed it, or back left the end of the history: the parked page is forgotten and every surface is wiped. */
     fun close(wipe: () -> Unit) {
         _current.value = null
         _parkedUrl.value = null
+        resumedParked = false
         wipe()
     }
 
@@ -75,6 +98,7 @@ object PrivateWindowSession {
     fun clearParked() {
         _current.value = null
         _parkedUrl.value = null
+        resumedParked = false
     }
 
     /**

@@ -208,6 +208,13 @@ fun ReaderScreen(
      * storage is wiped when the window closes.
      */
     initialPrivate: Boolean = false,
+    /**
+     * [initialPrivate], and the window is the one he stepped out of rather than a new one.
+     *
+     * A returned window is the same session, and its store still holds what the page logged in with. Read from
+     * [PrivateWindowSession] by the route, so it is memory only and false for a window opened fresh.
+     */
+    initialResume: Boolean = false,
     onBack: () -> Unit,
     onOpenKeySheet: (engineName: String) -> Unit = {},
     vm: ReaderViewModel = hiltViewModel(),
@@ -358,7 +365,7 @@ fun ReaderScreen(
                 // The open and the attach run in the view model, not in this composition: a scope that dies with the
                 // screen can be cancelled between the WebView's creation and its attach, and the view would then be
                 // owned by nobody - alive, unloaded, and never destroyed.
-                vm.attachPrivate(this@apply, privateStore, initialUrl, initialSiteId, initialExternal)
+                vm.attachPrivate(this@apply, privateStore, initialUrl, initialSiteId, initialExternal, resume = initialResume)
             } else {
                 vm.attach(this, initialUrl, initialSiteId, initialExternal, initialPrivate)
             }
