@@ -472,7 +472,11 @@ internal fun StartingSheetBody(starting: MihonViewModel.Starting, onCancel: () -
                 modifier = Modifier.padding(start = 4.dp, top = 4.dp).semantics { heading() },
             )
             Text(
-                numberedString(UiR.string.studio_start_copying, starting.done, starting.total),
+                // The sheet is up from the tap, and the questions it leads with read the save folder and the series'
+                // covers before a single chapter is copied: the count means nothing until the copy has begun, and a
+                // line reading "0 of 12" for the seconds those reads take is the sheet looking stuck.
+                if (starting.copying) numberedString(UiR.string.studio_start_copying, starting.done, starting.total)
+                else stringResource(UiR.string.mihon_scanning),
                 fontSize = 14.sp, color = Tokens.InkSoft,
                 // The copy-in is the only thing on this sheet and it moves while it is open: a reader waiting on it is told
                 // when the count changes, the same way the batch sheet's own line does.

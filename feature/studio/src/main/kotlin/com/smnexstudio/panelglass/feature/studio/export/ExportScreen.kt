@@ -786,7 +786,8 @@ private fun NextPill(text: String, enabled: Boolean = true, onClick: () -> Unit)
 private fun ColumnScope.Progress(vm: ExportViewModel, run: ExportRun, onBack: () -> Unit) {
     val chapters by vm.chapters.collectAsStateWithLifecycle()
     BackHandler(onBack = onBack)
-    val byId = chapters.orEmpty().associateBy { it.id }
+    // Remembered: [run] changes once per page written, and this map covers every chapter in the library.
+    val byId = remember(chapters) { chapters.orEmpty().associateBy { it.id } }
     val fraction = if (run.total == 0) 0f else run.written.toFloat() / run.total
 
     StudioTopBar(stringResource(UiR.string.studio_exporting), onBack)

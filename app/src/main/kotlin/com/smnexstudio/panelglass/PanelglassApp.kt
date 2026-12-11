@@ -75,7 +75,7 @@ class PanelglassApp : Application() {
         // work: per archive, and before and after an import. A kill runs none of that, and one import's leftovers can
         // be a gigabyte and a half that nothing else would ever have deleted. Both are swept here, before either can
         // be working.
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { StudioCaches.sweep(this@PanelglassApp) }
+        val cachesSwept = CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { StudioCaches.sweep(this@PanelglassApp) }
         // A private window deletes its own patch store when it closes. A crash or a swipe-kill never runs that close,
         // so the store is emptied again here, before anything can read it: the pages of a window that no longer exists
         // are gone by the time the app can show anything.
@@ -85,6 +85,10 @@ class PanelglassApp : Application() {
         // a hash of a key that carries the version. The abandoned folders are found by their name and deleted whole
         // here, on IO, before a page can be written into the new one. They are the app's own cache, never his.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            // After the folder sweep above rather than beside it: three deletes at once is three times the flash the
+            // first screen's own read is queued behind, and a cache nobody is waiting on can wait for a cache nobody
+            // is waiting on. A start that finds nothing to delete pays one suspension for this.
+            cachesSwept.join()
             PatchCache.sweepOldVersions(cacheDir, PatchCache.SHARED_PREFIX, TranslationPipeline.PIPELINE_VERSION)
             PatchCache.sweepOldVersions(cacheDir, PatchCache.PRIVATE_PREFIX, TranslationPipeline.PIPELINE_VERSION)
         }

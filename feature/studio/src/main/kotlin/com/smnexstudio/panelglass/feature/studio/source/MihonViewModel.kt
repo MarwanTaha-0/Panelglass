@@ -501,7 +501,7 @@ class MihonViewModel @Inject constructor(
      * The copy-in before a batch starts, while it is happening: the series, and how many of its chapters are in. Null
      * when nothing is being copied. Copying a long series takes minutes, so the screen says so and offers a cancel.
      */
-    data class Starting(val series: String, val done: Int, val total: Int)
+    data class Starting(val series: String, val done: Int, val total: Int, val copying: Boolean = false)
 
     val starting = MutableStateFlow<Starting?>(null)
 
@@ -1065,7 +1065,7 @@ class MihonViewModel @Inject constructor(
                 cover = cover,
                 crop = crop,
                 folder = folder,
-                onProgress = { done, total -> starting.value = Starting(series.name, done, total) },
+                onProgress = { done, total -> starting.value = Starting(series.name, done, total, copying = true) },
                 onSkipped = { leftOut.value = it },
                 onDropped = { dropped += it },
                 onChapter = { copying = it },

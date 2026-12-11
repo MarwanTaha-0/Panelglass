@@ -251,13 +251,27 @@ class StudioHomeViewModel @Inject constructor(
             MangaSort.TITLE -> list.sortedWith(titleOrder(locale))
         }
 
-        /** [sorted]'s title order: one collator per sort rather than one per comparison. */
+        /** The order [titleOrder] built last, and the language it was built for. */
+        private var orderFor: Locale? = null
+        private var order: Comparator<MangaTile>? = null
+
+        /**
+         * [sorted]'s title order: one collator per sort rather than one per comparison, and one per language rather
+         * than one per keystroke. [Collator.getInstance] reads ICU's rules for the locale, and the list is re-sorted on
+         * every character typed into the search field - on a mid-range phone that is the sort costing more than the
+         * sort. Kept per language, so a change of app language is still read.
+         */
+        @Synchronized
         private fun titleOrder(locale: Locale): Comparator<MangaTile> {
+            order?.let { if (orderFor == locale) return it }
             val collator = Collator.getInstance(locale).apply { strength = Collator.PRIMARY }
             val byTitle = Comparator<MangaTile> { a, b -> collator.compare(a.summary.manga.title, b.summary.manga.title) }
-            return byTitle
+            val built = byTitle
                 .thenBy(String.CASE_INSENSITIVE_ORDER) { it.summary.manga.title }
                 .thenBy { it.summary.manga.id }
+            orderFor = locale
+            order = built
+            return built
         }
     }
 }

@@ -231,7 +231,8 @@ private fun Review(vm: ImportViewModel, saving: Boolean, slow: Boolean) {
     // form": the old "pages/" prefix never matched a path, and the grid could not be reordered at all while the hint
     // above it told him to hold a page and drag.
     val reorder = rememberGridReorder(
-        grid, keys = pages.map { it.page.file }, movable = { it is String && it != "dest" && !saving },
+        grid, keys = remember(pages) { pages.map { it.page.file } },
+        movable = { it is String && it != "dest" && !saving },
         onMove = vm::move, onDrop = {},
     )
 

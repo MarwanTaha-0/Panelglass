@@ -533,7 +533,10 @@ fun MangaScreen(
 
     val grid = rememberLazyGridState()
     val reorder = rememberGridReorder(
-        grid, keys = chapters.map { it.chapter.id }, movable = { it is Long }, onMove = vm::move, onDrop = vm::drop,
+        // Remembered: the chapter list re-emits while a batch saves pages, and a fresh List<Long> on every one of
+        // those emissions is a map over every chapter of the series, on the frame that draws them.
+        grid, keys = remember(chapters) { chapters.map { it.chapter.id } },
+        movable = { it is Long }, onMove = vm::move, onDrop = vm::drop,
     )
     val pages = chapters.sumOf { it.pageCount }
     val reviewed = chapters.sumOf { it.reviewedCount }

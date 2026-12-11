@@ -260,7 +260,10 @@ fun ChapterScreen(
 
     val grid = rememberLazyGridState()
     val reorder = rememberGridReorder(
-        grid, keys = pages.map { it.id }, movable = { it is Long && selected == null }, onMove = vm::move, onDrop = vm::drop,
+        // Remembered: the page list re-emits once per page a batch saves, and this map runs over every page of the
+        // chapter each time. The same list is also walked per visible tile by GridReorder.itemModifier.
+        grid, keys = remember(pages) { pages.map { it.id } },
+        movable = { it is Long && selected == null }, onMove = vm::move, onDrop = vm::drop,
     )
 
     Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current)) {

@@ -4,18 +4,20 @@
      of paper on every side, which is how much the plate needs to read as a plate rather than as a border. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/splash_bg" />
+    <!-- The plate the system draws behind the icon is a circle 240 dp across with the icon inside a 160 dp circle
+         (developer.android.com/develop/ui/views/launch/splash-screen, "Splash screen dimensions"). Drawn to those
+         numbers here, the plate does not change shape or size when the splash hands the window over. -->
     <item
-        android:width="168dp"
-        android:height="168dp"
+        android:width="240dp"
+        android:height="240dp"
         android:gravity="center">
-        <shape android:shape="rectangle">
+        <shape android:shape="oval">
             <solid android:color="@color/splash_plate" />
-            <corners android:radius="38dp" />
         </shape>
     </item>
     <item
-        android:width="120dp"
-        android:height="120dp"
+        android:width="160dp"
+        android:height="160dp"
         android:gravity="center"
         android:drawable="@drawable/ic_panelglass_logo" />
 </layer-list>
