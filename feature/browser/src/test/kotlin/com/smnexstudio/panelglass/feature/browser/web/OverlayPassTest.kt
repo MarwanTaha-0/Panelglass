@@ -40,7 +40,7 @@ class OverlayPassTest {
     @Test fun theOverlayPassRunsWhenTheSwitchIsOn() {
         val page = view()
         client.hideAdBoxes = true
-        client.onPageFinished(page, "https://read.example/series/1/chapter-2", null)
+        client.onPageFinished(page, "https://read.example/series/1/chapter-2")
         assertTrue(
             "the page was not asked for the overlay pass: ${shadowOf(page).lastEvaluatedJavascript}",
             shadowOf(page).lastEvaluatedJavascript.contains("__mt.start(true)"),
@@ -50,7 +50,7 @@ class OverlayPassTest {
     @Test fun aSwitchThatIsOffLeavesThePagesOwnLayersAlone() {
         val page = view()
         client.hideAdBoxes = false
-        client.onPageFinished(page, "https://read.example/series/1/chapter-2", null)
+        client.onPageFinished(page, "https://read.example/series/1/chapter-2")
         assertTrue(
             "the switch being off still asked for the overlay pass: ${shadowOf(page).lastEvaluatedJavascript}",
             shadowOf(page).lastEvaluatedJavascript.contains("__mt.start(false)"),
