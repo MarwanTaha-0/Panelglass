@@ -183,7 +183,7 @@ class GeminiEngine @Inject constructor(support: HttpEngineSupport, keys: SecureK
      */
     private fun stopFailure(model: String, reason: String?, cap: Int): EngineFailure? = when (reason) {
         null, "STOP", "FINISH_REASON_UNSPECIFIED" -> null
-        "MAX_TOKENS" -> EngineFailure.Unavailable(id, "$model stopped at the reply cap of $cap tokens: the page holds more text than one call may write")
+        "MAX_TOKENS" -> EngineFailure.Unavailable(id, "$model stopped at the reply cap of $cap tokens ($reason): the page holds more text than one call may write")
         "SAFETY", "RECITATION", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII" -> EngineFailure.Unavailable(id, "$model blocked this page ($reason)")
         else -> null
     }
