@@ -72,9 +72,14 @@ class StudioRunService : Service() {
             FOREGROUND_TYPE,
         )
         val chapterId = run?.chapterId
+        // A batch's pause belongs to the batch and not only to the translator: it is written into the record, so a
+        // process killed while the batch waits comes back paused instead of reading as a batch that was cut short and
+        // asking to be resumed. The screen's own pause already does this; the notification used to leave the record
+        // saying "going".
+        val inBatch = batch.queue.value?.active == true
         when (intent?.action) {
-            ACTION_PAUSE -> translator.pause()
-            ACTION_RESUME -> translator.resume()
+            ACTION_PAUSE -> if (inBatch) batch.pause() else translator.pause()
+            ACTION_RESUME -> if (inBatch) batch.resume() else translator.resume()
             ACTION_CANCEL -> if (chapterId != null) translator.cancel(chapterId) else batch.cancel()
         }
         if (!watching) {
