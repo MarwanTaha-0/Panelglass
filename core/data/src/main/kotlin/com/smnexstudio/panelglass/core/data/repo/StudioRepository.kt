@@ -584,8 +584,12 @@ class StudioRepository @Inject constructor(
             // hears it. Answering only the caller left the one thing the sweep had to say unsaid on the screen.
             val index = trash.loadOrNull()
             if (index == null) return@withContext TrashSweep(unreadable = true).also { _lastSweep.value = it }
+            // A directory that holds its rows is an entry whose index line never landed, and it goes back into the index
+            // before the limits are applied: a delete that could not write its line is not a delete that was undone, and
+            // the sweep that took its directory would take the only copy of those pages.
+            val adopted = trash.recoverable(index, now).mapNotNull { id -> trash.readSnapshot(id)?.let { trashEntryOf(id, it) } }
             val (keepMs, capBytes) = trashLimits()
-            val (kept, sweep) = trash.sweep(index, now, keepMs, capBytes)
+            val (kept, sweep) = trash.sweep((index + adopted).sortedBy { it.deletedAt }, now, keepMs, capBytes)
             for (e in sweep.removed) trash.delete(e.id)
             // The index that lists what is kept lands before a single orphan goes: if it could not be written, the
             // entries it would have named are still only described by their directories, and deleting those would
@@ -648,7 +652,9 @@ class StudioRepository @Inject constructor(
                 return@withContext
             }
             for (e in trash.load()) trash.delete(e.id)
-            for (id in trash.orphans(emptyList())) trash.delete(id)
+            // Every directory, claimed by the index or not: this is the button that destroys the trash, so what a lost
+            // index line left behind goes with it rather than being adopted back into a trash he just emptied.
+            for (id in trash.unclaimed(emptyList())) trash.delete(id)
             trash.save(emptyList())
             _trashEntries.value = emptyList()
         }
@@ -740,9 +746,48 @@ class StudioRepository @Inject constructor(
         val (keepMs, capBytes) = trashLimits()
         val (kept, sweep) = trash.sweep(index.sortedBy { it.deletedAt }, System.currentTimeMillis(), keepMs, capBytes)
         for (e in sweep.removed) trash.delete(e.id)
-        trash.save(kept)
+        // The index is the only thing that says a delete's files are the trash's. Written not at all, the entry this
+        // delete just made looks exactly like the leftover of a delete that died there, and a later sweep takes the only
+        // copy of the art. A write that did not land stops here, and the screen shows what the disk really holds.
+        if (!trash.save(kept)) {
+            _trashEntries.value = trash.load()
+            return@withContext
+        }
         _trashEntries.value = kept
         if (!sweep.isEmpty) _lastSweep.value = sweep
+    }
+
+    /**
+     * The entry a trash directory's own rows describe, for one whose index line never landed.
+     *
+     * Everything is read from the directory: the rows say what was deleted, its files say what it takes, and whether the
+     * chapter they came from is still in the library says which kind of delete it was - the pages of a chapter that is
+     * still there, or a chapter that went with them. A series carries its own rows; a chapter does not carry the series'
+     * title, so it is asked of the library.
+     */
+    private suspend fun trashEntryOf(id: String, snapshot: TrashSnapshot): TrashEntry {
+        val chapters = snapshot.chapters
+        val first = chapters.firstOrNull()?.chapter
+        val manga = snapshot.manga
+        val kind = when {
+            manga != null -> TrashKind.MANGA
+            first != null && dao.chapter(first.id) != null -> TrashKind.PAGES
+            else -> TrashKind.CHAPTER
+        }
+        val named = if (kind == TrashKind.MANGA) null else first
+        return TrashEntry(
+            id = id,
+            kind = kind,
+            title = manga?.title ?: named?.let { dao.manga(it.mangaId)?.title }.orEmpty(),
+            number = named?.number,
+            chapterTitle = named?.title.orEmpty(),
+            deletedAt = trash.dirTime(id).takeIf { it > 0 } ?: System.currentTimeMillis(),
+            bytes = files.trashBytes(id),
+            pages = chapters.sumOf { it.pages.size },
+            chapters = chapters.size,
+            dirs = chapters.flatMap { c -> c.pages.map { it.page.dir } }.distinct(),
+            cover = trash.coverInTrash(id),
+        )
     }
 
     private fun newTrashId(): String = UUID.randomUUID().toString().replace("-", "")

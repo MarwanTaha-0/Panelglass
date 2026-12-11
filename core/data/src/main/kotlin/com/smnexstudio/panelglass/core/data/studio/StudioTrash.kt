@@ -212,13 +212,37 @@ class StudioTrash(private val files: StudioFiles) {
      * there, and the two look the same from here. The grace period is what tells them apart: a delete in flight, or one
      * that died a moment ago with its files the only copy of those pages, is younger than the hour, so the sweep after
      * that is the first one allowed to take it.
+     *
+     * A directory holding its rows is not one of them, however: it is an entry to put back into the index, and
+     * [recoverable] is what names those. Only a directory with nothing left to read goes.
      */
-    fun orphans(kept: List<TrashEntry>, now: Long = System.currentTimeMillis()): List<String> {
+    fun orphans(kept: List<TrashEntry>, now: Long = System.currentTimeMillis()): List<String> =
+        unclaimed(kept, now).filter { !File(files.trashDir(it), ROWS).isFile }
+
+    /**
+     * Unclaimed directories that hold their rows: entries whose index line never landed.
+     *
+     * A delete creates the entry's own directory and writes its rows before the index line that names it, so a save that
+     * could not be written - a full card is exactly when that happens - leaves an entry that is complete except for the
+     * one thing that says it is one. Its rows are the only description of what it holds, which is why the sweep puts it
+     * back into the index instead of taking it as the leftover of a delete that died.
+     */
+    fun recoverable(kept: List<TrashEntry>, now: Long = System.currentTimeMillis()): List<String> =
+        unclaimed(kept, now).filter { File(files.trashDir(it), ROWS).isFile }
+
+    /** Every directory under `trash/` that [kept] does not name and that is old enough for a sweep to judge. */
+    fun unclaimed(kept: List<TrashEntry>, now: Long = System.currentTimeMillis()): List<String> {
         val claimed = kept.map { it.id }.toSet()
         return files.trashRoot().listFiles().orEmpty()
             .filter { it.isDirectory && it.name !in claimed && now - it.lastModified() >= GRACE_MS }
             .map { it.name }
     }
+
+    /** Whether the series' cover file is in the entry's directory, so an adopted entry reports it as the trash does. */
+    fun coverInTrash(id: String): Boolean = File(files.trashDir(id), StudioFiles.COVER_IN_TRASH).isFile
+
+    /** When the entry's directory was last written: the closest thing to a delete's own time that survives a lost index. */
+    fun dirTime(id: String): Long = files.trashDir(id).lastModified()
 
     fun delete(id: String) = files.deleteTrashEntry(id)
 
