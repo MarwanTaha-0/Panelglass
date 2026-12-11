@@ -65,7 +65,14 @@ class SiteRepository @Inject constructor(
             }
             rest
         }
-        val covered = others.any { other -> other.host == host || host.endsWith("." + other.host) }
+        // The allow list is filed by [NavigationAllowList.siteOf], which drops a leading `www.`, so the same rule has to
+        // decide whether another saved site still covers the host: deleting `example.com` while `www.example.com` is
+        // still saved forgot the answer that site still needs, and the bar asked again on the next page.
+        val site = NavigationAllowList.siteOf(host)
+        val covered = others.any { other ->
+            val saved = NavigationAllowList.siteOf(other.host)
+            saved == site || site.endsWith("." + saved)
+        }
         if (!covered) allowedHosts.forget(host)
         if (!covered) settings?.forgetPrefetchVerdicts(host)
     }
