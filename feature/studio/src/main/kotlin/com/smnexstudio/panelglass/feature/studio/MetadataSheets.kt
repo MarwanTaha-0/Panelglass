@@ -87,10 +87,7 @@ internal fun MangaSheet(initial: Manga, title: String, onDismiss: () -> Unit, wi
 
 @Composable
 private fun MangaFields(initial: Manga, heading: String, withCover: Boolean, onDismiss: () -> Unit, onSave: (Manga, Uri?) -> Unit) {
-    // Keyed on the series, not on the row: the row it is handed comes from a live flow, so a summary translation that
-    // lands while the sheet is open would otherwise start the form again and take what was typed with it. Saving is the
-    // moment this draft wins over the row, which is what an edit is.
-    var draft by remember(initial.id) { mutableStateOf(initial) }
+    var draft by remember(initial) { mutableStateOf(initial) }
     var cover by rememberSaveable { mutableStateOf<Uri?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) cover = uri }
     var pickSrc by remember { mutableStateOf(false) }
@@ -239,8 +236,7 @@ internal fun ChapterNumberFields(draft: ChapterDraft, onChange: (ChapterDraft) -
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ChapterSheet(initial: Chapter, mangaLang: Lang, onDismiss: () -> Unit, onSave: (Chapter) -> Unit) {
-    // Same reason as the series sheet: the chapter row is live, and a background write must not empty the form.
-    var draft by remember(initial.id) { mutableStateOf(ChapterDraft.of(initial)) }
+    var draft by remember(initial) { mutableStateOf(ChapterDraft.of(initial)) }
     var pickLang by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Tokens.Card, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()).imePadding()) {
