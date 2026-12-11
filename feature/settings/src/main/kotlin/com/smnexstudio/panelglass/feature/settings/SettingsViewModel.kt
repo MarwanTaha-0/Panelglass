@@ -648,7 +648,9 @@ private data class Measured(val studio: Long, val cache: Long, val history: Int,
                     is EngineFailure.MissingKey -> context.getString(UiR.string.key_models_error_key)
                     is EngineFailure.Network -> if (f.kind == NetworkKind.UNREACHABLE) context.getString(UiR.string.key_models_error_network, EngineId.GEMINI.displayName)
                         else f.message(context, { it.joinToString() })
-                    is EngineFailure.Unavailable -> context.getString(UiR.string.key_models_error).let { if (f.reason.isEmpty()) it else context.getString(UiR.string.error_with_reason, it, f.reason) }
+                    // The same words every other screen uses: a reason this app knows is said in the UI's language, and
+                    // the provider's own sentence is logged rather than shown (see EngineFailure.message).
+                    is EngineFailure.Unavailable -> f.message(context) { it.joinToString() }
                     else -> context.getString(UiR.string.key_models_error)
                 })
             }
