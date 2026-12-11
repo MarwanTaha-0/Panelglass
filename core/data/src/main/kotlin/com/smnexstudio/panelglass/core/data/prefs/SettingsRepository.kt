@@ -44,6 +44,13 @@ const val PAGE_BUDGET_MAX = 24_000_000
 /** How many pages the reader may prepare ahead: the row offers 0 to 10, and 0 is off. */
 const val READER_PREFETCH_MAX = 10
 
+/**
+ * How many prepare-ahead verdicts one site and engine may keep. Each zoom level files its own record, and a reader who
+ * pinches through a chapter writes a new one every few percent; without a cap the set grows for the life of the install
+ * and every site he ever opened is checked again forever.
+ */
+private const val MAX_PREFETCH_CHECKS_PER_HOST_ENGINE = 6
+
 /** The stored words each verdict family writes; a write replaces only its own. */
 private val IDENTITY_VERDICT_WORDS = setOf("pass", "fail", "nofetch")
 private val OFFSCREEN_VERDICT_WORDS = setOf("offscreen-pass", "offscreen-fail")
@@ -327,6 +334,28 @@ class SettingsRepository @Inject constructor(
      * that same combination and leaving other combinations alone. A site can therefore pass under one engine and still
      * be checked again under another rather than inheriting an answer it did not earn.
      */
+
+    /**
+     * Trims [checks] to the newest [MAX_PREFETCH_CHECKS_PER_HOST_ENGINE] records for one site and engine.
+     *
+     * A stored record carries no time of its own, so "newest" is read as "closest to the zoom just written": that is the
+     * record the next page at this zoom will actually ask for, and the ones it drops are the zooms he has moved away
+     * from. Records for other sites or other engines are never touched.
+     */
+    private fun cappedForHostEngine(checks: Set<String>, host: String, engineId: String, scale: Float): Set<String> {
+        val prefix = "$host|$engineId|"
+        val mine = checks.filter { it.startsWith(prefix) }
+        if (mine.size <= MAX_PREFETCH_CHECKS_PER_HOST_ENGINE) return checks
+        val keep = mine
+            .sortedBy { entry ->
+                val key = entry.split('|').getOrNull(2)
+                kotlin.math.abs((key?.toFloatOrNull() ?: Float.MAX_VALUE) - scale)
+            }
+            .take(MAX_PREFETCH_CHECKS_PER_HOST_ENGINE)
+            .toSet()
+        return checks.filterNot { it.startsWith(prefix) }.toSet() + keep
+    }
+
     suspend fun setPrefetchVerdict(host: String, engineId: String, scale: Float, agrees: Boolean) {
         if (host.isBlank()) return
         val entry = prefetchEntry(host, engineId, scale, agrees)
@@ -337,7 +366,7 @@ class SettingsRepository @Inject constructor(
             val checks = (p[K.prefetchChecks] ?: emptySet())
                 .filterNot { it.startsWith(stale) && it.substringAfterLast('|') in IDENTITY_VERDICT_WORDS }
                 .toSet() + entry
-            p[K.prefetchChecks] = checks
+            p[K.prefetchChecks] = cappedForHostEngine(checks, host, engineId, scale)
         }
     }
 
@@ -353,7 +382,7 @@ class SettingsRepository @Inject constructor(
             val checks = (p[K.prefetchChecks] ?: emptySet())
                 .filterNot { it.startsWith(stale) && it.substringAfterLast('|') in IDENTITY_VERDICT_WORDS }
                 .toSet() + entry
-            p[K.prefetchChecks] = checks
+            p[K.prefetchChecks] = cappedForHostEngine(checks, host, engineId, scale)
         }
     }
 
@@ -369,7 +398,7 @@ class SettingsRepository @Inject constructor(
             val checks = (p[K.prefetchChecks] ?: emptySet())
                 .filterNot { it.startsWith(stale) && it.substringAfterLast('|') in OFFSCREEN_VERDICT_WORDS }
                 .toSet() + entry
-            p[K.prefetchChecks] = checks
+            p[K.prefetchChecks] = cappedForHostEngine(checks, host, engineId, scale)
         }
     }
 
