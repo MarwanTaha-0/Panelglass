@@ -156,7 +156,19 @@ Portuguese, Russian, Indonesian, Vietnamese.
 The app interface is available in 16 languages, including Arabic with a right-to-left layout (English by default;
 Settings › Appearance & language).
 
-### 7. And more
+### 7. A private reading window
+
+The glasses-and-hat at the end of the Sites search field opens a private window: nothing you read in it is kept.
+
+- One private window at a time. Step out of it and the Sites screen offers it back on the page you left; the button in
+  the field goes back to it too, rather than starting a second one.
+- Step out and nothing is wiped, so you can come back. Close it and everything goes: cookies, web storage, the HTTP
+  cache, saved form data and the translated pages of that window. Closing from the Sites screen does not ask, because
+  there is nothing on screen to come back to; the X inside the window is the one that asks.
+- A kill leaves nothing to restore: the page lives in memory only, so a relaunch opens the Sites screen, not the page.
+- If the app is killed halfway through a close, the wipe finishes at the next launch.
+
+### 8. And more
 
 - Four themes.
 - Back up your sites, glossaries and notes to a file, and restore them on another phone (Settings › Backup & restore).
@@ -342,6 +354,7 @@ For offline Japanese manga translation, also download **Japanese manga OCR** (14
 - Every connection is HTTPS; nothing is sent in clear text.
 - Logs contain no API keys, page URLs or page text.
 - Imported Studio files stay in the app's private storage.
+- The private window keeps nothing of what you read in it: no history entry, no cookies, no translated pages.
 
 Your choice of engine decides where translation happens. Read the full [Privacy Policy](PRIVACY.md), also in the app
 under Settings › About & updates › Privacy.
