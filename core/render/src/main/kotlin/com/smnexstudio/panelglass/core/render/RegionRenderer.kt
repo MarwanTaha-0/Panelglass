@@ -8,10 +8,12 @@ import android.graphics.Path
 import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import com.smnexstudio.panelglass.core.model.FreeTextMode
 import com.smnexstudio.panelglass.core.model.GlyphMask
 import com.smnexstudio.panelglass.core.model.IntRect
+import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Patch
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.SfxMode
@@ -234,7 +236,7 @@ class RegionRenderer @Inject constructor(
         val inset = max(1, (min(box.width, box.height) * 0.04f).toInt())
         val inner = box.inflate(-inset)
         val maxSize = max(10f, region.fontSizePx * (if (region.container != null) 1.3f else 1.2f))
-        TextFit.fit(text, inner.width.coerceAtLeast(8), inner.height.coerceAtLeast(8), tp, maxSize, min(MIN_LEGIBLE_PX, maxSize), null)
+        TextFit.fit(text, inner.width.coerceAtLeast(8), inner.height.coerceAtLeast(8), tp, maxSize, min(MIN_LEGIBLE_PX, maxSize), null, rtl = cfg.tgt == Lang.AR)
         return tp.textSize
     }
 
@@ -261,7 +263,10 @@ class RegionRenderer @Inject constructor(
         // Latin lettering reads smaller than kanji of the same em; allow the fit to grow past the source size.
         val maxSize = max(10f, region.fontSizePx * (if (region.container != null) 1.3f else 1.2f))
         val why = if (debug != null) StringBuilder() else null
-        val layout = TextFit.fit(text, inner.width.coerceAtLeast(8), inner.height.coerceAtLeast(8), tp, maxSize, min(MIN_LEGIBLE_PX, maxSize), why)
+        // An Arabic target reads right to left, as the Studio's own renderer already lays it out: the reader used the
+        // LTR base direction for every language, so a line's punctuation and its digits fell at the wrong end.
+        val rtl = cfg.tgt == Lang.AR
+        val layout = TextFit.fit(text, inner.width.coerceAtLeast(8), inner.height.coerceAtLeast(8), tp, maxSize, min(MIN_LEGIBLE_PX, maxSize), why, rtl = rtl)
         debug?.invoke("fit box=${inner.width}x${inner.height} max=${maxSize.toInt()} size=${tp.textSize.toInt()} lines=${layout.lineCount} tried:$why")
         val x = inner.left + (inner.width - layout.width) / 2f
         val y = inner.top + (inner.height - layout.height) / 2f
@@ -272,7 +277,10 @@ class RegionRenderer @Inject constructor(
             sp.strokeWidth = (tp.textSize * 0.16f).coerceIn(3f, 4.5f)
             sp.color = if (Raster.lum(tp.color) < 128) Color.WHITE else Color.BLACK
             StaticLayout.Builder.obtain(text, 0, text.length, sp, layout.width)
-                .setAlignment(Layout.Alignment.ALIGN_CENTER).setLineSpacing(0f, LINE_SPACING).setIncludePad(false).build().draw(canvas)
+                .setAlignment(Layout.Alignment.ALIGN_CENTER).setLineSpacing(0f, LINE_SPACING).setIncludePad(false)
+                // The outline has to break lines the same way the fill does, or the stroke sits off the glyphs.
+                .setTextDirection(if (rtl) TextDirectionHeuristics.FIRSTSTRONG_RTL else TextDirectionHeuristics.FIRSTSTRONG_LTR)
+                .build().draw(canvas)
         }
         layout.draw(canvas)
         canvas.restore()
