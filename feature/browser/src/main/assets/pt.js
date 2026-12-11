@@ -13,6 +13,9 @@
   // Something to translate: any character that is not space, a digit, ASCII/CJK/full-width punctuation or a symbol.
   var WORD = /[^\s\d!-\/:-@\[-`{-~\u2000-\u206f\u2190-\u2bff\u3000-\u303f\uff01-\uff0f\uff1a-\uff20]/;
   var records = [];   // id -> {node, original, sent, sentAt, shown}: sent = handed to the app, shown = our text
+  // How many records are waiting to be written back (sent, not shown). The poll asks whether a stale one exists every
+  // 1.5 s; with nothing waiting there cannot be one, and the walk over every record is skipped.
+  var sentCount = 0;
   var queue = null;   // candidate ids from the last walk, on-screen first
   var dirty = true;
   var observer = null;
@@ -51,6 +54,7 @@
           // Handed over and never written back: a cancelled or failed run would otherwise leave it out for good.
           if (Date.now() - rec.sentAt < STALE_MS) continue;
           rec.sent = false;
+          if (sentCount > 0) sentCount--;
         }
       }
       if (!WORD.test(n.nodeValue) || !n.parentElement || skipped(n.parentElement)) continue;
@@ -68,11 +72,18 @@
 
   // Whether any text was handed to the app and never written back (a cancelled or failed run).
   function stale() {
+    if (sentCount === 0) return false;
+    var at = Date.now();
     for (var i = 0; i < records.length; i++) {
       var r = records[i];
-      if (r.shown === null && r.sent && Date.now() - r.sentAt >= STALE_MS) return true;
+      if (r.shown === null && r.sent && at - r.sentAt >= STALE_MS) return true;
     }
     return false;
+  }
+
+  // A record that has its text: nothing is waiting on the app for it any more.
+  function writtenBack(rec) {
+    if (rec.sent) { rec.sent = false; if (sentCount > 0) sentCount--; }
   }
 
   // Whether text runs on from node in that direction on the same line: a sibling, or (inside an inline element such
@@ -134,7 +145,7 @@
       while (queue.length && (out.length === 0 || chars + records[queue[0]].original.length <= max)) {
         var rec = records[queue.shift()];
         if (!rec.node.isConnected || rec.sent) continue;
-        rec.sent = true; rec.sentAt = Date.now();
+        rec.sent = true; rec.sentAt = Date.now(); sentCount++;
         var t = rec.original.trim();
         chars += t.length;
         out.push({ id: rec.node.__ptId, text: t });
@@ -150,13 +161,14 @@
         if (!rec || !rec.node.isConnected || rec.node.nodeValue !== rec.original) continue;
         var text = items[i].text;
         // Nothing came back: keep the original rather than blanking the text on the page.
-        if (typeof text !== 'string' || text === '') { rec.shown = rec.original; continue; }
+        if (typeof text !== 'string' || text === '') { writtenBack(rec); rec.shown = rec.original; continue; }
         var lead = rec.original.match(/^\s*/)[0], trail = rec.original.match(/\s*$/)[0];
         if (pad) {
           if (!lead && inlineNeighbour(rec.node, 'previousSibling') && /^[\w(“"'«]/.test(text)) lead = ' ';
           if (!trail && inlineNeighbour(rec.node, 'nextSibling') && /[\w)”"'».,;:!?]$/.test(text)) trail = ' ';
         }
         rec.shown = lead + text + trail;
+        writtenBack(rec);
         rec.node.nodeValue = rec.shown;
         if (rtl) direction(rec.node.parentElement);
       }
@@ -170,7 +182,7 @@
         undirection(rec.node.parentElement);
         delete rec.node.__ptId;
       }
-      records = []; queue = null; dirty = true;
+      records = []; queue = null; dirty = true; sentCount = 0;
     }
   }) });
 })();
