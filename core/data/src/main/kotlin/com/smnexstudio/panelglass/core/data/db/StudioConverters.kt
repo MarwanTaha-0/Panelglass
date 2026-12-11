@@ -9,14 +9,21 @@ import com.smnexstudio.panelglass.core.model.TextRegion
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** JSON columns of the Studio tables. Styles and regions are JSON so fields can be added without a schema change. */
+/**
+ * JSON columns of the Studio tables. Styles and regions are JSON so fields can be added without a schema change.
+ *
+ * Every one of them is read inside a [runCatching] and falls back to the empty value. A column damaged by a kill in the
+ * middle of a write used to make the query that loads the page throw - every time, so the page could not be opened at
+ * all, not even to delete the bubble that was broken.
+ */
 class StudioConverters {
     @TypeConverter fun stagesToText(v: Set<StudioStage>): String = v.sortedBy { it.ordinal }.joinToString(",") { it.name }
     @TypeConverter fun textToStages(v: String): Set<StudioStage> =
         v.split(',').mapNotNull { n -> StudioStage.entries.firstOrNull { it.name == n } }.toSet()
 
     @TypeConverter fun polygonToText(v: List<Pt>): String = json.encodeToString(v)
-    @TypeConverter fun textToPolygon(v: String): List<Pt> = json.decodeFromString(v)
+    @TypeConverter fun textToPolygon(v: String): List<Pt> =
+        runCatching { json.decodeFromString<List<Pt>>(v) }.getOrDefault(emptyList())
 
     @TypeConverter fun styleToText(v: BubbleStyle): String = json.encodeToString(v)
     @TypeConverter fun textToStyle(v: String): BubbleStyle = runCatching { json.decodeFromString<BubbleStyle>(v) }.getOrDefault(BubbleStyle())
@@ -28,13 +35,16 @@ class StudioConverters {
     @TypeConverter fun textToSfx(v: String?): SfxEdit? = v?.let { runCatching { json.decodeFromString<SfxEdit>(retiredSfxModes(it)) }.getOrNull() }
 
     @TypeConverter fun stringMapToText(v: Map<String, String>): String = json.encodeToString(v)
-    @TypeConverter fun textToStringMap(v: String): Map<String, String> = json.decodeFromString(v)
+    @TypeConverter fun textToStringMap(v: String): Map<String, String> =
+        runCatching { json.decodeFromString<Map<String, String>>(v) }.getOrDefault(emptyMap())
 
     @TypeConverter fun stringSetToText(v: Set<String>): String = json.encodeToString(v)
-    @TypeConverter fun textToStringSet(v: String): Set<String> = json.decodeFromString(v)
+    @TypeConverter fun textToStringSet(v: String): Set<String> =
+        runCatching { json.decodeFromString<Set<String>>(v) }.getOrDefault(emptySet())
 
     @TypeConverter fun stringListToText(v: List<String>): String = json.encodeToString(v)
-    @TypeConverter fun textToStringList(v: String): List<String> = json.decodeFromString(v)
+    @TypeConverter fun textToStringList(v: String): List<String> =
+        runCatching { json.decodeFromString<List<String>>(v) }.getOrDefault(emptyList())
 
     internal companion object {
         /**
