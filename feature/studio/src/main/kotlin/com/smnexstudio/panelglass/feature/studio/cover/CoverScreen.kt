@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -116,18 +117,30 @@ internal fun CoverScreen(
 
     StudioSheet(onDismiss = onDismiss) {
         Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
-            SheetScroller(Modifier.weight(1f, fill = false).fillMaxWidth()) {
+            // The title and the preview sit above the scroll rather than inside it, so the preview can give height back
+            // when the sheet reaches its cap. A weighted child is measured against what the pictures leave, which is a
+            // share of the room and not a number worked out from a layout this screen has already drawn: the earlier
+            // attempts measured their own result and re-opened the same gap every frame. The title comes out with the
+            // preview because a header that scrolled away under a preview that stayed put would be the wrong half moving.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(UiR.string.studio_cover_title), style = MaterialTheme.typography.titleLarge,
+                    color = Tokens.Ink, modifier = Modifier.weight(1f),
+                )
+                TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onDismiss)
+            }
+            // One fifth of what the title and the footer leave goes to the preview, and the pictures take the rest: what
+            // has to stay whole is a row of three with its captions, and the preview is the only part whose size is a
+            // choice. It never grows past the size the screen asked for, and never shrinks past the floor, which is
+            // below anything a phone this sheet runs on would hand it anyway.
+            BoxWithConstraints(
+                Modifier.weight(1f, fill = false).fillMaxWidth().padding(top = if (tight) 8.dp else 12.dp),
+            ) {
+                val room = minOf(maxHeight, previewH).coerceAtLeast(minOf(PREVIEW_FLOOR, maxHeight))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(UiR.string.studio_cover_title), style = MaterialTheme.typography.titleLarge,
-                        color = Tokens.Ink, modifier = Modifier.weight(1f),
-                    )
-                    TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onDismiss)
-                }
-                Row(Modifier.padding(top = if (tight) 8.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     CropPreview(
                         bmp, biasX, biasY, onBias = { x, y -> biasX = x; biasY = y; onPick(current, x, y) },
-                        modifier = Modifier.size(width = previewH * (2f / 3f), height = previewH),
+                        modifier = Modifier.size(width = room * (2f / 3f), height = room),
                     )
                     Spacer(Modifier.width(16.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -149,7 +162,10 @@ internal fun CoverScreen(
                         }
                     }
                 }
-
+            }
+            // Four shares of the room for the pictures to the preview's one. Both are fill = false, so a sheet whose
+            // content is short still draws short: a share is a ceiling, not a height.
+            SheetScroller(Modifier.weight(4f, fill = false).fillMaxWidth()) {
                 SectionLabel(stringResource(UiR.string.studio_cover_web), inset = 0.dp)
                 when (webState) {
                     // A search waits on a catalogue that can take as long as it likes, so the line that says it is
@@ -281,5 +297,8 @@ internal const val PAGE_KEY = "page:"
 internal const val PICTURE_KEY = "picture:"
 
 private const val PREVIEW_PX = 600
+
+/** The smallest the preview may get when the sheet is at its cap: a cover still has to be recognisable as a cover. */
+private val PREVIEW_FLOOR = 96.dp
 
 private const val THUMB_PX = 320

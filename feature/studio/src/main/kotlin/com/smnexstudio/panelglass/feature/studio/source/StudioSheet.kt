@@ -45,8 +45,15 @@ import androidx.compose.ui.unit.dp
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.Tokens
 
-/** The share of the space a sheet may take before its content starts scrolling inside it. */
-internal const val SHEET_MAX = 0.75f
+/**
+ * The share of the space a sheet may take before its content starts scrolling inside it.
+ *
+ * The sheet grows before anything inside it gives up size: at three quarters, a sheet whose content was a little too
+ * tall folded through the middle of a row, and a caption sliced by the sheet's own edge reads as a broken screen even
+ * though the row scrolls. At nine tenths the same content fits, and a sheet with short content still draws short,
+ * because the cap only binds when the content reaches it.
+ */
+internal const val SHEET_MAX = 0.90f
 
 /** The cap for a sheet drawn where the app's own height is not known: a render, a screenshot, a preview. */
 @Composable
