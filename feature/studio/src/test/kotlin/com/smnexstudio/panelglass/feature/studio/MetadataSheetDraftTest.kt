@@ -49,7 +49,7 @@ class MetadataSheetDraftTest {
 
     @Test
     fun theDiscardActionDropsTheDraft() {
-        val drafts = SheetDrafts<Manga>()
+        val drafts = SheetDrafts<Chapter>()
         val chapter = Chapter(id = 3, mangaId = 7, title = "Arrival")
         drafts.keep(chapter.id, chapter.copy(title = "Arrival!"))
         assertEquals("Arrival!", drafts.shownOrNull(chapter.id)?.title)
