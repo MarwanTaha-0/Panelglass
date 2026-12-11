@@ -254,7 +254,15 @@ fun LibraryScreen(
     }
 }
 
-internal fun looksLikeUrl(s: String) = WebUrl.https(s) != null
+/**
+ * Whether [s] is an address this app can open: https, or something that upgrades to it, with a host in it.
+ *
+ * The host is the part everything else is built on - the name a new site is given, the host its glossary and its
+ * standing "always allow" answer are filed under, and whether the reader can match a page to a saved site - so an
+ * address without one (`https:///series`, pasted by accident) is not an address here. One rule, asked by the field, the
+ * Go key and the site sheet alike.
+ */
+internal fun looksLikeUrl(s: String) = WebUrl.https(s)?.let { Site.hostOf(it).isNotEmpty() } == true
 
 /** Where the private window opens when the field is empty: a search engine's front page, not a blank page. */
 internal const val SEARCH_HOME = "https://www.google.com/"
@@ -455,7 +463,12 @@ fun SiteConfigSheet(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             TextAction(stringResource(UiR.string.action_delete), Tokens.Error, onDelete)
             Spacer(Modifier.width(8.dp))
-            PrimaryPill(stringResource(UiR.string.action_save).uppercase(), letterSpaced = true, onClick = { onSave(draft.copy(name = name.trim().ifEmpty { site.name }, url = WebUrl.https(url) ?: site.url)) })
+            // The same rule the add dialog uses: an address that is not one cannot be saved. It used to be dropped
+            // quietly - the sheet closed, the old address stayed, and nothing said the edit had not happened.
+            PrimaryPill(
+                stringResource(UiR.string.action_save).uppercase(), enabled = looksLikeUrl(url), letterSpaced = true,
+                onClick = { onSave(draft.copy(name = name.trim().ifEmpty { site.name }, url = WebUrl.https(url) ?: site.url)) },
+            )
         }
     }
 

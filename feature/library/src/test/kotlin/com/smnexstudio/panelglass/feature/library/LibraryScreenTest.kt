@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -250,6 +252,33 @@ class LibraryScreenTest {
         compose.onNodeWithText(s(UiR.string.action_save).uppercase()).tap()
         eventually { saved().let { it.size == 1 && it[0].sourceLang == null } }
         assertNull("the pair is Settings', so the site follows Settings", saved().single().sourceLang)
+    }
+
+    /**
+     * An address the sheet cannot keep used to be dropped without a word: the sheet closed, the old address stayed, and
+     * nothing said the edit had not happened. It cannot be saved now, the way the add dialog already refused one.
+     */
+    @Test fun theSiteSheetWillNotSaveAnAddressThatIsNotOne() {
+        add("Inkwell", "https://comics.example.org/")
+        library()
+        waitFor("Inkwell")
+        compose.onNodeWithContentDescription(s(UiR.string.cd_site_settings)).tap()
+        waitFor(s(UiR.string.site_pin_to_top))
+        compose.onNode(hasSetTextAction() and hasText(s(UiR.string.site_url))).performTextClearance()
+        compose.onNodeWithText(s(UiR.string.action_save).uppercase()).assertIsNotEnabled()
+        assertEquals("https://comics.example.org/", saved().single().url)
+    }
+
+    /**
+     * The host is what a site's name, its glossary scope and its match against a page are all built on, so an address
+     * without one is not an address: `https:///series` used to be saved as a site with no name and no host.
+     */
+    @Test fun anAddressWithoutAHostIsNotAnAddress() {
+        assertFalse(looksLikeUrl("https:///series/7"))
+        assertFalse(looksLikeUrl("https://"))
+        assertFalse(looksLikeUrl("not a url at all"))
+        assertTrue(looksLikeUrl("comics.example.org/series/7"))
+        assertTrue(looksLikeUrl("http://comics.example.org"))
     }
 
     @Test fun historyListsVisitsAndRemovesOneOrAll() {
