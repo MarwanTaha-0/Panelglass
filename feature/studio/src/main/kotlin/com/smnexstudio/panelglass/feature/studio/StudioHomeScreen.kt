@@ -78,6 +78,8 @@ import com.smnexstudio.panelglass.core.ui.SkeletonTile
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.R as UiR
+import java.text.Collator
+import java.util.Locale
 import com.smnexstudio.panelglass.core.ui.SearchField
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.headingFont
@@ -215,9 +217,25 @@ class StudioHomeViewModel @Inject constructor(
             return list.filter { it.summary.manga.title.contains(t, true) || it.summary.manga.altTitle.contains(t, true) }
         }
 
-        fun sorted(list: List<MangaTile>, s: MangaSort): List<MangaTile> = when (s) {
+        /**
+         * Titles in the reader's own alphabet: the phone's collation for the language it is in, at primary strength so
+         * case and diacritics do not decide where a title lands. Code-point order put an Arabic title carrying a vowel
+         * mark (مُحمد) far from the same name without one, and a hamza form (أحمد) past the end of the alphabet, so a
+         * library of Arabic names came out in an order that looked random. Ties go to the plain text and then to the id,
+         * so the same library opens in the same order every time.
+         */
+        fun sorted(list: List<MangaTile>, s: MangaSort, locale: Locale = Locale.getDefault()): List<MangaTile> = when (s) {
             MangaSort.NEWEST -> list.sortedByDescending { it.summary.manga.createdAt }
-            MangaSort.TITLE -> list.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.summary.manga.title })
+            MangaSort.TITLE -> list.sortedWith(titleOrder(locale))
+        }
+
+        /** [sorted]'s title order: one collator per sort rather than one per comparison. */
+        private fun titleOrder(locale: Locale): Comparator<MangaTile> {
+            val collator = Collator.getInstance(locale).apply { strength = Collator.PRIMARY }
+            val byTitle = Comparator<MangaTile> { a, b -> collator.compare(a.summary.manga.title, b.summary.manga.title) }
+            return byTitle
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.summary.manga.title }
+                .thenBy { it.summary.manga.id }
         }
     }
 }
