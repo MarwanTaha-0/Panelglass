@@ -735,6 +735,7 @@ private fun ReaderPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
 @Composable
 private fun StudioPage(vm: SettingsViewModel, onBack: (() -> Unit)?, onManageFonts: () -> Unit) {
     val s by vm.settings.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     SettingsPageFrame(pageTitle(SettingsPage.STUDIO), onBack) {
         SectionLabel(stringResource(UiR.string.set_studio_background))
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
@@ -805,6 +806,44 @@ private fun StudioPage(vm: SettingsViewModel, onBack: (() -> Unit)?, onManageFon
                     style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(top = 10.dp),
                 )
             }
+        }
+
+        SectionLabel(stringResource(UiR.string.set_studio_trash))
+        var choosingCap by rememberSaveable { mutableStateOf(false) }
+        val capBytes = s.trashCapMb.toLong() * 1024L * 1024L
+        TokenCard(Modifier.padding(horizontal = 16.dp)) {
+            // How long a deleted thing waits: the trash is the only thing that ever destroys it, so the number is his,
+            // and the row steps through the range the app offers rather than letting a typo set it.
+            Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(UiR.string.set_trash_days), style = MaterialTheme.typography.bodyLarge, color = Tokens.Ink, modifier = Modifier.weight(1f))
+                CapButton("-", s.trashDays > SettingsRepository.TRASH_DAYS.first) { vm.setStudioTrashDays(s.trashDays - 1) }
+                Text(
+                    numberedPlural(UiR.plurals.studio_trash_keep_days, s.trashDays, s.trashDays),
+                    fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink,
+                    textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 68.dp),
+                )
+                CapButton("+", s.trashDays < SettingsRepository.TRASH_DAYS.last) { vm.setStudioTrashDays(s.trashDays + 1) }
+            }
+            Text(
+                stringResource(UiR.string.set_trash_days_note), style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft,
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 12.dp),
+            )
+            CardDivider()
+            // A size is chosen rather than stepped through: a hundred taps to reach a gigabyte is not a control.
+            ValueRow(stringResource(UiR.string.set_trash_cap), westernFileSize(context, capBytes), onClick = { choosingCap = true })
+            Text(
+                stringResource(UiR.string.set_trash_cap_note), style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft,
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 12.dp),
+            )
+        }
+        if (choosingCap) {
+            val sizes = listOf(100, 250, 500, 1024, 2048, 5120)
+            ChoiceSheet(
+                stringResource(UiR.string.set_trash_cap), sizes, s.trashCapMb,
+                render = { mb -> westernFileSize(context, mb.toLong() * 1024L * 1024L) },
+                onPick = { vm.setStudioTrashCapMb(it) },
+                onDismiss = { choosingCap = false },
+            )
         }
 
         SectionLabel(stringResource(UiR.string.settings_fonts))

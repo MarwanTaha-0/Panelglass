@@ -115,7 +115,7 @@ class TrashScreenshotTest {
         runBlocking { repo.deleteManga(rig.db.studio().manga(mangaId)!!) }
         // Sixteen days old in the trash's own index, so the sweep the screen runs on open is the one that removes it.
         val trash = StudioTrash(repo.files)
-        trash.save(trash.load().map { it.copy(deletedAt = it.deletedAt - StudioTrash.KEEP_MS - 86_400_000L) })
+        trash.save(trash.load().map { it.copy(deletedAt = it.deletedAt - 16 * 24L * 60L * 60L * 1000L) })
         TrashViewModel(repo)
     }
 

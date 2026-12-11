@@ -67,6 +67,10 @@ class SettingsRepository @Inject constructor(
         val hideAdBoxes = booleanPreferencesKey("hideAdBoxesDefault")
         /** The page cache cap in MB; absent until he moves it from the 75 the app starts with. */
         val pageCacheMb = intPreferencesKey("pageCacheMb")
+        /** How long the Studio's trash keeps a deleted thing, in days. */
+        val studioTrashDays = intPreferencesKey("studioTrashDays")
+        /** What the Studio's trash may hold in all, in MB. */
+        val studioTrashCapMb = intPreferencesKey("studioTrashCapMb")
         /** Before the Studio's fonts: a [BubbleFont] name, read only while [readerFont] is unset. */
         val font = stringPreferencesKey("bubbleFont")
         /** A Studio font id; "" is Auto. */
@@ -138,6 +142,8 @@ class SettingsRepository @Inject constructor(
             adBlockDefault = p[K.adBlock] ?: d.adBlockDefault,
             hideAdBoxesDefault = p[K.hideAdBoxes] ?: d.hideAdBoxesDefault,
             pageCacheMb = p[K.pageCacheMb] ?: d.pageCacheMb,
+            trashDays = (p[K.studioTrashDays] ?: d.trashDays).coerceIn(TRASH_DAYS),
+            trashCapMb = (p[K.studioTrashCapMb] ?: d.trashCapMb).coerceIn(TRASH_CAP_MB),
             // "" is Auto, a choice like any other: only a phone that never chose (no key) reads the font saved before.
             readerFontId = when (val id = p[K.readerFont]) {
                 null -> p[K.font]?.let { BubbleFont.fromName(it)?.fontId } ?: d.readerFontId
@@ -239,6 +245,12 @@ class SettingsRepository @Inject constructor(
 
     /** The page cache cap he picked on Settings › Storage, kept inside what that page offers. */
     suspend fun setPageCacheMb(mb: Int) { dataStore.edit { it[K.pageCacheMb] = mb.coerceIn(PAGE_CACHE_MB) } }
+
+    /** How long the Studio's trash keeps a deleted thing, kept inside what Settings › Studio offers. */
+    suspend fun setStudioTrashDays(days: Int) { dataStore.edit { it[K.studioTrashDays] = days.coerceIn(TRASH_DAYS) } }
+
+    /** What the Studio's trash may hold in all, in MB, kept inside what Settings › Studio offers. */
+    suspend fun setStudioTrashCapMb(mb: Int) { dataStore.edit { it[K.studioTrashCapMb] = mb.coerceIn(TRASH_CAP_MB) } }
     /** The reader's font, a Studio font id; null for Auto. */
     suspend fun setReaderFont(id: String?) { dataStore.edit { it[K.readerFont] = id.orEmpty() } }
     suspend fun setBlockListUpdatedAt(v: Long) { dataStore.edit { it[K.blockListUpdatedAt] = v } }
@@ -530,5 +542,9 @@ class SettingsRepository @Inject constructor(
         /** The page cache cap Settings › Storage offers, in MB, and the step each tap moves it by. */
         val PAGE_CACHE_MB = 25..500
         const val PAGE_CACHE_MB_STEP = 25
+
+        /** How long the Studio's trash may keep a deleted thing, in days, and how much room it may take, in MB. */
+        val TRASH_DAYS = 1..60
+        val TRASH_CAP_MB = 100..5120
     }
 }

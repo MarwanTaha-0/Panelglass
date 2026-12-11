@@ -36,10 +36,7 @@ data class TrashEntry(
     val dirs: List<String> = emptyList(),
     /** Whether the series' cover file is in the trash with it. */
     val cover: Boolean = false,
-) {
-    /** When this leaves the trash by age, unless the cap removes it sooner. */
-    val expiresAt: Long get() = deletedAt + StudioTrash.KEEP_MS
-}
+)
 
 /**
  * The rows a deleted thing was made of, saved beside its files so a restore puts back what was there and not an empty
@@ -93,8 +90,10 @@ data class TrashSweep(
  * database table for two reasons: the Studio's schema stays as it is, and an entry's rows, files and index line all
  * move together, so a restore reads only its own directory.
  *
- * Two limits hold it down, both applied oldest first: an entry older than [KEEP_DAYS] goes, and the trash as a whole
- * stays under [CAP_BYTES].
+ * Two limits hold it down, both applied oldest first: an entry older than the days the user chose goes, and the trash
+ * as a whole stays under the size he chose. Both are his numbers (Settings › Studio) rather than constants here: the
+ * trash is the only thing that ever destroys what he deleted, so how long it holds it and how much room it takes are
+ * his to set, and a phone that never touched them gets fifteen days and a gigabyte.
  */
 class StudioTrash(private val files: StudioFiles) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -184,13 +183,16 @@ class StudioTrash(private val files: StudioFiles) {
         if (!f.exists()) null else json.decodeFromString<TrashSnapshot>(f.readText())
     }.getOrNull()
 
-    /** Applies both limits to [entries]: returns what stays, and what went and why. */
-    fun sweep(entries: List<TrashEntry>, now: Long): Pair<List<TrashEntry>, TrashSweep> {
-        val byAge = entries.filter { now - it.deletedAt >= KEEP_MS }
-        var kept = entries.filter { now - it.deletedAt < KEEP_MS }.sortedBy { it.deletedAt }
+    /**
+     * Applies both limits to [entries]: returns what stays, and what went and why. [keepMs] is how long an entry may
+     * stay and [capBytes] how much the whole trash may hold, both as the user set them.
+     */
+    fun sweep(entries: List<TrashEntry>, now: Long, keepMs: Long, capBytes: Long): Pair<List<TrashEntry>, TrashSweep> {
+        val byAge = entries.filter { now - it.deletedAt >= keepMs }
+        var kept = entries.filter { now - it.deletedAt < keepMs }.sortedBy { it.deletedAt }
         val byCap = mutableListOf<TrashEntry>()
         var total = kept.sumOf { it.bytes }
-        while (total > CAP_BYTES && kept.isNotEmpty()) {
+        while (total > capBytes && kept.isNotEmpty()) {
             val oldest = kept.first()
             kept = kept.drop(1)
             total -= oldest.bytes
@@ -208,11 +210,6 @@ class StudioTrash(private val files: StudioFiles) {
     fun delete(id: String) = files.deleteTrashEntry(id)
 
     companion object {
-        /** How long an entry may sit in the trash before a sweep removes it. */
-        const val KEEP_DAYS = 15
-        const val KEEP_MS = KEEP_DAYS * 24L * 60L * 60L * 1000L
-        /** What the trash may hold in total; past this the oldest entries go. */
-        const val CAP_BYTES = 1L shl 30
         const val INDEX = "index.json"
         const val ROWS = "rows.json"
     }

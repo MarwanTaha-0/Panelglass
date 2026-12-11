@@ -59,6 +59,19 @@ data class Settings(
      */
     val pageCacheMb: Int = 75,
     /**
+     * How long the Studio's trash keeps a deleted series, chapter or page, in days, before a sweep destroys it.
+     *
+     * His own number: the trash is the only thing that ever destroys what he deleted, so how long it waits there is his
+     * to say, and fifteen days is what the app starts with.
+     */
+    val trashDays: Int = 15,
+    /**
+     * What the Studio's trash may hold in all, in MB. Past it the oldest entries go first, so the newest delete is the
+     * last thing to leave. A cap at all because the trash shares the phone with everything else, and this number
+     * because how much room that is worth is his call.
+     */
+    val trashCapMb: Int = 1024,
+    /**
      * How many pages below the one on screen the reader prepares ahead: 0 to 10, 3 by default, 0 turns it off.
      *
      * It is his own setting rather than a constant because it spends translation calls on pages he has not reached:

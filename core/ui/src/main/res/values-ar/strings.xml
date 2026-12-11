@@ -1209,9 +1209,9 @@
 
     <!-- Studio: the trash (a delete is undone here for fifteen days) -->
     <string name="studio_trash">السلة</string>
-    <string name="studio_trash_subtitle">15 يوم وبعدها تروح</string>
+    <string name="studio_trash_subtitle">%1$s وبعدها تروح</string>
     <string name="studio_trash_empty">مفيش حاجة في السلة.</string>
-    <string name="studio_trash_note">أي مانجا أو فصل أو صفحة تحذفها تستنى هنا 15 يوم. لو السلة عدّت 1 جيجا، الأقدم يمشي الأول.</string>
+    <string name="studio_trash_note">أي مانجا أو فصل أو صفحة تحذفها تستنى هنا %1$s. لو السلة عدّت %2$s، الأقدم يمشي الأول.</string>
     <string name="studio_trash_total">%1$s في السلة</string>
     <string name="studio_trash_deleted">اتحذفت %1$s</string>
     <string name="studio_trash_restore">استرجاع</string>
@@ -1235,6 +1235,15 @@
         <item quantity="one">%d عنصر</item>
         <item quantity="other">%d عنصر</item>
     </plurals>
+    <plurals name="studio_trash_keep_days">
+        <item quantity="one">%d يوم</item>
+        <item quantity="other">%d يوم</item>
+    </plurals>
+    <string name="set_studio_trash">سلة المحذوفات</string>
+    <string name="set_trash_days">تحتفظ بالمحذوف لمدة</string>
+    <string name="set_trash_days_note">المدة اللي المانجا أو الفصل أو الصفحة المحذوفة تستناها هنا قبل ما تتمسح نهائي.</string>
+    <string name="set_trash_cap">أقصى حجم للسلة</string>
+    <string name="set_trash_cap_note">لو عدّت الرقم ده الأقدم يمشي الأول، فآخر حاجة حذفتها تبقى آخر حاجة تخرج.</string>
     <plurals name="studio_trash_days_left">
         <item quantity="one">باقي %d يوم</item>
         <item quantity="other">باقي %d يوم</item>

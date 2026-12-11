@@ -3,7 +3,9 @@ package com.smnexstudio.panelglass.core.data.studio
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.data.MemoryDataStore
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
+import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.ImportTarget
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.data.repo.TrashRestore
@@ -35,12 +37,17 @@ class StudioTrashTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private lateinit var db: PanelglassDb
     private lateinit var files: StudioFiles
+    private lateinit var settings: SettingsRepository
     private lateinit var repo: StudioRepository
+
+    /** A day, for the trash's two limits: fifteen of them is what the app starts with. */
+    private val day = 24L * 60L * 60L * 1000L
 
     @Before fun setUp() {
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
         files = StudioFiles(File(context.filesDir, "studio-trash-test").apply { deleteRecursively() })
-        repo = StudioRepository(db, files)
+        settings = SettingsRepository(MemoryDataStore())
+        repo = StudioRepository(db, files, settings)
     }
 
     @After fun tearDown() {
@@ -206,18 +213,31 @@ class StudioTrashTest {
         repo.deleteManga(dao.manga(mangaId)!!)
         val entry = repo.trashEntries.value.single()
 
-        val sweep = repo.sweepTrash(now = entry.deletedAt + StudioTrash.KEEP_MS + 1)
+        val sweep = repo.sweepTrash(now = entry.deletedAt + 16 * day)
 
         assertEquals(listOf(entry.id), sweep.byAge.map { it.id })
         assertEquals(emptyList<Any>(), repo.trashEntries.value)
         assertFalse(files.trashDir(entry.id).exists())
     }
 
+    @Test fun aLongerLimitKeepsWhatTheOldOneWouldHaveRemoved() = runBlocking {
+        settings.setStudioTrashDays(30)
+        val dao = db.studio()
+        repo.deleteManga(dao.manga(series())!!)
+        val entry = repo.trashEntries.value.single()
+
+        // The same sixteen days that removed the entry above leave this one alone: the number on Settings › Studio is
+        // the one the sweep applies, not a constant in the code.
+        assertTrue(repo.sweepTrash(now = entry.deletedAt + 16 * day).isEmpty)
+        assertEquals(1, repo.trashEntries.value.size)
+        assertEquals(listOf(entry.id), repo.sweepTrash(now = entry.deletedAt + 31 * day).byAge.map { it.id })
+    }
+
     @Test fun anEntryYoungerThanFifteenDaysStays() = runBlocking {
         val dao = db.studio()
         repo.deleteManga(dao.manga(series())!!)
         val entry = repo.trashEntries.value.single()
-        val sweep = repo.sweepTrash(now = entry.deletedAt + StudioTrash.KEEP_MS - 1)
+        val sweep = repo.sweepTrash(now = entry.deletedAt + 14 * day)
         assertTrue(sweep.isEmpty)
         assertEquals(1, repo.trashEntries.value.size)
     }
@@ -226,10 +246,26 @@ class StudioTrashTest {
         val trash = StudioTrash(files)
         val older = TrashEntry("a", TrashKind.MANGA, "A", deletedAt = 1_000, bytes = 700L shl 20, pages = 1)
         val newer = TrashEntry("b", TrashKind.MANGA, "B", deletedAt = 2_000, bytes = 700L shl 20, pages = 1)
-        val (kept, sweep) = trash.sweep(listOf(newer, older), now = 3_000)
+        val (kept, sweep) = trash.sweep(listOf(newer, older), now = 3_000, keepMs = 15 * day, capBytes = 1024L * 1024 * 1024)
         assertEquals(listOf("a"), sweep.byCap.map { it.id })
         assertEquals(listOf("b"), kept.map { it.id })
         assertEquals(emptyList<Any>(), sweep.byAge)
+    }
+
+    @Test fun theSweepUsesTheCapHeChose() {
+        val trash = StudioTrash(files)
+        val older = TrashEntry("a", TrashKind.MANGA, "A", deletedAt = 1_000, bytes = 400L shl 20, pages = 1)
+        val newer = TrashEntry("b", TrashKind.MANGA, "B", deletedAt = 2_000, bytes = 400L shl 20, pages = 1)
+        val gigabyte = 1024L * 1024 * 1024
+
+        // 800 MB in all: under the gigabyte the app starts with they both stay, and under half of it the older one goes.
+        val (kept, sweep) = trash.sweep(listOf(newer, older), now = 3_000, keepMs = 15 * day, capBytes = gigabyte)
+        assertEquals(emptyList<String>(), sweep.byCap.map { it.id })
+        assertEquals(2, kept.size)
+
+        val (tighter, tighterSweep) = trash.sweep(listOf(newer, older), now = 3_000, keepMs = 15 * day, capBytes = gigabyte / 2)
+        assertEquals(listOf("a"), tighterSweep.byCap.map { it.id })
+        assertEquals(listOf("b"), tighter.map { it.id })
     }
 
     @Test fun permanentDeleteTakesTheFilesWithIt() = runBlocking {
@@ -268,7 +304,7 @@ class StudioTrashTest {
         val index = File(files.trashRoot(), StudioTrash.INDEX)
         index.writeText("{ not an index")
 
-        val sweep = repo.sweepTrash(now = entry.deletedAt + StudioTrash.KEEP_MS + 1)
+        val sweep = repo.sweepTrash(now = entry.deletedAt + 16 * day)
 
         assertTrue("the sweep says it could not read the index", sweep.unreadable)
         // The trash screen never sees this return value: it watches lastSweep, so a sweep that only answered its caller

@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.smnexstudio.panelglass.core.data.studio.StudioTrash
 import com.smnexstudio.panelglass.core.data.studio.TrashEntry
 import com.smnexstudio.panelglass.core.data.studio.TrashKind
 import com.smnexstudio.panelglass.core.data.studio.TrashSweep
@@ -65,6 +64,8 @@ fun TrashScreen(onBack: () -> Unit, vm: TrashViewModel = hiltViewModel()) {
     val entries by vm.entries.collectAsStateWithLifecycle()
     val sweep by vm.sweep.collectAsStateWithLifecycle()
     val notice by vm.notice.collectAsStateWithLifecycle()
+    val keepDays by vm.keepDays.collectAsStateWithLifecycle()
+    val capBytes by vm.capBytes.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
     var deleting by remember { mutableStateOf<TrashEntry?>(null) }
@@ -73,14 +74,17 @@ fun TrashScreen(onBack: () -> Unit, vm: TrashViewModel = hiltViewModel()) {
     Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current)) {
         StudioTopBar(
             stringResource(UiR.string.studio_trash), onBack,
-            subtitle = stringResource(UiR.string.studio_trash_subtitle),
+            subtitle = numberedString(
+                UiR.string.studio_trash_subtitle,
+                numberedPlural(UiR.plurals.studio_trash_keep_days, keepDays, keepDays),
+            ),
         ) {
             if (entries.isNotEmpty()) {
                 TextAction(stringResource(UiR.string.studio_trash_empty_all), Tokens.ErrorText) { emptying = true }
             }
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp)) {
-            if (!sweep.isEmpty) item(key = "swept") { SweptCard(sweep) }
+            if (!sweep.isEmpty) item(key = "swept") { SweptCard(sweep, capBytes) }
             notice?.let { n -> item(key = "notice") { NoticeLine(n) } }
             if (entries.isEmpty()) {
                 item(key = "empty") {
@@ -102,7 +106,7 @@ fun TrashScreen(onBack: () -> Unit, vm: TrashViewModel = hiltViewModel()) {
                     TokenCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                         ActionRow(
                             title = e.title.ifBlank { stringResource(UiR.string.studio_chapter_untitled) },
-                            subtitle = subtitle(e, locale, context),
+                            subtitle = subtitle(e, locale, context, keepDays),
                             action = stringResource(UiR.string.studio_trash_restore),
                             onAction = { vm.restore(e.id) },
                             below = {
@@ -116,7 +120,11 @@ fun TrashScreen(onBack: () -> Unit, vm: TrashViewModel = hiltViewModel()) {
             }
             item(key = "note") {
                 Text(
-                    stringResource(UiR.string.studio_trash_note),
+                    numberedString(
+                        UiR.string.studio_trash_note,
+                        numberedPlural(UiR.plurals.studio_trash_keep_days, keepDays, keepDays),
+                        westernFileSize(context, capBytes),
+                    ),
                     style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
                 )
@@ -146,7 +154,7 @@ fun TrashScreen(onBack: () -> Unit, vm: TrashViewModel = hiltViewModel()) {
 
 /** What was deleted, out of what, when, how big it is and how long it has left. */
 @Composable
-private fun subtitle(e: TrashEntry, locale: Locale, context: android.content.Context): String {
+private fun subtitle(e: TrashEntry, locale: Locale, context: android.content.Context, keepDays: Int): String {
     val where = when (e.kind) {
         TrashKind.MANGA -> pluralStringResource(UiR.plurals.studio_chapters, e.chapters, e.chapters)
         TrashKind.CHAPTER, TrashKind.PAGES ->
@@ -157,7 +165,7 @@ private fun subtitle(e: TrashEntry, locale: Locale, context: android.content.Con
         UiR.string.studio_trash_deleted,
         westernDigits(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(Instant.ofEpochMilli(e.deletedAt).atZone(ZoneId.systemDefault()))),
     )
-    val left = numberedPlural(UiR.plurals.studio_trash_days_left, daysLeft(e), daysLeft(e))
+    val left = numberedPlural(UiR.plurals.studio_trash_days_left, daysLeft(e, keepDays), daysLeft(e, keepDays))
     val size = pluralStringResource(UiR.plurals.studio_pages, e.pages, e.pages) + " · " + westernFileSize(context, e.bytes)
     // Two lines on purpose: what it is and how big it is on the first, when it went and how long it has on the second,
     // so the date is not one more link in a chain of counts and the days count is not left alone at a line's end.
@@ -165,18 +173,19 @@ private fun subtitle(e: TrashEntry, locale: Locale, context: android.content.Con
 }
 
 /**
- * Whole days until the entry's fifteenth day, rounded up and never negative: an entry deleted a moment ago has fifteen
- * days left, not fourteen, and the sweep may not have run yet today.
+ * Whole days until the entry's last day, rounded up and never negative: an entry deleted a moment ago has the whole
+ * period left, not one day less, and the sweep may not have run yet today. [keepDays] is the period as the user set it,
+ * which is the one the sweep applies.
  */
-private fun daysLeft(e: TrashEntry): Int {
-    val ms = e.expiresAt - System.currentTimeMillis()
+private fun daysLeft(e: TrashEntry, keepDays: Int): Int {
     val day = 24L * 60L * 60L * 1000L
+    val ms = e.deletedAt + keepDays * day - System.currentTimeMillis()
     return (((ms + day - 1) / day).toInt()).coerceAtLeast(0)
 }
 
 /** Names what the limits removed and which limit took it, instead of letting it vanish between visits. */
 @Composable
-private fun SweptCard(sweep: TrashSweep) {
+private fun SweptCard(sweep: TrashSweep, capBytes: Long) {
     val context = LocalContext.current
     TokenCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
         Column(Modifier.fillMaxWidth().padding(14.dp)) {
@@ -196,7 +205,7 @@ private fun SweptCard(sweep: TrashSweep) {
             }
             sweep.byCap.forEach { e ->
                 Text(
-                    numberedString(UiR.string.studio_trash_swept_cap, e.title, westernFileSize(context, StudioTrash.CAP_BYTES)),
+                    numberedString(UiR.string.studio_trash_swept_cap, e.title, westernFileSize(context, capBytes)),
                     style = MaterialTheme.typography.bodySmall, color = Tokens.Ink,
                 )
                 Spacer(Modifier.height(4.dp))

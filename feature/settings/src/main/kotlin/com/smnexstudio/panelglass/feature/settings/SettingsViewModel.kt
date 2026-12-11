@@ -574,6 +574,12 @@ private data class Measured(val studio: Long, val cache: Long, val history: Int,
         patchCache.setCap(mb * 1024L * 1024L)
     }
 
+    /** How long the Studio's trash keeps a deleted thing: the sweep reads it on its next run. */
+    fun setStudioTrashDays(days: Int) = viewModelScope.launch { repo.setStudioTrashDays(days) }
+
+    /** What the Studio's trash may hold in all: the sweep reads it on its next run. */
+    fun setStudioTrashCapMb(mb: Int) = viewModelScope.launch { repo.setStudioTrashCapMb(mb) }
+
     /** Drops every cached translated page; the reader makes them again as pages are read. */
     fun clearPageCache() = viewModelScope.launch {
         patchCache.clear()

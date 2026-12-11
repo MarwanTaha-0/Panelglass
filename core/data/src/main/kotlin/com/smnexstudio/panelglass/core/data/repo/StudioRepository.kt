@@ -5,6 +5,7 @@ import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.data.db.ChapterSummary
 import com.smnexstudio.panelglass.core.data.db.MangaSummary
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
+import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.data.studio.StudioTrash
 import com.smnexstudio.panelglass.core.data.studio.TrashEntry
@@ -16,6 +17,7 @@ import com.smnexstudio.panelglass.core.data.studio.TrashedPage
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.Manga
+import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.SfxCacheEntry
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.TextNorm
@@ -56,6 +58,10 @@ enum class TrashRestore {
     FILES_STUCK,
 }
 
+/** A day and a megabyte, for the trash's two limits. */
+private const val TRASH_DAY_MS = 24L * 60L * 60L * 1000L
+private const val TRASH_MB = 1024L * 1024L
+
 /** What one manga takes on the phone: its chapters, pages, and the bytes of their files (originals and layers). */
 data class MangaStorage(val manga: Manga, val chapters: Int, val pages: Int, val bytes: Long)
 
@@ -64,7 +70,12 @@ data class MangaStorage(val manga: Manga, val chapters: Int, val pages: Int, val
  * several rows (an import, a reorder, a move) runs in one transaction; deleting rows also deletes their files.
  */
 @Singleton
-class StudioRepository @Inject constructor(private val db: PanelglassDb, val files: StudioFiles) {
+class StudioRepository @Inject constructor(
+    private val db: PanelglassDb,
+    val files: StudioFiles,
+    /** Null only for a repository built without the app's settings (a test): the trash then sweeps with the defaults. */
+    private val settings: SettingsRepository? = null,
+) {
     private val dao = db.studio()
 
     val mangas: Flow<List<MangaSummary>> = dao.observeMangas()
@@ -427,7 +438,8 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
             // hears it. Answering only the caller left the one thing the sweep had to say unsaid on the screen.
             val index = trash.loadOrNull()
             if (index == null) return@withContext TrashSweep(unreadable = true).also { _lastSweep.value = it }
-            val (kept, sweep) = trash.sweep(index, now)
+            val (keepMs, capBytes) = trashLimits()
+            val (kept, sweep) = trash.sweep(index, now, keepMs, capBytes)
             for (e in sweep.removed) trash.delete(e.id)
             // The index that lists what is kept lands before a single orphan goes: if it could not be written, the
             // entries it would have named are still only described by their directories, and deleting those would
@@ -567,7 +579,8 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
 
     /** Writes the index, applies the limits, and publishes what the trash now holds. */
     private suspend fun settle(index: List<TrashEntry>) = withContext(Dispatchers.IO) {
-        val (kept, sweep) = trash.sweep(index.sortedBy { it.deletedAt }, System.currentTimeMillis())
+        val (keepMs, capBytes) = trashLimits()
+        val (kept, sweep) = trash.sweep(index.sortedBy { it.deletedAt }, System.currentTimeMillis(), keepMs, capBytes)
         for (e in sweep.removed) trash.delete(e.id)
         trash.save(kept)
         _trashEntries.value = kept
@@ -575,6 +588,16 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
     }
 
     private fun newTrashId(): String = UUID.randomUUID().toString().replace("-", "")
+
+    /**
+     * The trash's limits as Settings › Studio has them: how long an entry may stay, and how much the whole trash may
+     * hold. Read at the moment of each sweep rather than remembered, so a number he changes applies to the next delete
+     * and the next visit to the trash screen, not to the next start of the app.
+     */
+    private suspend fun trashLimits(): Pair<Long, Long> {
+        val s = settings?.current() ?: Settings()
+        return (s.trashDays.coerceAtLeast(1) * TRASH_DAY_MS) to (s.trashCapMb.coerceAtLeast(1) * TRASH_MB)
+    }
 
     private suspend fun deleteFiles(pages: List<StudioPage>) = withContext(Dispatchers.IO) {
         pages.forEach { files.deletePageDir(it.dir) }
