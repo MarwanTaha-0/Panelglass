@@ -240,6 +240,8 @@ fun ReaderScreen(
     val privateStore = remember(initialPrivate) {
         if (initialPrivate) PrivateBrowserStores.forDevice(context, vm.privatePatches).store else null
     }
+    // Page images behind a login ask the window's own store, not the app's jar, for as long as this window exists.
+    LaunchedEffect(privateStore) { if (initialPrivate) vm.useStoreCookies(privateStore) }
     val webView = remember {
         vm.hostedWebView(context) ?: vm.warmup.obtain(context).apply {
             // Before anything else: a profile has to be chosen before this WebView loads or reports a setting, and the

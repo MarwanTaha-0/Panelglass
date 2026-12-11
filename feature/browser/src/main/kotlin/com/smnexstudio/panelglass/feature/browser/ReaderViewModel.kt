@@ -288,9 +288,27 @@ class ReaderViewModel @Inject constructor(
     /** A page image and where it came from, so the check can file the verdict for the path that drew it. */
     private class PageImage(val bitmap: Bitmap, val drawnHidden: Boolean)
 
+    /**
+     * Where a page image gets its cookies: the app's jar by default, the private window's own store while one is open.
+     *
+     * A private window with a profile of its own starts with no cookies at all, and reading the app's jar here would
+     * hand the page's own requests the user's ordinary session - the one thing the window exists to prevent.
+     */
+    private var cookieSource: (String) -> String? =
+        { url -> runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull() }
+
+    /** Points image fetching at [store]'s cookies, or back at the app's jar when there is no private window. */
+    internal fun useStoreCookies(store: PrivateBrowserStore?) {
+        cookieSource = if (store == null) {
+            { url -> runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull() }
+        } else {
+            { url -> store.cookiesFor(url) }
+        }
+    }
+
     private val pageImages = PageImageFetcher(
         client = OkHttpClient(),
-        cookiesFor = { url -> runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull() },
+        cookiesFor = { url -> cookieSource(url) },
     )
 
     /** Set while a first-page check runs, so one page cannot start two of them. */
