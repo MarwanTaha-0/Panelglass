@@ -73,13 +73,20 @@ class OffscreenRenderer(private val context: Context) {
                     }
                 } ?: return@withContext null
                 presentation = shown
-                val loaded: Boolean = suspendCancellableCoroutine { cont ->
-                    val view = web ?: run { cont.resume(false); return@suspendCancellableCoroutine }
-                    view.webViewClient = object : WebViewClient() {
-                        override fun onPageFinished(v: WebView, u: String) { cont.resume(true) }
+                // A page that never finishes used to hold the WebView, the Presentation and the VirtualDisplay until the
+                // caller's job was cancelled: the wait had no clock of its own, so [timeoutMs] was read by nobody.
+                val loaded: Boolean = withTimeoutOrNull(timeoutMs) {
+                    suspendCancellableCoroutine<Boolean> { cont ->
+                        val view = web ?: run { cont.resume(false); return@suspendCancellableCoroutine }
+                        view.webViewClient = object : WebViewClient() {
+                            override fun onPageFinished(v: WebView, u: String) {
+                                // A redirect finishes more than one page, and a late one may arrive after the timeout.
+                                if (cont.isActive) cont.resume(true)
+                            }
+                        }
+                        view.loadUrl(url)
                     }
-                    view.loadUrl(url)
-                }
+                } ?: false
                 if (!loaded) return@withContext null
                 // The page's own answers first: whether it is visible decides whether its pixels mean anything.
                 val visibility = evaluate(web, "document.visibilityState") ?: ""
@@ -87,8 +94,10 @@ class OffscreenRenderer(private val context: Context) {
                 val bitmap = capture(surface, width, height) ?: return@withContext null
                 OffscreenRender(bitmap, visibility, text)
             } finally {
-                runCatching { web?.destroy() }
+                // Dismissed before it is destroyed: a Presentation still on the display drawing a destroyed WebView is
+                // the order that crashes the renderer.
                 runCatching { presentation?.dismiss() }
+                runCatching { web?.destroy() }
                 runCatching { display.release() }
                 runCatching { surface.release() }
                 runCatching { texture.release() }
