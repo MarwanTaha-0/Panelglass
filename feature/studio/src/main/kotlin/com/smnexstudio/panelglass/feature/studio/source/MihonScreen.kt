@@ -157,6 +157,11 @@ fun MihonScreen(
     val sheetUp = (progress != null && showProgress) || starting != null || gate.isNotEmpty() || folderChoice != null ||
         (batching && open != null) || (problemsOpen && problems.isNotEmpty())
 
+    // The problems sheet is drawn only while it holds a row, so the last Skip (or a retry that takes the last row) leaves
+    // the sheet gone and the flag that opened it still set: the next problem that arrived would open the sheet by itself,
+    // over whatever screen he was on. The flag goes when the list does.
+    LaunchedEffect(problems.isEmpty()) { if (problems.isEmpty()) vm.closeProblems() }
+
     Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current)) {
         Row(
             Modifier.fillMaxWidth().hiddenBehindSheet(sheetUp)

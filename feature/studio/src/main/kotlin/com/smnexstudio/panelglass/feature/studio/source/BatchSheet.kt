@@ -530,6 +530,12 @@ internal fun BatchProgressSheetBody(
         // Where the batch is can carry several notes at once; they scroll, and the two things he can do about it stay
         // at the foot of the sheet where his thumb is.
         SheetScroller(Modifier.weight(1f, fill = false).fillMaxWidth()) {
+            // Which series this batch is: a batch started while another runs waits its turn, and this sheet always
+            // shows the one that is going, so it has to say whose pages those are.
+            if (progress.title.isNotEmpty()) Text(
+                progress.title, fontSize = 13.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+            )
             Text(
                 numberedString(UiR.string.studio_batch_chapter, progress.position, progress.size),
                 fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,

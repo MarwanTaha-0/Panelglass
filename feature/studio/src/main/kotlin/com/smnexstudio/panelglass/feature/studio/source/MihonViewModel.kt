@@ -208,6 +208,13 @@ class MihonViewModel @Inject constructor(
      * offers pause and cancel; a finished one only to be put away.
      */
     data class Progress(
+        /**
+         * The series the batch on the sheet is about. Two batches can be alive at once (one running, one waiting its
+         * turn) and this screen draws the one that is running, so a sheet that only said "Chapter 3 of 12" left him
+         * guessing which series the pause and the cancel under it belonged to. Empty when the batch's series is not in
+         * the folder this screen last read.
+         */
+        val title: String = "",
         val position: Int,
         val size: Int,
         val pagesDone: Int,
@@ -251,6 +258,8 @@ class MihonViewModel @Inject constructor(
     val progress: StateFlow<Progress?> = combine(runner.queue, leftOut, translator.runs) { q, skipped, runs ->
         q?.let {
             Progress(
+                // The series' own title from the scan: the batch carries the series' uri, not its name.
+                title = it.sourceSeries?.let { uri -> library.firstOrNull { s -> s.uri.toString() == uri }?.title }.orEmpty(),
                 position = it.position,
                 size = it.size,
                 pagesDone = it.pagesDone,
@@ -566,15 +575,45 @@ class MihonViewModel @Inject constructor(
      * the series' own folder instead of the one he chose, and the record they came back from was overwritten.
      */
     fun retryProblem(problem: BatchProblem) = viewModelScope.launch {
-        dismissProblem(problem)
         val ids = if (problem.chapterIds.isNotEmpty()) problem.chapterIds else listOf(problem.chapterId)
         when (problem.kind) {
             // A stop that was the whole batch's: the batch is still the one he has, so it is carried on from where it
             // stopped, the chapter it stopped on included.
-            ProblemKind.RUN_STOPPED, ProblemKind.SAVE_STOPPED -> runner.carryOn(ids)
-            // A chapter that failed on its own runs again as a batch of its own, with the same folder and the same
-            // answers. Nothing left to run means the chapters are gone from the Studio: there is only the record to clear.
-            else -> ids.filter { repo.getChapter(it) != null }.takeIf { it.isNotEmpty() }?.let { runner.retry(it) }
+            ProblemKind.RUN_STOPPED, ProblemKind.SAVE_STOPPED -> {
+                dismissProblem(problem)
+                runner.carryOn(ids)
+            }
+            // A chapter the copy-in could not bring in has no chapter in the Studio to run again: the copy-in is what
+            // has to happen again, and it starts from the series the row names. A row the record made (the batch knew
+            // the chapter and the file it came from) is copied back in by the batch that holds it.
+            ProblemKind.CHAPTER_COPY_FAILED -> {
+                val series = (ui.value as? MihonUi.Chapters)?.series
+                val index = series?.chapters?.indexOfFirst { it.name == problem.chapter } ?: -1
+                when {
+                    series != null && index >= 0 -> {
+                        dismissProblem(problem)
+                        startBatch(series, listOf(index))
+                    }
+                    problem.chapterId != 0L -> {
+                        dismissProblem(problem)
+                        runner.retry(ids)
+                    }
+                    // Neither the series nor a chapter the record holds: there is nothing here to start. The row stays
+                    // rather than dropping itself, because a "Try again" that removes the row and runs nothing is the
+                    // one thing this button must not do; opening the series and starting it there is the way back.
+                    else -> Unit
+                }
+            }
+            else -> {
+                // A chapter that failed on its own runs again as a batch of its own, with the same folder and the same
+                // answers. One that is no longer in the Studio cannot: a batch of it would start on nothing, so the row
+                // stays for Skip to clear instead of disappearing as though it had been dealt with.
+                val live = ids.filter { repo.getChapter(it) != null }
+                if (live.isNotEmpty()) {
+                    dismissProblem(problem)
+                    runner.retry(live)
+                }
+            }
         }
     }
     /**
