@@ -546,12 +546,22 @@ class SettingsViewModel @Inject constructor(
         blockListStop = stop
         viewModelScope.launch {
             _blockListUpdate.value = BlockListUpdate.RUNNING
-            _blockListUpdate.value = when (blockLists.updateNow(stop)) {
-                BlockListOutcome.UPDATED -> BlockListUpdate.DONE
-                BlockListOutcome.FAILED -> BlockListUpdate.FAILED
-                BlockListOutcome.STOPPED -> BlockListUpdate.STOPPED
+            _blockListUpdate.value = try {
+                when (blockLists.updateNow(stop)) {
+                    BlockListOutcome.UPDATED -> BlockListUpdate.DONE
+                    BlockListOutcome.FAILED -> BlockListUpdate.FAILED
+                    BlockListOutcome.STOPPED -> BlockListUpdate.STOPPED
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The update downloads a few megabytes and writes them to disk, and either can fail past the three
+                // outcomes it reports. Left uncaught, the row kept its spinner and its Cancel for the rest of the
+                // session, with nothing running behind them.
+                BlockListUpdate.FAILED
+            } finally {
+                if (blockListStop === stop) blockListStop = null
             }
-            blockListStop = null
         }
     }
 
