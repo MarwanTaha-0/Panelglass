@@ -1130,6 +1130,9 @@
     <string name="reason_storage_full">Bộ nhớ lưu trữ đã đầy</string>
     <string name="reason_clean_failed">Không ghi được trang đã làm sạch</string>
     <string name="reason_reply_too_large">Phản hồi của nhà cung cấp quá dài</string>
+    <string name="reason_reply_cap">%1$s đã chạm giới hạn trả lời %2$d token: trang này có nhiều chữ hơn mức một lần gọi có thể viết</string>
+    <string name="reason_blocked">%1$s đã chặn trang này (%2$s)</string>
+    <string name="reason_unexpected">lỗi không mong đợi</string>
     <string name="reason_model_load_failed">Không nạp được mô hình trên máy</string>
     <string name="reason_http">Nhà cung cấp trả lời HTTP %1$d</string>
     <string name="set_prefetch_wifi_only">Chỉ Wi-Fi</string>

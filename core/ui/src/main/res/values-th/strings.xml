@@ -1130,6 +1130,9 @@
     <string name="reason_storage_full">พื้นที่เก็บข้อมูลเต็ม</string>
     <string name="reason_clean_failed">เขียนหน้าที่ล้างแล้วไม่ได้</string>
     <string name="reason_reply_too_large">คำตอบของผู้ให้บริการยาวเกินไป</string>
+    <string name="reason_reply_cap">%1$s ถึงขีดจำกัดคำตอบที่ %2$d โทเค็น หน้านี้มีข้อความมากกว่าที่การเรียกหนึ่งครั้งจะเขียนได้</string>
+    <string name="reason_blocked">%1$s บล็อกหน้านี้ (%2$s)</string>
+    <string name="reason_unexpected">ข้อผิดพลาดที่ไม่คาดคิด</string>
     <string name="reason_model_load_failed">โหลดโมเดลบนเครื่องไม่ได้</string>
     <string name="reason_http">ผู้ให้บริการตอบกลับด้วย HTTP %1$d</string>
     <string name="set_prefetch_wifi_only">เฉพาะ Wi-Fi</string>

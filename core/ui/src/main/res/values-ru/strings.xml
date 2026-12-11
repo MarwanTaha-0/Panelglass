@@ -1202,6 +1202,9 @@
     <string name="reason_storage_full">Хранилище заполнено</string>
     <string name="reason_clean_failed">Не удалось записать очищенную страницу</string>
     <string name="reason_reply_too_large">Ответ провайдера оказался слишком длинным</string>
+    <string name="reason_reply_cap">%1$s достиг предела ответа в %2$d токенов: на странице больше текста, чем может записать один вызов</string>
+    <string name="reason_blocked">%1$s заблокировал эту страницу (%2$s)</string>
+    <string name="reason_unexpected">непредвиденная ошибка</string>
     <string name="reason_model_load_failed">Не удалось загрузить модель на устройстве</string>
     <string name="reason_http">Провайдер ответил HTTP %1$d</string>
     <string name="set_prefetch_wifi_only">Только Wi-Fi</string>

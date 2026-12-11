@@ -1130,6 +1130,9 @@
     <string name="reason_storage_full">儲存空間已滿</string>
     <string name="reason_clean_failed">清理後的頁面沒能寫入</string>
     <string name="reason_reply_too_large">服務商的回覆太長</string>
+    <string name="reason_reply_cap">%1$s 達到了 %2$d 個 token 的回覆上限：這一頁的文字超過了一次呼叫能寫出的量</string>
+    <string name="reason_blocked">%1$s 攔截了這一頁（%2$s）</string>
+    <string name="reason_unexpected">意外錯誤</string>
     <string name="reason_model_load_failed">裝置上的模型沒能載入</string>
     <string name="reason_http">服務商回傳了 HTTP %1$d</string>
     <string name="set_prefetch_wifi_only">僅限 Wi-Fi</string>

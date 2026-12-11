@@ -1154,6 +1154,9 @@
     <string name="reason_storage_full">Der Speicher ist voll</string>
     <string name="reason_clean_failed">Die bereinigte Seite konnte nicht geschrieben werden</string>
     <string name="reason_reply_too_large">Die Antwort des Anbieters war zu lang</string>
+    <string name="reason_reply_cap">%1$s hat die Antwortgrenze von %2$d Tokens erreicht: Die Seite enthält mehr Text, als ein Aufruf schreiben kann</string>
+    <string name="reason_blocked">%1$s hat diese Seite blockiert (%2$s)</string>
+    <string name="reason_unexpected">unerwarteter Fehler</string>
     <string name="reason_model_load_failed">Das Modell auf dem Gerät konnte nicht geladen werden</string>
     <string name="reason_http">Der Anbieter hat mit HTTP %1$d geantwortet</string>
     <string name="set_prefetch_wifi_only">Nur WLAN</string>

@@ -1154,6 +1154,9 @@
     <string name="reason_storage_full">O armazenamento está cheio</string>
     <string name="reason_clean_failed">Não foi possível gravar a página limpa</string>
     <string name="reason_reply_too_large">A resposta do provedor era longa demais</string>
+    <string name="reason_reply_cap">%1$s atingiu o limite de resposta de %2$d tokens: a página tem mais texto do que uma chamada consegue escrever</string>
+    <string name="reason_blocked">%1$s bloqueou esta página (%2$s)</string>
+    <string name="reason_unexpected">erro inesperado</string>
     <string name="reason_model_load_failed">Não foi possível carregar o modelo no aparelho</string>
     <string name="reason_http">O provedor respondeu HTTP %1$d</string>
     <string name="set_prefetch_wifi_only">Somente Wi-Fi</string>

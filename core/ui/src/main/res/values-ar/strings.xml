@@ -1277,6 +1277,9 @@
     <string name="reason_storage_full">المساحة ممتلئة</string>
     <string name="reason_clean_failed">تعذّر كتابة الصفحة المنظَّفة</string>
     <string name="reason_reply_too_large">ردّ المزوّد كان أطول من اللازم</string>
+    <string name="reason_reply_cap">وصل %1$s إلى سقف الردّ عند %2$d توكن: الصفحة فيها نصّ أكتر من اللي نداء واحد يقدر يكتبه</string>
+    <string name="reason_blocked">%1$s حجب هذه الصفحة (%2$s)</string>
+    <string name="reason_unexpected">خطأ غير متوقّع</string>
     <string name="reason_model_load_failed">تعذّر تحميل النموذج على الجهاز</string>
     <string name="reason_http">ردّ المزوّد بـ HTTP %1$d</string>
     <string name="studio_export_format_cbz">CBZ</string>

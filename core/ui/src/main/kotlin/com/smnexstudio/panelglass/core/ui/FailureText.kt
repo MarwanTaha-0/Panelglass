@@ -54,6 +54,12 @@ private val HTTP_CODE = Regex("""^HTTP (\d{3})""")
 /** `No model named "gemini-9" for this key; try gemini-2.5-flash`. */
 private val MODEL_NOT_NAMED = Regex("^No model named \"([^\"]+)\"")
 
+/** `gemini-2.5-flash stopped at the reply cap of 8192 tokens (MAX_TOKENS): …`: the page holds more text than one call. */
+private val REPLY_CAP = Regex("^(.+?) stopped at the reply cap of (\\d+) tokens")
+
+/** `gemini-2.5-flash blocked this page (SAFETY)`: the provider's own filter refused the page. */
+private val BLOCKED_PAGE = Regex("^(.+?) blocked this page \\(([A-Z_]+)\\)")
+
 /**
  * A reason the engine layer writes, in the UI's language; null when it is the provider's own text or a class name, which
  * no translation would keep honest.
@@ -62,6 +68,8 @@ private fun knownReason(context: Context, reason: String): String? {
     if (reason.isEmpty()) return null
     HTTP_CODE.find(reason)?.let { return context.getString(R.string.reason_http, it.groupValues[1].toInt()) }
     MODEL_NOT_NAMED.find(reason)?.let { return context.getString(R.string.reason_model_not_named, it.groupValues[1]) }
+    REPLY_CAP.find(reason)?.let { return context.getString(R.string.reason_reply_cap, it.groupValues[1], it.groupValues[2].toInt()) }
+    BLOCKED_PAGE.find(reason)?.let { return context.getString(R.string.reason_blocked, it.groupValues[1], it.groupValues[2]) }
     return when {
         reason == "No model configured" -> context.getString(R.string.reason_no_model)
         reason == "No server address configured" -> context.getString(R.string.reason_no_server)
@@ -74,6 +82,7 @@ private fun knownReason(context: Context, reason: String): String? {
         reason == "Unreadable page" -> context.getString(R.string.studio_error_unreadable)
         reason == "The clean layer could not be written" -> context.getString(R.string.reason_clean_failed)
         reason == "reply too large" -> context.getString(R.string.reason_reply_too_large)
+        reason == "Unexpected error" -> context.getString(R.string.reason_unexpected)
         reason.startsWith("On-device model failed") || reason.startsWith("LiteRT-LM") ->
             context.getString(R.string.reason_model_load_failed)
         else -> null

@@ -1128,6 +1128,9 @@
     <string name="reason_storage_full">Penyimpanan penuh</string>
     <string name="reason_clean_failed">Halaman yang sudah dibersihkan tidak bisa ditulis</string>
     <string name="reason_reply_too_large">Balasan penyedia terlalu panjang</string>
+    <string name="reason_reply_cap">%1$s mencapai batas balasan %2$d token: halaman ini berisi teks lebih banyak daripada yang bisa ditulis satu panggilan</string>
+    <string name="reason_blocked">%1$s memblokir halaman ini (%2$s)</string>
+    <string name="reason_unexpected">kesalahan tak terduga</string>
     <string name="reason_model_load_failed">Model di perangkat tidak bisa dimuat</string>
     <string name="reason_http">Penyedia menjawab dengan HTTP %1$d</string>
     <string name="set_prefetch_wifi_only">Hanya Wi-Fi</string>

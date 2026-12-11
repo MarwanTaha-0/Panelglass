@@ -127,6 +127,9 @@
     <string name="reason_storage_full">The storage is full</string>
     <string name="reason_clean_failed">The cleaned page could not be written</string>
     <string name="reason_reply_too_large">The provider\'s reply was too long</string>
+    <string name="reason_reply_cap">%1$s stopped at the reply cap of %2$d tokens: the page holds more text than one call may write</string>
+    <string name="reason_blocked">%1$s blocked this page (%2$s)</string>
+    <string name="reason_unexpected">unexpected error</string>
     <string name="reason_model_load_failed">The on-device model could not be loaded</string>
     <string name="reason_http">The provider answered with HTTP %1$d</string>
 

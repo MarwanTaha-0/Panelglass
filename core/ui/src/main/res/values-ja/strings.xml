@@ -1130,6 +1130,9 @@
     <string name="reason_storage_full">ストレージがいっぱいです</string>
     <string name="reason_clean_failed">きれいにしたページを書き込めませんでした</string>
     <string name="reason_reply_too_large">プロバイダーの返答が長すぎました</string>
+    <string name="reason_reply_cap">%1$s が応答の上限 %2$d トークンに達しました。このページの文字数は 1 回の呼び出しで書ける量を超えています</string>
+    <string name="reason_blocked">%1$s がこのページをブロックしました（%2$s）</string>
+    <string name="reason_unexpected">予期しないエラー</string>
     <string name="reason_model_load_failed">端末上のモデルを読み込めませんでした</string>
     <string name="reason_http">プロバイダーは HTTP %1$d を返しました</string>
     <string name="set_prefetch_wifi_only">Wi-Fi のみ</string>
