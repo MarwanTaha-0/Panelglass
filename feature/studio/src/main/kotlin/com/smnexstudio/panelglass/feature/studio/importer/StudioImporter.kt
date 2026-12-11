@@ -15,6 +15,7 @@ import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.model.ComicInfo
 import com.smnexstudio.panelglass.core.model.NaturalOrder
 import com.smnexstudio.panelglass.feature.studio.StorageSpace
+import com.smnexstudio.panelglass.feature.studio.cache.StudioCaches
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -104,7 +105,7 @@ class StudioImporter @Inject constructor(
         // The pages are mostly kept byte for byte: about the archive's own size.
         ensureSpace(size(uri) ?: 0L)
         val ctx = coroutineContext
-        val scratch = File(context.cacheDir, SCRATCH).apply { deleteRecursively(); mkdirs() } // a killed import's leftovers
+        val scratch = StudioCaches.dir(context, StudioCaches.IMPORT).apply { deleteRecursively(); mkdirs() } // a killed import's leftovers
         try {
             val folderInfo = LinkedHashMap<String, ComicInfo>()
             val info = withChannel(uri, scratch) { channel ->
@@ -237,9 +238,6 @@ class StudioImporter @Inject constructor(
 
 /** About what one rendered PDF page takes as PNG (2000 px wide), for the free space check. */
 private const val PDF_PAGE_BYTES = 3L * 1024 * 1024
-
-/** Cache folder for inner archives and copies of streamed archives; emptied before and after each archive import. */
-private const val SCRATCH = "import"
 
 /** How big a PDF page is rendered: 2× its point size, at most 2000 px wide and [maxPixels] in all. */
 object PdfSizing {

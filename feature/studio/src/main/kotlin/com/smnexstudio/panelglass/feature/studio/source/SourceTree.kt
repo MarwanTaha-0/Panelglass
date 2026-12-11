@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import com.smnexstudio.panelglass.core.model.ComicInfo
+import com.smnexstudio.panelglass.feature.studio.cache.StudioCaches
 import com.smnexstudio.panelglass.feature.studio.importer.ArchiveReader
 import com.smnexstudio.panelglass.feature.studio.importer.ImportLimits
 import com.smnexstudio.panelglass.feature.studio.importer.readAtMost
@@ -15,7 +16,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -65,7 +65,7 @@ class SystemSourceTree @Inject constructor(@ApplicationContext private val conte
     private val resolver get() = context.contentResolver
 
     /** Where an archive inside an archive is unpacked while it is read; the scan's own, so no import shares it. */
-    private val scratch = File(context.cacheDir, "source-scan")
+    private val scratch = StudioCaches.dir(context, StudioCaches.SOURCE_SCAN)
 
     override suspend fun name(uri: Uri): String = withContext(Dispatchers.IO) {
         runCatching {
@@ -111,7 +111,9 @@ class SystemSourceTree @Inject constructor(@ApplicationContext private val conte
             ParcelFileDescriptor.AutoCloseInputStream(pfd).use { stream ->
                 stream.channel.use { channel ->
                     val names = ArrayList<String>()
-                    val info = ArchiveReader(ImportLimits(), scratch.apply { mkdirs() })
+                    // A scan killed mid-archive left its unpacking here, and the per-entry delete it would have run
+                    // never did: this archive starts from an empty folder rather than on top of that.
+                    val info = ArchiveReader(ImportLimits(), scratch.apply { deleteRecursively(); mkdirs() })
                         .read(channel, onImage = { name, _ -> names += name })
                     SourceArchive(names, info)
                 }

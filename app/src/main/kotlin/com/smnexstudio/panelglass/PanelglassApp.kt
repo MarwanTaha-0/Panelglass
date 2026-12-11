@@ -24,6 +24,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import com.smnexstudio.panelglass.core.ocr.MangaOcrRecognizer
 import com.smnexstudio.panelglass.core.render.StudioFonts
+import com.smnexstudio.panelglass.feature.studio.cache.StudioCaches
 import com.smnexstudio.panelglass.feature.studio.fonts.UserFontStore
 import com.smnexstudio.panelglass.core.data.download.DownloadNetwork
 import kotlinx.coroutines.flow.map
@@ -70,6 +71,11 @@ class PanelglassApp : Application() {
         // then something the app can say, rather than the first screen that reads a row crashing on it. Nothing is
         // written while it fails, and no screen that could write is reachable until it does not.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { databaseHealth.probe() }
+        // A Mihon scan and an archive import each unpack into their own cache folder, and each clears it around the
+        // work: per archive, and before and after an import. A kill runs none of that, and one import's leftovers can
+        // be a gigabyte and a half that nothing else would ever have deleted. Both are swept here, before either can
+        // be working.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { StudioCaches.sweep(this@PanelglassApp) }
         // A private window deletes its own patch store when it closes. A crash or a swipe-kill never runs that close,
         // so the store is emptied again here, before anything can read it: the pages of a window that no longer exists
         // are gone by the time the app can show anything.
