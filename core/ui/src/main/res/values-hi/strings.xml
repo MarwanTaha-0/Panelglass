@@ -1071,7 +1071,7 @@
     <string name="studio_cover_page_chapter">पेज %1$d · अध्याय %2$s</string>
     <string name="theme_name_panel_pop">Panel Pop</string>
     <string name="theme_name_soft_bloom">Soft Bloom</string>
-    <string name="theme_name_paper_ink">Paper &amp;amp; Ink</string>
+    <string name="theme_name_paper_ink">Paper &amp; Ink</string>
     <string name="studio_cover_unreachable">कैटलॉग से संपर्क नहीं हो सका। ये फ़ोल्डर के अपने पेज हैं।</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">अनुवादित</string>

@@ -1071,7 +1071,7 @@
     <string name="studio_cover_page_chapter">Seite %1$d · Kap. %2$s</string>
     <string name="theme_name_panel_pop">Panel Pop</string>
     <string name="theme_name_soft_bloom">Soft Bloom</string>
-    <string name="theme_name_paper_ink">Paper &amp;amp; Ink</string>
+    <string name="theme_name_paper_ink">Paper &amp; Ink</string>
     <string name="studio_cover_unreachable">Der Katalog war nicht erreichbar. Das sind die Seiten aus dem Ordner.</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">Übersetzt</string>
