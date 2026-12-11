@@ -10,6 +10,8 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -61,9 +63,12 @@ class ReviewPanelsTest {
     private fun text(t: String) = compose.onNodeWithText(t)
     /** The picker's hex field, showing [code] (its R, G and B fields are text fields too). */
     private fun hexField(code: String) = compose.onNode(hasSetTextAction() and androidx.compose.ui.test.hasText(code))
-    /** A control known by its click label (the swatches and the B / I / AA switches have no text of their own). */
+    /** A control known by its click label (the swatches have no text of their own). */
     private fun labelled(label: String) =
         compose.onNode(SemanticsMatcher("click label $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label })
+    /** A glyph switch (B / I / AA): a check box that carries what it switches as its description, not a click label. */
+    private fun glyphSwitch(description: String) =
+        compose.onNode(hasContentDescription(description) and hasClickAction())
 
     private fun bubble(id: Long, kind: RegionKind = RegionKind.ENCLOSED, ignored: Boolean = false) = Bubble(
         id = id, pageId = 1, order = id.toInt(), kind = kind, ignored = ignored,
@@ -81,12 +86,12 @@ class ReviewPanelsTest {
 
     @Test fun boldItalicAndCapitalsAreSwitchesOfTheirOwn() {
         textPanel()
-        labelled(s(UiR.string.studio_bold)).tap()
-        labelled(s(UiR.string.studio_uppercase)).tap()
+        glyphSwitch(s(UiR.string.studio_bold)).tap()
+        glyphSwitch(s(UiR.string.studio_uppercase)).tap()
         compose.waitForIdle()
         assertEquals(BubbleStyle(bold = true, uppercase = true), style)
-        labelled(s(UiR.string.studio_bold)).tap()
-        labelled(s(UiR.string.studio_italic)).tap()
+        glyphSwitch(s(UiR.string.studio_bold)).tap()
+        glyphSwitch(s(UiR.string.studio_italic)).tap()
         compose.waitForIdle()
         assertEquals(BubbleStyle(italic = true, uppercase = true), style)
     }
@@ -119,13 +124,13 @@ class ReviewPanelsTest {
     /** "Every bubble" applies the style at once and keeps applying each later change while it is on. */
     @Test fun everyBubbleKeepsApplying() {
         textPanel()
-        labelled(s(UiR.string.studio_bold)).tap()
+        glyphSwitch(s(UiR.string.studio_bold)).tap()
         compose.waitForIdle()
         assertTrue("this bubble only", appliedToAll.isEmpty())
         text(s(UiR.string.studio_apply_every)).tap()
         compose.waitForIdle()
         assertEquals(listOf(BubbleStyle(bold = true)), appliedToAll)
-        labelled(s(UiR.string.studio_italic)).tap()
+        glyphSwitch(s(UiR.string.studio_italic)).tap()
         compose.waitForIdle()
         assertEquals(BubbleStyle(bold = true, italic = true), appliedToAll.last())
     }
