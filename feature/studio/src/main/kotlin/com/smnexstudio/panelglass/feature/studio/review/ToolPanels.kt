@@ -85,7 +85,11 @@ private val HUES = (0..6).map { Color(ColorMath.toArgb(Hsv(it * 60f, 1f, 1f))) }
 
 /**
  * A tool's options, shown in the editor pane under the page instead of over it, so every change is seen on the page
- * as it is made. [onDone] closes the tool.
+ * as it is made.
+ *
+ * [onDone] is unused today and kept on purpose: the panel draws no Done button, and a tool closes from the tool row, so
+ * every caller passes a lambda nothing calls. It stays because the day a panel needs its own close it has somewhere to
+ * go, and because taking a parameter away from seven call sites is a change of its own.
  */
 @Composable
 internal fun ToolPanel(title: String, onDone: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
