@@ -497,7 +497,7 @@ class StudioTranslator @Inject constructor(
     private suspend fun readPage(page: StudioPage, cfg: TranslateConfig, read: Boolean) {
         val loaded = loader.load(repo.files.file(page.file), cfg.pagePixelBudget)
         if (loaded == null) {
-            repo.updatePage(page.copy(failed = encode(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE))))
+            repo.getPage(page.id)?.let { repo.updatePage(it.copy(failed = encode(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)))) }
             return
         }
         val regions = try {
@@ -505,16 +505,22 @@ class StudioTranslator @Inject constructor(
         } finally {
             loaded.bitmap.recycle()
         }
-        val stagesNow = page.stages - CLEARED_BY_READING + StudioStage.DETECTED + (if (read) setOf(StudioStage.READ) else emptySet())
-        repo.saveDetection(page.copy(stages = stagesNow, failed = null), bubblesOf(page.id, regions, SfxRenderer.modeOf(cfg.sfxMode)))
+        // The row is read again before it is written: [page] came from the list the pass started with, and a page
+        // deleted or edited while this one was being read is kept as it is now rather than brought back from there.
+        val latest = repo.getPage(page.id) ?: return
+        val stagesNow = latest.stages - CLEARED_BY_READING + StudioStage.DETECTED + (if (read) setOf(StudioStage.READ) else emptySet())
+        repo.saveDetection(latest.copy(stages = stagesNow, failed = null), bubblesOf(page.id, regions, SfxRenderer.modeOf(cfg.sfxMode)))
     }
 
     /** Translates one page's bubbles and saves them; returns the page's last lines, the next page's context. */
     private suspend fun translatePage(page: StudioPage, cfg: TranslateConfig, prior: List<ContextPair>): List<ContextPair> {
         val bubbles = repo.bubbleList(page.id).filter { !it.ignored }
-        val done = page.stages + StudioStage.TRANSLATED + StudioStage.READ - StudioStage.REVIEWED
+        // The row is read again: [page] came from the list the pass started with, and this page's own row is what a
+        // review, a re-clean or a delete wrote while the pages before it were being translated.
+        val latest = repo.getPage(page.id) ?: return prior
+        val done = latest.stages + StudioStage.TRANSLATED + StudioStage.READ - StudioStage.REVIEWED
         if (bubbles.isEmpty()) {
-            repo.updatePage(page.copy(stages = done, failed = null))
+            repo.updatePage(latest.copy(stages = done, failed = null))
             return prior
         }
         val loaded = loader.load(repo.files.file(page.file), cfg.pagePixelBudget)
@@ -526,7 +532,7 @@ class StudioTranslator @Inject constructor(
             loaded.bitmap.recycle()
         }
         val updated = bubbles.mapIndexed { i, b -> applied(b, out, i, loaded.scale) }
-        repo.saveTranslation(page.copy(stages = done, failed = null), updated)
+        repo.saveTranslation(latest.copy(stages = done, failed = null), updated)
         return out.contextPairs
     }
 
