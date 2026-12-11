@@ -1132,8 +1132,4 @@
     <string name="set_sfx_cache_title">Übersetzungen von Soundeffekten</string>
     <string name="set_sfx_cache_note">Ein Monat davon und die 5.000 neuesten</string>
     <string name="set_sfx_cache_count">%1$d gespeichert</string>
-    <plurals name="studio_cancel_ask_remove_note">
-        <item quantity="one">Das von diesem Durchlauf geschriebene Kapitel %d wird entfernt. Bereits vorhandene Inhalte bleiben erhalten.</item>
-        <item quantity="other">Die von diesem Durchlauf geschriebenen %d Kapitel werden entfernt. Bereits vorhandene Inhalte bleiben erhalten.</item>
-    </plurals>
 </resources>

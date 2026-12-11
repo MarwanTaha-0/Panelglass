@@ -1108,8 +1108,4 @@
     <string name="set_sfx_cache_title">音效翻译</string>
     <string name="set_sfx_cache_note">保留一个月，以及最新的五千条</string>
     <string name="set_sfx_cache_count">已保留 %1$d 条</string>
-    <plurals name="studio_cancel_ask_remove_note">
-        <item quantity="one">此批次写入的 %d 个章节将被移除。原先已有的内容会保留。</item>
-        <item quantity="other">此批次写入的 %d 个章节将被移除。原先已有的内容会保留。</item>
-    </plurals>
 </resources>

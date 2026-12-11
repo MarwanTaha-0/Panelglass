@@ -1108,8 +1108,4 @@
     <string name="set_sfx_cache_title">คำแปลเอฟเฟกต์เสียง</string>
     <string name="set_sfx_cache_note">คำแปลหนึ่งเดือนและห้าพันรายการล่าสุด</string>
     <string name="set_sfx_cache_count">เก็บไว้ %1$d รายการ</string>
-    <plurals name="studio_cancel_ask_remove_note">
-        <item quantity="one">นำบทที่ %d ซึ่งชุดงานนี้เขียนไว้ออก สิ่งที่มีอยู่ก่อนจะยังอยู่</item>
-        <item quantity="other">นำ %d บทที่ชุดงานนี้เขียนไว้ออก สิ่งที่มีอยู่ก่อนจะยังอยู่</item>
-    </plurals>
 </resources>

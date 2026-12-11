@@ -1132,8 +1132,4 @@
     <string name="set_sfx_cache_title">Traduções de efeitos sonoros</string>
     <string name="set_sfx_cache_note">Um mês de traduções e as cinco mil mais recentes</string>
     <string name="set_sfx_cache_count">%1$d mantidas</string>
-    <plurals name="studio_cancel_ask_remove_note">
-        <item quantity="one">O capítulo %d escrito por este lote será removido. O que já estava lá será mantido.</item>
-        <item quantity="other">Os %d capítulos escritos por este lote serão removidos. O que já estava lá será mantido.</item>
-    </plurals>
 </resources>

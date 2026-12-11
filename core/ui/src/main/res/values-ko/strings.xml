@@ -1108,8 +1108,4 @@
     <string name="set_sfx_cache_title">효과음 번역</string>
     <string name="set_sfx_cache_note">한 달치와 최신 5천 건</string>
     <string name="set_sfx_cache_count">%1$d개 보관됨</string>
-    <plurals name="studio_cancel_ask_remove_note">
-        <item quantity="one">이 배치에서 작성한 %d개 챕터를 삭제합니다. 기존 내용은 그대로 둡니다.</item>
-        <item quantity="other">이 배치에서 작성한 %d개 챕터를 삭제합니다. 기존 내용은 그대로 둡니다.</item>
-    </plurals>
 </resources>

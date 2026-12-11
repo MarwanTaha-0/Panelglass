@@ -1180,8 +1180,4 @@
     <string name="set_sfx_cache_title">Переводы звуковых эффектов</string>
     <string name="set_sfx_cache_note">Переводы за месяц и пять тысяч последних</string>
     <string name="set_sfx_cache_count">Сохранено: %1$d</string>
-    <plurals name="studio_cancel_ask_remove_note">
-        <item quantity="one">Глава %d, записанная этим заданием, будет удалена. То, что было раньше, останется.</item>
-        <item quantity="other">Главы (%d), записанные этим заданием, будут удалены. То, что было раньше, останется.</item>
-    </plurals>
 </resources>

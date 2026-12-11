@@ -1132,8 +1132,4 @@
     <string name="set_sfx_cache_title">ध्वनि प्रभावों के अनुवाद</string>
     <string name="set_sfx_cache_note">एक महीने के अनुवाद और सबसे नए पाँच हज़ार</string>
     <string name="set_sfx_cache_count">%1$d सहेजे गए</string>
-    <plurals name="studio_cancel_ask_remove_note">
-        <item quantity="one">इस बैच ने जो %d अध्याय लिखा है, उसे हटा दिया जाएगा। पहले से मौजूद चीज़ें बनी रहेंगी।</item>
-        <item quantity="other">इस बैच ने जो %d अध्याय लिखे हैं, उन्हें हटा दिया जाएगा। पहले से मौजूद चीज़ें बनी रहेंगी।</item>
-    </plurals>
 </resources>

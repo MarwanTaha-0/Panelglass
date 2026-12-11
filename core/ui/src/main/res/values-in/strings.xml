@@ -1106,8 +1106,4 @@
     <string name="set_sfx_cache_title">Terjemahan efek suara</string>
     <string name="set_sfx_cache_note">Terjemahan selama sebulan dan lima ribu yang terbaru</string>
     <string name="set_sfx_cache_count">%1$d tersimpan</string>
-    <plurals name="studio_cancel_ask_remove_note">
-        <item quantity="one">Bab %d yang ditulis batch ini akan dihapus. Yang sudah ada tetap tersimpan.</item>
-        <item quantity="other">%d bab yang ditulis batch ini akan dihapus. Yang sudah ada tetap tersimpan.</item>
-    </plurals>
 </resources>

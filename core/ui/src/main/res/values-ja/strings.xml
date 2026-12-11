@@ -1108,8 +1108,4 @@
     <string name="set_sfx_cache_title">効果音の翻訳</string>
     <string name="set_sfx_cache_note">1か月分と最新の5,000件</string>
     <string name="set_sfx_cache_count">%1$d件を保存</string>
-    <plurals name="studio_cancel_ask_remove_note">
-        <item quantity="one">このバッチが書き込んだ%d章を削除します。元からあった内容は残ります。</item>
-        <item quantity="other">このバッチが書き込んだ%d章を削除します。元からあった内容は残ります。</item>
-    </plurals>
 </resources>

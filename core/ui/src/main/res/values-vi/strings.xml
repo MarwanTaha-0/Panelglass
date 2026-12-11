@@ -1108,8 +1108,4 @@
     <string name="set_sfx_cache_title">Bản dịch hiệu ứng âm thanh</string>
     <string name="set_sfx_cache_note">Bản dịch trong một tháng và năm nghìn bản mới nhất</string>
     <string name="set_sfx_cache_count">Đã giữ %1$d</string>
-    <plurals name="studio_cancel_ask_remove_note">
-        <item quantity="one">Xóa chương %d do loạt này ghi. Nội dung đã có từ trước vẫn được giữ.</item>
-        <item quantity="other">Xóa %d chương do loạt này ghi. Nội dung đã có từ trước vẫn được giữ.</item>
-    </plurals>
 </resources>
