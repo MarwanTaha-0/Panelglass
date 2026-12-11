@@ -863,7 +863,12 @@ class StudioBatchRunner @Inject constructor(
             if (acc.items[i].status == BatchStatus.QUEUED) acc.withStatus(i, BatchStatus.CANCELLED) else acc
         }
         _queue.value = done.copy(paused = false, updatedAt = now())
-        scope.launch { settings.setStudioBatch(_queue.value) }
+        // A batch that reached its end has nothing left to run: the record exists so a killed run can carry on, and
+        // writing one here would leave every restart reading a finished batch no screen offers to continue.
+        val left = _queue.value?.items.orEmpty().any {
+            it.status == BatchStatus.QUEUED || it.status == BatchStatus.RUNNING
+        }
+        scope.launch { settings.setStudioBatch(if (left) _queue.value else null) }
     }
 
     /** The pages the chapters after [index] still hold, so the batch's total is known from its first chapter on. */
