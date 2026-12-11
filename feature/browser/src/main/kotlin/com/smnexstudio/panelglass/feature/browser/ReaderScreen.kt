@@ -135,22 +135,26 @@ internal fun ReaderTopBar(
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(UiR.string.cd_back), tint = Tokens.Bg) }
         }
         Row(
-            Modifier.weight(1f).height(36.dp)
-                .background(Tokens.InkRaised, RoundedCornerShape(18.dp))
+            // 48 dp tall so the shield's target fits inside the pill instead of being squeezed by it: at 36 dp the
+            // target was clipped, the padding took its share, and the glyph came out at about 4 dp.
+            Modifier.weight(1f).height(48.dp)
+                .background(Tokens.InkRaised, RoundedCornerShape(24.dp))
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                if (adBlockEnabled) Icons.Filled.Shield else Icons.Outlined.Shield,
-                contentDescription = stringResource(if (adBlockEnabled) UiR.string.reader_adblock_on else UiR.string.reader_adblock_off),
-                tint = if (adBlockEnabled) Tokens.Yellow else Tokens.InkFaint,
-                // The long press is the action, as it always was; a tap does nothing. The 48 dp target stays: the glyph
-                // is 16 dp and the target around it is what the finger gets, and a bigger target changes no behaviour.
-                modifier = Modifier
-                    .size(48.dp)
-                    .combinedClickable(onClick = {}, onLongClick = onToggleAdBlock)
-                    .padding(16.dp),
-            )
+            // The target is the box and the glyph keeps its own size: a tap does nothing (the long press is the action,
+            // as it always was), and what the finger gets is 48 dp around a 16 dp drawing.
+            Box(
+                Modifier.size(48.dp).combinedClickable(onClick = {}, onLongClick = onToggleAdBlock),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (adBlockEnabled) Icons.Filled.Shield else Icons.Outlined.Shield,
+                    contentDescription = stringResource(if (adBlockEnabled) UiR.string.reader_adblock_on else UiR.string.reader_adblock_off),
+                    tint = if (adBlockEnabled) Tokens.Yellow else Tokens.InkFaint,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
             Spacer(Modifier.size(8.dp))
             BasicTextField(
                 value = url,
