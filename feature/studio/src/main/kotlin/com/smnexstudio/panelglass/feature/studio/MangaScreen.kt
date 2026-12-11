@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -805,7 +806,8 @@ private fun Detail(label: String, value: String, dot: Color? = null, names: Bool
     Row(verticalAlignment = Alignment.Top) {
         Text(
             label.uppercase(), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 11.sp, letterSpacing = 1.sp,
-            color = Tokens.InkFaint, maxLines = 1, modifier = Modifier.widthIn(min = 66.dp).padding(end = 10.dp, top = 3.dp),
+            color = Tokens.InkFaint, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(min = 66.dp).padding(end = 10.dp, top = 3.dp),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (dot != null) {
@@ -953,9 +955,9 @@ private fun BigButton(text: String, icon: ImageVector, filled: Boolean, modifier
     val shape = RoundedCornerShape(50)
     val fg = if (enabled) Tokens.Ink else Tokens.InkFaint
     Row(
-        modifier.height(50.dp).clip(shape)
+        modifier.heightIn(min = 50.dp).clip(shape)
             .then(if (filled) Modifier.background(if (enabled) Tokens.Yellow else Tokens.Border) else Modifier.border(1.5.dp, fg, shape))
-            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 14.dp),
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 14.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))

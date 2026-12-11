@@ -110,12 +110,12 @@ internal fun EditorHeader(tab: EditorTab, onTab: (EditorTab) -> Unit, index: Int
                 Spacer(Modifier.width(8.dp))
                 Text(
                     if (index >= 0) numberedString(UiR.string.studio_bubble_of, index + 1, count) else numberedPlural(UiR.plurals.studio_bubbles, count, count),
-                    fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink, maxLines = 1,
+                    fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 kind?.let {
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        it, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 11.sp, color = Tokens.SkyDeep, maxLines = 1,
+                        it, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 11.sp, color = Tokens.SkyDeep, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Tokens.Sky.copy(alpha = 0.18f)).padding(horizontal = 7.dp, vertical = 2.dp),
                     )
                 }

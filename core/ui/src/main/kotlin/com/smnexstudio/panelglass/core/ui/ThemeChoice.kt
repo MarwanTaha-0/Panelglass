@@ -171,7 +171,7 @@ fun PrivateTintChoice(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.W700,
                     color = palette.bg,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

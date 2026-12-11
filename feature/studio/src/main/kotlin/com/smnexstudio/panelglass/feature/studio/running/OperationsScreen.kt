@@ -218,7 +218,7 @@ private fun RowChip(text: String, filled: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Text(
         text, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.5.sp,
-        color = Tokens.Ink, maxLines = 1,
+        color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.clip(shape)
             .then(if (filled) Modifier.background(Tokens.Yellow) else Modifier.border(1.dp, Tokens.Border, shape))
             .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),

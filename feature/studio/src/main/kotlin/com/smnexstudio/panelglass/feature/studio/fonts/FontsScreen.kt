@@ -309,7 +309,7 @@ private fun FontCard(f: UserFont, scriptNames: Map<String, String>, onClick: () 
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Text(
                 sampleRun(StudioFonts.sample(Lang.EN)),
-                fontFamily = family, fontSize = 22.sp, lineHeight = 28.sp, color = Tokens.Ink, maxLines = 1,
+                fontFamily = family, fontSize = 22.sp, lineHeight = 28.sp, color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 6.dp),
             )
         }

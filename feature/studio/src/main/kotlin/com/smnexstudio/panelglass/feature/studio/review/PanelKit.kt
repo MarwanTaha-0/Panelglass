@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -98,7 +99,7 @@ internal fun <T> OptionGroup(options: List<T>, selected: T?, label: @Composable 
                     .clickable { onSelect(o) }.padding(vertical = 9.dp, horizontal = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label(o), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.5.sp, color = if (on) Tokens.Ink else Tokens.InkSoft, maxLines = 1)
+                Text(label(o), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.5.sp, color = if (on) Tokens.Ink else Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

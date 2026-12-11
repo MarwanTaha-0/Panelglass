@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -470,7 +471,8 @@ internal fun ChapterList(series: SourceSeries) {
                 Text(
                     chapter.numberLabel ?: stringResource(UiR.string.mihon_no_number),
                     fontSize = 13.sp, fontWeight = FontWeight.W700, color = Tokens.SkyDeep,
-                    textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(52.dp),
+                    textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(min = 52.dp),
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -516,7 +518,7 @@ private fun SeriesMeta(series: SourceSeries) {
 @Composable
 private fun MetaLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-        Text(label, fontSize = 11.sp, fontWeight = FontWeight.W700, color = Tokens.InkFaint, modifier = Modifier.width(84.dp))
+        Text(label, fontSize = 11.sp, fontWeight = FontWeight.W700, color = Tokens.InkFaint, modifier = Modifier.widthIn(min = 84.dp))
         Text(value, fontSize = 13.sp, color = Tokens.InkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

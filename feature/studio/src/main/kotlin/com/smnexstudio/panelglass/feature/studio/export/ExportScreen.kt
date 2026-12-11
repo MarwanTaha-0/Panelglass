@@ -477,7 +477,7 @@ private fun ChapterChoice(c: ExportChapter, on: Boolean, file: (String) -> File,
             Text(chapterName(s.chapter), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = if (enabled) Tokens.Ink else Tokens.InkFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 numberedPlural(UiR.plurals.studio_pages, s.pageCount, s.pageCount) + " · " + numberedString(UiR.string.studio_reviewed, s.reviewedCount, s.pageCount),
-                fontFamily = Jakarta, fontSize = 12.5.sp, color = Tokens.InkSoft, maxLines = 1,
+                fontFamily = Jakarta, fontSize = 12.5.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
         when {

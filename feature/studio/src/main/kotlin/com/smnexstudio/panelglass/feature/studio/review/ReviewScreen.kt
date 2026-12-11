@@ -512,7 +512,7 @@ private fun TopBar(
             )
             Text(
                 stageName(page) + " · " + numberedPlural(UiR.plurals.studio_bubbles, bubbles, bubbles),
-                fontFamily = Jakarta, fontSize = 12.sp, color = Tokens.InkSoft, maxLines = 1,
+                fontFamily = Jakarta, fontSize = 12.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
         wide?.let { w ->
@@ -818,7 +818,7 @@ internal fun StatusBar(index: Int, pages: List<StudioPage>) {
             Spacer(Modifier.width(10.dp))
             Icon(Icons.Outlined.Keyboard, null, tint = Tokens.InkSoft, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
-            Text(stringResource(UiR.string.studio_shortcuts_hint), fontFamily = Jakarta, fontSize = 12.sp, color = Tokens.InkSoft, maxLines = 1)
+            Text(stringResource(UiR.string.studio_shortcuts_hint), fontFamily = Jakarta, fontSize = 12.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
