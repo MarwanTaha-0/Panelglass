@@ -103,6 +103,21 @@ jobs:
     # Side by side with the other two, not behind them: he wants the whole verdict in the time of the slowest job. The
     # price is that all three resolve the same Robolectric and Android artefacts at once, which is what Maven Central
     # answers with a 429 - so every fetch below is wrapped in a bounded retry rather than left to fail the job.
+    #
+    # Two runners, not one. Thirteen test tasks on one runner share four workers: the JUnit XML of run 350 adds up to
+    # 528s of test time inside a 232s step, so the packing is what sets the job's length, not any one module. Split by
+    # that measured time (interface 243s, the rest 284s) each runner has half the work and the job ends sooner. The
+    # split is by module and every module runs in exactly one group: the excluded tasks are named, so a module left out
+    # of both lists would simply run in both groups, never in none.
+    strategy:
+      # One group failing must not cancel the other: the verdict is worth more than the wall clock.
+      fail-fast: false
+      matrix:
+        include:
+          - group: interface
+            skip: ":core:data:testDebugUnitTest :core:engine:testDebugUnitTest :core:render:testDebugUnitTest :core:pipeline:testDebugUnitTest :core:ocr:testDebugUnitTest :core:ui:testDebugUnitTest :feature:browser:testDebugUnitTest :app:testDebugUnitTest"
+          - group: core
+            skip: ":feature:studio:testDebugUnitTest :feature:settings:testDebugUnitTest :feature:library:testDebugUnitTest"
     steps:
       - uses: actions/checkout@v4
 
@@ -167,12 +182,18 @@ jobs:
       # resolving the hilt aggregate for two modules, with those flags in place. So the run itself is retried, and only
       # when the log shows a dependency that could not be fetched. A test that failed is never retried.
       - name: Run the unit tests
+        env:
+          SKIP: ${{ matrix.skip }}
         run: |
           set -uo pipefail
           log="$RUNNER_TEMP/unit-tests.log"
+          # The other group's test tasks, as -x flags. A task that is not in the graph is only a warning.
+          excluded=""
+          for t in $SKIP; do excluded="$excluded -x $t"; done
+          echo "this group runs:$excluded (everything else)"
           # The same six bounded attempts as the apk job, for the same reason.
           for attempt in 1 2 3 4 5 6; do
-            if ./gradlew testDebugUnitTest :core:model:test ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
+            if ./gradlew testDebugUnitTest :core:model:test ${PANELGLASS_ROBOLECTRIC_ARGS:-} $excluded \
                 --no-configuration-cache --stacktrace \
                 -Dorg.gradle.internal.repository.max.retries=10 \
                 -Dorg.gradle.internal.repository.initial.backoff=3000 > "$log" 2>&1; then
@@ -195,7 +216,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: unit-test-results
+          name: unit-test-results-${{ matrix.group }}
           path: |
             **/build/test-results/testDebugUnitTest/**
             **/build/test-results/test/**
