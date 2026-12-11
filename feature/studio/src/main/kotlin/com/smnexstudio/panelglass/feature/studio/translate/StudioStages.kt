@@ -24,6 +24,9 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.roundToInt
@@ -140,9 +143,16 @@ object StrokeStore {
 
     fun write(file: File, strokes: List<BrushStroke>) {
         if (strokes.isEmpty()) { file.delete(); return }
-        val tmp = File(file.path + ".part")
+        // One temp name per write: two strokes added in a row are each saved on their own coroutine, and a name they
+        // shared let the second writer fill the file the first was about to rename away.
+        val tmp = File(file.path + "." + UUID.randomUUID() + ".part")
         tmp.writeText(json.encodeToString(PageStrokes.serializer(), PageStrokes(strokes)))
-        if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
+        // The rename replaces the file that is already there, so the good strokes file is never deleted first: the last
+        // save wins with a whole document, and a save that cannot land leaves the previous one in place.
+        if (!tmp.renameTo(file)) {
+            runCatching { Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING) }
+        }
+        tmp.delete()
     }
 
     /** Strokes in another pixel space ([f] × page pixels). */
