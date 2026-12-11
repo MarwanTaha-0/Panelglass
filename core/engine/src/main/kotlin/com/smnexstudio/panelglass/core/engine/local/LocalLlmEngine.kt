@@ -61,7 +61,12 @@ class LocalEngines @Inject constructor(@ApplicationContext private val context: 
      * but one can still be the selected engine - a backup made on a bigger phone restores the choice - so the answer is
      * asked for before a run too, not only when the list is drawn.
      */
-    fun fits(model: LocalModel): Boolean = DeviceMemory.meets(context, model.minRamGb)
+    fun fits(model: LocalModel): Boolean {
+        // A phone that will not say how much memory it has is not refused: the reading is the only reason to stop a
+        // model the user picked, and a rig (or a stripped-down device) reports none.
+        val total = DeviceMemory.totalBytes(context)
+        return total <= 0 || DeviceMemory.meets(context, model.minRamGb)
+    }
 
     /**
      * Settings › Models › Qwen runs on and the thread count, read at each load. Method-injected (Hilt calls it after
