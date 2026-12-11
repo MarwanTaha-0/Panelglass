@@ -379,8 +379,11 @@ class ReaderViewModel @Inject constructor(
         translate = { identity ->
             val cfg = prepareAheadCfg
             if (cfg != null) {
-                preparedPages += identity
                 val (lines, drewHidden) = translateWholePageWithSource(identity, cfg)
+                // Marked once the page really came back, never before the call: the mark is what tells the queue there
+                // is nothing to do for this page, so a page that failed - or was cancelled halfway - was skipped for
+                // the rest of the session while the work it was marked for had been thrown away.
+                preparedPages += identity
                 // Kept by identity so the capture can recognise the page when he scrolls to it.
                 if (drewHidden) hiddenPrepared += identity
                 lines

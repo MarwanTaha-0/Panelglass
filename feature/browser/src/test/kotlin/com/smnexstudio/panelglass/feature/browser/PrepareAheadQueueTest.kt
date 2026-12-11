@@ -94,8 +94,51 @@ class PrepareAheadQueueTest {
         assertEquals(listOf("p3", "p4", "p5"), seen)
     }
 
-    @Test fun aRunReportsTheChapterItIsPreparingFor() = runBlocking {
+    /**
+     * The reader translates the viewport again on every scroll, so the queue is asked for the same pages it is already
+     * working on. That ask must leave the run alone: it was cancelling the job and rebuilding the same list, and the
+     * page the engine had already been paid for went with it.
+     */
+    @Test fun askingForTheSamePagesAgainLeavesTheRunAlone() = runBlocking {
+        val seen = mutableListOf<String>()
         val gate = CompletableDeferred<Unit>()
+        val q = PrepareAheadQueue(
+            cached = { false },
+            translate = { identity ->
+                seen += identity
+                if (identity == "p3") gate.await()
+            },
+        )
+        q.start(this, "chapter-1", chapter, current = "p2", limit = 2)
+        yield()
+        assertEquals(listOf("p3"), seen)
+        // The same viewport, the same work list, while p3 is still in flight.
+        q.start(this, "chapter-1", chapter, current = "p2", limit = 2)
+        gate.complete(Unit)
+        yield()
+        assertEquals("the page after it is still reached", listOf("p3", "p4"), seen)
+    }
+
+    /** A scroll that moves the head of the work on is still a re-aim: the run it replaces is the one on an old page. */
+    @Test fun askingForDifferentPagesReplacesTheRun() = runBlocking {
+        val seen = mutableListOf<String>()
+        val gate = CompletableDeferred<Unit>()
+        val q = PrepareAheadQueue(
+            cached = { false },
+            translate = { identity ->
+                seen += identity
+                if (identity == "p2") gate.await()
+            },
+        )
+        q.start(this, "chapter-1", chapter, current = "p1", limit = 2)
+        yield()
+        q.start(this, "chapter-1", chapter, current = "p4", limit = 2)
+        gate.complete(Unit)
+        yield()
+        assertEquals(listOf("p2", "p5"), seen)
+    }
+
+    @Test fun aRunReportsTheChapterItIsPreparingFor() = runBlocking {        val gate = CompletableDeferred<Unit>()
         val q = PrepareAheadQueue(cached = { false }, translate = { gate.await() })
         q.start(this, "chapter-7", chapter, current = "p1", limit = 1)
         yield()

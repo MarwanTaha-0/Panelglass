@@ -31,6 +31,14 @@ class PrepareAheadQueue(
     private var job: Job? = null
 
     /**
+     * The pages the run in progress has not started yet, the one it is on first; empty when nothing is running.
+     *
+     * It is what a second [start] is compared against: the run is left alone while the page it is paying for is still
+     * the first page the new work asks for.
+     */
+    private var pending: List<String> = emptyList()
+
+    /**
      * The identities a run should work through: the pages after [current] in this chapter, up to [limit] of them, minus
      * anything already cached. An unknown [current], or [limit] of zero, means nothing to prepare.
      */
@@ -42,16 +50,24 @@ class PrepareAheadQueue(
     }
 
     /**
-     * Starts preparing the pages below [current]. Calling this for the same chapter replaces the run in progress, which
-     * is what a scroll does: the queue re-aims at what is now below the screen instead of finishing pages he has passed.
+     * Starts preparing the pages below [current].
+     *
+     * A scroll re-aims the queue at what is now below the screen instead of finishing pages he has passed. A viewport
+     * that translates again without moving on - the same page captured twice, a scroll of a few pixels - asks for the
+     * same list it asked for a moment ago, and the run in progress is left where it is: it is already translating the
+     * first page of that list, and cancelling it to rebuild the same list threw that page away after paying for it.
+     * The run keeps its own list, which starts at the same page and is the same pages below it.
      */
     fun start(scope: CoroutineScope, chapter: String, pages: List<String>, current: String?, limit: Int) {
+        val work = pagesBelow(pages, current, limit)
+        if (job?.isActive == true && this.chapter == chapter && work.isNotEmpty() && pending.firstOrNull() == work.first()) return
         cancel()
         this.chapter = chapter
-        val work = pagesBelow(pages, current, limit)
         if (work.isEmpty()) return
+        pending = work
         job = scope.launch {
-            for (identity in work) {
+            for ((index, identity) in work.withIndex()) {
+                pending = work.subList(index, work.size)
                 ensureActive()
                 // Per page, not once at the start: the phone can drop off Wi-Fi in the middle of a chapter, and the
                 // pages he has not reached yet are the ones that would be paid for out of his mobile data.
@@ -66,6 +82,7 @@ class PrepareAheadQueue(
         job?.cancel()
         job = null
         chapter = null
+        pending = emptyList()
     }
 
     // Unused in the app: only a test asks. Kept as the queue's own report of what it is working on.
