@@ -30,7 +30,7 @@
     <string name="lang_target">اللغة الهدف</string>
     <string name="lang_translate_from">من</string>
     <string name="lang_translate_to">إلى</string>
-    <string name="lang_default">‏%1$s (تلقائي)</string>
+    <string name="lang_default">%1$s (تلقائي)</string>
 
     <string name="section_translation">الترجمة</string>
     <string name="section_browsing">التصفّح</string>
@@ -91,20 +91,20 @@
 
     <string name="error_needs_key">يحتاج %1$s إلى مفتاح API</string>
     <string name="error_quota">نفدت حصة %1$s</string>
-    <string name="error_unavailable_now">‏%1$s غير متاح حاليًا</string>
-    <string name="error_unavailable">‏%1$s غير متاح</string>
+    <string name="error_unavailable_now">%1$s غير متاح حاليًا</string>
+    <string name="error_unavailable">%1$s غير متاح</string>
     <string name="error_rate_limited">يحدّ %1$s من عدد الطلبات؛ حاول مرة أخرى بعد قليل</string>
-    <string name="error_overloaded">‏%1$s مزدحم حاليًا؛ حاول مرة أخرى أو اختر نموذجًا آخر</string>
-    <string name="error_overloaded_scroll">‏%1$s مزدحم حاليًا؛ مرِّر الصفحة أو أعِد الترجمة للمحاولة مرة أخرى</string>
+    <string name="error_overloaded">%1$s مزدحم حاليًا؛ حاول مرة أخرى أو اختر نموذجًا آخر</string>
+    <string name="error_overloaded_scroll">%1$s مزدحم حاليًا؛ مرِّر الصفحة أو أعِد الترجمة للمحاولة مرة أخرى</string>
     <string name="error_malformed">أرسل %1$s ردًا غير صالح للاستخدام</string>
     <string name="error_network">خطأ في الشبكة أثناء الاتصال بـ %1$s</string>
     <string name="error_too_long">استغرق %1$s وقتًا طويلًا</string>
     <string name="error_failed">حدث خطأ في %1$s</string>
     <string name="error_translation_failed">تعذّرت الترجمة</string>
     <string name="error_model_missing">لم يتم تنزيل النموذج على الجهاز بعد</string>
-    <string name="error_with_reason">‏%1$s (%2$s)</string>
+    <string name="error_with_reason">%1$s (%2$s)</string>
 
-    <string name="engine_on_device">‏%1$s (على الجهاز)</string>
+    <string name="engine_on_device">%1$s (على الجهاز)</string>
     <string name="picker_title">اختيار المحرّك</string>
     <string name="picker_subtitle">اختر المحرّك لهذه الترجمة</string>
     <string name="picker_local">على هذا الجهاز · نزِّل النموذج من الإعدادات</string>
@@ -113,7 +113,7 @@
     <string name="picker_custom_keys">مفاتيح خاصة (دون استهلاك الحصة)</string>
     <string name="picker_set_key">انقر لإعداد مفتاح API</string>
     <string name="picker_model_not_set">لم يتم تحديد نموذج</string>
-    <string name="picker_key_saved">‏%1$s · تم حفظ المفتاح · انقر للتغيير</string>
+    <string name="picker_key_saved">%1$s · تم حفظ المفتاح · انقر للتغيير</string>
 
     <string name="key_title">مفتاح %1$s</string>
     <string name="key_hint">مفتاح API</string>
@@ -134,12 +134,12 @@
     <string name="setup_any">Wi-Fi أو بيانات الجوال</string>
     <string name="setup_note">تستمر التنزيلات في الخلفية. يمكنك تغيير ذلك لاحقًا من الإعدادات › النماذج والتنزيلات.</string>
     <plurals name="setup_components">
-        <item quantity="zero">‏%1$d عنصر · %2$s</item>
+        <item quantity="zero">%1$d عنصر · %2$s</item>
         <item quantity="one">عنصر واحد · %2$s</item>
         <item quantity="two">عنصران · %2$s</item>
-        <item quantity="few">‏%1$d عناصر · %2$s</item>
-        <item quantity="many">‏%1$d عنصرًا · %2$s</item>
-        <item quantity="other">‏%1$d عنصر · %2$s</item>
+        <item quantity="few">%1$d عناصر · %2$s</item>
+        <item quantity="many">%1$d عنصرًا · %2$s</item>
+        <item quantity="other">%1$d عنصر · %2$s</item>
     </plurals>
     <string name="key_models_loading">جارٍ تحميل النماذج…</string>
     <plurals name="key_models_count">
@@ -189,15 +189,15 @@
     <string name="try_translate">ترجمة</string>
     <string name="try_via">عبر %1$s</string>
 
-    <string name="size_mb">‏%1$d ميغابايت</string>
+    <string name="size_mb">%1$d ميغابايت</string>
     <string name="model_needs_ram">يتطلّب ذاكرة %1$d غيغابايت</string>
     <string name="model_manga_ocr">التعرّف على نصوص المانغا اليابانية</string>
     <string name="model_manga_ready">يُستخدم لفقاعات الحوار اليابانية</string>
     <string name="model_manga_missing">يقرأ فقاعات الحوار اليابانية العمودية أفضل بكثير من الطريقة التلقائية</string>
-    <string name="model_missing">‏%1$s · غير موجود على هذا الجهاز · %2$s</string>
-    <string name="model_downloading">‏%1$s · %2$s · %3$s من %4$s · يستمر في الخلفية</string>
-    <string name="model_ready">‏%1$s · جاهز · %2$s</string>
-    <string name="model_failed">‏%1$s · تعذّر · %2$s</string>
+    <string name="model_missing">%1$s · غير موجود على هذا الجهاز · %2$s</string>
+    <string name="model_downloading">%1$s · %2$s · %3$s من %4$s · يستمر في الخلفية</string>
+    <string name="model_ready">%1$s · جاهز · %2$s</string>
+    <string name="model_failed">%1$s · تعذّر · %2$s</string>
     <string name="download_downloading">جارٍ التنزيل</string>
     <string name="download_checking">جارٍ التحقّق من الملف</string>
     <string name="download_waiting_network">في انتظار الشبكة</string>
@@ -213,7 +213,7 @@
     <string name="download_failed">تعذّر التنزيل</string>
 
     <string name="packs_title">حزم لغات ML Kit</string>
-    <string name="packs_count">‏%1$d من %2$d لغة على هذا الهاتف</string>
+    <string name="packs_count">%1$d من %2$d لغة على هذا الهاتف</string>
     <string name="packs_downloading_one">جارٍ تنزيل %1$s…</string>
     <string name="packs_manage">إدارة</string>
     <string name="packs_note">الإنجليزية مضمّنة. تُنزَّل اليابانية والكورية والصينية تلقائيًا. نزّل اللغات الأخرى عند الحاجة فقط، نحو 30 ميغابايت لكل لغة.</string>
@@ -239,7 +239,7 @@
     <string name="reader_scan_confirm_body">ستُترجم نحو %1$d شاشة واحدة تلو الأخرى باستخدام %2$s. قد يستهلك هذا كثيرًا من حصة مزوّدك، أو يستغرق وقتًا على الجهاز.</string>
     <string name="reader_scan_start">ترجمة</string>
     <string name="pt_detect">اكتشاف اللغة</string>
-    <string name="pt_detected">‏%1$s (تم اكتشافها)</string>
+    <string name="pt_detected">%1$s (تم اكتشافها)</string>
     <string name="pt_detecting">جارٍ اكتشاف اللغة…</string>
     <string name="pt_downloading">جارٍ جلب حزم اللغات…</string>
     <string name="pt_translating">جارٍ ترجمة الصفحة…</string>
@@ -494,7 +494,7 @@
     </plurals>
     <string name="settings_studio_storage">مكتبة Studio</string>
     <string name="settings_studio_empty">لا يوجد شيء في Studio بعد.</string>
-    <string name="settings_studio_total">‏%1$s على هذا الهاتف: الصفحات الأصلية والصفحات المنظَّفة والتعديلات.</string>
+    <string name="settings_studio_total">%1$s على هذا الهاتف: الصفحات الأصلية والصفحات المنظَّفة والتعديلات.</string>
     <string name="settings_studio_delete_title">حذف “%1$s”؟</string>
     <string name="settings_studio_delete_message">سيُحذف من هذا الهاتف %1$s (%2$s): الصفحات الأصلية والترجمات والتعديلات والصفحات المنظَّفة، نحو %3$s. تبقى الصفحات التي صدّرتها حيث حفظتها. تبقى في السلة 15 يوم ثم تختفي.</string>
     <string name="script_latin">اللاتينية</string>
@@ -543,9 +543,9 @@
         <item quantity="zero">لا توجد فقاعات تستخدم هذا الخط.</item>
         <item quantity="one">فقاعة واحدة تستخدم هذا الخط، وستُكتب بخط %2$s بدلًا منه.</item>
         <item quantity="two">فقاعتان تستخدمان هذا الخط، وستُكتبان بخط %2$s بدلًا منه.</item>
-        <item quantity="few">‏%1$d فقاعات تستخدم هذا الخط، وستُكتب بخط %2$s بدلًا منه.</item>
-        <item quantity="many">‏%1$d فقاعة تستخدم هذا الخط، وستُكتب بخط %2$s بدلًا منه.</item>
-        <item quantity="other">‏%1$d فقاعة تستخدم هذا الخط، وستُكتب بخط %2$s بدلًا منه.</item>
+        <item quantity="few">%1$d فقاعات تستخدم هذا الخط، وستُكتب بخط %2$s بدلًا منه.</item>
+        <item quantity="many">%1$d فقاعة تستخدم هذا الخط، وستُكتب بخط %2$s بدلًا منه.</item>
+        <item quantity="other">%1$d فقاعة تستخدم هذا الخط، وستُكتب بخط %2$s بدلًا منه.</item>
     </plurals>
     <plurals name="studio_fonts_added">
         <item quantity="zero">لم يُضف أي خط.</item>
@@ -650,12 +650,12 @@
     <string name="studio_export_best">الأفضل · PNG</string>
     <string name="studio_export_smaller">أصغر · JPEG</string>
     <string name="studio_export_save_to">الحفظ في</string>
-    <string name="studio_export_free">‏%1$s متاحة</string>
+    <string name="studio_export_free">%1$s متاحة</string>
     <string name="studio_export_change">تغيير</string>
     <string name="studio_export_row_format">الصيغة</string>
     <string name="studio_export_row_size">الحجم</string>
     <string name="studio_exporting">جارٍ التصدير…</string>
-    <string name="studio_export_pages_of">‏%1$d من %2$d صفحة</string>
+    <string name="studio_export_pages_of">%1$d من %2$d صفحة</string>
     <string name="studio_export_chapter_of">الفصل %1$d من %2$d</string>
     <string name="studio_export_time_left">يتبقى نحو %1$s</string>
     <string name="studio_export_leave_note">يمكنك مغادرة هذه الشاشة، وسيستمر التصدير.</string>
@@ -782,7 +782,7 @@
     <string name="update_action">تحديث</string>
     <string name="update_later">لاحقًا</string>
     <string name="update_downloading">جارٍ تنزيل التحديث…</string>
-    <string name="update_progress">‏%1$s من %2$s</string>
+    <string name="update_progress">%1$s من %2$s</string>
     <string name="update_ready_title">تم تنزيل التحديث</string>
     <string name="update_ready_message">هل تريد تثبيت Panelglass %1$s الآن؟ ستبقى مواقعك وإعداداتك والنماذج التي نزّلتها.</string>
     <string name="update_install">تثبيت</string>
@@ -803,13 +803,13 @@
     <string name="set_page_engine">المحرّك والمفاتيح</string>
     <string name="set_page_languages">اللغات والملاحظات والمؤثرات الصوتية</string>
     <string name="set_page_languages_short">اللغات والملاحظات</string>
-    <string name="set_page_languages_sub">‏%1$s ← %2$s · المؤثرات الصوتية: %3$s</string>
+    <string name="set_page_languages_sub">%1$s ← %2$s · المؤثرات الصوتية: %3$s</string>
     <string name="set_page_models">النماذج والتنزيلات</string>
     <string name="set_page_models_sub">Qwen وGemma وOCR المانغا وLaMa وحزم اللغات</string>
     <string name="set_badge_downloading">جارٍ التنزيل</string>
     <string name="set_page_reader_sub">الخط ونص الصفحة وحظر الإعلانات والسجل</string>
     <string name="set_page_studio_sub">التشغيل في الخلفية ومجلد التصدير والخطوط</string>
-    <string name="set_page_storage_sub">‏%1$s مستخدمة</string>
+    <string name="set_page_storage_sub">%1$s مستخدمة</string>
     <string name="set_measuring">جارٍ القياس…</string>
     <string name="set_page_appearance">المظهر واللغة</string>
     <string name="set_page_about">حول التطبيق والتحديثات</string>
@@ -855,7 +855,7 @@
     <string name="set_glossary_summary">لكل سلسلة على حدة · السلاسل: %1$d، المصطلحات: %2$d</string>
     <string name="set_sfx_replace_note">يُمحى كل مؤثر صوتي ويُرسم من جديد باللغة الهدف.</string>
     <string name="set_on_phone">على هذا الهاتف</string>
-    <string name="set_used_free">‏%1$s مستخدمة · %2$s متاحة</string>
+    <string name="set_used_free">%1$s مستخدمة · %2$s متاحة</string>
     <string name="set_models_translation">نماذج الترجمة</string>
     <string name="set_models_reading">القراءة والتنظيف</string>
     <string name="set_models_checked">يُتحقق من كل ملف نموذج مقابل SHA-256 المنشور له قبل استخدامه.</string>
@@ -875,7 +875,7 @@
     <string name="set_cache_note">تُحفظ لتفتح الصفحة التي رأيتها فورًا · %1$s</string>
     <string name="set_cache_cap">أقصى حجم</string>
     <string name="set_cache_cap_note">أقدم الصفحات بتتمسح الأول لما التخزين المؤقت يتمتلي</string>
-    <string name="set_cache_cap_value">‏%1$s م.ب</string>
+    <string name="set_cache_cap_value">%1$s م.ب</string>
     <string name="set_cache_cap_less">أقل</string>
     <string name="set_cache_cap_more">أكبر</string>
     <string name="set_studio_background">الترجمة في الخلفية</string>
@@ -890,7 +890,7 @@
     <string name="set_my_fonts">خطوطي</string>
     <string name="set_my_fonts_note">أضف خطوطك وأدِرها في الاستوديو</string>
     <string name="set_storage_uses">يستخدم Panelglass</string>
-    <string name="set_storage_free">‏%1$s متاحة على هذا الهاتف</string>
+    <string name="set_storage_free">%1$s متاحة على هذا الهاتف</string>
     <string name="set_storage_breakdown">ما الذي يشغل المساحة</string>
     <string name="set_storage_models">النماذج وحزم اللغات</string>
     <string name="set_storage_packs">حزم اللغات: %1$d (نحو %2$s)</string>
@@ -913,7 +913,7 @@
     <string name="set_view_on_github">عرض على GitHub</string>
     <string name="set_doc_in_english">هذه الصفحة باللغة الإنجليزية.</string>
     <string name="error_secure">تعذّر إنشاء اتصال آمن بـ %1$s</string>
-    <string name="error_model_not_found">‏%1$s لا يوفّر هذا النموذج لمفتاحك؛ اختر نموذجًا آخر</string>
+    <string name="error_model_not_found">%1$s لا يوفّر هذا النموذج لمفتاحك؛ اختر نموذجًا آخر</string>
     <string name="action_try_model">جرّب %1$s</string>
     <!-- Mihon folder: the read-only tree of series and chapters a Mihon install keeps on the card. -->
     <string name="mihon_title">مجلد Mihon</string>
@@ -959,11 +959,11 @@
         <item quantity="other">%d صفحة</item>
     </plurals>
     <string name="studio_batch_chapter">الفصل %1$d من %2$d</string>
-    <string name="studio_batch_pages">‏%1$d من %2$d صفحة · %3$d%%</string>
+    <string name="studio_batch_pages">%1$d من %2$d صفحة · %3$d%%</string>
     <string name="studio_batch_left">بقي %1$s</string>
     <string name="batch_resume_title">توقفت دفعة في منتصفها</string>
     <string name="batch_resume_body">الفصل %1$d من %2$d، أُنجزت %3$d من %4$d صفحة. أتريد المتابعة؟</string>
-    <string name="batch_resume_body_series">‏%1$s: الفصل %2$d من %3$d، أُنجزت %4$d من %5$d صفحة. أتريد المتابعة؟</string>
+    <string name="batch_resume_body_series">%1$s: الفصل %2$d من %3$d، أُنجزت %4$d من %5$d صفحة. أتريد المتابعة؟</string>
     <string name="batch_resume_continue">متابعة</string>
     <string name="batch_resume_later">ليس الآن</string>
     <string name="mihon_scan_cancel">إلغاء المسح</string>
@@ -972,7 +972,7 @@
     <string name="set_context_note">«دفعات» يرسل طلبًا واحدًا لكل صفحة، و«تسلسلي» يرسل كل منطقة مع المنطقتين السابقتين. يُطبَّق التغيير بدءًا من الفصل التالي.</string>
     <string name="set_context_batched">دفعات</string>
     <string name="set_context_sequential">تسلسلي</string>
-    <string name="set_megapixels">‏%1$d ميغابكسل</string>
+    <string name="set_megapixels">%1$d ميغابكسل</string>
     <string name="set_page_budget_title">حدّ حجم الصفحة</string>
     <string name="set_page_budget_note">تُصغَّر الصفحة الأكبر من هذا قبل قراءتها. عند أدنى حدّ قد يضيع نص صغير جدًا في شريط طويل. يُطبَّق التغيير بدءًا من الفصل التالي.</string>
     <!-- The reader's prepare-ahead row: how many pages below the one on screen it translates before he gets there. -->
@@ -981,7 +981,7 @@
     <string name="set_prefetch_note">يترجم الصفحات القادمة تحت الصفحة التي تقرأها قبل أن تصل إليها، فتجدها جاهزة بدل التحميل. يستهلك ترجمات لصفحات قد لا تقرأها. 0 يوقفه.</string>
     <string name="set_prefetch_less">صفحات أقل</string>
     <string name="set_prefetch_more">صفحات أكثر</string>
-    <string name="set_prefetch_value">‏%1$d</string>
+    <string name="set_prefetch_value">%1$d</string>
     <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
     <string name="reader_hidden_window">تجهيز الصفحة دي في نافذة مخفية</string>
     <string name="reader_hidden_window_refused">الموقع ده ما ينفعش يتجهز في نافذة مخفية</string>
@@ -995,7 +995,7 @@
     <string name="studio_batch_to">إلى</string>
     <string name="studio_batch_range">نطاق</string>
     <string name="studio_batch_range_switch">تحديد نطاق</string>
-    <string name="studio_batch_range_summary">‏%1$s إلى %2$s</string>
+    <string name="studio_batch_range_summary">%1$s إلى %2$s</string>
     <string name="studio_batch_range_read_as">يُقرأ هذا من %1$s إلى %2$s</string>
     <string name="studio_batch_lettering">خطوط الكتابة</string>
     <string name="studio_batch_lettering_note">الخط الذي يُكتب به كل نوع من النصوص. «التلقائي» يتبع اللغة.</string>
@@ -1014,10 +1014,10 @@
     <string name="studio_gate_cancel_note">لا شيء يعمل ولا شيء يُكتب.</string>
     <string name="studio_gate_chapter_exists">فيه فصل برقم %1$s في المجلد: %2$s</string>
     <string name="studio_gate_number_twice">الرقم %1$s مكرر مرتين: %2$s</string>
-    <string name="studio_gate_no_number">‏%1$s بلا رقم فصل</string>
+    <string name="studio_gate_no_number">%1$s بلا رقم فصل</string>
     <string name="studio_gate_empty">لا صفحات في %1$s</string>
-    <string name="studio_gate_too_long">‏%1$s فيه %2$d صفحة</string>
-    <string name="studio_gate_too_many">‏%1$d فصلًا، والحدّ الأقصى لبدء الدفعة %2$d فصلًا.</string>
+    <string name="studio_gate_too_long">%1$s فيه %2$d صفحة</string>
+    <string name="studio_gate_too_many">%1$d فصلًا، والحدّ الأقصى لبدء الدفعة %2$d فصلًا.</string>
     <!-- One answer per row on the pre-flight sheet, in the words for what it does to that chapter alone. -->
     <string name="studio_gate_answer_skip">سيب الفصل ده</string>
     <string name="studio_gate_answer_run_anyway">شغّله برضه</string>
@@ -1043,7 +1043,7 @@
     <string name="studio_gate_folder_line_alone">يوجد في مجلد الحفظ مجلد لهذه السلسلة: %1$s.</string>
     <string name="studio_gate_folder_option">الكتابة في %1$s</string>
     <string name="studio_gate_folder_picked">مختار</string>
-    <string name="studio_gate_trans_line">‏%1$s موجود وفيه %2$d فصلًا. يُترك كما هو، وتكتب هذه الدفعة في المجلد الموجود.</string>
+    <string name="studio_gate_trans_line">%1$s موجود وفيه %2$d فصلًا. يُترك كما هو، وتكتب هذه الدفعة في المجلد الموجود.</string>
     <string name="studio_gate_cover_choice">لا يوجد بعد غلاف لهذه السلسلة في مجلد الحفظ. اختر واحدًا من هذه، أو اتركه كما هو.</string>
     <string name="studio_gate_cover_leave">اتركه كما هو</string>
     <string name="studio_gate_cover_not_ours">يحتوي المجلد على غلاف لم يكتبه هذا التطبيق: %1$s. سيُترك كما هو تمامًا.</string>
@@ -1155,7 +1155,7 @@
     <string name="theme_name_soft_bloom">Soft Bloom</string>
     <string name="theme_name_paper_ink">Paper &amp;amp; Ink</string>
     <string name="studio_cover_unreachable">لم يتيسّر الوصول إلى الفهرس. هذه صفحات المجلد نفسه.</string>
-    <string name="studio_batch_percent">‏%1$d%%</string>
+    <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">مترجم</string>
     <string name="studio_chapter_missing">غير موجود</string>
     <string name="studio_chapter_missing_range">من %1$s لـ %2$s غير موجود</string>
@@ -1164,7 +1164,7 @@
     <string name="running_paused">متوقفة</string>
     <string name="running_empty">لا شيء يعمل الآن</string>
     <string name="running_chapter_of">الفصل %1$d من %2$d</string>
-    <string name="running_pages">‏%1$d/%2$d صفحة</string>
+    <string name="running_pages">%1$d/%2$d صفحة</string>
     <string name="running_working">قيد التشغيل</string>
     <string name="cover_write_title">تسمح بالكتابة في مجلد local؟</string>
     <string name="cover_write_body">الغلاف هيتحفظ في مجلد السلسلة جوه مجلد local بتاع ميهون. الإذن بيبقى على مجلد local كله، وبيغطي كل السلاسل اللي جواه، وبيتطلب مرة واحدة بس.</string>
@@ -1176,7 +1176,7 @@
     <string name="studio_trash_subtitle">15 يوم وبعدها تروح</string>
     <string name="studio_trash_empty">مفيش حاجة في السلة.</string>
     <string name="studio_trash_note">أي مانجا أو فصل أو صفحة تحذفها تستنى هنا 15 يوم. لو السلة عدّت 1 جيجا، الأقدم يمشي الأول.</string>
-    <string name="studio_trash_total">‏%1$s في السلة</string>
+    <string name="studio_trash_total">%1$s في السلة</string>
     <string name="studio_trash_deleted">اتحذفت %1$s</string>
     <string name="studio_trash_restore">استرجاع</string>
     <string name="studio_trash_delete_forever">مسح نهائي</string>
@@ -1185,12 +1185,12 @@
     <string name="studio_trash_empty_all">فضّي السلة</string>
     <string name="studio_trash_empty_title">تفضّي السلة؟</string>
     <string name="studio_trash_empty_message">كل اللي فيها هيتمسح. مش هينفع ترجع فيه.</string>
-    <string name="studio_trash_restored">‏%1$s رجعت للمكتبة.</string>
+    <string name="studio_trash_restored">%1$s رجعت للمكتبة.</string>
     <string name="studio_trash_restore_series_gone">المانجا بتاعتها اتمسحت، فمش هينفع ترجع.</string>
     <string name="studio_trash_restore_chapter_gone">الفصل اللي كانت فيه اتمسح، فمش هينفع ترجع.</string>
     <string name="studio_trash_restore_snapshot_gone">بياناتها مش محفوظة خلاص، فمش هينفع ترجع.</string>
-    <string name="studio_trash_swept_age">‏%1$s اتمسحت: عدّى عليها 15 يوم.</string>
-    <string name="studio_trash_swept_cap">‏%1$s اتمسحت: السلة عدّت %2$s.</string>
+    <string name="studio_trash_swept_age">%1$s اتمسحت: عدّى عليها 15 يوم.</string>
+    <string name="studio_trash_swept_cap">%1$s اتمسحت: السلة عدّت %2$s.</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d عنصر</item>
         <item quantity="other">%d عنصر</item>
