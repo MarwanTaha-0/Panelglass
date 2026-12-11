@@ -37,7 +37,13 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      # One writer, two readers: cache-read-only is true on every branch but the default
+      # one, so nothing a branch run resolved survived to its next run. The apk job writes;
+      # the tests and screenshots jobs restore it. Two writers raced on the same key and
+      # lost the whole cache entry ("another job may be creating this cache").
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
 
       # The key that signs the debug APK, restored from repository secrets into a file that dies with the runner.
       # Without it the build falls back to the key AGP generates per run, which means the APK from one run cannot
