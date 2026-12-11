@@ -1,6 +1,8 @@
 package com.smnexstudio.panelglass.feature.studio.export
 
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -867,6 +869,9 @@ private fun ColumnScope.Finished(vm: ExportViewModel, run: ExportRun, onDone: ()
                         else -> stringResource(UiR.string.studio_export_stopped)
                     },
                     fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 21.sp, color = Tokens.Ink,
+                    // This screen replaces the progress one, and a screen reader stays on the node it was on: without a
+                    // live region the end of an export is a silence, whether it finished or failed.
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
                 val pages = run.files.sumOf { it.pages }
                 val took = DateUtils.formatElapsedTime(maxOf(0, (run.finishedAt - run.startedAt) / 1000))
@@ -881,7 +886,8 @@ private fun ColumnScope.Finished(vm: ExportViewModel, run: ExportRun, onDone: ()
                         ExportError.NO_SPACE -> if (run.needBytes > 0) noSpaceText(run.needBytes, run.freeBytes) else stringResource(UiR.string.studio_storage_full)
                         else -> stringResource(UiR.string.studio_export_error_write)
                     },
-                    style = MaterialTheme.typography.bodyMedium, color = Tokens.ErrorText, modifier = Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.bodyMedium, color = Tokens.ErrorText,
+                    modifier = Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
         }

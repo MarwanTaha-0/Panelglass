@@ -52,6 +52,9 @@ import androidx.compose.ui.graphics.Color
 // Unused today (numberedPlural reads the page counts). Kept rather than deleted.
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -275,6 +278,9 @@ private fun Review(vm: ImportViewModel, saving: Boolean, slow: Boolean) {
                             skipped.joinToString(", ") { (n, r) -> n.substringAfterLast('/') + " (" + reasons.getValue(r) + ")" },
                     ),
                     style = MaterialTheme.typography.bodySmall, color = Tokens.ErrorText,
+                    // What a pick left out arrives while this screen is already open, so it has to be announced: a
+                    // reader who cannot see the red line would go on to save a chapter that is missing pages.
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
         }
