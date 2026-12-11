@@ -31,17 +31,46 @@ import java.io.File
  * marker is a file, written before the first wipe and deleted after the last one: a start that finds it runs the whole
  * wipe again. It is durable for the same reason the private patch store is emptied again at every start, so the two
  * rules cannot disagree about what survives a kill.
+ *
+ * The marker also carries which kind of store the window had ([ISOLATED] or [SHARED]), because that decides the whole
+ * wipe and the device cannot be asked afterwards: Android System WebView is updated between runs, and profile support
+ * can arrive or go away in between. A shared session wiped as a profile one would leave its cookies in the app's own
+ * jar and clear the marker over them.
  */
 object PrivateWipePending {
     private fun marker(context: Context) = File(context.filesDir, MARKER)
 
-    /** Records that a close has started, before anything is wiped, so a kill cannot skip what comes next. */
-    fun mark(context: Context) {
-        runCatching { marker(context).createNewFile() }
+    /**
+     * Records that a close has started, before anything is wiped, so a kill cannot skip what comes next.
+     *
+     * [isolated] is the kind of store the window opened with, and it is written only when the marker is not there yet: a
+     * session records its kind once, and a later caller's guess must not overwrite it. That is what makes the close of a
+     * parked session use the store that opened it rather than the one the device offers now.
+     */
+    fun mark(context: Context, isolated: Boolean) {
+        val file = marker(context)
+        if (file.isFile) return
+        runCatching { file.writeText(if (isolated) ISOLATED else SHARED) }
     }
 
     /** Whether a close was interrupted before it finished wiping. */
     fun isPending(context: Context): Boolean = marker(context).isFile
+
+    /**
+     * The kind of store the pending session opened with, or null when no wipe is owed.
+     *
+     * Null for a marker left by a build that did not record the kind: it says a wipe is owed and not which one, so the
+     * caller's own answer stands rather than a guess being invented here.
+     */
+    fun kind(context: Context): Boolean? {
+        val file = marker(context)
+        if (!file.isFile) return null
+        return when (runCatching { file.readText() }.getOrNull()?.trim()) {
+            ISOLATED -> true
+            SHARED -> false
+            else -> null
+        }
+    }
 
     /** Forgets the marker after a close that finished its own wipe. */
     fun clear(context: Context) {
@@ -52,8 +81,9 @@ object PrivateWipePending {
      * Closes a parked session: marks, wipes every reachable surface, then forgets the marker.
      *
      * [isolated] is whether the closed window had a profile of its own, which decides the whole wipe: the profile is
-     * deleted whole and no app-wide surface is touched, or the app-wide surfaces are cleared as before. It is a
-     * parameter rather than a lookup so the two paths can be held apart by a test.
+     * deleted whole and no app-wide surface is touched, or the app-wide surfaces are cleared as before. A session that
+     * already recorded its kind keeps it, so the close follows the store that opened the window; [isolated] is what a
+     * session with no record left falls back to, and what the tests hold the two paths apart with.
      */
     fun closeParked(
         context: Context,
@@ -63,15 +93,19 @@ object PrivateWipePending {
         wipeShared: () -> Unit = { wipeAppWide(context) },
         clearPatches: () -> Unit,
     ) {
-        mark(context)
+        mark(context, isolated)
         // The marker only goes when the wipe it stands for actually happened: a profile delete the platform refused
         // leaves the marker on disk, and the next start's settle finishes the job before anything can read the profile.
-        if (wipe(isolated, deleteProfile, wipeHttpAuth, wipeShared, clearPatches)) runCatching { marker(context).delete() }
+        val recorded = kind(context) ?: isolated
+        if (wipe(recorded, deleteProfile, wipeHttpAuth, wipeShared, clearPatches)) runCatching { marker(context).delete() }
     }
 
     /**
      * Runs a wipe an interrupted close still owes, if any. Called at app start and again when a private window opens,
      * so the worst case is bounded by the next launch rather than by the close having gone well.
+     *
+     * The wipe is the one the marker recorded, not the one [isolated] describes now: the answer the device gives at this
+     * start belongs to this start, and the session that left the marker may have run under the other kind of store.
      */
     fun settle(
         context: Context,
@@ -82,7 +116,8 @@ object PrivateWipePending {
         clearPatches: () -> Unit,
     ) {
         if (!isPending(context)) return
-        if (wipe(isolated, deleteProfile, wipeHttpAuth, wipeShared, clearPatches)) runCatching { marker(context).delete() }
+        val recorded = kind(context) ?: isolated
+        if (wipe(recorded, deleteProfile, wipeHttpAuth, wipeShared, clearPatches)) runCatching { marker(context).delete() }
     }
 
     /**
@@ -136,5 +171,7 @@ object PrivateWipePending {
         if (Looper.myLooper() == Looper.getMainLooper()) clearCache.run() else Handler(Looper.getMainLooper()).post(clearCache)
     }
 
-    private const val MARKER = "private-wipe-pending"
+    internal const val MARKER = "private-wipe-pending"
+    private const val ISOLATED = "isolated"
+    private const val SHARED = "shared"
 }

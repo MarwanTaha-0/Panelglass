@@ -395,7 +395,10 @@ fun ReaderScreen(
             PrivateWindowStatus.opened()
             // A marker while the window exists: if the app is killed with it open, no close ever runs, and the next
             // start finds this and wipes what the dead window left. Cleared by a close that finishes.
-            PrivateWipePending.mark(context)
+            //
+            // The kind of store this window opened with travels with the marker: the device cannot be asked again after
+            // a kill (Android System WebView is updated between runs), and the wrong answer here wipes the wrong store.
+            PrivateWipePending.mark(context, isolated = privateStore?.isolated == true)
         }
         onDispose { if (initialPrivate) PrivateWindowStatus.closed() }
     }

@@ -144,4 +144,72 @@ class PrivateWipePendingTest {
         PrivateWipePending.closeParked(context) { }
         assertFalse(PrivateWipePending.isPending(context))
     }
+
+    /**
+     * The marker carries the kind of store the window opened with, and the start uses it.
+     *
+     * This is the run that used to lose a session: the window shared the app's jar, the app was killed with it open, and
+     * by the next start Android System WebView had been updated and offered profiles. Asking the device then answered
+     * "profile", the app-wide clears were skipped, and the dead window's cookies stayed in the jar the user browses with.
+     */
+    @Test
+    fun aSessionOpenedOnTheSharedJarIsWipedAppWideEvenIfTheDeviceHasProfilesNow() {
+        PrivateWipePending.mark(context, isolated = false)
+        var wipedAppWide = false
+        var deleted = false
+        PrivateWipePending.settle(
+            context,
+            isolated = true,
+            deleteProfile = { deleted = true; true },
+            wipeShared = { wipedAppWide = true },
+        ) { }
+        assertTrue("the shared session's cookies were left in the app's own jar", wipedAppWide)
+        assertFalse("a profile the dead window never had was deleted", deleted)
+        assertFalse("the marker outlived the wipe it was written for", PrivateWipePending.isPending(context))
+    }
+
+    /**
+     * The same rule in the other direction: a profile window's recovery never wipes the jar the user's browsing lives in,
+     * whatever the device answers at this start.
+     */
+    @Test
+    fun aSessionOpenedOnAProfileIsNotWipedAppWideAfterTheDeviceLosesProfiles() {
+        PrivateWipePending.mark(context, isolated = true)
+        var deleted = false
+        PrivateWipePending.settle(
+            context,
+            isolated = false,
+            deleteProfile = { deleted = true; true },
+            wipeShared = { error("a profile session's recovery must not wipe the app's own jar") },
+        ) { }
+        assertTrue("the orphan profile was not deleted", deleted)
+        assertFalse(PrivateWipePending.isPending(context))
+    }
+
+    /**
+     * A marker left by a build that did not record the kind still says a wipe is owed, so the caller's answer stands
+     * rather than the marker being ignored.
+     */
+    @Test
+    fun aMarkerFromBeforeTheKindWasRecordedFallsBackToTheDevicesAnswer() {
+        File(context.filesDir, PrivateWipePending.MARKER).writeText("")
+        var wipedAppWide = false
+        PrivateWipePending.settle(context, isolated = false, wipeShared = { wipedAppWide = true }) { }
+        assertTrue("an unreadable marker skipped the wipe it stands for", wipedAppWide)
+        assertFalse(PrivateWipePending.isPending(context))
+    }
+
+    /**
+     * A close re-marks before it wipes and only knows what the device says now, so the kind a session already recorded
+     * has to survive that second mark: overwriting it is how the wrong store gets wiped.
+     */
+    @Test
+    fun aSecondMarkDoesNotOverwriteTheKindTheSessionRecorded() {
+        PrivateWipePending.mark(context, isolated = true)
+        PrivateWipePending.mark(context, isolated = false)
+        assertTrue(
+            "the close rewrote the kind the session opened with",
+            PrivateWipePending.kind(context) == true,
+        )
+    }
 }
