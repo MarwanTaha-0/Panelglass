@@ -119,12 +119,17 @@ fun ImportScreen(
         }
     }
     LaunchedEffect(ui) { (ui as? ImportUi.Done)?.let { onDone(it.chapterId) } }
-    BackHandler(ui is ImportUi.Reading) { vm.cancelReading(); onBack() }
+    // Back cancels a read and leaves, because a read that is stopped leaves nothing behind. A save is the opposite: it
+    // writes rows for pages that are already on disk, it takes seconds, and leaving in the middle of it is how an
+    // import ends up as some of its chapters and not the others. So a save is waited for rather than cancelled.
+    BackHandler(ui is ImportUi.Reading || ui is ImportUi.Saving) {
+        if (ui is ImportUi.Reading) { vm.cancelReading(); onBack() }
+    }
 
     Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current)) {
         StudioTopBar(stringResource(UiR.string.studio_import_title, sourceName(vm.source)), onBack = {
-            vm.cancelReading()
-            onBack()
+            // The same rule as the system back: a save is waited for, a read is cancelled and left.
+            if (ui !is ImportUi.Saving) { vm.cancelReading(); onBack() }
         })
         when (val s = ui) {
             ImportUi.Picking, is ImportUi.Done -> Unit
