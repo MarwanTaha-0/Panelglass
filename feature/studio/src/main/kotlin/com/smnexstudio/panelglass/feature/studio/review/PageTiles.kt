@@ -86,6 +86,7 @@ class TileLru<K, V>(private val budget: Long, private val sizeOf: (V) -> Long, p
         bytes = 0
     }
 
+    // Called from TileCacheTest only: kept as the way a test reads what the cache still holds.
     @Synchronized fun keys(): Set<K> = map.keys.toSet()
 }
 

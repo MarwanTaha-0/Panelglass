@@ -14,9 +14,11 @@ data class Box(val left: Float, val top: Float, val right: Float, val bottom: Fl
     val centerY: Float get() = (top + bottom) / 2f
     val area: Float get() = max(0f, width) * max(0f, height)
 
+    // Unused: nothing grows a box today; kept beside intersect for the hit test that will need a padded one.
     fun inflate(d: Float) = Box(left - d, top - d, right + d, bottom + d)
     fun contains(x: Float, y: Float) = x >= left && x < right && y >= top && y < bottom
     fun intersects(o: Box) = left < o.right && o.left < right && top < o.bottom && o.top < bottom
+    // Unused: nothing clips two boxes today; kept as the companion to intersects, which the marquee does use.
     fun intersect(o: Box): Box? = Box(max(left, o.left), max(top, o.top), min(right, o.right), min(bottom, o.bottom)).takeIf { it.width > 0 && it.height > 0 }
 
     companion object {
