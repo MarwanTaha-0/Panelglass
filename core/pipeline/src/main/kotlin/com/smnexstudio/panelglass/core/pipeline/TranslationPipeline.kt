@@ -473,6 +473,7 @@ class TranslationPipeline @Inject constructor(
         )
     }
 
+    // Not called by the app: the Studio runs detectStudioPage and translateRegions itself. Kept as the one-call form.
     /** A whole page read and translated in one go: [detectStudioPage] then [translateRegions]. */
     suspend fun analyze(bitmap: Bitmap, cfg: TranslateConfig, priorContext: List<ContextPair> = emptyList()): StudioTranslation =
         translateRegions(bitmap, detectStudioPage(bitmap, cfg), cfg, priorContext)

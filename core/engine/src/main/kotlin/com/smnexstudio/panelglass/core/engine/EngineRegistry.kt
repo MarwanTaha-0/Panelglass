@@ -43,6 +43,7 @@ class EngineRegistry @Inject constructor(
     private val engines: Map<EngineId, TranslationEngine> =
         (listOf(gemini, custom, deepL, google, openRouter) + locals.all).associateBy { it.id }
 
+    // Not read anywhere yet; kept as the list every engine, for a settings screen or a diagnostic that walks them.
     val all: List<TranslationEngine> get() = EngineId.entries.mapNotNull { engines[it] }
 
     operator fun get(id: EngineId): TranslationEngine = engines.getValue(id)

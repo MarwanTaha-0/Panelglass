@@ -110,6 +110,7 @@ class BatchingTranslator @Inject constructor(
     private val lanes = HashMap<LaneKey, Lane>()
     private val lock = Mutex()
 
+    // Only the tests call this wrapper; the app uses translateReading, which also carries what the engine read.
     /** Returns one translated string per region; null means "leave this region alone". */
     suspend fun translate(job: TranslateJob): List<String?> = translateReading(job).map { it?.text }
 

@@ -55,6 +55,7 @@ class ModelHealth(private val now: () -> Long = System::currentTimeMillis) {
     /** The last call to [model] failed less than [QUIET_MS] ago. */
     fun failedLately(model: String): Boolean = seen[model]?.let { !it.ok && now() - it.at < QUIET_MS } ?: false
 
+    // Only the tests ask this; kept because the record is symmetric: a call that worked is as telling as one that failed.
     /** The last call to [model] worked less than [QUIET_MS] ago. */
     fun workedLately(model: String): Boolean = seen[model]?.let { it.ok && now() - it.at < QUIET_MS } ?: false
 

@@ -163,6 +163,7 @@ class StudioRenderer @Inject constructor() {
         val x = box.left * scale + (w - layout.width) / 2f
         val y = box.top * scale + (h - layout.height) / 2f
         canvas.translate(x, y)
+        // The SFX case below cannot fire: SfxRenderer.handles returns at the top of this function. Kept as the fallback.
         val outline = style.outlineWidthPx.takeIf { it > 0f } ?: if (b.kind == RegionKind.SFX) tp.textSize / scale * 0.14f else 0f
         if (outline > 0f) {
             val sp = p.stroke

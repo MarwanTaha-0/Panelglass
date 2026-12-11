@@ -54,6 +54,7 @@ interface TextDetector {
     /** [recognizers] false: only what [detectPage] with `read = false` needs (the container model). */
     suspend fun warmUp(lang: Lang, recognizers: Boolean) = warmUp(lang)
 
+    // Not called by the app: a detector lives as long as the process. The interface keeps it for a memory release.
     fun close()
 }
 

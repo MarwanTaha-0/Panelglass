@@ -317,6 +317,7 @@ class RegionRenderer @Inject constructor(
 
     // ---- sound effects ---------------------------------------------------------------------
 
+    // Not reached by the app: the reader forces SfxMode.SKIP and the Studio draws effects with SfxRenderer. Kept for the renderer tests.
     /**
      * Overlay the English effect on the original lettering. Geometry comes from PCA over the glyph
      * mask: rotation from the principal axis, size from the extents, area matched to the original.
@@ -455,6 +456,7 @@ class RegionRenderer @Inject constructor(
     }
 }
 
+// Not reached by the app, for the same reason as drawSfx above; kept with it.
 /** The reader's sound-effect face; its lettering comes from [StudioFonts] (Settings › Fonts). */
 object Fonts {
     private val sfx: Typeface by lazy { Typeface.create("sans-serif-black", Typeface.BOLD) }

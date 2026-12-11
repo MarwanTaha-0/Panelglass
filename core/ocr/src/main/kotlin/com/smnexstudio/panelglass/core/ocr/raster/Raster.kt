@@ -10,6 +10,7 @@ class Raster(val width: Int, val height: Int, val argb: IntArray) {
     operator fun get(x: Int, y: Int): Int = argb[y * width + x]
     fun set(x: Int, y: Int, v: Int) { argb[y * width + x] = v }
 
+    // Not called: every caller uses Raster.lum. Kept beside it as the per-pixel form.
     fun luminance(x: Int, y: Int): Int = lum(argb[y * width + x])
 
     fun toGray(): Gray {
@@ -117,6 +118,7 @@ class Stats(val mean: Float, val variance: Float, val count: Int) {
     val stdDev: Float get() = sqrt(variance)
 
     companion object {
+        // Not called: RegionClassifier builds Stats itself. Kept as the generic form a new sampler can use.
         inline fun of(n: Int, value: (Int) -> Int): Stats {
             if (n == 0) return Stats(0f, 0f, 0)
             var s = 0.0; var s2 = 0.0
@@ -168,6 +170,7 @@ object Morphology {
         return out
     }
 
+    // Not called: the eraser computes its own bounds. Kept as the mask helper a cleanup pass will want.
     /** Keeps only the connected components touching at least one mask pixel of [seed]'s bounding centre region; used to drop border noise. */
     fun bounds(mask: GlyphMask): IntRect? {
         var l = Int.MAX_VALUE; var t = Int.MAX_VALUE; var r = -1; var b = -1
