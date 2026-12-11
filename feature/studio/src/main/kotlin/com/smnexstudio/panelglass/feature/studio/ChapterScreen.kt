@@ -192,8 +192,13 @@ class ChapterViewModel @Inject constructor(
 
     /** The missing Google Translate packs, then the run again (it picks up where it stopped). */
     fun downloadPacks(tags: List<String>) = viewModelScope.launch {
-        if (packs.downloadNow(tags)) translator.start(chapterId)
+        packFailed.value = false
+        // A download that failed says so: the button used to do nothing at all, which reads as a dead button.
+        if (packs.downloadNow(tags)) translator.start(chapterId) else packFailed.value = true
     }
+
+    /** A pack download he asked for failed. */
+    val packFailed = MutableStateFlow(false)
 
     fun bubbles(pageId: Long): Flow<List<Bubble>> = repo.bubbles(pageId)
 }
@@ -219,6 +224,7 @@ fun ChapterScreen(
     val others by vm.otherChapters.collectAsStateWithLifecycle()
     val engine by vm.engine.collectAsStateWithLifecycle()
     val run by vm.run.collectAsStateWithLifecycle()
+    val packFailed by vm.packFailed.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf(false) }
     // The chapter's unsaved fields, kept while the sheet is closed; saved or discarded, the draft goes.
     val chapterDrafts = remember { SheetDrafts<ChapterDraft>() }
@@ -273,13 +279,20 @@ fun ChapterScreen(
         val wide = widthClass().wide
         val translation: @Composable () -> Unit = {
             manga?.let { m ->
-                TranslationCard(
-                    engine = engine, src = m.srcLang, tgt = c.language ?: m.tgtLang, pages = pages, run = run,
-                    onTranslate = translate, onTranslateAgain = { confirmAgain = true }, onCancel = vm::cancel,
-                    userPaused = userPaused, onPause = vm::pause, onResume = vm::resume,
-                    onChangeEngine = { onOpenSettings(null) }, onAddKey = { onOpenSettings(it) }, onDownloadPacks = vm::downloadPacks,
-                    onReview = { onReview(c.id, pages.firstOrNull { !it.reviewed }?.index ?: 0) },
-                )
+                Column {
+                    TranslationCard(
+                        engine = engine, src = m.srcLang, tgt = c.language ?: m.tgtLang, pages = pages, run = run,
+                        onTranslate = translate, onTranslateAgain = { confirmAgain = true }, onCancel = vm::cancel,
+                        userPaused = userPaused, onPause = vm::pause, onResume = vm::resume,
+                        onChangeEngine = { onOpenSettings(null) }, onAddKey = { onOpenSettings(it) }, onDownloadPacks = vm::downloadPacks,
+                        onReview = { onReview(c.id, pages.firstOrNull { !it.reviewed }?.index ?: 0) },
+                    )
+                    // A pack download that failed: without this the card looks exactly as it did before the tap.
+                    if (packFailed) Text(
+                        stringResource(UiR.string.pack_failed), fontSize = 13.sp, color = Tokens.ErrorText,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
             }
         }
         Row(Modifier.fillMaxSize()) {
