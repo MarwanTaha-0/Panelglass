@@ -427,6 +427,7 @@
     </plurals>
     <string name="studio_export">Xuất</string>
     <string name="studio_export_downloads">Tải xuống (mặc định)</string>
+    <string name="studio_export_percent">%1$d%%</string>
     <string name="studio_export_default_named">Mặc định: %1$s</string>
     <string name="studio_export_images">Hình ảnh</string>
     <string name="studio_no_space">Không đủ dung lượng: cần khoảng %1$s và còn trống %2$s. Hãy giải phóng dung lượng rồi thử lại.</string>
@@ -674,6 +675,7 @@
     <string name="settings_font_note">Bản dịch trong trình đọc dùng phông chữ này. Tự động chọn phông truyện tranh dành cho ngôn ngữ đích.</string>
     <string name="reader_series_memory">Thuật ngữ &amp; đại từ</string>
     <string name="memory_title">Thuật ngữ &amp; đại từ</string>
+    <string name="memory_notes_counter">%1$d / %2$d</string>
     <string name="memory_scope">Cho %1$s</string>
     <string name="memory_terms">Tên và thuật ngữ</string>
     <string name="memory_empty">Thêm tên nhân vật để luôn được viết giống nhau, và chọn đại từ cho từng người để không lẫn anh ấy với cô ấy.</string>

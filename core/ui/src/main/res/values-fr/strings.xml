@@ -435,6 +435,7 @@
     </plurals>
     <string name="studio_export">Exporter</string>
     <string name="studio_export_downloads">Téléchargements (par défaut)</string>
+    <string name="studio_export_percent">%1$d %%</string>
     <string name="studio_export_default_named">Par défaut : %1$s</string>
     <string name="studio_export_images">Images</string>
     <string name="studio_no_space">Espace insuffisant : il faut environ %1$s et %2$s sont libres. Libérez de l\'espace et réessayez.</string>
@@ -690,6 +691,7 @@
     <string name="settings_font_note">Les traductions du lecteur utilisent cette police. Auto choisit une police de BD adaptée à la langue cible.</string>
     <string name="reader_series_memory">Glossaire et pronoms</string>
     <string name="memory_title">Glossaire et pronoms</string>
+    <string name="memory_notes_counter">%1$d / %2$d</string>
     <string name="memory_scope">Pour %1$s</string>
     <string name="memory_terms">Noms et termes</string>
     <string name="memory_empty">Ajoutez les noms de vos personnages pour qu’ils soient toujours écrits de la même façon, et donnez à chacun un pronom pour ne plus confondre il et elle.</string>

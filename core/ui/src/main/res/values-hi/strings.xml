@@ -435,6 +435,7 @@
     </plurals>
     <string name="studio_export">निर्यात करें</string>
     <string name="studio_export_downloads">डाउनलोड (डिफ़ॉल्ट)</string>
+    <string name="studio_export_percent">%1$d%%</string>
     <string name="studio_export_default_named">डिफ़ॉल्ट: %1$s</string>
     <string name="studio_export_images">छवियाँ</string>
     <string name="studio_no_space">पर्याप्त जगह नहीं है: लगभग %1$s चाहिए और %2$s खाली है। कुछ जगह खाली करके फिर कोशिश करें।</string>
@@ -690,6 +691,7 @@
     <string name="settings_font_note">रीडर में अनुवाद इसी फ़ॉन्ट में दिखते हैं। ऑटो लक्ष्य भाषा के लिए बना कॉमिक फ़ॉन्ट चुनता है।</string>
     <string name="reader_series_memory">शब्दावली और सर्वनाम</string>
     <string name="memory_title">शब्दावली और सर्वनाम</string>
+    <string name="memory_notes_counter">%1$d / %2$d</string>
     <string name="memory_scope">%1$s के लिए</string>
     <string name="memory_terms">नाम और शब्द</string>
     <string name="memory_empty">अपने किरदारों के नाम जोड़ें ताकि वे हमेशा एक जैसे लिखे जाएं, और हर किरदार का सर्वनाम चुनें ताकि पुरुष और स्त्री में गड़बड़ न हो।</string>

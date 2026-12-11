@@ -427,6 +427,7 @@
     </plurals>
     <string name="studio_export">ส่งออก</string>
     <string name="studio_export_downloads">ดาวน์โหลด (ค่าเริ่มต้น)</string>
+    <string name="studio_export_percent">%1$d%%</string>
     <string name="studio_export_default_named">ค่าเริ่มต้น: %1$s</string>
     <string name="studio_export_images">รูปภาพ</string>
     <string name="studio_no_space">พื้นที่ไม่พอ: ต้องใช้ประมาณ %1$s แต่ว่างอยู่ %2$s เพิ่มพื้นที่ว่างแล้วลองอีกครั้ง</string>
@@ -674,6 +675,7 @@
     <string name="settings_font_note">คำแปลในตัวอ่านใช้ฟอนต์นี้ อัตโนมัติจะเลือกฟอนต์การ์ตูนที่เหมาะกับภาษาปลายทาง</string>
     <string name="reader_series_memory">อภิธานศัพท์และสรรพนาม</string>
     <string name="memory_title">อภิธานศัพท์และสรรพนาม</string>
+    <string name="memory_notes_counter">%1$d / %2$d</string>
     <string name="memory_scope">สำหรับ %1$s</string>
     <string name="memory_terms">ชื่อและคำศัพท์</string>
     <string name="memory_empty">เพิ่มชื่อตัวละครเพื่อให้สะกดเหมือนเดิมทุกครั้ง และกำหนดสรรพนามให้แต่ละตัวเพื่อไม่ให้ “เขา” กับ “เธอ” สลับกัน</string>

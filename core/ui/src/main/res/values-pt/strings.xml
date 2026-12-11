@@ -435,6 +435,7 @@
     </plurals>
     <string name="studio_export">Exportar</string>
     <string name="studio_export_downloads">Downloads (padrão)</string>
+    <string name="studio_export_percent">%1$d%%</string>
     <string name="studio_export_default_named">Padrão: %1$s</string>
     <string name="studio_export_images">Imagens</string>
     <string name="studio_no_space">Espaço insuficiente: são necessários cerca de %1$s e há %2$s livres. Libere espaço e tente de novo.</string>
@@ -690,6 +691,7 @@
     <string name="settings_font_note">As traduções do leitor usam esta fonte. Automático escolhe uma fonte de quadrinhos feita para o idioma de destino.</string>
     <string name="reader_series_memory">Glossário e pronomes</string>
     <string name="memory_title">Glossário e pronomes</string>
+    <string name="memory_notes_counter">%1$d / %2$d</string>
     <string name="memory_scope">Para %1$s</string>
     <string name="memory_terms">Nomes e termos</string>
     <string name="memory_empty">Adicione os nomes dos personagens para que sejam sempre escritos do mesmo jeito, e dê a cada um um pronome para que ele e ela não se confundam.</string>

@@ -476,6 +476,7 @@
     </plurals>
     <string name="studio_export">تصدير</string>
     <string name="studio_export_downloads">التنزيلات (الافتراضي)</string>
+    <string name="studio_export_percent">%1$d٪</string>
     <string name="studio_export_default_named">الافتراضي: %1$s</string>
     <string name="studio_export_images">صور</string>
     <string name="studio_no_space">لا توجد مساحة كافية: يلزم نحو %1$s والمتاح %2$s. أفرغ بعض المساحة وحاول مرة أخرى.</string>
@@ -773,6 +774,7 @@
     <string name="settings_font_note">تستخدم الترجمات في القارئ هذا الخط. يختار «تلقائي» خط قصص مصورة مناسبًا للغة الهدف.</string>
     <string name="reader_series_memory">المسرد والضمائر</string>
     <string name="memory_title">المسرد والضمائر</string>
+    <string name="memory_notes_counter">%1$d / %2$d</string>
     <string name="memory_scope">لـ %1$s</string>
     <string name="memory_terms">الأسماء والمصطلحات</string>
     <string name="memory_empty">أضِف أسماء الشخصيات لتُكتب دائمًا بالطريقة نفسها، وحدِّد لكل شخصية ضميرًا حتى لا يختلط «هو» و«هي».</string>

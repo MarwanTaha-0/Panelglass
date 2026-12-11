@@ -435,6 +435,7 @@
     </plurals>
     <string name="studio_export">Exportieren</string>
     <string name="studio_export_downloads">Downloads (Standard)</string>
+    <string name="studio_export_percent">%1$d%%</string>
     <string name="studio_export_default_named">Standard: %1$s</string>
     <string name="studio_export_images">Bilder</string>
     <string name="studio_no_space">Nicht genug Speicher: Benötigt werden etwa %1$s, frei sind %2$s. Gib Speicher frei und versuche es erneut.</string>
@@ -690,6 +691,7 @@
     <string name="settings_font_note">Übersetzungen im Reader verwenden diese Schrift. Automatisch wählt eine Comicschrift für die Zielsprache.</string>
     <string name="reader_series_memory">Glossar &amp; Pronomen</string>
     <string name="memory_title">Glossar &amp; Pronomen</string>
+    <string name="memory_notes_counter">%1$d / %2$d</string>
     <string name="memory_scope">Für %1$s</string>
     <string name="memory_terms">Namen und Begriffe</string>
     <string name="memory_empty">Trage die Namen deiner Figuren ein, damit sie immer gleich geschrieben werden, und gib jeder ein Pronomen, damit er und sie nicht verwechselt werden.</string>

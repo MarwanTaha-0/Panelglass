@@ -798,7 +798,7 @@ private fun ColumnScope.Progress(vm: ExportViewModel, run: ExportRun, onBack: ()
                         progress = { fraction }, modifier = Modifier.size(150.dp), color = Tokens.YellowDeep,
                         trackColor = Tokens.Ink.copy(alpha = 0.08f), strokeWidth = 12.dp,
                     )
-                    Text("${(fraction * 100).toInt()}%", fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 32.sp, color = Tokens.Ink)
+                    Text(numberedString(UiR.string.studio_export_percent, (fraction * 100).toInt()), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 32.sp, color = Tokens.Ink)
                 }
                 Spacer(Modifier.height(14.dp))
                 Text(numberedString(UiR.string.studio_export_pages_of, run.written, run.total), fontFamily = headingFont(), fontWeight = FontWeight.W700, fontSize = 16.sp, color = Tokens.Ink)

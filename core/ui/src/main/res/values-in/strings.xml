@@ -427,6 +427,7 @@
     </plurals>
     <string name="studio_export">Ekspor</string>
     <string name="studio_export_downloads">Download (default)</string>
+    <string name="studio_export_percent">%1$d%%</string>
     <string name="studio_export_default_named">Default: %1$s</string>
     <string name="studio_export_images">Gambar</string>
     <string name="studio_no_space">Penyimpanan tidak cukup: perlu sekitar %1$s dan tersisa %2$s. Kosongkan ruang lalu coba lagi.</string>
@@ -674,6 +675,7 @@
     <string name="settings_font_note">Terjemahan di pembaca memakai font ini. Otomatis memilih font komik yang dibuat untuk bahasa tujuan.</string>
     <string name="reader_series_memory">Glosarium &amp; kata ganti</string>
     <string name="memory_title">Glosarium &amp; kata ganti</string>
+    <string name="memory_notes_counter">%1$d / %2$d</string>
     <string name="memory_scope">Untuk %1$s</string>
     <string name="memory_terms">Nama dan istilah</string>
     <string name="memory_empty">Tambahkan nama tokoh agar selalu ditulis sama, dan beri tiap tokoh kata ganti agar laki-laki dan perempuan tidak tertukar.</string>

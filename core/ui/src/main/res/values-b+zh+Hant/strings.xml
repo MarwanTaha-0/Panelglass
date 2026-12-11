@@ -427,6 +427,7 @@
     </plurals>
     <string name="studio_export">匯出</string>
     <string name="studio_export_downloads">下載（預設）</string>
+    <string name="studio_export_percent">%1$d%%</string>
     <string name="studio_export_default_named">預設：%1$s</string>
     <string name="studio_export_images">圖片</string>
     <string name="studio_no_space">儲存空間不足：大約需要 %1$s，目前可用 %2$s。請釋出一些空間後再試一次。</string>
@@ -674,6 +675,7 @@
     <string name="settings_font_note">閱讀器中的譯文使用此字體。「自動」會選擇適合目標語言的漫畫字體。</string>
     <string name="reader_series_memory">詞彙表與代名詞</string>
     <string name="memory_title">詞彙表與代名詞</string>
+    <string name="memory_notes_counter">%1$d / %2$d</string>
     <string name="memory_scope">適用於 %1$s</string>
     <string name="memory_terms">名字和詞彙</string>
     <string name="memory_empty">加入角色名字，讓譯名始終一致；再為每個角色指定代名詞，「他」和「她」就不會混淆。</string>

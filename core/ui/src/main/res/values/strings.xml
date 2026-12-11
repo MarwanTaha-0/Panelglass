@@ -497,6 +497,7 @@
     </plurals>
     <string name="studio_export">Export</string>
     <string name="studio_export_downloads">Downloads (default)</string>
+    <string name="studio_export_percent">%1$d%%</string>
     <string name="studio_export_default_named">Default: %1$s</string>
     <string name="studio_export_images">Images</string>
     <string name="studio_no_space">Not enough storage: this needs about %1$s and %2$s is free. Free some space and try again.</string>
@@ -764,6 +765,7 @@
     <string name="settings_font_note">Translations in the reader use this font. Auto picks a comic font made for the language you translate into.</string>
     <string name="reader_series_memory">Glossary &amp; pronouns</string>
     <string name="memory_title">Glossary &amp; pronouns</string>
+    <string name="memory_notes_counter">%1$d / %2$d</string>
     <string name="memory_scope">For %1$s</string>
     <string name="memory_terms">Names and terms</string>
     <string name="memory_empty">Add your characters’ names so they are always spelled the same way, and give each one a pronoun so he and she are not mixed up.</string>

@@ -435,6 +435,7 @@
     </plurals>
     <string name="studio_export">Exportar</string>
     <string name="studio_export_downloads">Descargas (predeterminado)</string>
+    <string name="studio_export_percent">%1$d%%</string>
     <string name="studio_export_default_named">Predeterminada: %1$s</string>
     <string name="studio_export_images">Imágenes</string>
     <string name="studio_no_space">No hay suficiente espacio: se necesitan unos %1$s y hay %2$s libres. Libera espacio e inténtalo de nuevo.</string>
@@ -690,6 +691,7 @@
     <string name="settings_font_note">Las traducciones del lector usan esta fuente. Automático elige una fuente de cómic hecha para el idioma de destino.</string>
     <string name="reader_series_memory">Glosario y pronombres</string>
     <string name="memory_title">Glosario y pronombres</string>
+    <string name="memory_notes_counter">%1$d / %2$d</string>
     <string name="memory_scope">Para %1$s</string>
     <string name="memory_terms">Nombres y términos</string>
     <string name="memory_empty">Añade los nombres de tus personajes para que siempre se escriban igual, y dale a cada uno un pronombre para que él y ella no se confundan.</string>

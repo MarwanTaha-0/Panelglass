@@ -105,7 +105,7 @@ fun SeriesMemorySheet(
                 value = draft, onValueChange = { draft = it.take(TranslationNotes.MAX_CHARS) },
                 placeholder = { Text(stringResource(R.string.memory_notes_hint)) },
                 minLines = 3, maxLines = 6,
-                supportingText = { Text("${draft.length} / ${TranslationNotes.MAX_CHARS}") },
+                supportingText = { Text(numberedString(R.string.memory_notes_counter, draft.length, TranslationNotes.MAX_CHARS)) },
                 shape = RoundedCornerShape(14.dp), colors = fieldColors(), modifier = Modifier.fillMaxWidth(),
             )
             Text(
