@@ -55,7 +55,7 @@ class ReaderBarArabicRtlTest {
         val middle = compose.activity.window.decorView.width / 2f
         val back = compose.onNodeWithContentDescription(string(UiR.string.cd_back)).fetchSemanticsNode()
         val menu = compose.onNodeWithContentDescription(string(UiR.string.cd_more)).fetchSemanticsNode()
-        val shield = compose.onNodeWithContentDescription(string(UiR.string.reader_adblock_on)).fetchSemanticsNode()
+        val shield = compose.onNodeWithContentDescription(string(UiR.string.reader_adblock_turn_off)).fetchSemanticsNode()
         val address = compose.onNodeWithText(ADDRESS).fetchSemanticsNode()
         assertTrue(
             "the way out has to sit at the right edge; it starts at ${back.left()} of a $middle px middle",
@@ -86,7 +86,7 @@ class ReaderBarEnglishRtlTest {
         val middle = compose.activity.window.decorView.width / 2f
         val back = compose.onNodeWithContentDescription(string(UiR.string.cd_back)).fetchSemanticsNode()
         val menu = compose.onNodeWithContentDescription(string(UiR.string.cd_more)).fetchSemanticsNode()
-        val shield = compose.onNodeWithContentDescription(string(UiR.string.reader_adblock_on)).fetchSemanticsNode()
+        val shield = compose.onNodeWithContentDescription(string(UiR.string.reader_adblock_turn_off)).fetchSemanticsNode()
         val address = compose.onNodeWithText(ADDRESS).fetchSemanticsNode()
         assertTrue("the way out has to sit at the left edge; it starts at ${back.left()}", back.left() < middle)
         assertTrue("the menu has to sit at the right end; it starts at ${menu.left()}", menu.left() > middle)
