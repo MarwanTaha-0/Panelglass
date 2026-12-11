@@ -92,20 +92,12 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-  # The unit tests and the pictures a screen is reviewed by, in one job.
-  #
-  # They used to be two jobs, chained, and each paid its own classpath warm-up: 3m50s in this one and 4m05s in the
-  # screenshots job on run 284, for the same modules and the same plugin resolution. Measured on that run, the two jobs
-  # cost 8m42s and 6m19s one after the other; merged, the warm-up happens once and the draw runs on a warm classpath.
-  # They stay after the apk job rather than beside it, because all of these jobs resolve the same Robolectric and
-  # Android artefacts and Maven Central answers 429 when they ask at once.
-  #
-  # The draw still runs even when a test fails: a red run that also shows the screens is worth more than a red run that
-  # stops, and the verdict at the end is what decides the job either way.
   tests:
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    needs: apk
+    # Side by side with the other two, not behind them: he wants the whole verdict in the time of the slowest job. The
+    # price is that all three resolve the same Robolectric and Android artefacts at once, which is what Maven Central
+    # answers with a 429 - so every fetch below is wrapped in a bounded retry rather than left to fail the job.
     steps:
       - uses: actions/checkout@v4
 
@@ -149,27 +141,27 @@ jobs:
           done
           echo "PANELGLASS_ROBOLECTRIC_ARGS=-x :robolectricRuntimeJars" >> "$GITHUB_ENV"
 
-      # One warm-up for both steps that follow it, and it includes the runtime jars the draw needs. This job starts with
-      # a cold Gradle home, so it resolves the build's own plugins from the plugin portal on every run: run 261 lost the
-      # screenshots job three times to "Plugin [id: 'com.google.devtools.ksp'] was not found in any of the following
-      # sources" while the apk and tests jobs in the same run both passed, which is a cold job eating a transient
-      # answer. A failure here is not a failure of the commit, because the steps below resolve it again.
-      - name: Warm the plugin and test classpaths
+      # Gradle's own resolution of the test classpaths is warmed here, with the same bounded patience the tests job
+      # uses: run 220 lost the whole screenshots job to a 429 on nativeruntime-dist-compat. A failure here is not a
+      # failure of the commit, because the draw step resolves it again.
+      #
+      # Robolectric's runtime jars are no longer downloaded here or at test time: build.gradle.kts resolves them with
+      # Gradle into build/robolectric-runtime and every test task runs Robolectric offline against that directory. The
+      # curl warm-up that used to live in this step lost the race it was written for - run 257 skipped the SDK 34 jar on
+      # a 429 and the tests fetched it themselves and failed.
+      - name: Warm the test classpaths
         run: |
           ./gradlew :feature:studio:compileDebugUnitTestKotlin :feature:browser:compileDebugUnitTestKotlin \
-            :robolectricRuntimeJars ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
             --no-configuration-cache -q \
             -Dorg.gradle.internal.repository.max.retries=5 \
-            -Dorg.gradle.internal.repository.initial.backoff=2000 || echo "classpath warm-up skipped"
+            -Dorg.gradle.internal.repository.initial.backoff=1000 || echo "classpath warm-up skipped"
 
-      # The same retry and backoff as before: Maven Central answers 429 when this workflow's jobs resolve the same
-      # dependencies, and a rate limit that clears in a second must not be reported as a failing commit. Gradle's own
-      # retries do not cover every case: run 233 lost this job to a 429 on nativeruntime-dist-compat while resolving the
-      # hilt aggregate for two modules, with those flags in place. So the run itself is retried, and only when the log
-      # shows a dependency that could not be fetched. A test that failed is never retried.
+      # The same retry and backoff ci.yml uses: Maven Central answers 429 when this workflow's three jobs resolve the
+      # same dependencies at once, and a rate limit that clears in a second must not be reported as a failing commit.
+      # Gradle's own retries do not cover every case: run 233 lost this job to a 429 on nativeruntime-dist-compat while
+      # resolving the hilt aggregate for two modules, with those flags in place. So the run itself is retried, and only
+      # when the log shows a dependency that could not be fetched. A test that failed is never retried.
       - name: Run the unit tests
-        id: tests
-        continue-on-error: true
         run: |
           set -uo pipefail
           log="$RUNNER_TEMP/unit-tests.log"
@@ -194,15 +186,76 @@ jobs:
             exit 1
           done
 
-      # The pictures a screen is reviewed by. Its own step, run even when a test failed, so a red run still shows what
-      # the screen looks like.
-      - name: Draw the screens
-        id: screens
+      - name: Upload the test results
         if: always()
-        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results
+          path: |
+            **/build/test-results/testDebugUnitTest/**
+            **/build/test-results/test/**
+          if-no-files-found: warn
+          retention-days: 14
+
+  # The pictures a screen is reviewed by: the gate's questions drawn by a Robolectric render and uploaded, because the
+  # machine that writes the code cannot build this module. Its own job so a render that the graphics stack refuses is
+  # noticed here rather than by failing the tests.
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # The same jar cache the tests job has, for the same reason: this job's draw step is the one that kept losing
+      # runs 262 and 266 to the 429 on the runtime jar.
+      - name: Key the runtime cache on the versions the build asks for
+        id: robolectric-versions
+        run: echo "key=$(grep -oE '[0-9]+-robolectric-[0-9]+-i7' build.gradle.kts | paste -sd- -)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the Robolectric runtime jars
+        id: robolectric-cache
+        uses: actions/cache@v4
+        with:
+          path: build/robolectric-runtime
+          key: robolectric-runtime-${{ steps.robolectric-versions.outputs.key }}
+
+      # A hit only counts if every jar the build asks for is really there: a copy that failed part way can leave two of
+      # the three behind, and excluding the task on a hit would then hand Robolectric an offline directory with a jar
+      # missing. Anything short of all three falls through to the normal fetch.
+      - name: Trust the cache only if all three jars are on disk
+        if: steps.robolectric-cache.outputs.cache-hit == 'true'
         run: |
-          # Six bounded attempts too: a draw that waits out a portal or Maven outage is cheaper than a red run that
-          # costs him another round of waiting for a picture.
+          for v in $(grep -oE '[0-9]+-robolectric-[0-9]+-i7' build.gradle.kts); do
+            if [ ! -s "build/robolectric-runtime/android-all-instrumented-$v.jar" ]; then
+              echo "the cache is missing $v, so it is fetched again"
+              exit 0
+            fi
+          done
+          echo "PANELGLASS_ROBOLECTRIC_ARGS=-x :robolectricRuntimeJars" >> "$GITHUB_ENV"
+
+      # The same warm-up the tests job has, for the same reason and one more: this job starts with a cold Gradle home, so
+      # it resolves the build's own plugins from the plugin portal on every run. Run 261 lost this job three times in a
+      # row to "Plugin [id: 'com.google.devtools.ksp'] was not found in any of the following sources" while the apk and
+      # tests jobs in the same run both passed, which is a cold job eating a transient answer, not a broken screen.
+      - name: Warm the plugin and test classpaths
+        run: |
+          ./gradlew :feature:studio:compileDebugUnitTestKotlin :feature:browser:compileDebugUnitTestKotlin \
+            :robolectricRuntimeJars ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
+            --no-configuration-cache -q \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 || echo "classpath warm-up skipped"
+
+      - name: Draw the screens
+        run: |
+          # Six bounded attempts too: a screenshot job that waits out a portal or Maven outage is cheaper than a red
+          # run that costs him another round of waiting for a picture.
           for attempt in 1 2 3 4 5 6; do
             if ./gradlew :feature:studio:testDebugUnitTest :feature:browser:testDebugUnitTest \
                 ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
@@ -221,36 +274,13 @@ jobs:
           done
           exit 1
 
-      - name: Upload the test results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: unit-test-results
-          path: |
-            **/build/test-results/testDebugUnitTest/**
-            **/build/test-results/test/**
-          if-no-files-found: warn
-          retention-days: 14
-
-      # Every screenshot test in the repository, not only the two globs drawn above: the frame tests added since the
-      # job was written write into the same directories and are what most reviews look at.
       - name: Upload the screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: screenshots
           path: |
-            **/build/screenshots/
-          if-no-files-found: warn
+            feature/studio/build/screenshots/
+            feature/browser/build/screenshots/
+          if-no-files-found: error
           retention-days: 14
-
-      # The verdict belongs to the commit: a failed test or a screen that would not draw is red here, once, rather than
-      # in whichever step happened to run first.
-      - name: Verdict
-        if: always()
-        run: |
-          if [ "${{ steps.tests.outcome }}" != "success" ] || [ "${{ steps.screens.outcome }}" != "success" ]; then
-            echo "tests: ${{ steps.tests.outcome }}, screens: ${{ steps.screens.outcome }}"
-            exit 1
-          fi
-          echo "tests: success, screens: success"
