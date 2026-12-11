@@ -144,7 +144,13 @@ internal fun ReaderTopBar(
                 if (adBlockEnabled) Icons.Filled.Shield else Icons.Outlined.Shield,
                 contentDescription = stringResource(if (adBlockEnabled) UiR.string.reader_adblock_on else UiR.string.reader_adblock_off),
                 tint = if (adBlockEnabled) Tokens.Yellow else Tokens.InkFaint,
-                modifier = Modifier.size(16.dp).combinedClickable(onClick = {}, onLongClick = onToggleAdBlock),
+                // The whole 48 dp is the target and the glyph stays 16 dp: a tap toggles the shield, and the long press
+                // that used to be the only way to reach it still works. A 16 dp icon with an empty onClick read as a
+                // control and did nothing, which is worse than not being one.
+                modifier = Modifier
+                    .size(48.dp)
+                    .combinedClickable(onClick = onToggleAdBlock, onLongClick = onToggleAdBlock)
+                    .padding(16.dp),
             )
             Spacer(Modifier.size(8.dp))
             BasicTextField(
@@ -501,8 +507,10 @@ fun ReaderScreen(
         // ---- blocked-requests strip --------------------------------------------------------
         if (ui.blockedCount > 0 && !ui.stripDismissed) {
             Row(
-                Modifier.fillMaxWidth().height(32.dp)
-                    .combinedClickable(onClick = {}, onLongClick = { vm.toggleAdBlock() })
+                // Same rule as the shield it reports on: a tap toggles, and the row keeps a finger-sized height instead
+                // of the 32 dp it used to ask for.
+                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .combinedClickable(onClick = { vm.toggleAdBlock() }, onLongClick = { vm.toggleAdBlock() })
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
