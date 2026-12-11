@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.feature.browser.web
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
+import android.os.Looper
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import androidx.test.core.app.ApplicationProvider
@@ -16,6 +17,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import java.time.Duration
 
 /**
  * The reader's navigation policy (CLAUDE.md › Rules: https only, pop-ups, blocked hosts): which page navigations,
@@ -101,10 +103,34 @@ class NavigationPolicyTest {
 
     // ---- cross-site and blocked hosts ----------------------------------------------------------------------
 
-    @Test fun aScriptDrivenCrossSiteNavigationIsAPopupAndIsBlocked() {
-        assertTrue(navigate(Req("https://elsewhere.example.org/landing", gesture = false)))
-        assertFalse("a tapped link to another site is the reader's choice", navigate(Req("https://elsewhere.example.org/landing", gesture = true)))
-        assertFalse("a server redirect is not a pop-up", navigate(Req("https://elsewhere.example.org/landing", gesture = false, redirect = true)))
+    /**
+     * A main-frame navigation is the reader going somewhere, not an ad: a script's own cross-site jump, a tapped link and
+     * a server redirect all load, and none of them is counted as something that was blocked.
+     */
+    @Test fun aCrossSiteNavigationIsANavigationAndNotAnAd() {
+        assertFalse("a script's own cross-site jump", navigate(Req("https://elsewhere.example.org/landing", gesture = false)))
+        assertFalse("a tapped link to another site", navigate(Req("https://elsewhere.example.org/landing", gesture = true)))
+        assertFalse("a server redirect", navigate(Req("https://elsewhere.example.org/landing", gesture = false, redirect = true)))
+        assertEquals("nothing was reported to him as an ad", 0, client.blockedCount)
+    }
+
+    /**
+     * The return leg of a sign-in: the provider sends him back with a script of its own, which has no tap and is no server
+     * redirect. It used to be refused as a pop-up, so the sign-in never finished and the strip claimed an ad was blocked.
+     */
+    @Test fun theReturnLegOfASignInLoadsAndIsNotCountedAsAnAd() {
+        navigate(Req("https://accounts.example.org/o/oauth2/auth?client_id=reader", gesture = true))
+        client.onPageStarted(view, "https://accounts.example.org/o/oauth2/auth?client_id=reader", null)
+        counts.clear()
+        assertFalse(navigate(Req("https://read.comics.example.com/callback?code=1", gesture = false)))
+        assertEquals(0, client.blockedCount)
+        assertTrue("the screen was told something was blocked: $counts", counts.isEmpty())
+    }
+
+    /** A site that moved to a new domain sends him there by itself, with no tap of his own. */
+    @Test fun aSiteThatMovedToANewDomainLoads() {
+        assertFalse(navigate(Req("https://read-comics.example.net/series/1", gesture = false)))
+        assertEquals(0, client.blockedCount)
     }
 
     /** "Click anywhere" handlers send the first tap to an ad network: a blocked host never gets the reader. */
@@ -113,6 +139,29 @@ class NavigationPolicyTest {
         assertEquals(1, client.blockedCount)
         client.adBlockEnabled = false
         assertFalse(navigate(Req("https://ads.example.net/click", gesture = true)))
+    }
+
+    /**
+     * A single-page app changes chapter with pushState and no page load, so the history update is the only place the page
+     * he is actually on can change. Left at the first load, "the same site" meant the site he had already left.
+     */
+    @Test fun aSinglePageAppChapterChangeMovesWhatCountsAsTheSameSite() {
+        client.doUpdateVisitedHistory(view, "https://www.other.example.org/ch/5", false)
+        assertTrue(
+            "a window to the site he is actually reading",
+            client.allowsNewWindow(Uri.parse("https://www.other.example.org/ch/6"), userGesture = true),
+        )
+        assertFalse(
+            "a window back to the site he left",
+            client.allowsNewWindow(Uri.parse("https://read.comics.example.com/ch/6"), userGesture = true),
+        )
+    }
+
+    /** The same stale host let an ad host through: it was only cross-site against the page he had already left. */
+    @Test fun aBlockedHostIsStillAnAdAfterASinglePageAppChapterChange() {
+        client.doUpdateVisitedHistory(view, "https://www.other.example.org/ch/5", false)
+        assertTrue(navigate(Req("https://banner.comics.example.com/x")))
+        assertEquals(1, client.blockedCount)
     }
 
     @Test fun subFrameNavigationsAreLeftToTheWebView() {
@@ -142,7 +191,21 @@ class NavigationPolicyTest {
         assertNull(client.shouldInterceptRequest(view, Req("https://img.comics.example.com/page1.jpg", main = false)))
         client.adBlockEnabled = false
         assertNull(client.shouldInterceptRequest(view, Req("https://ads.example.net/b.gif", main = false)))
+        // The second block lands inside the count's window, so it reaches the screen on the window's own update.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(BLOCKED_UPDATE_WINDOW_MS * 4))
         assertEquals(listOf(1, 2), counts)
+    }
+
+    /**
+     * A page with hundreds of ad requests must not push one screen update per request: the count is folded into a few
+     * updates, and the last one is the real total, so what he reads is still how many requests were blocked.
+     */
+    @Test fun aPageFullOfAdRequestsDoesNotUpdateTheScreenOncePerRequest() {
+        repeat(200) { client.shouldInterceptRequest(view, Req("https://ads.example.net/$it.gif", main = false)) }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(BLOCKED_UPDATE_WINDOW_MS * 8))
+        assertEquals(200, client.blockedCount)
+        assertEquals("the number on screen is the number that was blocked", 200, counts.last())
+        assertTrue("200 blocked requests told the screen ${counts.size} times", counts.size <= 10)
     }
 
     @Test fun aNewPageResetsTheBlockedCount() {
@@ -151,5 +214,73 @@ class NavigationPolicyTest {
         client.onPageStarted(view, "https://read.comics.example.com/series/2", null)
         assertEquals(0, client.blockedCount)
         assertEquals(0, counts.last())
+    }
+}
+
+/**
+ * The blocked count on its way to the screen: a handful of updates per burst of blocked requests, and the real total at
+ * the end, so what the reader reads is still how many requests were blocked.
+ */
+class BlockedCountThrottleTest {
+    /** The main thread's queue, driven by hand so the timing is checked instead of waited for. */
+    private class ManualTimer : CountTimer {
+        private val queue = mutableListOf<Pair<Long, Runnable>>()
+
+        override fun postDelayed(delayMs: Long, task: Runnable) { queue += delayMs to task }
+
+        override fun cancel(task: Runnable) { queue.removeAll { it.second === task } }
+
+        fun waiting(): Int = queue.size
+
+        fun run() {
+            val due = queue.toList()
+            queue.clear()
+            due.forEach { it.second.run() }
+        }
+    }
+
+    private val shown = mutableListOf<Int>()
+    private val timer = ManualTimer()
+    private var now = 0L
+    private val throttle = BlockedCountThrottle(
+        deliver = { shown += it },
+        timer = timer,
+        windowMs = 250L,
+        clock = { now },
+    )
+
+    @Test fun theFirstBlockOfAPageIsShownAtOnce() {
+        throttle.report(1)
+        assertEquals(listOf(1), shown)
+        assertEquals("nothing left waiting", 0, timer.waiting())
+    }
+
+    @Test fun aBurstOfBlocksIsOneMoreUpdateAndTheRealTotal() {
+        repeat(300) { throttle.report(it + 1) }
+        assertEquals("one update for the whole burst", listOf(1), shown)
+        assertEquals("one update waiting", 1, timer.waiting())
+        now = 250L
+        timer.run()
+        assertEquals(listOf(1, 300), shown)
+        assertEquals(0, timer.waiting())
+    }
+
+    @Test fun aNewPageStartsOverAndDropsWhatTheOldPageQueued() {
+        throttle.report(1)
+        throttle.report(2)
+        throttle.showNow(0)
+        now = 1_000L
+        timer.run()
+        assertEquals("the old page's queued count never lands on the new one", listOf(1, 0), shown)
+        throttle.report(1)
+        assertEquals("the new page's first block is shown at once again", listOf(1, 0, 1), shown)
+    }
+
+    @Test fun aCountThatWaitedOutTheWindowIsShownAtOnce() {
+        throttle.report(1)
+        now = 1_000L
+        throttle.report(2)
+        assertEquals(listOf(1, 2), shown)
+        assertEquals(0, timer.waiting())
     }
 }

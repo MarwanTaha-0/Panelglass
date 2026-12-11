@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -45,6 +48,20 @@ class MangaWebViewClient(
     private val blocked = AtomicInteger(0)
     val blockedCount: Int get() = blocked.get()
 
+    private val mainThread = Handler(Looper.getMainLooper())
+
+    /**
+     * The count the screen hears about: at most one update per [BLOCKED_UPDATE_WINDOW_MS] while requests keep coming,
+     * and never short of the real total.
+     */
+    private val blockedUpdates = BlockedCountThrottle(
+        deliver = listener::onBlockedCountChanged,
+        timer = object : CountTimer {
+            override fun postDelayed(delayMs: Long, task: Runnable) { mainThread.postDelayed(task, delayMs) }
+            override fun cancel(task: Runnable) { mainThread.removeCallbacks(task) }
+        },
+    )
+
     // ---- navigation policy ---------------------------------------------------------------
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -63,8 +80,11 @@ class MangaWebViewClient(
         // A known ad host never gets the whole reader, tap or not: pages hang "click anywhere" handlers on the art
         // that send the first tap to an ad network.
         if (crossSite && adBlockEnabled && blockList.blocks(url)) { countBlocked(); return true }
-        // Script-driven cross-site navigation without a tap is a popup or redirect ad.
-        if (crossSite && !request.hasGesture() && !request.isRedirect) { countBlocked(); return true }
+        // Everything else is a navigation and is left to load. A page that signs him in and sends him back, a site that
+        // has moved to a new domain and a pop-under replace the page in exactly the same way: no tap of their own and no
+        // server redirect to tell them apart, so the destination host is the only thing that can be judged, and only the
+        // lists can judge it (above). Refusing the rest killed the return leg of a sign-in and every site that moved,
+        // and told him an ad had been blocked when in fact his page had not opened at all.
         // https only: an http link is followed as its https upgrade (cleartext is off app-wide, so it would only fail).
         // A server redirect down to http is left to fail: upgrading it would loop against that redirect.
         if (scheme == "http" && !request.isRedirect) { WebUrl.https(url.toString())?.let { view.loadUrl(it) }; return true }
@@ -84,7 +104,7 @@ class MangaWebViewClient(
         return ok
     }
 
-    private fun countBlocked() = listener.onBlockedCountChanged(blocked.incrementAndGet())
+    private fun countBlocked() = blockedUpdates.report(blocked.incrementAndGet())
 
     /** Same registrable domain (`a.example.co.jp` and `b.example.co.jp`, not `a.co.jp` and `b.co.jp`). */
     private fun sameSite(a: String?, b: String?): Boolean {
@@ -97,7 +117,7 @@ class MangaWebViewClient(
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
         val url = request.url
         if (adBlockEnabled && blockList.blocks(url)) {
-            listener.onBlockedCountChanged(blocked.incrementAndGet())
+            countBlocked()
             return empty(request)
         }
         return null
@@ -121,7 +141,7 @@ class MangaWebViewClient(
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
         pageHost = Uri.parse(url).host ?: ""
         blocked.set(0)
-        listener.onBlockedCountChanged(0)
+        blockedUpdates.showNow(0)
         listener.onPageStarted(url)
         view.evaluateJavascript(COSMETIC_CSS, null)
         view.evaluateJavascript(bridgeScript, null)
@@ -140,6 +160,11 @@ class MangaWebViewClient(
     }
 
     override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+        // A single-page app changes chapter with pushState and no page load, so this is the only place the page he is
+        // actually on can change. Left at the first load, "the same site" kept meaning the site he had already left,
+        // and every window or navigation after that was judged against it.
+        val host = Uri.parse(url).host
+        if (!host.isNullOrEmpty()) pageHost = host
         listener.onProgressUrl(url)
     }
 
@@ -171,5 +196,87 @@ class MangaWebViewClient(
             '{display:none!important;visibility:hidden!important}';
             var root=document.head||document.documentElement;if(root){root.appendChild(s);}else{document.addEventListener('DOMContentLoaded',function(){(document.head||document.documentElement).appendChild(s);});}})();
         """.trimIndent()
+    }
+}
+
+/**
+ * Where the blocked count's trailing update is sent from: the main thread in the app, a queue of its own in a test.
+ */
+internal interface CountTimer {
+    fun postDelayed(delayMs: Long, task: Runnable)
+    fun cancel(task: Runnable)
+}
+
+/** How long the blocked count holds before telling the screen again while requests keep being blocked. */
+internal const val BLOCKED_UPDATE_WINDOW_MS = 250L
+
+/**
+ * Turns a burst of blocked requests into a handful of updates for the screen, and always ends on the real total.
+ *
+ * [MangaWebViewClient.shouldInterceptRequest] runs on a background thread for every subresource a page asks for, and
+ * every blocked request used to go straight into the reader's whole UI state: a page with hundreds of ad requests
+ * produced hundreds of state emissions, each recomposing the screen while he scrolled. The first count of a burst still
+ * goes out at once, then at most one update per [windowMs], and the last one carries the exact total - so the number he
+ * reads is still the number of requests that were blocked, just told to the screen a few times instead of hundreds.
+ *
+ * [showNow] is a page load: the count starts over, and nothing queued for the page he left can land after it.
+ */
+internal class BlockedCountThrottle(
+    private val deliver: (Int) -> Unit,
+    private val timer: CountTimer,
+    private val windowMs: Long = BLOCKED_UPDATE_WINDOW_MS,
+    private val clock: () -> Long = { SystemClock.elapsedRealtime() },
+) {
+    private val lock = Any()
+
+    /** When the screen last heard a count, or null when the next one is due at once. */
+    private var deliveredAt: Long? = null
+
+    /** The newest count the screen has not heard yet. */
+    private var pending: Int? = null
+
+    private val flush = Runnable { flushPending() }
+
+    /** A blocked request: shown now if the last update is older than [windowMs], else folded into the next one. */
+    fun report(count: Int) {
+        var show: Int? = null
+        synchronized(lock) {
+            val last = deliveredAt
+            val at = clock()
+            if (last == null || at - last >= windowMs) {
+                timer.cancel(flush)
+                pending = null
+                deliveredAt = at
+                show = count
+            } else {
+                pending = count
+                timer.cancel(flush)
+                timer.postDelayed(windowMs - (at - last), flush)
+            }
+        }
+        show?.let(deliver)
+    }
+
+    /** A new page: the count starts over and anything still queued belongs to the page he left. */
+    fun showNow(count: Int) {
+        synchronized(lock) {
+            timer.cancel(flush)
+            pending = null
+            deliveredAt = null
+        }
+        deliver(count)
+    }
+
+    private fun flushPending() {
+        var show: Int? = null
+        synchronized(lock) {
+            val count = pending
+            if (count != null) {
+                pending = null
+                deliveredAt = clock()
+                show = count
+            }
+        }
+        show?.let(deliver)
     }
 }
