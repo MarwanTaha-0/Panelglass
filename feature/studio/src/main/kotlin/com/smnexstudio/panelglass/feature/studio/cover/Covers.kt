@@ -83,6 +83,14 @@ class Covers @Inject constructor(
     /** Bumped on every save or clear: lists showing covers read them again. */
     val version = MutableStateFlow(0)
 
+    /** The client web covers are fetched with: the shared one, within a cover's own patience. */
+    private val webClient by lazy {
+        client.newBuilder()
+            .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+    }
+
     fun file(mangaId: Long): File = repo.files.cover(mangaId)
 
     /** The custom cover when there is one. */
@@ -137,8 +145,16 @@ class Covers @Inject constructor(
                 BitmapFactory.decodeFile(source.file.path, BitmapFactory.Options().apply { inSampleSize = sample })
             }
             is CoverSource.Web -> {
+                // A web cover is a picture a search result chose, not one of his: https only, read within a cover's
+                // size and a cover's patience, and refused rather than held in memory when it is more than that. The
+                // shared client's 60 s read is meant for a translation reply, not for one tile of a grid.
+                if (!source.url.startsWith("https://", ignoreCase = true)) return@runCatching null
                 val request = Request.Builder().url(source.url).build()
-                val bytes = client.newCall(request).execute().use { r -> if (r.isSuccessful) r.body?.bytes() else null }
+                val bytes = webClient.newCall(request).execute().use { r ->
+                    val body = r.body
+                    if (!r.isSuccessful || body == null || body.contentLength() > MAX_WEB_COVER_BYTES) null
+                    else body.bytes().takeIf { it.size.toLong() <= MAX_WEB_COVER_BYTES }
+                }
                 if (bytes == null) null else BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
             }
             is CoverSource.Picked -> ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, source.uri)) { d, info, _ ->
@@ -154,5 +170,8 @@ class Covers @Inject constructor(
     companion object {
         const val W = CoverCrop.W
         const val H = CoverCrop.H
+
+        /** Far above a 600 x 900 cover, far below what would cost the phone its memory for one tile. */
+        const val MAX_WEB_COVER_BYTES = 8L * 1024 * 1024
     }
 }
