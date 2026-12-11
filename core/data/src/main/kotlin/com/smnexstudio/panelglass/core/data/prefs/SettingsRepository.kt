@@ -441,7 +441,7 @@ class SettingsRepository @Inject constructor(
         }
     }
 
-    /** [studioBatch] as it changes: the run service follows it to know whether a batch is still going. */
+    // Unused: the run service follows StudioBatchRunner's queue, not this; kept as the read-only view of the record.
     val studioBatchFlow: Flow<BatchQueue?> = dataStore.data.map { it[K.studioBatch]?.let(::batchOf) }
 
     /** What the Studio last exported: the translated pages or the clean ones (`ExportContent` name). */

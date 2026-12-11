@@ -207,6 +207,7 @@ private fun ActionChip(icon: androidx.compose.ui.graphics.vector.ImageVector, te
     }
 }
 
+// Unused: the panels draw their own fields now; kept as the badge variant for a field that needs one again.
 /** A text box with a language badge in front and an optional action icon at its end, as in the review mockup. */
 @Composable
 private fun BadgedField(

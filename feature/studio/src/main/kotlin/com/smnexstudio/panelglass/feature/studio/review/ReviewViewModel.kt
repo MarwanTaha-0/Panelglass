@@ -466,6 +466,7 @@ class ReviewViewModel @Inject constructor(
         ))
     }
 
+    // Unused: the screen reads draftStyle directly; kept as the one place a caller can ask for the style on screen.
     /** The style the editor shows for [b]: the one being changed, else the saved one. */
     fun styleOf(b: Bubble): BubbleStyle = draftStyle.value[b.id] ?: b.style
 
