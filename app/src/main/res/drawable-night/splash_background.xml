@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The dark ground with the mark on its light plate: the same look the system splash draws before this window, so the
+     hand-off from the splash to the app does not flash from dark to light. The plate is the mark's own 120dp plus 24dp
+     of paper on every side, which is how much the plate needs to read as a plate rather than as a border. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_bg" />
+    <item
+        android:width="168dp"
+        android:height="168dp"
+        android:gravity="center">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/splash_plate" />
+            <corners android:radius="38dp" />
+        </shape>
+    </item>
+    <item
+        android:width="120dp"
+        android:height="120dp"
+        android:gravity="center"
+        android:drawable="@drawable/ic_panelglass_logo" />
+</layer-list>

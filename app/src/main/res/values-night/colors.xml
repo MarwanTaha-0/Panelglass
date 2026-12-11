@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The ground the splash opens on when the phone is in dark mode. The app's four dark looks are all this dark, and
+         the window is drawn before the app knows which of them he chose, so one of them stands for all of them. -->
+    <color name="splash_bg">#14120E</color>
+    <!-- The plate the mark sits on: the same paper the light splash is made of, because the mark is ink (#0A1019) and
+         reads on paper at 17.5:1 and on this dark ground at 1.02:1. -->
+    <color name="splash_plate">#F7F5EF</color>
+</resources>

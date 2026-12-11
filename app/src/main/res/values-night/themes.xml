@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The same theme in the dark mode the phone is in: a dark splash ground, the light plate under the mark, and light
+         status and navigation icons so they are visible over it. The other items are the base theme's, copied because a
+         qualified style replaces the whole style rather than the items it names. -->
+    <style name="Theme.Panelglass" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+
+        <!-- Android 12+ Splash Screen -->
+        <item name="android:windowSplashScreenBackground">@color/splash_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_panelglass_logo</item>
+        <!-- The plate the system draws behind the icon; the same one the window background below carries. -->
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/splash_plate</item>
+    </style>
+</resources>
