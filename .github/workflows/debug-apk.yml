@@ -37,12 +37,7 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      # cache-read-only is true on every branch but the default one, so a branch run
-      # restored the dependency cache and never wrote it back. The branch that is being
-      # iterated on is exactly the one whose next run wants what this run resolved.
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-read-only: false
 
       # The key that signs the debug APK, restored from repository secrets into a file that dies with the runner.
       # Without it the build falls back to the key AGP generates per run, which means the APK from one run cannot
@@ -84,6 +79,7 @@ jobs:
 
       - name: Show the APK
         run: |
+          echo "debug APK: arm64-v8a only (release builds keep every ABI)"
           ls -l app/build/outputs/apk/debug/
           sha256sum app/build/outputs/apk/debug/*.apk | tee app/build/outputs/apk/debug/SHA256SUMS.txt
 
@@ -112,12 +108,7 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      # cache-read-only is true on every branch but the default one, so a branch run
-      # restored the dependency cache and never wrote it back. The branch that is being
-      # iterated on is exactly the one whose next run wants what this run resolved.
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-read-only: false
 
       # Robolectric's three runtime jars are a few hundred megabytes together and every run used to fetch all three
       # again: the Gradle home cache in this workflow is read-only (run 266's log says "Gradle User Home cache not
@@ -221,12 +212,7 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      # cache-read-only is true on every branch but the default one, so a branch run
-      # restored the dependency cache and never wrote it back. The branch that is being
-      # iterated on is exactly the one whose next run wants what this run resolved.
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-read-only: false
 
       # The same jar cache the tests job has, for the same reason: this job's draw step is the one that kept losing
       # runs 262 and 266 to the 429 on the runtime jar.
