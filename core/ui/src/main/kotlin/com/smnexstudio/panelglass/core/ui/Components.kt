@@ -33,7 +33,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.PushPin
@@ -179,7 +178,7 @@ fun TokenCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
             // The shadow falls away from the card on the side the card ends: to the right in English, to the left in
             // Arabic. The space it needs is reserved at `end`, so the offset has to follow the same side or the shadow
             // lands under the card and leaves a gap on the other edge.
-            val shadowX = if (LocalLayoutDirection.current == LayoutDirection.Rtl) (-3.5).dp else 3.5.dp
+            val shadowX = shadowShift(3.5.dp, LocalLayoutDirection.current == LayoutDirection.Rtl)
             Box(modifier = modifier.fillMaxWidth().padding(end = 3.5.dp, bottom = 3.5.dp)) {
                 Box(
                     Modifier
@@ -264,7 +263,9 @@ fun PanelCard(
                 Box(
                     Modifier
                         .matchParentSize()
-                        .offset(x = 3.5.dp, y = 3.5.dp)
+                        // The space the shadow needs is reserved at `end`, which the layout direction mirrors, so the
+                        // offset has to follow the same side: pinned to the right it landed under the card in Arabic.
+                        .offset(x = shadowShift(3.5.dp, LocalLayoutDirection.current == LayoutDirection.Rtl), y = 3.5.dp)
                         .clip(shape)
                         .background(Tokens.Ink),
                 )
