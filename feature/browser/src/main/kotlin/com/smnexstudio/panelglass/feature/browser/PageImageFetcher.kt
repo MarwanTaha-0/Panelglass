@@ -9,6 +9,8 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
+import java.io.ByteArrayOutputStream
 
 /**
  * One page image, fetched by the identity the page itself gave it, so it can be translated whole instead of from a
@@ -30,6 +32,8 @@ class PageImageFetcher(
     private val cookiesFor: (String) -> String?,
     /** The largest side a page image may decode to, so a deliberately huge file cannot exhaust the phone. */
     private val maxSide: Int = MAX_SIDE,
+    /** The most bytes one response may carry, so a page that never ends cannot fill the heap before it is decoded. */
+    private val maxBytes: Long = MAX_BYTES,
 ) {
     /**
      * This fetcher follows redirects itself instead of letting the client do it.
@@ -88,12 +92,43 @@ class PageImageFetcher(
                     Log.i(PREFETCH_LOG_TAG, "prefetch image status=${response.code}")
                     return null
                 }
-                val bytes = response.body?.bytes() ?: return null
+                val bytes = bytesWithin(response) ?: return null
                 return decodeWithin(bytes, maxSide)
             }
         }
         Log.i(PREFETCH_LOG_TAG, "prefetch image too-many-redirects")
         return null
+    }
+
+    /**
+     * The response's body, or null when it is larger than [maxBytes].
+     *
+     * The address is the page's own, so the answer is whatever the site sends - and a swapped-in ad sends whatever it
+     * likes. Read whole, a stream of gigabytes is in the heap before the decoder ever sees a pixel, which is the phone
+     * gone. The declared length is refused before a byte is read, and the bytes are counted again as they arrive,
+     * because a declared length can be a lie.
+     */
+    private fun bytesWithin(response: Response): ByteArray? {
+        val body = response.body ?: return null
+        val declared = body.contentLength()
+        if (declared > maxBytes) {
+            Log.i(PREFETCH_LOG_TAG, "prefetch image refused=too-large")
+            return null
+        }
+        val out = ByteArrayOutputStream(if (declared > 0) minOf(declared, maxBytes).toInt() else CHUNK_BYTES)
+        val buffer = ByteArray(CHUNK_BYTES)
+        body.byteStream().use { input ->
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                if (out.size() + read > maxBytes) {
+                    Log.i(PREFETCH_LOG_TAG, "prefetch image refused=too-large")
+                    return null
+                }
+                out.write(buffer, 0, read)
+            }
+        }
+        return out.toByteArray()
     }
 
     /** Decodes [bytes] no larger than [maxSide] on either side, or null when it is not an image we can read. */
@@ -113,6 +148,15 @@ class PageImageFetcher(
 
         /** How many redirects a page image may take before it is treated as a failure, as a browser would. */
         const val MAX_REDIRECTS = 5
+
+        /**
+         * The most bytes one page image may carry. Far above any page (a long strip is a few megabytes) and far below
+         * what would cost the phone its memory for one picture.
+         */
+        const val MAX_BYTES = 32L * 1024 * 1024
+
+        /** How much is read at a time, and how much is reserved before the first read when the length is unknown. */
+        private const val CHUNK_BYTES = 64 * 1024
     }
 }
 

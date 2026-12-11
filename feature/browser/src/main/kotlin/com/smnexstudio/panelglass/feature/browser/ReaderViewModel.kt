@@ -324,7 +324,9 @@ class ReaderViewModel @Inject constructor(
     internal fun cookieSourceFor(url: String): String? = cookieSource(url)
 
     private val pageImages = PageImageFetcher(
-        client = OkHttpClient(),
+        // A page image has to arrive or fail on its own. Without a deadline a site that drips a byte at a time holds
+        // the fetch open for as long as it likes, and the page behind it is never prepared and never given up on.
+        client = OkHttpClient.Builder().callTimeout(IMAGE_CALL_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS).build(),
         cookiesFor = { url -> cookieSource(url) },
     )
 
@@ -1645,6 +1647,8 @@ class ReaderViewModel @Inject constructor(
     suspend fun blockListAge(): Long = settingsRepo.settings.first().blockListUpdatedAt
 
     private companion object {
+        /** How long one page image may take, from the first byte to the last: a whole fetch, redirects included. */
+        const val IMAGE_CALL_TIMEOUT_SECONDS = 30L
         /** Quiet time after the last scroll event before the viewport counts as settled. */
         const val SETTLE_MS = 450L
         /** Zoom steps smaller than this are the same zoom (WebView reports the scale as a float). */
