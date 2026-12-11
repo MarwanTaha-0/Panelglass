@@ -312,14 +312,14 @@ class SettingsScreenTest {
         screen()
         open(UiR.string.set_page_engine)
         compose.onNodeWithContentDescription(EngineId.GEMINI.uiName(context)).tap()
-        eventually { shown(s(UiR.string.key_title, EngineId.GEMINI.uiName(context))) }
+        eventually { shown(s(UiR.string.key_title, bidiIsolated(EngineId.GEMINI.uiName(context)))) }
         assertEquals(EngineId.GOOGLE, current().engineId)
     }
 
     /** The reader hands a keyed engine over: its key dialog opens and the selection waits for the key. */
     @Test fun arrivingForAKeyOpensTheKeyDialogWithoutSwitching() {
         screen(openKeyFor = EngineId.GEMINI.name)
-        eventually { shown(s(UiR.string.key_title, EngineId.GEMINI.uiName(context))) }
+        eventually { shown(s(UiR.string.key_title, bidiIsolated(EngineId.GEMINI.uiName(context)))) }
         assertEquals(EngineId.GOOGLE, current().engineId)
     }
 
@@ -370,7 +370,7 @@ class SettingsScreenTest {
         open(UiR.string.settings_storage)
         eventually { shown("Stardust") }
         compose.onNodeWithText(s(UiR.string.action_delete)).tap()
-        eventually { shown(s(UiR.string.settings_studio_delete_title, "Stardust")) }
+        eventually { shown(s(UiR.string.settings_studio_delete_title, bidiIsolated("Stardust"))) }
         compose.onNodeWithText(s(UiR.string.action_delete).uppercase()).tap()
         eventually { runBlocking { rig.studio.allMangas().isEmpty() } }
         eventually { shown(s(UiR.string.settings_studio_empty)) }
