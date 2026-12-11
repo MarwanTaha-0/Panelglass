@@ -56,6 +56,14 @@ class StudioBatchRunner @Inject constructor(
     /** The batch as it is going: the run service reads it to stay up between chapters, the UI to show progress. */
     val queue: StateFlow<BatchQueue?> = _queue.asStateFlow()
 
+    private val _waiting = MutableStateFlow<List<BatchQueue>>(emptyList())
+
+    /**
+     * The batches started while another was going, oldest first. Each runs when the one before it ends, whether that end
+     * was a finish, a failure or a cancel: a batch he started is work he asked for, and it used to be dropped instead.
+     */
+    val waiting: StateFlow<List<BatchQueue>> = _waiting.asStateFlow()
+
     /** Guards starting and stopping; the translator's own mutex is never taken here. */
     private val one = Mutex()
     private var job: Job? = null
@@ -84,8 +92,33 @@ class StudioBatchRunner @Inject constructor(
         if (chapterIds.isEmpty()) return
         val queue = BatchQueue.of(chapterIds, now(), sources)
             .copy(folder = folder, sourceSeries = sourceSeries, beside = beside)
+        // A batch started while another is going waits its turn instead of replacing it. Replacing it used to cancel the
+        // running batch's driver and write the new queue over its record, which lost the rest of that batch outright.
+        if (busy()) {
+            _waiting.value = _waiting.value + queue
+            return
+        }
         _queue.value = queue
         launchDrive(queue, resume = false)
+    }
+
+    /** Whether a batch is going right now: a drive in flight, or a queue still marked active. */
+    private fun busy(): Boolean = job?.isActive == true || _queue.value?.active == true
+
+    /**
+     * Starts the batch that has waited longest, if any. Called when a drive ends for any reason, so a batch queued behind
+     * a cancel or a failure still runs rather than sitting there forever.
+     */
+    private fun startNextWaiting() {
+        val next = _waiting.value.firstOrNull() ?: return
+        _waiting.value = _waiting.value.drop(1)
+        _queue.value = next
+        launchDrive(next, resume = false)
+    }
+
+    /** Drops the batches that are waiting, leaving the one that is running alone. */
+    fun clearWaiting() {
+        _waiting.value = emptyList()
     }
 
     /**
@@ -126,13 +159,19 @@ class StudioBatchRunner @Inject constructor(
         // A batch already going is replaced, never run beside: two drivers would hand the translator two chapters.
         job?.cancel()
         job = scope.launch {
-            one.withLock {
-                val saved = if (resume) settings.studioBatch() else null
-                val from = saved?.takeIf { it.active } ?: queue
-                _queue.value = from
-                settings.setStudioBatch(from)
-                if (from.paused) translator.pause()
-                drive(from)
+            try {
+                one.withLock {
+                    val saved = if (resume) settings.studioBatch() else null
+                    val from = saved?.takeIf { it.active } ?: queue
+                    _queue.value = from
+                    settings.setStudioBatch(from)
+                    if (from.paused) translator.pause()
+                    drive(from)
+                }
+            } finally {
+                // Whatever ended the drive, the batch behind it gets its turn. In a finally so a failure cannot leave a
+                // queued batch waiting on a drive that will never run again.
+                startNextWaiting()
             }
         }
     }

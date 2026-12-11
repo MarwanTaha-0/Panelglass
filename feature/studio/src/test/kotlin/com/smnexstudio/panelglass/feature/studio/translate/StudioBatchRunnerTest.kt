@@ -140,6 +140,78 @@ class StudioBatchRunnerTest {
         assertTrue(translated(second))
     }
 
+    /**
+     * A batch started while another is going waits its turn.
+     *
+     * It used to replace the running one: launchDrive cancels the drive in flight and writes the new queue over the
+     * record, so the first batch's remaining chapters were lost with nothing left to resume them from.
+     */
+    @Test fun aSecondBatchWaitsItsTurnInsteadOfReplacingTheOneThatIsGoing() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        val gate = HoldingGate()
+        val runner = StudioBatchRunner(translator().also { it.gate = gate }, repo, settings)
+        runner.start(listOf(first))
+        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+
+        runner.start(listOf(second))
+
+        assertEquals("the running batch is still the one published", listOf(first), runner.queue.value!!.items.map { it.chapterId })
+        assertEquals("and the second is waiting, not dropped", 1, runner.waiting.value.size)
+        assertEquals(listOf(second), runner.waiting.value.first().items.map { it.chapterId })
+        gate.open.complete(Unit)
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertTrue(translated(first))
+        assertTrue(translated(second))
+    }
+
+    /** The batch that was waiting starts by itself when the one before it ends, so nothing sits in the list forever. */
+    @Test fun theWaitingBatchStartsWhenTheRunningOneEnds() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(2)
+        val gate = HoldingGate()
+        val runner = StudioBatchRunner(translator().also { it.gate = gate }, repo, settings)
+        runner.start(listOf(first))
+        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+        runner.start(listOf(second))
+        gate.open.complete(Unit)
+        withTimeout(20_000) { runner.waiting.first { it.isEmpty() } }
+        withTimeout(20_000) { runner.queue.first { it?.items?.all { item -> item.status == BatchStatus.DONE } == true } }
+        assertTrue(translated(first))
+        assertTrue(translated(second))
+    }
+
+    /** A cancel ends the running batch, and the one behind it still gets its turn rather than waiting on a dead drive. */
+    @Test fun cancellingTheRunningBatchStartsTheOneWaiting() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        val gate = HoldingGate()
+        val runner = StudioBatchRunner(translator().also { it.gate = gate }, repo, settings)
+        runner.start(listOf(first))
+        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+        runner.start(listOf(second))
+        gate.open.complete(Unit)
+        runner.cancel()
+        withTimeout(20_000) { runner.queue.first { it?.items?.any { item -> item.chapterId == second } == true } }
+        withTimeout(20_000) { translated(second) }
+    }
+
+    /** Waiting batches can be dropped without touching the one that is running. */
+    @Test fun theWaitingListCanBeCleared() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        val gate = HoldingGate()
+        val runner = StudioBatchRunner(translator().also { it.gate = gate }, repo, settings)
+        runner.start(listOf(first))
+        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+        runner.start(listOf(second))
+        runner.clearWaiting()
+        assertEquals(emptyList<Any>(), runner.waiting.value)
+        assertEquals("the running batch is untouched", listOf(first), runner.queue.value!!.items.map { it.chapterId })
+        gate.open.complete(Unit)
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+    }
+
     /** A save that refuses one chapter and writes nothing: the case the problem record exists for. */
     private class FailingSaver(private val on: Long) : ChapterWriter {
         override suspend fun save(chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean): ChapterSave =
