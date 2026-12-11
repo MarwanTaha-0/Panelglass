@@ -246,6 +246,24 @@ class ReviewSavingTest {
         assertEquals("old 1", stored(b).translatedText)
     }
 
+    /**
+     * A slider dragged with "every bubble" on writes the page on every tick. That is one gesture, so it is one step of
+     * the history: undo takes the whole drag back, and the hundred ticks it was made of do not fill the stack.
+     */
+    @Test fun aDragOverEveryBubbleUndoesAsOneStep() = runBlocking<Unit> {
+        val vm = vm(chapter(1))
+        val b = bubbleOf(vm)
+        suspend fun settled(bold: Boolean) = withTimeout(10_000) { while (stored(b).style.bold != bold) delay(10) }
+        vm.setStyleForAll { it.copy(bold = true) }; settled(true)
+        vm.setStyleForAll { it.copy(bold = false) }; settled(false)
+        vm.setStyleForAll { it.copy(bold = true) }; settled(true)
+        assertTrue("the three ticks are on the page", stored(b).style.bold)
+        vm.undo()
+        settled(false)
+        assertTrue("one undo takes the whole drag back", !stored(b).style.bold)
+        assertTrue("and it was the only step", !vm.canUndo.value)
+    }
+
     // ---- fakes: nothing here translates or cleans ------------------------------------------------------------
 
     private object NoStages : StudioStages {
