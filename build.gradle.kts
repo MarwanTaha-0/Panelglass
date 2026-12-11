@@ -86,21 +86,24 @@ subprojects {
 }
 
 // ---------------------------------------------------------------------------
-// Build-speed measurement. Off unless panelglass.taskTimings is set; one line per
-// task start and end so a CI log says where the time actually went.
+// Build-speed measurement. Off unless panelglass.taskTimings is set, and skipped
+// under the configuration cache (a task listener is not part of the cache).
+// One line per task start and end, so a CI log says where the time went.
 // ---------------------------------------------------------------------------
-if (providers.gradleProperty("panelglass.taskTimings").isPresent) {
+if (providers.gradleProperty("panelglass.taskTimings").isPresent &&
+    !gradle.startParameter.isConfigurationCacheRequested
+) {
     val buildStart = System.nanoTime()
     val taskStart = java.util.concurrent.ConcurrentHashMap<String, Long>()
-    fun since(t: Long) = (System.nanoTime() - t) / 1_000_000
-    gradle.taskGraph.whenReady {
-        println("TIMING configuration ${since(buildStart)}ms")
-    }
-    gradle.taskGraph.beforeTask { task ->
-        taskStart[task.path] = System.nanoTime()
-        println("TIMING start ${task.path} ${since(buildStart)}ms")
-    }
-    gradle.taskGraph.afterTask { task ->
-        println("TIMING end ${task.path} ${since(taskStart[task.path] ?: buildStart)}ms")
-    }
+    gradle.addListener(object : org.gradle.api.execution.TaskExecutionListener {
+        override fun beforeExecute(task: org.gradle.api.Task) {
+            taskStart[task.path] = System.nanoTime()
+            println("TIMING start ${task.path} ${(System.nanoTime() - buildStart) / 1_000_000}ms")
+        }
+
+        override fun afterExecute(task: org.gradle.api.Task, state: org.gradle.api.tasks.TaskState) {
+            val started = taskStart[task.path] ?: buildStart
+            println("TIMING end ${task.path} ${(System.nanoTime() - started) / 1_000_000}ms")
+        }
+    })
 }
