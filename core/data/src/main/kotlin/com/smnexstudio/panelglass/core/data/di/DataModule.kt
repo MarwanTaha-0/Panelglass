@@ -2,8 +2,10 @@ package com.smnexstudio.panelglass.core.data.di
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import com.smnexstudio.panelglass.core.data.db.DatabaseGate
@@ -67,7 +69,14 @@ object DataModule {
 
     @Provides @Singleton
     fun dataStore(@ApplicationContext ctx: Context): DataStore<Preferences> =
-        PreferenceDataStoreFactory.create { ctx.preferencesDataStoreFile("settings") }
+        PreferenceDataStoreFactory.create(
+            // A settings file the platform cannot parse - a write cut short by a full disk is how that happens - used to
+            // make every read throw: the flow behind Settings and every current() call, so the app opened on a crash no
+            // screen could get out of, on every launch, until its data was cleared. The store's own handler answers it:
+            // the unreadable file is replaced with an empty one and the app runs on the defaults, which is exactly what
+            // a phone with no settings file has, and the next write lands.
+            corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+        ) { ctx.preferencesDataStoreFile("settings") }
 
     /** Hardware-backed AES/GCM for API keys; the interface exists so tests can substitute a plain cipher. */
     @Provides @Singleton
