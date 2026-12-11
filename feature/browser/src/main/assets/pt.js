@@ -11,10 +11,12 @@
                SVG: 1, CANVAS: 1, IFRAME: 1, TEMPLATE: 1, KBD: 1, SAMP: 1 };
   // Something to translate: any character that is not space, a digit, ASCII/CJK/full-width punctuation or a symbol.
   var WORD = /[^\s\d!-\/:-@\[-`{-~\u2000-\u206f\u2190-\u2bff\u3000-\u303f\uff01-\uff0f\uff1a-\uff20]/;
-  var records = [];   // id -> {node, original, sent, shown}: sent = handed to the app, shown = our text
+  var records = [];   // id -> {node, original, sent, sentAt, shown}: sent = handed to the app, shown = our text
   var queue = null;   // candidate ids from the last walk, on-screen first
   var dirty = true;
   var observer = null;
+  /** How long a text handed to the app may wait to be written back before it is offered again. */
+  var STALE_MS = 60000;
 
   function skipped(el) {
     // The whole chain, <html> and <body> included: a page can mark "do not translate" on either of them.
@@ -41,8 +43,14 @@
       var id = n.__ptId;
       if (id !== undefined) {
         var rec = records[id];
-        if (rec.shown === null ? rec.sent : n.nodeValue === rec.shown) continue;  // in flight, or showing ours
-        if (rec.shown !== null) { rec.original = n.nodeValue; rec.shown = null; rec.sent = false; }  // page changed it
+        if (rec.shown !== null) {
+          if (n.nodeValue === rec.shown) continue;                            // showing ours
+          rec.original = n.nodeValue; rec.shown = null; rec.sent = false;     // page changed it
+        } else if (rec.sent) {
+          // Handed over and never written back: a cancelled or failed run would otherwise leave it out for good.
+          if (Date.now() - rec.sentAt < STALE_MS) continue;
+          rec.sent = false;
+        }
       }
       if (!WORD.test(n.nodeValue) || !n.parentElement || skipped(n.parentElement)) continue;
       var r = n.parentElement.getBoundingClientRect();
@@ -50,11 +58,20 @@
       if (id === undefined) {
         id = records.length;
         n.__ptId = id;
-        records.push({ node: n, original: n.nodeValue, sent: false, shown: null });
+        records.push({ node: n, original: n.nodeValue, sent: false, sentAt: 0, shown: null });
       }
       (onScreen(n.parentElement, vh) ? first : later).push(id);
     }
     return first.concat(later);
+  }
+
+  // Whether any text was handed to the app and never written back (a cancelled or failed run).
+  function stale() {
+    for (var i = 0; i < records.length; i++) {
+      var r = records[i];
+      if (r.shown === null && r.sent && Date.now() - r.sentAt >= STALE_MS) return true;
+    }
+    return false;
   }
 
   // Whether text runs on from node in that direction on the same line: a sibling, or (inside an inline element such
@@ -89,12 +106,14 @@
 
     collect: function (max) {
       watch();
+      // A batch that was never written back is offered again, even when the page itself has not changed since.
+      if (!dirty && queue !== null && queue.length === 0 && stale()) dirty = true;
       if (dirty || queue === null) { queue = walk(); dirty = false; }
       var out = [], chars = 0;
       while (queue.length && (out.length === 0 || chars + records[queue[0]].original.length <= max)) {
         var rec = records[queue.shift()];
         if (!rec.node.isConnected || rec.sent) continue;
-        rec.sent = true;
+        rec.sent = true; rec.sentAt = Date.now();
         var t = rec.original.trim();
         chars += t.length;
         out.push({ id: rec.node.__ptId, text: t });
