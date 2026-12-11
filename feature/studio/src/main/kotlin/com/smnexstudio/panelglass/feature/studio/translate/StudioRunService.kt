@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.feature.studio.translate
 
+import com.smnexstudio.panelglass.core.ui.westernDigits
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -192,7 +193,7 @@ internal object RunNotifications {
     /** The line under the title: the page in progress, why the run waits, or that it pauses after this page. */
     fun status(
         context: Context, run: ChapterRun?, userPaused: Boolean = false, batch: BatchQueue? = null, now: Long = System.currentTimeMillis(),
-    ): String = when {
+    ): String = westernDigits(when {
         run == null && batch != null && batch.active -> batchText(context, batch, now)
         run == null -> context.getString(UiR.string.studio_waiting)
         run.paused != null -> pausedText(context, run.paused)
@@ -201,7 +202,7 @@ internal object RunNotifications {
         run.phase == RunPhase.TRANSLATING -> context.getString(UiR.string.studio_translating_progress, run.done + 1, run.total)
         run.phase == RunPhase.CLEANING -> context.getString(UiR.string.studio_cleaning_progress, run.done + 1, run.total)
         else -> context.getString(UiR.string.studio_waiting)
-    }
+    })
 
     /**
      * The batch's line: which chapter of how many, the pages done of the batch's pages with the percentage, and a rough
@@ -211,7 +212,7 @@ internal object RunNotifications {
         add(context.getString(UiR.string.studio_batch_chapter, batch.position, batch.size))
         add(context.getString(UiR.string.studio_batch_pages, batch.pagesDone, batch.pagesTotal, batch.percent()))
         batch.etaSeconds(now)?.let { add(context.getString(UiR.string.studio_batch_left, DateUtils.formatElapsedTime(it))) }
-    }.joinToString(" · ")
+    }.joinToString(" · ").let(::westernDigits)
 
     fun pausedText(context: Context, reason: PauseReason): String = when (reason) {
         PauseReason.USER -> context.getString(UiR.string.studio_paused)

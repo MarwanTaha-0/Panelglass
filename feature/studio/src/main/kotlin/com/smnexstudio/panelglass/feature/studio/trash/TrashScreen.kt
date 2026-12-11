@@ -23,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -156,7 +155,7 @@ fun TrashScreen(onBack: () -> Unit, vm: TrashViewModel = hiltViewModel()) {
 @Composable
 private fun subtitle(e: TrashEntry, locale: Locale, context: android.content.Context, keepDays: Int): String {
     val where = when (e.kind) {
-        TrashKind.MANGA -> pluralStringResource(UiR.plurals.studio_chapters, e.chapters, e.chapters)
+        TrashKind.MANGA -> numberedPlural(UiR.plurals.studio_chapters, e.chapters, e.chapters)
         TrashKind.CHAPTER, TrashKind.PAGES ->
             e.number?.let { stringResource(UiR.string.studio_chapter_label, Chapter.formatNumber(it)) }
                 ?: stringResource(UiR.string.studio_chapter_untitled)
@@ -166,7 +165,7 @@ private fun subtitle(e: TrashEntry, locale: Locale, context: android.content.Con
         westernDigits(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(Instant.ofEpochMilli(e.deletedAt).atZone(ZoneId.systemDefault()))),
     )
     val left = numberedPlural(UiR.plurals.studio_trash_days_left, daysLeft(e, keepDays), daysLeft(e, keepDays))
-    val size = pluralStringResource(UiR.plurals.studio_pages, e.pages, e.pages) + " · " + westernFileSize(context, e.bytes)
+    val size = numberedPlural(UiR.plurals.studio_pages, e.pages, e.pages) + " · " + westernFileSize(context, e.bytes)
     // Two lines on purpose: what it is and how big it is on the first, when it went and how long it has on the second,
     // so the date is not one more link in a chain of counts and the days count is not left alone at a line's end.
     return listOf(where, size).joinToString(" · ") + "\n" + listOf(deleted, left).joinToString(" · ")

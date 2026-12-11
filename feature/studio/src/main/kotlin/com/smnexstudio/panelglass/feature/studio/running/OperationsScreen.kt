@@ -163,7 +163,7 @@ private fun OperationsCard(
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            stringResource(UiR.string.running_chapter_of, row.chapter, row.chapters) + " · " +
+            numberedString(UiR.string.running_chapter_of, row.chapter, row.chapters) + " · " +
                 numberedString(UiR.string.running_pages, row.pagesDone, row.pagesTotal),
             fontFamily = Jakarta, fontSize = 12.5.sp, color = Tokens.InkSoft,
         )
