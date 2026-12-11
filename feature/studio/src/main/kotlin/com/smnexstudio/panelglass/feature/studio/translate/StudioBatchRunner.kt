@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,6 +51,17 @@ class StudioBatchRunner @Inject constructor(
     private val copier: ChapterCopier = ChapterCopier.None,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /**
+     * Cancels the work this runner started and waits for it to be gone.
+     *
+     * The app never calls it: a runner lives as long as the process does. A test that closes the database the runner
+     * was reading calls it first, because a drive still writing its bookkeeping when the database goes fails on its own
+     * thread, after the test has ended, and Gradle reports that failure against whichever test is running by then.
+     */
+    internal suspend fun shutdown() {
+        (scope.coroutineContext[Job] ?: return).cancelAndJoin()
+    }
 
     private val _queue = MutableStateFlow<BatchQueue?>(null)
 

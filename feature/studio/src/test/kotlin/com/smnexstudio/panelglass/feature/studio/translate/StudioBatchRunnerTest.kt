@@ -82,9 +82,23 @@ class StudioBatchRunnerTest {
     }
 
     @After fun tearDown() {
+        // Every runner this test built is stopped, and waited for, before the database it was reading closes. A drive
+        // that outlives its test writes into a closed database on its own thread, and that exception is reported
+        // against whichever test happens to be running by then - the leak that kept landing on a screenshot class.
+        runBlocking { withTimeout(10_000) { runners.forEach { it.shutdown() } } }
         db.close()
         root.deleteRecursively()
     }
+
+    /** The runners this test built, so [tearDown] can stop them. */
+    private val runners = mutableListOf<StudioBatchRunner>()
+
+    /** A runner over this test's repository and settings, built through here so it is always stopped afterwards. */
+    private fun runnerFor(
+        translator: StudioTranslator,
+        saver: ChapterWriter = ChapterWriter.None,
+        copier: ChapterCopier = ChapterCopier.None,
+    ) = StudioBatchRunner(translator, repo, settings, saver, copier).also { runners += it }
 
     private fun translator() = StudioTranslator(repo, stages, BatchLoader, resolver, settings)
 
@@ -116,7 +130,7 @@ class StudioBatchRunnerTest {
     @Test fun chaptersAreTranslatedInTheOrderTheyWerePicked() = runBlocking<Unit> {
         val first = chapter(2)
         val second = chapter(2)
-        val runner = StudioBatchRunner(translator(), repo, settings)
+        val runner = runnerFor(translator())
         runner.start(listOf(first, second))
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
         assertTrue(translated(first))
@@ -132,7 +146,7 @@ class StudioBatchRunnerTest {
         val second = chapter(2)
         val gate = HoldingGate()
         val translator = translator().also { it.gate = gate }
-        val runner = StudioBatchRunner(translator, repo, settings)
+        val runner = runnerFor(translator)
         runner.start(listOf(first, second))
         withTimeout(10_000) { translator.runs.first { it[first]?.paused == PauseReason.USER } }
         assertEquals("nothing of the second chapter is touched yet", emptyList<StudioStage>(), repo.pageList(second)[0].stages.toList())
@@ -152,7 +166,7 @@ class StudioBatchRunnerTest {
         val first = chapter(1)
         val second = chapter(1)
         val gate = HoldingGate()
-        val runner = StudioBatchRunner(translator().also { it.gate = gate }, repo, settings)
+        val runner = runnerFor(translator().also { it.gate = gate })
         runner.start(listOf(first))
         withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
 
@@ -196,7 +210,7 @@ class StudioBatchRunnerTest {
         val first = chapter(1)
         val second = chapter(2)
         val gate = HoldingGate()
-        val runner = StudioBatchRunner(translator().also { it.gate = gate }, repo, settings)
+        val runner = runnerFor(translator().also { it.gate = gate })
         runner.start(listOf(first))
         withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
         runner.start(listOf(second))
@@ -212,7 +226,7 @@ class StudioBatchRunnerTest {
         val first = chapter(1)
         val second = chapter(1)
         val gate = HoldingGate()
-        val runner = StudioBatchRunner(translator().also { it.gate = gate }, repo, settings)
+        val runner = runnerFor(translator().also { it.gate = gate })
         runner.start(listOf(first))
         withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
         runner.start(listOf(second))
@@ -227,7 +241,7 @@ class StudioBatchRunnerTest {
         val first = chapter(1)
         val second = chapter(1)
         val gate = HoldingGate()
-        val runner = StudioBatchRunner(translator().also { it.gate = gate }, repo, settings)
+        val runner = runnerFor(translator().also { it.gate = gate })
         runner.start(listOf(first))
         withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
         runner.start(listOf(second))
@@ -291,7 +305,7 @@ class StudioBatchRunnerTest {
         val only = chapter(1)
         val mangaId = repo.getChapter(only)!!.mangaId
         val saver = KeepingSaver(own = setOf(only))
-        val runner = StudioBatchRunner(translator(), repo, settings, saver)
+        val runner = runnerFor(translator(), saver)
         runner.start(listOf(only))
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
         assertNull("the save folder holds the chapter now, so the app does not", repo.getChapter(only))
@@ -302,7 +316,7 @@ class StudioBatchRunnerTest {
     @Test fun aChapterFinishedWithNoSaveFolderKeepsItsPages() = runBlocking<Unit> {
         // Nothing was written out, so the pages are the only copy of the work rather than a duplicate of the library.
         val only = chapter(1)
-        val runner = StudioBatchRunner(translator(), repo, settings)
+        val runner = runnerFor(translator())
         runner.start(listOf(only))
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
         assertEquals(BatchStatus.DONE, runner.queue.value!!.items.single().status)
@@ -320,7 +334,7 @@ class StudioBatchRunnerTest {
                 .withStatus(1, BatchStatus.RUNNING)
                 .withStatus(2, BatchStatus.QUEUED),
         )
-        val runner = StudioBatchRunner(translator(), repo, settings)
+        val runner = runnerFor(translator())
         assertEquals("the chapter the batch is on is the only one left", 2, runner.sweepWorkingCopies())
         assertNull("the saved chapter's copy is gone", repo.getChapter(saved))
         assertNotNull("the chapter the batch is on keeps its pages, page by page", repo.getChapter(onIt))
@@ -341,7 +355,7 @@ class StudioBatchRunnerTest {
                 .withStatus(1, BatchStatus.RUNNING)
                 .withStatus(2, BatchStatus.QUEUED),
         )
-        val runner = StudioBatchRunner(translator(), repo, settings)
+        val runner = runnerFor(translator())
         assertEquals("the stray copies still go", 2, runner.sweepWorkingCopies())
         assertNotNull("the paused chapter keeps the pages it is resumed from", repo.getChapter(onIt))
         assertEquals("and the one behind it is still only waiting", BatchStatus.QUEUED, settings.studioBatch()!!.items[2].status)
@@ -372,7 +386,7 @@ class StudioBatchRunnerTest {
             number = 1f, title = "", pages = 2,
         )
         val copier = CopyingCopier(repo)
-        val runner = StudioBatchRunner(translator(), repo, settings, copier = copier)
+        val runner = runnerFor(translator(), copier = copier)
         runner.start(listOf(404L), sources = mapOf(404L to source))
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
         assertEquals("the chapter was copied in from where it came from", listOf(source), copier.asked)
@@ -385,7 +399,7 @@ class StudioBatchRunnerTest {
     @Test fun aBatchStopsAndSaysSoWhenAChapterCannotBeCopiedIn() = runBlocking<Unit> {
         // The tree cannot be read any more: every chapter behind this one would fail the same way, so the batch stops
         // and puts the remainder on the problem list instead of walking the rest of the series into it.
-        val runner = StudioBatchRunner(translator(), repo, settings, copier = ChapterCopier.None)
+        val runner = runnerFor(translator(), copier = ChapterCopier.None)
         runner.start(listOf(404L, 405L))
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
         assertTrue("nothing was run", stages.log.isEmpty())
@@ -395,7 +409,7 @@ class StudioBatchRunnerTest {
     @Test fun aSaveFolderThatCannotBeReachedStopsTheBatchAndNamesTheChaptersItLeft() = runBlocking<Unit> {
         val first = chapter(1)
         val second = chapter(1)
-        val runner = StudioBatchRunner(translator(), repo, settings, GoneSaver())
+        val runner = runnerFor(translator(), GoneSaver())
         runner.start(listOf(first, second))
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
         assertEquals(
@@ -417,7 +431,7 @@ class StudioBatchRunnerTest {
         val first = chapter(1)
         val second = chapter(1)
         resolver.failure = EngineFailure.MissingKey(EngineId.GEMINI)
-        val runner = StudioBatchRunner(translator(), repo, settings)
+        val runner = runnerFor(translator())
         runner.start(listOf(first, second))
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
         assertEquals(
@@ -445,7 +459,7 @@ class StudioBatchRunnerTest {
     @Test fun aBatchHeCancelledCanBeCarriedOnFromWhereItStopped() = runBlocking<Unit> {
         val first = chapter(1)
         val second = chapter(1)
-        val runner = StudioBatchRunner(translator(), repo, settings)
+        val runner = runnerFor(translator())
         // The batch is stopped at a page it cannot pass until this test lets it: the cancel is given from a state the
         // test put it in, not from one it hopes to catch between two emissions of the queue.
         val gate = CompletableDeferred<Unit>()
@@ -478,7 +492,7 @@ class StudioBatchRunnerTest {
         val alreadyThere = chapter(1)
         val third = chapter(1)
         val saver = KeepingSaver(own = setOf(first, third))
-        val runner = StudioBatchRunner(translator(), repo, settings, saver)
+        val runner = runnerFor(translator(), saver)
         runner.start(listOf(first, alreadyThere, third))
         withTimeout(20_000) { runner.queue.first { it != null && it.items.all { item -> item.status == BatchStatus.DONE } } }
         assertEquals("every chapter of the batch reached the library", 3, saver.library.size)
@@ -512,7 +526,7 @@ class StudioBatchRunnerTest {
         // being incomplete is the reason to leave it alone, not to guess.
         val only = chapter(1)
         val saver = KeepingSaver(own = emptySet())
-        val runner = StudioBatchRunner(translator(), repo, settings, saver)
+        val runner = runnerFor(translator(), saver)
         runner.start(listOf(only))
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
         runner.cancel(removeSaved = true)
@@ -526,7 +540,7 @@ class StudioBatchRunnerTest {
     @Test fun aBatchSentToTheTransFolderWritesThereAndNotIntoTheSeriesFolder() = runBlocking<Unit> {
         val only = chapter(1)
         val saver = KeepingSaver(own = setOf(only))
-        val runner = StudioBatchRunner(translator(), repo, settings, saver)
+        val runner = runnerFor(translator(), saver)
         runner.start(listOf(only), folder = "Solo Leveling trans")
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
         assertEquals("the batch writes where the gate sent it", listOf("Solo Leveling trans"), saver.folders)
@@ -537,7 +551,7 @@ class StudioBatchRunnerTest {
         val first = chapter(1)
         val second = chapter(1)
         settings.setStudioBatch(BatchQueue.of(listOf(first, second), 1L).withStatus(0, BatchStatus.CANCELLED))
-        val runner = StudioBatchRunner(translator(), repo, settings)
+        val runner = runnerFor(translator())
         assertNotNull("a cancel of his own is not a dead end", runner.pendingResume())
     }
 
@@ -547,7 +561,7 @@ class StudioBatchRunnerTest {
         val broken = chapter(3)
         val good = chapter(1)
         stages.failOn += "p3"
-        val runner = StudioBatchRunner(translator(), repo, settings)
+        val runner = runnerFor(translator())
         runner.start(listOf(broken, good))
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
         assertEquals(listOf(BatchStatus.FAILED, BatchStatus.DONE), runner.queue.value!!.items.map { it.status })
@@ -562,7 +576,7 @@ class StudioBatchRunnerTest {
     @Test fun aChapterThatCannotBeWrittenIsRecordedAndTheRestOfTheBatchCarriesOn() = runBlocking<Unit> {
         val first = chapter(1)
         val second = chapter(1)
-        val runner = StudioBatchRunner(translator(), repo, settings, FailingSaver(first))
+        val runner = runnerFor(translator(), FailingSaver(first))
         runner.start(listOf(first, second))
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
         assertEquals("the second chapter still ran", listOf(BatchStatus.FAILED, BatchStatus.DONE), runner.queue.value!!.items.map { it.status })
@@ -592,7 +606,7 @@ class StudioBatchRunnerTest {
         )
         settings.setStudioBatch(saved)
         stages.log.clear()
-        val runner = StudioBatchRunner(translator(), repo, settings)
+        val runner = runnerFor(translator())
         assertNotNull("the cut-short batch is offered for a prompt", runner.pendingResume())
         assertTrue("and nothing starts until the user answers", stages.log.isEmpty())
         runner.resumePending()
@@ -605,7 +619,7 @@ class StudioBatchRunnerTest {
 
     @Test fun nothingIsResumedWhenNoBatchWasCutShort() = runBlocking<Unit> {
         val ch = chapter(1)
-        val runner = StudioBatchRunner(translator(), repo, settings)
+        val runner = runnerFor(translator())
         assertNull("nothing is offered when no batch was cut short", runner.pendingResume())
         assertNull(runner.queue.value)
         assertTrue(repo.pageList(ch)[0].stages.isEmpty())
@@ -615,7 +629,7 @@ class StudioBatchRunnerTest {
         val ch = chapter(2)
         val gate = HoldingGate()
         val translator = translator().also { it.gate = gate }
-        val runner = StudioBatchRunner(translator, repo, settings)
+        val runner = runnerFor(translator)
         runner.start(listOf(ch))
         withTimeout(10_000) { translator.runs.first { it[ch]?.paused == PauseReason.USER } }
         runner.pause()
@@ -632,7 +646,7 @@ class StudioBatchRunnerTest {
         val ch = chapter(1)
         val gate = HoldingGate()
         val translator = translator().also { it.gate = gate }
-        val runner = StudioBatchRunner(translator, repo, settings)
+        val runner = runnerFor(translator)
         runner.start(listOf(ch))
         withTimeout(10_000) { translator.runs.first { it[ch]?.paused == PauseReason.USER } }
         runner.pause()
@@ -647,7 +661,7 @@ class StudioBatchRunnerTest {
         val second = chapter(1)
         val gate = HoldingGate()
         val translator = translator().also { it.gate = gate }
-        val runner = StudioBatchRunner(translator, repo, settings)
+        val runner = runnerFor(translator)
         runner.start(listOf(first, second))
         withTimeout(10_000) { translator.runs.first { it[first]?.paused == PauseReason.USER } }
         runner.cancel()
@@ -748,7 +762,7 @@ class StudioBatchRunnerTest {
     @Test fun aFolderThatWillNotGoStopsTheBatchAndIsNamed() = runBlocking<Unit> {
         // The gate was told "delete it for good" for this folder. It is still there, so nothing may be copied or written:
         // the batch says which folder it was, and the answer is his to change.
-        val runner = StudioBatchRunner(translator(), repo, settings, DeletingSaver(goes = false))
+        val runner = runnerFor(translator(), DeletingSaver(goes = false))
 
         val still = runner.remove("M", listOf("Ch 002 - The Gate"))
 
@@ -759,7 +773,7 @@ class StudioBatchRunnerTest {
     }
 
     @Test fun aFolderThatGoesLetsTheBatchRun() = runBlocking<Unit> {
-        val runner = StudioBatchRunner(translator(), repo, settings, DeletingSaver(goes = true))
+        val runner = runnerFor(translator(), DeletingSaver(goes = true))
 
         assertNull(runner.remove("M", listOf("Ch 002 - The Gate", "Ch 003")))
         assertTrue("nothing to report when it went", settings.studioProblems().none { it.kind == ProblemKind.DELETE_FAILED })
@@ -768,7 +782,7 @@ class StudioBatchRunnerTest {
     @Test fun aSecondFolderThatWillNotGoDoesNotEraseTheFirstOne() = runBlocking<Unit> {
         // Two answers from the gate, two folders that are still there. The list is what he starts the batch from, so the
         // second folder must not take the first one's entry with it: they are different work, both still waiting.
-        val runner = StudioBatchRunner(translator(), repo, settings, DeletingSaver(goes = false))
+        val runner = runnerFor(translator(), DeletingSaver(goes = false))
 
         runner.remove("M", listOf("Ch 002 - The Gate"))
         runner.remove("N", listOf("Ch 004"))
@@ -783,7 +797,7 @@ class StudioBatchRunnerTest {
         // The key is still missing, so both runs stop the same way on different chapters. Each stop names the chapters it
         // left; the second must not overwrite the first, or the first series has nothing left to start again from.
         resolver.failure = EngineFailure.MissingKey(EngineId.GEMINI)
-        val runner = StudioBatchRunner(translator(), repo, settings)
+        val runner = runnerFor(translator())
         val firstRun = listOf(chapter(1), chapter(1))
         runner.start(firstRun)
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
@@ -799,7 +813,7 @@ class StudioBatchRunnerTest {
 
     @Test fun aBatchWithNoDeletionsAsksTheFolderForNothing() = runBlocking<Unit> {
         // The default answer on every row leaves his folder alone, so the runner must not touch it at all.
-        val runner = StudioBatchRunner(translator(), repo, settings, DeletingSaver(goes = false))
+        val runner = runnerFor(translator(), DeletingSaver(goes = false))
 
         assertNull(runner.remove("M", emptyList()))
         assertTrue(settings.studioProblems().isEmpty())
