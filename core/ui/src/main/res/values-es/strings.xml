@@ -84,7 +84,6 @@
 
     <string name="error_needs_key">%1$s necesita una clave de API</string>
     <string name="error_quota">Se agotó la cuota de %1$s</string>
-    <string name="error_unavailable_now">%1$s no está disponible en este momento</string>
     <string name="error_unavailable">%1$s no está disponible</string>
     <string name="error_rate_limited">%1$s ha limitado las solicitudes; inténtalo de nuevo en breve</string>
     <string name="error_overloaded">%1$s está saturado en este momento; inténtalo de nuevo o elige otro modelo</string>
@@ -92,7 +91,6 @@
     <string name="error_malformed">%1$s devolvió una respuesta inutilizable</string>
     <string name="error_network">Error de red al conectar con %1$s</string>
     <string name="error_too_long">%1$s tardó demasiado</string>
-    <string name="error_failed">%1$s falló</string>
     <string name="error_translation_failed">La traducción falló</string>
     <string name="error_model_missing">El modelo del dispositivo aún no se ha descargado</string>
     <string name="error_with_reason">%1$s (%2$s)</string>
@@ -148,7 +146,6 @@
     <string name="settings_try">Prueba una traducción</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_fonts">Fuentes</string>
-    <string name="settings_models">Modelos</string>
     <string name="settings_keys_note">Las claves se guardan cifradas en este dispositivo y solo se envían al proveedor que elegiste.</string>
     <string name="settings_storage">Almacenamiento</string>
     <string name="settings_history">Historial de navegación</string>
@@ -238,7 +235,6 @@
     <!-- Studio: library and import -->
     <string name="nav_studio">Estudio</string>
     <string name="studio_subtitle">Traduce capítulos a archivos de imagen</string>
-    <string name="studio_library">Tus mangas</string>
     <string name="studio_new_manga">Nuevo manga</string>
     <string name="studio_empty">Aún no hay mangas. Importa un capítulo desde imágenes, un PDF o un CBZ/ZIP/7z.</string>
     <string name="studio_import">Importar</string>
@@ -344,8 +340,6 @@
     <string name="studio_cancelled">Detenido. Toca Continuar para seguir donde lo dejó.</string>
     <string name="studio_translation_done">Todas las páginas están traducidas.</string>
     <string name="studio_change">Cambiar</string>
-    <string name="studio_page_title">Página %1$d</string>
-    <string name="studio_no_text">No se encontró texto en esta página.</string>
     <string name="studio_not_translated">Aún no se ha traducido.</string>
 
     <!-- Studio: review editor -->
@@ -440,7 +434,6 @@
     <string name="studio_export_images">Imágenes</string>
     <string name="studio_no_space">No hay suficiente espacio: se necesitan unos %1$s y hay %2$s libres. Libera espacio e inténtalo de nuevo.</string>
     <string name="studio_storage_full">El almacenamiento está lleno. Libera espacio e inténtalo de nuevo.</string>
-    <string name="studio_label_genres">Géneros</string>
     <string name="studio_export_choose_folder">Elegir carpeta</string>
     <string name="studio_export_change_folder">Cambiar carpeta</string>
     <string name="studio_export_cancelled">Exportación cancelada</string>
@@ -550,7 +543,6 @@
     <string name="studio_no_match">Ningún manga coincide con «%1$s».</string>
     <string name="studio_cover_page_badge">Página 1</string>
     <string name="studio_cover_title">Cambiar portada</string>
-    <string name="studio_cover_your_image">Tu imagen</string>
     <string name="studio_cover_a_page">Una página de este manga</string>
     <string name="studio_cover_hint">Arrastra la imagen para elegir qué muestra la portada.</string>
         <string name="studio_cover_pick_prompt">Elige una portada</string>
@@ -559,7 +551,6 @@
     <string name="studio_cover_pages">De sus páginas</string>
     <string name="studio_cover_none_found">No se encontró nada con %1$s. Estas son las páginas de la carpeta.</string>
     <string name="studio_cover_none">Sin portada</string>
-    <string name="studio_cover_none_short">Aún sin portada</string>
     <string name="studio_cover_web_loading">Buscando portadas…</string>
     <string name="studio_cover_web_failed">No se pudo conectar con AniList, MangaDex ni la búsqueda de imágenes</string>
     <string name="studio_cover_pictures">Imágenes de una búsqueda web</string>
@@ -567,10 +558,6 @@
     <string name="studio_cover_pictures_only">No se pudo conectar con los catálogos. Estas son imágenes web.</string>
     <string name="studio_cover_web_empty">No hay portadas con ese nombre</string>
     <string name="studio_cover_web_retry">Reintentar</string>
-<string name="studio_cover_choose_image">Elegir una imagen</string>
-    <string name="studio_cover_choose_image_note">De tu galería o tus archivos</string>
-    <string name="studio_cover_use_page">O usar una página</string>
-    <string name="studio_cover_auto">Usar la primera página automáticamente</string>
     <string name="studio_cover_failed">No se pudo leer esa imagen. Prueba con otra.</string>
     <string name="studio_add_cover">Añadir portada</string>
     <string name="studio_cover_optional_note">¿Sin portada? Se muestra la primera página del primer capítulo y puedes cambiarla más tarde.</string>
@@ -708,13 +695,10 @@
     <string name="pronoun_she">Ella</string>
     <string name="pronoun_they">Neutro</string>
     <string name="settings_notes">Notas de traducción</string>
-    <string name="settings_notes_empty">Tono, honoríficos, pronombres: para Gemini y los modelos en el dispositivo</string>
     <string name="settings_notes_hint">p. ej. Usar un tono informal. Mantener los honoríficos japoneses.</string>
     <string name="settings_notes_note">Se aplica a todas las series. Para los nombres y pronombres de una serie, abre ⋮ › Glosario y pronombres en el lector.</string>
     <string name="action_close">Cerrar</string>
-    <string name="settings_about">Acerca de</string>
     <string name="update_check">Buscar actualizaciones</string>
-    <string name="update_check_action">Buscar</string>
     <string name="update_auto">Buscar automáticamente</string>
     <string name="update_auto_note">Una vez al día consulta en GitHub la última versión</string>
     <string name="update_version">Versión %1$s</string>
@@ -820,8 +804,6 @@
     <string name="set_cache_cap">Tamaño máximo</string>
     <string name="set_cache_cap_note">Las páginas más antiguas se borran primero cuando la caché se llena</string>
     <string name="set_cache_cap_value">%1$s MB</string>
-    <string name="set_cache_cap_less">Menos</string>
-    <string name="set_cache_cap_more">Más</string>
     <string name="set_studio_background">Traducción en segundo plano</string>
     <string name="set_studio_waits">Una tarea también espera sola mientras</string>
     <string name="set_wait_hot">el teléfono está demasiado caliente</string>
@@ -839,7 +821,6 @@
     <string name="set_storage_models">Modelos y paquetes de idioma</string>
     <string name="set_storage_packs">Paquetes de idioma: %1$d (unos %2$s)</string>
     <string name="set_storage_manga">Mangas: %1$d</string>
-    <string name="set_storage_cache_note">Se rehace al volver a leer</string>
     <string name="set_storage_delete_note">Borrar un manga elimina sus páginas, traducciones y portada. Los archivos exportados se quedan donde los guardaste.</string>
     <string name="set_browsing_title">Datos de navegación</string>
     <string name="set_browsing_note">Cookies, almacenamiento de sitios, caché y formularios guardados de las páginas que lees · %1$s</string>
@@ -948,13 +929,10 @@
     <string name="studio_gate_title">Antes de que empiece este lote</string>
     <string name="studio_gate_note">Todavía no se ha escrito nada.</string>
     <string name="studio_gate_start">Empezar igualmente</string>
-    <string name="studio_gate_start_note">Se ejecutan todos los capítulos. No se reemplaza nada de lo que ya está en la carpeta.</string>
     <string name="studio_gate_start_in">Empezar en %1$s</string>
     <string name="studio_gate_start_cover">Empezar con esta portada</string>
     <string name="studio_gate_start_keep_cover">Empezar con la portada que ya está</string>
     <string name="studio_gate_start_no_cover">Empezar sin portada</string>
-    <string name="studio_gate_skip_start">Saltar los capítulos con problemas y empezar</string>
-    <string name="studio_gate_skip_note">Los capítulos nombrados arriba se quedan fuera. El resto se ejecuta como siempre.</string>
     <string name="studio_gate_cancel">Parar, primero los arreglo</string>
     <string name="studio_gate_cancel_note">No se ejecuta nada y no se escribe nada.</string>
     <string name="studio_gate_chapter_exists">Ya hay un capítulo con el número %1$s en la carpeta: %2$s</string>
@@ -995,7 +973,6 @@
     <string name="studio_gate_folder_picked">Elegida</string>
     <string name="studio_gate_trans_line">%1$s ya está ahí con %2$d capítulos. Se deja como está, y este lote escribe en la carpeta que ya existe.</string>
     <string name="studio_gate_cover_choice">La carpeta de guardado aún no tiene portada para esta serie. Elige una de estas, o déjala como está.</string>
-    <string name="studio_gate_cover_leave">Dejarla como está</string>
     <string name="studio_gate_cover_not_ours">La carpeta ya tiene una portada que esta app no escribió: %1$s. Se deja exactamente como está.</string>
     <string name="studio_cancel_ask_title">¿Parar el lote?</string>
     <string name="studio_cancel_ask_note">Se detiene después de la página en la que está.</string>
@@ -1074,15 +1051,12 @@
 
     <!-- Themes: the four identities keep their names; the tone and the character lines are words -->
     <string name="theme_tone_dark">Oscuro</string>
-    <string name="theme_tone_light">Claro</string>
     <string name="studio_cover_from_folder">desde la carpeta</string>
     <string name="studio_cover_no_cover">Sin portada</string>
     <string name="studio_cover_also">también %1$s</string>
     <string name="studio_cover_searching">Buscando una portada en línea…</string>
     <string name="studio_cover_search_stopped">Búsqueda detenida</string>
     <string name="studio_cover_search_stop">Detener</string>
-    <string name="studio_cover_screen_title">Portada para este lote</string>
-    <string name="studio_cover_screen_note">Elige una portada del catálogo o de las páginas de la carpeta. No se escribe nada hasta que empieces.</string>
     <string name="studio_cover_cancel">Cancelar, no se traduce nada</string>
     <string name="studio_cover_keep_note">No se reemplaza nada de lo que ya está en la carpeta.</string>
     <string name="studio_cover_page_chapter">Página %1$d · Cap. %2$s</string>

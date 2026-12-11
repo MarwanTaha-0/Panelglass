@@ -82,7 +82,6 @@
 
     <string name="error_needs_key">%1$s ต้องใช้คีย์ API</string>
     <string name="error_quota">โควตาของ %1$s หมดแล้ว</string>
-    <string name="error_unavailable_now">%1$s ใช้งานไม่ได้ในขณะนี้</string>
     <string name="error_unavailable">%1$s ใช้งานไม่ได้</string>
     <string name="error_rate_limited">%1$s จำกัดจำนวนคำขออยู่ โปรดลองอีกครั้งในอีกสักครู่</string>
     <string name="error_overloaded">%1$s มีผู้ใช้หนาแน่นในขณะนี้ โปรดลองอีกครั้งหรือเลือกโมเดลอื่น</string>
@@ -90,7 +89,6 @@
     <string name="error_malformed">%1$s ส่งคำตอบที่ใช้งานไม่ได้กลับมา</string>
     <string name="error_network">เครือข่ายขัดข้องขณะเชื่อมต่อ %1$s</string>
     <string name="error_too_long">%1$s ใช้เวลานานเกินไป</string>
-    <string name="error_failed">%1$s ทำงานไม่สำเร็จ</string>
     <string name="error_translation_failed">แปลไม่สำเร็จ</string>
     <string name="error_model_missing">ยังไม่ได้ดาวน์โหลดโมเดลบนอุปกรณ์</string>
     <string name="error_with_reason">%1$s (%2$s)</string>
@@ -144,7 +142,6 @@
     <string name="settings_try">ลองแปล</string>
     <string name="settings_theme">ธีม</string>
     <string name="settings_fonts">แบบอักษร</string>
-    <string name="settings_models">โมเดล</string>
     <string name="settings_keys_note">คีย์จะถูกเข้ารหัสไว้ในอุปกรณ์นี้ และจะส่งไปยังผู้ให้บริการที่คุณเลือกเท่านั้น</string>
     <string name="settings_storage">พื้นที่เก็บข้อมูล</string>
     <string name="settings_history">ประวัติการท่องเว็บ</string>
@@ -233,7 +230,6 @@
     <!-- Studio: library and import -->
     <string name="nav_studio">สตูดิโอ</string>
     <string name="studio_subtitle">แปลตอนเป็นไฟล์รูปภาพ</string>
-    <string name="studio_library">มังงะของคุณ</string>
     <string name="studio_new_manga">มังงะใหม่</string>
     <string name="studio_empty">ยังไม่มีมังงะ นำเข้าตอนจากรูปภาพ PDF หรือ CBZ/ZIP/7z</string>
     <string name="studio_import">นำเข้า</string>
@@ -337,8 +333,6 @@
     <string name="studio_cancelled">หยุดแล้ว แตะ ทำต่อ เพื่อทำต่อจากจุดที่ค้างไว้</string>
     <string name="studio_translation_done">แปลครบทุกหน้าแล้ว</string>
     <string name="studio_change">เปลี่ยน</string>
-    <string name="studio_page_title">หน้า %1$d</string>
-    <string name="studio_no_text">ไม่พบข้อความในหน้านี้</string>
     <string name="studio_not_translated">ยังไม่ได้แปล</string>
 
     <!-- Studio: review editor -->
@@ -432,7 +426,6 @@
     <string name="studio_export_images">รูปภาพ</string>
     <string name="studio_no_space">พื้นที่ไม่พอ: ต้องใช้ประมาณ %1$s แต่ว่างอยู่ %2$s เพิ่มพื้นที่ว่างแล้วลองอีกครั้ง</string>
     <string name="studio_storage_full">พื้นที่เก็บข้อมูลเต็ม เพิ่มพื้นที่ว่างแล้วลองอีกครั้ง</string>
-    <string name="studio_label_genres">แนว</string>
     <string name="studio_export_choose_folder">เลือกโฟลเดอร์</string>
     <string name="studio_export_change_folder">เปลี่ยนโฟลเดอร์</string>
     <string name="studio_export_cancelled">ยกเลิกการส่งออกแล้ว</string>
@@ -538,7 +531,6 @@
     <string name="studio_no_match">ไม่มีมังงะที่ตรงกับ “%1$s”</string>
     <string name="studio_cover_page_badge">หน้า 1</string>
     <string name="studio_cover_title">เปลี่ยนปก</string>
-    <string name="studio_cover_your_image">รูปของคุณ</string>
     <string name="studio_cover_a_page">หน้าหนึ่งของมังงะเรื่องนี้</string>
     <string name="studio_cover_hint">ลากรูปเพื่อเลือกส่วนที่จะแสดงบนปก</string>
         <string name="studio_cover_pick_prompt">เลือกปก</string>
@@ -547,7 +539,6 @@
     <string name="studio_cover_pages">จากหน้าของเรื่องนี้</string>
     <string name="studio_cover_none_found">ไม่พบอะไรภายใต้ชื่อ %1$s นี่คือหน้าจากโฟลเดอร์</string>
     <string name="studio_cover_none">ไม่มีปก</string>
-    <string name="studio_cover_none_short">ยังไม่มีปก</string>
     <string name="studio_cover_web_loading">กำลังหาปก…</string>
     <string name="studio_cover_web_failed">ติดต่อ AniList, MangaDex หรือค้นรูปไม่ได้</string>
     <string name="studio_cover_pictures">รูปจากการค้นบนเว็บ</string>
@@ -555,10 +546,6 @@
     <string name="studio_cover_pictures_only">ติดต่อแคตตาล็อกไม่ได้ นี่คือรูปจากเว็บ</string>
     <string name="studio_cover_web_empty">ไม่พบปกสำหรับชื่อนี้</string>
     <string name="studio_cover_web_retry">ลองอีกครั้ง</string>
-<string name="studio_cover_choose_image">เลือกรูปภาพ</string>
-    <string name="studio_cover_choose_image_note">จากแกลเลอรีหรือไฟล์ของคุณ</string>
-    <string name="studio_cover_use_page">หรือใช้หน้าหนึ่ง</string>
-    <string name="studio_cover_auto">ใช้หน้าแรกโดยอัตโนมัติ</string>
     <string name="studio_cover_failed">อ่านรูปนั้นไม่ได้ ลองรูปอื่น</string>
     <string name="studio_add_cover">เพิ่มปก</string>
     <string name="studio_cover_optional_note">ไม่มีปกใช่ไหม ระบบจะแสดงหน้าแรกของตอนแรก และคุณเปลี่ยนได้ภายหลัง</string>
@@ -692,13 +679,10 @@
     <string name="pronoun_she">เธอ</string>
     <string name="pronoun_they">กลาง</string>
     <string name="settings_notes">หมายเหตุการแปล</string>
-    <string name="settings_notes_empty">น้ำเสียง คำเรียกขาน สรรพนาม: สำหรับ Gemini และโมเดลบนอุปกรณ์</string>
     <string name="settings_notes_hint">เช่น ใช้ภาษาพูด คงคำเรียกขานภาษาญี่ปุ่นไว้</string>
     <string name="settings_notes_note">ใช้กับทุกเรื่อง สำหรับชื่อและสรรพนามของเรื่องใดเรื่องหนึ่ง ให้เปิด ⋮ › อภิธานศัพท์และสรรพนาม ในตัวอ่าน</string>
     <string name="action_close">ปิด</string>
-    <string name="settings_about">เกี่ยวกับ</string>
     <string name="update_check">ตรวจหาอัปเดต</string>
-    <string name="update_check_action">ตรวจหา</string>
     <string name="update_auto">ตรวจหาอัตโนมัติ</string>
     <string name="update_auto_note">ถาม GitHub หาเวอร์ชันล่าสุดวันละครั้ง</string>
     <string name="update_version">เวอร์ชัน %1$s</string>
@@ -804,8 +788,6 @@
     <string name="set_cache_cap">ขนาดสูงสุด</string>
     <string name="set_cache_cap_note">หน้าเก่าจะถูกลบก่อนเมื่อแคชเต็ม</string>
     <string name="set_cache_cap_value">%1$s MB</string>
-    <string name="set_cache_cap_less">เล็กลง</string>
-    <string name="set_cache_cap_more">ใหญ่ขึ้น</string>
     <string name="set_studio_background">การแปลเบื้องหลัง</string>
     <string name="set_studio_waits">งานจะรอเองด้วยเมื่อ</string>
     <string name="set_wait_hot">โทรศัพท์ร้อนเกินไป</string>
@@ -823,7 +805,6 @@
     <string name="set_storage_models">โมเดลและแพ็กภาษา</string>
     <string name="set_storage_packs">แพ็กภาษา: %1$d (ประมาณ %2$s)</string>
     <string name="set_storage_manga">มังงะ: %1$d</string>
-    <string name="set_storage_cache_note">สร้างใหม่เมื่ออ่านอีกครั้ง</string>
     <string name="set_storage_delete_note">การลบมังงะจะลบหน้า คำแปล และปก ไฟล์ที่ส่งออกยังอยู่ที่เดิม</string>
     <string name="set_browsing_title">ข้อมูลการท่องเว็บ</string>
     <string name="set_browsing_note">คุกกี้ ที่จัดเก็บของเว็บไซต์ แคช และแบบฟอร์มที่บันทึกไว้จากหน้าที่คุณอ่าน · %1$s</string>
@@ -931,13 +912,10 @@
     <string name="studio_gate_title">ก่อนเริ่มชุดงาน</string>
     <string name="studio_gate_note">ยังไม่มีการเขียนอะไรเลย</string>
     <string name="studio_gate_start">เริ่มเลย</string>
-    <string name="studio_gate_start_note">ทำทุกบท สิ่งที่มีอยู่แล้วในโฟลเดอร์จะไม่ถูกแทนที่</string>
     <string name="studio_gate_start_in">เริ่มที่ %1$s</string>
     <string name="studio_gate_start_cover">เริ่มด้วยปกนี้</string>
     <string name="studio_gate_start_keep_cover">เริ่มด้วยปกที่มีอยู่</string>
     <string name="studio_gate_start_no_cover">เริ่มโดยไม่มีปก</string>
-    <string name="studio_gate_skip_start">ข้ามบทที่มีปัญหาแล้วเริ่ม</string>
-    <string name="studio_gate_skip_note">บทที่ระบุข้างต้นจะถูกกันออก บทที่เหลือทำตามปกติ</string>
     <string name="studio_gate_cancel">หยุดก่อน แก้ให้เรียบร้อย</string>
     <string name="studio_gate_cancel_note">จะไม่มีการทำงานและไม่มีการเขียนอะไรเลย</string>
     <string name="studio_gate_chapter_exists">มีตอนหมายเลข %1$s อยู่ในโฟลเดอร์แล้ว: %2$s</string>
@@ -977,7 +955,6 @@
     <string name="studio_gate_folder_picked">เลือกแล้ว</string>
     <string name="studio_gate_trans_line">%1$s อยู่ที่นั่นแล้ว มี %2$d บท มันจะคงเดิม และชุดงานนี้จะเขียนลงโฟลเดอร์ที่มีอยู่</string>
     <string name="studio_gate_cover_choice">ในโฟลเดอร์บันทึกยังไม่มีปกของซีรีส์นี้ เลือกสักภาพหรือปล่อยไว้ตามเดิม</string>
-    <string name="studio_gate_cover_leave">ปล่อยไว้ตามเดิม</string>
     <string name="studio_gate_cover_not_ours">ในโฟลเดอร์มีปกที่ไม่ได้เขียนโดยแอปนี้: %1$s มันจะคงเดิม</string>
     <string name="studio_cancel_ask_title">หยุดชุดงานไหม</string>
     <string name="studio_cancel_ask_note">จะหยุดหลังหน้าที่กำลังทำอยู่</string>
@@ -1047,15 +1024,12 @@
 
     <!-- Themes: the four identities keep their names; the tone and the character lines are words -->
     <string name="theme_tone_dark">โหมดมืด</string>
-    <string name="theme_tone_light">โหมดสว่าง</string>
     <string name="studio_cover_from_folder">จากโฟลเดอร์</string>
     <string name="studio_cover_no_cover">ไม่ใช้ปก</string>
     <string name="studio_cover_also">หรือ %1$s</string>
     <string name="studio_cover_searching">กำลังค้นหาปกออนไลน์…</string>
     <string name="studio_cover_search_stopped">หยุดการค้นหาแล้ว</string>
     <string name="studio_cover_search_stop">หยุด</string>
-    <string name="studio_cover_screen_title">ปกสำหรับชุดนี้</string>
-    <string name="studio_cover_screen_note">เลือกปกจากแคตตาล็อกหรือจากหน้าของโฟลเดอร์ จะไม่มีการเขียนอะไรจนกว่าคุณจะเริ่ม</string>
     <string name="studio_cover_cancel">ยกเลิก จะไม่มีการแปลอะไร</string>
     <string name="studio_cover_keep_note">ไม่มีอะไรที่อยู่ในโฟลเดอร์แล้วถูกแทนที่</string>
     <string name="studio_cover_page_chapter">หน้า %1$d · ตอน %2$s</string>

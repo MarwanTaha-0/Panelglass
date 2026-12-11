@@ -82,7 +82,6 @@
 
     <string name="error_needs_key">%1$s 需要 API 密钥</string>
     <string name="error_quota">%1$s 配额已用完</string>
-    <string name="error_unavailable_now">%1$s 目前不可用</string>
     <string name="error_unavailable">%1$s 不可用</string>
     <string name="error_rate_limited">%1$s 请求过于频繁，请稍后再试</string>
     <string name="error_overloaded">%1$s 目前负载过高，请重试或选择其他模型</string>
@@ -90,7 +89,6 @@
     <string name="error_malformed">%1$s 返回了无法使用的回复</string>
     <string name="error_network">连接 %1$s 时出现网络错误</string>
     <string name="error_too_long">%1$s 响应时间过长</string>
-    <string name="error_failed">%1$s 出错</string>
     <string name="error_translation_failed">翻译失败</string>
     <string name="error_model_missing">设备端模型尚未下载</string>
     <string name="error_with_reason">%1$s（%2$s）</string>
@@ -144,7 +142,6 @@
     <string name="settings_try">试试翻译</string>
     <string name="settings_theme">主题</string>
     <string name="settings_fonts">字体</string>
-    <string name="settings_models">模型</string>
     <string name="settings_keys_note">密钥加密保存在此设备上，只会发送给你选择的服务提供商。</string>
     <string name="settings_storage">存储</string>
     <string name="settings_history">浏览历史</string>
@@ -233,7 +230,6 @@
     <!-- Studio: library and import -->
     <string name="nav_studio">工作室</string>
     <string name="studio_subtitle">把章节翻译成图片文件</string>
-    <string name="studio_library">我的漫画</string>
     <string name="studio_new_manga">新建漫画</string>
     <string name="studio_empty">还没有漫画。从图片、PDF 或 CBZ/ZIP/7z 导入一章。</string>
     <string name="studio_import">导入</string>
@@ -337,8 +333,6 @@
     <string name="studio_cancelled">已停止。点“继续”从中断处接着做。</string>
     <string name="studio_translation_done">所有页面都已翻译。</string>
     <string name="studio_change">更改</string>
-    <string name="studio_page_title">第 %1$d 页</string>
-    <string name="studio_no_text">这一页没有找到文字。</string>
     <string name="studio_not_translated">尚未翻译。</string>
 
     <!-- Studio: review editor -->
@@ -432,7 +426,6 @@
     <string name="studio_export_images">图片</string>
     <string name="studio_no_space">存储空间不足：大约需要 %1$s，目前可用 %2$s。请释放一些空间后重试。</string>
     <string name="studio_storage_full">存储空间已满。请释放一些空间后重试。</string>
-    <string name="studio_label_genres">类型</string>
     <string name="studio_export_choose_folder">选择文件夹</string>
     <string name="studio_export_change_folder">更改文件夹</string>
     <string name="studio_export_cancelled">已取消导出</string>
@@ -538,7 +531,6 @@
     <string name="studio_no_match">没有与“%1$s”匹配的漫画。</string>
     <string name="studio_cover_page_badge">第 1 页</string>
     <string name="studio_cover_title">更换封面</string>
-    <string name="studio_cover_your_image">你的图片</string>
     <string name="studio_cover_a_page">本漫画的一页</string>
     <string name="studio_cover_hint">拖动图片，选择封面显示的部分。</string>
         <string name="studio_cover_pick_prompt">选择一个封面</string>
@@ -547,7 +539,6 @@
     <string name="studio_cover_pages">来自作品页面</string>
     <string name="studio_cover_none_found">没有找到名为 %1$s 的条目。以下是文件夹中的页面。</string>
     <string name="studio_cover_none">不要封面</string>
-    <string name="studio_cover_none_short">还没有封面</string>
     <string name="studio_cover_web_loading">正在查找封面…</string>
     <string name="studio_cover_web_failed">无法连接 AniList、MangaDex 或图片搜索</string>
     <string name="studio_cover_pictures">来自网络图片搜索</string>
@@ -555,10 +546,6 @@
     <string name="studio_cover_pictures_only">无法连接图鉴网站。以下是网络图片。</string>
     <string name="studio_cover_web_empty">没有找到这个名字的封面</string>
     <string name="studio_cover_web_retry">重试</string>
-<string name="studio_cover_choose_image">选择图片</string>
-    <string name="studio_cover_choose_image_note">来自相册或文件</string>
-    <string name="studio_cover_use_page">或使用某一页</string>
-    <string name="studio_cover_auto">自动使用第一页</string>
     <string name="studio_cover_failed">无法读取该图片。请换一张试试。</string>
     <string name="studio_add_cover">添加封面</string>
     <string name="studio_cover_optional_note">没有封面？将显示第一章的第一页，之后可以更换。</string>
@@ -692,13 +679,10 @@
     <string name="pronoun_she">她</string>
     <string name="pronoun_they">中性</string>
     <string name="settings_notes">翻译备注</string>
-    <string name="settings_notes_empty">语气、敬称、代词：供 Gemini 和设备端模型使用</string>
     <string name="settings_notes_hint">例如：用口语化的表达。保留日语敬称。</string>
     <string name="settings_notes_note">适用于所有作品。单部作品的名字和代词，请在阅读器中打开 ⋮ › 术语表与代词。</string>
     <string name="action_close">关闭</string>
-    <string name="settings_about">关于</string>
     <string name="update_check">检查更新</string>
-    <string name="update_check_action">检查</string>
     <string name="update_auto">自动检查</string>
     <string name="update_auto_note">每天向 GitHub 查询一次最新版本</string>
     <string name="update_version">版本 %1$s</string>
@@ -804,8 +788,6 @@
     <string name="set_cache_cap">最大容量</string>
     <string name="set_cache_cap_note">缓存满时先删除最旧的页面</string>
     <string name="set_cache_cap_value">%1$s MB</string>
-    <string name="set_cache_cap_less">更小</string>
-    <string name="set_cache_cap_more">更大</string>
     <string name="set_studio_background">后台翻译</string>
     <string name="set_studio_waits">以下情况下任务也会自动等待</string>
     <string name="set_wait_hot">手机过热</string>
@@ -823,7 +805,6 @@
     <string name="set_storage_models">模型与语言包</string>
     <string name="set_storage_packs">语言包：%1$d（约 %2$s）</string>
     <string name="set_storage_manga">漫画：%1$d</string>
-    <string name="set_storage_cache_note">再次阅读时会重新生成</string>
     <string name="set_storage_delete_note">删除漫画会移除其页面、翻译和封面。已导出的文件保留在你保存的位置。</string>
     <string name="set_browsing_title">浏览数据</string>
     <string name="set_browsing_note">你读过的页面留下的 Cookie、站点存储、缓存和已保存的表单 · %1$s</string>
@@ -931,13 +912,10 @@
     <string name="studio_gate_title">开始批处理之前</string>
     <string name="studio_gate_note">目前还没有写入任何内容。</string>
     <string name="studio_gate_start">仍然开始</string>
-    <string name="studio_gate_start_note">运行全部章节。文件夹里已有的内容不会被替换。</string>
     <string name="studio_gate_start_in">在 %1$s 中开始</string>
     <string name="studio_gate_start_cover">使用此封面开始</string>
     <string name="studio_gate_start_keep_cover">沿用已有封面开始</string>
     <string name="studio_gate_start_no_cover">不带封面开始</string>
-    <string name="studio_gate_skip_start">跳过有问题的章节并开始</string>
-    <string name="studio_gate_skip_note">上面列出的章节会被排除。其余照常运行。</string>
     <string name="studio_gate_cancel">停下，先修好</string>
     <string name="studio_gate_cancel_note">不会运行任何内容，也不会写入任何内容。</string>
     <string name="studio_gate_chapter_exists">文件夹里已经有编号 %1$s 的章节：%2$s</string>
@@ -977,7 +955,6 @@
     <string name="studio_gate_folder_picked">已选择</string>
     <string name="studio_gate_trans_line">%1$s 已经在那里，含 %2$d 章。它保持不动，本次批处理写入已有的文件夹。</string>
     <string name="studio_gate_cover_choice">保存文件夹里还没有这个系列的封面。选择一张，或保持原样。</string>
-    <string name="studio_gate_cover_leave">保持原样</string>
     <string name="studio_gate_cover_not_ours">文件夹里有一张不是本应用写入的封面：%1$s。它保持原样。</string>
     <string name="studio_cancel_ask_title">要停下批处理吗？</string>
     <string name="studio_cancel_ask_note">会在当前这页之后停下。</string>
@@ -1047,15 +1024,12 @@
 
     <!-- Themes: the four identities keep their names; the tone and the character lines are words -->
     <string name="theme_tone_dark">深色</string>
-    <string name="theme_tone_light">浅色</string>
     <string name="studio_cover_from_folder">来自文件夹</string>
     <string name="studio_cover_no_cover">不用封面</string>
     <string name="studio_cover_also">又名 %1$s</string>
     <string name="studio_cover_searching">正在网上查找封面…</string>
     <string name="studio_cover_search_stopped">已停止搜索</string>
     <string name="studio_cover_search_stop">停止</string>
-    <string name="studio_cover_screen_title">本批次的封面</string>
-    <string name="studio_cover_screen_note">从目录或文件夹自己的页面中选择封面。在你开始之前不会写入任何内容。</string>
     <string name="studio_cover_cancel">取消，什么都不会翻译</string>
     <string name="studio_cover_keep_note">文件夹里已有的内容不会被替换。</string>
     <string name="studio_cover_page_chapter">第 %1$d 页 · 第 %2$s 话</string>

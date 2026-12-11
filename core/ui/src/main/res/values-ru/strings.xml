@@ -88,7 +88,6 @@
 
     <string name="error_needs_key">Для %1$s нужен ключ API</string>
     <string name="error_quota">Квота %1$s исчерпана</string>
-    <string name="error_unavailable_now">%1$s сейчас недоступен</string>
     <string name="error_unavailable">%1$s недоступен</string>
     <string name="error_rate_limited">%1$s ограничивает частоту запросов; повторите чуть позже</string>
     <string name="error_overloaded">%1$s сейчас перегружен; повторите попытку или выберите другую модель</string>
@@ -96,7 +95,6 @@
     <string name="error_malformed">%1$s вернул непригодный ответ</string>
     <string name="error_network">Ошибка сети при подключении к %1$s</string>
     <string name="error_too_long">%1$s отвечает слишком долго</string>
-    <string name="error_failed">Ошибка %1$s</string>
     <string name="error_translation_failed">Не удалось перевести</string>
     <string name="error_model_missing">Модель для устройства ещё не скачана</string>
     <string name="error_with_reason">%1$s (%2$s)</string>
@@ -156,7 +154,6 @@
     <string name="settings_try">Попробовать перевод</string>
     <string name="settings_theme">Тема</string>
     <string name="settings_fonts">Шрифты</string>
-    <string name="settings_models">Модели</string>
     <string name="settings_keys_note">Ключи хранятся на этом устройстве в зашифрованном виде и передаются только выбранному вами поставщику.</string>
     <string name="settings_storage">Хранилище</string>
     <string name="settings_history">История просмотров</string>
@@ -248,7 +245,6 @@
     <!-- Studio: library and import -->
     <string name="nav_studio">Студия</string>
     <string name="studio_subtitle">Перевод глав в файлы изображений</string>
-    <string name="studio_library">Ваша манга</string>
     <string name="studio_new_manga">Новая манга</string>
     <string name="studio_empty">Манги пока нет. Импортируйте главу из изображений, PDF или CBZ/ZIP/7z.</string>
     <string name="studio_import">Импорт</string>
@@ -358,8 +354,6 @@
     <string name="studio_cancelled">Остановлено. Нажмите «Продолжить», чтобы продолжить с того же места.</string>
     <string name="studio_translation_done">Все страницы переведены.</string>
     <string name="studio_change">Изменить</string>
-    <string name="studio_page_title">Страница %1$d</string>
-    <string name="studio_no_text">На этой странице не найден текст.</string>
     <string name="studio_not_translated">Ещё не переведено.</string>
 
     <!-- Studio: review editor -->
@@ -456,7 +450,6 @@
     <string name="studio_export_images">Изображения</string>
     <string name="studio_no_space">Недостаточно места: нужно около %1$s, свободно %2$s. Освободите место и повторите попытку.</string>
     <string name="studio_storage_full">Память заполнена. Освободите место и повторите попытку.</string>
-    <string name="studio_label_genres">Жанры</string>
     <string name="studio_export_choose_folder">Выбрать папку</string>
     <string name="studio_export_change_folder">Сменить папку</string>
     <string name="studio_export_cancelled">Экспорт отменён</string>
@@ -574,7 +567,6 @@
     <string name="studio_no_match">Нет манги, подходящей под «%1$s».</string>
     <string name="studio_cover_page_badge">Стр. 1</string>
     <string name="studio_cover_title">Сменить обложку</string>
-    <string name="studio_cover_your_image">Ваше изображение</string>
     <string name="studio_cover_a_page">Страница этой манги</string>
     <string name="studio_cover_hint">Перетащите изображение, чтобы выбрать, что покажет обложка.</string>
         <string name="studio_cover_pick_prompt">Выберите обложку</string>
@@ -583,7 +575,6 @@
     <string name="studio_cover_pages">Со страниц</string>
     <string name="studio_cover_none_found">По запросу «%1$s» ничего не найдено. Это страницы из папки.</string>
     <string name="studio_cover_none">Без обложки</string>
-    <string name="studio_cover_none_short">Обложки пока нет</string>
     <string name="studio_cover_web_loading">Ищу обложки…</string>
     <string name="studio_cover_web_failed">AniList, MangaDex и поиск по картинкам недоступны</string>
     <string name="studio_cover_pictures">Картинки из поиска в сети</string>
@@ -591,10 +582,6 @@
     <string name="studio_cover_pictures_only">Каталоги недоступны. Это картинки из сети.</string>
     <string name="studio_cover_web_empty">Обложек с таким названием нет</string>
     <string name="studio_cover_web_retry">Ещё раз</string>
-<string name="studio_cover_choose_image">Выбрать изображение</string>
-    <string name="studio_cover_choose_image_note">Из галереи или файлов</string>
-    <string name="studio_cover_use_page">Или взять страницу</string>
-    <string name="studio_cover_auto">Автоматически брать первую страницу</string>
     <string name="studio_cover_failed">Не удалось прочитать это изображение. Попробуйте другое.</string>
     <string name="studio_add_cover">Добавить обложку</string>
     <string name="studio_cover_optional_note">Нет обложки? Будет показана первая страница первой главы, а сменить её можно позже.</string>
@@ -740,13 +727,10 @@
     <string name="pronoun_she">Она</string>
     <string name="pronoun_they">Нейтр.</string>
     <string name="settings_notes">Заметки для перевода</string>
-    <string name="settings_notes_empty">Тон, обращения, местоимения: для Gemini и моделей на устройстве</string>
     <string name="settings_notes_hint">напр. Разговорный стиль. Сохранять японские обращения.</string>
     <string name="settings_notes_note">Действует для всех серий. Имена и местоимения одной серии задаются в читалке: ⋮ › Глоссарий и местоимения.</string>
     <string name="action_close">Закрыть</string>
-    <string name="settings_about">О приложении</string>
     <string name="update_check">Проверить обновления</string>
-    <string name="update_check_action">Проверить</string>
     <string name="update_auto">Проверять автоматически</string>
     <string name="update_auto_note">Раз в день запрашивает у GitHub последнюю версию</string>
     <string name="update_version">Версия %1$s</string>
@@ -852,8 +836,6 @@
     <string name="set_cache_cap">Максимальный размер</string>
     <string name="set_cache_cap_note">Когда кеш заполнен, первыми удаляются самые старые страницы</string>
     <string name="set_cache_cap_value">%1$s МБ</string>
-    <string name="set_cache_cap_less">Меньше</string>
-    <string name="set_cache_cap_more">Больше</string>
     <string name="set_studio_background">Фоновый перевод</string>
     <string name="set_studio_waits">Задача также сама ждёт, пока</string>
     <string name="set_wait_hot">телефон слишком горячий</string>
@@ -871,7 +853,6 @@
     <string name="set_storage_models">Модели и языковые пакеты</string>
     <string name="set_storage_packs">Языковых пакетов: %1$d (около %2$s)</string>
     <string name="set_storage_manga">Манги: %1$d</string>
-    <string name="set_storage_cache_note">Создаётся заново при чтении</string>
     <string name="set_storage_delete_note">Удаление манги стирает её страницы, переводы и обложку. Экспортированные файлы остаются там, где вы их сохранили.</string>
     <string name="set_browsing_title">Данные браузера</string>
     <string name="set_browsing_note">Cookie, хранилище сайтов, кеш и сохранённые формы со страниц, которые вы читаете · %1$s</string>
@@ -984,13 +965,10 @@
     <string name="studio_gate_title">Прежде чем пакет начнётся</string>
     <string name="studio_gate_note">Пока ничего не записано.</string>
     <string name="studio_gate_start">Всё равно начать</string>
-    <string name="studio_gate_start_note">Запускаются все главы. Ничего из уже лежащего в папке не заменяется.</string>
     <string name="studio_gate_start_in">Начать в %1$s</string>
     <string name="studio_gate_start_cover">Начать с этой обложкой</string>
     <string name="studio_gate_start_keep_cover">Начать с уже имеющейся обложкой</string>
     <string name="studio_gate_start_no_cover">Начать без обложки</string>
-    <string name="studio_gate_skip_start">Пропустить проблемные главы и начать</string>
-    <string name="studio_gate_skip_note">Главы, названные выше, остаются в стороне. Остальные выполняются как обычно.</string>
     <string name="studio_gate_cancel">Остановить, сначала исправлю</string>
     <string name="studio_gate_cancel_note">Ничего не выполняется и ничего не записывается.</string>
     <string name="studio_gate_chapter_exists">Глава с номером %1$s уже есть в папке: %2$s</string>
@@ -1033,7 +1011,6 @@
     <string name="studio_gate_folder_picked">Выбрана</string>
     <string name="studio_gate_trans_line">%1$s уже там, с %2$d главами. Она остаётся нетронутой, и этот пакет пишет в уже существующую папку.</string>
     <string name="studio_gate_cover_choice">В папке сохранения пока нет обложки для этой серии. Выберите одну из них или оставьте как есть.</string>
-    <string name="studio_gate_cover_leave">Оставить как есть</string>
     <string name="studio_gate_cover_not_ours">В папке уже есть обложка, которую записало не это приложение: %1$s. Она остаётся точно такой, как есть.</string>
     <string name="studio_cancel_ask_title">Остановить пакет?</string>
     <string name="studio_cancel_ask_note">Он останавливается после страницы, на которой сейчас.</string>
@@ -1130,15 +1107,12 @@
 
     <!-- Themes: the four identities keep their names; the tone and the character lines are words -->
     <string name="theme_tone_dark">Тёмная</string>
-    <string name="theme_tone_light">Светлая</string>
     <string name="studio_cover_from_folder">из папки</string>
     <string name="studio_cover_no_cover">Без обложки</string>
     <string name="studio_cover_also">также %1$s</string>
     <string name="studio_cover_searching">Ищу обложку в интернете…</string>
     <string name="studio_cover_search_stopped">Поиск остановлен</string>
     <string name="studio_cover_search_stop">Стоп</string>
-    <string name="studio_cover_screen_title">Обложка для этого пакета</string>
-    <string name="studio_cover_screen_note">Выберите обложку из каталога или со страниц папки. Ничего не записывается, пока вы не начнёте.</string>
     <string name="studio_cover_cancel">Отмена, ничего не переводится</string>
     <string name="studio_cover_keep_note">Ничего из того, что уже есть в папке, не заменяется.</string>
     <string name="studio_cover_page_chapter">Стр. %1$d · Гл. %2$s</string>

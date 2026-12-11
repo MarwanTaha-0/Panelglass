@@ -105,7 +105,6 @@
     <!-- Engine failures; %1$s is an engine name such as Gemini -->
     <string name="error_needs_key">%1$s needs an API key</string>
     <string name="error_quota">%1$s quota exhausted</string>
-    <string name="error_unavailable_now">%1$s is unavailable right now</string>
     <string name="error_unavailable">%1$s is unavailable</string>
     <string name="error_rate_limited">%1$s is rate limited; try again shortly</string>
     <string name="error_overloaded">%1$s is overloaded right now; try again, or pick another model</string>
@@ -113,7 +112,6 @@
     <string name="error_malformed">%1$s returned an unusable reply</string>
     <string name="error_network">Network error reaching %1$s</string>
     <string name="error_too_long">%1$s took too long</string>
-    <string name="error_failed">%1$s failed</string>
     <string name="error_translation_failed">Translation failed</string>
     <string name="error_model_missing">The on-device model is not downloaded yet</string>
     <!-- A message followed by the provider's own reason, e.g. "Gemini is unavailable (quota)" -->
@@ -195,7 +193,6 @@
     <string name="settings_try">Try a translation</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_fonts">Fonts</string>
-    <string name="settings_models">Models</string>
     <string name="settings_keys_note">Keys are encrypted on this device and never leave it except to the provider you chose.</string>
     <string name="settings_storage">Storage</string>
     <string name="settings_history">Browsing history</string>
@@ -216,7 +213,6 @@
     <string name="theme_name_soft_bloom">Soft Bloom</string>
     <string name="theme_name_paper_ink">Paper &amp; Ink</string>
     <string name="theme_tone_dark">Dark</string>
-    <string name="theme_tone_light">Light</string>
     <string name="theme_tag_default">Signature yellow</string>
     <string name="theme_tag_panel_pop">Comic · bold outlines</string>
     <string name="theme_tag_soft_bloom">Pastel · soft diffused</string>
@@ -299,7 +295,6 @@
     <!-- Studio: library and import -->
     <string name="nav_studio">Studio</string>
     <string name="studio_subtitle">Translate chapters into image files</string>
-    <string name="studio_library">Your manga</string>
     <string name="studio_new_manga">New manga</string>
     <string name="studio_empty">No manga yet. Import a chapter from images, a PDF or a comic archive (CBZ, ZIP, 7z).</string>
     <string name="studio_import">Import</string>
@@ -406,8 +401,6 @@
     <string name="studio_cancelled">Stopped. Tap Continue to pick up where it left off.</string>
     <string name="studio_translation_done">Every page is translated.</string>
     <string name="studio_change">Change</string>
-    <string name="studio_page_title">Page %1$d</string>
-    <string name="studio_no_text">No text found on this page.</string>
     <string name="studio_not_translated">Not translated yet.</string>
 
     <!-- Studio: review editor -->
@@ -502,7 +495,6 @@
     <string name="studio_export_images">Images</string>
     <string name="studio_no_space">Not enough storage: this needs about %1$s and %2$s is free. Free some space and try again.</string>
     <string name="studio_storage_full">The storage is full. Free some space and try again.</string>
-    <string name="studio_label_genres">Genres</string>
     <string name="studio_export_format_cbz" translatable="false">CBZ</string>
     <string name="studio_export_format_zip" translatable="false">ZIP</string>
     <string name="studio_export_choose_folder">Choose folder</string>
@@ -619,7 +611,6 @@
     <string name="studio_no_match">No manga matches “%1$s”.</string>
     <string name="studio_cover_page_badge">Page 1</string>
     <string name="studio_cover_title">Change cover</string>
-    <string name="studio_cover_your_image">Your image</string>
     <string name="studio_cover_a_page">A page of this manga</string>
     <string name="studio_cover_hint">Drag the picture to choose what the cover shows.</string>
         <string name="studio_cover_pick_prompt">Pick a cover</string>
@@ -628,7 +619,6 @@
     <string name="studio_cover_pages">From its pages</string>
     <string name="studio_cover_none_found">Nothing found under %1$s. These are the folder&#8217;s own pages.</string>
     <string name="studio_cover_none">No cover</string>
-    <string name="studio_cover_none_short">No cover yet</string>
     <string name="studio_cover_web_loading">Looking for covers…</string>
     <string name="studio_cover_web_failed">Could not reach AniList, MangaDex or the image search</string>
     <string name="studio_cover_pictures">Pictures from a web search</string>
@@ -636,10 +626,6 @@
     <string name="studio_cover_pictures_only">The catalogues could not be reached. These are web pictures.</string>
     <string name="studio_cover_web_empty">No covers found for this name</string>
     <string name="studio_cover_web_retry">Try again</string>
-<string name="studio_cover_choose_image">Choose an image</string>
-    <string name="studio_cover_choose_image_note">From your gallery or files</string>
-    <string name="studio_cover_use_page">Or use a page</string>
-    <string name="studio_cover_auto">Use the first page automatically</string>
     <string name="studio_cover_failed">That picture could not be read. Try another one.</string>
     <string name="studio_row_gone">It is no longer in the library.</string>
     <string name="studio_cover_not_written">The cover is saved in the app, but it could not be written into the Mihon folder.</string>
@@ -782,13 +768,10 @@
     <string name="pronoun_she">She</string>
     <string name="pronoun_they">They</string>
     <string name="settings_notes">Translation notes</string>
-    <string name="settings_notes_empty">Tone, honorifics, pronouns: for Gemini and the on-device models</string>
     <string name="settings_notes_hint">e.g. Use casual English. Keep Japanese honorifics.</string>
     <string name="settings_notes_note">Applies to every series. For one series’ names and pronouns, open ⋮ › Glossary &amp; pronouns in the reader.</string>
     <string name="action_close">Close</string>
-    <string name="settings_about">About</string>
     <string name="update_check">Check for updates</string>
-    <string name="update_check_action">Check</string>
     <string name="update_auto">Check automatically</string>
     <string name="update_auto_note">Once a day, asks GitHub for the latest release</string>
     <string name="update_version">Version %1$s</string>
@@ -940,8 +923,6 @@
     <string name="set_cache_cap">Maximum size</string>
     <string name="set_cache_cap_note">Oldest pages go first when the cache is full</string>
     <string name="set_cache_cap_value">%1$s MB</string>
-    <string name="set_cache_cap_less">Smaller</string>
-    <string name="set_cache_cap_more">Bigger</string>
     <string name="set_studio_background">Background translation</string>
     <string name="set_studio_waits">A run also waits by itself while</string>
     <string name="set_wait_hot">the phone is too hot</string>
@@ -964,7 +945,6 @@
     <string name="set_storage_models">Models &amp; language packs</string>
     <string name="set_storage_packs">Language packs: %1$d (about %2$s)</string>
     <string name="set_storage_manga">Manga: %1$d</string>
-    <string name="set_storage_cache_note">Rebuilt when you read again</string>
     <string name="set_storage_delete_note">Deleting a manga removes its pages, translations and cover. Exported files stay where you saved them.</string>
     <string name="set_browsing_title">Browsing data</string>
     <string name="set_browsing_note">Cookies, site storage, cache and saved forms from the pages you read · %1$s</string>
@@ -1060,7 +1040,6 @@
     <string name="studio_cover_search_stop">Stop</string>
     <string name="studio_cover_unreachable">Could not reach the catalogue. These are the folder&#8217;s own pages.</string>
     <string name="studio_gate_cover_choice">The save folder has no cover for this series yet. Pick one of these, or leave it as it is.</string>
-    <string name="studio_gate_cover_leave">Leave it as it is</string>
     <string name="studio_progress_resume">Carry on the batch</string>
     <string name="studio_progress_cancel">Stop the batch</string>
     <string name="studio_progress_cancel_note">Stops after the page it is on. The chapters already saved stay saved, and the rest can be picked up later.</string>
@@ -1137,9 +1116,6 @@
     <string name="studio_gate_start_cover">Start with this cover</string>
     <string name="studio_gate_start_no_cover">Start without a cover</string>
     <string name="studio_gate_start_keep_cover">Start with the cover already there</string>
-    <string name="studio_gate_start_note">Every chapter runs. Nothing already in the folder is replaced.</string>
-    <string name="studio_gate_skip_start">Skip the problem chapters and start</string>
-    <string name="studio_gate_skip_note">The chapters named above are left out. The rest run as usual.</string>
     <string name="studio_gate_cancel">Stop, I will fix them first</string>
     <string name="studio_gate_cancel_note">Nothing runs and nothing is written.</string>
     <string name="studio_gate_series_ambiguous">More than one folder matches this series: %1$s</string>
@@ -1175,8 +1151,6 @@
     <string name="studio_gate_start_answers_note">The chapters left out above do not run. Nothing already in the folder is replaced.</string>
     <string name="studio_retranslate_chapter">Re-translate this chapter</string>
     <string name="studio_retranslate_chapter_confirm">This chapter is translated again from its own pages. What is translated in it now is replaced.</string>
-    <string name="studio_cover_screen_title">Cover for this batch</string>
-    <string name="studio_cover_screen_note">Pick a cover from the catalogue or from the folder&#8217;s own pages. Nothing is written until you start.</string>
     <string name="studio_cover_cancel">Cancel, nothing gets translated</string>
     <string name="studio_cover_keep_note">Nothing already in the folder is replaced.</string>
     <string name="studio_cover_page_chapter">Page %1$d · Ch %2$s</string>

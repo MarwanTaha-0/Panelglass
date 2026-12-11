@@ -82,7 +82,6 @@
 
     <string name="error_needs_key">%1$s cần khóa API</string>
     <string name="error_quota">Đã hết hạn mức của %1$s</string>
-    <string name="error_unavailable_now">%1$s hiện không khả dụng</string>
     <string name="error_unavailable">%1$s không khả dụng</string>
     <string name="error_rate_limited">%1$s đang giới hạn yêu cầu; hãy thử lại sau ít phút</string>
     <string name="error_overloaded">%1$s hiện đang quá tải; hãy thử lại hoặc chọn mô hình khác</string>
@@ -90,7 +89,6 @@
     <string name="error_malformed">%1$s trả về phản hồi không dùng được</string>
     <string name="error_network">Lỗi mạng khi kết nối tới %1$s</string>
     <string name="error_too_long">%1$s mất quá nhiều thời gian</string>
-    <string name="error_failed">%1$s gặp lỗi</string>
     <string name="error_translation_failed">Dịch không thành công</string>
     <string name="error_model_missing">Chưa tải mô hình trên thiết bị</string>
     <string name="error_with_reason">%1$s (%2$s)</string>
@@ -144,7 +142,6 @@
     <string name="settings_try">Thử dịch</string>
     <string name="settings_theme">Giao diện</string>
     <string name="settings_fonts">Phông chữ</string>
-    <string name="settings_models">Mô hình</string>
     <string name="settings_keys_note">Khóa được mã hóa trên thiết bị này và chỉ được gửi tới nhà cung cấp bạn đã chọn.</string>
     <string name="settings_storage">Bộ nhớ</string>
     <string name="settings_history">Lịch sử duyệt web</string>
@@ -233,7 +230,6 @@
     <!-- Studio: library and import -->
     <string name="nav_studio">Studio</string>
     <string name="studio_subtitle">Dịch các chương thành tệp ảnh</string>
-    <string name="studio_library">Manga của bạn</string>
     <string name="studio_new_manga">Manga mới</string>
     <string name="studio_empty">Chưa có manga nào. Hãy nhập một chương từ ảnh, PDF hoặc CBZ/ZIP/7z.</string>
     <string name="studio_import">Nhập</string>
@@ -337,8 +333,6 @@
     <string name="studio_cancelled">Đã dừng. Chạm Tiếp tục để làm tiếp từ chỗ đã dừng.</string>
     <string name="studio_translation_done">Mọi trang đã được dịch.</string>
     <string name="studio_change">Đổi</string>
-    <string name="studio_page_title">Trang %1$d</string>
-    <string name="studio_no_text">Không tìm thấy chữ trên trang này.</string>
     <string name="studio_not_translated">Chưa dịch.</string>
 
     <!-- Studio: review editor -->
@@ -432,7 +426,6 @@
     <string name="studio_export_images">Hình ảnh</string>
     <string name="studio_no_space">Không đủ dung lượng: cần khoảng %1$s và còn trống %2$s. Hãy giải phóng dung lượng rồi thử lại.</string>
     <string name="studio_storage_full">Bộ nhớ đã đầy. Hãy giải phóng dung lượng rồi thử lại.</string>
-    <string name="studio_label_genres">Thể loại</string>
     <string name="studio_export_choose_folder">Chọn thư mục</string>
     <string name="studio_export_change_folder">Đổi thư mục</string>
     <string name="studio_export_cancelled">Đã hủy xuất</string>
@@ -538,7 +531,6 @@
     <string name="studio_no_match">Không có manga nào khớp với “%1$s”.</string>
     <string name="studio_cover_page_badge">Trang 1</string>
     <string name="studio_cover_title">Đổi ảnh bìa</string>
-    <string name="studio_cover_your_image">Ảnh của bạn</string>
     <string name="studio_cover_a_page">Một trang của manga này</string>
     <string name="studio_cover_hint">Kéo ảnh để chọn phần hiển thị trên bìa.</string>
         <string name="studio_cover_pick_prompt">Chọn một bìa</string>
@@ -547,7 +539,6 @@
     <string name="studio_cover_pages">Từ trang truyện</string>
     <string name="studio_cover_none_found">Không tìm thấy gì với %1$s. Đây là các trang trong thư mục.</string>
     <string name="studio_cover_none">Không bìa</string>
-    <string name="studio_cover_none_short">Chưa có bìa</string>
     <string name="studio_cover_web_loading">Đang tìm bìa…</string>
     <string name="studio_cover_web_failed">Không kết nối được AniList, MangaDex hay tìm kiếm hình ảnh</string>
     <string name="studio_cover_pictures">Hình từ tìm kiếm web</string>
@@ -555,10 +546,6 @@
     <string name="studio_cover_pictures_only">Không kết nối được các danh mục. Đây là hình web.</string>
     <string name="studio_cover_web_empty">Không có bìa cho tên này</string>
     <string name="studio_cover_web_retry">Thử lại</string>
-<string name="studio_cover_choose_image">Chọn ảnh</string>
-    <string name="studio_cover_choose_image_note">Từ thư viện ảnh hoặc tệp</string>
-    <string name="studio_cover_use_page">Hoặc dùng một trang</string>
-    <string name="studio_cover_auto">Tự động dùng trang đầu tiên</string>
     <string name="studio_cover_failed">Không đọc được ảnh đó. Hãy thử ảnh khác.</string>
     <string name="studio_add_cover">Thêm ảnh bìa</string>
     <string name="studio_cover_optional_note">Không có bìa? Trang đầu của chương đầu tiên sẽ được hiển thị, và bạn có thể đổi sau.</string>
@@ -692,13 +679,10 @@
     <string name="pronoun_she">Cô ấy</string>
     <string name="pronoun_they">Trung tính</string>
     <string name="settings_notes">Ghi chú dịch</string>
-    <string name="settings_notes_empty">Giọng văn, kính ngữ, đại từ: cho Gemini và các mô hình trên thiết bị</string>
     <string name="settings_notes_hint">vd: Dùng văn nói. Giữ kính ngữ tiếng Nhật.</string>
     <string name="settings_notes_note">Áp dụng cho mọi bộ truyện. Với tên và đại từ của một bộ, mở ⋮ › Thuật ngữ &amp; đại từ trong trình đọc.</string>
     <string name="action_close">Đóng</string>
-    <string name="settings_about">Giới thiệu</string>
     <string name="update_check">Kiểm tra bản cập nhật</string>
-    <string name="update_check_action">Kiểm tra</string>
     <string name="update_auto">Tự động kiểm tra</string>
     <string name="update_auto_note">Mỗi ngày một lần, hỏi GitHub về phiên bản mới nhất</string>
     <string name="update_version">Phiên bản %1$s</string>
@@ -804,8 +788,6 @@
     <string name="set_cache_cap">Kích thước tối đa</string>
     <string name="set_cache_cap_note">Trang cũ nhất bị xoá trước khi bộ nhớ đệm đầy</string>
     <string name="set_cache_cap_value">%1$s MB</string>
-    <string name="set_cache_cap_less">Nhỏ hơn</string>
-    <string name="set_cache_cap_more">Lớn hơn</string>
     <string name="set_studio_background">Dịch nền</string>
     <string name="set_studio_waits">Tác vụ cũng tự chờ khi</string>
     <string name="set_wait_hot">điện thoại quá nóng</string>
@@ -823,7 +805,6 @@
     <string name="set_storage_models">Mô hình &amp; gói ngôn ngữ</string>
     <string name="set_storage_packs">Gói ngôn ngữ: %1$d (khoảng %2$s)</string>
     <string name="set_storage_manga">Truyện: %1$d</string>
-    <string name="set_storage_cache_note">Tạo lại khi bạn đọc lại</string>
     <string name="set_storage_delete_note">Xóa truyện sẽ xóa trang, bản dịch và bìa. Tệp đã xuất vẫn ở chỗ bạn lưu.</string>
     <string name="set_browsing_title">Dữ liệu duyệt web</string>
     <string name="set_browsing_note">Cookie, bộ nhớ trang, bộ nhớ đệm và biểu mẫu đã lưu từ những trang bạn đọc · %1$s</string>
@@ -931,13 +912,10 @@
     <string name="studio_gate_title">Trước khi lô bắt đầu</string>
     <string name="studio_gate_note">Chưa có gì được ghi.</string>
     <string name="studio_gate_start">Vẫn bắt đầu</string>
-    <string name="studio_gate_start_note">Chạy mọi chương. Những gì đã có trong thư mục không bị thay thế.</string>
     <string name="studio_gate_start_in">Bắt đầu trong %1$s</string>
     <string name="studio_gate_start_cover">Bắt đầu với bìa này</string>
     <string name="studio_gate_start_keep_cover">Bắt đầu với bìa sẵn có</string>
     <string name="studio_gate_start_no_cover">Bắt đầu không có bìa</string>
-    <string name="studio_gate_skip_start">Bỏ qua các chương có vấn đề và bắt đầu</string>
-    <string name="studio_gate_skip_note">Các chương nêu trên bị để ngoài. Phần còn lại chạy như thường.</string>
     <string name="studio_gate_cancel">Dừng lại, sửa trước đã</string>
     <string name="studio_gate_cancel_note">Không có gì chạy và không có gì được ghi.</string>
     <string name="studio_gate_chapter_exists">Đã có chương số %1$s trong thư mục: %2$s</string>
@@ -978,7 +956,6 @@
     <string name="studio_gate_folder_picked">Đã chọn</string>
     <string name="studio_gate_trans_line">%1$s đã ở đó, với %2$d chương. Nó giữ nguyên, và lô này ghi vào thư mục đang có.</string>
     <string name="studio_gate_cover_choice">Thư mục lưu chưa có bìa cho bộ truyện này. Hãy chọn một bìa hoặc để nguyên.</string>
-    <string name="studio_gate_cover_leave">Để nguyên</string>
     <string name="studio_gate_cover_not_ours">Trong thư mục có một bìa không do ứng dụng này ghi: %1$s. Nó giữ nguyên.</string>
     <string name="studio_cancel_ask_title">Dừng lô?</string>
     <string name="studio_cancel_ask_note">Nó dừng sau trang đang làm.</string>
@@ -1050,15 +1027,12 @@
 
     <!-- Themes: the four identities keep their names; the tone and the character lines are words -->
     <string name="theme_tone_dark">Tối</string>
-    <string name="theme_tone_light">Sáng</string>
     <string name="studio_cover_from_folder">từ thư mục</string>
     <string name="studio_cover_no_cover">Không có bìa</string>
     <string name="studio_cover_also">còn gọi là %1$s</string>
     <string name="studio_cover_searching">Đang tìm bìa trên mạng…</string>
     <string name="studio_cover_search_stopped">Đã dừng tìm kiếm</string>
     <string name="studio_cover_search_stop">Dừng</string>
-    <string name="studio_cover_screen_title">Bìa cho lô này</string>
-    <string name="studio_cover_screen_note">Chọn bìa từ danh mục hoặc từ các trang trong thư mục. Không có gì được ghi cho đến khi bạn bắt đầu.</string>
     <string name="studio_cover_cancel">Hủy, không có gì được dịch</string>
     <string name="studio_cover_keep_note">Không có gì đã có trong thư mục bị thay thế.</string>
     <string name="studio_cover_page_chapter">Trang %1$d · Ch. %2$s</string>

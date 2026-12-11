@@ -82,7 +82,6 @@
 
     <string name="error_needs_key">%1$s memerlukan kunci API</string>
     <string name="error_quota">Kuota %1$s habis</string>
-    <string name="error_unavailable_now">%1$s tidak tersedia saat ini</string>
     <string name="error_unavailable">%1$s tidak tersedia</string>
     <string name="error_rate_limited">%1$s sedang membatasi permintaan; coba lagi sebentar lagi</string>
     <string name="error_overloaded">%1$s sedang sibuk; coba lagi, atau pilih model lain</string>
@@ -90,7 +89,6 @@
     <string name="error_malformed">%1$s mengirim balasan yang tidak dapat digunakan</string>
     <string name="error_network">Kesalahan jaringan saat menghubungi %1$s</string>
     <string name="error_too_long">%1$s terlalu lama merespons</string>
-    <string name="error_failed">%1$s gagal</string>
     <string name="error_translation_failed">Terjemahan gagal</string>
     <string name="error_model_missing">Model di perangkat belum diunduh</string>
     <string name="error_with_reason">%1$s (%2$s)</string>
@@ -144,7 +142,6 @@
     <string name="settings_try">Coba terjemahan</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_fonts">Font</string>
-    <string name="settings_models">Model</string>
     <string name="settings_keys_note">Kunci dienkripsi di perangkat ini dan hanya dikirim ke penyedia yang Anda pilih.</string>
     <string name="settings_storage">Penyimpanan</string>
     <string name="settings_history">Riwayat penjelajahan</string>
@@ -233,7 +230,6 @@
     <!-- Studio: library and import -->
     <string name="nav_studio">Studio</string>
     <string name="studio_subtitle">Terjemahkan bab menjadi file gambar</string>
-    <string name="studio_library">Manga Anda</string>
     <string name="studio_new_manga">Manga baru</string>
     <string name="studio_empty">Belum ada manga. Impor bab dari gambar, PDF, atau CBZ/ZIP/7z.</string>
     <string name="studio_import">Impor</string>
@@ -337,8 +333,6 @@
     <string name="studio_cancelled">Dihentikan. Ketuk Lanjutkan untuk melanjutkan dari titik terakhir.</string>
     <string name="studio_translation_done">Semua halaman sudah diterjemahkan.</string>
     <string name="studio_change">Ubah</string>
-    <string name="studio_page_title">Halaman %1$d</string>
-    <string name="studio_no_text">Tidak ada teks di halaman ini.</string>
     <string name="studio_not_translated">Belum diterjemahkan.</string>
 
     <!-- Studio: review editor -->
@@ -432,7 +426,6 @@
     <string name="studio_export_images">Gambar</string>
     <string name="studio_no_space">Penyimpanan tidak cukup: perlu sekitar %1$s dan tersisa %2$s. Kosongkan ruang lalu coba lagi.</string>
     <string name="studio_storage_full">Penyimpanan penuh. Kosongkan ruang lalu coba lagi.</string>
-    <string name="studio_label_genres">Genre</string>
     <string name="studio_export_choose_folder">Pilih folder</string>
     <string name="studio_export_change_folder">Ganti folder</string>
     <string name="studio_export_cancelled">Ekspor dibatalkan</string>
@@ -538,7 +531,6 @@
     <string name="studio_no_match">Tidak ada manga yang cocok dengan “%1$s”.</string>
     <string name="studio_cover_page_badge">Halaman 1</string>
     <string name="studio_cover_title">Ganti sampul</string>
-    <string name="studio_cover_your_image">Gambar Anda</string>
     <string name="studio_cover_a_page">Halaman dari manga ini</string>
     <string name="studio_cover_hint">Seret gambar untuk memilih bagian yang tampil di sampul.</string>
         <string name="studio_cover_pick_prompt">Pilih sampul</string>
@@ -547,7 +539,6 @@
     <string name="studio_cover_pages">Dari halamannya</string>
     <string name="studio_cover_none_found">Tidak ada yang ditemukan dengan nama %1$s. Ini halaman dari folder.</string>
     <string name="studio_cover_none">Tanpa sampul</string>
-    <string name="studio_cover_none_short">Belum ada sampul</string>
     <string name="studio_cover_web_loading">Mencari sampul…</string>
     <string name="studio_cover_web_failed">Tidak bisa menghubungi AniList, MangaDex, atau pencarian gambar</string>
     <string name="studio_cover_pictures">Gambar dari pencarian web</string>
@@ -555,10 +546,6 @@
     <string name="studio_cover_pictures_only">Katalog tidak bisa dihubungi. Ini gambar web.</string>
     <string name="studio_cover_web_empty">Tidak ada sampul untuk nama ini</string>
     <string name="studio_cover_web_retry">Coba lagi</string>
-<string name="studio_cover_choose_image">Pilih gambar</string>
-    <string name="studio_cover_choose_image_note">Dari galeri atau file Anda</string>
-    <string name="studio_cover_use_page">Atau pakai halaman</string>
-    <string name="studio_cover_auto">Pakai halaman pertama secara otomatis</string>
     <string name="studio_cover_failed">Gambar itu tidak dapat dibaca. Coba gambar lain.</string>
     <string name="studio_add_cover">Tambah sampul</string>
     <string name="studio_cover_optional_note">Tanpa sampul? Halaman pertama dari bab pertama ditampilkan, dan Anda bisa menggantinya nanti.</string>
@@ -692,13 +679,10 @@
     <string name="pronoun_she">Dia (wanita)</string>
     <string name="pronoun_they">Netral</string>
     <string name="settings_notes">Catatan terjemahan</string>
-    <string name="settings_notes_empty">Gaya bahasa, sapaan, kata ganti: untuk Gemini dan model di perangkat</string>
     <string name="settings_notes_hint">mis. Pakai bahasa santai. Pertahankan sapaan Jepang.</string>
     <string name="settings_notes_note">Berlaku untuk semua seri. Untuk nama dan kata ganti satu seri, buka ⋮ › Glosarium &amp; kata ganti di pembaca.</string>
     <string name="action_close">Tutup</string>
-    <string name="settings_about">Tentang</string>
     <string name="update_check">Periksa pembaruan</string>
-    <string name="update_check_action">Periksa</string>
     <string name="update_auto">Periksa otomatis</string>
     <string name="update_auto_note">Sekali sehari menanyakan versi terbaru ke GitHub</string>
     <string name="update_version">Versi %1$s</string>
@@ -804,8 +788,6 @@
     <string name="set_cache_cap">Ukuran maksimum</string>
     <string name="set_cache_cap_note">Halaman terlama dihapus lebih dulu saat cache penuh</string>
     <string name="set_cache_cap_value">%1$s MB</string>
-    <string name="set_cache_cap_less">Lebih kecil</string>
-    <string name="set_cache_cap_more">Lebih besar</string>
     <string name="set_studio_background">Terjemahan latar belakang</string>
     <string name="set_studio_waits">Proses juga menunggu sendiri selama</string>
     <string name="set_wait_hot">ponsel terlalu panas</string>
@@ -823,7 +805,6 @@
     <string name="set_storage_models">Model &amp; paket bahasa</string>
     <string name="set_storage_packs">Paket bahasa: %1$d (sekitar %2$s)</string>
     <string name="set_storage_manga">Manga: %1$d</string>
-    <string name="set_storage_cache_note">Dibuat ulang saat membaca lagi</string>
     <string name="set_storage_delete_note">Menghapus manga menghapus halaman, terjemahan, dan sampulnya. File ekspor tetap di tempat Anda menyimpannya.</string>
     <string name="set_browsing_title">Data penjelajahan</string>
     <string name="set_browsing_note">Cookie, penyimpanan situs, cache, dan formulir tersimpan dari halaman yang kamu baca · %1$s</string>
@@ -931,13 +912,10 @@
     <string name="studio_gate_title">Sebelum batch dimulai</string>
     <string name="studio_gate_note">Belum ada yang ditulis.</string>
     <string name="studio_gate_start">Tetap mulai</string>
-    <string name="studio_gate_start_note">Semua bab dijalankan. Yang sudah ada di folder tidak diganti.</string>
     <string name="studio_gate_start_in">Mulai di %1$s</string>
     <string name="studio_gate_start_cover">Mulai dengan sampul ini</string>
     <string name="studio_gate_start_keep_cover">Mulai dengan sampul yang ada</string>
     <string name="studio_gate_start_no_cover">Mulai tanpa sampul</string>
-    <string name="studio_gate_skip_start">Lewati bab bermasalah dan mulai</string>
-    <string name="studio_gate_skip_note">Bab yang disebut di atas dikecualikan. Sisanya berjalan seperti biasa.</string>
     <string name="studio_gate_cancel">Berhenti, perbaiki dulu</string>
     <string name="studio_gate_cancel_note">Tidak ada yang dijalankan dan tidak ada yang ditulis.</string>
     <string name="studio_gate_chapter_exists">Bab dengan nomor %1$s sudah ada di folder: %2$s</string>
@@ -978,7 +956,6 @@
     <string name="studio_gate_folder_picked">Dipilih</string>
     <string name="studio_gate_trans_line">%1$s sudah ada di sana, dengan %2$d bab. Itu tetap apa adanya, dan batch ini menulis ke folder yang sudah ada.</string>
     <string name="studio_gate_cover_choice">Folder simpan belum punya sampul untuk seri ini. Pilih salah satu atau biarkan apa adanya.</string>
-    <string name="studio_gate_cover_leave">Biarkan apa adanya</string>
     <string name="studio_gate_cover_not_ours">Di folder ada sampul yang bukan ditulis aplikasi ini: %1$s. Itu tetap apa adanya.</string>
     <string name="studio_cancel_ask_title">Hentikan batch?</string>
     <string name="studio_cancel_ask_note">Berhenti setelah halaman yang sedang dikerjakan.</string>
@@ -1053,8 +1030,6 @@
     <string name="studio_cover_searching">Mencari sampul online…</string>
     <string name="studio_cover_search_stopped">Pencarian dihentikan</string>
     <string name="studio_cover_search_stop">Hentikan</string>
-    <string name="studio_cover_screen_title">Sampul untuk batch ini</string>
-    <string name="studio_cover_screen_note">Pilih sampul dari katalog atau dari halaman folder. Tidak ada yang ditulis sampai kamu mulai.</string>
     <string name="studio_cover_cancel">Batal, tidak ada yang diterjemahkan</string>
     <string name="studio_cover_keep_note">Tidak ada yang sudah ada di folder diganti.</string>
     <string name="studio_cover_page_chapter">Halaman %1$d · Ch. %2$s</string>
@@ -1062,7 +1037,6 @@
     <string name="theme_name_soft_bloom">Soft Bloom</string>
     <string name="theme_name_paper_ink">Paper &amp;amp; Ink</string>
     <string name="theme_tone_dark">Gelap</string>
-    <string name="theme_tone_light">Terang</string>
     <string name="studio_cover_unreachable">Tidak bisa menghubungi katalog. Ini halaman dari folder.</string>
     <string name="studio_batch_percent">%1$d%%</string>
     <string name="studio_chapter_translated">Diterjemahkan</string>

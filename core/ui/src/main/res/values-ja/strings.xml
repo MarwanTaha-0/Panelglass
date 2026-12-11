@@ -82,7 +82,6 @@
 
     <string name="error_needs_key">%1$s には API キーが必要です</string>
     <string name="error_quota">%1$s の利用上限に達しました</string>
-    <string name="error_unavailable_now">%1$s は現在利用できません</string>
     <string name="error_unavailable">%1$s を利用できません</string>
     <string name="error_rate_limited">%1$s のリクエストが多すぎます。しばらくしてからお試しください</string>
     <string name="error_overloaded">%1$s は現在混雑しています。再試行するか、別のモデルを選んでください</string>
@@ -90,7 +89,6 @@
     <string name="error_malformed">%1$s から使用できない応答が返されました</string>
     <string name="error_network">%1$s への接続でネットワークエラーが発生しました</string>
     <string name="error_too_long">%1$s の処理に時間がかかりすぎました</string>
-    <string name="error_failed">%1$s でエラーが発生しました</string>
     <string name="error_translation_failed">翻訳に失敗しました</string>
     <string name="error_model_missing">端末上のモデルがまだダウンロードされていません</string>
     <string name="error_with_reason">%1$s（%2$s）</string>
@@ -144,7 +142,6 @@
     <string name="settings_try">翻訳を試す</string>
     <string name="settings_theme">テーマ</string>
     <string name="settings_fonts">フォント</string>
-    <string name="settings_models">モデル</string>
     <string name="settings_keys_note">キーはこの端末に暗号化して保存され、選んだプロバイダ以外に送信されることはありません。</string>
     <string name="settings_storage">ストレージ</string>
     <string name="settings_history">閲覧履歴</string>
@@ -233,7 +230,6 @@
     <!-- Studio: library and import -->
     <string name="nav_studio">スタジオ</string>
     <string name="studio_subtitle">章を翻訳して画像ファイルにします</string>
-    <string name="studio_library">あなたのマンガ</string>
     <string name="studio_new_manga">新しいマンガ</string>
     <string name="studio_empty">まだマンガがありません。画像、PDF、CBZ/ZIP/7z から章をインポートしてください。</string>
     <string name="studio_import">インポート</string>
@@ -337,8 +333,6 @@
     <string name="studio_cancelled">停止しました。「続ける」をタップすると途中から再開します。</string>
     <string name="studio_translation_done">すべてのページを翻訳しました。</string>
     <string name="studio_change">変更</string>
-    <string name="studio_page_title">%1$d ページ</string>
-    <string name="studio_no_text">このページには文字が見つかりませんでした。</string>
     <string name="studio_not_translated">まだ翻訳されていません。</string>
 
     <!-- Studio: review editor -->
@@ -432,7 +426,6 @@
     <string name="studio_export_images">画像</string>
     <string name="studio_no_space">空き容量が足りません。約 %1$s 必要で、空きは %2$s です。容量を空けてもう一度お試しください。</string>
     <string name="studio_storage_full">ストレージがいっぱいです。容量を空けてもう一度お試しください。</string>
-    <string name="studio_label_genres">ジャンル</string>
     <string name="studio_export_choose_folder">フォルダを選択</string>
     <string name="studio_export_change_folder">フォルダを変更</string>
     <string name="studio_export_cancelled">書き出しを中止しました</string>
@@ -538,7 +531,6 @@
     <string name="studio_no_match">「%1$s」に一致するマンガはありません。</string>
     <string name="studio_cover_page_badge">1ページ目</string>
     <string name="studio_cover_title">表紙を変更</string>
-    <string name="studio_cover_your_image">選んだ画像</string>
     <string name="studio_cover_a_page">このマンガのページ</string>
     <string name="studio_cover_hint">画像をドラッグして表紙に使う部分を選びます。</string>
         <string name="studio_cover_pick_prompt">表紙を選んでください</string>
@@ -547,7 +539,6 @@
     <string name="studio_cover_pages">作品のページから</string>
     <string name="studio_cover_none_found">「%1$s」では見つかりませんでした。以下はフォルダー内のページです。</string>
     <string name="studio_cover_none">表紙なし</string>
-    <string name="studio_cover_none_short">表紙はまだありません</string>
     <string name="studio_cover_web_loading">表紙を探しています…</string>
     <string name="studio_cover_web_failed">AniList、MangaDex、画像検索に接続できません</string>
     <string name="studio_cover_pictures">ウェブ画像検索から</string>
@@ -555,10 +546,6 @@
     <string name="studio_cover_pictures_only">カタログに接続できません。これはウェブ画像です。</string>
     <string name="studio_cover_web_empty">この名前の表紙は見つかりません</string>
     <string name="studio_cover_web_retry">再試行</string>
-<string name="studio_cover_choose_image">画像を選ぶ</string>
-    <string name="studio_cover_choose_image_note">ギャラリーまたはファイルから</string>
-    <string name="studio_cover_use_page">またはページを使う</string>
-    <string name="studio_cover_auto">最初のページを自動で使う</string>
     <string name="studio_cover_failed">その画像を読み込めませんでした。別の画像をお試しください。</string>
     <string name="studio_add_cover">表紙を追加</string>
     <string name="studio_cover_optional_note">表紙がない場合は最初の章の1ページ目が表示されます。あとで変更できます。</string>
@@ -692,13 +679,10 @@
     <string name="pronoun_she">彼女</string>
     <string name="pronoun_they">中立</string>
     <string name="settings_notes">翻訳メモ</string>
-    <string name="settings_notes_empty">口調、敬称、代名詞: Gemini と端末上のモデル向け</string>
     <string name="settings_notes_hint">例: くだけた口調で。日本語の敬称は残す。</string>
     <string name="settings_notes_note">すべての作品に適用されます。作品ごとの名前と代名詞はリーダーの ⋮ › 用語集と代名詞 で設定します。</string>
     <string name="action_close">閉じる</string>
-    <string name="settings_about">このアプリについて</string>
     <string name="update_check">アップデートを確認</string>
-    <string name="update_check_action">確認</string>
     <string name="update_auto">自動で確認</string>
     <string name="update_auto_note">1日に1回、GitHub で最新バージョンを確認します</string>
     <string name="update_version">バージョン %1$s</string>
@@ -804,8 +788,6 @@
     <string name="set_cache_cap">最大サイズ</string>
     <string name="set_cache_cap_note">キャッシュがいっぱいになると古いページから消えます</string>
     <string name="set_cache_cap_value">%1$s MB</string>
-    <string name="set_cache_cap_less">小さく</string>
-    <string name="set_cache_cap_more">大きく</string>
     <string name="set_studio_background">バックグラウンド翻訳</string>
     <string name="set_studio_waits">次の間も自動で待機します</string>
     <string name="set_wait_hot">端末が熱すぎる</string>
@@ -823,7 +805,6 @@
     <string name="set_storage_models">モデルと言語パック</string>
     <string name="set_storage_packs">言語パック：%1$d（約 %2$s）</string>
     <string name="set_storage_manga">マンガ：%1$d</string>
-    <string name="set_storage_cache_note">もう一度読むと作り直されます</string>
     <string name="set_storage_delete_note">マンガを削除すると、ページ・翻訳・表紙が消えます。書き出したファイルは保存した場所に残ります。</string>
     <string name="set_browsing_title">閲覧データ</string>
     <string name="set_browsing_note">読んだページの Cookie、サイトのストレージ、キャッシュ、保存されたフォーム · %1$s</string>
@@ -931,13 +912,10 @@
     <string name="studio_gate_title">バッチを始める前に</string>
     <string name="studio_gate_note">まだ何も書き込まれていません。</string>
     <string name="studio_gate_start">そのまま開始</string>
-    <string name="studio_gate_start_note">すべての章を実行します。フォルダに既にあるものは置き換えません。</string>
     <string name="studio_gate_start_in">%1$s で開始</string>
     <string name="studio_gate_start_cover">この表紙で開始</string>
     <string name="studio_gate_start_keep_cover">既存の表紙で開始</string>
     <string name="studio_gate_start_no_cover">表紙なしで開始</string>
-    <string name="studio_gate_skip_start">問題の章を飛ばして開始</string>
-    <string name="studio_gate_skip_note">上に挙げた章は外されます。ほかは通常どおり実行します。</string>
     <string name="studio_gate_cancel">止めて、先に直す</string>
     <string name="studio_gate_cancel_note">何も実行されず、何も書き込まれません。</string>
     <string name="studio_gate_chapter_exists">番号 %1$s のチャプターはすでにフォルダーにあります: %2$s</string>
@@ -977,7 +955,6 @@
     <string name="studio_gate_folder_picked">選択中</string>
     <string name="studio_gate_trans_line">%1$s はすでにあり、%2$d 章が入っています。それはそのまま残り、このバッチは既存のフォルダに書き込みます。</string>
     <string name="studio_gate_cover_choice">保存フォルダには、まだこのシリーズの表紙がありません。1つ選ぶか、そのままにしてください。</string>
-    <string name="studio_gate_cover_leave">そのままにする</string>
     <string name="studio_gate_cover_not_ours">フォルダにはこのアプリが書いたのではない表紙があります: %1$s。それはそのまま残ります。</string>
     <string name="studio_cancel_ask_title">バッチを止めますか？</string>
     <string name="studio_cancel_ask_note">今のページのあとで止まります。</string>
@@ -1047,15 +1024,12 @@
 
     <!-- Themes: the four identities keep their names; the tone and the character lines are words -->
     <string name="theme_tone_dark">ダーク</string>
-    <string name="theme_tone_light">ライト</string>
     <string name="studio_cover_from_folder">フォルダーから</string>
     <string name="studio_cover_no_cover">表紙なし</string>
     <string name="studio_cover_also">別名 %1$s</string>
     <string name="studio_cover_searching">オンラインで表紙を検索中…</string>
     <string name="studio_cover_search_stopped">検索を中止しました</string>
     <string name="studio_cover_search_stop">停止</string>
-    <string name="studio_cover_screen_title">このバッチの表紙</string>
-    <string name="studio_cover_screen_note">カタログかフォルダーのページから表紙を選んでください。開始するまで何も書き込まれません。</string>
     <string name="studio_cover_cancel">キャンセル、何も翻訳されません</string>
     <string name="studio_cover_keep_note">フォルダーにすでにあるものは置き換えられません。</string>
     <string name="studio_cover_page_chapter">%1$dページ · 第%2$s話</string>

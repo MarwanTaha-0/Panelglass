@@ -84,7 +84,6 @@
 
     <string name="error_needs_key">%1$s के लिए API कुंजी ज़रूरी है</string>
     <string name="error_quota">%1$s का कोटा खत्म हो गया है</string>
-    <string name="error_unavailable_now">%1$s अभी उपलब्ध नहीं है</string>
     <string name="error_unavailable">%1$s उपलब्ध नहीं है</string>
     <string name="error_rate_limited">%1$s अनुरोधों को सीमित कर रहा है; थोड़ी देर बाद फिर से कोशिश करें</string>
     <string name="error_overloaded">%1$s पर अभी बहुत ज़्यादा लोड है; फिर से कोशिश करें या कोई दूसरा मॉडल चुनें</string>
@@ -92,7 +91,6 @@
     <string name="error_malformed">%1$s से ऐसा जवाब मिला जिसका इस्तेमाल नहीं हो सकता</string>
     <string name="error_network">%1$s से कनेक्ट करते समय नेटवर्क की गड़बड़ी हुई</string>
     <string name="error_too_long">%1$s ने बहुत ज़्यादा समय लिया</string>
-    <string name="error_failed">%1$s काम नहीं कर सका</string>
     <string name="error_translation_failed">अनुवाद नहीं हो सका</string>
     <string name="error_model_missing">डिवाइस वाला मॉडल अभी डाउनलोड नहीं हुआ है</string>
     <string name="error_with_reason">%1$s (%2$s)</string>
@@ -148,7 +146,6 @@
     <string name="settings_try">अनुवाद आज़माएं</string>
     <string name="settings_theme">थीम</string>
     <string name="settings_fonts">फ़ॉन्ट</string>
-    <string name="settings_models">मॉडल</string>
     <string name="settings_keys_note">कुंजियां इस डिवाइस पर एन्क्रिप्ट की जाती हैं और सिर्फ़ आपकी चुनी हुई सेवा देने वाली कंपनी को भेजी जाती हैं।</string>
     <string name="settings_storage">स्टोरेज</string>
     <string name="settings_history">ब्राउज़िंग इतिहास</string>
@@ -238,7 +235,6 @@
     <!-- Studio: library and import -->
     <string name="nav_studio">स्टूडियो</string>
     <string name="studio_subtitle">अध्यायों का अनुवाद करके उन्हें इमेज फ़ाइलें बनाएँ</string>
-    <string name="studio_library">आपकी मांगा</string>
     <string name="studio_new_manga">नई मांगा</string>
     <string name="studio_empty">अभी कोई मांगा नहीं है। इमेज, PDF या CBZ/ZIP/7z से कोई अध्याय इंपोर्ट करें।</string>
     <string name="studio_import">इंपोर्ट</string>
@@ -344,8 +340,6 @@
     <string name="studio_cancelled">रुक गया। जहाँ रुका था वहीं से शुरू करने के लिए जारी रखें दबाएँ।</string>
     <string name="studio_translation_done">हर पेज का अनुवाद हो गया है।</string>
     <string name="studio_change">बदलें</string>
-    <string name="studio_page_title">पेज %1$d</string>
-    <string name="studio_no_text">इस पेज पर कोई टेक्स्ट नहीं मिला।</string>
     <string name="studio_not_translated">अभी अनुवाद नहीं हुआ।</string>
 
     <!-- Studio: review editor -->
@@ -440,7 +434,6 @@
     <string name="studio_export_images">छवियाँ</string>
     <string name="studio_no_space">पर्याप्त जगह नहीं है: लगभग %1$s चाहिए और %2$s खाली है। कुछ जगह खाली करके फिर कोशिश करें।</string>
     <string name="studio_storage_full">स्टोरेज भर गया है। कुछ जगह खाली करके फिर कोशिश करें।</string>
-    <string name="studio_label_genres">शैलियाँ</string>
     <string name="studio_export_choose_folder">फ़ोल्डर चुनें</string>
     <string name="studio_export_change_folder">फ़ोल्डर बदलें</string>
     <string name="studio_export_cancelled">निर्यात रद्द किया गया</string>
@@ -550,7 +543,6 @@
     <string name="studio_no_match">“%1$s” से मेल खाती कोई मंगा नहीं है।</string>
     <string name="studio_cover_page_badge">पेज 1</string>
     <string name="studio_cover_title">कवर बदलें</string>
-    <string name="studio_cover_your_image">आपकी छवि</string>
     <string name="studio_cover_a_page">इस मंगा का एक पेज</string>
     <string name="studio_cover_hint">कवर में क्या दिखे, यह चुनने के लिए छवि को खींचें।</string>
         <string name="studio_cover_pick_prompt">एक कवर चुनें</string>
@@ -559,7 +551,6 @@
     <string name="studio_cover_pages">इसके पेजों से</string>
     <string name="studio_cover_none_found">%1$s के नाम से कुछ नहीं मिला। ये फ़ोल्डर के अपने पेज हैं।</string>
     <string name="studio_cover_none">बिना कवर</string>
-    <string name="studio_cover_none_short">अभी कोई कवर नहीं</string>
     <string name="studio_cover_web_loading">कवर खोजे जा रहे हैं…</string>
     <string name="studio_cover_web_failed">AniList, MangaDex और इमेज खोज तक नहीं पहुँच सके</string>
     <string name="studio_cover_pictures">वेब खोज से मिली तस्वीरें</string>
@@ -567,10 +558,6 @@
     <string name="studio_cover_pictures_only">कैटलॉग तक नहीं पहुँच सके। ये वेब तस्वीरें हैं।</string>
     <string name="studio_cover_web_empty">इस नाम पर कोई कवर नहीं</string>
     <string name="studio_cover_web_retry">फिर कोशिश करें</string>
-<string name="studio_cover_choose_image">एक छवि चुनें</string>
-    <string name="studio_cover_choose_image_note">आपकी गैलरी या फ़ाइलों से</string>
-    <string name="studio_cover_use_page">या कोई पेज इस्तेमाल करें</string>
-    <string name="studio_cover_auto">पहला पेज अपने आप इस्तेमाल करें</string>
     <string name="studio_cover_failed">वह छवि पढ़ी नहीं जा सकी। कोई दूसरी आज़माएँ।</string>
     <string name="studio_add_cover">कवर जोड़ें</string>
     <string name="studio_cover_optional_note">कवर नहीं है? पहले अध्याय का पहला पेज दिखाया जाता है, और आप इसे बाद में बदल सकते हैं।</string>
@@ -708,13 +695,10 @@
     <string name="pronoun_she">स्त्री</string>
     <string name="pronoun_they">तटस्थ</string>
     <string name="settings_notes">अनुवाद नोट्स</string>
-    <string name="settings_notes_empty">लहजा, आदरसूचक शब्द, सर्वनाम: Gemini और डिवाइस पर चलने वाले मॉडल के लिए</string>
     <string name="settings_notes_hint">जैसे: बोलचाल की भाषा इस्तेमाल करें। जापानी आदरसूचक शब्द रखें।</string>
     <string name="settings_notes_note">हर सीरीज़ पर लागू। किसी एक सीरीज़ के नाम और सर्वनाम के लिए रीडर में ⋮ › शब्दावली और सर्वनाम खोलें।</string>
     <string name="action_close">बंद करें</string>
-    <string name="settings_about">जानकारी</string>
     <string name="update_check">अपडेट देखें</string>
-    <string name="update_check_action">देखें</string>
     <string name="update_auto">अपने-आप देखें</string>
     <string name="update_auto_note">दिन में एक बार GitHub से नया वर्शन पूछता है</string>
     <string name="update_version">वर्शन %1$s</string>
@@ -820,8 +804,6 @@
     <string name="set_cache_cap">अधिकतम आकार</string>
     <string name="set_cache_cap_note">कैश भरने पर सबसे पुराने पेज पहले हटते हैं</string>
     <string name="set_cache_cap_value">%1$s MB</string>
-    <string name="set_cache_cap_less">कम</string>
-    <string name="set_cache_cap_more">ज़्यादा</string>
     <string name="set_studio_background">बैकग्राउंड अनुवाद</string>
     <string name="set_studio_waits">रन ख़ुद भी रुकता है जब</string>
     <string name="set_wait_hot">फ़ोन बहुत गर्म हो</string>
@@ -839,7 +821,6 @@
     <string name="set_storage_models">मॉडल और भाषा पैक</string>
     <string name="set_storage_packs">भाषा पैक: %1$d (लगभग %2$s)</string>
     <string name="set_storage_manga">मंगा: %1$d</string>
-    <string name="set_storage_cache_note">दोबारा पढ़ने पर फिर से बनता है</string>
     <string name="set_storage_delete_note">मंगा हटाने से उसके पेज, अनुवाद और कवर हट जाते हैं। एक्सपोर्ट की गई फ़ाइलें जहाँ सहेजी थीं वहीं रहती हैं।</string>
     <string name="set_browsing_title">ब्राउज़िंग डेटा</string>
     <string name="set_browsing_note">आपके पढ़े पेजों के कुकीज़, साइट स्टोरेज, कैश और सहेजे गए फ़ॉर्म · %1$s</string>
@@ -948,13 +929,10 @@
     <string name="studio_gate_title">बैच शुरू करने से पहले</string>
     <string name="studio_gate_note">अभी कुछ भी नहीं लिखा गया है।</string>
     <string name="studio_gate_start">फिर भी शुरू करें</string>
-    <string name="studio_gate_start_note">सभी अध्याय चलते हैं। फ़ोल्डर में पहले से जो है वह नहीं बदला जाता।</string>
     <string name="studio_gate_start_in">%1$s में शुरू करें</string>
     <string name="studio_gate_start_cover">इस कवर के साथ शुरू करें</string>
     <string name="studio_gate_start_keep_cover">मौजूदा कवर के साथ शुरू करें</string>
     <string name="studio_gate_start_no_cover">बिना कवर शुरू करें</string>
-    <string name="studio_gate_skip_start">दिक्कत वाले अध्याय छोड़कर शुरू करें</string>
-    <string name="studio_gate_skip_note">ऊपर बताए अध्याय छोड़ दिए जाते हैं। बाकी सामान्य रूप से चलते हैं।</string>
     <string name="studio_gate_cancel">रोकें, पहले ठीक करूँ</string>
     <string name="studio_gate_cancel_note">कुछ नहीं चलता और कुछ नहीं लिखा जाता।</string>
     <string name="studio_gate_chapter_exists">%1$s नंबर वाला अध्याय पहले से फ़ोल्डर में है: %2$s</string>
@@ -995,7 +973,6 @@
     <string name="studio_gate_folder_picked">चुना गया</string>
     <string name="studio_gate_trans_line">%1$s पहले से वहाँ है, %2$d अध्यायों के साथ। वह जैसा है वैसा ही रहता है, और यह बैच मौजूदा फ़ोल्डर में लिखता है।</string>
     <string name="studio_gate_cover_choice">सेव फ़ोल्डर में इस सीरीज़ का कवर अभी नहीं है। इनमें से एक चुनें या जैसा है वैसा छोड़ दें।</string>
-    <string name="studio_gate_cover_leave">जैसा है वैसा छोड़ दें</string>
     <string name="studio_gate_cover_not_ours">फ़ोल्डर में एक कवर है जो इस ऐप ने नहीं लिखा: %1$s। वह जैसा है वैसा ही रहता है।</string>
     <string name="studio_cancel_ask_title">बैच रोकें?</string>
     <string name="studio_cancel_ask_note">यह उस पेज के बाद रुकता है जो अभी चल रहा है।</string>
@@ -1074,15 +1051,12 @@
 
     <!-- Themes: the four identities keep their names; the tone and the character lines are words -->
     <string name="theme_tone_dark">गहरा</string>
-    <string name="theme_tone_light">हल्का</string>
     <string name="studio_cover_from_folder">फ़ोल्डर से</string>
     <string name="studio_cover_no_cover">बिना कवर</string>
     <string name="studio_cover_also">यह भी %1$s</string>
     <string name="studio_cover_searching">कवर ऑनलाइन खोजा जा रहा है…</string>
     <string name="studio_cover_search_stopped">खोज रोक दी गई</string>
     <string name="studio_cover_search_stop">रोकें</string>
-    <string name="studio_cover_screen_title">इस बैच के लिए कवर</string>
-    <string name="studio_cover_screen_note">कैटलॉग से या फ़ोल्डर के अपने पेजों से कवर चुनें। जब तक आप शुरू नहीं करते, कुछ नहीं लिखा जाता।</string>
     <string name="studio_cover_cancel">रद्द करें, कुछ भी अनुवाद नहीं होगा</string>
     <string name="studio_cover_keep_note">फ़ोल्डर में पहले से मौजूद कुछ भी बदला नहीं जाता।</string>
     <string name="studio_cover_page_chapter">पेज %1$d · अध्याय %2$s</string>

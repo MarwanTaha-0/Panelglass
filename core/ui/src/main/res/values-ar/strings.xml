@@ -98,7 +98,6 @@
 
     <string name="error_needs_key">يحتاج %1$s إلى مفتاح API</string>
     <string name="error_quota">نفدت حصة %1$s</string>
-    <string name="error_unavailable_now">%1$s غير متاح حاليًا</string>
     <string name="error_unavailable">%1$s غير متاح</string>
     <string name="error_rate_limited">يحدّ %1$s من عدد الطلبات؛ حاول مرة أخرى بعد قليل</string>
     <string name="error_overloaded">%1$s مزدحم حاليًا؛ حاول مرة أخرى أو اختر نموذجًا آخر</string>
@@ -106,7 +105,6 @@
     <string name="error_malformed">أرسل %1$s ردًا غير صالح للاستخدام</string>
     <string name="error_network">خطأ في الشبكة أثناء الاتصال بـ %1$s</string>
     <string name="error_too_long">استغرق %1$s وقتًا طويلًا</string>
-    <string name="error_failed">حدث خطأ في %1$s</string>
     <string name="error_translation_failed">تعذّرت الترجمة</string>
     <string name="error_model_missing">لم يتم تنزيل النموذج على الجهاز بعد</string>
     <string name="error_with_reason">%1$s (%2$s)</string>
@@ -170,7 +168,6 @@
     <string name="settings_try">جرّب الترجمة</string>
     <string name="settings_theme">المظهر</string>
     <string name="settings_fonts">الخطوط</string>
-    <string name="settings_models">النماذج</string>
     <string name="settings_keys_note">تُشفَّر المفاتيح على هذا الجهاز ولا تُرسَل إلا إلى مقدّم الخدمة الذي اخترته.</string>
     <string name="settings_storage">مساحة التخزين</string>
     <string name="settings_history">سجلّ التصفّح</string>
@@ -267,7 +264,6 @@
     <!-- Studio: library and import -->
     <string name="nav_studio">الاستوديو</string>
     <string name="studio_subtitle">ترجمة الفصول إلى ملفات صور</string>
-    <string name="studio_library">المانغا الخاصة بك</string>
     <string name="studio_new_manga">مانغا جديدة</string>
     <string name="studio_empty">لا توجد مانغا بعد. استورد فصلًا من صور أو ملف PDF أو CBZ/ZIP/7z.</string>
     <string name="studio_import">استيراد</string>
@@ -381,8 +377,6 @@
     <string name="studio_cancelled">توقف. اضغط متابعة للاستكمال من حيث توقف.</string>
     <string name="studio_translation_done">تمت ترجمة كل الصفحات.</string>
     <string name="studio_change">تغيير</string>
-    <string name="studio_page_title">الصفحة %1$d</string>
-    <string name="studio_no_text">لم يُعثر على نص في هذه الصفحة.</string>
     <string name="studio_not_translated">لم تُترجم بعد.</string>
 
     <!-- Studio: review editor -->
@@ -481,7 +475,6 @@
     <string name="studio_export_images">صور</string>
     <string name="studio_no_space">لا توجد مساحة كافية: يلزم نحو %1$s والمتاح %2$s. أفرغ بعض المساحة وحاول مرة أخرى.</string>
     <string name="studio_storage_full">مساحة التخزين ممتلئة. أفرغ بعض المساحة وحاول مرة أخرى.</string>
-    <string name="studio_label_genres">التصنيفات</string>
     <string name="studio_export_choose_folder">اختيار مجلد</string>
     <string name="studio_export_change_folder">تغيير المجلد</string>
     <string name="studio_export_cancelled">تم إلغاء التصدير</string>
@@ -612,7 +605,6 @@
     <string name="studio_no_match">لا توجد مانغا تطابق «%1$s».</string>
     <string name="studio_cover_page_badge">الصفحة 1</string>
     <string name="studio_cover_title">تغيير الغلاف</string>
-    <string name="studio_cover_your_image">صورتك</string>
     <string name="studio_cover_a_page">صفحة من هذه المانغا</string>
     <string name="studio_cover_hint">اسحب الصورة لتختار ما يظهر في الغلاف.</string>
         <string name="studio_cover_pick_prompt">اختار غلاف</string>
@@ -621,7 +613,6 @@
     <string name="studio_cover_pages">من صفحاتها</string>
     <string name="studio_cover_none_found">لم يُعثر على شيء باسم %1$s. هذه صفحات المجلد نفسه.</string>
     <string name="studio_cover_none">من غير غلاف</string>
-    <string name="studio_cover_none_short">من غير غلاف</string>
     <string name="studio_cover_web_loading">بيدور على أغلفة…</string>
     <string name="studio_cover_web_failed">مقدرناش نوصل لـ AniList ولا MangaDex ولا بحث الصور</string>
     <string name="studio_cover_pictures">صور من بحث الويب</string>
@@ -629,10 +620,6 @@
     <string name="studio_cover_pictures_only">مقدرناش نوصل للكتالوجات. دي صور من الويب.</string>
     <string name="studio_cover_web_empty">مفيش أغلفة بالاسم دا</string>
     <string name="studio_cover_web_retry">جرّب تاني</string>
-<string name="studio_cover_choose_image">اختر صورة</string>
-    <string name="studio_cover_choose_image_note">من المعرض أو الملفات</string>
-    <string name="studio_cover_use_page">أو استخدم صفحة</string>
-    <string name="studio_cover_auto">استخدم الصفحة الأولى تلقائيًا</string>
     <string name="studio_cover_failed">تعذّرت قراءة هذه الصورة. جرّب صورة أخرى.</string>
     <string name="studio_row_gone">لم يبقَ في المكتبة.</string>
     <string name="studio_cover_not_written">الغلاف محفوظ داخل التطبيق، لكن تعذّرت كتابته في مجلد ميهون.</string>
@@ -791,13 +778,10 @@
     <string name="pronoun_she">هي</string>
     <string name="pronoun_they">محايد</string>
     <string name="settings_notes">ملاحظات الترجمة</string>
-    <string name="settings_notes_empty">النبرة والألقاب والضمائر: لـ Gemini والنماذج على الجهاز</string>
     <string name="settings_notes_hint">مثلًا: استخدم أسلوبًا عاميًا. احتفظ بالألقاب اليابانية.</string>
     <string name="settings_notes_note">تنطبق على كل السلاسل. لأسماء سلسلة واحدة وضمائرها، افتح ⋮ › المسرد والضمائر في القارئ.</string>
     <string name="action_close">إغلاق</string>
-    <string name="settings_about">حول التطبيق</string>
     <string name="update_check">التحقق من التحديثات</string>
-    <string name="update_check_action">تحقّق</string>
     <string name="update_auto">التحقق تلقائيًا</string>
     <string name="update_auto_note">يسأل GitHub عن أحدث إصدار مرة واحدة يوميًا</string>
     <string name="update_version">الإصدار %1$s</string>
@@ -907,8 +891,6 @@
     <string name="set_cache_cap">أقصى حجم</string>
     <string name="set_cache_cap_note">أقدم الصفحات بتتمسح الأول لما التخزين المؤقت يتمتلي</string>
     <string name="set_cache_cap_value">%1$s م.ب</string>
-    <string name="set_cache_cap_less">أقل</string>
-    <string name="set_cache_cap_more">أكبر</string>
     <string name="set_studio_background">الترجمة في الخلفية</string>
     <string name="set_studio_waits">تنتظر المهمة تلقائيًا أيضًا عندما</string>
     <string name="set_wait_hot">الهاتف ساخن جدًا</string>
@@ -931,7 +913,6 @@
     <string name="set_storage_models">النماذج وحزم اللغات</string>
     <string name="set_storage_packs">حزم اللغات: %1$d (نحو %2$s)</string>
     <string name="set_storage_manga">المانغا: %1$d</string>
-    <string name="set_storage_cache_note">يُعاد إنشاؤها عند القراءة مجددًا</string>
     <string name="set_storage_delete_note">حذف مانغا يزيل صفحاتها وترجماتها وغلافها. تبقى الملفات المصدّرة حيث حفظتها.</string>
     <string name="set_browsing_title">بيانات التصفح</string>
     <string name="set_browsing_note">الكوكيز وتخزين المواقع والكاش والنماذج المحفوظة من الصفحات التي تقرأها · %1$s</string>
@@ -1058,13 +1039,10 @@
     <string name="studio_gate_title">قبل أن تبدأ هذه الدفعة</string>
     <string name="studio_gate_note">لم يُكتب شيء بعد.</string>
     <string name="studio_gate_start">البدء على أي حال</string>
-    <string name="studio_gate_start_note">تعمل كل الفصول، ولا يُستبدل شيء موجود في المجلد.</string>
     <string name="studio_gate_start_in">البدء في %1$s</string>
     <string name="studio_gate_start_cover">البدء بهذا الغلاف</string>
     <string name="studio_gate_start_keep_cover">البدء بالغلاف الموجود</string>
     <string name="studio_gate_start_no_cover">البدء بلا غلاف</string>
-    <string name="studio_gate_skip_start">تخطّي الفصول المشكِلة والبدء</string>
-    <string name="studio_gate_skip_note">تُستثنى الفصول المذكورة أعلاه، وتعمل البقية كالمعتاد.</string>
     <string name="studio_gate_cancel">إيقاف، سأصلحها أولًا</string>
     <string name="studio_gate_cancel_note">لا شيء يعمل ولا شيء يُكتب.</string>
     <string name="studio_gate_chapter_exists">فيه فصل برقم %1$s في المجلد: %2$s</string>
@@ -1109,7 +1087,6 @@
     <string name="studio_gate_folder_picked">مختار</string>
     <string name="studio_gate_trans_line">%1$s موجود وفيه %2$d فصلًا. يُترك كما هو، وتكتب هذه الدفعة في المجلد الموجود.</string>
     <string name="studio_gate_cover_choice">لا يوجد بعد غلاف لهذه السلسلة في مجلد الحفظ. اختر واحدًا من هذه، أو اتركه كما هو.</string>
-    <string name="studio_gate_cover_leave">اتركه كما هو</string>
     <string name="studio_gate_cover_not_ours">يحتوي المجلد على غلاف لم يكتبه هذا التطبيق: %1$s. سيُترك كما هو تمامًا.</string>
     <string name="studio_cancel_ask_title">إيقاف الدفعة؟</string>
     <string name="studio_cancel_ask_note">تتوقف بعد الصفحة التي هي فيها.</string>
@@ -1224,15 +1201,12 @@
 
     <!-- Themes: the four identities keep their names; the tone and the character lines are words -->
     <string name="theme_tone_dark">داكن</string>
-    <string name="theme_tone_light">فاتح</string>
     <string name="studio_cover_from_folder">من المجلد</string>
     <string name="studio_cover_no_cover">بدون غلاف</string>
     <string name="studio_cover_also">أيضًا %1$s</string>
     <string name="studio_cover_searching">جارٍ البحث عن غلاف على الإنترنت…</string>
     <string name="studio_cover_search_stopped">توقّف البحث</string>
     <string name="studio_cover_search_stop">إيقاف</string>
-    <string name="studio_cover_screen_title">غلاف هذه الدفعة</string>
-    <string name="studio_cover_screen_note">اختر غلافًا من الفهرس أو من صفحات المجلد نفسه. لا يُكتب شيء حتى تبدأ.</string>
     <string name="studio_cover_cancel">إلغاء، لا يُترجم شيء</string>
     <string name="studio_cover_keep_note">لا يُستبدل شيء موجود في المجلد بالفعل.</string>
     <string name="studio_cover_page_chapter">الصفحة %1$d · الفصل %2$s</string>
