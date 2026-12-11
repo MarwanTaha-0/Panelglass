@@ -134,8 +134,10 @@ private fun OperationsCard(
 ) {
     val shape = RoundedCornerShape(12.dp)
     Column(
+        // A queue with no chapter in it has nothing to open, and chapterId 0 is not a screen: the card stops being a
+        // way in rather than navigating to an id that was never there.
         Modifier.fillMaxWidth().clip(shape).background(Tokens.Card).border(1.dp, Tokens.Border, shape)
-            .clickable { onOpenSeries(row.chapterId) }.padding(14.dp),
+            .clickable(enabled = row.chapterId != 0L) { onOpenSeries(row.chapterId) }.padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
