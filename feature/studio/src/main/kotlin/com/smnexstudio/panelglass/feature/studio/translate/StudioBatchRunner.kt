@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -169,16 +170,17 @@ class StudioBatchRunner @Inject constructor(
             .copy(folder = folder, sourceSeries = sourceSeries, beside = beside, replace = replace)
         // A batch started while another is going waits its turn instead of replacing it. Replacing it used to cancel the
         // running batch's driver and write the new queue over its record, which lost the rest of that batch outright.
-        if (busy()) {
+        //
+        // The room check and the claim are one step, for the same reason [finish] is: they used to be a [busy] read and
+        // then a write, and two starts - a batch from the screen and a retry read back from the record, say - could both
+        // find the room empty, the second replacing the first. [updateAndGet] decides on the value it is replacing and is
+        // retried if another writer got there first, so only one of them claims the empty queue and the other waits.
+        if (_queue.updateAndGet { cur -> if (cur?.active != true && job?.isActive != true) queue else cur } !== queue) {
             setWaiting(_waiting.value + queue)
             return
         }
-        _queue.value = queue
         launchDrive(queue, resume = false)
     }
-
-    /** Whether a batch is going right now: a drive in flight, or a queue still marked active. */
-    private fun busy(): Boolean = job?.isActive == true || _queue.value?.active == true
 
     /**
      * Starts the batch that has waited longest, if any. Called when a drive ends for any reason, so a batch queued behind
@@ -357,8 +359,10 @@ class StudioBatchRunner @Inject constructor(
         // answers the gate took. No record at all means there is nothing left to carry on.
         scope.launch {
             val saved = settings.studioBatch() ?: return@launch
-            if (_queue.value != null || job?.isActive == true) return@launch
-            _queue.value = saved
+            if (job?.isActive == true) return@launch
+            // The check and the write are one step here too: a batch started while the record was being read must not be
+            // replaced by the one coming back from it, and the read that made the room look empty is not a claim on it.
+            if (_queue.updateAndGet { cur -> cur ?: saved } !== saved) return@launch
             carryOn(saved, retry)
         }
     }
