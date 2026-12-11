@@ -62,6 +62,10 @@ class UserFontStore @Inject constructor(
     /** Keeps [StudioFonts] in step with the table; called once at app start. */
     fun start() {
         StudioFonts.userDir = dir
+        // What a killed pick or a failed probe left in the folder: a copy killed before its rename (`incoming*`), and
+        // a file whose probe threw after the rename and before its row was saved. Neither is a font the user has, and
+        // nothing else would ever have deleted them.
+        scope.launch { sweepUnrowd() }
         // A library this build cannot open answers no query at all, and that answer arrives here as a thrown flow: it
         // must not take the process down, because the app has a screen for exactly that state and a collector started
         // from the Application would crash it before the screen could be drawn. The fonts stay at none for that run,
@@ -70,6 +74,23 @@ class UserFontStore @Inject constructor(
     }
 
     val fonts = repo.fonts
+
+    /**
+     * Deletes every file in [dir] that no row names. A pick stages into an `incoming*` temp file before it is renamed
+     * to `<sha>.<ext>`, and the row is saved after that rename: a kill or a throw between the two steps leaves a file
+     * nothing points at, and it is a font's worth of bytes (up to [MAX_BYTES]) each time. Held under the same lock as
+     * an import, so a pick that is running has its temp file to itself. When the table cannot be read at all nothing
+     * is deleted, because without the rows every font in the folder looks unreferenced.
+     */
+    private suspend fun sweepUnrowd() = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val rows = runCatching { repo.all() }.getOrNull() ?: return@withLock
+            val kept = rows.flatMap { it.files.values }.toSet()
+            for (file in dir.listFiles().orEmpty()) {
+                if (file.isFile && file.name !in kept) file.delete()
+            }
+        }
+    }
 
     suspend fun usage(id: String): Int = repo.usage(id)
 
