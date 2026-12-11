@@ -28,8 +28,18 @@ import java.io.File
 object PrivateWipePending {
     private fun marker(context: Context) = File(context.filesDir, MARKER)
 
+    /**
+     * The app context, recorded at every entry point.
+     *
+     * The in-app close wipes through [wipePrivateWindow], which has no Context of its own, and the WebView's HTTP auth
+     * credentials are the one surface that can only be cleared app-wide. Holding the context here is what lets that
+     * path clear them without every caller passing one.
+     */
+    private var app: Context? = null
+
     /** Records that a close has started, before anything is wiped, so a kill cannot skip what comes next. */
     fun mark(context: Context) {
+        app = context.applicationContext
         runCatching { marker(context).createNewFile() }
     }
 
@@ -48,9 +58,19 @@ object PrivateWipePending {
      * so the worst case is bounded by the next launch rather than by the close having gone well.
      */
     fun settle(context: Context, clearPatches: () -> Unit) {
+        app = context.applicationContext
         if (!isPending(context)) return
         wipe(context, clearPatches)
         runCatching { marker(context).delete() }
+    }
+
+    /**
+     * Forgets the WebView's HTTP auth credentials. The WebView offers no per-window call for them, only this app-wide
+     * one, so it is the one surface a private window's store cannot clear by itself.
+     */
+    fun clearHttpAuthNow() {
+        val context = app ?: return
+        runCatching { WebViewDatabase.getInstance(context).clearHttpAuthUsernamePassword() }
     }
 
     private fun wipe(context: Context, clearPatches: () -> Unit) {
@@ -61,6 +81,7 @@ object PrivateWipePending {
         }
         runCatching { WebStorage.getInstance().deleteAllData() }
         runCatching { WebViewDatabase.getInstance(context).clearFormData() }
+        runCatching { WebViewDatabase.getInstance(context).clearHttpAuthUsernamePassword() }
         runCatching { clearPatches() }
         // A WebView may only be built on the main thread, so off it the cache clear is posted rather than skipped.
         val clearCache = Runnable { runCatching { WebView(context.applicationContext).clearCache(true) } }

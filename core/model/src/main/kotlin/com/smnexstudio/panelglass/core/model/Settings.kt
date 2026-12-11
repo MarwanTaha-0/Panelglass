@@ -35,7 +35,8 @@ data class Settings(
     val fontDialogue: String? = null,
     val fontCaption: String? = null,
     val fontSfx: String? = null,
-    val sfxMode: SfxMode = SfxMode.REPLACE,
+    /** Left as drawn unless he asks for them lettered: sound effects are not translated by default. */
+    val sfxMode: SfxMode = SfxMode.SKIP,
     val freeTextMode: FreeTextMode = FreeTextMode.ERASE,
     val patchQuality: Int = 100,
     /**

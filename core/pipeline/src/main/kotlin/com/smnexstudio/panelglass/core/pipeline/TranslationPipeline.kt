@@ -136,8 +136,11 @@ class TranslationPipeline @Inject constructor(
         onPatch: (Patch) -> Unit,
     ): Result<PageResult> = withContext(Dispatchers.Default) {
         val started = System.currentTimeMillis()
+        // A private window never translates sound effects, whatever the setting says: what the engine read off one would
+        // land in the shared sfx table, which outlives the window. Every other window keeps his choice.
+        val effective = if (privatePage) cfg.copy(sfxMode = SfxMode.SKIP) else cfg
         try {
-            Result.success(run(source, cfg, imageId, priorContext, onStage, onPatch, started, roi, bypassCache, fonts, privatePage))
+            Result.success(run(source, effective, imageId, priorContext, onStage, onPatch, started, roi, bypassCache, fonts, privatePage))
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: EngineException) {
@@ -197,7 +200,11 @@ class TranslationPipeline @Inject constructor(
         // A private window reads the normal cache too - a page cached in an ordinary window leaks nothing back - and
         // then its own store, so going back inside one private session costs no engine call. A normal window never
         // reads the private store: those pages belong to a window that may be gone.
-        val cached = if (bypassCache) null else patchCache.get(cacheKey) ?: if (privatePage) privatePatches.get(cacheKey) else null
+        val cached = if (bypassCache) null
+        // The window's own store first: it holds the pages this session already translated, and a shared entry is only
+        // the fallback for one it has not. A normal window never reads the private store.
+        else if (privatePage) privatePatches.get(cacheKey) ?: patchCache.get(cacheKey)
+        else patchCache.get(cacheKey)
         cached?.let { hit ->
             hit.patches.forEach(onPatch)
             onStage(Stage.DONE)
@@ -253,7 +260,9 @@ class TranslationPipeline @Inject constructor(
             // ---- translate + render --------------------------------------------------------------
             val patches = ArrayList<Patch>()
             var renderMs = 0L
-            val outcome = translateGroups(regions, crops, cfg, priorContext, started, onStage) { group, translated ->
+            val outcome = translateGroups(
+                regions, crops, cfg, priorContext, started, onStage,
+            ) { group, translated ->
                 // ---- render + encode: the engine call is spent, so this group is finished even if cancelled --
                 val renderStart = elapsed(started)
                 withContext(NonCancellable) {
@@ -299,7 +308,10 @@ class TranslationPipeline @Inject constructor(
                 // A private window's page goes to its own store: the cache file is the page itself, so where it lands
                 // decides whether it outlives the window. Bypassing the cache still means no file at all.
                 val store = if (privatePage) privatePatches else patchCache
-                if (!bypassCache) writesInFlight += cacheWrites.launch { runCatching { store.put(cacheKey, page) } }
+                // The generation this page was prepared under: a wipe that lands before the write does drops it, so a
+                // private page can never come back to disk after the window closed.
+                val preparedAt = store.generation()
+                if (!bypassCache) writesInFlight += cacheWrites.launch { runCatching { store.put(cacheKey, page, preparedAt) } }
                 onStage(Stage.DONE)
                 // Durations only (no text, no URLs): where a slow page spent its time.
                 android.util.Log.i(
@@ -347,7 +359,9 @@ class TranslationPipeline @Inject constructor(
         var translateStart = -1L; var translateMs = 0L
         for (group in groups) {
             val groupCrops = group.withIndex().mapNotNull { (k, idx) -> crops[idx]?.let { k to it } }.toMap()
-            val job = TranslateJob("", cfg, group.map { regions[it] }, groupCrops, context, immediate = true)
+            val job = TranslateJob(
+                "", cfg, group.map { regions[it] }, groupCrops, context, immediate = true,
+            )
             // The stage flips, and the clock starts, only once this image holds a permit and the warm-up is over:
             // an image still queued has spent nothing, so Stop and engine changes may still cancel it.
             var groupStart = 0L

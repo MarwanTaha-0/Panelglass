@@ -356,6 +356,9 @@ class ReaderViewModel @Inject constructor(
      * read still shows the spinner once. That is the point of it: nothing unverified is ever drawn over his art.
      */
     private fun checkPrepareAheadOnce(cfg: TranslateConfig, c: ViewportCapture, page: PageResult) {
+        // A private window prepares nothing ahead: the pages it would fetch are its own, and the verdict it would store
+        // is the shared record of which sites he reads.
+        if (privateWindow) return
         if (prefetchCheckRunning || settings.value.readerPrefetch <= 0) return
         val host = runCatching { java.net.URI(_ui.value.url).host.orEmpty() }.getOrDefault("")
         if (host.isBlank()) return
@@ -420,6 +423,8 @@ class ReaderViewModel @Inject constructor(
      * site, so it can never be working on pages he has moved away from.
      */
     private fun prepareAheadIfTrusted(cfg: TranslateConfig, c: ViewportCapture) {
+        // The same rule as the check: a private window translates what is on screen and nothing else.
+        if (privateWindow) return
         val limit = settings.value.readerPrefetch
         if (limit <= 0) return
         val host = runCatching { java.net.URI(_ui.value.url).host.orEmpty() }.getOrDefault("")
@@ -466,7 +471,9 @@ class ReaderViewModel @Inject constructor(
         val image = pageImage(identity) ?: return emptyList<String>() to false
         val bitmap = image.bitmap
         return try {
-            val lines = pipeline.translate(ImageSource.Native(bitmap), cfg, imageId = identity, onPatch = {}).fold(
+            val lines = pipeline.translate(
+                ImageSource.Native(bitmap), cfg, imageId = identity, privatePage = privateWindow, onPatch = {},
+            ).fold(
                 onSuccess = { result -> result.contextPairs.map { it.translation } },
                 onFailure = { emptyList() },
             )

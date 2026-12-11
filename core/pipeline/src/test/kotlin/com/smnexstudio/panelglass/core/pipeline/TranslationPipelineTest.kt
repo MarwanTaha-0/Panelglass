@@ -35,7 +35,10 @@ import com.smnexstudio.panelglass.core.model.ImageSource
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Patch
+import com.smnexstudio.panelglass.core.model.SfxCacheEntry
+import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.model.SkipReason
+import com.smnexstudio.panelglass.core.model.TextNorm
 import com.smnexstudio.panelglass.core.model.TextLine
 import com.smnexstudio.panelglass.core.model.TranslateConfig
 import com.smnexstudio.panelglass.core.ocr.BoxKind
@@ -135,18 +138,37 @@ class TranslationPipelineTest {
         for (row in 0 until 3) for (k in 0 until 8) c.drawRect(270f + k * 32, 500f + row * 34, 292f + k * 32, 524f + row * 34, ink)
     }
 
+    /**
+     * A page of busy art with one large burst of lettering: the classifier reads a region as a sound effect only when
+     * the ring around it is not flat, which is exactly the art a real sound effect is drawn on.
+     */
+    private fun sfxPage(w: Int = 800, h: Int = 1200): Bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
+        val c = Canvas(this)
+        val dark = Paint().apply { color = Color.rgb(20, 20, 20) }
+        val light = Paint().apply { color = Color.rgb(235, 235, 235) }
+        for (y in 0 until h step 8) for (x in 0 until w step 8) {
+            c.drawRect(x.toFloat(), y.toFloat(), (x + 8).toFloat(), (y + 8).toFloat(), if ((x / 8 + y / 8) % 2 == 0) dark else light)
+        }
+    }
+
     private val textBox = IntRect(262, 492, 534, 602)
     private val balloon = IntRect(200, 380, 600, 720)
 
     private class ScriptedDetector : TextDetector {
         var calls = 0
         var text = "kou otsu hei"
+        /** Scripts one large sound effect instead of the balloon: the reader must leave it as drawn. */
+        var sfx = false
         override suspend fun detect(bitmap: Bitmap, lang: Lang): List<TextLine> = error("the pipeline asks for whole pages")
         override suspend fun detectPage(bitmap: Bitmap, lang: Lang): PageDetection {
             calls++
             // Boxes in the detector's own (possibly scaled) pixels: scale from the 800 px page.
             val s = bitmap.width / 800f
             fun sc(r: IntRect) = IntRect((r.left * s).toInt(), (r.top * s).toInt(), (r.right * s).toInt(), (r.bottom * s).toInt())
+            if (sfx) return PageDetection(
+                lines = listOf(TextLine(sc(sfxBox), "ドン")),
+                boxes = listOf(TextBox(sc(sfxBox), BoxKind.TEXT_FREE, 0.9f)),
+            )
             return PageDetection(
                 lines = listOf(TextLine(sc(IntRect(262, 492, 534, 602)), text)),
                 boxes = listOf(TextBox(sc(IntRect(200, 380, 600, 720)), BoxKind.BUBBLE, 0.9f), TextBox(sc(IntRect(262, 492, 534, 602)), BoxKind.TEXT_BUBBLE, 0.9f)),
@@ -188,6 +210,10 @@ class TranslationPipelineTest {
 
     /** Every file in one of the two stores, so a test can say which store a page landed in. */
     private fun filesIn(dir: String): List<File> = File(root, dir).walkTopDown().filter { it.isFile }.toList()
+
+    /** How many rows the shared sound-effect table holds for the one word on [sfxPage]. */
+    private fun sfxRows(): Int =
+        db.sfxCache().getAll(listOf(SfxCacheEntry.keyOf(TextNorm.sfxKey("ドン"), cfg.src, cfg.tgt))).size
 
     /**
      * The patch cache is written in the background after an image (WEBP encoding): wait for it, a condition and not a
@@ -251,6 +277,51 @@ class TranslationPipelineTest {
         assertTrue("served from the cache the app already had", again.getOrThrow().fromCache)
         assertEquals("no second engine call", 1, runner.calls)
         assertEquals("a cache hit writes nothing to the private store", emptyList<File>(), filesIn("patches-private"))
+    }
+
+    /**
+     * A private window leaves a sound effect as drawn even with Replace on: what the engine read off one would land in
+     * the shared sfx table, which outlives the window.
+     */
+    @Test fun aPrivateWindowLeavesSoundEffectsAloneEvenWithReplaceOn() = runBlocking<Unit> {
+        val runner = EchoRunner().also { useRunner(it) }
+        detector.sfx = true
+        val (r, patches) = run(sfxPage(), c = cfg.copy(sfxMode = SfxMode.REPLACE), privatePage = true)
+        val page = r.getOrThrow()
+        assertEquals("the sound effect is still a region", 1, page.regionCount)
+        assertEquals("the engine was asked about a sound effect", 0, runner.calls)
+        assertTrue("a sound effect was drawn over", patches.isEmpty())
+        assertTrue("a sound effect reached the page's context", page.contextPairs.isEmpty())
+        assertEquals("a private page wrote to the shared sfx table", 0, sfxRows())
+    }
+
+    /** Outside a private window the setting decides: with Replace on, the sound effect goes to the engine as any text. */
+    @Test fun anOrdinaryWindowTranslatesSoundEffectsWhenTheSettingSaysSo() = runBlocking<Unit> {
+        val runner = EchoRunner().also { useRunner(it) }
+        detector.sfx = true
+        val (r, _) = run(sfxPage(), c = cfg.copy(sfxMode = SfxMode.REPLACE))
+        assertEquals("the engine was asked about the sound effect", 1, runner.calls)
+        assertEquals("the sound effect is still a region", 1, r.getOrThrow().regionCount)
+    }
+
+    /**
+     * A wipe that lands while a page is still being written drops that write.
+     *
+     * The page is encoded off the caller's thread, so the close can arrive first; a write prepared under the older
+     * generation must not put a private page back on disk after its store was emptied.
+     */
+    @Test fun aWritePreparedBeforeAWipeNeverLandsAfterIt() = runBlocking<Unit> {
+        val prepared = privateCache.generation()
+        privateCache.clear()
+        privateCache.put("prepared-before-the-wipe", CachedPage(800, 1200, 0, emptyList()), prepared)
+        assertEquals("a private page came back after the wipe", emptyList<File>(), filesIn("patches-private"))
+    }
+
+    /** The other half of it: a write prepared after the wipe is an ordinary page of the new session and does land. */
+    @Test fun aWritePreparedAfterTheWipeLands() = runBlocking<Unit> {
+        privateCache.clear()
+        privateCache.put("prepared-after-the-wipe", CachedPage(800, 1200, 0, emptyList()), privateCache.generation())
+        assertEquals("a page of the new session was dropped", 1, filesIn("patches-private").size)
     }
 
     @Test fun reTranslateBypassesTheCache() = runBlocking<Unit> {
@@ -327,6 +398,9 @@ class TranslationPipelineTest {
     }
 
     private companion object {
+        /** The one burst of lettering on [sfxPage]: large, so the classifier can read it as a sound effect. */
+        val sfxBox = IntRect(250, 450, 550, 750)
+
         /** The user turn of LocalLlmEngine.warmUp's one-time prompt. */
         const val WARM_UP = "OK"
     }

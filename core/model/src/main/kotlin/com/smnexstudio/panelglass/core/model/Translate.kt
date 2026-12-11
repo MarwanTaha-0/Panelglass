@@ -10,7 +10,8 @@ data class TranslateConfig(
     val src: Lang,
     val tgt: Lang,
     val engineId: EngineId,
-    val sfxMode: SfxMode = SfxMode.REPLACE,
+    /** Left as drawn unless he asks for them lettered: sound effects are not translated by default. */
+    val sfxMode: SfxMode = SfxMode.SKIP,
     val freeTextMode: FreeTextMode = FreeTextMode.OVERLAY,
     /** The lettering font, a Studio font id; null is the target language's default ([Settings.readerFontId]). */
     val fontId: String? = null,

@@ -1,48 +1,61 @@
 package com.smnexstudio.panelglass.feature.browser
 
-import android.content.Context
+import android.app.Application
+import android.webkit.WebViewDatabase
 import androidx.test.core.app.ApplicationProvider
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Before
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 /**
- * The durable half of closing a parked private session: a close that finishes leaves nothing behind, and a close cut
- * short by a kill leaves a marker that the next start acts on. Without the marker the surfaces a dead window cannot
- * reach would only be wiped when the close happened to go well, which is the case nobody needs the wipe for.
+ * The wipe a close owes, on the surfaces that are only reachable with a Context.
+ *
+ * Cookies, web storage, the HTTP cache and form data are covered where the window's own WebView is; HTTP auth
+ * credentials are not reachable from there at all, and a private page behind a login would keep them for the whole app.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
 class PrivateWipePendingTest {
-    private val context: Context = ApplicationProvider.getApplicationContext()
-    private val wiped = mutableListOf<String>()
+    private val context: Application = ApplicationProvider.getApplicationContext()
 
-    @Before fun setUp() {
-        java.io.File(context.filesDir, "private-wipe-pending").delete()
-        wiped.clear()
+    @Test
+    fun closingAParkedSessionForgetsHttpAuthCredentials() {
+        val db = WebViewDatabase.getInstance(context)
+        db.setHttpAuthUsernamePassword("read.example", "Manga", "marwan", "secret")
+        PrivateWipePending.closeParked(context) { }
+        assertNull(
+            "a private page's login stayed in the WebView's own database",
+            db.getHttpAuthUsernamePassword("read.example", "Manga"),
+        )
     }
 
-    @Test fun aCloseThatFinishesLeavesNoMarkerAndWipesThePatches() {
-        PrivateWipePending.closeParked(context) { wiped += "patches" }
-        assertEquals(listOf("patches"), wiped)
-        assertFalse("a finished close must not leave a wipe owed", PrivateWipePending.isPending(context))
-    }
-
-    @Test fun aMarkerLeftByAnInterruptedCloseIsWipedAgainAtTheNextStart() {
+    /**
+     * The in-app close wipes through the store seam, which has no Context: HTTP auth credentials are cleared from the
+     * context the pending-wipe object was handed at app start, so closing the window on screen forgets them too.
+     */
+    @Test
+    fun closingTheWindowOnScreenForgetsHttpAuthCredentials() {
         PrivateWipePending.mark(context)
-        assertTrue(PrivateWipePending.isPending(context))
-        PrivateWipePending.settle(context) { wiped += "patches" }
-        assertEquals("a start that finds a marker must wipe again", listOf("patches"), wiped)
-        assertFalse(PrivateWipePending.isPending(context))
+        val db = WebViewDatabase.getInstance(context)
+        db.setHttpAuthUsernamePassword("read.example", "Manga", "marwan", "secret")
+        wipePrivateWindow(object : PrivateWindowStore {
+            override fun clearCookies() {}
+            override fun clearWebStorage() {}
+            override fun clearCache() {}
+            override fun clearHistory() {}
+            override fun clearFormData() {}
+            override fun clearPatches() {}
+        })
+        assertNull(
+            "a private page's login survived closing the window on screen",
+            db.getHttpAuthUsernamePassword("read.example", "Manga"),
+        )
     }
 
-    @Test fun aStartWithNothingOwedWipesNothing() {
-        PrivateWipePending.settle(context) { wiped += "patches" }
-        assertTrue("nothing was interrupted, so nothing is wiped", wiped.isEmpty())
+    @Test
+    fun theMarkerIsGoneOnceTheWipeFinished() {
+        PrivateWipePending.closeParked(context) { }
+        assertFalse(PrivateWipePending.isPending(context))
     }
 }

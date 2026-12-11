@@ -125,7 +125,7 @@ class EngineException(val failure: EngineFailure, cause: Throwable? = null) :
 /**
  * What happens to a page's sound effects: left as drawn, or erased and redrawn in the target language. Gloss (a small
  * label under the effect) and Overlay (the translation drawn over the original) were removed on 2026-10-18; a saved
- * GLOSS or OVERLAY reads back as the default, [REPLACE].
+ * GLOSS or OVERLAY reads back as the default, [SKIP].
  */
 enum class SfxMode(val label: String) {
     SKIP("Skip"),

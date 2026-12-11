@@ -63,11 +63,11 @@ class SettingsRepositoryTest {
         assertEquals(EngineId.QWEN15_LOCAL, repo.current().engineId)
     }
 
-    /** Gloss and Overlay were removed on 2026-10-18: a saved one reads back as Replace. */
-    @Test fun aRemovedSoundEffectModeReadsBackAsReplace() = runBlocking {
+    /** Gloss and Overlay were removed on 2026-10-18: a saved one reads back as the default, Skip. */
+    @Test fun aRemovedSoundEffectModeReadsBackAsTheDefault() = runBlocking {
         for (gone in listOf("GLOSS", "OVERLAY")) {
             raw("sfxMode", gone)
-            assertEquals(SfxMode.REPLACE, repo.current().sfxMode, gone)
+            assertEquals(SfxMode.SKIP, repo.current().sfxMode, gone)
         }
         repo.setSfxMode(SfxMode.SKIP)
         assertEquals(SfxMode.SKIP, repo.current().sfxMode)

@@ -7,7 +7,9 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -54,6 +56,19 @@ class PageImageFetcherRedirectTest {
         assertEquals(cookie, site.takeRequest().getHeader("Cookie"))
         // The hop that left the site does not, which is the whole point.
         assertNull(other.takeRequest().getHeader("Cookie"))
+    }
+
+    /**
+     * A private window's page must not leave its address behind, and the log buffer is readable over adb.
+     */
+    @Test
+    fun aFailedFetchNeverLogsThePageAddress() {
+        val site = server()
+        site.enqueue(MockResponse().setResponseCode(500))
+        runBlocking { fetcher().fetch(site.url("/manga/secret-series/chapter-42/01.png").toString()) }
+        val logged = org.robolectric.shadows.ShadowLog.getLogsForTag(PREFETCH_LOG_TAG).joinToString("\n") { it.msg }
+        assertTrue("the failure is still worth a line", logged.isNotEmpty())
+        assertFalse(logged, logged.contains("secret-series"))
     }
 
     @Test

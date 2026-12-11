@@ -40,6 +40,19 @@ class PatchCache(
     private var totalBytes: Long = -1
 
     /**
+     * Bumped by [clear].
+     *
+     * A page is encoded off the caller's thread and written after the image is done, so a wipe can arrive while that
+     * write is still on its way to disk. A write prepared under an older generation is dropped rather than landing
+     * after the wipe: without this, a private page's file came back after the window had closed and its marker was
+     * gone.
+     */
+    @Volatile private var generation = 0
+
+    /** The generation a write is prepared under; hand it back to [put] so a [clear] in between cancels that write. */
+    fun generation(): Int = generation
+
+    /**
      * [font]: the lettering font id (null is Auto), so a page is drawn again after the font changes. [series]: a
      * digest of the glossary and notes the engine was given ("" when there were none, which keeps older keys), so
      * an edit to them translates the page again.
@@ -77,8 +90,10 @@ class PatchCache(
         }
     }
 
-    suspend fun put(key: String, page: CachedPage) = withContext(Dispatchers.IO) {
+    suspend fun put(key: String, page: CachedPage, preparedAt: Int = -1) = withContext(Dispatchers.IO) {
         mutex.withLock {
+            // A clear that ran while this page was still being written wins: nothing of it may land after the wipe.
+            if (preparedAt >= 0 && preparedAt != generation) return@withLock
             ensureScanned()
             val f = fileFor(key)
             val tmp = File(f.path + ".tmp")
@@ -104,6 +119,8 @@ class PatchCache(
 
     suspend fun clear() = withContext(Dispatchers.IO) {
         mutex.withLock {
+            // Before the files go, so a write still in flight sees a generation it did not prepare under.
+            generation++
             dir.listFiles()?.forEach { it.delete() }
             totalBytes = 0
         }

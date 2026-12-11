@@ -20,6 +20,9 @@ import okhttp3.Request
  *
  * The fetch carries the site's own cookies, because a page image behind a login is the normal case on the sites he
  * reads; without them the request would be served a login page and the comparison would compare nonsense.
+ *
+ * Nothing here logs the address: the path of a page image names the series and the chapter he is reading, so a log
+ * line that carried it would be the page he was on, written down. What is left says what happened, not where.
  */
 class PageImageFetcher(
     client: OkHttpClient,
@@ -42,7 +45,7 @@ class PageImageFetcher(
         val url = pageImageUrl(identity) ?: return null
         return withContext(Dispatchers.IO) {
             runCatching { get(url) }.getOrElse {
-                Log.i(PREFETCH_LOG_TAG, "prefetch image=$url failed=${it.javaClass.simpleName}")
+                Log.i(PREFETCH_LOG_TAG, "prefetch image failed=${it.javaClass.simpleName}")
                 null
             }
         }
@@ -57,7 +60,6 @@ class PageImageFetcher(
      */
     private fun get(url: String): Bitmap? {
         var target: HttpUrl = url.toHttpUrlOrNull() ?: return null
-        val origin = target
         var credentialed = true
         repeat(MAX_REDIRECTS + 1) {
             val request = Request.Builder().url(target).apply {
@@ -70,12 +72,12 @@ class PageImageFetcher(
                     val next = response.header("Location")?.let { target.resolve(it) } ?: return null
                     when (redirectHop(target, next)) {
                         RedirectHop.DOWNGRADE -> {
-                            Log.i(PREFETCH_LOG_TAG, "prefetch image=$target refused=redirect-to-http")
+                            Log.i(PREFETCH_LOG_TAG, "prefetch image refused=redirect-to-http")
                             return null
                         }
                         RedirectHop.OTHER_ORIGIN -> {
                             credentialed = false
-                            Log.i(PREFETCH_LOG_TAG, "prefetch image=$target redirect-other-origin=${next.host}")
+                            Log.i(PREFETCH_LOG_TAG, "prefetch image redirect-other-origin")
                         }
                         RedirectHop.SAME_ORIGIN -> Unit
                     }
@@ -83,14 +85,14 @@ class PageImageFetcher(
                     return@use
                 }
                 if (!response.isSuccessful) {
-                    Log.i(PREFETCH_LOG_TAG, "prefetch image=$target status=${response.code}")
+                    Log.i(PREFETCH_LOG_TAG, "prefetch image status=${response.code}")
                     return null
                 }
                 val bytes = response.body?.bytes() ?: return null
                 return decodeWithin(bytes, maxSide)
             }
         }
-        Log.i(PREFETCH_LOG_TAG, "prefetch image=$origin too-many-redirects")
+        Log.i(PREFETCH_LOG_TAG, "prefetch image too-many-redirects")
         return null
     }
 
