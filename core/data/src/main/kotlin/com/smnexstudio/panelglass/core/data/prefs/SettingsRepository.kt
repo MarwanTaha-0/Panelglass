@@ -67,6 +67,10 @@ private const val MAX_STUDIO_PROBLEMS = 50
 private val DEAD_KEYS = listOf(
     stringSetPreferencesKey("prefetchTrustedSites"),
     stringSetPreferencesKey("prefetchRejectedSites"),
+    // The hidden-window switch was stored as a boolean, and a DataStore key is its type as well as its name: the string
+    // spelling of it removed nothing, and the flag below still said the sweep had run. Both spellings are listed so a
+    // file that somehow holds either one is cleaned.
+    booleanPreferencesKey("offscreenRender"),
     stringPreferencesKey("offscreenRender"),
     stringPreferencesKey("skippedUpdate"),
 )
