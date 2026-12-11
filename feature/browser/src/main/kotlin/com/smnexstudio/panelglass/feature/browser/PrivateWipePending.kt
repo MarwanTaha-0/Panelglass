@@ -5,7 +5,6 @@ import android.os.Handler
 import android.os.Looper
 import android.webkit.CookieManager
 import android.webkit.WebStorage
-import android.webkit.WebView
 import android.webkit.WebViewDatabase
 import java.io.File
 
@@ -15,7 +14,7 @@ import java.io.File
  * A parked session has no reader on screen, so by the time he closes it from outside the window's WebView is gone.
  * What is left to wipe is what the WebView keeps by itself: cookies, web storage, the app-wide HTTP cache and saved
  * form data. None of those need the window's own WebView. The cache is only reachable through an instance, so one is
- * built for the call and dropped.
+ * built for the call and destroyed again ([clearCacheWithAThrowawayWebView]).
  *
  * The back/forward list is not in that set: Android keeps it inside the instance, offers no app-wide call for it, and
  * writes nothing to the profile directory, so it dies with the window and there is nothing left to clear.
@@ -167,7 +166,7 @@ object PrivateWipePending {
         // The WebView's HTTP auth database is app-wide too, and a login a private page answered must not outlive it.
         clearHttpAuth(context)
         // A WebView may only be built on the main thread, so off it the cache clear is posted rather than skipped.
-        val clearCache = Runnable { runCatching { WebView(context.applicationContext).clearCache(true) } }
+        val clearCache = Runnable { clearCacheWithAThrowawayWebView(context) }
         if (Looper.myLooper() == Looper.getMainLooper()) clearCache.run() else Handler(Looper.getMainLooper()).post(clearCache)
     }
 
