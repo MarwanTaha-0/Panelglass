@@ -7,6 +7,8 @@ import com.smnexstudio.panelglass.core.ui.fonts.FontField
 import com.smnexstudio.panelglass.core.ui.fonts.FontChoices
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -151,7 +153,8 @@ private fun PresetChip(text: String, on: Boolean, onClick: () -> Unit) {
     Text(
         text, fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 13.sp, color = if (on) Tokens.Card else Tokens.Ink,
         modifier = Modifier.padding(end = 6.dp, bottom = 6.dp).clip(RoundedCornerShape(50))
-            .background(if (on) Tokens.Ink else Tokens.Ink.copy(alpha = 0.06f)).clickable(onClick = onClick)
+            .background(if (on) Tokens.Ink else Tokens.Ink.copy(alpha = 0.06f))
+            .toggleable(value = on, role = Role.Checkbox, onValueChange = { onClick() })
             .padding(horizontal = 12.dp, vertical = 7.dp),
     )
 }

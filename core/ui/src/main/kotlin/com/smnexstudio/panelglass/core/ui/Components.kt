@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
@@ -799,12 +800,12 @@ fun PillNavBar(tabs: List<NavTab>, selected: String?, onSelect: (String) -> Unit
                                     .size(44.dp)
                                     .clip(CircleShape)
                                     .background(if (active) Tokens.Yellow else Color.Transparent)
-                                    .clickable { onSelect(t.key) },
+                                    .selectable(selected = active, role = Role.Tab, onClick = { onSelect(t.key) }),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     t.icon,
-                                    contentDescription = t.label,
+                                    contentDescription = null,
                                     tint = if (active) Tokens.OnAccent else Tokens.InkFaint,
                                     modifier = Modifier.size(20.dp),
                                 )
@@ -826,7 +827,8 @@ fun PillNavBar(tabs: List<NavTab>, selected: String?, onSelect: (String) -> Unit
                     for (t in tabs) {
                         val active = t.key == selected
                         Column(
-                            Modifier.clickable { onSelect(t.key) }.padding(horizontal = 20.dp, vertical = 4.dp),
+                            Modifier.selectable(selected = active, role = Role.Tab, onClick = { onSelect(t.key) })
+                                .padding(horizontal = 20.dp, vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
@@ -855,7 +857,8 @@ fun PillNavBar(tabs: List<NavTab>, selected: String?, onSelect: (String) -> Unit
                     for (t in tabs) {
                         val active = t.key == selected
                         Column(
-                            Modifier.clip(RoundedCornerShape(8.dp)).clickable { onSelect(t.key) }.padding(horizontal = 14.dp, vertical = 2.dp),
+                            Modifier.clip(RoundedCornerShape(8.dp)).selectable(selected = active, role = Role.Tab, onClick = { onSelect(t.key) })
+                                .padding(horizontal = 14.dp, vertical = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Box(
@@ -866,7 +869,7 @@ fun PillNavBar(tabs: List<NavTab>, selected: String?, onSelect: (String) -> Unit
                                     .then(if (active) Modifier.border(2.5.dp, Tokens.Ink, RoundedCornerShape(10.dp)) else Modifier),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(t.icon, contentDescription = t.label, tint = Tokens.Ink, modifier = Modifier.size(20.dp))
+                                Icon(t.icon, contentDescription = null, tint = Tokens.Ink, modifier = Modifier.size(20.dp))
                             }
                             Text(
                                 t.label, fontFamily = Jakarta, fontSize = 11.5.sp,
@@ -889,7 +892,8 @@ fun PillNavBar(tabs: List<NavTab>, selected: String?, onSelect: (String) -> Unit
                         // label would otherwise push the bar past the screen and wrap the last one into a column of
                         // letters. One line, and an ellipsis if a label ever has to give way.
                         Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(Radii.card)).clickable { onSelect(t.key) }
+                            Modifier.weight(1f).clip(RoundedCornerShape(Radii.card))
+                                .selectable(selected = active, role = Role.Tab, onClick = { onSelect(t.key) })
                                 .padding(horizontal = 4.dp, vertical = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
@@ -897,7 +901,7 @@ fun PillNavBar(tabs: List<NavTab>, selected: String?, onSelect: (String) -> Unit
                                 Modifier.size(width = 52.dp, height = 28.dp).clip(RoundedCornerShape(14.dp)).background(if (active) Tokens.Yellow else Color.Transparent),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(t.icon, contentDescription = t.label, tint = if (active) Tokens.Ink else Tokens.MutedText, modifier = Modifier.size(20.dp))
+                                Icon(t.icon, contentDescription = null, tint = if (active) Tokens.Ink else Tokens.MutedText, modifier = Modifier.size(20.dp))
                             }
                             Text(
                                 t.label, fontFamily = Jakarta, fontSize = 11.sp,

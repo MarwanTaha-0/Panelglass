@@ -11,6 +11,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +64,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -464,7 +467,8 @@ private fun ChapterChoice(c: ExportChapter, on: Boolean, file: (String) -> File,
     Row(
         Modifier.fillMaxWidth().clip(shape).background(Tokens.Card)
             .border(if (on) 2.dp else 1.dp, if (on) Tokens.Ink else Tokens.Border, shape)
-            .clickable(enabled = enabled, onClick = onToggle).padding(12.dp),
+            .toggleable(value = on, enabled = enabled, role = Role.Checkbox, onValueChange = { onToggle() })
+            .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CheckDisc(on)

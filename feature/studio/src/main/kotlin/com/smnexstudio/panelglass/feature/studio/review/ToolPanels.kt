@@ -4,6 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -137,7 +139,10 @@ internal fun TextStylePanel(
                         stringResource(UiR.string.studio_size_auto), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.sp,
                         color = if (style.sizePx == null) Tokens.Card else Tokens.Ink,
                         modifier = Modifier.clip(RoundedCornerShape(50)).background(if (style.sizePx == null) Tokens.Ink else Tokens.Ink.copy(alpha = 0.06f))
-                            .clickable { change(style.copy(sizePx = if (style.sizePx == null) 32f else null)) }.padding(horizontal = 10.dp, vertical = 4.dp),
+                            .toggleable(
+                                value = style.sizePx == null, role = Role.Checkbox,
+                                onValueChange = { change(style.copy(sizePx = if (it) 32f else null)) },
+                            ).padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 },
             )

@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.feature.studio.review
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,6 +60,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -325,7 +327,8 @@ internal fun ProofreadTab(all: List<Bubble>, texts: (Bubble) -> BubbleTexts, sel
             stringResource(UiR.string.studio_sfx_only), fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 12.sp,
             color = if (effectsOnly) Tokens.Card else Tokens.Ink,
             modifier = Modifier.clip(RoundedCornerShape(50)).background(if (effectsOnly) Tokens.Ink else Tokens.Ink.copy(alpha = 0.06f))
-                .clickable { effectsOnly = !effectsOnly }.padding(horizontal = 12.dp, vertical = 5.dp),
+                .toggleable(value = effectsOnly, role = Role.Checkbox, onValueChange = { effectsOnly = it })
+                .padding(horizontal = 12.dp, vertical = 5.dp),
         )
     }
     // The scrollbar says there is more below: a page often has more bubbles than the pane shows.
