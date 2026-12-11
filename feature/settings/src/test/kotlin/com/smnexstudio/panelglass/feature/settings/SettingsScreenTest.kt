@@ -121,8 +121,8 @@ class SettingsScreenTest {
         assertTrue(shown(EngineId.GOOGLE.uiName(context)))
         // The language names are isolated runs inside the sentence, so a Latin name keeps its own order on an Arabic screen.
         assertTrue(shown(bidiIsolated(Lang.JA.uiName()) + " → " + bidiIsolated(Lang.EN.uiName())))
-        // The default is Skip now, and the hub prints the mode's own label: Keep.
-        assertTrue(shown(s(UiR.string.studio_sfx_keep)))
+        // The default is Replace, and the hub prints the mode's own label.
+        assertTrue(shown(s(UiR.string.studio_sfx_replace)))
         assertTrue(shown(s(UiR.string.update_version, "")))
     }
 
