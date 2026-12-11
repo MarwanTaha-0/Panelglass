@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.feature.browser
 
 import android.content.Context
 import android.webkit.WebView
+import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewFeature
 import com.smnexstudio.panelglass.core.data.cache.PatchCache
 
@@ -32,6 +33,24 @@ object PrivateBrowserStores {
      * which is why the screen must also let the user carry on with the window instead of trapping them on the button.
      */
     const val WEBVIEW_PLAY_URI: String = "market://details?id=com.google.android.webview"
+
+    /**
+     * Deletes the private window's profile whole, with no WebView to hand.
+     *
+     * A parked session is closed from the Sites window, so the window's own WebView is already gone by then; the
+     * profile is still on disk, and deleting it is the only thing that takes its cookies, its web storage, its cache
+     * and its form data in one call. Nothing of the user's own browsing is inside it, which is what makes the delete
+     * safe to run here where the app-wide clears are not.
+     *
+     * The platform refuses the delete once this process has loaded the profile (IllegalStateException), which is the
+     * normal outcome for a second window in one run; the next launch deletes it before anything can load it again
+     * ([ProfileBrowserStore.open]), so a refusal costs the wait until then and nothing else. Returns whether the
+     * profile is gone, so the caller can tell the two apart without a WebView.
+     */
+    fun deletePrivateProfile(): Boolean {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return false
+        return runCatching { ProfileStore.getInstance().deleteProfile(PROFILE_NAME) }.isSuccess
+    }
 
     /**
      * The store for this device, and whether the user should be offered the WebView update that would make the private

@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.smnexstudio.panelglass.core.ui.R as UiR
@@ -210,7 +211,12 @@ class MainActivity : ComponentActivity() {
                         },
                         onCloseParkedPrivate = {
                             PrivateWindowSession.clearParked()
-                            PrivateWipePending.closeParked(this) {
+                            // A window with a profile of its own is closed by deleting that profile; the app-wide
+                            // clears are for the fallback store, where the window shares the app's own cookies.
+                            PrivateWipePending.closeParked(
+                                this,
+                                isolated = PrivateBrowserStores.forDevice(this, privatePatches).store.isolated,
+                            ) {
                                 CoroutineScope(Dispatchers.IO).launch { privatePatches.clear() }
                             }
                         },

@@ -12,6 +12,7 @@ import com.smnexstudio.panelglass.core.engine.local.ModelStores
 import com.smnexstudio.panelglass.core.engine.local.LocalModel
 import com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore
 import com.smnexstudio.panelglass.core.data.cache.PatchCache
+import com.smnexstudio.panelglass.feature.browser.PrivateBrowserStores
 import com.smnexstudio.panelglass.feature.browser.PrivateWipePending
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.model.ModelState
@@ -66,7 +67,10 @@ class PanelglassApp : Application() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { privatePatches.clear() }
         // The same rule for the rest of a close: if the app died while a parked session was being wiped, the marker
         // is still on disk, and the surfaces it owes are wiped again here before anything can read them.
-        PrivateWipePending.settle(this) { CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { privatePatches.clear() } }
+        PrivateWipePending.settle(
+            this,
+            isolated = PrivateBrowserStores.forDevice(this, privatePatches).store.isolated,
+        ) { CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { privatePatches.clear() } }
         // The page cache cap follows Settings › Storage: applied at every start, and the moment he moves it.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             settingsRepo.settings.map { it.pageCacheMb }.distinctUntilChanged()

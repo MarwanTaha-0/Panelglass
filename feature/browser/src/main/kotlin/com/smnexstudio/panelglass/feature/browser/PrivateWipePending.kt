@@ -20,6 +20,12 @@ import java.io.File
  * The back/forward list is not in that set: Android keeps it inside the instance, offers no app-wide call for it, and
  * writes nothing to the profile directory, so it dies with the window and there is nothing left to clear.
  *
+ * On a device where the window had a profile of its own, none of that app-wide list is run. The window's data is inside
+ * its profile, so the profile is deleted whole ([PrivateBrowserStores.deletePrivateProfile]) and the app-wide clears are
+ * skipped: `removeAllCookies`, `deleteAllData` and `clearFormData` are one store for the whole app, and running them
+ * from a private close would throw away the cookies, site storage and saved form entries of the user's own browsing.
+ * That is the cross-contamination the profile exists to stop, and it was happening in the other direction.
+ *
  * A close can be interrupted half way, and the crash that interrupts it is exactly when nobody is watching. So the
  * marker is a file, written before the first wipe and deleted after the last one: a start that finds it runs the whole
  * wipe again. It is durable for the same reason the private patch store is emptied again at every start, so the two
@@ -51,10 +57,22 @@ object PrivateWipePending {
         runCatching { marker(context).delete() }
     }
 
-    /** Closes a parked session: marks, wipes every reachable surface, then forgets the marker. */
-    fun closeParked(context: Context, clearPatches: () -> Unit) {
+    /**
+     * Closes a parked session: marks, wipes every reachable surface, then forgets the marker.
+     *
+     * [isolated] is whether the closed window had a profile of its own, which decides the whole wipe: the profile is
+     * deleted whole and no app-wide surface is touched, or the app-wide surfaces are cleared as before. It is a
+     * parameter rather than a lookup so the two paths can be held apart by a test.
+     */
+    fun closeParked(
+        context: Context,
+        isolated: Boolean = false,
+        deleteProfile: () -> Boolean = { PrivateBrowserStores.deletePrivateProfile() },
+        wipeShared: () -> Unit = { wipeAppWide(context) },
+        clearPatches: () -> Unit,
+    ) {
         mark(context)
-        wipe(context, clearPatches)
+        wipe(isolated, deleteProfile, wipeShared, clearPatches)
         runCatching { marker(context).delete() }
     }
 
@@ -62,10 +80,16 @@ object PrivateWipePending {
      * Runs a wipe an interrupted close still owes, if any. Called at app start and again when a private window opens,
      * so the worst case is bounded by the next launch rather than by the close having gone well.
      */
-    fun settle(context: Context, clearPatches: () -> Unit) {
+    fun settle(
+        context: Context,
+        isolated: Boolean = false,
+        deleteProfile: () -> Boolean = { PrivateBrowserStores.deletePrivateProfile() },
+        wipeShared: () -> Unit = { wipeAppWide(context) },
+        clearPatches: () -> Unit,
+    ) {
         app = context.applicationContext
         if (!isPending(context)) return
-        wipe(context, clearPatches)
+        wipe(isolated, deleteProfile, wipeShared, clearPatches)
         runCatching { marker(context).delete() }
     }
 
@@ -78,7 +102,33 @@ object PrivateWipePending {
         runCatching { WebViewDatabase.getInstance(context).clearHttpAuthUsernamePassword() }
     }
 
-    private fun wipe(context: Context, clearPatches: () -> Unit) {
+    /**
+     * The branch the whole object turns on: a profile window's data is inside its profile, so one delete covers it and
+     * the app-wide stores are left alone; the fallback window shares those stores, so they are cleared.
+     *
+     * [wipeShared] and [deleteProfile] are parameters so a test can watch which of the two ran. The app-wide block is
+     * the one that must not run for a profile window, and it is also the one no rig can read back: `WebViewDatabase`
+     * and `WebStorage` are one store for the app with no getter worth trusting under Robolectric.
+     */
+    private fun wipe(
+        isolated: Boolean,
+        deleteProfile: () -> Boolean,
+        wipeShared: () -> Unit,
+        clearPatches: () -> Unit,
+    ) {
+        if (isolated) {
+            // The whole of what the window kept is inside its profile, so one delete covers it. Nothing app-wide runs:
+            // the user's own cookies, site storage and saved forms are in those same app-wide stores.
+            runCatching { deleteProfile() }
+            runCatching { clearPatches() }
+            return
+        }
+        wipeShared()
+        runCatching { clearPatches() }
+    }
+
+    /** Every surface the app shares with a window that has no profile of its own. */
+    private fun wipeAppWide(context: Context) {
         runCatching {
             CookieManager.getInstance().removeAllCookies(null)
             // Cookies reach disk lazily: without the flush the removal is only in memory.
@@ -87,7 +137,6 @@ object PrivateWipePending {
         runCatching { WebStorage.getInstance().deleteAllData() }
         runCatching { WebViewDatabase.getInstance(context).clearFormData() }
         runCatching { WebViewDatabase.getInstance(context).clearHttpAuthUsernamePassword() }
-        runCatching { clearPatches() }
         // A WebView may only be built on the main thread, so off it the cache clear is posted rather than skipped.
         val clearCache = Runnable { runCatching { WebView(context.applicationContext).clearCache(true) } }
         if (Looper.myLooper() == Looper.getMainLooper()) clearCache.run() else Handler(Looper.getMainLooper()).post(clearCache)

@@ -4,7 +4,9 @@ import android.app.Application
 import android.webkit.WebViewDatabase
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -51,6 +53,36 @@ class PrivateWipePendingTest {
             "a private page's login survived closing the window on screen",
             db.getHttpAuthUsernamePassword("read.example", "Manga"),
         )
+    }
+
+    /**
+     * The window had a profile of its own, so the close deletes that profile and stops there.
+     *
+     * Every app-wide surface is skipped on this path: `removeAllCookies`, `deleteAllData`, `clearFormData` and the HTTP
+     * auth database are one store for the whole app, so running them from a private close throws away the cookies,
+     * site storage and saved forms of the user's own browsing. That is the opposite of what the profile exists for.
+     */
+    @Test
+    fun closingAProfileWindowDeletesItsProfileAndLeavesTheAppsOwnDataAlone() {
+        var deleted = false
+        var wipedAppWide = false
+        var patchesCleared = false
+        PrivateWipePending.closeParked(
+            context,
+            isolated = true,
+            deleteProfile = {
+                deleted = true
+                true
+            },
+            wipeShared = { wipedAppWide = true },
+        ) { patchesCleared = true }
+        assertTrue("the closed window's own profile was not deleted", deleted)
+        assertTrue("the closed window's patch store was not emptied", patchesCleared)
+        assertFalse(
+            "closing a private window wiped the app-wide stores the user's own browsing lives in",
+            wipedAppWide,
+        )
+        assertFalse("the marker outlived a close that finished", PrivateWipePending.isPending(context))
     }
 
     @Test
