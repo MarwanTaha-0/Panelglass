@@ -143,11 +143,14 @@ class StudioRepository @Inject constructor(
         val chapters = dao.chapters(manga.id)
         val pages = dao.pagesOfManga(manga.id)
         val bubbles = if (pages.isEmpty()) emptyList() else dao.bubblesOfPages(pages.map { it.id })
+        // Grouped once: filtering both lists for every chapter and then for every page was chapters x pages x bubbles.
+        val pagesOf = pages.groupBy { it.chapterId }
+        val bubblesOf = bubbles.groupBy { it.pageId }
         val id = newTrashId()
         var snapshot = TrashSnapshot(
             manga = manga,
             chapters = chapters.map { c ->
-                TrashedChapter(c, pages.filter { it.chapterId == c.id }.map { p -> TrashedPage(p, bubbles.filter { it.pageId == p.id }) })
+                TrashedChapter(c, pagesOf[c.id].orEmpty().map { p -> TrashedPage(p, bubblesOf[p.id].orEmpty()) })
             },
         )
         // Bytes are counted before anything moves: after the move they are the trash's, not the library's.
@@ -199,9 +202,10 @@ class StudioRepository @Inject constructor(
         val now = System.currentTimeMillis()
         val pages = dao.pages(chapter.id)
         val bubbles = if (pages.isEmpty()) emptyList() else dao.bubblesOfPages(pages.map { it.id })
+        val bubblesOf = bubbles.groupBy { it.pageId }
         val id = newTrashId()
         var snapshot = TrashSnapshot(
-            chapters = listOf(TrashedChapter(chapter, pages.map { p -> TrashedPage(p, bubbles.filter { it.pageId == p.id }) })),
+            chapters = listOf(TrashedChapter(chapter, pages.map { p -> TrashedPage(p, bubblesOf[p.id].orEmpty()) })),
         )
         var bytes = pages.sumOf { files.pageBytes(it.dir) }
         var pageCount = pages.size
@@ -280,10 +284,12 @@ class StudioRepository @Inject constructor(
         val bubbles = dao.bubblesOfPages(pages.map { it.id })
         val chapters = pages.map { it.chapterId }.distinct().mapNotNull { dao.chapter(it) }
         if (chapters.isEmpty()) return@withLock
+        val pagesOf = pages.groupBy { it.chapterId }
+        val bubblesOf = bubbles.groupBy { it.pageId }
         val id = newTrashId()
         val snapshot = TrashSnapshot(
             chapters = chapters.map { c ->
-                TrashedChapter(c, pages.filter { it.chapterId == c.id }.map { p -> TrashedPage(p, bubbles.filter { it.pageId == p.id }) })
+                TrashedChapter(c, pagesOf[c.id].orEmpty().map { p -> TrashedPage(p, bubblesOf[p.id].orEmpty()) })
             },
         )
         val bytes = pages.sumOf { files.pageBytes(it.dir) }
