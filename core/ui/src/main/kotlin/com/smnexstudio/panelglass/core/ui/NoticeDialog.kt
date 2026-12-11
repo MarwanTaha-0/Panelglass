@@ -29,8 +29,10 @@ fun NoticeDialog(title: String, body: String, dismissLabel: String, onDismiss: (
 /** [NoticeDialog] with the words a refused delete uses, so no screen has to write them again. */
 @Composable
 fun DeleteRefusedDialog(folders: Int, onDismiss: () -> Unit) = NoticeDialog(
-    title = stringResource(UiR.string.studio_delete_refused_title),
-    body = numberedString(UiR.string.studio_delete_refused_body, folders),
-    dismissLabel = stringResource(UiR.string.action_close),
+    // This file is in core:ui, where the strings are the module's own R: the UiR alias is how the other modules name
+    // them, and inside this one it does not exist.
+    title = stringResource(R.string.studio_delete_refused_title),
+    body = numberedString(R.string.studio_delete_refused_body, folders),
+    dismissLabel = stringResource(R.string.action_close),
     onDismiss = onDismiss,
 )
