@@ -191,7 +191,13 @@ class StudioHomeViewModel @Inject constructor(
         viewModelScope.launch { repo.sweepOrphanFiles() }
         // A chapter a killed batch saved but did not get to delete: the save folder holds it, so the working copy goes
         // here, where nothing can be running yet. Chapters the record does not call done are left where they are.
-        viewModelScope.launch { batch.sweepWorkingCopies() }
+        // The trash's own limits go with it, in the same pass and after it, so whatever the sweep above put there is
+        // counted too. They used to be applied only from Settings › Storage and from the trash screen, so a phone that
+        // opened neither kept every entry past both limits - fifteen days and the cap - and nothing said so.
+        viewModelScope.launch {
+            batch.sweepWorkingCopies()
+            repo.sweepTrash()
+        }
     }
 
     /** Creates the manga, saves the [cover] picked for it (when any), then opens it. */
