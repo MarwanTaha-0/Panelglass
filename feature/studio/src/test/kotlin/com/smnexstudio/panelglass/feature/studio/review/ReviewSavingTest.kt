@@ -51,6 +51,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -183,6 +184,30 @@ class ReviewSavingTest {
         vm.editTranslation(b.id, "typed then turned")
         vm.goToPage(1)
         storedBecomes(b, "typed then turned")
+    }
+
+    /**
+     * A page turn writes the page it was made on. The flush is held back here until the new page and its bubbles are the
+     * ones on screen, which is the moment the write used to look for the bubble on the wrong page, find nothing and drop
+     * the text without a word.
+     */
+    @Test fun aPageTurnWritesThePageItWasMadeOn() = runBlocking<Unit> {
+        val vm = vm(chapter(2))
+        val held = StandardTestDispatcher(scheduler)
+        vm.flushDispatcher = held
+        val b = bubbleOf(vm)
+        vm.editTranslation(b.id, "typed then turned")
+        vm.goToPage(1)
+        // The turn has landed: the editor holds the other page now, and that page's bubbles with it.
+        withTimeout(10_000) { while (vm.page.value?.id == b.pageId || vm.bubbles.value.firstOrNull()?.id == b.id) delay(10) }
+        scheduler.advanceUntilIdle()
+        // The flush runs now, and again after every step of it that the database answers on its own thread.
+        withTimeout(10_000) {
+            while (stored(b).translatedText != "typed then turned") {
+                scheduler.advanceUntilIdle()
+                delay(20)
+            }
+        }
     }
 
     /** Leaving the screen (the view model cleared) still writes what was typed in the last 400 ms. */

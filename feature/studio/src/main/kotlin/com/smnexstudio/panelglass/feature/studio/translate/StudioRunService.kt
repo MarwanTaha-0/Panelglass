@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.feature.studio.translate
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,11 +8,13 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.text.format.DateUtils
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -152,7 +155,24 @@ internal fun keepsRunning(run: ChapterRun?, batch: BatchQueue?): Boolean = run !
 @Singleton
 class StudioRunStarter @Inject constructor(@ApplicationContext private val context: Context) : RunHost {
     override fun started(chapterId: Long) {
-        runCatching { ContextCompat.startForegroundService(context, Intent(context, StudioRunService::class.java)) }
+        // A start can be refused: Android turns a foreground service away from an app in the background, and a batch
+        // reaches its next chapter from exactly there. Swallowing that left the batch running with no notification and
+        // no wake lock, so the system could stop the app mid-chapter and nothing was said to anyone.
+        if (attempt() == null) return
+        // One more try: the refusal that matters (the app has just gone to the background) will not clear here, but a
+        // start that failed on a one-off - the service being replaced, the system busy - lands the second time.
+        val failure = attempt() ?: return
+        Log.w(TAG, "the run service would not start for chapter $chapterId", failure)
+        RunNotifications.refused(context, chapterId)
+    }
+
+    /** The start, and why it was refused; null when the service took it. */
+    private fun attempt(): Throwable? = runCatching {
+        ContextCompat.startForegroundService(context, Intent(context, StudioRunService::class.java))
+    }.exceptionOrNull()
+
+    private companion object {
+        const val TAG = "StudioRunStarter"
     }
 }
 
@@ -160,6 +180,8 @@ class StudioRunStarter @Inject constructor(@ApplicationContext private val conte
 internal object RunNotifications {
     const val ID = 4201
     const val CHANNEL = "studio_runs"
+    /** The run going on with nothing keeping it alive: its own notification, so it does not read as the run's progress. */
+    const val REFUSED_ID = 4202
 
     fun createChannel(context: Context) {
         val channel = NotificationChannel(CHANNEL, context.getString(UiR.string.studio_run_channel), NotificationManager.IMPORTANCE_LOW)
@@ -235,6 +257,32 @@ internal object RunNotifications {
             builder.addAction(0, context.getString(UiR.string.action_cancel), action(context, StudioRunService.ACTION_CANCEL, 2))
         }
         return builder.build()
+    }
+
+    /**
+     * Says the run is going on with no service behind it, so the user can keep the app open instead of losing the batch
+     * to the system halfway through a chapter. Shown when Android refuses to start the service at all.
+     */
+    fun refused(context: Context, chapterId: Long) {
+        createChannel(context)
+        val open = context.packageManager.getLaunchIntentForPackage(context.packageName)
+            ?.apply { putExtra(StudioRunService.EXTRA_CHAPTER, chapterId); addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP) }
+        val text = context.getString(R.string.studio_run_refused_text)
+        val builder = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_studio_run)
+            .setContentTitle(context.getString(R.string.studio_run_refused_title))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_ERROR)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+        open?.let { builder.setContentIntent(PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)) }
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val allowed = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        // A user who turned notifications off cannot be told this way; the warning in the log is what is left.
+        if (!allowed) return
+        manager.notify(REFUSED_ID, builder.build())
     }
 
     private fun action(context: Context, name: String, code: Int): PendingIntent = PendingIntent.getService(

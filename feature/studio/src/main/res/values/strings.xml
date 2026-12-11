@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The run going on with no foreground service behind it: Android refused to start it. -->
+    <string name="studio_run_refused_title">The translation can\'t run in the background</string>
+    <string name="studio_run_refused_text">Android wouldn\'t start the Studio service, so nothing is keeping this run alive. Keep Panelglass open until it finishes.</string>
+</resources>

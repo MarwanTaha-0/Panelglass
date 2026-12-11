@@ -33,6 +33,7 @@ import com.smnexstudio.panelglass.feature.studio.translate.StrokeStore
 import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -135,6 +136,12 @@ class ReviewViewModel @Inject constructor(
      */
     private val flushJob = SupervisorJob()
     private val flushScope = CoroutineScope(flushJob + Dispatchers.IO)
+    /**
+     * Where the work a page turn or a screen leaving hands off runs. Production leaves it at [Dispatchers.IO]; a test
+     * sets its own so it can hold that work back until the new page is on screen, which is the moment it used to write
+     * into the wrong page.
+     */
+    internal var flushDispatcher: CoroutineDispatcher = Dispatchers.IO
     /**
      * A style being changed (slider dragged, colour picked) and a shape whose corner is being dragged, not saved yet:
      * the Final layer previews them at once, and a style is saved as one undo step when the changes pause.
@@ -326,15 +333,30 @@ class ReviewViewModel @Inject constructor(
         }
     }
 
-    /** Writes a bubble's typed text; each pause in typing is one undo step. */
-    private suspend fun save(id: Long, record: Boolean = true) {
-        val b = bubbles.value.firstOrNull { it.id == id } ?: repo.bubbleList(page.value?.id ?: return).firstOrNull { it.id == id } ?: return
+    /**
+     * Writes a bubble's typed text; each pause in typing is one undo step. [on] is the page the text was typed on, and
+     * not always the page on screen: a page turn flushes first and changes the page after, so the write could run with
+     * the next page already up, look the bubble up there, find nothing and drop the text without a word.
+     */
+    private suspend fun save(id: Long, record: Boolean = true, on: Long? = page.value?.id) {
+        val b = bubbleOn(id, on) ?: return
         val src = draftSource.value[id] ?: b.sourceText
         val tr = draftTranslation.value[id] ?: b.translatedText
         if (src == b.sourceText && tr == b.translatedText) return
         val after = b.copy(sourceText = src, translatedText = tr)
         repo.updateBubble(after)
         if (record) record(Edit(undo = { putTexts(b) }, redo = { putTexts(after) }))
+    }
+
+    /**
+     * Bubble [id] as the save must see it: from the page on screen when that is still [on], else from [on]'s own rows,
+     * because the page on screen by then belongs to another page's bubbles.
+     */
+    private suspend fun bubbleOn(id: Long, on: Long?): Bubble? {
+        val pageNow = page.value?.id
+        if (on == null || on == pageNow) bubbles.value.firstOrNull { it.id == id }?.let { return it }
+        val pid = on ?: pageNow ?: return null
+        return repo.bubbleList(pid).firstOrNull { it.id == id }
     }
 
     /** Puts [b]'s texts back (undo / redo of a text edit), dropping any draft that would hide them. */
@@ -365,8 +387,8 @@ class ReviewViewModel @Inject constructor(
         draftSfx.value = emptyMap()
         draftPolygon.value = emptyMap()
         if (ids.isEmpty() && ((styles.isEmpty() && effects.isEmpty()) || pageId == null)) return
-        flushScope.launch {
-            ids.forEach { save(it) }
+        flushScope.launch(flushDispatcher) {
+            ids.forEach { save(it, on = pageId) }
             if (pageId != null && (styles.isNotEmpty() || effects.isNotEmpty())) {
                 var replaceChanged = false
                 repo.bubbleList(pageId).forEach { b ->

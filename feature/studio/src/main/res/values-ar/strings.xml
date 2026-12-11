@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="studio_run_refused_title">تعذّر تشغيل الترجمة في الخلفية</string>
+    <string name="studio_run_refused_text">لم يسمح أندرويد بتشغيل خدمة الاستوديو، فلا شيء يُبقي هذه الترجمة حيّة. أبقِ Panelglass مفتوحًا حتى تنتهي.</string>
+</resources>
