@@ -58,6 +58,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -180,7 +182,7 @@ private fun FieldLabel(lang: Lang, target: Boolean, label: String) {
 
 /** A text box: the original on a quiet ground, the translation with a strong outline. */
 @Composable
-private fun TextBox(value: String, onChange: (String) -> Unit, strong: Boolean, placeholder: String) {
+private fun TextBox(value: String, onChange: (String) -> Unit, strong: Boolean, placeholder: String, label: String) {
     Box(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (strong) Tokens.Card else Tokens.Bg)
             .border(if (strong) 1.5.dp else 1.dp, if (strong) Tokens.Ink else Tokens.Border, RoundedCornerShape(12.dp))
@@ -190,7 +192,10 @@ private fun TextBox(value: String, onChange: (String) -> Unit, strong: Boolean, 
         BasicTextField(
             value = value, onValueChange = onChange, maxLines = 4,
             textStyle = TextStyle(color = Tokens.Ink, fontSize = 15.sp, fontWeight = if (strong) FontWeight.W600 else FontWeight.Normal),
-            cursorBrush = SolidColor(Tokens.Ink), modifier = Modifier.fillMaxWidth(),
+            cursorBrush = SolidColor(Tokens.Ink),
+            // The two boxes sit one above the other with nothing but their labels to tell them apart, and those labels are
+            // stops of their own: unnamed, the original and the translation were two identical fields.
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
         )
     }
 }
@@ -271,10 +276,16 @@ internal fun BubbleTab(
             fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.sp, color = Tokens.InkSoft, modifier = Modifier.padding(bottom = 4.dp),
         )
         FieldLabel(src, target = false, label = stringResource(UiR.string.studio_field_source))
-        TextBox(texts.source, onSource, strong = false, placeholder = stringResource(UiR.string.studio_not_read))
+        TextBox(
+            texts.source, onSource, strong = false, placeholder = stringResource(UiR.string.studio_not_read),
+            label = stringResource(UiR.string.studio_field_source),
+        )
         Spacer(Modifier.height(10.dp))
         FieldLabel(tgt, target = true, label = stringResource(UiR.string.studio_field_translation))
-        TextBox(texts.translation, onTranslation, strong = true, placeholder = stringResource(UiR.string.studio_not_translated))
+        TextBox(
+            texts.translation, onTranslation, strong = true, placeholder = stringResource(UiR.string.studio_not_translated),
+            label = stringResource(UiR.string.studio_field_translation),
+        )
         FlowRow(Modifier.padding(top = 10.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ActionChip(Icons.Filled.Translate, stringResource(UiR.string.studio_retranslate), busy = retranslating, onClick = onRetranslate)
             ActionChip(

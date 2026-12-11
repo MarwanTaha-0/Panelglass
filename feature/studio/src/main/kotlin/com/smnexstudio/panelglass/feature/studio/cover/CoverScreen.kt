@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.feature.studio.cover
 
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
@@ -312,14 +313,16 @@ private fun OptionTile(
     onPick: () -> Unit,
 ) {
     val bmp by produceState<Bitmap?>(null, option.key) { value = option.preview(THUMB_PX) }
-    Column(modifier) {
+    // The tap is on the whole candidate, caption included: on the picture alone the caption was a stop of its own and every
+    // candidate read as an unnamed button next to a line of text.
+    Column(modifier.semantics { this.selected = selected }.clickable(onClick = onPick)) {
         Box(
             // A cover is 2 : 3, the same proportion the library cards use, so a candidate is drawn in the shape it will
             // take. The picture is cropped to fill that shape, so a wide web image fills the box instead of sitting in it
             // with bars.
             Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp))
                 .border(if (selected) 3.dp else 1.dp, if (selected) Tokens.Yellow else Tokens.Border, RoundedCornerShape(10.dp))
-                .background(Tokens.Border).clickable(onClick = onPick),
+                .background(Tokens.Border),
         ) {
             CropPreview(bmp, 0f, 0f, onBias = { _, _ -> }, modifier = Modifier.matchParentSize(), draggable = false)
             if (selected) Box(

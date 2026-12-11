@@ -2,7 +2,7 @@ package com.smnexstudio.panelglass.feature.studio.source
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +25,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -105,7 +107,10 @@ private fun ChapterPickRow(number: String, ticked: Boolean, translated: Boolean,
     // The whole row is the target, so the row itself has to read as a thing he can tap rather than a line of text with a
     // box beside it: a tinted row on the sheet's own white, inset from both edges.
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Tokens.Bg).clickable(onClick = onClick)
+        // A toggle, not a tap: the row carries a state, and a reader told only that it is a button cannot hear whether the
+        // chapter is ticked. The whole row is still the target.
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Tokens.Bg)
+            .toggleable(value = ticked, role = Role.Checkbox, onValueChange = { onClick() })
             .padding(horizontal = 12.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -152,9 +157,12 @@ private fun MissingChapterRow(label: String) {
 private fun TickBox(ticked: Boolean) {
     val shape = RoundedCornerShape(6.dp)
     Box(
+        // The box draws the state the row already announces; left in the tree it was a second, empty stop beside every
+        // chapter, saying nothing about itself.
         Modifier.size(22.dp).clip(shape)
             .background(if (ticked) Tokens.Yellow else Tokens.Card)
-            .border(1.5.dp, if (ticked) Tokens.Yellow else Tokens.Border, shape),
+            .border(1.5.dp, if (ticked) Tokens.Yellow else Tokens.Border, shape)
+            .clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
         if (ticked) Icon(Icons.Filled.Check, contentDescription = null, tint = Tokens.Ink, modifier = Modifier.size(16.dp))
