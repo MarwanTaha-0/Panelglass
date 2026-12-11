@@ -101,7 +101,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, pinned: Boolean = 
                         fontFamily = Jakarta,
                         fontWeight = FontWeight.W800,
                         fontSize = 11.5.sp,
-                        letterSpacing = 0.08.em,
+                        letterSpacing = letterSpacingFor(text, 0.08f),
                         color = textColor,
                     )
                 }
@@ -160,7 +160,7 @@ fun SheetSectionLabel(text: String, modifier: Modifier = Modifier) {
         fontFamily = Jakarta,
         fontWeight = FontWeight.W700,
         fontSize = 11.5.sp,
-        letterSpacing = 0.04.em,
+        letterSpacing = letterSpacingFor(text, 0.04f),
         color = Tokens.InkFaint,
         modifier = modifier.padding(start = 4.dp, top = 18.dp, bottom = 8.dp),
     )
@@ -498,7 +498,7 @@ fun PrimaryPill(text: String, onClick: () -> Unit, enabled: Boolean = true, modi
             fontFamily = Jakarta,
             fontWeight = FontWeight.W800,
             fontSize = 14.sp,
-            letterSpacing = if (letterSpaced) 0.08.em else 0.em,
+            letterSpacing = letterSpacingFor(text, if (letterSpaced) 0.08f else 0f),
             // Soft Bloom's lavender and Paper & Ink's indigo pills are dark: light text on them.
             color = if (enabled) Tokens.OnAccent else Tokens.InkFaint,
         )

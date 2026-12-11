@@ -124,6 +124,31 @@ private fun Typography.directed(direction: TextDirection): Typography = copy(
     labelSmall = labelSmall.copy(textDirection = direction),
 )
 
+/**
+ * The same typography with no letter spacing at all, for a screen laid out in a script that joins its letters.
+ *
+ * The styles carry their own spacing - `labelMedium` has 0.08 em, which is the right amount for a Latin label and breaks
+ * an Arabic one apart - and a Text handed a style keeps that style's spacing, so zeroing it here is the only place that
+ * reaches every line drawn through `MaterialTheme.typography`.
+ */
+private fun Typography.unspaced(): Typography = copy(
+    displayLarge = displayLarge.copy(letterSpacing = 0.em),
+    displayMedium = displayMedium.copy(letterSpacing = 0.em),
+    displaySmall = displaySmall.copy(letterSpacing = 0.em),
+    headlineLarge = headlineLarge.copy(letterSpacing = 0.em),
+    headlineMedium = headlineMedium.copy(letterSpacing = 0.em),
+    headlineSmall = headlineSmall.copy(letterSpacing = 0.em),
+    titleLarge = titleLarge.copy(letterSpacing = 0.em),
+    titleMedium = titleMedium.copy(letterSpacing = 0.em),
+    titleSmall = titleSmall.copy(letterSpacing = 0.em),
+    bodyLarge = bodyLarge.copy(letterSpacing = 0.em),
+    bodyMedium = bodyMedium.copy(letterSpacing = 0.em),
+    bodySmall = bodySmall.copy(letterSpacing = 0.em),
+    labelLarge = labelLarge.copy(letterSpacing = 0.em),
+    labelMedium = labelMedium.copy(letterSpacing = 0.em),
+    labelSmall = labelSmall.copy(letterSpacing = 0.em),
+)
+
 /** Theme-aware Material 3 wrapper supporting Default, Panel Pop, Soft Bloom, and Paper & Ink. */
 @Composable
 fun PanelglassTheme(theme: AppTheme = AppTheme.DEFAULT, content: @Composable () -> Unit) {
@@ -198,7 +223,8 @@ fun PanelglassTheme(theme: AppTheme = AppTheme.DEFAULT, content: @Composable () 
             colorScheme = scheme,
             // The styles carry the direction as well as the local, because a Text handed its own `style` - which is what
             // every line drawn through MaterialTheme.typography does - keeps that style instead of the local one.
-            typography = typographyFor(theme).directed(direction),
+            // A right-to-left screen joins its letters: the styles' own spacing would pull them apart.
+            typography = typographyFor(theme).directed(direction).let { if (direction == TextDirection.Rtl) it.unspaced() else it },
             shapes = shapesFor(theme),
         ) {
             CompositionLocalProvider(
