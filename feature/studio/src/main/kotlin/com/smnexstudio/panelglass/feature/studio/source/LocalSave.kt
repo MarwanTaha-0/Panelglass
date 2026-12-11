@@ -116,7 +116,7 @@ class LocalSave(private val target: ExportTarget) {
             // A chapter written again over its own folder holds exactly the pages it has now. A page left behind by an
             // earlier, longer write would be read back as part of the chapter (Mihon takes every image in the folder as
             // a page), so it goes. Only a folder this tool made, and only names that are one of its own page files.
-            if (mine) dropStalePages(dir, names)
+            if (mine) dropStalePages(dir, pages)
             // Mihon's local source reads a chapter's number and title from this file; only a folder this call created
             // gets one, so a folder that was already there keeps whatever it had.
             if (!reusedChapter) {
