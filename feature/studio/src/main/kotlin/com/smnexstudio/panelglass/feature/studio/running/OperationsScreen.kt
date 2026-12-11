@@ -2,7 +2,9 @@ package com.smnexstudio.panelglass.feature.studio.running
 
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -205,6 +207,9 @@ private fun OperationsCard(
                     },
                 ),
                 fontSize = 11.sp, color = Tokens.InkSoft,
+                // The state is the one word that changes while this tab is open, and a batch moving from waiting to working
+                // is the thing he came to see: read when it changes, without walking back to the card.
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
         Spacer(Modifier.height(4.dp))
@@ -212,6 +217,8 @@ private fun OperationsCard(
             numberedString(UiR.string.running_chapter_of, row.chapter, row.chapters) + " · " +
                 numberedString(UiR.string.running_pages, row.pagesDone, row.pagesTotal),
             fontFamily = Jakarta, fontSize = 12.5.sp, color = Tokens.InkSoft,
+            // The page count is the line that moves: the same polite announcement as the state beside it.
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
         // Why it is paused, when the phone is what stopped it. The row said "Working" for a batch the gate was holding,
         // while the notification beside it said the phone was too hot: one of the two was lying about the same batch.

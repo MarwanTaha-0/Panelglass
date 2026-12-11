@@ -1,7 +1,13 @@
 package com.smnexstudio.panelglass.feature.studio
 
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.invisibleToUser
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -256,7 +262,8 @@ internal fun PageThumb(file: File, modifier: Modifier = Modifier, targetDp: Int 
 
 /**
  * Long-press-and-drag reordering for a lazy grid (a one-column grid serves as a list). Only items whose key passes
- * [movable] take part. [onMove] reorders the caller's list while dragging; [onDrop] commits the final order.
+ * [movable] take part. [onMove] reorders the caller's list while dragging; [onDrop] commits the final order. [keys] is the
+ * order the screen is showing, which is what the move actions walk to find the neighbour an item passes.
  */
 internal class GridReorder(
     val grid: LazyGridState,
@@ -271,6 +278,8 @@ internal class GridReorder(
     /** Pointer position in the grid, for auto-scroll near an edge. */
     var pointerY by mutableStateOf<Float?>(null)
         private set
+    /** The order on screen, so an action can name the item it passes without the grid having to be measured first. */
+    var keys: List<Any> = emptyList()
 
     private fun itemAt(p: Offset): LazyGridItemInfo? = grid.layoutInfo.visibleItemsInfo.firstOrNull {
         p.x >= it.offset.x && p.x < it.offset.x + it.size.width && p.y >= it.offset.y && p.y < it.offset.y + it.size.height
@@ -306,19 +315,45 @@ internal class GridReorder(
         pointerY = null
     }
 
-    fun itemModifier(key: Any): Modifier =
-        if (key == dragging) Modifier.zIndex(1f).graphicsLayer {
+    /**
+     * One item's modifier: the lift under the finger while it is being dragged, and the two moves a drag makes offered as
+     * actions, for a reader who cannot hold a tile still and then move it.
+     *
+     * An action is the same edit the drag makes - [onMove] takes the key that moves and the key it takes the place of,
+     * which is the order [moved] describes - so a list reordered by an action and one reordered by a drag cannot come out
+     * ordered differently. The ends stay put: there is no move up on the first item and none down on the last.
+     */
+    @Composable
+    fun itemModifier(key: Any): Modifier {
+        val up = stringResource(UiR.string.studio_move_up)
+        val down = stringResource(UiR.string.studio_move_down)
+        val lifted = if (key == dragging) Modifier.zIndex(1f).graphicsLayer {
             translationX = offset.x
             translationY = offset.y
             scaleX = 1.04f
             scaleY = 1.04f
             shadowElevation = 12f
         } else Modifier
+        // An item that cannot move, or has nothing beside it to swap with, keeps the modifier it always had: a list in
+        // selection mode is a list of taps, and merging it into one stop would take the taps away.
+        val i = keys.indexOf(key)
+        if (i < 0 || !movable(key)) return lifted
+        val before = keys.subList(0, i).lastOrNull { movable(it) }
+        val after = keys.subList(i + 1, keys.size).firstOrNull { movable(it) }
+        if (before == null && after == null) return lifted
+        return lifted.semantics(mergeDescendants = true) {
+            customActions = listOfNotNull(
+                before?.let { other -> CustomAccessibilityAction(up) { onMove(key, other); onDrop(); true } },
+                after?.let { other -> CustomAccessibilityAction(down) { onMove(key, other); onDrop(); true } },
+            )
+        }
+    }
 }
 
 @Composable
 internal fun rememberGridReorder(
     grid: LazyGridState,
+    keys: List<Any> = emptyList(),
     movable: (Any) -> Boolean,
     onMove: (Any, Any) -> Unit,
     onDrop: () -> Unit,
@@ -328,6 +363,7 @@ internal fun rememberGridReorder(
     r.onMove = onMove
     r.onDrop = onDrop
     val state = remember(grid) { GridReorder(grid, { r.movable(it) }, { a, b -> r.onMove(a, b) }, { r.onDrop() }) }
+    state.keys = keys
     val edge = with(LocalDensity.current) { 56.dp.toPx() }
     // Auto-scroll while a dragged item is held near the top or bottom edge.
     LaunchedEffect(state.dragging) {
@@ -362,33 +398,36 @@ private class GridReorderHolder {
  * held still for the long-press timeout, the gesture is taken over (consumed), so the tile does not also click and
  * the grid does not scroll.
  */
-internal fun Modifier.reorderable(state: GridReorder): Modifier = pointerInput(state) {
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        var released = false
-        val held = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-            while (true) {
-                val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
-                if (c == null || !c.pressed || (c.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-                    released = true
-                    break
+internal fun Modifier.reorderable(state: GridReorder): Modifier =
+    // A move is not a scroll: the item changes place, and a list that said nothing would leave a reader who used a move
+    // action unsure it did anything. Polite, so the change is read once the reader stops rather than over what they are on.
+    semantics { liveRegion = LiveRegionMode.Polite }.pointerInput(state) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var released = false
+            val held = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                while (true) {
+                    val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                    if (c == null || !c.pressed || (c.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                        released = true
+                        break
+                    }
                 }
+            } == null
+            if (!held || released) return@awaitEachGesture
+            state.start(down.position)
+            if (state.dragging == null) return@awaitEachGesture
+            try {
+                while (true) {
+                    val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                    c.consume()
+                    if (!c.pressed) break
+                    state.drag(c.position - c.previousPosition, c.position)
+                }
+            } finally {
+                state.end()
             }
-        } == null
-        if (!held || released) return@awaitEachGesture
-        state.start(down.position)
-        if (state.dragging == null) return@awaitEachGesture
-        try {
-            while (true) {
-                val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
-                c.consume()
-                if (!c.pressed) break
-                state.drag(c.position - c.previousPosition, c.position)
-            }
-        } finally {
-            state.end()
         }
-    }
 }
 
 /**
@@ -422,7 +461,13 @@ internal fun Badge(text: String, modifier: Modifier = Modifier, strong: Boolean 
 /** A thin rounded progress bar: [fraction] of the track filled. */
 @Composable
 internal fun ProgressBar(fraction: Float, modifier: Modifier = Modifier, height: Dp = 4.dp) {
-    Box(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(height / 2)).background(Tokens.Ink.copy(alpha = 0.08f))) {
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(height / 2)).background(Tokens.YellowDeep))
+    // The fill is four dp of colour: without a range on the bar, how far along something is can only be read from the
+    // words beside it. The running tab's own bar carries its range the same way.
+    val share = fraction.coerceIn(0f, 1f)
+    Box(
+        modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(height / 2)).background(Tokens.Ink.copy(alpha = 0.08f))
+            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(share, 0f..1f) },
+    ) {
+        Box(Modifier.fillMaxWidth(share).fillMaxHeight().clip(RoundedCornerShape(height / 2)).background(Tokens.YellowDeep))
     }
 }

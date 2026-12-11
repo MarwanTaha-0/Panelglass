@@ -280,6 +280,8 @@
     <string name="studio_reviewed">تمت مراجعة %1$d/%2$d</string>
     <string name="studio_chapters_section">الفصول</string>
     <string name="studio_reorder_hint">اضغط مطولًا واسحب لتغيير الترتيب.</string>
+    <string name="studio_move_up">تحريك لأعلى</string>
+    <string name="studio_move_down">تحريك لأسفل</string>
     <string name="studio_chapter_label">الفصل %1$s</string>
     <string name="studio_chapter_untitled">فصل بلا عنوان</string>
     <string name="studio_volume_label">المجلد %1$d</string>

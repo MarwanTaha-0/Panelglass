@@ -532,7 +532,9 @@ fun MangaScreen(
     }
 
     val grid = rememberLazyGridState()
-    val reorder = rememberGridReorder(grid, movable = { it is Long }, onMove = vm::move, onDrop = vm::drop)
+    val reorder = rememberGridReorder(
+        grid, keys = chapters.map { it.chapter.id }, movable = { it is Long }, onMove = vm::move, onDrop = vm::drop,
+    )
     val pages = chapters.sumOf { it.pageCount }
     val reviewed = chapters.sumOf { it.reviewedCount }
 

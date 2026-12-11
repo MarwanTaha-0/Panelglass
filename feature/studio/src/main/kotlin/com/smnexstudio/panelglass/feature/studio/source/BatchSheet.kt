@@ -465,7 +465,10 @@ internal fun StartingSheetBody(starting: MihonViewModel.Starting, onCancel: () -
             )
             Text(
                 numberedString(UiR.string.studio_start_copying, starting.done, starting.total),
-                fontSize = 14.sp, color = Tokens.InkSoft, modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+                fontSize = 14.sp, color = Tokens.InkSoft,
+                // The copy-in is the only thing on this sheet and it moves while it is open: a reader waiting on it is told
+                // when the count changes, the same way the batch sheet's own line does.
+                modifier = Modifier.padding(start = 4.dp, top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
         Spacer(Modifier.height(14.dp))

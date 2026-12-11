@@ -259,7 +259,9 @@ fun ChapterScreen(
     }
 
     val grid = rememberLazyGridState()
-    val reorder = rememberGridReorder(grid, movable = { it is Long && selected == null }, onMove = vm::move, onDrop = vm::drop)
+    val reorder = rememberGridReorder(
+        grid, keys = pages.map { it.id }, movable = { it is Long && selected == null }, onMove = vm::move, onDrop = vm::drop,
+    )
 
     Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current)) {
         StudioTopBar(chapterName(c), onBack, subtitle = manga?.title) {
