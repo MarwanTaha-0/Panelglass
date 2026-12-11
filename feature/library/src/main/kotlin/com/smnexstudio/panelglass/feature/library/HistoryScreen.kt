@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.PanelCard
+import com.smnexstudio.panelglass.core.ui.SkeletonCard
 import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.themeBackground
@@ -41,6 +42,7 @@ import java.util.Date
 @Composable
 fun HistoryScreen(onOpen: (String) -> Unit, vm: LibraryViewModel = hiltViewModel()) {
     val recent by vm.recent.collectAsStateWithLifecycle()
+    val loading by vm.loadingHistory.collectAsStateWithLifecycle()
     val fmt = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
     val theme = LocalAppTheme.current
     Column(Modifier.fillMaxSize().themeBackground(theme)) {
@@ -48,10 +50,11 @@ fun HistoryScreen(onOpen: (String) -> Unit, vm: LibraryViewModel = hiltViewModel
             Text(stringResource(UiR.string.history_title), style = MaterialTheme.typography.titleLarge, color = Tokens.Ink, modifier = Modifier.weight(1f))
             if (recent.isNotEmpty()) TextAction(stringResource(UiR.string.action_clear), Tokens.Error) { vm.clearHistory() }
         }
-        if (recent.isEmpty()) {
+        if (!loading && recent.isEmpty()) {
             Text(stringResource(UiR.string.history_empty), style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(16.dp))
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+            if (loading) items(4, key = { "skeleton$it" }) { SkeletonCard() }
             items(recent, key = { it.url }) { h ->
                 PanelCard(onClick = { onOpen(h.url) }) {
                     InitialsTile(h.host, 36)

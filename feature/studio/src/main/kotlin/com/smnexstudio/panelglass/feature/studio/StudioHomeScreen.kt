@@ -73,6 +73,7 @@ import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
 import com.smnexstudio.panelglass.core.ui.IconTile
 import com.smnexstudio.panelglass.core.ui.Jakarta
+import com.smnexstudio.panelglass.core.ui.SkeletonTile
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.R as UiR
@@ -307,6 +308,8 @@ fun StudioHomeScreen(
                     style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
+            // A null list is the library still being read: the tiles' own shapes say so, and leave when it arrives.
+            if (list == null) items(6, key = { "skeleton$it" }) { SkeletonTile() }
             items(list.orEmpty(), key = { it.summary.manga.id }) { m -> MangaCard(m) { onOpenManga(m.summary.manga.id) } }
         }
     }

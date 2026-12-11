@@ -70,6 +70,19 @@ class LibraryViewModelTest {
     private fun vm() = LibraryViewModel(sites, settings, HistoryRepository(db))
     private suspend fun saved() = withTimeout(5_000) { sites.sites.first { it.isNotEmpty() } }
 
+    /**
+     * Both lists start empty, which is also what an empty library looks like. The screens draw placeholder shapes until
+     * the first list arrives, so the view model has to say when that is: nothing read yet, then read for good.
+     */
+    @Test fun theListsSayTheyAreLoadingUntilTheyAreRead() = runBlocking<Unit> {
+        val vm = vm()
+        assertTrue("nothing is read before the screen asks", vm.loadingSites.value)
+        assertTrue("nor the history", vm.loadingHistory.value)
+
+        withTimeout(5_000) { vm.loadingSites.first { !it } }
+        withTimeout(5_000) { vm.loadingHistory.first { !it } }
+    }
+
     @Test fun anHttpAddressIsSavedAsHttpsAndNamedFromItsHost() = runBlocking<Unit> {
         vm().add("  ", "http://comics.example.org/series/7").join()
         val s = saved().single()

@@ -71,6 +71,7 @@ import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.PrivateWindowSession
 import com.smnexstudio.panelglass.core.ui.PrivateWindowStatus
 import com.smnexstudio.panelglass.core.ui.PanelCard
+import com.smnexstudio.panelglass.core.ui.SkeletonCard
 import com.smnexstudio.panelglass.core.ui.themeBackground
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
@@ -89,6 +90,7 @@ fun LibraryScreen(
     vm: LibraryViewModel = hiltViewModel(),
 ) {
     val sites by vm.siteList.collectAsStateWithLifecycle()
+    val loading by vm.loadingSites.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     // The private window is a reader route, so its progress comes from the one place both screens can see.
     val privatePhase by PrivateWindowStatus.phase.collectAsStateWithLifecycle()
@@ -191,7 +193,8 @@ fun LibraryScreen(
             items(rest, key = { "a" + it.id }) { s ->
                 SiteCard(s, onOpen = { opening = s }, onConfig = { configuring = s }, onPin = { vm.togglePin(s) })
             }
-            if (sites.isEmpty()) item {
+            if (loading) items(4, key = { "skeleton$it" }) { SkeletonCard() }
+            else if (sites.isEmpty()) item {
                 Text(
                     stringResource(UiR.string.library_empty),
                     style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft,

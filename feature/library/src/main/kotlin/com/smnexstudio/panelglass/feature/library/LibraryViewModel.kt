@@ -13,6 +13,7 @@ import com.smnexstudio.panelglass.core.model.WebUrl
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -26,6 +27,15 @@ class LibraryViewModel @Inject constructor(
     val siteList: StateFlow<List<Site>> = sites.sites.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val settings: StateFlow<Settings> = settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
     val recent: StateFlow<List<HistoryEntry>> = history.recent.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /**
+     * Whether the site list is still being read. Both lists start empty, which is also what an empty library looks like,
+     * so the screens need this to tell "nothing here" from "not read yet".
+     */
+    val loadingSites: StateFlow<Boolean> = siteList.map { false }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    /** The same for [recent]. */
+    val loadingHistory: StateFlow<Boolean> = recent.map { false }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
     fun add(name: String, url: String, sourceLang: Lang? = null, targetLang: Lang? = null) = viewModelScope.launch {
         // https only: an http address is saved as its https upgrade.
