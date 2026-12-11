@@ -33,13 +33,12 @@ configure yourself (Gemini, or any OpenAI-compatible server). There is no Panelg
 
 ## Screenshots
 
-The captures are not in the repository yet. The table names the file each one should be saved as, and where it
-belongs.
+The captures are not in the repository yet: `docs/Screenshots/` holds the theme and library shots today, and the seven
+this section names are still to be taken. It comes back as a picture grid when they are in.
 
 <!--
-The pictures below are not in the repository yet. Drop each file at the path in the right column, then replace this
-table with the usual side-by-side <img> markup.
--->
+To add them: save each capture at the path in the right column, beside this file, then replace this comment with the
+usual side-by-side <img> markup.
 
 | What to capture | File to add |
 |---|---|
@@ -50,6 +49,7 @@ table with the usual side-by-side <img> markup.
 | Running: what is running and what is waiting, each with a cancel | `docs/Screenshots/running.png` |
 | The cover picker: pictures from the folder and covers from AniList | `docs/Screenshots/cover-picker.png` |
 | Studio import: pages staged before they are added, with what was left out | `docs/Screenshots/studio-import.png` |
+-->
 
 ## Features
 
