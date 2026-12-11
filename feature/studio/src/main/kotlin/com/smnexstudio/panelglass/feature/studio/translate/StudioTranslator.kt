@@ -470,8 +470,10 @@ class StudioTranslator @Inject constructor(
         val loaded = loadPage(repo.files.file(page.file), settings.current().pagePixelBudget) ?: return UNREADABLE_PAGE
         try {
             // Speech balloons still shaped as their detected box take the balloon's own outline first: fill, border,
-            // cleaning and text then all follow the bubble, not the rectangle around it.
-            traceBalloons(page.id, loaded.bitmap, loaded.scale)
+            // cleaning and text then all follow the bubble, not the rectangle around it. The list is read here once and
+            // the pass below reads it again on purpose: tracing has just written new outlines, and the layer has to be
+            // built from those.
+            traceBalloons(repo.bubbleList(page.id), loaded.bitmap, loaded.scale)
             val bubbles = repo.bubbleList(page.id).map { b ->
                 if (loaded.scale == 1f) b
                 else b.copy(polygon = b.polygon.map { Pt(it.x * loaded.scale, it.y * loaded.scale) }, region = b.region?.let { RegionScale.scale(it, loaded.scale) })
@@ -518,8 +520,8 @@ class StudioTranslator @Inject constructor(
      * A rectangle the user drew that was read cannot be told apart here: it is four points with a region, like a
      * detected one. Telling the two apart needs a flag kept on the bubble, not a guess made from its shape.
      */
-    private suspend fun traceBalloons(pageId: Long, bitmap: Bitmap, scale: Float) {
-        for (b in repo.bubbleList(pageId)) {
+    private suspend fun traceBalloons(bubbles: List<Bubble>, bitmap: Bitmap, scale: Float) {
+        for (b in bubbles) {
             if (b.kind != RegionKind.ENCLOSED || b.region == null || !isBox(b.polygon)) continue
             val l = (b.polygon.minOf { it.x } * scale).toInt().coerceIn(0, bitmap.width - 1)
             val t = (b.polygon.minOf { it.y } * scale).toInt().coerceIn(0, bitmap.height - 1)
