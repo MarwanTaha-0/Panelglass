@@ -127,17 +127,32 @@ class ProfileBrowserStore(
             profileName: String,
             currentWebView: () -> WebView? = { null },
         ): ProfileBrowserStore {
-            fun profile() = currentWebView()?.let { WebViewCompat.getProfile(it) }
+            // The profile the window was opened on, kept from the moment the WebView was pointed at it. A close lets go
+            // of that WebView before it erases (the reader is leaving and its view model destroys the view), and a
+            // lookup through a WebView that is no longer there answered nothing: the cookies and the web storage were
+            // then reported as cleared without being touched. This handle does not need the view.
+            val opened = java.util.concurrent.atomic.AtomicReference<androidx.webkit.Profile?>(null)
+            fun profile() = currentWebView()?.let { runCatching { WebViewCompat.getProfile(it) }.getOrNull() } ?: opened.get()
             return ProfileBrowserStore(
-                attachProfile = { webView -> WebViewCompat.setProfile(webView, profileName) },
+                attachProfile = { webView ->
+                    WebViewCompat.setProfile(webView, profileName)
+                    // Read back once, here, while the view is certainly alive: it is the handle every later wipe uses.
+                    runCatching { opened.set(WebViewCompat.getProfile(webView)) }
+                },
                 deleteProfile = { ProfileStore.getInstance().deleteProfile(profileName) },
                 cookies = {
-                    val jar = profile()?.cookieManager
-                    jar?.removeAllCookies(null)
+                    // A surface that cannot be reached is a surface that did not clear, so it is reported as one: the
+                    // marker that says the wipe finished is dropped on an empty answer, and an empty answer it did not
+                    // earn is how a private window's cookies used to outlive it.
+                    val jar = profile()?.cookieManager ?: throw IllegalStateException("no profile to clear")
+                    jar.removeAllCookies(null)
                     // Cookies reach disk lazily: without the flush the removal is only in memory.
-                    jar?.flush()
+                    jar.flush()
                 },
-                webStorage = { profile()?.webStorage?.deleteAllData() },
+                webStorage = {
+                    val store = profile()?.webStorage ?: throw IllegalStateException("no profile to clear")
+                    store.deleteAllData()
+                },
                 cache = { withContext(Dispatchers.Main) { currentWebView()?.clearCache(true) } },
                 history = { withContext(Dispatchers.Main) { currentWebView()?.clearHistory() } },
                 httpAuth = { clearHttpAuth(context) },
