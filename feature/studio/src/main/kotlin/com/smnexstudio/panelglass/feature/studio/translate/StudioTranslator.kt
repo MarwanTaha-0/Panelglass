@@ -479,12 +479,15 @@ class StudioTranslator @Inject constructor(
     /**
      * Each speech balloon of the page whose shape is still its detected rectangle is given the balloon's traced
      * outline ([BalloonFit.outline], on the original page in [bitmap], [scale] = bitmap / page pixels). Captions, free
-     * text and sound effects keep their rectangle, as does any balloon whose paper cannot be found, and a shape the
-     * user drew is never touched.
+     * text and sound effects keep their rectangle, as does any balloon whose paper cannot be found, and a bubble saved
+     * without a region (a box drawn where nothing could be read) is left exactly as it is.
+     *
+     * A rectangle the user drew that was read cannot be told apart here: it is four points with a region, like a
+     * detected one. Telling the two apart needs a flag kept on the bubble, not a guess made from its shape.
      */
     private suspend fun traceBalloons(pageId: Long, bitmap: Bitmap, scale: Float) {
         for (b in repo.bubbleList(pageId)) {
-            if (b.kind != RegionKind.ENCLOSED || !isBox(b.polygon)) continue
+            if (b.kind != RegionKind.ENCLOSED || b.region == null || !isBox(b.polygon)) continue
             val l = (b.polygon.minOf { it.x } * scale).toInt().coerceIn(0, bitmap.width - 1)
             val t = (b.polygon.minOf { it.y } * scale).toInt().coerceIn(0, bitmap.height - 1)
             val r = (b.polygon.maxOf { it.x } * scale).toInt().coerceIn(l + 1, bitmap.width)
