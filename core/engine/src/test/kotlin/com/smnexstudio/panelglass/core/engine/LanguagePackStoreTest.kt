@@ -28,6 +28,17 @@ class LanguagePackStoreTest {
         assertTrue("zh" in LanguagePackStore.ALL_TAGS && "ja" in LanguagePackStore.ALL_TAGS && "en" in LanguagePackStore.ALL_TAGS)
     }
 
+    /** A pack the reader fetched for a page (ML Kit has 59 languages) is listed, so it can be deleted. */
+    @Test
+    fun listedPacksAreTheAppsLanguagesPlusEveryPackOnThePhone() {
+        // Hindi is one of the app's own languages, so it keeps its place in the list instead of being added again.
+        val listed = LanguagePackStore.listed(setOf("ja", "hi", "nl", "sw"))
+        assertEquals(LanguagePackStore.ALL_TAGS + listOf("nl", "sw"), listed)
+        assertEquals(listed.size, listed.toSet().size)
+        assertEquals(LanguagePackStore.ALL_TAGS, LanguagePackStore.listed(emptySet()))
+        assertEquals(LanguagePackStore.ALL_TAGS, LanguagePackStore.listed(LanguagePackStore.ALL_TAGS.toSet()))
+    }
+
     @Test
     fun automaticPacksAreJapaneseKoreanAndChineseOnly() = runBlocking {
         assertEquals(setOf("ja", "ko", "zh"), LanguagePackStore.AUTOMATIC)

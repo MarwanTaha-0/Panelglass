@@ -248,6 +248,16 @@ class LanguagePackStore @Inject constructor() : PackGate {
         /** Distinct ML Kit tags for the app's languages (both Chinese variants share one model), in [Lang] order. */
         val ALL_TAGS: List<String> = Lang.entries.map { GoogleTranslateEngine.tag(it) }.distinct()
 
+        /**
+         * The packs a screen lists: [ALL_TAGS] first, then every other pack on the phone.
+         *
+         * The reader translates a page between any two of ML Kit's languages, not only the app's: a pack for one of
+         * those arrives without ever being in [ALL_TAGS], and it is counted in the storage figure like any other. A
+         * list built from [ALL_TAGS] alone left it on the phone with no row to delete it.
+         */
+        fun listed(downloaded: Set<String>): List<String> =
+            ALL_TAGS + downloaded.filter { it !in ALL_TAGS }.sorted()
+
         fun displayName(tag: String): String = Lang.entries.firstOrNull { GoogleTranslateEngine.tag(it) == tag }?.displayName ?: tag
     }
 }

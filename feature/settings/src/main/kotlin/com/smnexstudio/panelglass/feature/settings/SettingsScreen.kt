@@ -348,7 +348,7 @@ internal fun ModelRow(
 /** Google Translate (ML Kit) language packs: how many are on the phone; [onManage] opens the per-language list. */
 @Composable
 internal fun PacksRow(p: PackState, onManage: () -> Unit) {
-    val all = LanguagePackStore.ALL_TAGS
+    val all = LanguagePackStore.listed(p.downloaded)
     val current = p.current
     // A pack ML Kit is holding for Wi-Fi says so: "downloading" over a wait with no end in sight was the one thing this
     // row got wrong, and it is the difference between a screen that is working and one that is stuck.
@@ -379,7 +379,7 @@ internal fun PacksSheet(
                 Text(stringResource(UiR.string.packs_title), style = MaterialTheme.typography.titleLarge, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp))
                 Text(stringResource(UiR.string.packs_note), style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 8.dp))
             }
-            items(LanguagePackStore.ALL_TAGS) { tag ->
+            items(LanguagePackStore.listed(p.downloaded)) { tag ->
                 val busy = tag == p.current || tag in p.pending
                 val status = when {
                     tag == LanguagePackStore.BUILT_IN -> stringResource(UiR.string.pack_built_in)
@@ -464,7 +464,9 @@ private enum class Action { ADD_KEY, USE_ON_DEVICE, DOWNLOAD_PACK, NONE }
 
 /** A Google Translate pack's language, named in the UI's language. */
 internal fun packName(tag: String): String =
-    Lang.entries.firstOrNull { GoogleTranslateEngine.tag(it) == tag }?.uiName() ?: LanguagePackStore.displayName(tag)
+    Lang.entries.firstOrNull { GoogleTranslateEngine.tag(it) == tag }?.uiName()
+        ?: LanguagePackStore.displayName(tag).takeIf { it != tag }
+        ?: languageName(tag)
 
 @Composable
 private fun failureText(f: EngineFailure): Pair<String, Action> {
