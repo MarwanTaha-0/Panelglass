@@ -1048,7 +1048,9 @@ private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
         // A file written by hand may have no date: the dialog leaves the date out rather than showing 1970.
         val day = remember(pending.file.createdAt) {
             pending.file.createdAt.takeIf { it > 0 }?.let {
-                java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(it))
+                com.smnexstudio.panelglass.core.ui.westernDigits(
+                    java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(it)),
+                )
             }
         }
         val made = day?.let { numberedString(UiR.string.backup_made_on, it) + " " }.orEmpty()
