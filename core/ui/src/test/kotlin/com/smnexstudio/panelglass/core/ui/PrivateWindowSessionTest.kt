@@ -43,6 +43,31 @@ class PrivateWindowSessionTest {
         assertNull(PrivateWindowSession.parkedUrl.value)
     }
 
+    /** The page a private window opens on is held in memory, so the route can carry none of it. */
+    @Test fun aPrivateWindowOpensThePageItHoldsAndNothingFromTheRoute() {
+        PrivateWindowSession.open("https://example.test/chapter/12")
+        assertEquals("https://example.test/chapter/12", PrivateWindowSession.pageToOpen(private = true, routeUrl = ""))
+        assertEquals("https://example.test/other", PrivateWindowSession.pageToOpen(private = false, routeUrl = "https://example.test/other"), "a normal window still opens its route's page")
+    }
+
+    /**
+     * A private route restored after a kill has nothing to open: the page was in memory, and the memory is gone.
+     *
+     * This is the whole point of keeping it out of the route - Android hands the route back through its saved state,
+     * and a private page that comes back that way is a page the app kept.
+     */
+    @Test fun aRestoredPrivateRouteHasNothingToOpen() {
+        PrivateWindowSession.clearParked()
+        assertNull(PrivateWindowSession.pageToOpen(private = true, routeUrl = "https://example.test/chapter/12"), "nothing survives a kill")
+    }
+
+    @Test fun steppingOutForgetsTheCurrentPageAndKeepsTheParkedOne() {
+        PrivateWindowSession.open("https://example.test/chapter/12")
+        PrivateWindowSession.stepOut("https://example.test/chapter/12")
+        assertNull(PrivateWindowSession.current.value, "the window is gone: it is showing nothing")
+        assertEquals("https://example.test/chapter/12", PrivateWindowSession.parkedUrl.value)
+    }
+
     @Test fun backWalksTheHistoryAndOnlyLeavesAtTheEnd() {
         assertEquals(PrivateBack.HISTORY, privateBackAction(canGoBack = true), "there is a page behind this one")
         assertEquals(PrivateBack.CLOSE, privateBackAction(canGoBack = false), "nothing behind it: back leaves the window")

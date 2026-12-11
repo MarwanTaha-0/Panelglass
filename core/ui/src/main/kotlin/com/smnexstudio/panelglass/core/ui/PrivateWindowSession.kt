@@ -34,25 +34,52 @@ fun privateBackAction(canGoBack: Boolean): PrivateBack = if (canGoBack) PrivateB
 object PrivateWindowSession {
     private val _parkedUrl = MutableStateFlow<String?>(null)
 
+    /**
+     * The page the private window on screen is showing, held in memory only.
+     *
+     * It is what the window opens on, and it is deliberately not part of the route: the route survives a process death
+     * through Android's saved state, and a page that came back that way is a private page the app kept. In memory, a
+     * window restored after a kill finds nothing to open and the Sites window is what he sees.
+     */
+    private val _current = MutableStateFlow<String?>(null)
+
+    /** The page the open private window is on; null when no private window is open. */
+    val current: StateFlow<String?> = _current.asStateFlow()
+
     /** The page he stepped out from, or null when there is nothing to go back to. Read by the marker in the reader. */
     val parkedUrl: StateFlow<String?> = _parkedUrl.asStateFlow()
 
     /** Whether the window that is going away must take its traces with it: it must, unless he only stepped out. */
     fun leavingWipes(): Boolean = _parkedUrl.value == null
 
+    /** A private window is opening on [url]: remembered here, not in the route, so it cannot outlive the process. */
+    fun open(url: String) {
+        _current.value = url
+        _parkedUrl.value = null
+    }
+
     /** He stepped out: the page stays reachable and nothing is wiped. */
     fun stepOut(url: String) {
+        _current.value = null
         _parkedUrl.value = url
     }
 
     /** He closed it, or back left the end of the history: the parked page is forgotten and every surface is wiped. */
     fun close(wipe: () -> Unit) {
+        _current.value = null
         _parkedUrl.value = null
         wipe()
     }
 
     /** Forgets the parked page without wiping, for an exit whose window wipes itself as it goes away. */
     fun clearParked() {
+        _current.value = null
         _parkedUrl.value = null
     }
+
+    /**
+     * The page a reader screen should show: the route's own page for an ordinary window, and for a private one the page
+     * held in memory, which is null after a kill.
+     */
+    fun pageToOpen(private: Boolean, routeUrl: String): String? = if (private) _current.value else routeUrl
 }

@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.background
 import com.smnexstudio.panelglass.core.ui.PrivateWindowPalette
+import com.smnexstudio.panelglass.core.ui.PrivateWindowSession
 import com.smnexstudio.panelglass.core.ui.NavRail
 import com.smnexstudio.panelglass.core.ui.widthClass
 import android.content.pm.ApplicationInfo
@@ -240,7 +241,7 @@ class MainActivity : ComponentActivity() {
 /** Instance-state key: the notification dialog is up ([MainActivity.askNotificationsOnce]). */
 private const val ASKING_NOTIFICATIONS = "askingNotifications"
 
-private object Routes {
+internal object Routes {
     const val SITES = "sites"
     const val HISTORY = "history"
     const val STUDIO = "studio"
@@ -279,13 +280,20 @@ private object Routes {
         launch: LaunchExtras? = null,
         siteId: Long? = null,
         external: Boolean = false,
-        /** The private window: it carries its own promise through the route, so it cannot outlive the screen. */
-        private: Boolean = false,
     ) =
         "reader?url=" + Uri.encode(url) + (if (!engine.isNullOrBlank()) "&engine=" + Uri.encode(engine) else "") +
             (launch?.src?.let { "&src=" + Uri.encode(it) } ?: "") + (launch?.tgt?.let { "&tgt=" + Uri.encode(it) } ?: "") +
             (if (launch?.start == true) "&start=true" else "") + (if (siteId != null) "&site=$siteId" else "") +
-            (if (external) "&ext=true" else "") + (if (private) "&private=true" else "")
+            (if (external) "&ext=true" else "")
+
+    /**
+     * The private window, and the page it opens is deliberately not in here.
+     *
+     * The route survives a process death through Android's saved state, so a page carried in it comes back after a kill
+     * - a private page the app kept. The page lives in [PrivateWindowSession]'s memory instead: same process, it opens;
+     * after a kill there is nothing, and the Sites window is what he sees.
+     */
+    fun privateWindow() = "reader?private=true"
 }
 
 /** Scripted-run extras on the launch intent: `src`/`tgt` (`Lang` names) and `start` (auto-Start). Session only. */
@@ -388,7 +396,10 @@ private fun PanelglassMain(
                         LibraryScreen(
                             onOpen = { nav.navigate(Routes.reader(it)) },
                             onOpenSite = { site -> nav.navigate(Routes.reader(site.url, siteId = site.id)) },
-                            onOpenPrivate = { url -> nav.navigate(Routes.reader(url, private = true)) },
+                            onOpenPrivate = { url ->
+                                PrivateWindowSession.open(url)
+                                nav.navigate(Routes.privateWindow())
+                            },
                         )
                     }
                 }
@@ -515,9 +526,17 @@ private fun PanelglassMain(
                     val url = entry.arguments?.getString("url").orEmpty()
                     val engine = entry.arguments?.getString("engine").orEmpty()
                     val privateWindow = entry.arguments?.getString("private") == "true"
+                    // A private window opens on the page the session holds, not on anything the route remembers.
+                    val page = PrivateWindowSession.pageToOpen(privateWindow, url)
+                    if (privateWindow && page == null) {
+                        // Nothing to open: this route came back from a saved state, after a kill. Leaving is the fix,
+                        // because a private window with no session is not one he can be in.
+                        LaunchedEffect(Unit) { nav.popBackStack() }
+                        return@composable
+                    }
                     PrivateWindowPalette(privateWindow, privateWindowTint) {
                     ReaderScreen(
-                        initialUrl = url,
+                        initialUrl = page.orEmpty(),
                         initialEngine = engine.ifBlank { null },
                         initialSrc = entry.arguments?.getString("src").orEmpty().ifBlank { null },
                         initialTgt = entry.arguments?.getString("tgt").orEmpty().ifBlank { null },
