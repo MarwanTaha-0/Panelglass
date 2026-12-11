@@ -38,7 +38,6 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-@Singleton
 /** The page pixel budget the app offers: 8 MP at the floor, 24 MP at the ceiling, 18 MP by default. */
 const val PAGE_BUDGET_MIN = 8_000_000
 const val PAGE_BUDGET_MAX = 24_000_000
@@ -85,6 +84,7 @@ val STUDIO_PAGE_GAP_SECONDS = 0..3
 private val IDENTITY_VERDICT_WORDS = setOf("pass", "fail", "nofetch")
 private val OFFSCREEN_VERDICT_WORDS = setOf("offscreen-pass", "offscreen-fail")
 
+@Singleton
 class SettingsRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>,
 ) {
