@@ -571,6 +571,7 @@
     <string name="studio_sfx_keep">إبقاء</string>
     <string name="studio_sfx_replace">استبدال</string>
     <string name="studio_sfx_keep_note">يبقى المؤثر الأصلي كما هو.</string>
+    <string name="studio_sfx_studio_only">ده بيطبّق في الاستوديو. القارئ دايمًا بيسيب المؤثر الأصلي.</string>
     <string name="studio_sfx_replace_note">يُمحى الأصل وتُرسم الترجمة مكانه. على الصفحة: اسحب للتحريك، والمقبض العلوي للتدوير، والزاوية لتغيير الحجم.</string>
     <string name="studio_sfx_presets">ابدأ من</string>
     <string name="studio_sfx_preset_impact">صدمة</string>

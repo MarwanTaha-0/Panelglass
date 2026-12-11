@@ -511,6 +511,7 @@
     <string name="studio_sfx_keep">Mantener</string>
     <string name="studio_sfx_replace">Reemplazar</string>
     <string name="studio_sfx_keep_note">El efecto original se queda como está.</string>
+    <string name="studio_sfx_studio_only">Esto se aplica en Studio. El lector siempre conserva el efecto original.</string>
     <string name="studio_sfx_replace_note">Se borra el original y la traducción se dibuja en su lugar. En la página: arrastra para moverla, el tirador de arriba para girarla, la esquina para cambiar el tamaño.</string>
     <string name="studio_sfx_presets">Partir de</string>
     <string name="studio_sfx_preset_impact">Impacto</string>

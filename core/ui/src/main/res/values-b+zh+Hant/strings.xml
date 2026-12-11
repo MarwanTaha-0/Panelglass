@@ -499,6 +499,7 @@
     <string name="studio_sfx_keep">保留</string>
     <string name="studio_sfx_replace">取代</string>
     <string name="studio_sfx_keep_note">原音效保持不變。</string>
+    <string name="studio_sfx_studio_only">此設定僅在 Studio 中生效。閱讀器一律保留原始效果。</string>
     <string name="studio_sfx_replace_note">擦除原音效並在原處繪製譯文。在頁面上拖曳可移動，用上方控點旋轉，用角落調整大小。</string>
     <string name="studio_sfx_presets">預設</string>
     <string name="studio_sfx_preset_impact">衝擊</string>

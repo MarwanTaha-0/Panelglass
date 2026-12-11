@@ -499,6 +499,7 @@
     <string name="studio_sfx_keep">Giữ</string>
     <string name="studio_sfx_replace">Thay thế</string>
     <string name="studio_sfx_keep_note">Hiệu ứng gốc được giữ nguyên.</string>
+    <string name="studio_sfx_studio_only">Chỉ áp dụng trong Studio. Trình đọc luôn giữ hiệu ứng gốc.</string>
     <string name="studio_sfx_replace_note">Bản gốc bị xóa và bản dịch được vẽ vào chỗ đó. Trên trang: kéo để di chuyển, tay nắm trên để xoay, góc để đổi cỡ.</string>
     <string name="studio_sfx_presets">Bắt đầu từ</string>
     <string name="studio_sfx_preset_impact">Va chạm</string>

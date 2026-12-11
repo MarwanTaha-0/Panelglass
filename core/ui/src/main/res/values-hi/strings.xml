@@ -511,6 +511,7 @@
     <string name="studio_sfx_keep">रखें</string>
     <string name="studio_sfx_replace">बदलें</string>
     <string name="studio_sfx_keep_note">मूल प्रभाव जैसा है वैसा रहता है।</string>
+    <string name="studio_sfx_studio_only">यह Studio में लागू होता है। रीडर हमेशा मूल प्रभाव रखता है।</string>
     <string name="studio_sfx_replace_note">मूल मिटाकर उसकी जगह अनुवाद बनता है। पेज पर: खिसकाने के लिए खींचें, घुमाने के लिए ऊपर का हैंडल, आकार के लिए कोना।</string>
     <string name="studio_sfx_presets">यहाँ से शुरू करें</string>
     <string name="studio_sfx_preset_impact">इम्पैक्ट</string>

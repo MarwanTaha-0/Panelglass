@@ -499,6 +499,7 @@
     <string name="studio_sfx_keep">Biarkan</string>
     <string name="studio_sfx_replace">Ganti</string>
     <string name="studio_sfx_keep_note">Efek asli tetap seperti apa adanya.</string>
+    <string name="studio_sfx_studio_only">Ini berlaku di Studio. Pembaca selalu mempertahankan efek aslinya.</string>
     <string name="studio_sfx_replace_note">Efek asli dihapus dan terjemahan digambar di tempatnya. Di halaman: seret untuk memindah, pegangan atas untuk memutar, sudut untuk mengubah ukuran.</string>
     <string name="studio_sfx_presets">Mulai dari</string>
     <string name="studio_sfx_preset_impact">Hantaman</string>

@@ -511,6 +511,7 @@
     <string name="studio_sfx_keep">Behalten</string>
     <string name="studio_sfx_replace">Ersetzen</string>
     <string name="studio_sfx_keep_note">Der Originaleffekt bleibt, wie er ist.</string>
+    <string name="studio_sfx_studio_only">Das gilt im Studio. Der Reader behält immer den Originaleffekt.</string>
     <string name="studio_sfx_replace_note">Das Original wird entfernt und die Übersetzung an seiner Stelle gezeichnet. Auf der Seite: ziehen zum Verschieben, oberer Griff zum Drehen, Ecke zum Skalieren.</string>
     <string name="studio_sfx_presets">Vorlage</string>
     <string name="studio_sfx_preset_impact">Wucht</string>

@@ -387,6 +387,12 @@ private fun LanguagesPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack:
                     stringResource(if (s.sfxMode == SfxMode.SKIP) UiR.string.studio_sfx_keep_note else UiR.string.set_sfx_replace_note),
                     style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(top = 10.dp),
                 )
+                // The reader forces Skip whatever this says, so the row has to say where it applies or it promises
+                // something the reader will not do.
+                Text(
+                    stringResource(UiR.string.studio_sfx_studio_only),
+                    style = MaterialTheme.typography.bodySmall, color = Tokens.InkFaint, modifier = Modifier.padding(top = 4.dp),
+                )
             }
         }
 
