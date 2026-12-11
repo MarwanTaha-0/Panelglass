@@ -1006,6 +1006,8 @@
     <string name="studio_problems_done">Terminé</string>
     <string name="studio_problems_and_more">et %1$d de plus</string>
     <string name="studio_problem_chapter_failed">S\'est arrêté avant d\'être terminé.</string>
+    <string name="studio_problem_chapter_failed_why">Arrêté avant la fin : %1$s</string>
+    <string name="studio_problem_chapter_copy">Il n\'a pas pu être recopié depuis le dossier Mihon, il n\'a donc pas été lancé.</string>
     <string name="studio_problem_save_failed">N\'a pas pu être écrit dans le dossier d\'enregistrement.</string>
     <string name="studio_problem_save_no_series">Le dossier de la série n\'a pas pu être créé dans le dossier d\'enregistrement.</string>
     <string name="studio_problem_save_no_chapter">Le dossier de ce chapitre n\'a pas pu être créé dans le dossier de la série.</string>

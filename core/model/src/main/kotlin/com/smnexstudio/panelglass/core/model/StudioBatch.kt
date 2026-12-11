@@ -245,6 +245,14 @@ enum class ProblemKind {
      * to open. The batch carried on without it, and the row is the only place it is named.
      */
     CHAPTER_EMPTY,
+
+    /**
+     * A chapter the batch reached could not be copied back in from the Mihon folder, so it never ran.
+     *
+     * Its own kind because it is not a chapter that failed at its own pages: the file it was copied from could not be
+     * read, and the tree is the one thing a retry can find changed. Nothing of it is in the Studio to open either.
+     */
+    CHAPTER_COPY_FAILED,
 }
 
 /**

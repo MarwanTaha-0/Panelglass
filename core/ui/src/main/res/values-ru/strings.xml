@@ -1044,6 +1044,8 @@
     <string name="studio_problems_done">Готово</string>
     <string name="studio_problems_and_more">и ещё %1$d</string>
     <string name="studio_problem_chapter_failed">Остановилась, не будучи законченной.</string>
+    <string name="studio_problem_chapter_failed_why">Остановлено до завершения: %1$s</string>
+    <string name="studio_problem_chapter_copy">Не удалось скопировать её заново из папки Mihon, поэтому она не запускалась.</string>
     <string name="studio_problem_save_failed">Не удалось записать в папку сохранения.</string>
     <string name="studio_problem_save_no_series">Не удалось создать папку серии в папке сохранения.</string>
     <string name="studio_problem_save_no_chapter">Не удалось создать папку этой главы внутри папки серии.</string>

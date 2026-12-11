@@ -1120,6 +1120,8 @@
     <string name="studio_problems_done">تم</string>
     <string name="studio_problems_and_more">و%1$d غيرها</string>
     <string name="studio_problem_chapter_failed">توقف قبل أن يكتمل.</string>
+    <string name="studio_problem_chapter_failed_why">توقف قبل أن يكتمل: %1$s</string>
+    <string name="studio_problem_chapter_copy">تعذّر نسخه من مجلد ميهون، فلم يُشغّل.</string>
     <string name="studio_problem_save_failed">تعذّرت كتابته في مجلد الحفظ.</string>
     <string name="studio_problem_save_no_series">تعذّر إنشاء مجلد السلسلة في مجلد الحفظ.</string>
     <string name="studio_problem_save_no_chapter">تعذّر إنشاء مجلد هذا الفصل داخل مجلد السلسلة.</string>

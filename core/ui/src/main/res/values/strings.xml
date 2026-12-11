@@ -1101,6 +1101,8 @@
     <string name="studio_problem_save_page">A page could not be drawn to be written, so the chapter was left out rather than saved half-finished.</string>
     <string name="studio_problems_and_more">and %1$d more</string>
     <string name="studio_problem_chapter_failed">Stopped before it was finished.</string>
+    <string name="studio_problem_chapter_failed_why">Stopped before it was finished: %1$s</string>
+    <string name="studio_problem_chapter_copy">It could not be copied back from the Mihon folder, so it was not run.</string>
     <plurals name="studio_problem_save_stopped">
         <item quantity="one">%1$d chapter was not written: the save folder cannot be reached any more. Pick it again, then try this one.</item>
         <item quantity="other">%1$d chapters were not written: the save folder cannot be reached any more. Pick it again, then try this one.</item>

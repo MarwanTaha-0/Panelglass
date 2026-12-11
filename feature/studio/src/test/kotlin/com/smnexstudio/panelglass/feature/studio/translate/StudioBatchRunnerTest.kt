@@ -55,6 +55,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -679,6 +680,40 @@ class StudioBatchRunnerTest {
         assertEquals(1, problem.pages)
         assertTrue("the chapter is named for the sheet", problem.chapter.isNotEmpty())
         assertTrue(translated(good))
+    }
+
+    @Test fun theReasonAChapterFailedIsOnItsRow() = runBlocking<Unit> {
+        // A page the engine could not answer for in time is that page's failure, not the batch's: the run stops the
+        // chapter, and the reason it stopped is what the row has to carry.
+        val only = chapter(2)
+        stages.failOn += "p1"
+        val runner = runnerFor(translator())
+        runner.start(listOf(only))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+
+        val problem = settings.studioProblems().single()
+        assertEquals(ProblemKind.PAGES_FAILED, problem.kind)
+        assertEquals("the engine's own reason", "Watchdog: translate 50s", problem.detail)
+    }
+
+    @Test fun aRowNamesAChapterByItsSourceAndNeverByItsId() = runBlocking<Unit> {
+        // The Studio holds these chapters under no title of their own, so the row has to take the name the source gave
+        // them: the id the database filed them under is not a name he has ever seen.
+        val first = chapter(1)
+        val second = chapter(1)
+        val sources = mapOf(
+            first to BatchSource(uri = "content://tree/Ch 001", name = "Ch 001", series = "M", format = "FOLDER"),
+            second to BatchSource(uri = "content://tree/Ch 002", name = "Ch 002", series = "M", format = "FOLDER"),
+        )
+        resolver.failure = EngineFailure.MissingKey(EngineId.GEMINI)
+        val runner = runnerFor(translator())
+        runner.start(listOf(first, second), sources = sources)
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+
+        val stopped = settings.studioProblems().single()
+        assertEquals(ProblemKind.RUN_STOPPED, stopped.kind)
+        assertEquals("Ch 001", stopped.chapter)
+        assertNotEquals("Chapter $first", stopped.chapter)
     }
 
     @Test fun aChapterThatCannotBeWrittenIsRecordedAndTheRestOfTheBatchCarriesOn() = runBlocking<Unit> {

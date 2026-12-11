@@ -987,6 +987,8 @@
     <string name="studio_problems_done">完成</string>
     <string name="studio_problems_and_more">還有 %1$d 個</string>
     <string name="studio_problem_chapter_failed">還沒完成就停下了。</string>
+    <string name="studio_problem_chapter_failed_why">未完成就停止了：%1$s</string>
+    <string name="studio_problem_chapter_copy">無法從 Mihon 資料夾重新複製，因此沒有執行。</string>
     <string name="studio_problem_save_failed">無法寫入儲存資料夾。</string>
     <string name="studio_problem_save_no_series">無法在儲存資料夾裡建立系列資料夾。</string>
     <string name="studio_problem_save_no_chapter">無法在系列資料夾裡建立這一章的資料夾。</string>

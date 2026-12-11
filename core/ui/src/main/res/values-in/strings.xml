@@ -989,6 +989,8 @@
     <string name="studio_problems_done">Selesai</string>
     <string name="studio_problems_and_more">dan %1$d lagi</string>
     <string name="studio_problem_chapter_failed">Berhenti sebelum selesai.</string>
+    <string name="studio_problem_chapter_failed_why">Berhenti sebelum selesai: %1$s</string>
+    <string name="studio_problem_chapter_copy">Tidak bisa disalin kembali dari folder Mihon, jadi tidak dijalankan.</string>
     <string name="studio_problem_save_failed">Tidak bisa menulis ke folder simpan.</string>
     <string name="studio_problem_save_no_series">Tidak bisa membuat folder seri di folder simpan.</string>
     <string name="studio_problem_save_no_chapter">Tidak bisa membuat folder bab ini di dalam folder seri.</string>

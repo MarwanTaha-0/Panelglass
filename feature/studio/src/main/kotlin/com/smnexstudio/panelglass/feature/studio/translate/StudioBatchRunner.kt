@@ -4,6 +4,7 @@ import android.util.Log
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.model.BatchProblem
+import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.PageFailure
 import com.smnexstudio.panelglass.core.model.ProblemKind
 import com.smnexstudio.panelglass.core.model.SaveFailure
@@ -571,7 +572,7 @@ class StudioBatchRunner @Inject constructor(
                 if (fresh == null) {
                     // Nothing to run and nothing to say the chapter was ever read: it is recorded and the batch stops,
                     // because a tree that cannot be read fails every chapter behind this one the same way.
-                    record(chapterId, ProblemKind.CHAPTER_FAILED)
+                    record(chapterId, ProblemKind.CHAPTER_COPY_FAILED)
                     recordStopped(q.items.drop(index).map { it.chapterId }, ProblemKind.RUN_STOPPED)
                     break
                 }
@@ -661,9 +662,14 @@ class StudioBatchRunner @Inject constructor(
                     // With no engine failure behind it, the pages are what could not be read: that is the one case where
                     // "try again" cannot help, so the record keeps the difference for the row to act on.
                     val cause = if (failure == null) PageFailure.SOURCE else PageFailure.ENGINE
-                    record(chapterId, ProblemKind.PAGES_FAILED, pages = end.failedPages, pageFailure = cause)
+                    record(
+                        chapterId, ProblemKind.PAGES_FAILED, pages = end.failedPages, pageFailure = cause,
+                        detail = reasonOf(failure),
+                    )
                 } else {
-                    record(chapterId, ProblemKind.CHAPTER_FAILED)
+                    // The chapter stopped with no page counted as failed: the run's own last failure is what says why,
+                    // and without it the row reads the same whether the engine was refused or a page could not be read.
+                    record(chapterId, ProblemKind.CHAPTER_FAILED, detail = reasonOf(failure))
                 }
             }
         }
@@ -709,8 +715,10 @@ class StudioBatchRunner @Inject constructor(
         val manga = row?.let { repo.getManga(it.mangaId) }
         val problem = BatchProblem(
             chapterId = chapterId,
-            chapter = chapter.ifEmpty { row?.title?.ifEmpty { null } ?: "Chapter $chapterId" },
-            series = series.ifEmpty { manga?.title.orEmpty() },
+            // The name the sheet showed him, then the chapter's own title, then the name its source gave it. Never the
+            // id: "Chapter 137" on a row is a database key wearing a chapter's clothes, and it is not a name he has seen.
+            chapter = chapter.ifEmpty { row?.title?.ifEmpty { null } ?: sourceName(chapterId).orEmpty() },
+            series = series.ifEmpty { manga?.title?.ifEmpty { null } ?: sourceSeries(chapterId).orEmpty() },
             kind = kind,
             pages = pages,
             detail = detail,
@@ -734,8 +742,10 @@ class StudioBatchRunner @Inject constructor(
         val manga = row?.let { repo.getManga(it.mangaId) }
         val problem = BatchProblem(
             chapterId = first,
-            chapter = row?.title.orEmpty(),
-            series = manga?.title.orEmpty(),
+            // A stop can leave chapters the Studio never held: their names come from the batch's own record rather than
+            // being left empty, and never from an id.
+            chapter = row?.title?.ifEmpty { null } ?: sourceName(first).orEmpty(),
+            series = manga?.title?.ifEmpty { null } ?: sourceSeries(first).orEmpty(),
             kind = kind,
             pages = chapterIds.size,
             detail = detail,
@@ -749,6 +759,33 @@ class StudioBatchRunner @Inject constructor(
         // prevent.
         val sameChapters = { other: BatchProblem -> other.kind == kind && other.chapterIds.any(chapterIds::contains) }
         settings.setStudioProblems(listOf(problem) + known.filterNot(sameChapters))
+    }
+
+    /** The name a chapter's source gave it, from the batch's own record: the fallback once the Studio no longer holds it. */
+    private fun sourceName(chapterId: Long): String? = _queue.value?.items
+        ?.firstOrNull { it.chapterId == chapterId }?.source
+        ?.let { source -> source.title.ifBlank { source.name } }
+        ?.ifBlank { null }
+
+    /** The series a chapter was copied from, for a record made after that series left the Studio. */
+    private fun sourceSeries(chapterId: Long): String? = _queue.value?.items
+        ?.firstOrNull { it.chapterId == chapterId }?.source?.series?.ifBlank { null }
+
+    /**
+     * Why a chapter failed, in the words the record can keep.
+     *
+     * The row says what happened to the chapter; this says what the failure was, which is the thing a reader can act on.
+     * The engine's own reason is used where it has one, and the failure's own kind where it does not: that is what the
+     * detail line under the row is for.
+     */
+    private fun reasonOf(failure: EngineFailure?): String = when (failure) {
+        null -> ""
+        is EngineFailure.Unavailable -> failure.reason
+        is EngineFailure.Overloaded -> failure.reason.ifBlank { failure::class.simpleName.orEmpty() }
+        is EngineFailure.Malformed, is EngineFailure.Network, is EngineFailure.MissingKey,
+        is EngineFailure.QuotaExceeded, is EngineFailure.RateLimited, is EngineFailure.ModelMissing,
+        is EngineFailure.PackMissing,
+        -> failure::class.simpleName.orEmpty()
     }
 
     /**
@@ -773,7 +810,9 @@ class StudioBatchRunner @Inject constructor(
         // here has nothing left to report to: the queue in memory is already the stopped one.
         runCatching { settings.setStudioBatch(next) }
         if (chapterId != null) {
-            runCatching { record(chapterId, ProblemKind.CHAPTER_FAILED, detail = t.javaClass.simpleName.orEmpty()) }
+            // The exception's own name is a code, not a reason: the row says what the app can say about it, and the
+            // log keeps the rest.
+            runCatching { record(chapterId, ProblemKind.CHAPTER_FAILED, detail = StudioTranslator.UNKNOWN_ERROR) }
         }
     }
 

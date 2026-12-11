@@ -784,6 +784,8 @@ private fun fixFor(problem: BatchProblem): ProblemFix = when (problem.kind) {
     ProblemKind.DELETE_FAILED -> ProblemFix.NOTHING
     // Nothing was copied and nothing ran: the chapter holds no page, which is not something the app can fix for him.
     ProblemKind.CHAPTER_EMPTY -> ProblemFix.NOTHING
+    // Nothing of it reached the Studio: the file it is copied from is what failed, and a retry reads that file again.
+    ProblemKind.CHAPTER_COPY_FAILED -> ProblemFix.RETRY
     ProblemKind.SAVE_FAILED -> when (problem.failure) {
         SaveFailure.NO_LOCAL, SaveFailure.NO_SERIES_FOLDER, SaveFailure.NO_CHAPTER_FOLDER -> ProblemFix.PICK_FOLDER
         SaveFailure.NO_SPACE -> ProblemFix.NOTHING
@@ -813,7 +815,14 @@ private fun formatWord(format: ChapterFormat): String = when (format) {
 internal fun problemLine(problem: BatchProblem): String = when (problem.kind) {
     ProblemKind.SAVE_FAILED -> problem.failure?.let { stringResource(saveFailureLine(it)) }
         ?: stringResource(UiR.string.studio_problem_save_failed)
-    ProblemKind.CHAPTER_FAILED -> stringResource(UiR.string.studio_problem_chapter_failed)
+    // The reason the run stopped, where the record has one: "stopped before it was finished" says the same thing about
+    // an engine that was refused and a page that could not be read, and those are not the same problem.
+    ProblemKind.CHAPTER_FAILED -> if (problem.detail.isNotEmpty()) {
+        stringResource(UiR.string.studio_problem_chapter_failed_why, problem.detail)
+    } else {
+        stringResource(UiR.string.studio_problem_chapter_failed)
+    }
+    ProblemKind.CHAPTER_COPY_FAILED -> stringResource(UiR.string.studio_problem_chapter_copy)
     // A page the app could not read from the file will fail the same way every time, so that row says what is wrong
     // instead of counting pages that a retry would lose again.
     ProblemKind.PAGES_FAILED -> if (problem.pageFailure == PageFailure.SOURCE) {
@@ -892,7 +901,7 @@ internal fun ProblemsSheetBody(
                     // out: its sentence already names the cause, and its detail is only the failure's class name. The
                     // same goes for a folder that would not be deleted: its sentence already names it.
                     if (problem.detail.isNotEmpty() && problem.kind != ProblemKind.RUN_STOPPED &&
-                        problem.kind != ProblemKind.DELETE_FAILED
+                        problem.kind != ProblemKind.DELETE_FAILED && problem.kind != ProblemKind.CHAPTER_FAILED
                     ) {
                         Text(
                             problem.detail, fontSize = 11.sp, color = Tokens.MutedText,
@@ -922,7 +931,7 @@ internal fun ProblemsSheetBody(
                         // stopped on the save folder: the chapter to look at is not the point there, the folder is. And
                         // a chapter that was never copied in has no screen to open at all: its id is not one.
                         if (problem.kind != ProblemKind.RUN_STOPPED && problem.kind != ProblemKind.SAVE_STOPPED &&
-                            problem.chapterId != 0L
+                            problem.kind != ProblemKind.CHAPTER_COPY_FAILED && problem.chapterId != 0L
                         ) {
                             TextAction(stringResource(UiR.string.studio_problems_open), onClick = { onOpenChapter(problem.chapterId) })
                         }

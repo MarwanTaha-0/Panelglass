@@ -1006,6 +1006,8 @@
     <string name="studio_problems_done">Fertig</string>
     <string name="studio_problems_and_more">und %1$d weitere</string>
     <string name="studio_problem_chapter_failed">Hat angehalten, bevor es fertig war.</string>
+    <string name="studio_problem_chapter_failed_why">Vor dem Ende abgebrochen: %1$s</string>
+    <string name="studio_problem_chapter_copy">Es konnte nicht aus dem Mihon-Ordner zurückkopiert werden und lief deshalb nicht.</string>
     <string name="studio_problem_save_failed">Konnte nicht in den Speicherordner geschrieben werden.</string>
     <string name="studio_problem_save_no_series">Der Serienordner konnte im Speicherordner nicht angelegt werden.</string>
     <string name="studio_problem_save_no_chapter">Der Ordner für dieses Kapitel konnte im Serienordner nicht angelegt werden.</string>

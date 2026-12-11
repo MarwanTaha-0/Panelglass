@@ -987,6 +987,8 @@
     <string name="studio_problems_done">เสร็จ</string>
     <string name="studio_problems_and_more">และอีก %1$d</string>
     <string name="studio_problem_chapter_failed">หยุดโดยที่ยังไม่เสร็จ</string>
+    <string name="studio_problem_chapter_failed_why">หยุดก่อนจะเสร็จ: %1$s</string>
+    <string name="studio_problem_chapter_copy">คัดลอกจากโฟลเดอร์ Mihon กลับมาไม่ได้ จึงไม่ได้รัน</string>
     <string name="studio_problem_save_failed">เขียนลงโฟลเดอร์บันทึกไม่ได้</string>
     <string name="studio_problem_save_no_series">สร้างโฟลเดอร์ซีรีส์ในโฟลเดอร์บันทึกไม่ได้</string>
     <string name="studio_problem_save_no_chapter">สร้างโฟลเดอร์ของบทนี้ในโฟลเดอร์ซีรีส์ไม่ได้</string>

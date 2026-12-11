@@ -987,6 +987,8 @@
     <string name="studio_problems_done">완료</string>
     <string name="studio_problems_and_more">외 %1$d개</string>
     <string name="studio_problem_chapter_failed">끝나지 않은 채 멈췄습니다.</string>
+    <string name="studio_problem_chapter_failed_why">끝나기 전에 멈췄습니다: %1$s</string>
+    <string name="studio_problem_chapter_copy">Mihon 폴더에서 다시 복사할 수 없어 실행되지 않았습니다.</string>
     <string name="studio_problem_save_failed">저장 폴더에 쓰지 못했습니다.</string>
     <string name="studio_problem_save_no_series">저장 폴더에 시리즈 폴더를 만들지 못했습니다.</string>
     <string name="studio_problem_save_no_chapter">시리즈 폴더에 이 장의 폴더를 만들지 못했습니다.</string>

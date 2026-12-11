@@ -1006,6 +1006,8 @@
     <string name="studio_problems_done">Fatto</string>
     <string name="studio_problems_and_more">e altri %1$d</string>
     <string name="studio_problem_chapter_failed">Si è fermato prima di essere finito.</string>
+    <string name="studio_problem_chapter_failed_why">Fermato prima di finire: %1$s</string>
+    <string name="studio_problem_chapter_copy">Non è stato possibile ricopiarlo dalla cartella Mihon, quindi non è stato eseguito.</string>
     <string name="studio_problem_save_failed">Non è stato possibile scriverlo nella cartella di salvataggio.</string>
     <string name="studio_problem_save_no_series">La cartella della serie non è stata creata nella cartella di salvataggio.</string>
     <string name="studio_problem_save_no_chapter">La cartella di questo capitolo non è stata creata nella cartella della serie.</string>

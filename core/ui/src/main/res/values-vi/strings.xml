@@ -989,6 +989,8 @@
     <string name="studio_problems_done">Xong</string>
     <string name="studio_problems_and_more">và %1$d nữa</string>
     <string name="studio_problem_chapter_failed">Dừng lại khi chưa xong.</string>
+    <string name="studio_problem_chapter_failed_why">Dừng trước khi xong: %1$s</string>
+    <string name="studio_problem_chapter_copy">Không chép lại được từ thư mục Mihon nên không chạy.</string>
     <string name="studio_problem_save_failed">Không ghi được vào thư mục lưu.</string>
     <string name="studio_problem_save_no_series">Không tạo được thư mục bộ truyện trong thư mục lưu.</string>
     <string name="studio_problem_save_no_chapter">Không tạo được thư mục của chương này trong thư mục bộ truyện.</string>

@@ -1006,6 +1006,8 @@
     <string name="studio_problems_done">Pronto</string>
     <string name="studio_problems_and_more">e mais %1$d</string>
     <string name="studio_problem_chapter_failed">Parou antes de ficar pronto.</string>
+    <string name="studio_problem_chapter_failed_why">Parou antes de terminar: %1$s</string>
+    <string name="studio_problem_chapter_copy">Não foi possível copiá-lo de novo da pasta do Mihon, por isso não foi executado.</string>
     <string name="studio_problem_save_failed">Não foi possível escrever na pasta de salvamento.</string>
     <string name="studio_problem_save_no_series">A pasta da série não pôde ser criada na pasta de salvamento.</string>
     <string name="studio_problem_save_no_chapter">A pasta deste capítulo não pôde ser criada dentro da pasta da série.</string>

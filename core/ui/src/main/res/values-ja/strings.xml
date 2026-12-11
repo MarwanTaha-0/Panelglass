@@ -987,6 +987,8 @@
     <string name="studio_problems_done">完了</string>
     <string name="studio_problems_and_more">ほか %1$d 件</string>
     <string name="studio_problem_chapter_failed">終わらないまま止まりました。</string>
+    <string name="studio_problem_chapter_failed_why">完了する前に止まりました: %1$s</string>
+    <string name="studio_problem_chapter_copy">Mihonのフォルダーからコピーし直せなかったため、実行されませんでした。</string>
     <string name="studio_problem_save_failed">保存フォルダに書き込めませんでした。</string>
     <string name="studio_problem_save_no_series">保存フォルダにシリーズのフォルダを作れませんでした。</string>
     <string name="studio_problem_save_no_chapter">シリーズのフォルダにこの章のフォルダを作れませんでした。</string>

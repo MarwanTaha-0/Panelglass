@@ -1006,6 +1006,8 @@
     <string name="studio_problems_done">हो गया</string>
     <string name="studio_problems_and_more">और %1$d</string>
     <string name="studio_problem_chapter_failed">पूरा हुए बिना रुक गया।</string>
+    <string name="studio_problem_chapter_failed_why">पूरा होने से पहले रुका: %1$s</string>
+    <string name="studio_problem_chapter_copy">इसे मिहोन फ़ोल्डर से दोबारा कॉपी नहीं किया जा सका, इसलिए यह नहीं चला।</string>
     <string name="studio_problem_save_failed">सेव फ़ोल्डर में नहीं लिखा जा सका।</string>
     <string name="studio_problem_save_no_series">सेव फ़ोल्डर में सीरीज़ का फ़ोल्डर नहीं बनाया जा सका।</string>
     <string name="studio_problem_save_no_chapter">सीरीज़ के फ़ोल्डर में इस अध्याय का फ़ोल्डर नहीं बनाया जा सका।</string>

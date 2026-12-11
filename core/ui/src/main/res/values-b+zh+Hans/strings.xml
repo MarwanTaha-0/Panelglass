@@ -987,6 +987,8 @@
     <string name="studio_problems_done">完成</string>
     <string name="studio_problems_and_more">还有 %1$d 个</string>
     <string name="studio_problem_chapter_failed">还没完成就停下了。</string>
+    <string name="studio_problem_chapter_failed_why">未完成就停止了：%1$s</string>
+    <string name="studio_problem_chapter_copy">无法从 Mihon 文件夹重新复制，因此没有运行。</string>
     <string name="studio_problem_save_failed">无法写入保存文件夹。</string>
     <string name="studio_problem_save_no_series">无法在保存文件夹里创建系列文件夹。</string>
     <string name="studio_problem_save_no_chapter">无法在系列文件夹里创建这一章的文件夹。</string>

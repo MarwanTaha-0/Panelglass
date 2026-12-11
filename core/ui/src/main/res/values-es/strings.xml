@@ -1006,6 +1006,8 @@
     <string name="studio_problems_done">Hecho</string>
     <string name="studio_problems_and_more">y %1$d más</string>
     <string name="studio_problem_chapter_failed">Se detuvo antes de terminar.</string>
+    <string name="studio_problem_chapter_failed_why">Se detuvo antes de terminar: %1$s</string>
+    <string name="studio_problem_chapter_copy">No se pudo copiar de nuevo desde la carpeta de Mihon, así que no se ejecutó.</string>
     <string name="studio_problem_save_failed">No se pudo escribir en la carpeta de guardado.</string>
     <string name="studio_problem_save_no_series">No se pudo crear la carpeta de la serie en la carpeta de guardado.</string>
     <string name="studio_problem_save_no_chapter">No se pudo crear la carpeta de este capítulo dentro de la carpeta de la serie.</string>
