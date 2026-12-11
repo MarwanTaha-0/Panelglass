@@ -413,6 +413,9 @@ class MihonViewModel @Inject constructor(
         onlinePictures.value = emptyList()
         pictureThumbs.value = emptyMap()
         onlineLoading.value = true
+        // A search asked for again replaces the one before it: two answers writing the same grid left the older search's
+        // pictures arriving after the newer one had drawn, and his own stop covered only the search he stopped.
+        onlineJob?.cancel()
         onlineJob = viewModelScope.launch {
             val answer = runCatching { online.coversFor(series.name) }.getOrNull()
             // A failure here is the phone being offline or a catalogue being down, which is not an answer about the
@@ -734,9 +737,28 @@ class MihonViewModel @Inject constructor(
         }
     }
 
+    /** The read of [translatedIn] for the series on screen, so the next series can stop it rather than race it. */
+    private var translatedJob: Job? = null
+
     fun open(series: SourceSeries) {
+        // The set the last series left is not this one's: a query that answered after the screen had moved on left another
+        // series' chapters unticked in this one's sheet, so the batch either skipped them or translated them twice.
+        translatedJob?.cancel()
+        batchTranslated.value = emptySet()
         ui.value = MihonUi.Chapters(series)
-        viewModelScope.launch { batchTranslated.value = translatedIn(series) }
+        translatedJob = viewModelScope.launch {
+            val found = try {
+                translatedIn(series)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // A library read that fails is not a series the app should die on: every chapter reads as new, which is
+                // the same answer as a series the Studio has never seen.
+                emptySet()
+            }
+            // Only for the series the screen is still on: the set is about one series' chapters and no other's.
+            if ((ui.value as? MihonUi.Chapters)?.series == series) batchTranslated.value = found
+        }
     }
 
     /**
@@ -764,6 +786,10 @@ class MihonViewModel @Inject constructor(
 
     /** Back from a series to the list the last scan found. */
     fun close() {
+        // Nothing is going to look at that series' translated set once the list is back: the read is stopped rather than
+        // left to write over the next series' answer.
+        translatedJob?.cancel()
+        translatedJob = null
         ui.value = if (library.isEmpty()) MihonUi.Empty else MihonUi.Library(library)
     }
 
