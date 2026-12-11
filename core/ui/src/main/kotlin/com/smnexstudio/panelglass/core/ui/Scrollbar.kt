@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 /**
@@ -43,7 +44,7 @@ object ScrollbarMath {
 
 private val THUMB = Color(0x66888888)
 
-/** A thin always-visible bar on the right while the list does not fit, so the user sees there is more below. */
+/** A thin always-visible bar on the trailing edge while the list does not fit, so the user sees there is more below. */
 fun Modifier.verticalScrollbar(state: LazyListState, width: Dp = 4.dp, color: Color = THUMB): Modifier = drawWithContent {
     drawContent()
     val info = state.layoutInfo
@@ -67,9 +68,11 @@ fun Modifier.verticalScrollbar(state: ScrollState, width: Dp = 4.dp, color: Colo
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawThumb(thumb: Thumb, w: Float, color: Color) {
     val pad = 2f
     val track = size.height - 2 * pad
+    // The trailing edge: the right on a left-to-right screen, the left on an Arabic one, as the system's bars do.
+    val x = if (layoutDirection == LayoutDirection.Ltr) size.width - w - pad else pad
     drawRoundRect(
         color,
-        topLeft = Offset(size.width - w - pad, pad + thumb.offset * track),
+        topLeft = Offset(x, pad + thumb.offset * track),
         size = Size(w, thumb.size * track),
         cornerRadius = CornerRadius(w / 2, w / 2),
     )
