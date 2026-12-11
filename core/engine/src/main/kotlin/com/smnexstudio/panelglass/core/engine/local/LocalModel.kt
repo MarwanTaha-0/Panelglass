@@ -68,7 +68,10 @@ object DeviceMemory {
      */
     fun meets(context: Context, marketedGb: Int): Boolean {
         if (marketedGb <= 0) return true
-        return totalBytes(context) >= (marketedGb - 1).toLong() * GIB
+        val total = totalBytes(context)
+        // A phone that will not say how much memory it has is not refused: the reading is the only reason to stop a
+        // model the user picked. This is the one rule every caller asks, so the picker and the engine agree.
+        return total <= 0 || total >= (marketedGb - 1).toLong() * GIB
     }
 
     fun totalBytes(context: Context): Long {
