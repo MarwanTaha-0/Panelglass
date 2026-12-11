@@ -572,7 +572,7 @@
     <string name="studio_cover_your_image">Ваше изображение</string>
     <string name="studio_cover_a_page">Страница этой манги</string>
     <string name="studio_cover_hint">Перетащите изображение, чтобы выбрать, что покажет обложка.</string>
-        <string name="studio_cover_pick_prompt">Выберите одну из шести</string>
+        <string name="studio_cover_pick_prompt">Выберите обложку</string>
     <string name="studio_cover_web">Результаты поиска в сети</string>
     <string name="studio_cover_pages">Со страниц</string>
     <string name="studio_cover_none_found">По запросу «%1$s» ничего не найдено. Это страницы из папки.</string>

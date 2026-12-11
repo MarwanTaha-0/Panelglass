@@ -536,7 +536,7 @@
     <string name="studio_cover_your_image">選んだ画像</string>
     <string name="studio_cover_a_page">このマンガのページ</string>
     <string name="studio_cover_hint">画像をドラッグして表紙に使う部分を選びます。</string>
-        <string name="studio_cover_pick_prompt">6つのうち1つを選んでください</string>
+        <string name="studio_cover_pick_prompt">表紙を選んでください</string>
     <string name="studio_cover_web">ウェブの検索結果</string>
     <string name="studio_cover_pages">作品のページから</string>
     <string name="studio_cover_none_found">「%1$s」では見つかりませんでした。以下はフォルダー内のページです。</string>

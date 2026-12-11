@@ -536,7 +536,7 @@
     <string name="studio_cover_your_image">Gambar Anda</string>
     <string name="studio_cover_a_page">Halaman dari manga ini</string>
     <string name="studio_cover_hint">Seret gambar untuk memilih bagian yang tampil di sampul.</string>
-        <string name="studio_cover_pick_prompt">Pilih salah satu dari enam</string>
+        <string name="studio_cover_pick_prompt">Pilih sampul</string>
     <string name="studio_cover_web">Hasil pencarian dari web</string>
     <string name="studio_cover_pages">Dari halamannya</string>
     <string name="studio_cover_none_found">Tidak ada yang ditemukan dengan nama %1$s. Ini halaman dari folder.</string>
