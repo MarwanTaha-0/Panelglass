@@ -211,8 +211,9 @@ class OperationsViewModel @Inject constructor(
 ) : ViewModel() {
 
     /**
-     * The batches the list shows. It is built from the queue the runner holds, so the screen is written once and keeps
-     * working when the runner holds more than one: a row per batch, in the order the screen draws them.
+     * The batch the list shows. The runner holds one queue at a time, so this is one row built from it; it stays a
+     * list rather than a single row so that a runner holding more than one batch would need the row built per queue and
+     * not the screen rewritten.
      */
     val rows: StateFlow<List<OperationsRow>> = runner.queue
         .map { queue -> queue?.let { listOf(rowOf(it)) }.orEmpty() }
