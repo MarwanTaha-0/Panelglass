@@ -492,7 +492,7 @@ internal fun StudioStorage(list: List<MangaStorage>?, onDelete: (MangaStorage) -
 internal fun DeleteMangaDialog(m: MangaStorage, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     val context = LocalContext.current
     StickerDialog(onDismiss) {
-        Text(stringResource(UiR.string.settings_studio_delete_title, m.manga.title), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
+        Text(numberedString(UiR.string.settings_studio_delete_title, m.manga.title), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
         Spacer(Modifier.height(10.dp))
         Text(
             stringResource(

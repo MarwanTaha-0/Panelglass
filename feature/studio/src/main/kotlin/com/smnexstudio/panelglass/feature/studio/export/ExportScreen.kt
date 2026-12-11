@@ -665,7 +665,7 @@ private fun ConfirmStep(vm: ExportViewModel) {
         val defaultName by vm.defaultFolder.collectAsStateWithLifecycle()
         val defaultIsDownloads by vm.defaultIsDownloads.collectAsStateWithLifecycle()
         val destination by vm.destination.collectAsStateWithLifecycle()
-        val default = stringResource(UiR.string.studio_export_default_named, defaultName)
+        val default = numberedString(UiR.string.studio_export_default_named, defaultName)
         val pick = stringResource(UiR.string.studio_export_choose_folder)
         // Downloads gets its own line only when the default is another folder: the way back when that one is gone.
         val choices = if (defaultIsDownloads) listOf(ExportDestination.DEFAULT, ExportDestination.FOLDER) else ExportDestination.entries
@@ -873,7 +873,7 @@ private fun ColumnScope.Finished(vm: ExportViewModel, run: ExportRun, onDone: ()
             }
         }
         if (noApp) item {
-            Text(stringResource(UiR.string.studio_export_no_app, where), style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(top = 8.dp))
+            Text(numberedString(UiR.string.studio_export_no_app, where), style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(top = 8.dp))
         }
     }
     Column(Modifier.fillMaxWidth().background(Tokens.Card).padding(horizontal = 16.dp, vertical = 12.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(6.dp)) {

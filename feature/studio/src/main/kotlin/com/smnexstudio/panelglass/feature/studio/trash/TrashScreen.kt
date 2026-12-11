@@ -133,7 +133,7 @@ fun TrashScreen(onBack: () -> Unit, vm: TrashViewModel = hiltViewModel()) {
 
     deleting?.let { e ->
         ConfirmDialog(
-            title = stringResource(UiR.string.studio_trash_delete_title, e.title),
+            title = numberedString(UiR.string.studio_trash_delete_title, e.title),
             message = numberedString(UiR.string.studio_trash_delete_message, westernFileSize(context, e.bytes)),
             confirm = stringResource(UiR.string.studio_trash_delete_forever),
             onDismiss = { deleting = null },

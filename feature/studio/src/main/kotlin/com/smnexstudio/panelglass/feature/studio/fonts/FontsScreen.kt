@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.feature.studio.fonts
 
+import com.smnexstudio.panelglass.core.ui.numberedString
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -210,7 +211,7 @@ fun FontsScreen(onBack: () -> Unit, vm: FontsViewModel = hiltViewModel()) {
     deleting?.let { (f, used) ->
         val fallback = StudioFonts.find(StudioFonts.defaultFor(Lang.EN))?.name.orEmpty()
         StickerDialog(onDismiss = { deleting = null }) {
-            Text(stringResource(UiR.string.studio_font_delete_title, f.displayName), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
+            Text(numberedString(UiR.string.studio_font_delete_title, f.displayName), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
             Spacer(Modifier.height(10.dp))
             Text(
                 if (used > 0) numberedPlural(UiR.plurals.studio_font_delete_used, used, used, fallback)

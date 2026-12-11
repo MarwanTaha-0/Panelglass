@@ -132,7 +132,7 @@ fun ImportScreen(
     }
 
     Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current)) {
-        StudioTopBar(stringResource(UiR.string.studio_import_title, sourceName(vm.source)), onBack = {
+        StudioTopBar(numberedString(UiR.string.studio_import_title, sourceName(vm.source)), onBack = {
             // The same rule as the system back: a save is waited for - until the patience window has passed - and a
             // read is cancelled and left.
             if (ui !is ImportUi.Saving || slow) { vm.cancelReading(); onBack() }
@@ -234,7 +234,7 @@ private fun Review(vm: ImportViewModel, saving: Boolean, slow: Boolean) {
         Column {
             val append = appendChapter
             if (vm.appendTo != null) {
-                if (append != null) Text(stringResource(UiR.string.studio_import_append_to, chapterName(append)), color = Tokens.Ink, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 8.dp))
+                if (append != null) Text(numberedString(UiR.string.studio_import_append_to, chapterName(append)), color = Tokens.Ink, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 8.dp))
             } else {
                 SectionLabel(stringResource(UiR.string.studio_import_destination), inset = 0.dp)
                 TokenCard {

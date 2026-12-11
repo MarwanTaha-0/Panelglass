@@ -1135,8 +1135,8 @@ internal fun GateSheetBody(
             val start = when {
                 // Where the batch writes is the answer that changes what runs, so the button says it before it says
                 // anything about the cover.
-                folder != null && chosenFolder != null -> stringResource(UiR.string.studio_gate_start_in, folder.trans)
-                folder != null -> stringResource(UiR.string.studio_gate_start_in, folder.folder)
+                folder != null && chosenFolder != null -> numberedString(UiR.string.studio_gate_start_in, folder.trans)
+                folder != null -> numberedString(UiR.string.studio_gate_start_in, folder.folder)
                 chosenCover != null -> stringResource(UiR.string.studio_gate_start_cover)
                 keepsOurs -> stringResource(UiR.string.studio_gate_start_keep_cover)
                 // The grid always offers "No cover" now, so an untouched grid is that answer already given.
@@ -1221,7 +1221,7 @@ private fun FolderOption(name: String, picked: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            stringResource(UiR.string.studio_gate_folder_option, name),
+            numberedString(UiR.string.studio_gate_folder_option, name),
             fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink,
             modifier = Modifier.weight(1f),
         )
@@ -1410,7 +1410,7 @@ private fun CoverGrid(
             // Two different facts, two different sentences: a catalogue that answered with nothing, and a catalogue
             // nobody could reach. Saying "nothing found" for the second would blame the series for a dead network.
             Text(
-                if (reached) stringResource(UiR.string.studio_cover_none_found, query)
+                if (reached) numberedString(UiR.string.studio_cover_none_found, query)
                 else stringResource(UiR.string.studio_cover_unreachable),
                 fontSize = 12.sp, color = Tokens.InkSoft,
                 modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
@@ -1465,7 +1465,7 @@ private fun CoverGrid(
         val pickedLine = when {
             pickedCatalogue != null -> online.firstOrNull { it.catalogueId == pickedCatalogue }?.let { cover ->
                 val head = listOfNotNull(cover.display, cover.year?.toString(), cover.service.label()).joinToString(" · ")
-                cover.alias?.let { head + " · " + stringResource(UiR.string.studio_cover_also, it) } ?: head
+                cover.alias?.let { head + " · " + numberedString(UiR.string.studio_cover_also, it) } ?: head
             }
             pickedFolder != null -> covers.firstOrNull { it.uri == pickedFolder }?.let { cover ->
                 listOf(coverTitle(cover), stringResource(UiR.string.studio_cover_from_folder)).joinToString(" · ")
@@ -1576,19 +1576,19 @@ private fun CoverService.label(): String = when (this) {
 @Composable
 private fun gateLine(question: BatchPreflight.Question): String = when (question) {
     is BatchPreflight.Question.SeriesFolderAmbiguous ->
-        stringResource(UiR.string.studio_gate_series_ambiguous, question.candidates.joinToString(", "))
+        numberedString(UiR.string.studio_gate_series_ambiguous, question.candidates.joinToString(", "))
     is BatchPreflight.Question.CoverNotOurs ->
-        stringResource(UiR.string.studio_gate_cover_not_ours, question.folder)
+        numberedString(UiR.string.studio_gate_cover_not_ours, question.folder)
     is BatchPreflight.Question.ChapterExists ->
-        stringResource(UiR.string.studio_gate_chapter_exists, question.number?.let(::chapterNumber) ?: "", question.folder)
+        numberedString(UiR.string.studio_gate_chapter_exists, question.number?.let(::chapterNumber) ?: "", question.folder)
     is BatchPreflight.Question.NumberUsedTwice ->
-        stringResource(UiR.string.studio_gate_number_twice, chapterNumber(question.number), question.names.joinToString(", "))
+        numberedString(UiR.string.studio_gate_number_twice, chapterNumber(question.number), question.names.joinToString(", "))
     is BatchPreflight.Question.ChapterWithoutNumber ->
-        stringResource(UiR.string.studio_gate_no_number, question.name)
+        numberedString(UiR.string.studio_gate_no_number, question.name)
     is BatchPreflight.Question.ChapterUnreadable ->
         numberedString(UiR.string.studio_gate_unreadable, question.name, formatWord(question.format))
     is BatchPreflight.Question.ChapterEmpty ->
-        stringResource(UiR.string.studio_gate_empty, question.name)
+        numberedString(UiR.string.studio_gate_empty, question.name)
     is BatchPreflight.Question.ChapterTooLong ->
         numberedString(UiR.string.studio_gate_too_long, question.name, question.pages)
     is BatchPreflight.Question.TooManyChapters ->
