@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.core.ui
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -391,11 +392,22 @@ fun PrivateWindowPalette(
         content()
         return
     }
+    val colors = privateWindowColors(tint)
     CompositionLocalProvider(
-        LocalPanelglassColors provides privateWindowColors(tint),
+        LocalPanelglassColors provides colors,
         // The dark entry, so the components that branch on the theme's lightness draw their night shape here too.
         LocalAppTheme provides AppTheme.DEFAULT_DARK,
-    ) { content() }
+    ) {
+        // Its own Material scheme as well: everything in this window is dark whatever the app's theme is, and a
+        // component that reads colorScheme - the screen-translation disc's ground, its warning and its tick - was
+        // drawing in the light app theme's colours on the window's near-black. Colours only: the typography and the
+        // shapes stay the app's, because the defaults here are read from the theme outside.
+        //
+        // This palette runs the other way round from a theme's - [PanelglassColors.ink] is the ground the chrome is
+        // drawn on and [PanelglassColors.bg] is the type that sits on it - so it is handed to the one scheme table
+        // with those two back in a theme's roles. Read straight, the window would get a near-white background.
+        MaterialTheme(colorScheme = schemeFor(colors.copy(bg = colors.card, ink = colors.bg), dark = true)) { content() }
+    }
 }
 
 fun colorsFor(theme: AppTheme): PanelglassColors = when (theme.light) {

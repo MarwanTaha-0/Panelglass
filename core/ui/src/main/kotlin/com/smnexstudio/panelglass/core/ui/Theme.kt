@@ -6,6 +6,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -149,12 +150,13 @@ private fun Typography.unspaced(): Typography = copy(
     labelSmall = labelSmall.copy(letterSpacing = 0.em),
 )
 
-/** Theme-aware Material 3 wrapper supporting Default, Panel Pop, Soft Bloom, and Paper & Ink. */
-@Composable
-fun PanelglassTheme(theme: AppTheme = AppTheme.DEFAULT, content: @Composable () -> Unit) {
-    val colors = colorsFor(theme)
+/**
+ * The Material 3 scheme for a palette: the one place a [PanelglassColors] becomes the colours Material components
+ * read, so the app theme and the private window cannot drift apart.
+ */
+internal fun schemeFor(colors: PanelglassColors, dark: Boolean): ColorScheme {
     val onAccent = colors.onAccent
-    val scheme = if (theme.dark) darkColorScheme(
+    return if (dark) darkColorScheme(
         primary = colors.yellow,
         onPrimary = onAccent,
         primaryContainer = colors.yellowTint,
@@ -213,6 +215,13 @@ fun PanelglassTheme(theme: AppTheme = AppTheme.DEFAULT, content: @Composable () 
         // instead of darkening it. Black is what a scrim means in both schemes.
         scrim = Color.Black,
     )
+}
+
+/** Theme-aware Material 3 wrapper supporting Default, Panel Pop, Soft Bloom, and Paper & Ink. */
+@Composable
+fun PanelglassTheme(theme: AppTheme = AppTheme.DEFAULT, content: @Composable () -> Unit) {
+    val colors = colorsFor(theme)
+    val scheme = schemeFor(colors, theme.dark)
 
     // Every line follows the screen's own direction, not the direction of its first strong word. Compose lays a
     // paragraph out by its first strong character, so a line that opens with a Latin name - a model, a folder path, a
