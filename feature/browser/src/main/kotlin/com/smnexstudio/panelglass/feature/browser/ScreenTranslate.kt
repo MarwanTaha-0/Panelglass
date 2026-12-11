@@ -25,6 +25,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -36,11 +37,13 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Patch
 import org.json.JSONObject
 import org.json.JSONTokener
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import org.json.JSONArray
@@ -182,6 +185,20 @@ private fun Context.activity(): Activity? {
     var c: Context? = this
     while (c is ContextWrapper) { if (c is Activity) return c; c = c.baseContext }
     return null
+}
+
+/**
+ * The patch layer, taking the scroll offset and zoom as the flows that carry them.
+ *
+ * A WebView sends a scroll step per frame while a page is flung, and the reader used to collect both of these at the
+ * top of the screen: every step then recomposed the whole reader - the bars, the sheets, the WebView's own container -
+ * for a pair of numbers only this layer reads. Collected here, a step recomposes this layer alone.
+ */
+@Composable
+fun ScreenOverlayLayer(state: ScreenSession, scroll: StateFlow<Pair<Int, Int>>, zoom: StateFlow<Float>, modifier: Modifier = Modifier) {
+    val offset by scroll.collectAsStateWithLifecycle()
+    val scale by zoom.collectAsStateWithLifecycle()
+    ScreenOverlayLayer(state, offset, scale, modifier)
 }
 
 /**

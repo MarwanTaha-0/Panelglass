@@ -208,8 +208,8 @@ fun ReaderScreen(
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val screen by vm.screen.collectAsStateWithLifecycle()
-    val scroll by vm.scroll.collectAsStateWithLifecycle()
-    val zoom by vm.zoom.collectAsStateWithLifecycle()
+    // The scroll offset and the zoom are not collected here: a WebView sends a scroll step per frame, and reading them
+    // at the top of the screen recomposed the whole reader on every one of them. The patch layer reads them itself.
     val hiddenServed by vm.hiddenServed.collectAsStateWithLifecycle()
     val prefetchChecking by vm.prefetchChecking.collectAsStateWithLifecycle()
     val hiddenWindowOff by vm.hiddenWindowOff.collectAsStateWithLifecycle()
@@ -571,7 +571,7 @@ fun ReaderScreen(
         // ---- page ---------------------------------------------------------------------------
         Box(Modifier.weight(1f).fillMaxWidth()) {
             AndroidView(factory = { (webView.parent as? ViewGroup)?.removeView(webView); webView }, modifier = Modifier.fillMaxSize())
-            ScreenOverlayLayer(screen, scroll, zoom)
+            ScreenOverlayLayer(screen, vm.scroll, vm.zoom)
             // Browser-style load bar, laid over the page so it never resizes the WebView.
             LoadBar(ui.progress, Modifier.align(Alignment.TopCenter))
         }
