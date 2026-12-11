@@ -1178,6 +1178,7 @@
     <string name="studio_delete_refused_title">Suppression impossible</string>
     <string name="studio_delete_refused_body">Impossible de déplacer %1$d dossiers de pages dans la corbeille. Rien n’a été supprimé et vos pages sont toujours là. Réessayez et, si le problème persiste, libérez d’abord de l’espace sur le téléphone.</string>
     <string name="reason_no_model">Aucun modèle n’est choisi pour ce moteur</string>
+    <string name="reason_same_language">La langue source et la langue cible sont identiques</string>
     <string name="reason_no_server">Aucune adresse de serveur n’est renseignée pour ce moteur</string>
     <string name="reason_unknown_engine">Ce moteur ne fait pas partie de l’application</string>
     <string name="reason_not_offered">Ce moteur n’est pas encore prêt ; choisis Gemini, Google Translate ou un modèle sur l’appareil</string>

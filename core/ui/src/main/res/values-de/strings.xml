@@ -1178,6 +1178,7 @@
     <string name="studio_delete_refused_title">Löschen nicht möglich</string>
     <string name="studio_delete_refused_body">%1$d Seitenordner konnten nicht in den Papierkorb verschoben werden. Es wurde nichts gelöscht, deine Seiten sind noch da. Versuch es erneut und schaffe zuerst etwas Speicherplatz auf dem Handy, falls es wieder passiert.</string>
     <string name="reason_no_model">Für diese Engine ist kein Modell eingestellt</string>
+    <string name="reason_same_language">Quell- und Zielsprache sind dieselbe</string>
     <string name="reason_no_server">Für diese Engine ist keine Serveradresse eingestellt</string>
     <string name="reason_unknown_engine">Diese Engine ist nicht in der App enthalten</string>
     <string name="reason_not_offered">Diese Engine ist noch nicht fertig; wähle Gemini, Google Translate oder ein Modell auf dem Gerät</string>

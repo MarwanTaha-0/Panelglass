@@ -225,19 +225,22 @@ class StudioTranslator @Inject constructor(
         val manga = repo.getManga(chapter.mangaId) ?: return null
         val s = settings.current()
         (resolver.resolve(s.engineId) as? EngineResolution.Failed)?.let { return Setup.Refused(it.failure) }
-        return Setup.Ready(
-            fonts = RoleFonts(s.fontDialogue, s.fontCaption, s.fontSfx).takeUnless { it.isAuto },
-            cfg = TranslateConfig(
-                src = manga.srcLang, tgt = chapter.language ?: manga.tgtLang, engineId = s.engineId,
-                sfxMode = s.sfxMode, freeTextMode = s.freeTextMode, fontId = s.readerFontId, contextMode = s.contextMode,
-                // The stored quality, which the Studio used to drop and always render at the default 100.
-                patchQuality = s.patchQuality,
-                pagePixelBudget = s.pagePixelBudget,
-                // The manga's own glossary (the "Remember this effect" entries, later).
-                seriesKey = seriesKey(manga.id),
-                notes = s.translationNotes,
-            ),
+        val cfg = TranslateConfig(
+            src = manga.srcLang, tgt = chapter.language ?: manga.tgtLang, engineId = s.engineId,
+            sfxMode = s.sfxMode, freeTextMode = s.freeTextMode, fontId = s.readerFontId, contextMode = s.contextMode,
+            // The stored quality, which the Studio used to drop and always render at the default 100.
+            patchQuality = s.patchQuality,
+            pagePixelBudget = s.pagePixelBudget,
+            // The manga's own glossary (the "Remember this effect" entries, later).
+            seriesKey = seriesKey(manga.id),
+            notes = s.translationNotes,
         )
+        // A pair with one language on both sides is not a translation: the engine is asked to turn Arabic into Arabic,
+        // it hands the source back, and that source is lettered onto the page in the app's own font and written out as
+        // a translated chapter, every page of it paid for. The reader refuses the same pair; the Studio did not, and a
+        // chapter's own ComicInfo language is enough to make the pair without anyone choosing it.
+        if (cfg.src == cfg.tgt) return Setup.Refused(EngineFailure.Unavailable(s.engineId, SAME_LANGUAGE))
+        return Setup.Ready(fonts = RoleFonts(s.fontDialogue, s.fontCaption, s.fontSfx).takeUnless { it.isAuto }, cfg = cfg)
     }
 
     /**
@@ -256,6 +259,11 @@ class StudioTranslator @Inject constructor(
         val engine = when (val r = resolver.resolve(s.engineId)) {
             is EngineResolution.Ready -> r.engine
             is EngineResolution.Failed -> return@withLock Result.failure(EngineException(r.failure))
+        }
+        // A summary "translated" from the language it is already in comes back as the source, and a summary nobody
+        // translated must not look translated.
+        if (manga.srcLang == tgt) {
+            return@withLock Result.failure(EngineException(EngineFailure.Unavailable(s.engineId, SAME_LANGUAGE)))
         }
         runCatching {
             val request = TranslateRequest(
@@ -640,6 +648,12 @@ class StudioTranslator @Inject constructor(
         /** A re-read replaces the bubbles, so what was made from the old ones goes too. */
         private val CLEARED_BY_READING = setOf(StudioStage.DETECTED, StudioStage.READ, StudioStage.TRANSLATED, StudioStage.CLEANED, StudioStage.REVIEWED)
         const val UNREADABLE_PAGE = "Unreadable page"
+
+        /**
+         * Why a run refuses to start: its source and target are the same language. A reason the UI words
+         * (core/ui's FailureText knows this exact sentence), so no screen ever shows the raw string.
+         */
+        const val SAME_LANGUAGE = "Same source and target language"
 
         /** Reasons an unexpected failure is reported with; shown under the engine's name. */
         const val STORAGE_FULL = "Storage full"

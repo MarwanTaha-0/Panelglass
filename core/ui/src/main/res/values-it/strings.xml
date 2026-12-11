@@ -1178,6 +1178,7 @@
     <string name="studio_delete_refused_title">Eliminazione non riuscita</string>
     <string name="studio_delete_refused_body">Non è stato possibile spostare %1$d cartelle di pagine nel cestino, quindi non è stato eliminato nulla e le tue pagine sono ancora al loro posto. Riprova e, se succede ancora, libera prima spazio sul telefono.</string>
     <string name="reason_no_model">Nessun modello è impostato per questo motore</string>
+    <string name="reason_same_language">La lingua di partenza e quella di arrivo sono la stessa</string>
     <string name="reason_no_server">Nessun indirizzo del server è impostato per questo motore</string>
     <string name="reason_unknown_engine">Questo motore non fa parte dell’app</string>
     <string name="reason_not_offered">Questo motore non è ancora pronto; scegli Gemini, Google Translate o un modello sul dispositivo</string>

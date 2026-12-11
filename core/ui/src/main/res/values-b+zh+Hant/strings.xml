@@ -1151,6 +1151,7 @@
     <string name="studio_delete_refused_title">無法刪除</string>
     <string name="studio_delete_refused_body">無法將 %1$d 個頁面資料夾移至垃圾桶，因此沒有刪除任何內容，頁面仍在原處。請再試一次；若問題持續，請先釋出手機儲存空間。</string>
     <string name="reason_no_model">這個引擎還沒有設定模型</string>
+    <string name="reason_same_language">原文語言與目標語言相同</string>
     <string name="reason_no_server">這個引擎還沒有設定伺服器位址</string>
     <string name="reason_unknown_engine">應用程式裡沒有這個引擎</string>
     <string name="reason_not_offered">這個引擎還沒準備好；請選擇 Gemini、Google Translate 或裝置上的模型</string>

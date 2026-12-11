@@ -119,6 +119,7 @@
     <!-- A message followed by the provider's own reason, e.g. "Gemini is unavailable (quota)" -->
     <string name="error_with_reason">%1$s (%2$s)</string>
     <string name="reason_no_model">No model is set for this engine</string>
+    <string name="reason_same_language">The source and target languages are the same</string>
     <string name="reason_no_server">No server address is set for this engine</string>
     <string name="reason_unknown_engine">This engine is not built into the app</string>
     <string name="reason_not_offered">This engine is not ready yet; pick Gemini, Google Translate or an on-device model</string>

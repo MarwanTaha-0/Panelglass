@@ -1178,6 +1178,7 @@
     <string name="studio_delete_refused_title">Não foi possível excluir</string>
     <string name="studio_delete_refused_body">Não foi possível mover %1$d pastas de páginas para a lixeira, então nada foi excluído e suas páginas continuam no mesmo lugar. Tente novamente e, se acontecer outra vez, libere espaço no celular primeiro.</string>
     <string name="reason_no_model">Nenhum modelo está definido para este motor</string>
+    <string name="reason_same_language">O idioma de origem e o de destino são o mesmo</string>
     <string name="reason_no_server">Nenhum endereço de servidor está definido para este motor</string>
     <string name="reason_unknown_engine">Este motor não faz parte do app</string>
     <string name="reason_not_offered">Este motor ainda não está pronto; escolha Gemini, Google Translate ou um modelo no aparelho</string>

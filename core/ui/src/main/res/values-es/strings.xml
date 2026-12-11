@@ -1178,6 +1178,7 @@
     <string name="studio_delete_refused_title">No se pudo eliminar</string>
     <string name="studio_delete_refused_body">No se pudieron mover %1$d carpetas de páginas a la papelera, así que no se eliminó nada y tus páginas siguen donde estaban. Inténtalo de nuevo y, si vuelve a pasar, libera espacio en el teléfono primero.</string>
     <string name="reason_no_model">No hay ningún modelo configurado para este motor</string>
+    <string name="reason_same_language">El idioma de origen y el de destino son el mismo</string>
     <string name="reason_no_server">No hay ninguna dirección de servidor configurada para este motor</string>
     <string name="reason_unknown_engine">Este motor no está incluido en la app</string>
     <string name="reason_not_offered">Este motor aún no está listo; elige Gemini, Google Translate o un modelo en el dispositivo</string>

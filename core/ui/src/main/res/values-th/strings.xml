@@ -1151,6 +1151,7 @@
     <string name="studio_delete_refused_title">ลบไม่สำเร็จ</string>
     <string name="studio_delete_refused_body">ย้ายโฟลเดอร์หน้า %1$d โฟลเดอร์ไปถังขยะไม่ได้ จึงไม่มีอะไรถูกลบ และหน้ายังอยู่ที่เดิม ลองอีกครั้ง หากยังเกิดปัญหา ให้เพิ่มพื้นที่ว่างในโทรศัพท์ก่อน</string>
     <string name="reason_no_model">ยังไม่ได้ตั้งโมเดลไว้สำหรับเอนจินนี้</string>
+    <string name="reason_same_language">ภาษาต้นทางและภาษาปลายทางเป็นภาษาเดียวกัน</string>
     <string name="reason_no_server">ยังไม่ได้ตั้งที่อยู่เซิร์ฟเวอร์ไว้สำหรับเอนจินนี้</string>
     <string name="reason_unknown_engine">แอปนี้ไม่มีเอนจินนี้</string>
     <string name="reason_not_offered">เอนจินนี้ยังไม่พร้อม เลือก Gemini, Google Translate หรือโมเดลบนเครื่อง</string>

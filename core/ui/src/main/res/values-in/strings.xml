@@ -1152,6 +1152,7 @@
     <string name="studio_delete_refused_title">Penghapusan gagal</string>
     <string name="studio_delete_refused_body">%1$d folder halaman tidak dapat dipindahkan ke sampah, jadi tidak ada yang dihapus dan halamanmu tetap seperti semula. Coba lagi, dan jika masih gagal, kosongkan ruang di ponsel terlebih dahulu.</string>
     <string name="reason_no_model">Mesin ini belum punya model</string>
+    <string name="reason_same_language">Bahasa sumber dan bahasa tujuan sama</string>
     <string name="reason_no_server">Mesin ini belum punya alamat server</string>
     <string name="reason_unknown_engine">Mesin ini tidak ada di dalam aplikasi</string>
     <string name="reason_not_offered">Mesin ini belum siap; pilih Gemini, Google Translate, atau model di perangkat</string>

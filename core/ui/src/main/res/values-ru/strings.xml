@@ -1238,6 +1238,7 @@
     <string name="studio_delete_refused_title">Не удалось удалить</string>
     <string name="studio_delete_refused_body">Не удалось переместить папки страниц (%1$d) в корзину, поэтому ничего не удалено и страницы остались на месте. Попробуйте ещё раз. Если проблема повторится, сначала освободите место на телефоне.</string>
     <string name="reason_no_model">Для этого движка не выбрана модель</string>
+    <string name="reason_same_language">Исходный и целевой языки совпадают</string>
     <string name="reason_no_server">Для этого движка не указан адрес сервера</string>
     <string name="reason_unknown_engine">Этого движка нет в приложении</string>
     <string name="reason_not_offered">Этот движок ещё не готов; выберите Gemini, Google Translate или модель на устройстве</string>

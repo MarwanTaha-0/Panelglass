@@ -1151,6 +1151,7 @@
     <string name="studio_delete_refused_title">未能删除</string>
     <string name="studio_delete_refused_body">无法将 %1$d 个页面文件夹移入回收站，因此没有删除任何内容，页面仍在原处。请重试；如果问题再次出现，请先释放手机存储空间。</string>
     <string name="reason_no_model">这个引擎还没有设置模型</string>
+    <string name="reason_same_language">原文语言和目标语言相同</string>
     <string name="reason_no_server">这个引擎还没有设置服务器地址</string>
     <string name="reason_unknown_engine">应用里没有这个引擎</string>
     <string name="reason_not_offered">这个引擎还没准备好；请选择 Gemini、Google Translate 或设备上的模型</string>

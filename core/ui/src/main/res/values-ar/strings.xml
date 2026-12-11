@@ -1325,6 +1325,7 @@
     <string name="private_exit_close">اقفل بالكامل</string>
     <string name="private_return_marker">رجوع للنافذة الخاصة</string>
     <string name="reason_no_model">لا يوجد نموذج محدَّد لهذا المحرّك</string>
+    <string name="reason_same_language">لغة المصدر ولغة الهدف واحدة</string>
     <string name="reason_no_server">لا يوجد عنوان خادم محدَّد لهذا المحرّك</string>
     <string name="reason_unknown_engine">هذا المحرّك غير موجود في التطبيق</string>
     <string name="reason_not_offered">هذا المحرّك لم يجهز بعد؛ اختر Gemini أو Google Translate أو نموذجًا على الجهاز</string>

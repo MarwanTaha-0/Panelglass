@@ -78,6 +78,7 @@ private fun knownReason(context: Context, reason: String): String? {
         reason == "Translation failed" -> context.getString(R.string.error_translation_failed)
         reason == "Language pack download failed" -> context.getString(R.string.reason_pack_failed)
         reason == "Out of memory" -> context.getString(R.string.reason_out_of_memory)
+        reason == "Same source and target language" -> context.getString(R.string.reason_same_language)
         reason == "Storage full" -> context.getString(R.string.reason_storage_full)
         reason == "Unreadable page" -> context.getString(R.string.studio_error_unreadable)
         reason == "The clean layer could not be written" -> context.getString(R.string.reason_clean_failed)

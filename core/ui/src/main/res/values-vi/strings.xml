@@ -1154,6 +1154,7 @@
     <string name="studio_delete_refused_title">Không thể xóa</string>
     <string name="studio_delete_refused_body">Không thể chuyển %1$d thư mục trang vào thùng rác, nên chưa có gì bị xóa và các trang vẫn ở nguyên chỗ cũ. Hãy thử lại; nếu vẫn gặp lỗi, trước tiên hãy giải phóng dung lượng trên điện thoại.</string>
     <string name="reason_no_model">Chưa đặt mô hình nào cho công cụ này</string>
+    <string name="reason_same_language">Ngôn ngữ nguồn và ngôn ngữ đích giống nhau</string>
     <string name="reason_no_server">Chưa đặt địa chỉ máy chủ cho công cụ này</string>
     <string name="reason_unknown_engine">Ứng dụng không có công cụ này</string>
     <string name="reason_not_offered">Công cụ này chưa sẵn sàng; hãy chọn Gemini, Google Translate hoặc một mô hình trên máy</string>
