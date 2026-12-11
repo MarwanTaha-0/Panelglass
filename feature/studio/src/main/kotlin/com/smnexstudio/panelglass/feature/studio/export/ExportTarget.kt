@@ -275,21 +275,52 @@ class SystemExportTargets @Inject constructor(@ApplicationContext private val co
                 // only honest answer - the caller's body has already run and cannot run again.
                 throw IOException("file not renamed")
             }
-            // A provider that cannot rename gives no way to put a complete file under a name in one step, so the file is
-            // written under its own name instead. Every provider the app meets on a phone's own storage can rename.
-            val doc = existing?.let { uri(it.id) }
-                ?: DocumentsContract.createDocument(resolver, uri(dir), mime, name)
-                ?: throw IOException("file not created")
-            // "wt" truncates a file being replaced; a provider without it gets plain "w" (on a new file, the same).
+            // A provider that cannot rename gives no way to put a complete file under a name in one step, so the bytes
+            // go to a part document first and are copied over the name once they are all there. Opening the name itself
+            // and writing into it - what this did - left the user's file cut in half the moment a body threw, which is
+            // the one thing a save must never do. The file being replaced is read before it is touched, so a copy that
+            // fails part-way can put it back instead of leaving him half a page.
+            val staged = stage(dir, "$name${ExportNames.PART}", mime, body)
+            try {
+                val previous = existing
+                    ?.let { entry -> runCatching { read(dir, entry.name) }.getOrNull() }
+                    ?.takeIf { it.size <= MAX_RESTORE_BYTES }
+                val doc = existing?.let { uri(it.id) }
+                    ?: DocumentsContract.createDocument(resolver, uri(dir), mime, name)
+                    ?: throw IOException("file not created")
+                try {
+                    copyOver(staged, doc)
+                } catch (e: Throwable) {
+                    if (existing == null) {
+                        runCatching { DocumentsContract.deleteDocument(resolver, doc) }
+                    } else if (previous != null) {
+                        runCatching { putBytes(doc, previous) }
+                    }
+                    throw e
+                }
+            } finally {
+                runCatching { DocumentsContract.deleteDocument(resolver, staged) }
+            }
+        }
+
+        /** Copies the complete [staged] part over [doc], replacing what it held. */
+        private fun copyOver(staged: Uri, doc: Uri) {
+            val from = resolver.openInputStream(staged) ?: throw IOException("file not readable")
+            from.use { input ->
+                // "wt" truncates a file being replaced; a provider without it gets plain "w" (on a new file, the same).
+                val stream = runCatching { resolver.openOutputStream(doc, "wt") }.getOrNull()
+                    ?: resolver.openOutputStream(doc, "w")
+                    ?: throw IOException("file not writable")
+                stream.buffered().use { out -> input.copyTo(out) }
+            }
+        }
+
+        /** [bytes] written over [doc]: putting back a file a failed copy had already truncated. */
+        private fun putBytes(doc: Uri, bytes: ByteArray) {
             val stream = runCatching { resolver.openOutputStream(doc, "wt") }.getOrNull()
                 ?: resolver.openOutputStream(doc, "w")
                 ?: throw IOException("file not writable")
-            try {
-                stream.buffered().use { body(it) }
-            } catch (e: Throwable) {
-                if (existing == null) runCatching { DocumentsContract.deleteDocument(resolver, doc) }
-                throw e
-            }
+            stream.buffered().use { it.write(bytes) }
         }
 
         /**
@@ -300,14 +331,26 @@ class SystemExportTargets @Inject constructor(@ApplicationContext private val co
          * folder never keeps a part of a page.
          */
         private suspend fun writePart(dir: String, part: String, mime: String, body: suspend (OutputStream) -> Unit): Uri? {
-            find(dir, part)?.takeIf { !it.isDir }?.let { runCatching { DocumentsContract.deleteDocument(resolver, uri(it.id)) } }
-            val doc = DocumentsContract.createDocument(resolver, uri(dir), mime, part) ?: throw IOException("file not created")
             // Asked before a single byte is written: the caller's body writes once, so it may not be spent on a file
             // this provider would leave under the wrong name.
-            if (!canRename(doc)) {
-                runCatching { DocumentsContract.deleteDocument(resolver, doc) }
-                return null
+            if (!canRenameIn(dir, mime, part)) return null
+            return stage(dir, part, mime, body)
+        }
+
+        /** Whether a document created here can be renamed: the one step that puts a complete file under its name. */
+        private fun canRenameIn(dir: String, mime: String, name: String): Boolean {
+            val probe = runCatching { DocumentsContract.createDocument(resolver, uri(dir), mime, name) }.getOrNull() ?: return false
+            return try {
+                canRename(probe)
+            } finally {
+                runCatching { DocumentsContract.deleteDocument(resolver, probe) }
             }
+        }
+
+        /** [part] written in [dir] under a name of the app's own, and taken away again when the body fails. */
+        private suspend fun stage(dir: String, part: String, mime: String, body: suspend (OutputStream) -> Unit): Uri {
+            find(dir, part)?.takeIf { !it.isDir }?.let { runCatching { DocumentsContract.deleteDocument(resolver, uri(it.id)) } }
+            val doc = DocumentsContract.createDocument(resolver, uri(dir), mime, part) ?: throw IOException("file not created")
             try {
                 val stream = runCatching { resolver.openOutputStream(doc, "wt") }.getOrNull()
                     ?: resolver.openOutputStream(doc, "w")
@@ -364,6 +407,8 @@ class SystemExportTargets @Inject constructor(@ApplicationContext private val co
         /** The default destination, a folder of Downloads ([ExportFolders.DOWNLOADS_DIR]). */
         val DOWNLOADS_DIR: String = ExportFolders.DOWNLOADS_DIR
         private const val EXTERNAL_STORAGE = "com.android.externalstorage.documents"
+        /** The largest file a failed copy will read first to be able to put it back: a page, not a video. */
+        private const val MAX_RESTORE_BYTES = 64 * 1024 * 1024
     }
 }
 
