@@ -364,6 +364,16 @@ fun ReaderScreen(
             }
             if (initialPrivate) {
                 privateWebView.value = this
+                // The marker while the window exists, written here and not in an effect below: an effect runs after this
+                // composition, and the attach starts loading now, so a kill in that one frame left a private session
+                // with cookies on disk and nothing saying they were there. If the app dies with this window open no
+                // close ever runs, and the next start finds the marker and wipes what the dead window left. Cleared by a
+                // close that finishes.
+                //
+                // The kind of store this window opened with travels with the marker: the device cannot be asked again
+                // after a kill (Android System WebView is updated between runs), and the wrong answer wipes the wrong
+                // store.
+                PrivateWipePending.mark(context, isolated = privateStore?.isolated == true)
                 // The profile's own surfaces are only reachable through the window's WebView, and this is the first
                 // moment one exists. So the open runs here, not before the window: delete the profile if the platform
                 // still allows it, then clear what the last session left inside it, and only then let the page load.
@@ -427,16 +437,10 @@ fun ReaderScreen(
     }
 
 
+    // The kill-recovery marker is not here: it is written where the page load starts, in the block above, because this
+    // effect runs after the composition that began loading the page.
     DisposableEffect(initialPrivate) {
-        if (initialPrivate) {
-            PrivateWindowStatus.opened()
-            // A marker while the window exists: if the app is killed with it open, no close ever runs, and the next
-            // start finds this and wipes what the dead window left. Cleared by a close that finishes.
-            //
-            // The kind of store this window opened with travels with the marker: the device cannot be asked again after
-            // a kill (Android System WebView is updated between runs), and the wrong answer here wipes the wrong store.
-            PrivateWipePending.mark(context, isolated = privateStore?.isolated == true)
-        }
+        if (initialPrivate) PrivateWindowStatus.opened()
         onDispose { if (initialPrivate) PrivateWindowStatus.closed() }
     }
 
