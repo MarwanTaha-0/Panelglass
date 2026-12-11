@@ -104,6 +104,7 @@ data class TextRegion(
         }
 }
 
+// No code builds or reads one today. Kept, not removed, by the owner's call.
 /** Cached, engine-independent detection result for one image. */
 @Serializable
 data class DetectedPage(

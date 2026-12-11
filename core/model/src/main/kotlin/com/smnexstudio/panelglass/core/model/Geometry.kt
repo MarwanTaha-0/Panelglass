@@ -34,6 +34,7 @@ data class IntRect(val left: Int, val top: Int, val right: Int, val bottom: Int)
     }
 
     companion object {
+        // No caller today. Kept, not removed, by the owner's call.
         val EMPTY = IntRect(0, 0, 0, 0)
     }
 }

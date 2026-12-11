@@ -44,6 +44,7 @@ data class Settings(
      * pipeline's own default is what a bare request gets, and the reader forces Skip in a private window on top of it.
      */
     val sfxMode: SfxMode = SfxMode.REPLACE,
+    // Read by the renderer, but no screen sets it: the stored value is always the default. Kept for the setting it is for.
     /** Free text outside a balloon is erased and redrawn by default; [TranslateConfig.freeTextMode] overlays it instead. */
     val freeTextMode: FreeTextMode = FreeTextMode.ERASE,
     val patchQuality: Int = 100,
@@ -70,6 +71,7 @@ data class Settings(
      * is not evidence for this one.
      */
     val prefetchChecks: Set<String> = emptySet(),
+    // Read by the reader, but no screen changes it: unexposed on purpose, by the owner's call.
     val translateOnOpen: Boolean = false,
     val blockListUpdatedAt: Long = 0L,
     val appTheme: AppTheme = AppTheme.DEFAULT,

@@ -45,6 +45,7 @@ class KeyedEngineState(val hasKey: Boolean, val model: String)
  * without a key goes to [onNeedsKey] first, and the selection completes when the key is saved), while the
  * name of a keyed provider opens its key + model dialog through [onConfigure] without changing the selection.
  */
+// Nothing opens this sheet today: EnginePickerTest is its only caller. Kept, not removed, by the owner's call.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EnginePickerSheet(

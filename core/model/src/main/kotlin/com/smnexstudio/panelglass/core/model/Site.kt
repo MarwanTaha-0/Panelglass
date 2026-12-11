@@ -17,6 +17,7 @@ data class Site(
     val sortOrder: Int = 0,
     val sourceLang: Lang? = null,
     val targetLang: Lang? = null,
+    // Read by Settings.resolve, but no screen sets it: a site's own engine is not offered yet. Kept for it.
     val engineId: EngineId? = null,
     val adBlockEnabled: Boolean = true,
     /**
@@ -25,6 +26,7 @@ data class Site(
      * be frozen to the default of the day it was added.
      */
     val hideAdBoxes: Boolean? = null,
+    // Read by the reader, but only a restored backup can set it: no screen offers it. Kept for the setting it is for.
     val autoTranslate: Boolean = false,
 ) {
     val host: String get() = hostOf(url)

@@ -83,6 +83,7 @@ enum class StudioStage { DETECTED, READ, TRANSLATED, CLEANED, REVIEWED }
  */
 object StageRules {
     fun afterCleanInputChange(stages: Set<StudioStage>): Set<StudioStage> = stages - StudioStage.CLEANED
+    // Only StageInvalidationTest calls this; the app's edits go through afterCleanInputChange. Kept by the owner's call.
     fun afterTextOrStyleEdit(stages: Set<StudioStage>): Set<StudioStage> = stages
 }
 
