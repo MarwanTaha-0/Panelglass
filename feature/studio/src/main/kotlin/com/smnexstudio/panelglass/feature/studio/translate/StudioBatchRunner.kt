@@ -774,9 +774,10 @@ class StudioBatchRunner @Inject constructor(
             detail = detail,
             at = now(),
         )
-        val known = settings.studioProblems()
-        // The same chapter failing the same way again says the same thing, so it is replaced rather than piled up.
-        settings.setStudioProblems(listOf(row) + known.filterNot { other -> row.sameAs(other) })
+        // The same chapter failing the same way again says the same thing, so it is replaced rather than piled up - in
+        // the store's own edit, as the other writers here do: the list read before it is a list something else may have
+        // changed since (a batch recording a failure, the sheet answering a row).
+        settings.addProblem(row) { other -> row.sameAs(other) }
     }
 
     /**
