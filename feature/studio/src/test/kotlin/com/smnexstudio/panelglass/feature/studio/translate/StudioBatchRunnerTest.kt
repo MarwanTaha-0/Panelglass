@@ -46,6 +46,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -155,12 +156,18 @@ class StudioBatchRunnerTest {
         withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
 
         runner.start(listOf(second))
+        trace(runner, "after the second start")
 
         assertEquals("the running batch is still the one published", listOf(first), runner.queue.value!!.items.map { it.chapterId })
         // Read through the flow rather than off the value: the drive that ends clears the list on its way out, and on a
         // loaded machine that can happen between two reads of the same test. A batch that was dropped never appears at
         // all, so this still fails on the old behaviour - it just stops racing the end of the first drive.
-        val waiting = withTimeout(5_000) { runner.waiting.first { it.isNotEmpty() } }
+        val waiting = try {
+            withTimeout(5_000) { runner.waiting.first { it.isNotEmpty() } }
+        } catch (timeout: TimeoutCancellationException) {
+            trace(runner, "the waiting list never filled")
+            throw timeout
+        }
         assertEquals("the second batch is waiting, not dropped", 1, waiting.size)
         assertEquals(listOf(second), waiting.first().items.map { it.chapterId })
         gate.open.complete(Unit)
@@ -750,4 +757,20 @@ class StudioBatchRunnerTest {
         assertNull(runner.remove("M", emptyList()))
         assertTrue(settings.studioProblems().isEmpty())
     }
+}
+
+/**
+ * One line of state for CI, where this test behaves differently from a laptop.
+ *
+ * It runs only under the trace flag or on CI, so an ordinary local run stays quiet, and it is what tells a real race
+ * apart from a runner that is simply slower: whether the queue was still the first batch, whether it was still marked
+ * active, and whether the waiting list ever held anything.
+ */
+private fun trace(runner: StudioBatchRunner, where: String) {
+    if (System.getProperty("panelglass.batchTrace") != "true" && System.getenv("CI") != "true") return
+    val queue = runner.queue.value
+    println(
+        "[batch-trace] $where: queue=" + queue?.items?.map { it.chapterId } + " active=" + queue?.active +
+            " waiting=" + runner.waiting.value.map { batch -> batch.items.map { it.chapterId } },
+    )
 }
