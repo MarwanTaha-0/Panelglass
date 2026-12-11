@@ -3,11 +3,15 @@ package com.smnexstudio.panelglass.core.data.repo
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.data.MemoryDataStore
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.prefs.NavigationAllowList
+import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.SeriesNotes
 import com.smnexstudio.panelglass.core.model.Site
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -29,11 +33,13 @@ import org.robolectric.annotation.Config
 class SiteRepositoryDeleteTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private lateinit var db: PanelglassDb
+    private lateinit var settings: SettingsRepository
     private lateinit var repo: SiteRepository
 
     @Before fun setUp() {
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
-        repo = SiteRepository(db, NavigationAllowList.onDisk(context))
+        settings = SettingsRepository(MemoryDataStore())
+        repo = SiteRepository(db, NavigationAllowList.onDisk(context), settings)
     }
 
     @After fun tearDown() = db.close()
@@ -58,6 +64,35 @@ class SiteRepositoryDeleteTest {
         // The other site's rows are untouched: the key, not the term, is what a delete names.
         assertEquals(1, db.glossary().forSeries(Site.seriesKeyFor(two)).size)
         assertEquals("The other series.", db.seriesNotes().get(Site.seriesKeyFor(two)))
+    }
+
+    /**
+     * The prepare-ahead verdicts are the site's too: they are answers about its pages, and nothing opens them again
+     * once the site is gone. They are kept in the settings rather than in a table, so a delete has to forget them.
+     */
+    @Test fun theSitesPrepareAheadVerdictsGoWithIt() = runBlocking {
+        val one = site("https://one.example/series/")
+        site("https://two.example/")
+        settings.setPrefetchVerdict("one.example", EngineId.GOOGLE.name, 1f, agrees = true)
+        settings.setOffscreenVerdict("one.example", EngineId.GOOGLE.name, 1f, agrees = true)
+        settings.setPrefetchVerdict("two.example", EngineId.GOOGLE.name, 1f, agrees = false)
+
+        repo.delete(one)
+
+        val left = settings.settings.first().prefetchChecks
+        assertTrue("nothing about the deleted site is left", left.none { it.startsWith("one.example|") })
+        assertEquals("and the other site's answers are untouched", 1, left.count { it.startsWith("two.example|") })
+    }
+
+    /** A host another saved site still covers keeps its answers: the reader can still reach those pages. */
+    @Test fun aHostAnotherSavedSiteStillCoversKeepsItsVerdicts() = runBlocking {
+        val one = site("https://one.example/series/")
+        val other = site("https://one.example/other/")
+        settings.setPrefetchVerdict("one.example", EngineId.GOOGLE.name, 1f, agrees = true)
+
+        repo.delete(one)
+
+        assertEquals(1, settings.settings.first().prefetchChecks.count { it.startsWith("one.example|") })
     }
 
     @Test fun aKeyAnotherSavedSiteStillProducesIsKept() = runBlocking {

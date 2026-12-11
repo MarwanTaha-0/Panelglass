@@ -444,6 +444,24 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    /**
+     * Forgets every prepare-ahead verdict recorded for [host], because the site it was about is gone.
+     *
+     * The verdicts are answers about one host's pages - "can prepare-ahead work here?" - kept as one set of strings
+     * keyed by host, engine, zoom and word. Nothing opens a deleted site's pages again, so its answers are about
+     * nothing, and left behind they would keep a host the reader no longer visits in the settings for good.
+     */
+    suspend fun forgetPrefetchVerdicts(host: String) {
+        if (host.isBlank()) return
+        val prefix = "$host|"
+        dataStore.edit { p ->
+            val checks = p[K.prefetchChecks] ?: return@edit
+            val kept = checks.filterNot { it.startsWith(prefix) }.toSet()
+            if (kept.size == checks.size) return@edit
+            if (kept.isEmpty()) p.remove(K.prefetchChecks) else p[K.prefetchChecks] = kept
+        }
+    }
+
     suspend fun setStudioOnlyWhileCharging(v: Boolean) { dataStore.edit { it[K.studioOnlyWhileCharging] = v } }
 
     /** How long a batch waits between two pages, kept inside what Settings › Studio offers. */
