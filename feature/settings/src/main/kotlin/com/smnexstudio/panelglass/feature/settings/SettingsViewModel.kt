@@ -18,6 +18,7 @@ import androidx.lifecycle.viewModelScope
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.HistoryRepository
 import com.smnexstudio.panelglass.core.data.repo.MangaStorage
+import com.smnexstudio.panelglass.core.data.repo.SfxCacheRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.engine.EngineRegistry
@@ -112,6 +113,10 @@ data class StorageSummary(
     val packCount: Int = 0,
     val studio: Long = 0,
     val cache: Long = 0,
+    /** Visits the history keeps: a count, not bytes - the history is rows, and it holds its own limits. */
+    val historyCount: Int = 0,
+    /** Sound-effect translations the cache keeps: rows too, with the same limits of their own. */
+    val sfxCount: Int = 0,
     /** Free space on the phone's storage; null when it cannot be read. */
     val free: Long? = null,
 ) {
@@ -174,6 +179,7 @@ class SettingsViewModel @Inject constructor(
     private val mangaOcrStore: MangaOcrStore,
     private val lamaStore: LamaStore,
     private val studio: StudioRepository,
+    private val sfx: SfxCacheRepository,
     private val updates: AppUpdates,
     private val patchCache: PatchCache,
     private val glossary: GlossaryRepository,
@@ -467,9 +473,12 @@ class SettingsViewModel @Inject constructor(
         blockListStop?.ask()
     }
 
+/** What [SettingsViewModel.loadStorage] measured once: two sizes in bytes, two counts of rows. */
+private data class Measured(val studio: Long, val cache: Long, val history: Int, val sfx: Int)
+
     // ---- storage --------------------------------------------------------------------------------
-    /** The Studio's pages and the page cache, as last measured ([loadStorage]); null until then. */
-    private val measured = MutableStateFlow<Pair<Long, Long>?>(null)
+    /** The Studio's pages, the page cache and the two row counts, as last measured ([loadStorage]); null until then. */
+    private val measured = MutableStateFlow<Measured?>(null)
     private var storageJob: Job? = null
 
     /**
@@ -487,8 +496,10 @@ class SettingsViewModel @Inject constructor(
             models = models,
             packs = packCount * StorageSummary.PACK_BYTES,
             packCount = packCount,
-            studio = m.first,
-            cache = m.second,
+            studio = m.studio,
+            cache = m.cache,
+            historyCount = m.history,
+            sfxCount = m.sfx,
             free = runCatching { android.os.StatFs(context.filesDir.path).availableBytes }.getOrNull(),
         )
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -503,7 +514,12 @@ class SettingsViewModel @Inject constructor(
         studio.refreshTrash()
         val studioList = studio.storage()
         studioStorage.value = studioList
-        measured.value = studioList.sumOf { it.bytes } to patchCache.sizeBytes()
+        measured.value = Measured(
+            studio = studioList.sumOf { it.bytes },
+            cache = patchCache.sizeBytes(),
+            history = history.count(),
+            sfx = sfx.count(),
+        )
     }.also { storageJob = it }
 
     /**

@@ -704,7 +704,14 @@ private fun ReaderPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
             ActionRow(stringResource(UiR.string.settings_history), stringResource(UiR.string.settings_history_clear), stringResource(UiR.string.action_clear), Tokens.ErrorText, onAction = { vm.clearHistory() })
             CardDivider()
-            CacheRows(vm, storage?.cache)
+            // What the history holds, beside the button that empties it: the row says how much there is to clear.
+            StorageLine(
+                Tokens.InkSoft, stringResource(UiR.string.set_history_kept_title),
+                stringResource(UiR.string.set_history_note),
+                numberedString(UiR.string.set_history_kept, storage?.historyCount ?: 0),
+            )
+            CardDivider()
+            CacheRows(vm, storage?.cache, storage?.sfxCount)
         }
     }
 }
@@ -838,7 +845,7 @@ private fun StoragePage(
                 size(trash.sumOf { it.bytes }), onClick = onOpenTrash,
             )
             CardDivider()
-            CacheRows(vm, st?.cache)
+            CacheRows(vm, st?.cache, st?.sfxCount)
         }
 
         StudioStorage(studioList, onDelete = { sheets.deleting = it })
@@ -1096,7 +1103,7 @@ private fun CapButton(mark: String, enabled: Boolean, onClick: () -> Unit) {
  * drift the first time either changed.
  */
 @Composable
-internal fun CacheRows(vm: SettingsViewModel, cacheBytes: Long?) {
+internal fun CacheRows(vm: SettingsViewModel, cacheBytes: Long?, sfxCount: Int?) {
     val context = LocalContext.current
     val s by vm.settings.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxWidth()) {
@@ -1104,6 +1111,14 @@ internal fun CacheRows(vm: SettingsViewModel, cacheBytes: Long?) {
             stringResource(UiR.string.set_cache_title),
             numberedString(UiR.string.set_cache_note, cacheBytes?.let { westernFileSize(context, it) } ?: "…"),
             stringResource(UiR.string.action_clear), Tokens.ErrorText, onAction = { vm.clearPageCache() },
+        )
+        CardDivider()
+        // A count, not a button: the sound-effect cache is cleared by its own limits alone, and the row says how much it
+        // is holding.
+        StorageLine(
+            Tokens.Orange, stringResource(UiR.string.set_sfx_cache_title),
+            stringResource(UiR.string.set_sfx_cache_note),
+            numberedString(UiR.string.set_sfx_cache_count, sfxCount ?: 0),
         )
         CardDivider()
         Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {

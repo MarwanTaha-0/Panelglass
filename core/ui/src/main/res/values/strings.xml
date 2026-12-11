@@ -181,6 +181,9 @@
     <string name="settings_storage">Storage</string>
     <string name="settings_history">Browsing history</string>
     <string name="settings_history_clear">Clear recorded visit history</string>
+    <string name="set_history_kept_title">Visits kept</string>
+    <string name="set_history_note">A month of visits, and the newest two thousand</string>
+    <string name="set_history_kept">%1$d kept</string>
     <string name="blocklist_none">Lists not downloaded yet</string>
     <string name="blocklist_now">Lists updated just now</string>
     <plurals name="blocklist_hours">
@@ -887,6 +890,9 @@
     <string name="set_history_section">History</string>
     <string name="set_cache_title">Translated pages cache</string>
     <string name="set_cache_note">Kept so a page you saw opens at once · %1$s</string>
+    <string name="set_sfx_cache_title">Sound-effect translations</string>
+    <string name="set_sfx_cache_note">A month of them, and the newest five thousand</string>
+    <string name="set_sfx_cache_count">%1$d kept</string>
     <string name="set_cache_cap">Maximum size</string>
     <string name="set_cache_cap_note">Oldest pages go first when the cache is full</string>
     <string name="set_cache_cap_value">%1$s MB</string>

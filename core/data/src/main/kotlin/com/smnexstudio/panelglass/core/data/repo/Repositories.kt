@@ -91,4 +91,7 @@ class HistoryRepository @Inject constructor(private val db: PanelglassDb) {
     }
     suspend fun delete(entry: HistoryEntry) = db.history().delete(entry)
     suspend fun clear() = db.history().clear()
+
+    /** How many visits the history holds: what Settings shows, never a reason to clear it from there. */
+    suspend fun count(): Int = db.history().count()
 }

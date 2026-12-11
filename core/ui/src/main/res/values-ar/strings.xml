@@ -172,6 +172,9 @@
     <string name="settings_storage">مساحة التخزين</string>
     <string name="settings_history">سجلّ التصفّح</string>
     <string name="settings_history_clear">مسح سجلّ الزيارات المحفوظ</string>
+    <string name="set_history_kept_title">زيارات محفوظة</string>
+    <string name="set_history_note">شهر من الزيارات، وأحدث ألفين</string>
+    <string name="set_history_kept">%1$d محفوظة</string>
     <string name="blocklist_none">لم يتم تنزيل القوائم بعد</string>
     <string name="blocklist_now">تم تحديث القوائم للتو</string>
     <plurals name="blocklist_hours">
@@ -883,6 +886,9 @@
     <string name="set_history_section">السجل</string>
     <string name="set_cache_title">التخزين المؤقت للصفحات المترجمة</string>
     <string name="set_cache_note">تُحفظ لتفتح الصفحة التي رأيتها فورًا · %1$s</string>
+    <string name="set_sfx_cache_title">ترجمات المؤثرات الصوتية</string>
+    <string name="set_sfx_cache_note">شهر منها، وأحدث خمسة آلاف</string>
+    <string name="set_sfx_cache_count">%1$d محفوظ</string>
     <string name="set_cache_cap">أقصى حجم</string>
     <string name="set_cache_cap_note">أقدم الصفحات بتتمسح الأول لما التخزين المؤقت يتمتلي</string>
     <string name="set_cache_cap_value">%1$s م.ب</string>
