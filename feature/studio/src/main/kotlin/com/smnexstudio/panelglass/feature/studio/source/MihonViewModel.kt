@@ -905,8 +905,17 @@ class MihonViewModel @Inject constructor(
                 // A cancel is the user's, and the copy-in has already taken its chapters back: nothing to record.
                 throw e
             } catch (t: Throwable) {
-                // The record is the only thing left to write here, so a write that fails has nowhere to be reported.
-                runCatching { runner.recordCopyFailed(series.name, copying?.name.orEmpty(), whyCopyFailed(t)) }
+                // The questions read both folders and walk the series' chapters for their covers, so a grant that was
+                // revoked, a folder that moved or a card that was taken out throws here rather than answering "no
+                // covers", and the screen used to die instead of asking for the folder again. The picker is the way out,
+                // which is the answer refresh() already gives for a scan of the same folder.
+                if (copying == null || t is SourceGone) ui.value = MihonUi.NeedsFolder(lost = true)
+                // A chapter the copy-in could not stage has no other place to be said; a row about the folder would have
+                // no chapter to name. The record is all that is left to write here, so a write that fails has nowhere
+                // to be reported.
+                copying?.let { chapter ->
+                    runCatching { runner.recordCopyFailed(series.name, chapter.name, whyCopyFailed(t)) }
+                }
             } finally {
                 copying = null
                 starting.value = null
