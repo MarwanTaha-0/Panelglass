@@ -620,7 +620,12 @@ class StudioBatchRunner @Inject constructor(
                 }
                 .first { it != null && !it.active } ?: break
 
-            q = q.copy(pagesBefore = q.pagesBefore + end.done, pagesInCurrent = 0, updatedAt = now())
+            // A run counts the pages it did, and a resumed chapter's run skips the ones already translated: after a
+            // kill, [end.done] is short by everything the stopped run had finished, so the batch's page total came out
+            // below what the chapters hold and "pages done" below what he was shown. A chapter that came out whole
+            // counts its own pages; one that stopped part-way still counts only what it translated.
+            val chapterDone = if (end.phase == RunPhase.DONE) pages else end.done
+            q = q.copy(pagesBefore = q.pagesBefore + chapterDone, pagesInCurrent = 0, updatedAt = now())
                 .withStatus(index, statusOf(end.phase))
             // A chapter that was read and translated is written back before it counts as done: a chapter the library
             // never got is not finished, however well its pages came out.
