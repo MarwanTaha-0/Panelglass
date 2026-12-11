@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -275,8 +275,10 @@ private fun Review(vm: ImportViewModel, saving: Boolean) {
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (!wide) item(key = "dest", span = { GridItemSpan(maxLineSpan) }) { form() }
-                items(pages, key = { it.page.file }) { p ->
-                    Box(reorder.itemModifier(p.page.file)) { StagedTile(p, vm, pages.indexOf(p) + 1, enabled = !saving) }
+                // The number is the grid's own index. indexOf inside the item searched the whole list once per tile,
+                // and an import may hold ImportLimits.maxPages of them, re-measured on every frame of a drag.
+                itemsIndexed(pages, key = { _, p -> p.page.file }) { index, p ->
+                    Box(reorder.itemModifier(p.page.file)) { StagedTile(p, vm, index + 1, enabled = !saving) }
                 }
             }
         }
