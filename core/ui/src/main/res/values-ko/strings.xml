@@ -898,7 +898,7 @@
     <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
     <string name="reader_hidden_window">이 페이지를 숨은 창에서 준비</string>
     <string name="reader_hidden_window_refused">이 사이트는 숨은 창에서 그릴 수 없습니다</string>
-    <string name="reader_webview_update">이 비공개 창은 앱 자체의 쿠키를 함께 사용합니다. 이 휴대폰에서는 Android System WebView가 별도 프로필을 유지할 수 없기 때문입니다. WebView를 업데이트하면 창 전용 프로필이 생깁니다.</string>
+    <string name="reader_webview_update">WebView를 업데이트하면 창 전용 프로필이 생깁니다.</string>
     <string name="reader_webview_update_action">업데이트</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">여기서는 미리 준비 꺼짐</string>

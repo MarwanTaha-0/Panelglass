@@ -915,7 +915,7 @@
     <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
     <string name="reader_hidden_window">इस पेज को छिपी विंडो में तैयार करें</string>
     <string name="reader_hidden_window_refused">यह साइट छिपी विंडो में नहीं बन सकती</string>
-    <string name="reader_webview_update">यह निजी विंडो ऐप की ही कुकीज़ साझा करती है, क्योंकि इस फ़ोन पर Android System WebView अलग प्रोफ़ाइल नहीं रख सकता। WebView अपडेट करने पर विंडो को अपनी प्रोफ़ाइल मिल जाएगी।</string>
+    <string name="reader_webview_update">WebView अपडेट करने पर विंडो को अपनी प्रोफ़ाइल मिल जाएगी।</string>
     <string name="reader_webview_update_action">अपडेट करें</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">पहले से तैयार करना यहाँ बंद है</string>

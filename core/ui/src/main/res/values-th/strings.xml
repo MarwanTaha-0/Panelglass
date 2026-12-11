@@ -898,7 +898,7 @@
     <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
     <string name="reader_hidden_window">เตรียมหน้านี้ในหน้าต่างที่ซ่อนอยู่</string>
     <string name="reader_hidden_window_refused">ไซต์นี้วาดในหน้าต่างที่ซ่อนอยู่ไม่ได้</string>
-    <string name="reader_webview_update">หน้าต่างส่วนตัวนี้ใช้คุกกี้ของแอปเอง เพราะ Android System WebView บนมือถือเครื่องนี้เก็บโปรไฟล์แยกไม่ได้ เมื่ออัปเดต WebView หน้าต่างจะมีโปรไฟล์ของตัวเอง</string>
+    <string name="reader_webview_update">เมื่ออัปเดต WebView หน้าต่างจะมีโปรไฟล์ของตัวเอง</string>
     <string name="reader_webview_update_action">อัปเดต</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">ปิดการเตรียมล่วงหน้าที่นี่</string>

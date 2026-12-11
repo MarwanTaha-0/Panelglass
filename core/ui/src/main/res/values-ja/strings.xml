@@ -898,7 +898,7 @@
     <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
     <string name="reader_hidden_window">このページを非表示ウィンドウで準備</string>
     <string name="reader_hidden_window_refused">このサイトは非表示ウィンドウで描画できません</string>
-    <string name="reader_webview_update">このプライベートウィンドウはアプリ本体の Cookie を共有しています。この端末では Android System WebView が別のプロファイルを保持できないためです。WebView を更新すると、ウィンドウ専用のプロファイルになります。</string>
+    <string name="reader_webview_update">WebView を更新すると、ウィンドウ専用のプロファイルになります。</string>
     <string name="reader_webview_update_action">更新</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">ここでは先読みオフ</string>

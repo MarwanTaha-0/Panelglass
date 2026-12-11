@@ -883,7 +883,7 @@
     <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
     <string name="reader_hidden_window">Prepare this page in a hidden window</string>
     <string name="reader_hidden_window_refused">This site cannot be drawn in a hidden window</string>
-    <string name="reader_webview_update">This private window shares the cookies of the app itself, because Android System WebView cannot keep a separate profile on this phone. Updating WebView gives the window one of its own.</string>
+    <string name="reader_webview_update">Updating WebView gives the window one of its own.</string>
     <string name="reader_webview_update_action">Update</string>
     <string name="reader_nav_prompt">This page wants to take you to %1$s by itself.</string>
     <string name="reader_nav_allow_once">Allow once</string>

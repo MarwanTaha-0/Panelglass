@@ -898,7 +898,7 @@
     <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
     <string name="reader_hidden_window">在隱藏視窗中準備此頁</string>
     <string name="reader_hidden_window_refused">此站點無法在隱藏視窗中繪製</string>
-    <string name="reader_webview_update">此隱私視窗與應用程式本身共用 Cookie，因為此手機上的 Android System WebView 無法保留獨立設定檔。更新 WebView 後，視窗將擁有自己的設定檔。</string>
+    <string name="reader_webview_update">更新 WebView 後，視窗將擁有自己的設定檔。</string>
     <string name="reader_webview_update_action">更新</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">此處已關閉預先準備</string>
