@@ -220,6 +220,9 @@ class StudioRepository @Inject constructor(
                 dao.deleteManga(manga)
                 db.glossary().deleteSeries(GlossaryEntry.studioKey(manga.id))
             }
+            // And the problem rows that name it, which is the one thing that still points at a series with no rows: a row
+            // about a chapter that never came in carries the series' name and no id, and nothing else could ever clear it.
+            forgetProblems(chapters.map { it.id }, series = manga.title)
             return
         }
         // Only now that every page folder is where a restore can find it: the cache entries, the rows, then the entry.
