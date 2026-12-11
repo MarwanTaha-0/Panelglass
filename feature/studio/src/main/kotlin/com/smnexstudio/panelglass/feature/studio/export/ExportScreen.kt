@@ -167,6 +167,8 @@ class ExportViewModel @Inject constructor(
     /** `Download/Panelglass`, as the destination sheet names it. */
     val downloadsFolder: String get() = labelOf(null)
     val plan = MutableStateFlow<ExportPlan?>(null)
+    /** The folder could not be read, so there is no plan to show: the answer is another folder, not a longer wait. */
+    val planFailed = MutableStateFlow(false)
     /** The picked folder could not be kept. */
     val refused = MutableStateFlow(false)
     /** No app could open the folder. */
@@ -184,7 +186,9 @@ class ExportViewModel @Inject constructor(
             content.value = exporter.content()
             format.value = exporter.format()
             quality.value = exporter.quality()
-            loadFolder()
+            // Reading the folder can fail - its grant taken back, its card pulled - and a failure here is a folder this
+            // export cannot use, not a reason for the app to stop.
+            runCatching { loadFolder() }
         }
     }
 
@@ -246,7 +250,13 @@ class ExportViewModel @Inject constructor(
 
     private fun replan() = viewModelScope.launch {
         plan.value = null
-        plan.value = exporter.plan(mangaId, ids(), uri, format.value, quality.value, content.value)
+        planFailed.value = false
+        // The plan walks the destination to count what is already there, and a folder that has gone away throws out of
+        // that walk. Thrown from here it left the view model's scope and took the app with it, on the step whose whole
+        // job is to show the user where the export is going.
+        val read = runCatching { exporter.plan(mangaId, ids(), uri, format.value, quality.value, content.value) }
+        plan.value = read.getOrNull()
+        planFailed.value = read.isFailure
     }
 
     fun setContent(c: ExportContent) { content.value = c }
@@ -585,6 +595,7 @@ private fun ConfirmStep(vm: ExportViewModel) {
     val plan by vm.plan.collectAsStateWithLifecycle()
     val folder by vm.folder.collectAsStateWithLifecycle()
     val refused by vm.refused.collectAsStateWithLifecycle()
+    val planFailed by vm.planFailed.collectAsStateWithLifecycle()
     val format by vm.format.collectAsStateWithLifecycle()
     val quality by vm.quality.collectAsStateWithLifecycle()
     val content by vm.content.collectAsStateWithLifecycle()
@@ -613,9 +624,15 @@ private fun ConfirmStep(vm: ExportViewModel) {
                 }
             }
             if (refused) Text(stringResource(UiR.string.studio_export_folder_refused), style = MaterialTheme.typography.bodySmall, color = Tokens.ErrorText)
-            if (p == null) Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+            // A folder that could not be read is not a folder about to be read: the spinner would promise a plan that is
+            // not coming, and the way out is the same line every other refusal on this sheet uses.
+            if (planFailed) Text(
+                stringResource(UiR.string.studio_export_folder_refused),
+                style = MaterialTheme.typography.bodySmall, color = Tokens.ErrorText,
+            )
+            if (p == null && !planFailed) Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(Modifier.size(24.dp), color = Tokens.Ink, strokeWidth = 2.dp)
-            } else {
+            } else if (p != null) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SummaryRow(stringResource(UiR.string.studio_stat_chapters), numberedPlural(UiR.plurals.studio_chapters, p.files.size, p.files.size) + " · " + numberedPlural(UiR.plurals.studio_pages, p.pages, p.pages))
                     SummaryRow(stringResource(UiR.string.studio_export_row_content), contentName(content))
