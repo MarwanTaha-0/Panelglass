@@ -55,4 +55,20 @@ class SeriesMemoryTest {
         assertEquals("Mina is a knight.", repo.notes("comics.example/series"))
         assertTrue(repo.entries("ignored").isEmpty())
     }
+
+    /**
+     * The private window answers false to [SeriesMemory]'s write question: the sheet still opens, and the series on
+     * disk is exactly as it was before. Without the guard all three calls below reach the glossary.
+     */
+    @Test
+    fun aPrivateWindowSavesNoGlossaryEdit() = runBlocking {
+        key.value = "comics.example/series"
+        val private = SeriesMemory(repo, scope, key, keyNow = { key.value }, canWrite = { false })
+
+        private.saveTerm(GlossaryEntry(seriesKey = "ignored", source = "ミナ", target = "Mina"))
+        private.saveNotes("Mina is a knight.")
+        assertTrue(private.takeWrites().isEmpty())
+        assertTrue(repo.entries("comics.example/series").isEmpty())
+        assertEquals("", repo.notes("comics.example/series"))
+    }
 }

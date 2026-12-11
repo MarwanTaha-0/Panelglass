@@ -27,6 +27,11 @@ class SeriesMemory(
     seriesKey: Flow<String>,
     /** The key now, read when an edit is saved (the flow may not have delivered it yet). */
     private val keyNow: () -> String,
+    /**
+     * Whether edits may be written at all. The private window answers false: nothing it learns may reach the phone,
+     * so the sheet still opens and still translates the page, and only the stored copy is skipped.
+     */
+    private val canWrite: () -> Boolean = { true },
 ) {
     private val key: Flow<String> = seriesKey.distinctUntilChanged()
 
@@ -42,6 +47,7 @@ class SeriesMemory(
     private val writes = ArrayList<Job>()
 
     fun saveTerm(entry: GlossaryEntry) {
+        if (!canWrite()) return
         val k = keyNow().takeIf { it.isNotEmpty() } ?: return
         val source = entry.source.trim(); val target = entry.target.trim()
         if (source.isEmpty() || target.isEmpty()) return
@@ -49,10 +55,12 @@ class SeriesMemory(
     }
 
     fun deleteTerm(entry: GlossaryEntry) {
+        if (!canWrite()) return
         writes += scope.launch { glossary.delete(entry) }
     }
 
     fun saveNotes(text: String) {
+        if (!canWrite()) return
         val k = keyNow().takeIf { it.isNotEmpty() } ?: return
         if (text.trim() == notes.value.trim()) return
         writes += scope.launch { glossary.setNotes(k, text) }

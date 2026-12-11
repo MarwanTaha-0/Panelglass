@@ -217,6 +217,7 @@ class ReaderViewModel @Inject constructor(
         glossary, viewModelScope,
         seriesKey = _ui.map { it.config?.seriesKey.orEmpty() },
         keyNow = { _ui.value.config?.seriesKey.orEmpty() },
+        canWrite = { !privateWindow },
     )
     val seriesTerms: StateFlow<List<GlossaryEntry>> get() = series.terms
     val seriesNotes: StateFlow<String> get() = series.notes
@@ -242,7 +243,7 @@ class ReaderViewModel @Inject constructor(
         viewModelScope, pageTranslator,
         eval = { js -> evalInPage(js) },
         onTextChanged = { if (_screen.value.active) { clearScreenPatches(); translateViewport() } },
-        saveTarget = { settingsRepo.setPageTranslateTarget(it) },
+        saveTarget = { if (!privateWindow) settingsRepo.setPageTranslateTarget(it) },
         fetchPacks = { packs.downloadNow(it) },
     )
 
@@ -1061,7 +1062,7 @@ class ReaderViewModel @Inject constructor(
     /** The bar's "Try <model>": save it as Gemini's model (the user tapped it) and translate the screen again. */
     fun useModel(model: String, capture: suspend () -> ViewportCapture?) {
         viewModelScope.launch {
-            settingsRepo.setModel(EngineId.GEMINI, model)
+            if (!privateWindow) settingsRepo.setModel(EngineId.GEMINI, model)
             knownModel = EngineId.GEMINI to model
             startScreen(capture)
         }
@@ -1353,7 +1354,7 @@ class ReaderViewModel @Inject constructor(
     private var pendingEngine: EngineId? = null
 
     fun selectEngine(id: EngineId) {
-        viewModelScope.launch { settingsRepo.setEngine(id) }
+        viewModelScope.launch { if (!privateWindow) settingsRepo.setEngine(id) }
         val cfg = _ui.value.config?.copy(engineId = id)
         if (cfg == null) { pendingEngine = id; return }
         _ui.update { it.copy(config = cfg) }
