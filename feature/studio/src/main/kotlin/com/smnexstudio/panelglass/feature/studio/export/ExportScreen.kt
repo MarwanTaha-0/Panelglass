@@ -707,6 +707,23 @@ private const val MAX_TREE = 6
 /** Steps of the flow: chapters, what the pages show, format, folder. */
 private const val STEPS = 4
 
+/**
+ * "About 3:20 left", counted on its own.
+ *
+ * The tick lived in [Progress], so once a second it recomposed the progress ring and every chapter row in the list
+ * below it - rows that only change when the export reaches another chapter, not when a second passes.
+ */
+@Composable
+private fun TimeLeft(run: ExportRun) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(1_000); now = System.currentTimeMillis() } }
+    val left = run.remainingMs(now) ?: return
+    Text(
+        stringResource(UiR.string.studio_export_time_left, DateUtils.formatElapsedTime(maxOf(1, left / 1000))),
+        fontFamily = Jakarta, fontSize = 13.sp, color = Tokens.InkSoft,
+    )
+}
+
 @Composable
 private fun SummaryRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth()) {
@@ -750,8 +767,6 @@ private fun NextPill(text: String, enabled: Boolean = true, onClick: () -> Unit)
 @Composable
 private fun ColumnScope.Progress(vm: ExportViewModel, run: ExportRun, onBack: () -> Unit) {
     val chapters by vm.chapters.collectAsStateWithLifecycle()
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) { while (true) { delay(1_000); now = System.currentTimeMillis() } }
     BackHandler(onBack = onBack)
     val byId = chapters.orEmpty().associateBy { it.id }
     val fraction = if (run.total == 0) 0f else run.written.toFloat() / run.total
@@ -774,9 +789,7 @@ private fun ColumnScope.Progress(vm: ExportViewModel, run: ExportRun, onBack: ()
                     numberedString(UiR.string.studio_export_chapter_of, run.chapter + 1, run.chapterIds.size) + " · " + chapterName(current.summary.chapter),
                     fontFamily = Jakarta, fontSize = 13.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                run.remainingMs(now)?.let {
-                    Text(stringResource(UiR.string.studio_export_time_left, DateUtils.formatElapsedTime(maxOf(1, it / 1000))), fontFamily = Jakarta, fontSize = 13.sp, color = Tokens.InkSoft)
-                }
+                TimeLeft(run)
             }
         }
         items(run.chapterIds.withIndex().toList(), key = { it.value }) { (i, id) ->
