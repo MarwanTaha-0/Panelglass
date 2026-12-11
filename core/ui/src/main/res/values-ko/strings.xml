@@ -1092,4 +1092,24 @@
     <string name="private_exit_step_out">잠시 나가기</string>
     <string name="private_exit_close">완전히 닫기</string>
     <string name="private_return_marker">프라이빗 창으로 돌아가기</string>
+    <string name="reader_adboxes_turn_off">여기서 광고 상자 숨기기 중지</string>
+    <string name="reader_adboxes_turn_on">여기서 광고 상자 숨기기</string>
+    <string name="set_hide_ad_boxes">페이지가 그리는 광고 상자 숨기기</string>
+    <string name="set_hide_ad_boxes_note">광고 차단과는 별개입니다. 실제 내용까지 숨기는 사이트에서는 끄세요</string>
+    <string name="set_history_kept_title">보관된 방문 기록</string>
+    <string name="set_history_note">한 달치 방문 기록과 최신 2천 건</string>
+    <string name="set_history_kept">%1$d개 보관됨</string>
+    <string name="studio_export_blocked_title">이 폴더에는 Panelglass가 만들지 않은 파일이 있습니다</string>
+    <string name="studio_export_blocked_body">아직 아무것도 기록되지 않았습니다. 이 내보내기를 저장할 위치를 선택하세요:</string>
+    <string name="studio_export_blocked_subfolder">새 폴더에 내보내기</string>
+    <string name="studio_export_blocked_replace">해당 파일 바꾸기</string>
+    <string name="studio_export_blocked_cancel">다른 폴더 선택</string>
+    <string name="backup_failed_too_large">이 라이브러리는 현재 버전에서 복원할 수 있는 백업보다 커서 아무것도 저장되지 않았습니다.</string>
+    <string name="set_sfx_cache_title">효과음 번역</string>
+    <string name="set_sfx_cache_note">한 달치와 최신 5천 건</string>
+    <string name="set_sfx_cache_count">%1$d개 보관됨</string>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="one">이 배치에서 작성한 %d개 챕터를 삭제합니다. 기존 내용은 그대로 둡니다.</item>
+        <item quantity="other">이 배치에서 작성한 %d개 챕터를 삭제합니다. 기존 내용은 그대로 둡니다.</item>
+    </plurals>
 </resources>

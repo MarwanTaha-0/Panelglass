@@ -1092,4 +1092,24 @@
     <string name="private_exit_step_out">Rời tạm</string>
     <string name="private_exit_close">Đóng hẳn</string>
     <string name="private_return_marker">Quay lại cửa sổ riêng tư</string>
+    <string name="reader_adboxes_turn_off">Không ẩn khung quảng cáo ở đây nữa</string>
+    <string name="reader_adboxes_turn_on">Ẩn khung quảng cáo ở đây</string>
+    <string name="set_hide_ad_boxes">Ẩn khung quảng cáo do trang vẽ</string>
+    <string name="set_hide_ad_boxes_note">Tách biệt với chặn quảng cáo; hãy tắt tùy chọn này ở trang web bị ẩn mất nội dung thật</string>
+    <string name="set_history_kept_title">Lượt truy cập được giữ lại</string>
+    <string name="set_history_note">Lượt truy cập trong một tháng và hai nghìn lượt mới nhất</string>
+    <string name="set_history_kept">Đã giữ %1$d</string>
+    <string name="studio_export_blocked_title">Thư mục này có tệp không do Panelglass tạo</string>
+    <string name="studio_export_blocked_body">Chưa có gì được ghi. Hãy chọn nơi lưu bản xuất này:</string>
+    <string name="studio_export_blocked_subfolder">Xuất vào thư mục mới</string>
+    <string name="studio_export_blocked_replace">Thay thế các tệp đó</string>
+    <string name="studio_export_blocked_cancel">Chọn thư mục khác</string>
+    <string name="backup_failed_too_large">Thư viện này quá lớn để phiên bản hiện tại có thể khôi phục từ bản sao lưu, nên chưa có gì được lưu.</string>
+    <string name="set_sfx_cache_title">Bản dịch hiệu ứng âm thanh</string>
+    <string name="set_sfx_cache_note">Bản dịch trong một tháng và năm nghìn bản mới nhất</string>
+    <string name="set_sfx_cache_count">Đã giữ %1$d</string>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="one">Xóa chương %d do loạt này ghi. Nội dung đã có từ trước vẫn được giữ.</item>
+        <item quantity="other">Xóa %d chương do loạt này ghi. Nội dung đã có từ trước vẫn được giữ.</item>
+    </plurals>
 </resources>

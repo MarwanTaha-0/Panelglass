@@ -1092,4 +1092,24 @@
     <string name="private_exit_step_out">一時的に離れる</string>
     <string name="private_exit_close">完全に閉じる</string>
     <string name="private_return_marker">プライベートウィンドウに戻る</string>
+    <string name="reader_adboxes_turn_off">ここで広告枠を隠さない</string>
+    <string name="reader_adboxes_turn_on">ここで広告枠を隠す</string>
+    <string name="set_hide_ad_boxes">ページが描画する広告枠を隠す</string>
+    <string name="set_hide_ad_boxes_note">広告ブロックとは別の設定です。実際の内容まで隠れるサイトではオフにしてください</string>
+    <string name="set_history_kept_title">保存した閲覧履歴</string>
+    <string name="set_history_note">1か月分と最新の2,000件</string>
+    <string name="set_history_kept">%1$d件を保存</string>
+    <string name="studio_export_blocked_title">このフォルダにはPanelglassが作成していないファイルがあります</string>
+    <string name="studio_export_blocked_body">まだ何も書き込まれていません。このエクスポートの保存先を選んでください：</string>
+    <string name="studio_export_blocked_subfolder">新しいフォルダにエクスポート</string>
+    <string name="studio_export_blocked_replace">これらのファイルを置き換える</string>
+    <string name="studio_export_blocked_cancel">別のフォルダを選ぶ</string>
+    <string name="backup_failed_too_large">このライブラリは、このバージョンで復元できるバックアップの上限を超えているため、何も保存されませんでした。</string>
+    <string name="set_sfx_cache_title">効果音の翻訳</string>
+    <string name="set_sfx_cache_note">1か月分と最新の5,000件</string>
+    <string name="set_sfx_cache_count">%1$d件を保存</string>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="one">このバッチが書き込んだ%d章を削除します。元からあった内容は残ります。</item>
+        <item quantity="other">このバッチが書き込んだ%d章を削除します。元からあった内容は残ります。</item>
+    </plurals>
 </resources>

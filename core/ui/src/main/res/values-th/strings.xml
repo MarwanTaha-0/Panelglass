@@ -1092,4 +1092,24 @@
     <string name="private_exit_step_out">ออกชั่วคราว</string>
     <string name="private_exit_close">ปิดทั้งหมด</string>
     <string name="private_return_marker">กลับไปที่หน้าต่างส่วนตัว</string>
+    <string name="reader_adboxes_turn_off">เลิกซ่อนกรอบโฆษณาที่นี่</string>
+    <string name="reader_adboxes_turn_on">ซ่อนกรอบโฆษณาที่นี่</string>
+    <string name="set_hide_ad_boxes">ซ่อนกรอบโฆษณาที่หน้าเว็บวาดขึ้น</string>
+    <string name="set_hide_ad_boxes_note">แยกจากการบล็อกโฆษณา หากซ่อนเนื้อหาจริงในเว็บใด ให้ปิดตัวเลือกนี้ที่เว็บนั้น</string>
+    <string name="set_history_kept_title">ประวัติการเข้าชมที่เก็บไว้</string>
+    <string name="set_history_note">ประวัติหนึ่งเดือน และสองพันรายการล่าสุด</string>
+    <string name="set_history_kept">เก็บไว้ %1$d รายการ</string>
+    <string name="studio_export_blocked_title">โฟลเดอร์นี้มีไฟล์ที่ Panelglass ไม่ได้สร้าง</string>
+    <string name="studio_export_blocked_body">ยังไม่มีการเขียนไฟล์ เลือกตำแหน่งบันทึกการส่งออกนี้:</string>
+    <string name="studio_export_blocked_subfolder">ส่งออกไปยังโฟลเดอร์ใหม่</string>
+    <string name="studio_export_blocked_replace">แทนที่ไฟล์เหล่านั้น</string>
+    <string name="studio_export_blocked_cancel">เลือกโฟลเดอร์อื่น</string>
+    <string name="backup_failed_too_large">คลังนี้ใหญ่เกินกว่าที่เวอร์ชันนี้จะกู้คืนจากข้อมูลสำรองได้ จึงไม่ได้บันทึกอะไรไว้</string>
+    <string name="set_sfx_cache_title">คำแปลเอฟเฟกต์เสียง</string>
+    <string name="set_sfx_cache_note">คำแปลหนึ่งเดือนและห้าพันรายการล่าสุด</string>
+    <string name="set_sfx_cache_count">เก็บไว้ %1$d รายการ</string>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="one">นำบทที่ %d ซึ่งชุดงานนี้เขียนไว้ออก สิ่งที่มีอยู่ก่อนจะยังอยู่</item>
+        <item quantity="other">นำ %d บทที่ชุดงานนี้เขียนไว้ออก สิ่งที่มีอยู่ก่อนจะยังอยู่</item>
+    </plurals>
 </resources>

@@ -2,4 +2,5 @@
 <resources>
     <string name="first_run_theme_title">Choisissez une apparence</string>
     <string name="first_run_theme_note">Quatre designs, chacun en version claire et sombre. Vous pouvez le changer dans les Réglages à tout moment.</string>
+    <string name="app_name">Panelglass</string>
 </resources>

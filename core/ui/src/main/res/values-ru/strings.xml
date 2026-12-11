@@ -1164,4 +1164,24 @@
     <string name="private_exit_step_out">Выйти пока</string>
     <string name="private_exit_close">Закрыть полностью</string>
     <string name="private_return_marker">Вернуться в приватное окно</string>
+    <string name="reader_adboxes_turn_off">Больше не скрывать рекламные блоки здесь</string>
+    <string name="reader_adboxes_turn_on">Скрывать рекламные блоки здесь</string>
+    <string name="set_hide_ad_boxes">Скрывать рекламные блоки, нарисованные страницей</string>
+    <string name="set_hide_ad_boxes_note">Отдельно от блокировки рекламы; выключите на сайте, где скрывается настоящий контент</string>
+    <string name="set_history_kept_title">Сохранённые посещения</string>
+    <string name="set_history_note">Посещения за месяц и две тысячи последних</string>
+    <string name="set_history_kept">Сохранено: %1$d</string>
+    <string name="studio_export_blocked_title">В этой папке есть файлы, созданные не Panelglass</string>
+    <string name="studio_export_blocked_body">Ничего не записано. Выберите, куда сохранить этот экспорт:</string>
+    <string name="studio_export_blocked_subfolder">Экспортировать в новую папку</string>
+    <string name="studio_export_blocked_replace">Заменить эти файлы</string>
+    <string name="studio_export_blocked_cancel">Выбрать другую папку</string>
+    <string name="backup_failed_too_large">Библиотека слишком велика для резервной копии, которую может восстановить эта версия. Ничего не сохранено.</string>
+    <string name="set_sfx_cache_title">Переводы звуковых эффектов</string>
+    <string name="set_sfx_cache_note">Переводы за месяц и пять тысяч последних</string>
+    <string name="set_sfx_cache_count">Сохранено: %1$d</string>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="one">Глава %d, записанная этим заданием, будет удалена. То, что было раньше, останется.</item>
+        <item quantity="other">Главы (%d), записанные этим заданием, будут удалены. То, что было раньше, останется.</item>
+    </plurals>
 </resources>

@@ -1116,4 +1116,24 @@
     <string name="private_exit_step_out">Sair por agora</string>
     <string name="private_exit_close">Fechar de vez</string>
     <string name="private_return_marker">Voltar à janela privada</string>
+    <string name="reader_adboxes_turn_off">Deixar de ocultar caixas de anúncios aqui</string>
+    <string name="reader_adboxes_turn_on">Ocultar caixas de anúncios aqui</string>
+    <string name="set_hide_ad_boxes">Ocultar as caixas de anúncios desenhadas pela página</string>
+    <string name="set_hide_ad_boxes_note">Independente do bloqueio de anúncios; desative em sites onde isso ocultar conteúdo real</string>
+    <string name="set_history_kept_title">Visitas mantidas</string>
+    <string name="set_history_note">Um mês de visitas e as duas mil mais recentes</string>
+    <string name="set_history_kept">%1$d mantidas</string>
+    <string name="studio_export_blocked_title">Esta pasta contém arquivos que o Panelglass não criou</string>
+    <string name="studio_export_blocked_body">Nada foi gravado. Escolha onde salvar esta exportação:</string>
+    <string name="studio_export_blocked_subfolder">Exportar para uma nova pasta</string>
+    <string name="studio_export_blocked_replace">Substituir esses arquivos</string>
+    <string name="studio_export_blocked_cancel">Escolher outra pasta</string>
+    <string name="backup_failed_too_large">Esta biblioteca é grande demais para um backup que esta versão consiga restaurar, então nada foi salvo.</string>
+    <string name="set_sfx_cache_title">Traduções de efeitos sonoros</string>
+    <string name="set_sfx_cache_note">Um mês de traduções e as cinco mil mais recentes</string>
+    <string name="set_sfx_cache_count">%1$d mantidas</string>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="one">O capítulo %d escrito por este lote será removido. O que já estava lá será mantido.</item>
+        <item quantity="other">Os %d capítulos escritos por este lote serão removidos. O que já estava lá será mantido.</item>
+    </plurals>
 </resources>

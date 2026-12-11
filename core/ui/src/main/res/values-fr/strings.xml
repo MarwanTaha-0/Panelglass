@@ -1116,4 +1116,24 @@
     <string name="private_exit_step_out">Quitter pour l\'instant</string>
     <string name="private_exit_close">Fermer complètement</string>
     <string name="private_return_marker">Revenir à la fenêtre privée</string>
+    <string name="reader_adboxes_turn_off">Ne plus masquer les encadrés publicitaires ici</string>
+    <string name="reader_adboxes_turn_on">Masquer les encadrés publicitaires ici</string>
+    <string name="set_hide_ad_boxes">Masquer les encadrés publicitaires dessinés par une page</string>
+    <string name="set_hide_ad_boxes_note">Indépendant du blocage publicitaire ; désactivez-le sur un site où il masque du contenu réel</string>
+    <string name="set_history_kept_title">Visites conservées</string>
+    <string name="set_history_note">Un mois de visites et les deux mille plus récentes</string>
+    <string name="set_history_kept">%1$d conservées</string>
+    <string name="studio_export_blocked_title">Ce dossier contient des fichiers que Panelglass n’a pas créés</string>
+    <string name="studio_export_blocked_body">Rien n’a été écrit. Choisissez où enregistrer cet export :</string>
+    <string name="studio_export_blocked_subfolder">Exporter dans un nouveau dossier</string>
+    <string name="studio_export_blocked_replace">Remplacer ces fichiers</string>
+    <string name="studio_export_blocked_cancel">Choisir un autre dossier</string>
+    <string name="backup_failed_too_large">Cette bibliothèque est trop volumineuse pour une sauvegarde que cette version peut restaurer. Rien n’a été enregistré.</string>
+    <string name="set_sfx_cache_title">Traductions des effets sonores</string>
+    <string name="set_sfx_cache_note">Un mois de traductions et les cinq mille plus récentes</string>
+    <string name="set_sfx_cache_count">%1$d conservées</string>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="one">Le chapitre %d écrit par cette série sera retiré. Le contenu déjà présent reste.</item>
+        <item quantity="other">Les %d chapitres écrits par cette série seront retirés. Le contenu déjà présent reste.</item>
+    </plurals>
 </resources>

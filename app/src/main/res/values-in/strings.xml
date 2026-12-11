@@ -2,4 +2,5 @@
 <resources>
     <string name="first_run_theme_title">Pilih tampilan</string>
     <string name="first_run_theme_note">Empat desain, masing-masing versi terang dan gelap. Kamu bisa mengubahnya di Pengaturan kapan saja.</string>
+    <string name="app_name">Panelglass</string>
 </resources>

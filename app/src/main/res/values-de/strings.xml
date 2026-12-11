@@ -2,4 +2,5 @@
 <resources>
     <string name="first_run_theme_title">Wähle ein Aussehen</string>
     <string name="first_run_theme_note">Vier Designs, jedes in einer hellen und einer dunklen Fassung. Du kannst das jederzeit in den Einstellungen ändern.</string>
+    <string name="app_name">Panelglass</string>
 </resources>

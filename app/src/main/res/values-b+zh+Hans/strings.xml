@@ -2,4 +2,5 @@
 <resources>
     <string name="first_run_theme_title">选择外观</string>
     <string name="first_run_theme_note">四种设计，每种都有浅色和深色版本。你可以随时在设置里更改。</string>
+    <string name="app_name">Panelglass</string>
 </resources>

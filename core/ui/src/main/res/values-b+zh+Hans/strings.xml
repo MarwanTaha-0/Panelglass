@@ -1092,4 +1092,24 @@
     <string name="private_exit_step_out">暂时离开</string>
     <string name="private_exit_close">彻底关闭</string>
     <string name="private_return_marker">返回隐私窗口</string>
+    <string name="reader_adboxes_turn_off">停止在此隐藏广告框</string>
+    <string name="reader_adboxes_turn_on">在此隐藏广告框</string>
+    <string name="set_hide_ad_boxes">隐藏网页绘制的广告框</string>
+    <string name="set_hide_ad_boxes_note">与广告拦截分开；如果它遮住了网页上的实际内容，请在该网站关闭此项</string>
+    <string name="set_history_kept_title">已保留的访问记录</string>
+    <string name="set_history_note">一个月的访问记录，以及最新的两千条</string>
+    <string name="set_history_kept">已保留 %1$d 条</string>
+    <string name="studio_export_blocked_title">此文件夹中有非 Panelglass 创建的文件</string>
+    <string name="studio_export_blocked_body">尚未写入任何内容。请选择此导出的保存位置：</string>
+    <string name="studio_export_blocked_subfolder">导出到新文件夹</string>
+    <string name="studio_export_blocked_replace">替换这些文件</string>
+    <string name="studio_export_blocked_cancel">选择其他文件夹</string>
+    <string name="backup_failed_too_large">此资料库太大，当前版本无法从备份中恢复，因此未保存任何内容。</string>
+    <string name="set_sfx_cache_title">音效翻译</string>
+    <string name="set_sfx_cache_note">保留一个月，以及最新的五千条</string>
+    <string name="set_sfx_cache_count">已保留 %1$d 条</string>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="one">此批次写入的 %d 个章节将被移除。原先已有的内容会保留。</item>
+        <item quantity="other">此批次写入的 %d 个章节将被移除。原先已有的内容会保留。</item>
+    </plurals>
 </resources>

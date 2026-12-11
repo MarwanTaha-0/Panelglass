@@ -1116,4 +1116,24 @@
     <string name="private_exit_step_out">Esci per ora</string>
     <string name="private_exit_close">Chiudi del tutto</string>
     <string name="private_return_marker">Torna alla finestra privata</string>
+    <string name="reader_adboxes_turn_off">Smetti di nascondere i riquadri pubblicitari qui</string>
+    <string name="reader_adboxes_turn_on">Nascondi qui i riquadri pubblicitari</string>
+    <string name="set_hide_ad_boxes">Nascondi i riquadri pubblicitari disegnati dalla pagina</string>
+    <string name="set_hide_ad_boxes_note">È separato dal blocco degli annunci; disattivalo su un sito dove nasconde contenuti reali</string>
+    <string name="set_history_kept_title">Visite conservate</string>
+    <string name="set_history_note">Un mese di visite e le duemila più recenti</string>
+    <string name="set_history_kept">%1$d conservate</string>
+    <string name="studio_export_blocked_title">Questa cartella contiene file non creati da Panelglass</string>
+    <string name="studio_export_blocked_body">Non è stato scritto nulla. Scegli dove salvare questa esportazione:</string>
+    <string name="studio_export_blocked_subfolder">Esporta in una nuova cartella</string>
+    <string name="studio_export_blocked_replace">Sostituisci questi file</string>
+    <string name="studio_export_blocked_cancel">Scegli un’altra cartella</string>
+    <string name="backup_failed_too_large">Questa raccolta è troppo grande per un backup ripristinabile da questa versione, quindi non è stato salvato nulla.</string>
+    <string name="set_sfx_cache_title">Traduzioni degli effetti sonori</string>
+    <string name="set_sfx_cache_note">Un mese di traduzioni e le cinquemila più recenti</string>
+    <string name="set_sfx_cache_count">%1$d conservate</string>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="one">Viene rimosso il capitolo %d scritto da questo gruppo. Quello che c’era già resta.</item>
+        <item quantity="other">Vengono rimossi i %d capitoli scritti da questo gruppo. Quello che c’era già resta.</item>
+    </plurals>
 </resources>

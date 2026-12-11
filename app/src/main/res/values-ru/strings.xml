@@ -2,4 +2,5 @@
 <resources>
     <string name="first_run_theme_title">Выберите оформление</string>
     <string name="first_run_theme_note">Четыре дизайна, каждый в светлой и тёмной версии. Это можно изменить в настройках в любой момент.</string>
+    <string name="app_name">Panelglass</string>
 </resources>

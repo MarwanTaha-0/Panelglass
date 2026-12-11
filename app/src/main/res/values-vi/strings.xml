@@ -2,4 +2,5 @@
 <resources>
     <string name="first_run_theme_title">Chọn giao diện</string>
     <string name="first_run_theme_note">Bốn thiết kế, mỗi loại có bản sáng và bản tối. Bạn có thể đổi trong Cài đặt bất cứ lúc nào.</string>
+    <string name="app_name">Panelglass</string>
 </resources>

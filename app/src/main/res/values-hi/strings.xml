@@ -2,4 +2,5 @@
 <resources>
     <string name="first_run_theme_title">एक रूप चुनें</string>
     <string name="first_run_theme_note">चार डिज़ाइन, हर एक हल्के और गहरे रूप में। आप इसे कभी भी सेटिंग्स में बदल सकते हैं।</string>
+    <string name="app_name">Panelglass</string>
 </resources>

@@ -2,4 +2,5 @@
 <resources>
     <string name="first_run_theme_title">Scegli un aspetto</string>
     <string name="first_run_theme_note">Quattro design, ognuno in versione chiara e scura. Puoi cambiarlo in Impostazioni quando vuoi.</string>
+    <string name="app_name">Panelglass</string>
 </resources>
