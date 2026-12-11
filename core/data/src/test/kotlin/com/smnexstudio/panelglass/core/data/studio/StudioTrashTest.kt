@@ -103,6 +103,27 @@ class StudioTrashTest {
         assertNotNull(StudioTrash(files).readSnapshot(entry.id)!!.chapters.single().pages.first().bubbles.single())
     }
 
+    /**
+     * An entry's size is what its own directory holds, the rows included.
+     *
+     * The bytes were the page files alone, so the cap measured a trash that was really bigger than its index said: a
+     * snapshot holds every page row and every bubble row of what was deleted, in a rows.json beside the art.
+     */
+    @Test fun anEntrysBytesCountTheRowsBesideItsPages() = runBlocking {
+        val dao = db.studio()
+        val mangaId = series(chapters = 2, pages = 3)
+        val pageBytes = dao.pagesOfManga(mangaId).sumOf { files.pageBytes(it.dir) }
+
+        repo.deleteManga(dao.manga(mangaId)!!)
+
+        val entry = repo.trashEntries.value.single()
+        val rows = File(files.trashDir(entry.id), StudioTrash.ROWS)
+        assertTrue("the entry keeps its rows", rows.isFile)
+        assertTrue("and they are not nothing beside the art", rows.length() > 0)
+        assertEquals("the entry's bytes are what its directory holds", files.trashBytes(entry.id), entry.bytes)
+        assertTrue("which is more than the page files alone", entry.bytes > pageBytes)
+    }
+
     @Test fun restoringASeriesBringsBackItsChaptersPagesLetteringAndCover() = runBlocking {
         val dao = db.studio()
         val mangaId = series(chapters = 2, pages = 2)

@@ -164,8 +164,6 @@ class StudioRepository @Inject constructor(
                 TrashedChapter(c, pagesOf[c.id].orEmpty().map { p -> TrashedPage(p, bubblesOf[p.id].orEmpty()) })
             },
         )
-        // Bytes are counted before anything moves: after the move they are the trash's, not the library's.
-        var bytes = pages.sumOf { files.pageBytes(it.dir) } + files.cover(manga.id).length()
         var pageCount = pages.size
         val index = trash.load().toMutableList()
         // The files go into the trash before a single row is deleted, and a move that failed stops the delete here: a
@@ -189,7 +187,6 @@ class StudioRepository @Inject constructor(
             snapshot = snapshot.merge(other)
             trash.delete(e.id)
             index.remove(e)
-            bytes += e.bytes
             pageCount += e.pages
         }
         // Only now that every page folder is where a restore can find it: the cache entries, the rows, then the entry.
@@ -202,8 +199,12 @@ class StudioRepository @Inject constructor(
         if (!trash.writeSnapshot(id, snapshot)) refuseDelete(id, moved, moved)
         db.withTransaction { dao.deleteManga(manga) } // pages and bubbles go with it (foreign keys cascade)
         val cover = files.moveCoverToTrash(id, manga.id)
+        // What the entry takes on the phone, measured from the entry's own directory once everything is in it: its page
+        // folders, its cover, and the rows.json that describes them. The page files alone left the rows out, and a
+        // snapshot holds every page row and every bubble row of what was deleted, so the cap measured a trash that was
+        // larger than it said - tens of megabytes larger on a library's worth of entries.
         index += TrashEntry(
-            id = id, kind = TrashKind.MANGA, title = manga.title, deletedAt = now, bytes = bytes,
+            id = id, kind = TrashKind.MANGA, title = manga.title, deletedAt = now, bytes = files.trashBytes(id),
             pages = pageCount, chapters = snapshot.chapters.size, dirs = moved, cover = cover,
         )
         settle(index)
@@ -228,7 +229,6 @@ class StudioRepository @Inject constructor(
         var snapshot = TrashSnapshot(
             chapters = listOf(TrashedChapter(chapter, pages.map { p -> TrashedPage(p, bubblesOf[p.id].orEmpty()) })),
         )
-        var bytes = pages.sumOf { files.pageBytes(it.dir) }
         var pageCount = pages.size
         val index = trash.load().toMutableList()
         // The files first, as in [deleteManga]: nothing is deleted until the trash really holds what it says it does.
@@ -249,7 +249,6 @@ class StudioRepository @Inject constructor(
             snapshot = snapshot.merge(other)
             trash.delete(e.id)
             index.remove(e)
-            bytes += e.bytes
             pageCount += e.pages
         }
         dao.manga(chapter.mangaId)?.let { forgetSfx(bubbles, it) }
@@ -259,9 +258,10 @@ class StudioRepository @Inject constructor(
             dao.deleteChapter(chapter)
             renumberChapters(chapter.mangaId)
         }
+        // The entry's own directory, rows and all: what it takes on the phone, not the page files alone.
         index += TrashEntry(
             id = id, kind = TrashKind.CHAPTER, title = dao.manga(chapter.mangaId)?.title.orEmpty(),
-            number = chapter.number, chapterTitle = chapter.title, deletedAt = now, bytes = bytes,
+            number = chapter.number, chapterTitle = chapter.title, deletedAt = now, bytes = files.trashBytes(id),
             pages = pageCount, dirs = moved,
         )
         settle(index)
@@ -332,7 +332,6 @@ class StudioRepository @Inject constructor(
                 TrashedChapter(c, pagesOf[c.id].orEmpty().map { p -> TrashedPage(p, bubblesOf[p.id].orEmpty()) })
             },
         )
-        val bytes = pages.sumOf { files.pageBytes(it.dir) }
         // The files first, as in [deleteManga]: a page whose art could not move keeps its row, so nothing is lost.
         val step = files.moveToTrash(id, pages.map { it.dir })
         if (!step.complete) refuseDelete(id, step.moved, step.failed)
@@ -348,9 +347,10 @@ class StudioRepository @Inject constructor(
         }
         val first = chapters.first()
         val index = trash.load().toMutableList()
+        // The entry's own directory, rows and all: what it takes on the phone, not the page files alone.
         index += TrashEntry(
             id = id, kind = TrashKind.PAGES, title = dao.manga(first.mangaId)?.title.orEmpty(),
-            number = first.number, chapterTitle = first.title, deletedAt = now, bytes = bytes,
+            number = first.number, chapterTitle = first.title, deletedAt = now, bytes = files.trashBytes(id),
             pages = pages.size, dirs = step.moved,
         )
         settle(index)

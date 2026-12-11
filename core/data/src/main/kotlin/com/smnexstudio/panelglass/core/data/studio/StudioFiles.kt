@@ -164,8 +164,14 @@ class StudioFiles(
         return move(from, cover(mangaId))
     }
 
-    // Unused today: an entry's bytes are counted when it is deleted. Kept for a recount of what an entry holds on disk.
-    /** Bytes an entry's directory holds, files and rows together: what the trash screen reports for it. */
+    /**
+     * Bytes an entry's directory holds, files and rows together: what the trash screen reports for it, and what the
+     * cap is measured against.
+     *
+     * Measured from the entry rather than added up as the delete goes, because the rows are written after the page
+     * files are counted and are part of what the entry takes: a snapshot holds every page row and every bubble row of
+     * what was deleted, so a total of the page files alone was a trash that was bigger than its own index said.
+     */
     fun trashBytes(entryId: String): Long =
         runCatching { trashDir(entryId).walkTopDown().filter { it.isFile }.sumOf { it.length() } }.getOrDefault(0)
 
