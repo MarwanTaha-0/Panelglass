@@ -70,7 +70,7 @@ class ImageImporterTest {
     @Test fun aTurnedJpegIsReEncodedInsteadOfCopied() {
         val staged = stager(transcoder = UprightFake())
             .stage("photo.jpg", Fixtures.jpeg(800, 1200, exifBytes = 10).inputStream())
-        val page = (staged as PageStager.Result.Staged).page
+        val page = (staged as PageStager.Result.Staged).page.page
         assertTrue(page.file.endsWith("/original.png"), page.file)
         assertEquals(1200 to 800, page.width to page.height)
     }
