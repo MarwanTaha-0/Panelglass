@@ -77,6 +77,12 @@ class ArchiveReader(private val limits: ImportLimits, private val scratch: File)
         }
 
         private fun zip(channel: SeekableByteChannel, prefix: String, depth: Int) {
+            // The whole index is built before the cap below can be applied to it, and building it is exactly what a file
+            // declaring half a million entries costs the heap. The count the file's own end record declares is read
+            // first, so that file is refused instead of killing the app that opened it.
+            declaredEntries(channel)?.let { declared ->
+                if (entries + declared > limits.maxEntries) throw ImportRefused(ImportRefused.Reason.TOO_MANY_ENTRIES)
+            }
             val zf = try {
                 ZipFile.builder().setSeekableByteChannel(channel).get()
             } catch (e: IOException) {
@@ -366,6 +372,89 @@ class ArchiveReader(private val limits: ImportLimits, private val scratch: File)
         private val NAME_CHARSETS = listOf("UTF-8", "Shift_JIS", "GB18030")
     }
 }
+
+/**
+ * How many entries a zip's own index declares, or null when the file's end carries no record that can be read.
+ *
+ * Null is never a refusal: an archive whose index is broken or missing is answered by the reader that builds it. This
+ * exists only so a file declaring more entries than the cap allows is refused before that index is built.
+ *
+ * The last [END_WINDOW] bytes are read and the channel is left at position 0. A zip with more than 65535 entries cannot
+ * say so in the classic record, so it carries a Zip64 one, with a locator just before it pointing at that record; the
+ * locator is followed, because a file with half a million entries is exactly the case this is here for.
+ */
+internal fun declaredEntries(channel: SeekableByteChannel): Long? {
+    val size = runCatching { channel.size() }.getOrNull() ?: return null
+    if (size < EOCD_MIN) return null
+    val window = minOf(size, END_WINDOW.toLong()).toInt()
+    val buffer = ByteBuffer.allocate(window)
+    val read = try {
+        channel.position(size - window)
+        while (buffer.hasRemaining() && channel.read(buffer) > 0) Unit
+        buffer.position()
+    } catch (e: IOException) {
+        return null
+    } finally {
+        runCatching { channel.position(0) }
+    }
+    val bytes = buffer.array()
+    val eocd = lastSignature(bytes, read, EOCD_SIG) ?: return null
+    if (eocd + EOCD_MIN > read) return null
+    val declared = le16(bytes, eocd + 10)
+    if (declared != ZIP64_COUNT) return declared.toLong()
+    val locator = lastSignature(bytes, read, ZIP64_LOCATOR_SIG) ?: return declared.toLong()
+    if (locator + 20 > read) return declared.toLong()
+    return zip64Entries(channel, le64(bytes, locator + 8)) ?: declared.toLong()
+}
+
+/** The entry count in the Zip64 end record at [at], or null when there is no record there; the channel is left at 0. */
+private fun zip64Entries(channel: SeekableByteChannel, at: Long): Long? = try {
+    val record = ByteBuffer.allocate(ZIP64_EOCD_MIN)
+    channel.position(at)
+    while (record.hasRemaining() && channel.read(record) > 0) Unit
+    val bytes = record.array()
+    if (record.position() < ZIP64_EOCD_MIN || le32(bytes, 0) != ZIP64_EOCD_SIG) null else le64(bytes, 32)
+} catch (e: Exception) {
+    null
+} finally {
+    runCatching { channel.position(0) }
+}
+
+/** The last [signature] in [bytes], searching back from [end]; null when it is not there. */
+private fun lastSignature(bytes: ByteArray, end: Int, signature: Int): Int? {
+    for (at in end - 4 downTo 0) {
+        if (le32(bytes, at) == signature) return at
+    }
+    return null
+}
+
+private fun le16(b: ByteArray, at: Int): Int = (b[at].toInt() and 0xFF) or ((b[at + 1].toInt() and 0xFF) shl 8)
+
+private fun le32(b: ByteArray, at: Int): Int = le16(b, at) or (le16(b, at + 2) shl 16)
+
+private fun le64(b: ByteArray, at: Int): Long {
+    var v = 0L
+    for (i in 7 downTo 0) v = (v shl 8) or (b[at + i].toLong() and 0xFF)
+    return v
+}
+
+/** The end-of-central-directory record: a signature and 18 bytes of counts, sizes and a comment's length. */
+private const val EOCD_MIN = 22
+private const val EOCD_SIG = 0x06054B50
+private const val ZIP64_LOCATOR_SIG = 0x07064B50
+private const val ZIP64_EOCD_SIG = 0x06064B50
+
+/** The shortest Zip64 end record: 12 bytes of sizes and versions, then the counts. */
+private const val ZIP64_EOCD_MIN = 56
+
+/** A classic record's count when the real one is in the Zip64 record: the field cannot say more than this. */
+private const val ZIP64_COUNT = 0xFFFF
+
+/**
+ * How far back the record is looked for: a 64 KiB window plus the record's own length, because a zip may carry a
+ * comment of up to 65535 bytes after it.
+ */
+private const val END_WINDOW = 64 * 1024 + EOCD_MIN
 
 /**
  * Up to [n] bytes, fewer only at the end of the stream. `InputStream.readNBytes` would do, but it is API 33 and the

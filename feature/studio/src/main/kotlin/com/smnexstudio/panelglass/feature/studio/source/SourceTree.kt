@@ -123,6 +123,11 @@ class SystemSourceTree @Inject constructor(@ApplicationContext private val conte
         } catch (e: RuntimeException) {
             // commons-compress throws its own unchecked exceptions (a 7z header needing more memory than allowed).
             null
+        } catch (e: OutOfMemoryError) {
+            // An archive can cost the heap its memory before its index is read (a file declaring half a million
+            // entries), and an Error is what nothing above this catches: the Mihon screen would die on every open. One
+            // chapter with no page count is what the row can say, and the rest of the series still lists.
+            null
         }
     }
 

@@ -50,6 +50,27 @@ class ArchiveImporterTest {
 
     private fun pageDirs() = File(tmp, "studio/pages").listFiles()?.map { it.name }.orEmpty()
 
+    /** Where [zip]'s end-of-central-directory record starts, found the way a reader finds it: from the end. */
+    private fun eocdAt(zip: ByteArray): Int =
+        (zip.size - 22 downTo 0).first { at ->
+            zip[at] == 0x50.toByte() && zip[at + 1] == 0x4B.toByte() &&
+                zip[at + 2] == 0x05.toByte() && zip[at + 3] == 0x06.toByte()
+        }
+
+    /** Little-endian fields, as every count and size in a zip's index is written. */
+    private fun le16(b: ByteArray, at: Int, v: Int) {
+        b[at] = v.toByte()
+        b[at + 1] = (v ushr 8).toByte()
+    }
+
+    private fun le32(b: ByteArray, at: Int, v: Int) {
+        for (i in 0..3) b[at + i] = (v ushr (8 * i)).toByte()
+    }
+
+    private fun le64(b: ByteArray, at: Int, v: Long) {
+        for (i in 0..7) b[at + i] = (v ushr (8 * i)).toByte()
+    }
+
     // --- zip, as before ---
 
     @Test fun pagesAreOrderedNaturally() {
@@ -130,6 +151,44 @@ class ArchiveImporterTest {
     @Test fun tooManyEntriesIsRefused() {
         val limits = ImportLimits(maxEntries = 5)
         assertEquals(ImportRefused.Reason.TOO_MANY_ENTRIES, refused(Fixtures.zip((1..6).map { "$it.txt" to ByteArray(1) }), limits))
+    }
+
+    @Test fun theCountAnIndexDeclaresIsReadFromItsEndRecord() {
+        val zip = Fixtures.zip(listOf("1.png" to Fixtures.png(10, 10), "2.png" to Fixtures.png(10, 10)))
+        assertEquals(2L, declaredEntries(SeekableInMemoryByteChannel(zip)) ?: -1L)
+    }
+
+    /**
+     * A file whose record says far more entries than are really in it: building its index would read two, so the
+     * declaration is the only thing that can refuse it - and the heap is what pays for finding out the other way.
+     */
+    @Test fun anIndexThatDeclaresMoreEntriesThanTheCapIsRefusedBeforeItIsBuilt() {
+        val zip = Fixtures.zip((1..2).map { "$it.txt" to ByteArray(1) })
+        val at = eocdAt(zip)
+        // Both count fields, entries on this disk and in total: 40 000 entries.
+        le16(zip, at + 8, 40_000)
+        le16(zip, at + 10, 40_000)
+        assertEquals(ImportRefused.Reason.TOO_MANY_ENTRIES, refused(zip, ImportLimits(maxEntries = 5)))
+    }
+
+    /**
+     * More than 65535 entries cannot be counted in a classic end record, so such a zip writes 0xFFFF there and the real
+     * count in a Zip64 record, with a locator between them: this is the shape of the archive that must be refused.
+     */
+    @Test fun aZip64IndexIsFollowedToTheCountItCarries() {
+        val zip = Fixtures.zip(listOf("1.png" to Fixtures.png(10, 10)))
+        val at = eocdAt(zip)
+        val body = zip.copyOfRange(0, at)
+        val record = ByteArray(56).also { le32(it, 0, 0x06064B50); le64(it, 32, 500_000) }
+        val locator = ByteArray(20).also { le32(it, 0, 0x07064B50); le64(it, 8, body.size.toLong()) }
+        val eocd = zip.copyOfRange(at, zip.size).also {
+            le16(it, 8, 0xFFFF)
+            le16(it, 10, 0xFFFF)
+        }
+        val built = body + record + locator + eocd
+
+        assertEquals(500_000L, declaredEntries(SeekableInMemoryByteChannel(built)) ?: -1L)
+        assertEquals(ImportRefused.Reason.TOO_MANY_ENTRIES, refused(built, ImportLimits(maxEntries = 5)))
     }
 
     @Test fun tooManyPixelsIsSkippedNotImported() {
