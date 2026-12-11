@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -74,7 +75,12 @@ fun SeriesMemorySheet(
     val close = { onNotes(draft); onDismiss() }
 
     ModalBottomSheet(onDismissRequest = close, containerColor = Tokens.Card, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding()) {
+        // A keyboard over this sheet used to cover the notes field and the Save button under it: the sheet is not
+        // resized for the keyboard, so it makes room for it the way every other sheet here does.
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
+                .padding(bottom = 20.dp).imePadding().navigationBarsPadding(),
+        ) {
             Text(stringResource(R.string.memory_title), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
             Text(
                 stringResource(R.string.memory_scope, scope), fontFamily = headingFont(), fontSize = 12.5.sp, color = Tokens.InkSoft,
