@@ -1093,6 +1093,7 @@
     <string name="studio_trash_restore_snapshot_gone">Die Daten dazu sind nicht mehr gespeichert, deshalb kann es nicht zurück.</string>
     <string name="studio_trash_swept_age">%1$s wurde entfernt: fünfzehn Tage waren vorbei.</string>
     <string name="studio_trash_swept_cap">%1$s wurde entfernt: der Papierkorb war über %2$s.</string>
+    <string name="studio_trash_unreadable">Der Papierkorb konnte nicht gelesen werden, deshalb wurde nichts entfernt. Deine Seiten sind noch da.</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d Eintrag</item>
         <item quantity="other">%d Einträge</item>

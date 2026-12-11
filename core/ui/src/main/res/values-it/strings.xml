@@ -1093,6 +1093,7 @@
     <string name="studio_trash_restore_snapshot_gone">I suoi dati non sono più salvati, quindi non può tornare.</string>
     <string name="studio_trash_swept_age">%1$s è stato rimosso: erano passati quindici giorni.</string>
     <string name="studio_trash_swept_cap">%1$s è stato rimosso: il cestino superava %2$s.</string>
+    <string name="studio_trash_unreadable">Non è stato possibile leggere il cestino, quindi non è stato rimosso nulla. Le tue pagine sono ancora lì.</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementi</item>

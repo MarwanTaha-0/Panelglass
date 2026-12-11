@@ -1093,6 +1093,7 @@
     <string name="studio_trash_restore_snapshot_gone">Os dados dele não estão mais guardados, então não pode voltar.</string>
     <string name="studio_trash_swept_age">%1$s foi removido: já tinham passado quinze dias.</string>
     <string name="studio_trash_swept_cap">%1$s foi removido: a lixeira passava de %2$s.</string>
+    <string name="studio_trash_unreadable">Não foi possível ler o lixo, por isso nada foi removido. As tuas páginas continuam lá.</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d itens</item>

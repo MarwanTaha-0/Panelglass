@@ -1069,6 +1069,7 @@
     <string name="studio_trash_restore_snapshot_gone">元のデータが保存されていないため戻せません。</string>
     <string name="studio_trash_swept_age">%1$s を削除しました。15 日経過していました。</string>
     <string name="studio_trash_swept_cap">%1$s を削除しました。ゴミ箱が %2$s を超えていました。</string>
+    <string name="studio_trash_unreadable">ゴミ箱を読み取れなかったため、何も削除していません。ページはそのまま残っています。</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d 件</item>
         <item quantity="other">%d 件</item>

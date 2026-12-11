@@ -1069,6 +1069,7 @@
     <string name="studio_trash_restore_snapshot_gone">ข้อมูลเดิมไม่ได้ถูกเก็บไว้แล้ว จึงกู้คืนไม่ได้</string>
     <string name="studio_trash_swept_age">ลบ %1$s แล้ว: ครบ 15 วัน</string>
     <string name="studio_trash_swept_cap">ลบ %1$s แล้ว: ถังขยะเกิน %2$s</string>
+    <string name="studio_trash_unreadable">อ่านถังขยะไม่ได้ จึงไม่ได้ลบอะไรเลย หน้าของคุณยังอยู่</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d รายการ</item>
         <item quantity="other">%d รายการ</item>

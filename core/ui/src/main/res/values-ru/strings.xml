@@ -1141,6 +1141,7 @@
     <string name="studio_trash_restore_snapshot_gone">Её данные больше не сохранены, поэтому вернуть нельзя.</string>
     <string name="studio_trash_swept_age">%1$s удалено: прошло пятнадцать дней.</string>
     <string name="studio_trash_swept_cap">%1$s удалено: корзина превышала %2$s.</string>
+    <string name="studio_trash_unreadable">Корзину не удалось прочитать, поэтому ничего не удалено. Твои страницы на месте.</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d объект</item>
         <item quantity="other">%d объектов</item>

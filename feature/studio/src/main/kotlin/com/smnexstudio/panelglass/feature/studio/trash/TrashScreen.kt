@@ -180,6 +180,16 @@ private fun SweptCard(sweep: TrashSweep) {
     val context = LocalContext.current
     TokenCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
         Column(Modifier.fillMaxWidth().padding(14.dp)) {
+            // A sweep that could not read the index removed nothing. Saying so is the whole point: the trash is intact,
+            // and a card that draws empty reads as "the sweep found nothing to remove", which is the opposite.
+            if (sweep.unreadable) {
+                Text(
+                    stringResource(UiR.string.studio_trash_unreadable),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Tokens.ErrorText,
+                )
+                Spacer(Modifier.height(4.dp))
+            }
             sweep.byAge.forEach { e ->
                 Text(numberedString(UiR.string.studio_trash_swept_age, e.title), style = MaterialTheme.typography.bodySmall, color = Tokens.Ink)
                 Spacer(Modifier.height(4.dp))

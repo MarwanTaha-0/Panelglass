@@ -1093,6 +1093,7 @@
     <string name="studio_trash_restore_snapshot_gone">इसका डेटा अब सहेजा नहीं गया है, इसलिए यह वापस नहीं आ सकता।</string>
     <string name="studio_trash_swept_age">%1$s हटाया गया: पंद्रह दिन पूरे हो गए थे।</string>
     <string name="studio_trash_swept_cap">%1$s हटाया गया: बिन %2$s से बड़ा था।</string>
+    <string name="studio_trash_unreadable">कचरा पढ़ा नहीं जा सका, इसलिए कुछ भी हटाया नहीं गया। आपके पेज अभी भी हैं।</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d आइटम</item>
         <item quantity="other">%d आइटम</item>

@@ -1067,6 +1067,7 @@
     <string name="studio_trash_restore_snapshot_gone">Datanya tidak lagi tersimpan, jadi tidak bisa kembali.</string>
     <string name="studio_trash_swept_age">%1$s dihapus: sudah lima belas hari.</string>
     <string name="studio_trash_swept_cap">%1$s dihapus: tempat sampah melewati %2$s.</string>
+    <string name="studio_trash_unreadable">Tong sampah tidak bisa dibaca, jadi tidak ada yang dihapus. Halamanmu masih ada.</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d item</item>

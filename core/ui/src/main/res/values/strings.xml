@@ -1143,6 +1143,7 @@
     <string name="studio_trash_restore_snapshot_gone">What it was made of is no longer saved, so it cannot go back.</string>
     <string name="studio_trash_swept_age">%1$s was removed: fifteen days had passed.</string>
     <string name="studio_trash_swept_cap">%1$s was removed: the trash was over %2$s.</string>
+    <string name="studio_trash_unreadable">The trash could not be read, so nothing was removed. Your pages are still there.</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>

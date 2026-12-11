@@ -1069,6 +1069,7 @@
     <string name="studio_trash_restore_snapshot_gone">它的原始数据已不再保存，无法恢复。</string>
     <string name="studio_trash_swept_age">已移除 %1$s：已满十五天。</string>
     <string name="studio_trash_swept_cap">已移除 %1$s：回收站超过了 %2$s。</string>
+    <string name="studio_trash_unreadable">无法读取回收站，因此没有删除任何内容。你的页面还在。</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d 项</item>
         <item quantity="other">%d 项</item>

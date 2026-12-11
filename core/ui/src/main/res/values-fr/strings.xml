@@ -1093,6 +1093,7 @@
     <string name="studio_trash_restore_snapshot_gone">Ses données ne sont plus conservées, il ne peut donc pas revenir.</string>
     <string name="studio_trash_swept_age">%1$s a été retiré : quinze jours étaient passés.</string>
     <string name="studio_trash_swept_cap">%1$s a été retiré : la corbeille dépassait %2$s.</string>
+    <string name="studio_trash_unreadable">La corbeille n\'a pas pu être lue, donc rien n\'a été supprimé. Tes pages sont toujours là.</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d élément</item>
         <item quantity="other">%d éléments</item>

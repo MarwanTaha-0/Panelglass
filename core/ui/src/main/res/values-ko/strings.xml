@@ -1069,6 +1069,7 @@
     <string name="studio_trash_restore_snapshot_gone">원본 데이터가 더 이상 저장되어 있지 않아 되돌릴 수 없습니다.</string>
     <string name="studio_trash_swept_age">%1$s을(를) 삭제했습니다. 15일이 지났습니다.</string>
     <string name="studio_trash_swept_cap">%1$s을(를) 삭제했습니다. 휴지통이 %2$s을(를) 넘었습니다.</string>
+    <string name="studio_trash_unreadable">휴지통을 읽을 수 없어 아무것도 삭제하지 않았습니다. 페이지는 그대로 있습니다.</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d개</item>
         <item quantity="other">%d개</item>

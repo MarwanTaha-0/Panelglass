@@ -1069,6 +1069,7 @@
     <string name="studio_trash_restore_snapshot_gone">Dữ liệu của nó không còn được lưu nên không thể khôi phục.</string>
     <string name="studio_trash_swept_age">Đã gỡ %1$s: đã qua mười lăm ngày.</string>
     <string name="studio_trash_swept_cap">Đã gỡ %1$s: thùng rác vượt %2$s.</string>
+    <string name="studio_trash_unreadable">Không đọc được thùng rác nên chưa xoá gì. Các trang của bạn vẫn còn.</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d mục</item>
         <item quantity="other">%d mục</item>

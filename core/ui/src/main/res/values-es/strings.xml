@@ -1093,6 +1093,7 @@
     <string name="studio_trash_restore_snapshot_gone">Sus datos ya no están guardados, así que no puede volver.</string>
     <string name="studio_trash_swept_age">Se quitó %1$s: habían pasado quince días.</string>
     <string name="studio_trash_swept_cap">Se quitó %1$s: la papelera superaba %2$s.</string>
+    <string name="studio_trash_unreadable">No se pudo leer la papelera, así que no se eliminó nada. Tus páginas siguen ahí.</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementos</item>
