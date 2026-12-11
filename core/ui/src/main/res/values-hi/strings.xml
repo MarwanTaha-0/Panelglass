@@ -49,6 +49,7 @@
     <string name="library_all_sites">सभी साइटें</string>
     <string name="library_add_site_row">+ साइट जोड़ें</string>
     <string name="library_empty">अभी कोई साइट नहीं है। आप जो कॉमिक साइटें पढ़ते हैं उन्हें जोड़ें; Panelglass कभी भी डिफ़ॉल्ट सूची के साथ नहीं आता।</string>
+    <string name="library_no_match">“%1$s” से मेल खाती कोई साइट नहीं</string>
     <string name="site_add_title">साइट जोड़ें</string>
     <string name="site_url">URL</string>
     <string name="site_name">नाम</string>

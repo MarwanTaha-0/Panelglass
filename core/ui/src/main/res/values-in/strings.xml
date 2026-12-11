@@ -49,6 +49,7 @@
     <string name="library_all_sites">Semua situs</string>
     <string name="library_add_site_row">+ Tambah situs</string>
     <string name="library_empty">Belum ada situs. Tambahkan situs komik yang Anda baca; Panelglass tidak pernah menyertakan daftar bawaan.</string>
+    <string name="library_no_match">Tidak ada situs yang cocok dengan “%1$s”</string>
     <string name="site_add_title">Tambah situs</string>
     <string name="site_url">URL</string>
     <string name="site_name">Nama</string>

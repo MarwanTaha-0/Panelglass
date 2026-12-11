@@ -49,6 +49,7 @@
     <string name="library_all_sites">เว็บไซต์ทั้งหมด</string>
     <string name="library_add_site_row">+ เพิ่มเว็บไซต์</string>
     <string name="library_empty">ยังไม่มีเว็บไซต์ เพิ่มเว็บการ์ตูนที่คุณอ่าน Panelglass ไม่มีรายการเว็บไซต์เริ่มต้นให้</string>
+    <string name="library_no_match">ไม่มีเว็บไซต์ที่ตรงกับ “%1$s”</string>
     <string name="site_add_title">เพิ่มเว็บไซต์</string>
     <string name="site_url">URL</string>
     <string name="site_name">ชื่อ</string>

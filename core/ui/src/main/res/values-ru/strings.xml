@@ -49,6 +49,7 @@
     <string name="library_all_sites">Все сайты</string>
     <string name="library_add_site_row">+ Добавить сайт</string>
     <string name="library_empty">Сайтов пока нет. Добавьте сайты с комиксами, которые вы читаете: Panelglass не поставляется со списком по умолчанию.</string>
+    <string name="library_no_match">Нет сайта, совпадающего с «%1$s»</string>
     <string name="site_add_title">Добавить сайт</string>
     <string name="site_url">URL</string>
     <string name="site_name">Название</string>

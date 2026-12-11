@@ -63,6 +63,7 @@
     <string name="library_all_sites">All sites</string>
     <string name="library_add_site_row">+ Add site</string>
     <string name="library_empty">No sites yet. Add the comic sites you read; Panelglass never ships a default list.</string>
+    <string name="library_no_match">No site matches “%1$s”</string>
     <string name="site_add_title">Add site</string>
     <string name="site_url">URL</string>
     <string name="site_name">Name</string>

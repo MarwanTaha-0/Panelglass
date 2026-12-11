@@ -49,6 +49,7 @@
     <string name="library_all_sites">Tous les sites</string>
     <string name="library_add_site_row">+ Ajouter un site</string>
     <string name="library_empty">Aucun site pour l’instant. Ajoutez les sites de BD que vous lisez ; Panelglass ne fournit jamais de liste par défaut.</string>
+    <string name="library_no_match">Aucun site ne correspond à « %1$s »</string>
     <string name="site_add_title">Ajouter un site</string>
     <string name="site_url">URL</string>
     <string name="site_name">Nom</string>

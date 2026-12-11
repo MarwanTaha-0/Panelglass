@@ -49,6 +49,7 @@
     <string name="library_all_sites">所有網站</string>
     <string name="library_add_site_row">+ 新增網站</string>
     <string name="library_empty">還沒有網站。新增你常看的漫畫網站；Panelglass 不附帶任何預設網站清單。</string>
+    <string name="library_no_match">沒有符合「%1$s」的網站</string>
     <string name="site_add_title">新增網站</string>
     <string name="site_url">網址</string>
     <string name="site_name">名稱</string>

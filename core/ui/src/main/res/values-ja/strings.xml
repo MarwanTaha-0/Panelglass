@@ -49,6 +49,7 @@
     <string name="library_all_sites">すべてのサイト</string>
     <string name="library_add_site_row">+ サイトを追加</string>
     <string name="library_empty">まだサイトがありません。読んでいるコミックサイトを追加してください。Panelglass にはサイトの初期リストはありません。</string>
+    <string name="library_no_match">「%1$s」に一致するサイトはありません</string>
     <string name="site_add_title">サイトを追加</string>
     <string name="site_url">URL</string>
     <string name="site_name">名前</string>

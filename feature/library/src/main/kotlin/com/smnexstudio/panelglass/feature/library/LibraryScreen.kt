@@ -73,6 +73,7 @@ import com.smnexstudio.panelglass.core.ui.PrivateWindowStatus
 import com.smnexstudio.panelglass.core.ui.PanelCard
 import com.smnexstudio.panelglass.core.ui.SkeletonCard
 import com.smnexstudio.panelglass.core.ui.themeBackground
+import com.smnexstudio.panelglass.core.ui.numberedString
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.graphics.Color
@@ -102,7 +103,10 @@ fun LibraryScreen(
     var configuring by remember { mutableStateOf<Site?>(null) }
     var opening by remember { mutableStateOf<Site?>(null) }
 
-    val filtered = if (query.isBlank()) sites else sites.filter { it.name.contains(query, true) || it.host.contains(query, true) }
+    // A keyboard's own suggestion leaves a space behind the word, and a space was part of what the list was matched
+    // against: the field showed a site the list below said did not exist. The space is not part of the search.
+    val needle = query.trim()
+    val filtered = if (needle.isEmpty()) sites else sites.filter { it.name.contains(needle, true) || it.host.contains(needle, true) }
     val pinned = filtered.filter { it.pinned }
     val rest = filtered.filter { !it.pinned }
 
@@ -197,6 +201,14 @@ fun LibraryScreen(
             else if (sites.isEmpty()) item {
                 Text(
                     stringResource(UiR.string.library_empty),
+                    style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft,
+                    modifier = Modifier.padding(16.dp),
+                )
+            } else if (filtered.isEmpty()) item {
+                // Sites are there, none of them matches what he typed. Saying nothing left a heading with an empty
+                // list under it, and saying "add your first site" would be about a different screen than this one.
+                Text(
+                    numberedString(UiR.string.library_no_match, needle),
                     style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft,
                     modifier = Modifier.padding(16.dp),
                 )

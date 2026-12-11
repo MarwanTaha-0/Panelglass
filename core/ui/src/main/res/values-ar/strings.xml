@@ -51,6 +51,7 @@
     <string name="library_all_sites">كل المواقع</string>
     <string name="library_add_site_row">+ إضافة موقع</string>
     <string name="library_empty">لا توجد مواقع بعد. أضِف مواقع القصص المصوّرة التي تقرؤها؛ لا يتضمّن Panelglass أي قائمة مواقع جاهزة.</string>
+    <string name="library_no_match">لا يوجد موقع يطابق “%1$s”</string>
     <string name="site_add_title">إضافة موقع</string>
     <string name="site_url">عنوان URL</string>
     <string name="site_name">الاسم</string>

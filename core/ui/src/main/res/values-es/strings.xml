@@ -49,6 +49,7 @@
     <string name="library_all_sites">Todos los sitios</string>
     <string name="library_add_site_row">+ Añadir sitio</string>
     <string name="library_empty">Todavía no hay sitios. Añade los sitios de cómics que lees; Panelglass nunca incluye una lista predeterminada.</string>
+    <string name="library_no_match">Ningún sitio coincide con «%1$s»</string>
     <string name="site_add_title">Añadir sitio</string>
     <string name="site_url">URL</string>
     <string name="site_name">Nombre</string>

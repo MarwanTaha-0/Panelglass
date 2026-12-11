@@ -49,6 +49,7 @@
     <string name="library_all_sites">Tất cả trang web</string>
     <string name="library_add_site_row">+ Thêm trang web</string>
     <string name="library_empty">Chưa có trang web nào. Hãy thêm các trang truyện tranh bạn đọc; Panelglass không bao giờ kèm sẵn danh sách mặc định.</string>
+    <string name="library_no_match">Không có trang nào khớp với “%1$s”</string>
     <string name="site_add_title">Thêm trang web</string>
     <string name="site_url">URL</string>
     <string name="site_name">Tên</string>

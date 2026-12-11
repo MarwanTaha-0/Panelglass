@@ -49,6 +49,7 @@
     <string name="library_all_sites">모든 사이트</string>
     <string name="library_add_site_row">+ 사이트 추가</string>
     <string name="library_empty">아직 사이트가 없습니다. 읽고 있는 만화 사이트를 추가하세요. Panelglass는 기본 사이트 목록을 제공하지 않습니다.</string>
+    <string name="library_no_match">“%1$s”와 일치하는 사이트가 없습니다</string>
     <string name="site_add_title">사이트 추가</string>
     <string name="site_url">URL</string>
     <string name="site_name">이름</string>

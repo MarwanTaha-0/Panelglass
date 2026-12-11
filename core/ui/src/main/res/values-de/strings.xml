@@ -49,6 +49,7 @@
     <string name="library_all_sites">Alle Websites</string>
     <string name="library_add_site_row">+ Website hinzufügen</string>
     <string name="library_empty">Noch keine Websites. Füge die Comic-Websites hinzu, die du liest – Panelglass liefert nie eine Standardliste mit.</string>
+    <string name="library_no_match">Keine Seite passt zu „%1$s“</string>
     <string name="site_add_title">Website hinzufügen</string>
     <string name="site_url">URL</string>
     <string name="site_name">Name</string>

@@ -49,6 +49,7 @@
     <string name="library_all_sites">Tutti i siti</string>
     <string name="library_add_site_row">+ Aggiungi sito</string>
     <string name="library_empty">Ancora nessun sito. Aggiungi i siti di fumetti che leggi; Panelglass non include mai un elenco predefinito.</string>
+    <string name="library_no_match">Nessun sito corrisponde a «%1$s»</string>
     <string name="site_add_title">Aggiungi sito</string>
     <string name="site_url">URL</string>
     <string name="site_name">Nome</string>
