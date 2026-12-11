@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.Locale
 import javax.inject.Inject
 import kotlin.concurrent.thread
 
@@ -278,7 +279,7 @@ class ImportViewModel @Inject constructor(
             number = info.number.ifBlank { guessed.number },
             volume = info.volume?.toString() ?: guessed.volume,
             title = info.title,
-            releaseDate = info.year?.let { y -> "%04d-%02d-%02d".format(y, info.month ?: 1, info.day ?: 1) }.orEmpty(),
+            releaseDate = info.year?.let { y -> "%04d-%02d-%02d".format(Locale.US, y, info.month ?: 1, info.day ?: 1) }.orEmpty(),
         )
         val dest = startManga?.let { id -> all.firstOrNull { it.id == id } }
             ?: all.firstOrNull { series.isNotBlank() && it.title.equals(series, ignoreCase = true) }
