@@ -807,7 +807,8 @@ fun PillNavBar(tabs: List<NavTab>, selected: String?, onSelect: (String) -> Unit
                             ) {
                                 Icon(
                                     t.icon,
-                                    contentDescription = null,
+                                    // The only name this tab has: the pill bar in this theme draws glyphs and no words.
+                                    contentDescription = t.label,
                                     tint = if (active) Tokens.OnAccent else Tokens.InkFaint,
                                     modifier = Modifier.size(20.dp),
                                 )

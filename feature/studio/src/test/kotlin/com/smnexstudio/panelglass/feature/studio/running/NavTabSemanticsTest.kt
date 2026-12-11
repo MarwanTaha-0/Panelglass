@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.ui.NavTab
@@ -49,9 +50,10 @@ class NavTabSemanticsTest {
         NavTab("settings", "الإعدادات", Icons.Filled.Settings),
     )
 
-    private fun bar(selected: String) {
+    /** The bar as the app builds it for [theme]. */
+    private fun bar(selected: String, theme: AppTheme = AppTheme.DEFAULT) {
         compose.setContent {
-            PanelglassTheme(AppTheme.DEFAULT) {
+            PanelglassTheme(theme) {
                 Column(Modifier.fillMaxSize()) { PillNavBar(tabs, selected) {} }
             }
         }
@@ -63,6 +65,19 @@ class NavTabSemanticsTest {
         compose.onNodeWithText("الترجمة").assertIsSelected()
         compose.onNodeWithText("المكتبة").assertIsNotSelected()
         compose.onNodeWithText("الإعدادات").assertIsNotSelected()
+    }
+
+    /**
+     * Soft Bloom draws five glyphs with no words under them, so the glyph's own description is the only name a tab in
+     * that theme has. Clearing it there (to stop the default bar reading its name twice) left every tab announcing
+     * nothing but "tab", and this test is the one that would have caught it.
+     */
+    @Test
+    fun aGlyphOnlyBarStillNamesItsTabs() {
+        bar("studio", AppTheme.SOFT_BLOOM)
+        compose.onNodeWithContentDescription("الترجمة").assertIsSelected()
+        compose.onNodeWithContentDescription("المكتبة").assertIsNotSelected()
+        compose.onNodeWithContentDescription("الإعدادات").assertIsNotSelected()
     }
 
     @Test
