@@ -1020,9 +1020,14 @@ class ReaderViewModel @Inject constructor(
         val pendingNow = c.pendingNow ?: return
         loadedJob?.cancel()
         loadedJob = viewModelScope.launch {
-            val deadline = System.currentTimeMillis() + LOAD_FOLLOW_UP_MS
+            val startedAt = System.currentTimeMillis()
+            val deadline = startedAt + LOAD_FOLLOW_UP_MS
             while (System.currentTimeMillis() < deadline) {
-                delay(LOAD_POLL_MS)
+                // Asked closely while a slow host is still expected to deliver, then less often. A page still unfinished
+                // after LOAD_POLL_CLOSE_MS is a lazy or a broken image, and asking it every second for three minutes is
+                // a JS round trip a second on the renderer's thread for an answer that is not going to change.
+                val waited = System.currentTimeMillis() - startedAt
+                delay(if (waited < LOAD_POLL_CLOSE_MS) LOAD_POLL_MS else LOAD_POLL_LATE_MS)
                 if (lastCaptureScroll != Pair(c.scrollX, c.scrollY) || !_screen.value.active) return@launch
                 if (pendingNow() == 0) {
                     android.util.Log.d("ScreenSession", "pages finished loading: capturing again")
@@ -1609,6 +1614,10 @@ class ReaderViewModel @Inject constructor(
          */
         const val LOAD_FOLLOW_UP_MS = 180_000L
         const val LOAD_POLL_MS = 1_000L
+        /** How long a page is watched closely before the watch slows down. */
+        const val LOAD_POLL_CLOSE_MS = 15_000L
+        /** The slowed watch: the same follow-up capture, found within a few seconds of the image landing. */
+        const val LOAD_POLL_LATE_MS = 4_000L
         const val EMPTY_CANVAS_RETRY_MS = 2_000L
         /** After a gesture, time for a page-turn animation to finish before the viewport is compared. */
         const val GESTURE_SETTLE_MS = 800L
