@@ -108,8 +108,13 @@ data class Settings(
      * and can be refused, where a read-only folder is simply a folder a batch does not save into.
      */
     val studioSaveTreeUri: String? = null,
-    /** Whether a finished chapter is written as a folder or as one archive; [SaveFormat.FOLDER] until chosen. */
-    val studioSaveFormat: SaveFormat = SaveFormat.FOLDER,
+    /**
+     * Whether a finished chapter is written as a folder of images or as one archive. [SaveFormat.CBZ] is the default:
+     * a chapter that leaves the app is one file the library, a sync or a share can carry whole, and the folder shape is
+     * still there for anyone who wants to look inside one (Settings › Studio). The Studio's own export has its own
+     * format picker and is not this setting.
+     */
+    val studioSaveFormat: SaveFormat = SaveFormat.CBZ,
     /** Models and language packs download over Wi-Fi only (Settings › Models & downloads); off allows mobile data too. */
     val downloadWifiOnly: Boolean = true,
     /** Server address for Custom AI; not a secret. */

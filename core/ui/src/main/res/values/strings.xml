@@ -920,6 +920,10 @@
     <string name="set_export">Export</string>
     <string name="set_export_folder">Default folder</string>
     <string name="set_export_folder_note">Each manga can pick its own</string>
+    <string name="set_save_format_title">Save format</string>
+    <string name="set_save_format_folder">Images folder</string>
+    <string name="set_save_format_cbz">CBZ archive</string>
+    <string name="set_save_format_note">How a finished chapter is written into the Mihon library: a folder of images, or one archive. New batches use this, and the Studio\'s own export picks its format each time it runs.</string>
     <string name="set_my_fonts">My fonts</string>
     <string name="set_my_fonts_note">Add your own fonts and manage them in the Studio</string>
     <string name="set_storage_uses">Panelglass uses</string>

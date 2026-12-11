@@ -46,6 +46,7 @@ import com.smnexstudio.panelglass.core.model.CustomEndpoint
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.QwenBackend
 import com.smnexstudio.panelglass.core.model.RegionItem
+import com.smnexstudio.panelglass.core.model.SaveFormat
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.Settings
@@ -398,6 +399,12 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setSfxMode(v: SfxMode) = viewModelScope.launch { repo.setSfxMode(v) }
+
+    /**
+     * How a finished chapter is written back into the library (Settings › Studio). Read at the moment each chapter is
+     * saved, so a batch already running picks the new shape up with its next chapter.
+     */
+    fun setStudioSaveFormat(v: SaveFormat) = viewModelScope.launch { repo.setStudioSaveFormat(v) }
 
     fun setContextMode(v: ContextMode) = viewModelScope.launch { repo.setContextMode(v) }
 

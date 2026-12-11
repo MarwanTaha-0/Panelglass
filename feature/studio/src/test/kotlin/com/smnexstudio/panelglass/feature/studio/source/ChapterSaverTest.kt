@@ -68,15 +68,18 @@ class ChapterSaverTest {
         studioRoot.deleteRecursively()
     }
 
-    /** A chapter of [n] pages, in a series titled M, with the save folder and shape the user picked. */
-    private suspend fun chapter(n: Int, format: SaveFormat = SaveFormat.FOLDER, folder: String? = "content://mihon"): Long {
+    /**
+     * A chapter of [n] pages, in a series titled M, with the save folder the user picked and, when [format] is given,
+     * the shape. A null [format] leaves the stored setting alone, which is how a test reads the default the app ships.
+     */
+    private suspend fun chapter(n: Int, format: SaveFormat? = SaveFormat.FOLDER, folder: String? = "content://mihon"): Long {
         val pages = (1..n).map { i ->
             val (rel, dir) = repo.files.newPageDir()
             File(dir, "original.png").writeText("p$i")
             StudioPage(chapterId = 0, index = 0, file = "$rel/original.png", width = 100, height = 150)
         }
         settings.setStudioSaveTreeUri(folder)
-        settings.setStudioSaveFormat(format)
+        format?.let { settings.setStudioSaveFormat(it) }
         return repo.import(ImportTarget.NewManga(Manga(title = "M", srcLang = Lang.JA, tgtLang = Lang.EN), Chapter(mangaId = 0)), pages)
     }
 
@@ -107,6 +110,32 @@ class ChapterSaverTest {
         val archives = File(mihon, "local/M").listFiles().orEmpty().filter { it.name.endsWith(".cbz") }
         assertEquals(1, archives.size)
         assertTrue("an archive holds both pages", archives[0].length() > 0)
+    }
+
+    @Test
+    fun aPhoneThatNeverChoseWritesOneArchive() = runBlocking<Unit> {
+        // The default the app ships with, before anyone opens Settings: CBZ, not a folder of images.
+        assertEquals(SaveFormat.CBZ, settings.current().studioSaveFormat)
+        val id = chapter(2, format = null)
+        val saved = saver().save(id)
+        assertTrue("$saved", saved is ChapterSave.Saved)
+        val series = File(mihon, "local/M")
+        assertEquals("one archive, no page folders", 1, series.listFiles().orEmpty().count { it.name.endsWith(".cbz") })
+        assertTrue("the pages are inside the archive, not beside it", series.walkTopDown().none { it.isFile && it.name.startsWith("00") })
+    }
+
+    @Test
+    fun changingTheSettingChangesTheShapeOfTheNextChapter() = runBlocking<Unit> {
+        // The Settings row, with no new saver built around it: the writer reads the stored shape at each save, so the
+        // very next chapter is written the other way.
+        val asFolder = chapter(2, format = SaveFormat.FOLDER)
+        assertTrue("$asFolder", saver().save(asFolder) is ChapterSave.Saved)
+        assertEquals(0, File(mihon, "local/M").listFiles().orEmpty().count { it.name.endsWith(".cbz") })
+
+        settings.setStudioSaveFormat(SaveFormat.CBZ)
+        val asArchive = chapter(2, format = null)
+        assertTrue("$asArchive", saver().save(asArchive) is ChapterSave.Saved)
+        assertEquals(1, File(mihon, "local/M").listFiles().orEmpty().count { it.name.endsWith(".cbz") })
     }
 
     @Test

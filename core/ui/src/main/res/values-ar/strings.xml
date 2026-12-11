@@ -909,6 +909,10 @@
     <string name="set_wait_reader">يستخدم القارئ النموذج على الجهاز</string>
     <string name="set_export">التصدير</string>
     <string name="set_export_folder">المجلد الافتراضي</string>
+    <string name="set_save_format_title">صيغة الحفظ</string>
+    <string name="set_save_format_folder">مجلد صور</string>
+    <string name="set_save_format_cbz">أرشيف CBZ</string>
+    <string name="set_save_format_note">كيف يُكتب الفصل المترجم في مكتبة ميهون: مجلد صور أو أرشيف واحد. الدفعات الجديدة تستخدم هذا، وتصدير الاستوديو يختار صيغته في كل مرة.</string>
     <string name="set_export_folder_note">يمكن لكل مانغا اختيار مجلدها</string>
     <string name="set_my_fonts">خطوطي</string>
     <string name="set_my_fonts_note">أضف خطوطك وأدِرها في الاستوديو</string>

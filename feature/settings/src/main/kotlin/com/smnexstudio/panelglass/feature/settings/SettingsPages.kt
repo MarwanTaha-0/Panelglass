@@ -85,6 +85,7 @@ import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.ModelState
 import com.smnexstudio.panelglass.core.model.QwenBackend
+import com.smnexstudio.panelglass.core.model.SaveFormat
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.model.TranslationNotes
 import com.smnexstudio.panelglass.core.ui.ActionRow
@@ -778,6 +779,25 @@ private fun StudioPage(vm: SettingsViewModel, onBack: (() -> Unit)?, onManageFon
                 onPick = { picked -> if (picked) runCatching { picker.launch(null) } else vm.setExportFolder(null) },
                 onDismiss = { choosingFolder = false },
             )
+        }
+
+        SectionLabel(stringResource(UiR.string.set_save_format_title))
+        TokenCard(Modifier.padding(horizontal = 16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                SegmentedChoice(
+                    SaveFormat.entries, s.studioSaveFormat,
+                    label = {
+                        stringResource(
+                            if (it == SaveFormat.FOLDER) UiR.string.set_save_format_folder else UiR.string.set_save_format_cbz,
+                        )
+                    },
+                    onPick = { vm.setStudioSaveFormat(it) },
+                )
+                Text(
+                    stringResource(UiR.string.set_save_format_note),
+                    style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(top = 10.dp),
+                )
+            }
         }
 
         SectionLabel(stringResource(UiR.string.settings_fonts))
