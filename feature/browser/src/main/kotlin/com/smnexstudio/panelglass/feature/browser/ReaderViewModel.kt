@@ -1416,13 +1416,9 @@ class ReaderViewModel @Inject constructor(
             runCatching { WebViewCompat.addDocumentStartJavaScript(webView, warmup.bridgeScript, setOf("*")) }
         }
 
-        // Kick off web navigation immediately — never block behind DataStore/Room reads
         // The URL can come from another app's intent: https pages only (http upgraded), never javascript:, file: or content:.
         val initialUrl = WebUrl.https(requestedUrl).orEmpty()
-        if (initialUrl.isNotEmpty()) {
-            _ui.update { it.copy(url = initialUrl) }
-            webView.loadUrl(initialUrl)
-        }
+        if (initialUrl.isNotEmpty()) _ui.update { it.copy(url = initialUrl) }
 
         viewModelScope.launch {
             // Main.immediate runs this inline until the first suspension: keep the DataStore/Room reads off the
@@ -1432,6 +1428,10 @@ class ReaderViewModel @Inject constructor(
             client.adBlockEnabled = adBlock
             val hideBoxes = site?.hideAdBoxes ?: s.hideAdBoxesDefault
             client.hideAdBoxes = hideBoxes
+            // The page is asked for only once both switches are set, and never before: the client hides a page's own ad
+            // boxes as that page starts, and a load issued first ran the first page on the defaults whatever the site
+            // said, so "stop hiding ad boxes here" did not hold for the page the reader opened on.
+            if (initialUrl.isNotEmpty()) webView.loadUrl(initialUrl)
             var cfg = withOverride(s.resolve(site).copy(seriesKey = Site.seriesKeyFor(site, initialUrl)), site)
             pendingEngine?.let { cfg = cfg.copy(engineId = it); pendingEngine = null }
             knownModel = cfg.engineId to s.modelFor(cfg.engineId)
