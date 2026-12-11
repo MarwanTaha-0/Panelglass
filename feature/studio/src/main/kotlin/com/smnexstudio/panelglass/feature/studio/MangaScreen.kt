@@ -206,6 +206,9 @@ class MangaViewModel @Inject constructor(
     /** The picture picked for the cover could not be read. */
     val coverFailed = MutableStateFlow(false)
 
+    /** The cover is in the app but the series folder would not take it: said under the cover, not left silent. */
+    val coverNotWritten = MutableStateFlow(false)
+
     /**
      * The summary in the series' own target language, for the button on the card.
      *
@@ -361,7 +364,8 @@ class MangaViewModel @Inject constructor(
         val bytes = withContext(Dispatchers.IO) {
             covers.file(mangaId).takeIf { it.isFile }?.readBytes()
         } ?: return
-        withContext(Dispatchers.IO) { tree.writeCover(series, bytes) }
+        // The folder's own answer is reported: a cover that never landed in Mihon must not look as if it had.
+        if (!withContext(Dispatchers.IO) { tree.writeCover(series, bytes) }) coverNotWritten.value = true
     }
 
     /** The series name while the one ask for the write grant is up; null when it is not. */
@@ -373,28 +377,27 @@ class MangaViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /**
-     * He agreed: the write grant is taken on the library folder as a whole, once, and every series folder inside it is
-     * covered from then on - which is why the pick is checked rather than trusted. The saved tree is the one that
-     * counts; a folder above it (he picked a parent) becomes the tree, since the grant then covers everything the scan
-     * reads; anything else leaves the grant as it was and the cover as the app's own copy.
+     * He agreed: the write grant is taken on the folder he picked, once, and everything inside it is covered from then
+     * on - which is why the pick is checked rather than trusted. The check is on the document path, not on the URI as
+     * text: a folder whose name only starts the same way ("Mihon2" beside "Mihon") is not inside the library, and a
+     * grant taken on it would leave the cover unwritten with nothing said.
+     *
+     * The library's own root is never changed from here. A cover is not a reason to make the app read a wider tree,
+     * and the root is what the scan, the batch and the "never write inside Mihon's downloads" rule all follow.
      */
     fun allowCoverWrite(picked: Uri) = viewModelScope.launch {
         coverWriteAsk.value = null
-        val saved = withContext(Dispatchers.IO) { settings.settings.first().mihonTreeUri }
-        val series = librarySeries()
-        when {
-            saved == null || series == null -> Unit
-            picked.toString() == saved -> {
-                if (withContext(Dispatchers.IO) { folders.adoptWriting(picked) }) writeCover(series)
-            }
-            series.toString().startsWith(picked.toString()) -> {
-                if (withContext(Dispatchers.IO) { folders.adoptWriting(picked) }) {
-                    withContext(Dispatchers.IO) { settings.setMihonTreeUri(picked.toString()) }
-                    writeCover(series)
-                }
-            }
-            else -> Unit
-        }
+        val series = librarySeries() ?: return@launch
+        if (!coversSeries(picked, series)) return@launch
+        if (withContext(Dispatchers.IO) { folders.adoptWriting(picked) }) writeCover(series)
+    }
+
+    /** Whether the tree he picked really holds [document]: same provider, and the document id under the tree's own. */
+    private fun coversSeries(tree: Uri, document: Uri): Boolean {
+        if (tree.authority != document.authority) return false
+        val root = runCatching { android.provider.DocumentsContract.getTreeDocumentId(tree) }.getOrNull() ?: return false
+        val doc = runCatching { android.provider.DocumentsContract.getDocumentId(document) }.getOrNull() ?: return false
+        return doc == root || doc.startsWith(root.trimEnd('/') + "/")
     }
 
     /** Not now: nothing is written and the cover stays the app's own copy. */
@@ -487,6 +490,7 @@ fun MangaScreen(
     val cover by vm.cover.collectAsStateWithLifecycle()
     val coverFailed by vm.coverFailed.collectAsStateWithLifecycle()
     val gone by vm.gone.collectAsStateWithLifecycle()
+    val coverNotWritten by vm.coverNotWritten.collectAsStateWithLifecycle()
     val coverWriteAsk by vm.coverWriteAsk.collectAsStateWithLifecycle()
     val libraryTree by vm.libraryTree.collectAsStateWithLifecycle()
     // The write grant is the system picker's to give, and it opens on the library folder he already chose: the grant is
@@ -544,6 +548,10 @@ fun MangaScreen(
             )
             if (coverFailed) Text(
                 stringResource(UiR.string.studio_cover_failed), style = MaterialTheme.typography.bodySmall, color = Tokens.ErrorText,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            )
+            if (coverNotWritten) Text(
+                stringResource(UiR.string.studio_cover_not_written), style = MaterialTheme.typography.bodySmall, color = Tokens.ErrorText,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
