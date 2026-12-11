@@ -16,12 +16,23 @@ import com.smnexstudio.panelglass.core.model.Site
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.UserFont
 
+/**
+ * The schema version, named once.
+ *
+ * It lived as a bare 6 in the annotation, and the test that checks what happens to an old file carried its own copy of
+ * the number. The two drifted the moment the schema moved, and the test then failed while the migration was fine.
+ */
+object DbSchema {
+    /** Bump this with the annotation; everything that needs the number reads it here. */
+    const val VERSION = 6
+}
+
 @Database(
     entities = [
         Site::class, SfxCacheEntry::class, GlossaryEntry::class, HistoryEntry::class,
         Manga::class, Chapter::class, StudioPage::class, Bubble::class, UserFont::class, SeriesNotes::class,
     ],
-    version = 6,
+    version = DbSchema.VERSION,
     exportSchema = false,
 )
 @TypeConverters(StudioConverters::class)

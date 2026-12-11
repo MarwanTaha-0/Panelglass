@@ -63,5 +63,11 @@ class UnmigratedVersionsTest {
 
     @Test fun aNewerDatabaseFromALaterBuildIsRebuiltOnDowngrade() = check(version = CURRENT + 1)
 
-    private companion object { const val CURRENT = 5 }
+    /**
+     * The version the app's own database is on, read from the entity rather than written here.
+     *
+     * It was a literal 5, so the schema moving to 6 turned two of these tests red for the wrong reason: the old file
+     * was rebuilt correctly and the assertion compared it against a number that no longer existed.
+     */
+    private val CURRENT: Int = DbSchema.VERSION
 }
