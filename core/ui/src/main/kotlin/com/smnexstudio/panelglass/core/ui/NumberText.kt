@@ -36,6 +36,19 @@ fun numberedPlural(@PluralsRes id: Int, count: Int, vararg args: Any): String {
 private fun isolated(arg: Any): Any = if (arg is String) "\u2068$arg\u2069" else arg
 
 /**
+ * Where a sentence's direction comes from, for anyone about to add a mark to a string.
+ *
+ * Compose resolves a paragraph's direction from the layout direction it is given, not from the first strong character
+ * of the text. In an Arabic app every paragraph is laid out right to left whatever it starts with, so a sentence that
+ * opens with a number - or with a Latin name, as `lang_default` does - is already read from its start and needs no mark
+ * to keep it there. Adding one changes the bidi level of the first character and nothing on the screen: frames drawn
+ * with and without it were byte-identical, for a digit-first plural and for a name-first label alike.
+ *
+ * The mark still matters where the direction is not the layout's: a Text given an explicit `TextDirection`, or the
+ * framework `TextView`, which does pick its direction from the first strong character. The isolates in [numberedString]
+ * are a different job - they keep a Latin run from dragging the words around it inside a sentence whose direction is
+ * already decided.
+ *
  * [text] marked as a run of its own for the bidi algorithm, for text whose language the screen does not know: a
  * `ComicInfo` summary in English inside an Arabic screen ends with its full stop at the wrong end of the line without
  * this, because the paragraph's direction puts the punctuation where the Arabic sentence would have it.
