@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.engine.mt
 
 import com.smnexstudio.panelglass.core.data.secure.SecureKeyStore
+import com.smnexstudio.panelglass.core.engine.TextCheck
 import com.smnexstudio.panelglass.core.engine.TranslationEngine
 import com.smnexstudio.panelglass.core.engine.http.HttpEngineSupport
 import com.smnexstudio.panelglass.core.model.EngineException
@@ -50,6 +51,11 @@ class DeepLEngine @Inject constructor(private val support: HttpEngineSupport, pr
         val resp = support.post(id, host(key) + "/v2/translate", mapOf("Authorization" to "DeepL-Auth-Key $key", "Content-Type" to "application/json"), body)
         val arr = resp.jsonObject["translations"]?.jsonArray ?: throw EngineException(EngineFailure.Malformed(id))
         if (arr.size != req.items.size) throw EngineException(EngineFailure.Malformed(id))
-        return req.items.mapIndexed { idx, item -> TranslatedItem(item.i, arr[idx].jsonObject["text"]?.jsonPrimitive?.content ?: "") }
+        // The check every other engine's reply passes: a line that repeats the source, or holds a writing system the
+        // target cannot use, is not lettered into the bubble.
+        return TextCheck.tidy(
+            req.items.mapIndexed { idx, item -> TranslatedItem(item.i, arr[idx].jsonObject["text"]?.jsonPrimitive?.content ?: "") },
+            req,
+        )
     }
 }
