@@ -267,7 +267,7 @@ class TranslationPipeline @Inject constructor(
             // list per region inside the loop below made the render pass quadratic in the bubbles on the page.
             val boxesByRegion = regions.map { listOfNotNull(it.bbox, it.container) }
             val outcome = translateGroups(
-                regions, crops, cfg, priorContext, started, onStage,
+                regions, crops, cfg, priorContext, started, onStage, pageId = hash.take(PAGE_ID_CHARS),
             ) { group, translated ->
                 // ---- render + encode: the engine call is spent, so this group is finished even if cancelled --
                 val renderStart = elapsed(started)
@@ -358,6 +358,12 @@ class TranslationPipeline @Inject constructor(
         started: Long, onStage: (Stage) -> Unit, timeoutMs: Long = stageTimeoutMs,
         /** The Studio chapter this page belongs to: what the cache is asked to forget when that chapter goes. */
         chapterId: Long? = null,
+        /**
+         * Which page these regions come from. A cloud call folds several pages' bubbles into one request, and the
+         * prompt tells the model that one page's items share an id and come in reading order: without it every page
+         * of a batch arrived as the same page.
+         */
+        pageId: String = "",
         onGroup: suspend (group: List<Int>, translated: Array<String?>) -> Unit,
     ): GroupsOutcome {
         val groups = if (cfg.engineId.isLocalLlm && regions.size > LOCAL_GROUP)
@@ -368,7 +374,7 @@ class TranslationPipeline @Inject constructor(
         for (group in groups) {
             val groupCrops = group.withIndex().mapNotNull { (k, idx) -> crops[idx]?.let { k to it } }.toMap()
             val job = TranslateJob(
-                "", cfg, group.map { regions[it] }, groupCrops, context, immediate = true, chapterId = chapterId,
+                pageId, cfg, group.map { regions[it] }, groupCrops, context, immediate = true, chapterId = chapterId,
             )
             // The stage flips, and the clock starts, only once this image holds a permit and the warm-up is over:
             // an image still queued has spent nothing, so Stop and engine changes may still cancel it.
@@ -439,7 +445,7 @@ class TranslationPipeline @Inject constructor(
             // take minutes for a group, which is still progress. The reader keeps its tight cap.
             val out = translateGroups(
                 work, crops, series.resolve(cfg), priorContext, started, onStage = {}, timeoutMs = STUDIO_TIMEOUT_MS,
-                onGroup = { _, _ -> }, chapterId = chapterId,
+                onGroup = { _, _ -> }, chapterId = chapterId, pageId = nativeHash(bitmap).take(PAGE_ID_CHARS),
             )
             // Durations only (no text).
             android.util.Log.i(TAG, "studio ${cfg.engineId.name}: translate=${out.translateMs}ms regions=${work.size} groups=${out.groups}")
@@ -539,6 +545,8 @@ class TranslationPipeline @Inject constructor(
         const val MIN_EDGE = 96
         /** Bubbles per on-device generation on a viewport: small enough that the first patches come early. */
         const val LOCAL_GROUP = 4
+        /** Characters of a page's hash used as its id in a batched call: enough to tell two pages apart, cheap to send. */
+        private const val PAGE_ID_CHARS = 16
         private const val TAG = "TranslationPipeline"
         const val STAGE_TIMEOUT_MS = 50_000L
         /** A Studio group's cap: generous, so only a hung engine fails a page (Qwen on a phone's CPU takes minutes). */
