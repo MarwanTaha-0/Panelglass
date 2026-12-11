@@ -401,7 +401,6 @@ class StudioBatchRunnerTest {
         val written = chapter(1)
         val unknown = chapter(1)
         val writtenDirs = repo.pageList(written).map { it.dir }
-        val unknownManga = repo.getChapter(unknown)!!.mangaId
         settings.setStudioBatch(
             BatchQueue.of(listOf(written, unknown), 1L)
                 .withStatus(0, BatchStatus.DONE)
@@ -424,11 +423,10 @@ class StudioBatchRunnerTest {
         // trash never lists one that could not be put back. What the test is owed is that it can be put back at all.
         val held = repo.trashEntries.value.single { it.kind == TrashKind.MANGA && it.pages > 0 }
         assertEquals("the trash still holds it", TrashRestore.DONE, repo.restoreTrashEntry(held.id))
-        assertEquals(
-            "the chapter the record cannot vouch for comes back with its pages",
-            1,
-            repo.pageList(repo.chapterList(unknownManga).single().id).size,
-        )
+        // A restored series comes back as a new series, so its old id is gone by design: what the test is owed is that
+        // the chapter and its page are in the library again, not that they kept an id.
+        val back = repo.chapterList(repo.allMangas().single().id).single()
+        assertEquals("the chapter the record cannot vouch for comes back with its pages", 1, repo.pageList(back.id).size)
     }
 
     /** A copier that answers with a real chapter, so the batch that asks for one has something to run. */
