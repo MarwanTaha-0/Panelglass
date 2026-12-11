@@ -539,6 +539,23 @@ class SettingsRepository @Inject constructor(
 
     private fun favourites(raw: String?): List<String> = raw?.split(FAV_SEP)?.filter { it.isNotBlank() }.orEmpty()
 
+    /**
+     * Forgets a deleted Studio font wherever a chosen font is remembered: the favourite star, the reader's font, and the
+     * font each text type was given. Left behind, the id reads as a font that exists in settings and nowhere else, so
+     * the reader asks for it, gets nothing, and the row shows a choice he can no longer see.
+     */
+    suspend fun forgetFont(id: String) {
+        if (id.isBlank()) return
+        dataStore.edit { p ->
+            val list = favourites(p[K.fontFavourites])
+            if (id in list) p[K.fontFavourites] = (list - id).joinToString(FAV_SEP)
+            if (p[K.readerFont] == id) p.remove(K.readerFont)
+            for (key in listOf(K.fontDialogue, K.fontCaption, K.fontSfx)) {
+                if (p[key] == id) p.remove(key)
+            }
+        }
+    }
+
     /** Whether the user (or a launch intent) ever chose an engine; without one the default in [Settings] applies. */
     suspend fun hasEngineChoice(): Boolean = dataStore.data.first()[K.engine] != null
 
