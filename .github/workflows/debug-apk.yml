@@ -179,6 +179,17 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # The same warm-up the tests job has, for the same reason and one more: this job starts with a cold Gradle home, so
+      # it resolves the build's own plugins from the plugin portal on every run. Run 261 lost this job three times in a
+      # row to "Plugin [id: 'com.google.devtools.ksp'] was not found in any of the following sources" while the apk and
+      # tests jobs in the same run both passed, which is a cold job eating a transient answer, not a broken screen.
+      - name: Warm the plugin and test classpaths
+        run: |
+          ./gradlew :feature:studio:compileDebugUnitTestKotlin :feature:browser:compileDebugUnitTestKotlin \
+            --no-configuration-cache -q \
+            -Dorg.gradle.internal.repository.max.retries=5 \
+            -Dorg.gradle.internal.repository.initial.backoff=1000 || echo "classpath warm-up skipped"
+
       - name: Draw the screens
         run: |
           for attempt in 1 2 3; do
