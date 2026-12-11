@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.StudioPage
@@ -221,14 +222,14 @@ class StudioExporter @Inject constructor(
     suspend fun plan(
         mangaId: Long, chapterIds: List<Long>, uri: String?, format: ExportFormat, quality: PageQuality,
         content: ExportContent = ExportContent.TRANSLATED,
-    ): ExportPlan? {
-        val manga = repo.getManga(mangaId) ?: return null
+    ): ExportPlan? = withContext(Dispatchers.IO) {
+        val manga = repo.getManga(mangaId) ?: return@withContext null
         val order = repo.chapterList(mangaId)
         val chapters = chapterIds.mapNotNull { id -> order.firstOrNull { it.id == id } }
         val pagesOf = chapters.associate { it.id to repo.pageList(it.id) }
         val names = chapters.map { c -> fileName(c, order.indexOf(c) + 1, format, content) }
         val there = existingIds(mangaId, chapterIds, uri, format, content).toSet()
-        return ExportPlan(
+        ExportPlan(
             folder = targets.label(uri).orEmpty(),
             mangaFolder = ExportNames.mangaFolder(manga),
             files = names,
@@ -301,12 +302,15 @@ class StudioExporter @Inject constructor(
 
     private suspend fun existingIds(
         mangaId: Long, chapterIds: List<Long>, uri: String?, format: ExportFormat, content: ExportContent,
-    ): List<Long> {
+    ): List<Long> = withContext(Dispatchers.IO) {
         val clean = content == ExportContent.CLEAN
-        val target = targets.open(uri) ?: return emptyList()
-        val manga = repo.getManga(mangaId) ?: return emptyList()
-        return runCatching {
-            val dir = target.find(target.root, ExportNames.mangaFolder(manga))?.takeIf { it.isDir } ?: return emptyList()
+        val target = targets.open(uri) ?: return@withContext emptyList()
+        val manga = repo.getManga(mangaId) ?: return@withContext emptyList()
+        runCatching {
+            // The folder walk below is the destination's own listing: one binder call per chapter folder, and one per
+            // page folder under it when the export writes images.
+            val dir = target.find(target.root, ExportNames.mangaFolder(manga))?.takeIf { it.isDir }
+                ?: return@runCatching emptyList()
             val order = repo.chapterList(mangaId)
             val inDir = target.list(dir.id)
             chapterIds.filter { id ->

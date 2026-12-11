@@ -105,11 +105,13 @@ import com.smnexstudio.panelglass.feature.studio.noSpaceText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -152,7 +154,9 @@ class ExportViewModel @Inject constructor(
                 exporter.estimate(pages, PageQuality.PNG), exporter.estimate(pages, PageQuality.JPEG),
             )
         }.also { if (selected.value == null) selected.value = defaultSelection(it) }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    // Every page list and every size estimate below is read on IO: the list is rebuilt on each change to the library,
+    // and the reads are Room queries and byte estimates the frame drawing the list would otherwise wait for.
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Ticked chapters; null until the list has loaded. */
     val selected = MutableStateFlow<Set<Long>?>(null)
