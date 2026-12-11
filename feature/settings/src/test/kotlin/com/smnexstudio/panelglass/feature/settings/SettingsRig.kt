@@ -12,6 +12,7 @@ import com.smnexstudio.panelglass.core.data.repo.GlossaryRepository
 import com.smnexstudio.panelglass.core.data.download.SystemDownloads
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.HistoryRepository
+import com.smnexstudio.panelglass.core.data.repo.SfxCacheRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.data.secure.BlobCrypto
 import com.smnexstudio.panelglass.core.data.secure.SecureKeyStore
@@ -89,7 +90,10 @@ internal class SettingsRig(private val context: Context) {
         val packs = LanguagePackStore().apply { manager = NoPacks }
         return models.keep(SettingsViewModel(
             settings, history, registry, gemini, context, ModelStores(context, downloads), packs,
-            MangaOcrStore(context, downloads), LamaStore(context, downloads), studio, AppUpdates(context, downloads, settings),
+            MangaOcrStore(context, downloads), LamaStore(context, downloads), studio,
+            // The sound-effect cache the storage page counts and clears; the same in-memory database as the rest.
+            SfxCacheRepository(db),
+            AppUpdates(context, downloads, settings),
             patchCache, glossary, object : BlockListUpdater {
                 override suspend fun updateNow(stop: StopSignal): BlockListOutcome {
                     blockListUpdates++
