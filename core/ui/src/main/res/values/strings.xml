@@ -117,6 +117,18 @@
     <string name="error_model_missing">The on-device model is not downloaded yet</string>
     <!-- A message followed by the provider's own reason, e.g. "Gemini is unavailable (quota)" -->
     <string name="error_with_reason">%1$s (%2$s)</string>
+    <string name="reason_no_model">No model is set for this engine</string>
+    <string name="reason_no_server">No server address is set for this engine</string>
+    <string name="reason_unknown_engine">This engine is not built into the app</string>
+    <string name="reason_not_offered">This engine is not ready yet; pick Gemini, Google Translate or an on-device model</string>
+    <string name="reason_model_not_named">This key has no model named “%1$s”</string>
+    <string name="reason_pack_failed">The language pack could not be downloaded</string>
+    <string name="reason_out_of_memory">The phone ran out of memory</string>
+    <string name="reason_storage_full">The storage is full</string>
+    <string name="reason_clean_failed">The cleaned page could not be written</string>
+    <string name="reason_reply_too_large">The provider\'s reply was too long</string>
+    <string name="reason_model_load_failed">The on-device model could not be loaded</string>
+    <string name="reason_http">The provider answered with HTTP %1$d</string>
 
     <!-- Engines -->
     <!-- An on-device model name, e.g. "Qwen 2.5 1.5B (on-device)" -->
