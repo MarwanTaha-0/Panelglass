@@ -675,6 +675,7 @@
     <string name="studio_export_open_folder">Open folder</string>
     <string name="studio_export_again">Export again</string>
     <string name="studio_export_no_app">No app here can open folders. Find the files in %1$s.</string>
+    <string name="studio_export_no_picker">No app here can choose a folder.</string>
     <plurals name="studio_export_more">
         <item quantity="one">+ %d more</item>
         <item quantity="other">+ %d more</item>

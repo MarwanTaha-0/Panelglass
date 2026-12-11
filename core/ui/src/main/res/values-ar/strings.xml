@@ -685,6 +685,7 @@
     <string name="studio_export_open_folder">فتح المجلد</string>
     <string name="studio_export_again">التصدير مرة أخرى</string>
     <string name="studio_export_no_app">لا يوجد تطبيق هنا يفتح المجلدات. ستجد الملفات في %1$s.</string>
+    <string name="studio_export_no_picker">لا يوجد تطبيق هنا يختار مجلدًا.</string>
     <plurals name="studio_export_more">
         <item quantity="zero">لا مزيد</item>
         <item quantity="one">وعنصر آخر</item>

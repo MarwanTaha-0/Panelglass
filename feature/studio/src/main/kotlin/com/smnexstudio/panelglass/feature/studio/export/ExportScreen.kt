@@ -173,6 +173,8 @@ class ExportViewModel @Inject constructor(
     val refused = MutableStateFlow(false)
     /** No app could open the folder. */
     val noFolderApp = MutableStateFlow(false)
+    /** No app could pick a folder: the tap has to say so, or it reads as a control that does nothing. */
+    val noPicker = MutableStateFlow(false)
     private var uri: String? = null
 
     /** The export of this manga, running or finished and not yet dismissed. */
@@ -596,6 +598,7 @@ private fun ConfirmStep(vm: ExportViewModel) {
     val folder by vm.folder.collectAsStateWithLifecycle()
     val refused by vm.refused.collectAsStateWithLifecycle()
     val planFailed by vm.planFailed.collectAsStateWithLifecycle()
+    val noPicker by vm.noPicker.collectAsStateWithLifecycle()
     val format by vm.format.collectAsStateWithLifecycle()
     val quality by vm.quality.collectAsStateWithLifecycle()
     val content by vm.content.collectAsStateWithLifecycle()
@@ -624,6 +627,7 @@ private fun ConfirmStep(vm: ExportViewModel) {
                 }
             }
             if (refused) Text(stringResource(UiR.string.studio_export_folder_refused), style = MaterialTheme.typography.bodySmall, color = Tokens.ErrorText)
+            if (noPicker) Text(stringResource(UiR.string.studio_export_no_picker), style = MaterialTheme.typography.bodySmall, color = Tokens.ErrorText)
             // A folder that could not be read is not a folder about to be read: the spinner would promise a plan that is
             // not coming, and the way out is the same line every other refusal on this sheet uses.
             if (planFailed) Text(
@@ -678,7 +682,10 @@ private fun ConfirmStep(vm: ExportViewModel) {
                 when (it) {
                     ExportDestination.DEFAULT -> vm.useDefault()
                     ExportDestination.DOWNLOADS -> vm.useDownloads()
+                    // A phone with nothing that can choose a folder: the failure is said on the sheet instead of being
+                    // dropped, which is what a swallowed one looked like - a row that does nothing when it is tapped.
                     ExportDestination.FOLDER -> runCatching { picker.launch(null) }
+                        .onFailure { vm.noPicker.value = true }
                 }
             },
             onDismiss = { choosingDestination = false },
