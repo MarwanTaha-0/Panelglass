@@ -2,10 +2,8 @@ package com.smnexstudio.panelglass.feature.browser
 
 import android.annotation.SuppressLint
 import android.view.ViewGroup
-import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
-import android.webkit.WebStorage
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -237,8 +235,16 @@ fun ReaderScreen(
     // The spare made on the idle frame after launch when there is one: AwContents' construction is the largest
     // single cost of this composition.
     // Back from Settings the view model still has the page (hostedWebView): no reload, same scroll, same patches.
+    // The private window's store, decided per open: a profile of its own where the device can keep one, the app's jar
+    // where it cannot. Ordinary reading never asks, so it never pays for the check.
+    val privateStore = remember(initialPrivate) {
+        if (initialPrivate) PrivateBrowserStores.forDevice(context, vm.privatePatches).store else null
+    }
     val webView = remember {
         vm.hostedWebView(context) ?: vm.warmup.obtain(context).apply {
+            // Before anything else: a profile has to be chosen before this WebView loads or reports a setting, and the
+            // platform refuses the choice after that. A shared store has nothing to choose and does nothing here.
+            privateStore?.adopt(this)
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -262,7 +268,7 @@ fun ReaderScreen(
                 // shares the app's store, so every write stays off. Form data is off in both cases, which is the line
                 // that used to be missing - WebViewDatabase is one database for the whole app and saves by default, so
                 // a private window was keeping what he typed into a form.
-                val private = PrivateWindowSettings.forStore(isolated = false)
+                val private = privateStore?.settings ?: PrivateWindowSettings.forStore(isolated = false)
                 settings.cacheMode = private.cacheMode
                 settings.domStorageEnabled = private.domStorageEnabled
                 settings.databaseEnabled = private.databaseEnabled
@@ -308,24 +314,15 @@ fun ReaderScreen(
     // window takes the reader off screen without closing anything, and a wipe on dispose ended a session that was
     // still open, on a screen he had only stepped away from. So the close handlers below are the only callers.
     val wipeClosedWindow: () -> Unit = {
-        wipePrivateWindow(
-            object : PrivateWindowStore {
-                override fun clearCookies() {
-                    CookieManager.getInstance().removeAllCookies(null)
-                    // Cookies are written to disk lazily: without the flush the removal is only in memory.
-                    CookieManager.getInstance().flush()
-                }
-                override fun clearWebStorage() = WebStorage.getInstance().deleteAllData()
-                override fun clearCache() = webView.clearCache(true)
-                override fun clearHistory() = webView.clearHistory()
-                override fun clearFormData() = webView.clearFormData()
-                override fun clearPatches() {
-                    CoroutineScope(Dispatchers.IO).launch { vm.privatePatches.clear() }
-                }
-            },
-        )
-        // Every surface this window could reach is wiped, so the marker its open left is no longer owed.
-        PrivateWipePending.clear(context)
+        val store = privateStore
+        if (store != null) {
+            CoroutineScope(Dispatchers.IO).launch {
+                // The store knows what it kept: a profile is deleted whole, a shared jar is cleared the way it always
+                // was. An empty set means everything went, and only then is the marker from the open no longer owed.
+                val left = store.erase()
+                if (left.isEmpty()) PrivateWipePending.clear(context)
+            }
+        }
     }
 
     // Back walks the page history, as a browser does, and only leaving the window closes it. That exit drops any page
