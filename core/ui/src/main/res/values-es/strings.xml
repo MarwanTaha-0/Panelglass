@@ -35,11 +35,11 @@
     <string name="section_translation">Traducción</string>
     <string name="section_browsing">Navegación</string>
     <string name="block_ads">Bloquear anuncios y ventanas emergentes</string>
-    <string name="qwen_backend">Qwen se ejecuta en</string>
+    <string name="qwen_backend">Los modelos en el dispositivo se ejecutan en</string>
     <string name="qwen_backend_auto">Automático · %1$s</string>
     <string name="qwen_backend_gpu">GPU</string>
     <string name="qwen_backend_cpu">CPU</string>
-    <string name="qwen_backend_auto_note">CPU en teléfonos con menos de %1$d GB de RAM; GPU en los demás</string>
+    <string name="qwen_backend_auto_note">la CPU es el respaldo · Qwen se queda en la CPU por debajo de %1$d GB de RAM</string>
     <string name="qwen_backend_gpu_note">Unas 3× más rápido; necesita unos 3 GB de memoria libre</string>
     <string name="qwen_backend_cpu_note">Unas 3× más lento; usa mucha menos memoria</string>
     <string name="set_cpu_threads">Hilos de CPU</string>

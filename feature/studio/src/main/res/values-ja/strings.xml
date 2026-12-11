@@ -2,4 +2,7 @@
 <resources>
     <string name="studio_run_refused_title">翻訳をバックグラウンドで実行できません</string>
     <string name="studio_run_refused_text">Android が Studio サービスを開始できなかったため、この処理は継続されません。完了するまで Panelglass を開いたままにしてください。</string>
+    <string name="studio_backend_fallback_title">モデルは別の場所で動きました</string>
+    <string name="studio_backend_fallback_cpu">CPU で読み込めなかったため、GPU で動きました。設定 › モデル で選べます。</string>
+    <string name="studio_backend_fallback_gpu">GPU で読み込めなかったため、CPU で動きました。設定 › モデル で選べます。</string>
 </resources>

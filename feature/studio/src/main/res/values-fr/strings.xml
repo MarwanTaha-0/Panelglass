@@ -2,4 +2,7 @@
 <resources>
     <string name="studio_run_refused_title">La traduction ne peut pas continuer en arrière-plan</string>
     <string name="studio_run_refused_text">Android n’a pas démarré le service Studio. Cette exécution ne restera donc pas active. Gardez Panelglass ouvert jusqu’à la fin.</string>
+    <string name="studio_backend_fallback_title">Le modèle a tourné ailleurs</string>
+    <string name="studio_backend_fallback_cpu">Il n\'a pas pu se charger sur le CPU et a tourné sur le GPU à la place. Le choix est dans Réglages › Modèles.</string>
+    <string name="studio_backend_fallback_gpu">Il n\'a pas pu se charger sur le GPU et a tourné sur le CPU à la place. Le choix est dans Réglages › Modèles.</string>
 </resources>

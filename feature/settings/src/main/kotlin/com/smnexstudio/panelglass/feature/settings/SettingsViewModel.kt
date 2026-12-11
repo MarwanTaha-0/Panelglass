@@ -446,7 +446,7 @@ class SettingsViewModel @Inject constructor(
     fun checkForUpdates() = updates.checkNow()
     fun setAutoUpdateCheck(v: Boolean) = viewModelScope.launch { repo.setAutoUpdateCheck(v) }
     /** What Automatic picks on this phone (by its RAM), shown next to the choice. */
-    val qwenAutoOnCpu: Boolean = DeviceMemory.qwenOnCpu(context, QwenBackend.AUTO)
+    val qwenAutoOnCpu: Boolean = DeviceMemory.onCpu(context, LocalModel.QWEN15, QwenBackend.AUTO)
     /** The reader's font, a Studio font id; null for Auto (the target language's comic font). */
     fun setReaderFont(id: String?) = viewModelScope.launch { repo.setReaderFont(id) }
     /** Notes for the AI engines on every series. */

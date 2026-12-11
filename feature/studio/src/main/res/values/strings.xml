@@ -3,4 +3,7 @@
     <!-- The run going on with no foreground service behind it: Android refused to start it. -->
     <string name="studio_run_refused_title">The translation can\'t run in the background</string>
     <string name="studio_run_refused_text">Android wouldn\'t start the Studio service, so nothing is keeping this run alive. Keep Panelglass open until it finishes.</string>
+    <string name="studio_backend_fallback_title">The on-device model ran somewhere else</string>
+    <string name="studio_backend_fallback_cpu">It couldn\'t load on the CPU, so it ran on the GPU instead. Settings › Models has the choice.</string>
+    <string name="studio_backend_fallback_gpu">It couldn\'t load on the GPU, so it ran on the CPU instead. Settings › Models has the choice.</string>
 </resources>

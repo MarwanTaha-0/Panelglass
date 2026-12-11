@@ -2,4 +2,7 @@
 <resources>
     <string name="studio_run_refused_title">翻译无法在后台运行</string>
     <string name="studio_run_refused_text">Android 未能启动 Studio 服务，因此此任务无法在后台继续运行。请保持 Panelglass 打开，直到任务完成。</string>
+    <string name="studio_backend_fallback_title">模型在别处运行了</string>
+    <string name="studio_backend_fallback_cpu">它无法在 CPU 上加载，改用 GPU 运行。可在设置 › 模型 中更改。</string>
+    <string name="studio_backend_fallback_gpu">它无法在 GPU 上加载，改用 CPU 运行。可在设置 › 模型 中更改。</string>
 </resources>

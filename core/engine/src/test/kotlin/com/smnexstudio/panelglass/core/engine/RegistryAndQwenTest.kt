@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
 import com.smnexstudio.panelglass.core.engine.llm.GeminiEngine
 import com.smnexstudio.panelglass.core.engine.llm.OpenRouterEngine
+import com.smnexstudio.panelglass.core.engine.local.BackendFallback
 import com.smnexstudio.panelglass.core.engine.local.ByteLevel
 import com.smnexstudio.panelglass.core.engine.local.LlmRunner
 import com.smnexstudio.panelglass.core.engine.local.ModelStore
@@ -38,6 +39,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.robolectric.Shadows.shadowOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -269,7 +271,7 @@ class RegistryAndQwenTest {
     // ---- LiteRT-LM models ----------------------------------------------------------------------
 
     /** Records the prompt it was given (not rendered: LiteRT-LM applies the model's own template) and counts closes. */
-    private class TemplateFreeRunner(private val reply: String) : LlmRunner {
+    private class TemplateFreeRunner(private val reply: String, override val fallback: BackendFallback? = null) : LlmRunner {
         val prompts = ArrayList<ChatPrompt>()
         var closed = 0
         override suspend fun complete(prompt: ChatPrompt): String { prompts += prompt; return reply }
@@ -379,15 +381,41 @@ class RegistryAndQwenTest {
         assertEquals("back to Automatic is another load", 3, loaded.size)
     }
 
+    /** The choice is the runtime's, so it is bound on Gemma too and not only on Qwen. */
+    @Test
+    fun theBackendChoiceIsBoundOnEveryOnDeviceModel() = runBlocking {
+        locals.bindSettings(settings)
+        settings.setQwenBackend(QwenBackend.CPU)
+        for (model in LocalModel.entries) assertEquals(QwenBackend.CPU, locals[model].backendChoice())
+        settings.setQwenBackend(QwenBackend.GPU)
+        for (model in LocalModel.entries) assertEquals(QwenBackend.GPU, locals[model].backendChoice())
+    }
+
+    /** A chosen backend the runtime could not honour is passed on to the app, once per load, instead of being swallowed. */
+    @Test
+    fun aLoadThatCouldNotHonourTheChoiceIsReported() = runBlocking {
+        locals.bindSettings(settings)
+        settings.setQwenBackend(QwenBackend.CPU)
+        qwen.runnerFactory = { TemplateFreeRunner("0: a", fallback = BackendFallback.FROM_CPU) }
+        qwen.translate(TranslateRequest(items(1), Lang.JA, Lang.EN))
+        assertEquals(BackendFallback.FROM_CPU, locals.fallback.value)
+        // A load that honoured the choice says nothing.
+        locals.fallback.value = null
+        qwen.runnerFactory = { TemplateFreeRunner("0: a") }
+        settings.setQwenBackend(QwenBackend.GPU)
+        qwen.translate(TranslateRequest(items(1), Lang.JA, Lang.EN))
+        assertNull(locals.fallback.value)
+    }
+
     /** Automatic takes the CPU below a 6 GB phone (≥ 5 GiB reported); an explicit choice wins whatever the RAM. */
     @Test
     fun automaticRunsQwenOnTheCpuBelowSixGb() {
         ram(3.6)
-        assertTrue(DeviceMemory.qwenOnCpu(context, QwenBackend.AUTO))
-        assertTrue(!DeviceMemory.qwenOnCpu(context, QwenBackend.GPU))
+        assertTrue(DeviceMemory.onCpu(context, LocalModel.QWEN15, QwenBackend.AUTO))
+        assertTrue(!DeviceMemory.onCpu(context, LocalModel.QWEN15, QwenBackend.GPU))
         ram(7.3)
-        assertTrue(!DeviceMemory.qwenOnCpu(context, QwenBackend.AUTO))
-        assertTrue(DeviceMemory.qwenOnCpu(context, QwenBackend.CPU))
+        assertTrue(!DeviceMemory.onCpu(context, LocalModel.QWEN15, QwenBackend.AUTO))
+        assertTrue(DeviceMemory.onCpu(context, LocalModel.QWEN15, QwenBackend.CPU))
     }
 
     /** Suspends inside the generation until [gate] opens, so a test can act while the model is busy. */

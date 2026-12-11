@@ -12,6 +12,7 @@ import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.ModelState
 import com.smnexstudio.panelglass.core.model.RegionItem
+import com.smnexstudio.panelglass.core.model.QwenBackend
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.TranslateRequest
 import com.smnexstudio.panelglass.core.model.TranslatedItem
@@ -20,6 +21,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -43,6 +45,8 @@ interface LlmRunner {
     suspend fun complete(prompt: ChatPrompt, done: (String) -> Boolean): String = complete(prompt)
     /** Token count of [text] by the model's own tokenizer, or null when the runner cannot count. */
     fun tokens(text: String): Int? = null
+    /** The backend choice the load could not honour, when the model ran on the automatic order instead. */
+    val fallback: BackendFallback? get() = null
     fun close() {}
 }
 
@@ -52,7 +56,16 @@ interface LlmRunner {
 @Singleton
 class LocalEngines @Inject constructor(@ApplicationContext private val context: Context, stores: ModelStores) {
     private val lock = Mutex()
-    val all: List<LocalLlmEngine> = LocalModel.entries.map { LocalLlmEngine(context, stores[it], it, lock, { all }, ::callEnded) }
+
+    /**
+     * The last load that could not use the backend the settings asked for, for the app to say once and then clear: a
+     * choice that silently does nothing is worse than one that is reported.
+     */
+    val fallback = MutableStateFlow<BackendFallback?>(null)
+
+    val all: List<LocalLlmEngine> = LocalModel.entries.map {
+        LocalLlmEngine(context, stores[it], it, lock, { all }, ::callEnded) { why -> fallback.value = why }
+    }
 
     operator fun get(model: LocalModel): LocalLlmEngine = all.first { it.model == model }
 
@@ -69,15 +82,20 @@ class LocalEngines @Inject constructor(@ApplicationContext private val context: 
     }
 
     /**
-     * Settings › Models › Qwen runs on and the thread count, read at each load. Method-injected (Hilt calls it after
-     * construction) so the unit tests can build the engines without a DataStore; without it every model may use the GPU
-     * with the runtime's own threads.
+     * Settings › Models › On-device models run on, and the thread count, read at each load. Method-injected (Hilt calls it
+     * after construction) so the unit tests can build the engines without a DataStore; without it every model may use the
+     * GPU with the runtime's own threads.
+     *
+     * The choice is bound on every on-device model and not only on Qwen: it is the runtime's, and the two models share it.
      */
     @Inject
     fun bindSettings(settings: SettingsRepository) {
-        this[LocalModel.QWEN15].cpuOnly = { DeviceMemory.qwenOnCpu(context, settings.current().qwenBackend) }
-        // The thread count belongs to the runtime rather than to one model: both on-device models load through it.
-        all.forEach { it.cpuThreads = { settings.current().localCpuThreads } }
+        all.forEach { engine ->
+            engine.backendChoice = { settings.current().qwenBackend }
+            // What Automatic lands on here is the phone's, not his choice's: it is the order a failed choice falls back to.
+            engine.autoOnCpu = { DeviceMemory.onCpu(context, engine.model, QwenBackend.AUTO) }
+            engine.cpuThreads = { settings.current().localCpuThreads }
+        }
     }
 
     /** Memory pressure: unload whatever is idle; each reloads lazily on its next call. */
@@ -137,6 +155,8 @@ class LocalLlmEngine(
     private val siblings: () -> List<LocalLlmEngine> = { emptyList() },
     /** After every warm-up or translation, once the lock is free again ([LocalEngines] releases a hidden app's model). */
     private val onCallEnded: () -> Unit = {},
+    /** A load that had to give up the chosen backend, for [LocalEngines] to pass on to the app. */
+    private val onFallback: (BackendFallback) -> Unit = {},
 ) : TranslationEngine {
     override val id: EngineId = model.engineId
     override val acceptsImages = false
@@ -144,16 +164,19 @@ class LocalLlmEngine(
 
     private var runner: LlmRunner? = null
 
-    /** Whether to skip the GPU backend; asked at every load, so a changed setting applies on the next call. */
-    var cpuOnly: suspend () -> Boolean = { false }
-    /** Threads the CPU backend may use, null for the runtime's default; asked at every load, like [cpuOnly]. */
+    /** Where the settings ask the model to run; asked at every load, so a changed setting applies on the next call. */
+    var backendChoice: suspend () -> QwenBackend = { QwenBackend.AUTO }
+    /** Whether Automatic puts this model on the CPU on this phone, which is also the order a failed choice falls back to. */
+    var autoOnCpu: suspend () -> Boolean = { false }
+    /** Threads the CPU backend may use, null for the runtime's default; asked at every load, like the choice. */
     var cpuThreads: suspend () -> Int? = { null }
-    /** The backend choice the next [runnerFactory] call loads with, and the one the current [runner] was loaded with. */
-    private var loadCpuOnly = false
-    private var loadedCpuOnly = false
-    /** The thread count the next [runnerFactory] call loads with, and the one the current [runner] was loaded with. */
-    private var loadThreads: Int? = null
-    private var loadedThreads: Int? = null
+
+    /** What one load is made of: the three settings that only take effect at the next load. */
+    private data class LoadPlan(val choice: QwenBackend, val autoOnCpu: Boolean, val threads: Int?)
+
+    /** The plan the next [runnerFactory] call loads with, and the one the current [runner] was loaded with. */
+    private var next = LoadPlan(QwenBackend.AUTO, false, null)
+    private var loaded = LoadPlan(QwenBackend.AUTO, false, null)
 
     /**
      * Tests inject a fake; production loads the model file from disk.
@@ -171,7 +194,10 @@ class LocalLlmEngine(
             is ModelState.Downloading, ModelState.Missing, is ModelState.Failed ->
                 throw EngineException(EngineFailure.ModelMissing(id))
         }
-        LiteRtLmRunner(context, store.modelFile.absolutePath, model.maxTokens, cpuOnly = loadCpuOnly, cpuThreads = loadThreads)
+        LiteRtLmRunner(
+            context, store.modelFile.absolutePath, model.maxTokens,
+            choice = next.choice, autoOnCpu = next.autoOnCpu, cpuThreads = next.threads,
+        )
     }
 
     /**
@@ -267,26 +293,29 @@ class LocalLlmEngine(
 
     /**
      * Loading a model takes seconds and the runtimes do it synchronously: never on the caller's (UI) thread. Called
-     * under the shared lock, so releasing the other models cannot cut into a generation of theirs. A runner loaded
-     * on the other backend than [cpuOnly] now asks for, or with another thread count than [cpuThreads] now asks for, is
-     * released and loaded again.
+     * under the shared lock, so releasing the other models cannot cut into a generation of theirs. A runner loaded with
+     * another choice, another automatic order or another thread count than the settings now ask for is released and
+     * loaded again.
      */
     private suspend fun ensureRunner(): LlmRunner {
-        val wantCpu = cpuOnly()
-        val wantThreads = cpuThreads()
-        runner?.let { if (loadedCpuOnly == wantCpu && loadedThreads == wantThreads) return it else release() }
+        val plan = LoadPlan(backendChoice(), autoOnCpu(), cpuThreads())
+        runner?.let { if (loaded == plan) return it else release() }
         // The store is asked in [runnerFactory] itself, which is the one place the model file is opened: a rig that
         // hands this engine its own runtime never reads the store, and the wait for a hash that is still running is
         // the factory's.
-        return withContext(Dispatchers.Default) {
+        val fresh = withContext(Dispatchers.Default) {
             siblings().filter { it !== this@LocalLlmEngine }.forEach { it.release() }
-            loadCpuOnly = wantCpu
-            loadThreads = wantThreads
+            next = plan
             runnerFactory()
-        }.also { runner = it; loadedCpuOnly = wantCpu; loadedThreads = wantThreads }
+        }
+        runner = fresh
+        loaded = plan
+        // A chosen backend that could not load is said out loud once; the run itself goes on where the model did load.
+        fresh.fallback?.let(onFallback)
+        return fresh
     }
 
-    fun release() { runner?.close(); runner = null; warmed = false }
+    fun release() { runner?.close(); runner = null; warmed = false; loaded = LoadPlan(QwenBackend.AUTO, false, null) }
 
     /** Memory pressure: unload the runtime unless a generation is in flight; [ensureRunner] reloads it lazily. */
     fun releaseIfIdle() { if (lock.tryLock()) try { release() } finally { lock.unlock() } }

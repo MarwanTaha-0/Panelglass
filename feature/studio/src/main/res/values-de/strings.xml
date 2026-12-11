@@ -2,4 +2,7 @@
 <resources>
     <string name="studio_run_refused_title">Übersetzung kann nicht im Hintergrund laufen</string>
     <string name="studio_run_refused_text">Android hat den Studio-Dienst nicht gestartet. Daher bleibt dieser Lauf nicht aktiv. Lass Panelglass geöffnet, bis er fertig ist.</string>
+    <string name="studio_backend_fallback_title">Das Modell lief woanders</string>
+    <string name="studio_backend_fallback_cpu">Es konnte nicht auf der CPU laden und lief stattdessen auf der GPU. Die Wahl steht in Einstellungen › Modelle.</string>
+    <string name="studio_backend_fallback_gpu">Es konnte nicht auf der GPU laden und lief stattdessen auf der CPU. Die Wahl steht in Einstellungen › Modelle.</string>
 </resources>

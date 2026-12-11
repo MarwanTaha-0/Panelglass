@@ -2,4 +2,7 @@
 <resources>
     <string name="studio_run_refused_title">翻譯無法在背景執行</string>
     <string name="studio_run_refused_text">Android 未能啟動 Studio 服務，因此此工作無法在背景繼續執行。請保持 Panelglass 開啟，直到工作完成。</string>
+    <string name="studio_backend_fallback_title">模型在別處執行了</string>
+    <string name="studio_backend_fallback_cpu">它無法在 CPU 上載入，改用 GPU 執行。可在設定 › 模型 中更改。</string>
+    <string name="studio_backend_fallback_gpu">它無法在 GPU 上載入，改用 CPU 執行。可在設定 › 模型 中更改。</string>
 </resources>

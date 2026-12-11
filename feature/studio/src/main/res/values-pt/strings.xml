@@ -2,4 +2,7 @@
 <resources>
     <string name="studio_run_refused_title">A tradução não pode rodar em segundo plano</string>
     <string name="studio_run_refused_text">O Android não iniciou o serviço do Studio, então esta execução não continuará ativa. Mantenha o Panelglass aberto até terminar.</string>
+    <string name="studio_backend_fallback_title">O modelo correu noutro sítio</string>
+    <string name="studio_backend_fallback_cpu">Não conseguiu carregar na CPU, por isso correu na GPU. A escolha está em Definições › Modelos.</string>
+    <string name="studio_backend_fallback_gpu">Não conseguiu carregar na GPU, por isso correu na CPU. A escolha está em Definições › Modelos.</string>
 </resources>

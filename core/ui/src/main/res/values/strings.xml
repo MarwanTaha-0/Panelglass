@@ -48,11 +48,11 @@
     <string name="section_translation">Translation</string>
     <string name="section_browsing">Browsing</string>
     <string name="block_ads">Block ads and popups</string>
-    <string name="qwen_backend">Qwen runs on</string>
+    <string name="qwen_backend">On-device models run on</string>
     <string name="qwen_backend_auto">Automatic · %1$s</string>
     <string name="qwen_backend_gpu">GPU</string>
     <string name="qwen_backend_cpu">CPU</string>
-    <string name="qwen_backend_auto_note">CPU on phones with less than %1$d GB of RAM, GPU otherwise</string>
+    <string name="qwen_backend_auto_note">the CPU is the fallback · Qwen stays on the CPU below %1$d GB of RAM</string>
     <string name="qwen_backend_gpu_note">About 3× faster; needs about 3 GB of free memory</string>
     <string name="qwen_backend_cpu_note">About 3× slower; needs much less memory</string>
     <string name="set_cpu_threads">CPU threads</string>

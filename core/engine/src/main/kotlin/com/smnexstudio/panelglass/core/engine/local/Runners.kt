@@ -11,6 +11,7 @@ import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.MessageCallback
 import com.google.ai.edge.litertlm.SamplerConfig
+import com.smnexstudio.panelglass.core.model.QwenBackend
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -24,43 +25,92 @@ private const val TAG = "LocalLlmEngine"
 /** After a cancel the native side still has to unwind before its conversation may be closed. */
 private const val CANCEL_DRAIN_MS = 5_000L
 
+/** Which of his two manual choices a load could not honour, so the app can say where the model really ran. */
+enum class BackendFallback { FROM_CPU, FROM_GPU }
+
+/**
+ * The backends a model is loaded on, in order, for one choice. Automatic is what this app has always done: the CPU alone
+ * on a phone the model belongs on the CPU, the GPU with the CPU after it everywhere else. A manual choice is tried first
+ * and the automatic order after it, so a choice that cannot load costs a notice rather than the run.
+ */
+internal object BackendPlans {
+    const val GPU = "gpu"
+    const val CPU = "cpu"
+
+    /** The automatic order on this phone. */
+    fun auto(autoOnCpu: Boolean): List<String> = if (autoOnCpu) listOf(CPU) else listOf(GPU, CPU)
+
+    /** Every order to try for [choice], the one he asked for first; a repeat of the same order is tried once. */
+    fun attempts(choice: QwenBackend, autoOnCpu: Boolean): List<List<String>> {
+        val first = when (choice) {
+            QwenBackend.CPU -> listOf(CPU)
+            QwenBackend.GPU -> listOf(GPU, CPU)
+            QwenBackend.AUTO -> return listOf(auto(autoOnCpu))
+        }
+        val second = auto(autoOnCpu)
+        return if (second == first) listOf(first) else listOf(first, second)
+    }
+
+    /** Which choice had to be given up for [used], or null when it was honoured, or when there was no choice to keep. */
+    fun fallback(choice: QwenBackend, used: String): BackendFallback? = when {
+        choice == QwenBackend.AUTO -> null
+        choice == QwenBackend.CPU && used != CPU -> BackendFallback.FROM_CPU
+        choice == QwenBackend.GPU && used != GPU -> BackendFallback.FROM_GPU
+        else -> null
+    }
+}
+
 /**
  * A `.litertlm` model through LiteRT-LM, the runtime of Google's AI Edge Gallery. The file carries its own chat
  * template, so the prompt goes in as a system instruction plus one user turn of a fresh [com.google.ai.edge.litertlm.Conversation]
- * per completion (no history between calls). The GPU backend is tried first and the CPU is the fallback, as in the
- * Gallery; emulators, and [cpuOnly] (Settings › Run Qwen on the CPU), go straight to the CPU. LiteRT-LM exposes no
- * tokenizer, so [tokens] is null and the engine budgets by characters.
+ * per completion (no history between calls). [choice] decides which backends are tried and in what order (Settings ›
+ * Models › On-device models run on); emulators go straight to the CPU. LiteRT-LM exposes no tokenizer, so [tokens] is
+ * null and the engine budgets by characters.
  *
  * [cpuThreads] is the one knob the runtime offers over the CPU backend's own threads (`Backend.CPU(numOfThreads)`, which
  * `Engine.initialize` hands to the native engine). The GPU backend has no such setting, so a count only applies where the
  * CPU is the backend in use; null leaves the runtime's default, which is what every build before the setting used.
  */
 class LiteRtLmRunner(
-    context: Context, modelPath: String, maxTokens: Int, cpuOnly: Boolean = false, cpuThreads: Int? = null,
+    context: Context, modelPath: String, maxTokens: Int,
+    /** Where the settings ask the model to run; [QwenBackend.AUTO] is the order this app has always used. */
+    choice: QwenBackend = QwenBackend.AUTO,
+    /** What Automatic lands on for this model on this phone, which is also the order a failed choice falls back to. */
+    autoOnCpu: Boolean = false,
+    cpuThreads: Int? = null,
 ) : LlmRunner {
     private val engine: Engine
     val backend: String
+    /** The choice that could not load, when the automatic order was used instead; null when it was honoured. */
+    override val fallback: BackendFallback?
 
     init {
         val cache = File(context.cacheDir, "litertlm").apply { mkdirs() }.absolutePath
-        val candidates = if (cpuOnly || isEmulator()) listOf("cpu") else listOf("gpu", "cpu")
+        val emulator = isEmulator()
+        val attempts = if (emulator) listOf(listOf(BackendPlans.CPU)) else BackendPlans.attempts(choice, autoOnCpu)
         var loaded: Engine? = null
         var used = ""
-        for (name in candidates) {
-            val started = System.currentTimeMillis()
-            val e = Engine(EngineConfig(modelPath = modelPath, backend = if (name == "gpu") Backend.GPU() else Backend.CPU(cpuThreads), maxNumTokens = maxTokens, cacheDir = cache))
-            try {
-                e.initialize()
-                loaded = e; used = name
-                android.util.Log.i(TAG, "LiteRT-LM loaded on $name in ${System.currentTimeMillis() - started} ms")
-                break
-            } catch (t: Exception) {
-                android.util.Log.w(TAG, "LiteRT-LM $name backend failed: ${t::class.simpleName}")
-                runCatching { e.close() }
+        for (order in attempts) {
+            for (name in order) {
+                val started = System.currentTimeMillis()
+                val where = if (name == BackendPlans.GPU) Backend.GPU() else Backend.CPU(cpuThreads)
+                val e = Engine(EngineConfig(modelPath = modelPath, backend = where, maxNumTokens = maxTokens, cacheDir = cache))
+                try {
+                    e.initialize()
+                    loaded = e; used = name
+                    android.util.Log.i(TAG, "LiteRT-LM loaded on $name in ${System.currentTimeMillis() - started} ms")
+                    break
+                } catch (t: Exception) {
+                    android.util.Log.w(TAG, "LiteRT-LM $name backend failed: ${t::class.simpleName}")
+                    runCatching { e.close() }
+                }
             }
+            if (loaded != null) break
         }
         engine = loaded ?: throw IllegalStateException("LiteRT-LM could not load the model")
         backend = used
+        // An emulator has no GPU to have been denied, so a CPU there is not a fallback from anything.
+        fallback = if (emulator) null else BackendPlans.fallback(choice, used)
     }
 
     override suspend fun complete(prompt: ChatPrompt): String = complete(prompt) { false }

@@ -35,11 +35,11 @@
     <string name="section_translation">翻译</string>
     <string name="section_browsing">浏览</string>
     <string name="block_ads">拦截广告和弹窗</string>
-    <string name="qwen_backend">Qwen 运行于</string>
+    <string name="qwen_backend">端上模型运行于</string>
     <string name="qwen_backend_auto">自动 · %1$s</string>
     <string name="qwen_backend_gpu">GPU</string>
     <string name="qwen_backend_cpu">CPU</string>
-    <string name="qwen_backend_auto_note">内存小于 %1$d GB 的手机用 CPU，其余用 GPU</string>
+    <string name="qwen_backend_auto_note">CPU 作为后备 · 内存低于 %1$d GB 时 Qwen 留在 CPU</string>
     <string name="qwen_backend_gpu_note">约快 3 倍；需要约 3 GB 可用内存</string>
     <string name="qwen_backend_cpu_note">约慢 3 倍；占用内存少得多</string>
     <string name="set_cpu_threads">CPU 线程</string>

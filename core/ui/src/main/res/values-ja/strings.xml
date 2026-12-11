@@ -35,11 +35,11 @@
     <string name="section_translation">翻訳</string>
     <string name="section_browsing">ブラウジング</string>
     <string name="block_ads">広告とポップアップをブロック</string>
-    <string name="qwen_backend">Qwen の実行先</string>
+    <string name="qwen_backend">端末上のモデルの実行先</string>
     <string name="qwen_backend_auto">自動 · %1$s</string>
     <string name="qwen_backend_gpu">GPU</string>
     <string name="qwen_backend_cpu">CPU</string>
-    <string name="qwen_backend_auto_note">RAM が %1$d GB 未満の端末は CPU、それ以外は GPU</string>
+    <string name="qwen_backend_auto_note">CPU は予備 · RAM が %1$d GB 未満なら Qwen は CPU のまま</string>
     <string name="qwen_backend_gpu_note">約 3 倍高速。約 3 GB の空きメモリが必要</string>
     <string name="qwen_backend_cpu_note">約 3 倍低速。メモリ使用量は大幅に少ない</string>
     <string name="set_cpu_threads">CPU スレッド</string>

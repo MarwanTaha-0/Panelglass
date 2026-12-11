@@ -1,11 +1,22 @@
 package com.smnexstudio.panelglass.core.model
 
 /**
- * The LiteRT-LM backend for Qwen. The GPU is ~3× faster but locks ~2.8 GB; on the CPU the weights stay a
- * memory-mapped file the system can reclaim (~0.6 GB pinned). AUTO takes the CPU on phones under 6 GB of RAM
- * (docs/MEMORY_USAGE.md). A GPU the runtime cannot use falls back to the CPU whatever the choice.
+ * The LiteRT-LM backend for every on-device model. The GPU is ~3× faster but locks ~2.8 GB; on the CPU the weights stay a
+ * memory-mapped file the system can reclaim (~0.6 GB pinned). AUTO takes Qwen to the CPU on phones under 6 GB of RAM
+ * (docs/MEMORY_USAGE.md) and keeps Gemma on the GPU first. A backend the runtime cannot use falls back to the next one in
+ * the automatic order whatever the choice, and a manual choice that had to be given up is reported (see `BackendFallback`).
  */
 enum class QwenBackend { AUTO, GPU, CPU }
+
+/**
+ * Whether an on-device model runs on the CPU with this choice, which is the only backend the thread count reaches.
+ * [autoOnCpu] is what Automatic lands on for that model on that phone: Qwen on a phone below its GPU floor, never Gemma.
+ */
+fun QwenBackend.runsOnCpu(autoOnCpu: Boolean): Boolean = when (this) {
+    QwenBackend.CPU -> true
+    QwenBackend.GPU -> false
+    QwenBackend.AUTO -> autoOnCpu
+}
 
 data class Settings(
     val defaultSourceLang: Lang = Lang.JA,

@@ -2,4 +2,7 @@
 <resources>
     <string name="studio_run_refused_title">अनुवाद बैकग्राउंड में नहीं चल सकता</string>
     <string name="studio_run_refused_text">Android ने Studio सेवा शुरू नहीं की, इसलिए यह रन चालू नहीं रहेगा। पूरा होने तक Panelglass खुला रखें।</string>
+    <string name="studio_backend_fallback_title">मॉडल कहीं और चला</string>
+    <string name="studio_backend_fallback_cpu">यह CPU पर लोड नहीं हो सका, इसलिए GPU पर चला। चुनाव सेटिंग्स › मॉडल में है।</string>
+    <string name="studio_backend_fallback_gpu">यह GPU पर लोड नहीं हो सका, इसलिए CPU पर चला। चुनाव सेटिंग्स › मॉडल में है।</string>
 </resources>

@@ -77,13 +77,14 @@ object DeviceMemory {
     }
 
     /**
-     * Whether Qwen skips the GPU. [QwenBackend.AUTO] takes the CPU below [AUTO_GPU_MIN_GB]: on the GPU Qwen locks
-     * ~2.8 GB, which left an 8 GB phone 0.7 GB free while translating; on the CPU it pins ~0.6 GB (docs/MEMORY_USAGE.md).
+     * Whether [model] belongs on the CPU with [choice] on this phone. [QwenBackend.AUTO] takes Qwen to the CPU below
+     * [AUTO_GPU_MIN_GB]: on the GPU Qwen locks ~2.8 GB, which left an 8 GB phone 0.7 GB free while translating; on the
+     * CPU it pins ~0.6 GB (docs/MEMORY_USAGE.md). Gemma keeps the GPU under Automatic, which is what it always did.
      */
-    fun qwenOnCpu(context: Context, choice: QwenBackend): Boolean = when (choice) {
+    fun onCpu(context: Context, model: LocalModel, choice: QwenBackend): Boolean = when (choice) {
         QwenBackend.CPU -> true
         QwenBackend.GPU -> false
-        QwenBackend.AUTO -> !meets(context, AUTO_GPU_MIN_GB)
+        QwenBackend.AUTO -> model == LocalModel.QWEN15 && !meets(context, AUTO_GPU_MIN_GB)
     }
 
     /** Marketed RAM from which [QwenBackend.AUTO] uses the GPU. */

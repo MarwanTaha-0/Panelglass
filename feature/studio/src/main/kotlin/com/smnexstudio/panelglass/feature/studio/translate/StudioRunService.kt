@@ -20,6 +20,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.engine.local.BackendFallback
+import com.smnexstudio.panelglass.core.engine.local.LocalEngines
 import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.feature.studio.R
 import dagger.hilt.android.AndroidEntryPoint
@@ -50,6 +52,7 @@ class StudioRunService : Service() {
     @Inject lateinit var translator: StudioTranslator
     @Inject lateinit var repo: StudioRepository
     @Inject lateinit var batch: StudioBatchRunner
+    @Inject lateinit var engines: LocalEngines
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var wakeLock: PowerManager.WakeLock? = null
@@ -93,6 +96,15 @@ class StudioRunService : Service() {
                 combine(translator.runs, translator.userPaused, batch.queue) { runs, paused, queue ->
                     Triple(runs.values.firstOrNull { it.active }, paused, queue)
                 }.distinctUntilChanged().collect { (run, paused, queue) -> show(run, paused, queue) }
+            }
+            // A model that could not load where Settings asked runs elsewhere instead: said once, so a choice that cannot
+            // be honoured is never a silent change of where the phone is working.
+            scope.launch {
+                engines.fallback.collect { why ->
+                    if (why == null) return@collect
+                    RunNotifications.fellBack(this@StudioRunService, why)
+                    engines.fallback.value = null
+                }
             }
         }
         return START_NOT_STICKY
@@ -215,6 +227,8 @@ internal object RunNotifications {
     const val CHANNEL = "studio_runs"
     /** The run going on with nothing keeping it alive: its own notification, so it does not read as the run's progress. */
     const val REFUSED_ID = 4202
+    /** A model that could not load where Settings asked; one at a time, and it goes when he taps it. */
+    const val FALLBACK_ID = 4203
 
     fun createChannel(context: Context) {
         val channel = NotificationChannel(CHANNEL, context.getString(UiR.string.studio_run_channel), NotificationManager.IMPORTANCE_LOW)
@@ -322,6 +336,31 @@ internal object RunNotifications {
      */
     fun withdrawRefused(context: Context) {
         runCatching { context.getSystemService(NotificationManager::class.java)?.cancel(REFUSED_ID) }
+    }
+
+    /**
+     * Says the model ran somewhere other than where Settings › Models asked, once. A chosen backend that cannot load and
+     * quietly runs elsewhere is the kind of thing he would only find out from a hotter phone and a slower page.
+     */
+    fun fellBack(context: Context, why: BackendFallback) {
+        createChannel(context)
+        val text = context.getString(
+            if (why == BackendFallback.FROM_CPU) R.string.studio_backend_fallback_cpu else R.string.studio_backend_fallback_gpu,
+        )
+        val builder = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_studio_run)
+            .setContentTitle(context.getString(R.string.studio_backend_fallback_title))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_ERROR)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+        val open = context.packageManager.getLaunchIntentForPackage(context.packageName)
+        open?.let { builder.setContentIntent(PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)) }
+        val allowed = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (!allowed) return
+        context.getSystemService(NotificationManager::class.java).notify(FALLBACK_ID, builder.build())
     }
 
     private fun action(context: Context, name: String, code: Int): PendingIntent = PendingIntent.getService(

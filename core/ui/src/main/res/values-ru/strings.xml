@@ -35,11 +35,11 @@
     <string name="section_translation">Перевод</string>
     <string name="section_browsing">Просмотр</string>
     <string name="block_ads">Блокировать рекламу и всплывающие окна</string>
-    <string name="qwen_backend">Qwen работает на</string>
+    <string name="qwen_backend">Модели на устройстве работают на</string>
     <string name="qwen_backend_auto">Автоматически · %1$s</string>
     <string name="qwen_backend_gpu">GPU</string>
     <string name="qwen_backend_cpu">CPU</string>
-    <string name="qwen_backend_auto_note">CPU на телефонах с ОЗУ меньше %1$d ГБ, иначе GPU</string>
+    <string name="qwen_backend_auto_note">ЦП — запасной путь · ниже %1$d ГБ памяти Qwen остаётся на ЦП</string>
     <string name="qwen_backend_gpu_note">Примерно в 3 раза быстрее; нужно около 3 ГБ свободной памяти</string>
     <string name="qwen_backend_cpu_note">Примерно в 3 раза медленнее; расходует гораздо меньше памяти</string>
     <string name="set_cpu_threads">Потоки ЦП</string>

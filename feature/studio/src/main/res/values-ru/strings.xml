@@ -2,4 +2,7 @@
 <resources>
     <string name="studio_run_refused_title">Перевод не может работать в фоне</string>
     <string name="studio_run_refused_text">Android не запустил службу Studio, поэтому этот процесс не будет выполняться дальше. Не закрывайте Panelglass до завершения.</string>
+    <string name="studio_backend_fallback_title">Модель работала в другом месте</string>
+    <string name="studio_backend_fallback_cpu">Не удалось загрузить на ЦП, поэтому модель работала на графическом ускорителе. Выбор — в Настройки › Модели.</string>
+    <string name="studio_backend_fallback_gpu">Не удалось загрузить на графическом ускорителе, поэтому модель работала на ЦП. Выбор — в Настройки › Модели.</string>
 </resources>

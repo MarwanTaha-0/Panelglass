@@ -2,4 +2,7 @@
 <resources>
     <string name="studio_run_refused_title">Terjemahan tidak bisa berjalan di latar belakang</string>
     <string name="studio_run_refused_text">Android tidak memulai layanan Studio, jadi proses ini tidak akan tetap berjalan. Biarkan Panelglass terbuka sampai selesai.</string>
+    <string name="studio_backend_fallback_title">Model berjalan di tempat lain</string>
+    <string name="studio_backend_fallback_cpu">Gagal dimuat di CPU, jadi berjalan di GPU. Pilihannya ada di Setelan › Model.</string>
+    <string name="studio_backend_fallback_gpu">Gagal dimuat di GPU, jadi berjalan di CPU. Pilihannya ada di Setelan › Model.</string>
 </resources>

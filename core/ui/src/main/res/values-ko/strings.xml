@@ -35,11 +35,11 @@
     <string name="section_translation">번역</string>
     <string name="section_browsing">탐색</string>
     <string name="block_ads">광고 및 팝업 차단</string>
-    <string name="qwen_backend">Qwen 실행 위치</string>
+    <string name="qwen_backend">기기 내 모델 실행 위치</string>
     <string name="qwen_backend_auto">자동 · %1$s</string>
     <string name="qwen_backend_gpu">GPU</string>
     <string name="qwen_backend_cpu">CPU</string>
-    <string name="qwen_backend_auto_note">RAM이 %1$d GB 미만인 휴대전화는 CPU, 그 외에는 GPU</string>
+    <string name="qwen_backend_auto_note">CPU가 대체 경로 · RAM이 %1$d GB 미만이면 Qwen은 CPU에 남습니다</string>
     <string name="qwen_backend_gpu_note">약 3배 빠름. 여유 메모리 약 3 GB 필요</string>
     <string name="qwen_backend_cpu_note">약 3배 느림. 메모리를 훨씬 적게 사용</string>
     <string name="set_cpu_threads">CPU 스레드</string>

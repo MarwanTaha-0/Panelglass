@@ -89,6 +89,7 @@ import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.ModelState
 import com.smnexstudio.panelglass.core.model.QwenBackend
 import com.smnexstudio.panelglass.core.model.SaveFormat
+import com.smnexstudio.panelglass.core.model.runsOnCpu
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.model.TranslationNotes
 import com.smnexstudio.panelglass.core.ui.ActionRow
@@ -580,11 +581,14 @@ private fun ModelsPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                     missingNote = if (m.minRamGb > 0) numberedString(UiR.string.model_needs_ram, m.minRamGb) else null,
                     onDownload = { vm.downloadModel(m) }, onCancel = { vm.cancelDownload(m) }, onDelete = { vm.deleteModel(m) },
                 )
-                if (m == LocalModel.QWEN15) QwenBackendChoice(s.qwenBackend, vm)
             }
-            // Only while an on-device model is the one translating: the count is the runtime's, and an engine that never
-            // loads it has nothing to count.
-            if (s.engineId.isLocalLlm) {
+            // One row for every on-device model, not one beside Qwen's: the choice is the runtime's, and two rows for the
+            // same thing would disagree the moment he set them differently.
+            CardDivider()
+            QwenBackendChoice(s.qwenBackend, vm)
+            // Only while an on-device model is the one translating, and only where the CPU is the backend it runs on: a
+            // count the choice makes irrelevant is a control that does nothing.
+            if (s.engineId.isLocalLlm && s.qwenBackend.runsOnCpu(s.engineId == EngineId.QWEN15_LOCAL && vm.qwenAutoOnCpu)) {
                 CardDivider()
                 CpuThreadsRow(s.localCpuThreads, vm)
             }
@@ -612,7 +616,7 @@ private fun ModelsPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
     }
 }
 
-/** Qwen's backend as three choices, with what the current one means on this phone. */
+/** Where the on-device models run, as three choices, with what the current one means on this phone. */
 @Composable
 private fun QwenBackendChoice(current: QwenBackend, vm: SettingsViewModel) {
     val gpu = stringResource(UiR.string.qwen_backend_gpu); val cpu = stringResource(UiR.string.qwen_backend_cpu)

@@ -2,4 +2,7 @@
 <resources>
     <string name="studio_run_refused_title">تعذّر تشغيل الترجمة في الخلفية</string>
     <string name="studio_run_refused_text">لم يسمح أندرويد بتشغيل خدمة الاستوديو، فلا شيء يُبقي هذه الترجمة حيّة. أبقِ Panelglass مفتوحًا حتى تنتهي.</string>
+    <string name="studio_backend_fallback_title">عمل النموذج على الجهاز في مكان آخر</string>
+    <string name="studio_backend_fallback_cpu">لم يُحمَّل على المعالج (CPU)، فعمل على وحدة الرسومات (GPU) بدلًا منه. الاختيار في الإعدادات › النماذج.</string>
+    <string name="studio_backend_fallback_gpu">لم يُحمَّل على وحدة الرسومات (GPU)، فعمل على المعالج (CPU) بدلًا منها. الاختيار في الإعدادات › النماذج.</string>
 </resources>

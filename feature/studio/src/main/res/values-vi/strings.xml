@@ -2,4 +2,7 @@
 <resources>
     <string name="studio_run_refused_title">Không thể chạy bản dịch nền</string>
     <string name="studio_run_refused_text">Android không khởi động dịch vụ Studio nên lượt chạy này sẽ không được duy trì. Hãy để Panelglass mở đến khi hoàn tất.</string>
+    <string name="studio_backend_fallback_title">Mô hình đã chạy ở nơi khác</string>
+    <string name="studio_backend_fallback_cpu">Không tải được trên CPU nên đã chạy trên GPU. Chọn ở Cài đặt › Mô hình.</string>
+    <string name="studio_backend_fallback_gpu">Không tải được trên GPU nên đã chạy trên CPU. Chọn ở Cài đặt › Mô hình.</string>
 </resources>
