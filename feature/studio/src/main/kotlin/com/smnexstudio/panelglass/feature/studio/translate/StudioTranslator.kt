@@ -6,6 +6,7 @@ import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import android.graphics.Bitmap
+import android.util.Log
 import java.io.File
 import com.smnexstudio.panelglass.core.engine.EngineResolution
 import com.smnexstudio.panelglass.core.engine.EngineResolver
@@ -13,6 +14,7 @@ import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.ContextPair
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
+import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Pt
@@ -21,6 +23,7 @@ import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.RoleFonts
 import com.smnexstudio.panelglass.core.model.SfxEditMode
 import com.smnexstudio.panelglass.core.render.SfxRenderer
+import com.smnexstudio.panelglass.feature.studio.StorageSpace
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.model.TextRegion
@@ -29,6 +32,7 @@ import com.smnexstudio.panelglass.core.model.TranslateConfig
 import android.os.Process
 import java.util.concurrent.Executors
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -126,6 +130,14 @@ class StudioTranslator @Inject constructor(
             settings.setStudioRunChapter(chapterId)
             try {
                 one.withLock { run(chapterId, redo) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                // Whatever a page threw that no [EngineFailure] describes (the storage filled up, a bitmap would not
+                // fit, a model failed natively) ends this chapter's run and says so. It never reaches the thread's own
+                // handler, which would take the app down and leave the card saying "working" with nothing behind it.
+                Log.w(TAG, "chapter $chapterId stopped by an unexpected error", t)
+                set(ChapterRun(chapterId, RunPhase.FAILED, failure = unexpected(engineForMessage(), t)))
             } finally {
                 withContext(NonCancellable) { settings.setStudioRunChapter(null) }
             }
@@ -435,7 +447,9 @@ class StudioTranslator @Inject constructor(
             val w = r - l
             val h = bt - t
             if (w < 8 || h < 8) continue
-            val px = IntArray(w * h)
+            // A bubble that big, on a phone already holding a page, a model and a clean layer, can run out of
+            // memory: that one bubble keeps its box and the page's clean layer is still made.
+            val px = try { IntArray(w * h) } catch (e: OutOfMemoryError) { continue }
             bitmap.getPixels(px, 0, w, l, t, w, h)
             val outline = BalloonFit.outline(px, w, h) ?: continue
             repo.updateBubble(b.copy(polygon = outline.map { (x, y) -> Pt((x + l) / scale, (y + t) / scale) }))
@@ -479,12 +493,34 @@ class StudioTranslator @Inject constructor(
         return out.contextPairs
     }
 
+    /** The engine to name when the failure is not one an engine reported: the one the user selected. */
+    private suspend fun engineForMessage(): EngineId =
+        runCatching { settings.current().engineId }.getOrDefault(EngineId.GOOGLE)
+
+    /**
+     * An exception that is not an [EngineFailure], said as one so the card can show it instead of the app closing.
+     * The reason is the exception's type, never its message: a raw exception string can carry a file path or a whole
+     * reply from a server, and the UI's rule is that no bare exception string reaches it.
+     */
+    private fun unexpected(engine: EngineId, t: Throwable): EngineFailure = when {
+        t is OutOfMemoryError -> EngineFailure.Unavailable(engine, OUT_OF_MEMORY)
+        StorageSpace.isFull(t) -> EngineFailure.Unavailable(engine, STORAGE_FULL)
+        else -> EngineFailure.Unavailable(engine, t.javaClass.simpleName.ifBlank { UNKNOWN_ERROR })
+    }
+
     private fun set(run: ChapterRun) = _runs.update { it + (run.chapterId to run) }
 
     companion object {
         /** A re-read replaces the bubbles, so what was made from the old ones goes too. */
         private val CLEARED_BY_READING = setOf(StudioStage.DETECTED, StudioStage.READ, StudioStage.TRANSLATED, StudioStage.CLEANED, StudioStage.REVIEWED)
         const val UNREADABLE_PAGE = "Unreadable page"
+
+        /** Reasons an unexpected failure is reported with; shown under the engine's name. */
+        const val STORAGE_FULL = "Storage full"
+        const val OUT_OF_MEMORY = "Out of memory"
+        const val UNKNOWN_ERROR = "Unexpected error"
+
+        private const val TAG = "StudioTranslator"
 
         /** The image id a summary item carries: it belongs to no page, and nothing reads it back. */
         const val SUMMARY_KEY = "summary"
