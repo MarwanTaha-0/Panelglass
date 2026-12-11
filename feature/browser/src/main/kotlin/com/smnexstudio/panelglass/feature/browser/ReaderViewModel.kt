@@ -55,7 +55,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.debounce
 import org.json.JSONTokener
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -201,6 +203,7 @@ data class ReaderUiState(
 /** A script's own cross-site jump, waiting for him: which host it wants, and the page it would load. */
 data class NavigationPrompt(val host: String, val url: String)
 
+@OptIn(FlowPreview::class)
 @HiltViewModel
 class ReaderViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -724,6 +727,7 @@ class ReaderViewModel @Inject constructor(
         loadedJob?.cancel(); loadedJob = null
         gestureJob?.cancel(); gestureJob = null
         settleJob?.cancel(); settleJob = null
+        stopSettle()
         screenJob?.cancel(); screenJob = null
         capture = null
         _screen.value = ScreenSession()
@@ -743,22 +747,54 @@ class ReaderViewModel @Inject constructor(
         // A zoom keeps every patch on its art. Once it settles the viewport is captured again: the bubbles already
         // patched are skipped, so only what zooming out brought into view (or made readable) is read.
         if (zoomed) lastCaptureScroll = null
+        // A settle a rotation armed gives way to this one: the scroll is the newer intent.
         settleJob?.cancel()
-        settleJob = viewModelScope.launch {
-            delay(SETTLE_MS)
-            // A scroll the user did not make (scroll anchoring as images above load) leaves the art where it was on
-            // screen: the patches follow their images, not the offset.
-            reanchor()
-            val last = lastCaptureScroll
-            val (vw, vh) = lastViewport
-            val moved = last == null || abs(y - last.second) >= vh * MIN_MOVE || abs(x - last.first) >= vw * MIN_MOVE
-            // A block the last capture had to skip (cut by the edge) is worth a capture on its own once it is whole on screen.
-            val k = scale / deferredScale
-            val revealed = deferred.any {
-                it.top * k >= y + EDGE_MARGIN && it.bottom * k <= y + vh - EDGE_MARGIN && it.left * k >= x && it.right * k <= x + vw
+        armSettle()
+    }
+
+    /**
+     * Scroll steps, counted. The settle waits [SETTLE_MS] after the last one, so a step only has to say "another came":
+     * a WebView reports one per frame while a page is flung, and a coroutine launched and cancelled per frame is a job
+     * allocated and unwound per frame for a timer that runs once the scrolling stops.
+     */
+    private val scrollTicks = MutableStateFlow(0L)
+
+    /** The collector that turns those ticks into one settle, and the tick it last settled for. */
+    private var scrollLoop: Job? = null
+    private var settledTick = 0L
+
+    private fun armSettle() {
+        if (scrollLoop?.isActive != true) {
+            scrollLoop = viewModelScope.launch {
+                scrollTicks.debounce(SETTLE_MS).collect { tick ->
+                    // A restarted collector replays the last tick: only one this loop has not settled for is a settle.
+                    if (tick != settledTick) { settledTick = tick; settleViewport() }
+                }
             }
-            if (moved || revealed) translateViewport()
         }
+        scrollTicks.value = scrollTicks.value + 1
+    }
+
+    private fun stopSettle() {
+        scrollLoop?.cancel(); scrollLoop = null
+    }
+
+    /** The viewport settled: patches back on their art, and translated again if it is worth it. */
+    private suspend fun settleViewport() {
+        val (x, y) = _scroll.value
+        val scale = _zoom.value
+        // A scroll the user did not make (scroll anchoring as images above load) leaves the art where it was on
+        // screen: the patches follow their images, not the offset.
+        reanchor()
+        val last = lastCaptureScroll
+        val (vw, vh) = lastViewport
+        val moved = last == null || abs(y - last.second) >= vh * MIN_MOVE || abs(x - last.first) >= vw * MIN_MOVE
+        // A block the last capture had to skip (cut by the edge) is worth a capture on its own once it is whole on screen.
+        val k = scale / deferredScale
+        val revealed = deferred.any {
+            it.top * k >= y + EDGE_MARGIN && it.bottom * k <= y + vh - EDGE_MARGIN && it.left * k >= x && it.right * k <= x + vw
+        }
+        if (moved || revealed) translateViewport()
     }
 
     /** From the WebViewClient: the zoom changed (a pinch need not scroll, and scroll steps can lag the scale). */
@@ -881,6 +917,7 @@ class ReaderViewModel @Inject constructor(
         scanPageKey = PageScanPlan.pageKey(_ui.value.url)
         // The scan does its own capturing: the ones the screen would start on its own are dropped.
         settleJob?.cancel(); settleJob = null
+        stopSettle()
         screenJob?.cancel(); screenJob = null
         loadedJob?.cancel(); loadedJob = null
         gestureJob?.cancel(); gestureJob = null
