@@ -51,6 +51,12 @@ const val READER_PREFETCH_MAX = 10
  */
 private const val MAX_PREFETCH_CHECKS_PER_HOST_ENGINE = 6
 
+/**
+ * How many unfinishable chapters the Studio keeps a record of. They are kept until he answers them, and a long series
+ * of failures could otherwise grow the list without limit.
+ */
+private const val MAX_STUDIO_PROBLEMS = 50
+
 /** The stored words each verdict family writes; a write replaces only its own. */
 private val IDENTITY_VERDICT_WORDS = setOf("pass", "fail", "nofetch")
 private val OFFSCREEN_VERDICT_WORDS = setOf("offscreen-pass", "offscreen-fail")
@@ -477,9 +483,12 @@ class SettingsRepository @Inject constructor(
         } ?: emptyList()
 
     suspend fun setStudioProblems(problems: List<BatchProblem>) {
+        // Newest first, and only the newest [MAX_STUDIO_PROBLEMS] are kept: the list is answered from the top, and the
+        // ones beyond that are old enough that he has already moved on from the series that raised them.
+        val kept = problems.take(MAX_STUDIO_PROBLEMS)
         dataStore.edit { p ->
-            if (problems.isEmpty()) p.remove(K.studioProblems)
-            else p[K.studioProblems] = batchJson.encodeToString(ListSerializer(BatchProblem.serializer()), problems)
+            if (kept.isEmpty()) p.remove(K.studioProblems)
+            else p[K.studioProblems] = batchJson.encodeToString(ListSerializer(BatchProblem.serializer()), kept)
         }
     }
 
