@@ -14,7 +14,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withTimeoutOrNull
@@ -121,7 +120,17 @@ class StudioRunGate @Inject constructor(
         while (true) {
             paused(why)
             // Woken by the user or the reader at once; heat, battery and network are looked at again after a while.
-            withTimeoutOrNull(pollMs) { merge(_userPaused.drop(1), localModelUse.reader.drop(1)).first() }
+            //
+            // The wait ends on a *change from what the two signals said here*, not on their next emission: a StateFlow
+            // hands a new collector its current value, so waiting for the next emission throws that value away. A reader
+            // who left in the moment between the read above and this subscription would then go unheard until the next
+            // poll, and the run would stay held for a reason that is already gone.
+            val user = _userPaused.value
+            val reader = localModelUse.reader.value
+            withTimeoutOrNull(pollMs) {
+                merge(_userPaused, localModelUse.reader)
+                    .first { _userPaused.value != user || localModelUse.reader.value != reader }
+            }
             why = reason(engine) ?: break
         }
         paused(null)
