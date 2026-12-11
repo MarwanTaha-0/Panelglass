@@ -36,7 +36,7 @@ class TranslationOutcome(val engine: EngineId, val items: List<TranslatedItem>, 
  */
 @Singleton
 class EngineRegistry @Inject constructor(
-    locals: LocalEngines, gemini: GeminiEngine, custom: CustomOpenAiEngine, deepL: DeepLEngine,
+    private val locals: LocalEngines, gemini: GeminiEngine, custom: CustomOpenAiEngine, deepL: DeepLEngine,
     google: GoogleTranslateEngine, openRouter: OpenRouterEngine,
     private val keys: SecureKeyStore,
     private val settings: SettingsRepository,
