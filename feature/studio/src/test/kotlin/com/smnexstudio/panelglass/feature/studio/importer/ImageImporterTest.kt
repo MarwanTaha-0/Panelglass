@@ -66,6 +66,40 @@ class ImageImporterTest {
         assertEquals(SkipReason.UNREADABLE, (s.stage("x.avif", Fixtures.avif().inputStream()) as PageStager.Result.Skipped).reason)
     }
 
+    /** A JPEG that carries its turn in EXIF is re-encoded upright instead of copied sideways, and its size follows. */
+    @Test fun aTurnedJpegIsReEncodedInsteadOfCopied() {
+        val staged = stager(transcoder = UprightFake())
+            .stage("photo.jpg", Fixtures.jpeg(800, 1200, exifBytes = 10).inputStream())
+        val page = (staged as PageStager.Result.Staged).page
+        assertTrue(page.file.endsWith("/original.png"), page.file)
+        assertEquals(1200 to 800, page.width to page.height)
+    }
+
+    /**
+     * A page too big to hold at once is that one page skipped, not the whole import refused: an OutOfMemoryError that
+     * reaches the caller becomes "too large" for everything picked, and the pages already staged are deleted with it.
+     */
+    @Test fun aPageTooBigToHoldIsSkippedInsteadOfTakingTheImport() {
+        val s = stager(transcoder = Unholdable())
+        assertEquals(
+            SkipReason.TOO_MANY_PIXELS,
+            (s.stage("photo.jpg", Fixtures.jpeg(800, 1200, exifBytes = 10).inputStream()) as PageStager.Result.Skipped).reason,
+        )
+        assertTrue(File(tmp, "studio/pages").listFiles().orEmpty().isEmpty())
+    }
+
+    private class UprightFake : Transcoder {
+        override fun bounds(src: File) = 800 to 1200
+        override fun needsUpright(src: File, format: ImageFormat) = true
+        override fun toPng(src: File, dst: File): Pair<Int, Int>? { dst.writeText("png"); return 1200 to 800 }
+    }
+
+    private class Unholdable : Transcoder {
+        override fun bounds(src: File) = 800 to 1200
+        override fun needsUpright(src: File, format: ImageFormat) = true
+        override fun toPng(src: File, dst: File): Pair<Int, Int>? = throw OutOfMemoryError("no room")
+    }
+
     @Test fun discardRemovesStagedPages() {
         val s = stager()
         val page = (s.stage("1.png", Fixtures.png(10, 10).inputStream()) as PageStager.Result.Staged).page

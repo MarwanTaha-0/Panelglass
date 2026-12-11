@@ -93,6 +93,11 @@ class PageStager(private val files: StudioFiles, private val transcoder: Transco
         } catch (e: IOException) {
             discard(rel)
             throw e
+        } catch (e: OutOfMemoryError) {
+            // One page this phone cannot hold at once - an upright re-encode needs the picture and its turned copy at
+            // the same time - is one page skipped, not a reason to throw away every page staged before it: the caller
+            // turns an OutOfMemoryError that reaches it into "too large" for the whole import.
+            return skip(rel, name, SkipReason.TOO_MANY_PIXELS)
         } catch (e: RuntimeException) {
             // A decoder can throw on a crafted file; that file is skipped, the import goes on.
             return skip(rel, name, SkipReason.UNREADABLE)

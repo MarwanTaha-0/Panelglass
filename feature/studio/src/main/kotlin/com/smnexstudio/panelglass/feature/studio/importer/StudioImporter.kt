@@ -287,7 +287,13 @@ internal object AndroidTranscoder : Transcoder {
         val bmp = if (turn in TURNED) {
             // BitmapFactory leaves EXIF alone, so the matrix is the only turn applied here: a decoder that uprighted the
             // picture first would turn it twice.
-            BitmapFactory.decodeFile(src.path)?.let { upright(it, turn) }
+            //
+            // Sampled, because a turn needs a second bitmap: a 24 MP photo is 96 MB before the copy and 96 MB after it,
+            // both alive at once, and a 40 MP scan passes the pixel cap. Holding one whole was what turned a single
+            // page into "the import is too large" on a phone whose heap is smaller than that.
+            val sample = sampleFor(src, UPRIGHT_MAX_PIXELS)
+            BitmapFactory.decodeFile(src.path, BitmapFactory.Options().apply { inSampleSize = sample })
+                ?.let { upright(it, turn) }
         } else {
             runCatching {
                 ImageDecoder.decodeBitmap(ImageDecoder.createSource(src)) { d, _, _ ->
@@ -304,6 +310,23 @@ internal object AndroidTranscoder : Transcoder {
     }
 
     private class HeaderOnly : RuntimeException()
+
+    /**
+     * Pixels an upright re-encode may hold: 16 MP is 64 MB for the picture as stored plus 64 MB for its turned copy,
+     * the two that are alive together. A phone photo below it is re-encoded at its own size; a larger scan is held at
+     * this one, which is still a page several times the size of a screen.
+     */
+    private const val UPRIGHT_MAX_PIXELS = 16_000_000L
+
+    /** The power-of-two sample that keeps a decode of [src] at or below [maxPixels]. */
+    private fun sampleFor(src: File, maxPixels: Long): Int {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(src.path, o)
+        if (o.outWidth <= 0 || o.outHeight <= 0) return 1
+        var s = 1
+        while (o.outWidth.toLong() / s * (o.outHeight.toLong() / s) > maxPixels) s *= 2
+        return s
+    }
 
     /** The file's EXIF orientation, or `1` when it carries none or cannot be read. */
     private fun orientation(src: File): Int = runCatching {
