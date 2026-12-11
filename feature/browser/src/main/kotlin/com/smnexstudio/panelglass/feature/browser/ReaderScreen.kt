@@ -6,6 +6,7 @@ import com.smnexstudio.panelglass.core.ui.numberedPlural
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
@@ -336,6 +337,11 @@ fun ReaderScreen(
                 settings.domStorageEnabled = private.domStorageEnabled
                 settings.databaseEnabled = private.databaseEnabled
                 settings.saveFormData = private.saveFormData
+                // The system's autofill service is the other thing that keeps what he types, and it is asked by the
+                // view rather than by the page: form data being off says nothing about it. A window that promises to
+                // leave nothing behind must not hand the phone a field to remember, so the window and everything
+                // inside it are excluded. Ordinary reading keeps autofill.
+                importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
             }
             webChromeClient = object : WebChromeClient() {
                 override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message?) =
