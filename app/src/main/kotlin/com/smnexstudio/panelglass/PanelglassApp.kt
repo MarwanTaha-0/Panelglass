@@ -79,18 +79,20 @@ class PanelglassApp : Application() {
         // throwaway WebView, so it runs on IO and the first frame is not held behind it.
         if (PrivateWipePending.isPending(this)) {
             CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                // One store for both halves of the debt, built here and only here. forDevice asks the platform which
+                // kind of private window this device gets, and that answer loads the WebView provider: the one thing a
+                // cold start should not do for a wipe nobody owes. The marker above is the only record a private
+                // window can leave behind, so a start without it has nothing to settle and nothing to recover.
+                val privateChoice = PrivateBrowserStores.forDevice(this@PanelglassApp, privatePatches)
                 PrivateWipePending.settle(
                     this@PanelglassApp,
-                    isolated = PrivateBrowserStores.forDevice(this@PanelglassApp, privatePatches).store.isolated,
+                    isolated = privateChoice.store.isolated,
                 ) { CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { privatePatches.clear() } }
+                // The other half of that debt: a private window whose profile is still on disk from a run that died
+                // with it open is deleted whole, before anything can load it. Only the profile store runs this: the
+                // shared store's recover() is its erase(), which clears the jar the user's own browsing lives in.
+                if (privateChoice.store.isolated) privateChoice.store.recover()
             }
-        }
-        // The other half of that debt: a private window whose profile is still on disk from a run that died with it
-        // open is deleted whole, before anything can load it. Only the profile store runs this: the shared store's
-        // recover() is its erase(), which clears the jar the user's own browsing lives in.
-        val privateChoice = PrivateBrowserStores.forDevice(this, privatePatches)
-        if (privateChoice.store.isolated) {
-            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { privateChoice.store.recover() }
         }
         // The page cache cap follows Settings › Storage: applied at every start, and the moment he moves it.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
