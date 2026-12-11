@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.model.AppTheme
@@ -18,6 +20,7 @@ import com.smnexstudio.panelglass.core.ui.PanelglassTheme
 import com.smnexstudio.panelglass.core.ui.PrivateWindowPalette
 import com.smnexstudio.panelglass.core.ui.R
 import com.smnexstudio.panelglass.core.ui.Tokens
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,7 +39,7 @@ import java.io.File
 @Composable
 private fun TheBar(note: String? = null, hiddenWindow: HiddenWindowOffer = HiddenWindowOffer.NONE) {
     val context = ApplicationProvider.getApplicationContext<Context>()
-    PanelglassTheme(AppTheme.DEFAULT) {
+    ReaderLocalizedFrame(AppTheme.DEFAULT) {
         Box(Modifier.fillMaxWidth().background(Tokens.Ink)) {
             ReaderBarActive(
                 working = false,
@@ -60,22 +63,24 @@ private fun TheBar(note: String? = null, hiddenWindow: HiddenWindowOffer = Hidde
  */
 @Composable
 private fun ThePrivateBar() {
-    PrivateWindowPalette(enabled = true) {
-        // The reader paints its whole ground with ink, so the frame is filled the same way: the band under the bar is
-        // where the page sits, not a lighter surface of the window.
-        Box(Modifier.fillMaxSize().background(Tokens.Ink)) {
-            ReaderBarActive(
-                working = false,
-                error = null,
-                scanStep = null,
-                scanSteps = 0,
-                patchCount = 3,
-                engineLabel = ENGINE_LABEL,
-                note = null,
-                hiddenWindow = HiddenWindowOffer.NONE,
-                onCancelScan = {},
-                onStop = {},
-            )
+    ReaderLocalizedFrame(AppTheme.DEFAULT) {
+        PrivateWindowPalette(enabled = true) {
+            // The reader paints its whole ground with ink, so the frame is filled the same way: the band under the bar
+            // is where the page sits, not a lighter surface of the window.
+            Box(Modifier.fillMaxSize().background(Tokens.Ink)) {
+                ReaderBarActive(
+                    working = false,
+                    error = null,
+                    scanStep = null,
+                    scanSteps = 0,
+                    patchCount = 3,
+                    engineLabel = ENGINE_LABEL,
+                    note = null,
+                    hiddenWindow = HiddenWindowOffer.NONE,
+                    onCancelScan = {},
+                    onStop = {},
+                )
+            }
         }
     }
 }
@@ -108,6 +113,20 @@ class ReaderBarArabicScreenshotTest {
         compose.setContent { TheBar(note = ENGINE_LABEL) }
         compose.waitForIdle()
         save("reader-bar-trusted-ar", compose.activity.window.decorView)
+    }
+
+    /**
+     * The frame provider is the thing that makes an Arabic frame true: Robolectric's own window stays left to right
+     * under the Arabic qualifier, so this asserts the direction the frames are drawn in rather than trusting it.
+     */
+    @Test
+    fun theArabicFrameIsLaidOutRightToLeft() {
+        var seen: LayoutDirection? = null
+        compose.setContent {
+            ReaderLocalizedFrame(AppTheme.DEFAULT) { seen = LocalLayoutDirection.current }
+        }
+        compose.waitForIdle()
+        assertEquals(LayoutDirection.Rtl, seen)
     }
 
     /** The private window's own chrome, so the two palettes can be compared in one look. */
