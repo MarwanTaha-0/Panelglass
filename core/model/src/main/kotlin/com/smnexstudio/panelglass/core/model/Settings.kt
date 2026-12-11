@@ -35,13 +35,8 @@ data class Settings(
     val fontDialogue: String? = null,
     val fontCaption: String? = null,
     val fontSfx: String? = null,
-    /**
-     * What happens to a page's sound effects. [SfxMode.REPLACE] is the default - the value the app has always run on,
-     * because this class is what a run reads - and [SfxMode.SKIP] is the switch that leaves them as drawn. The other
-     * default in the codebase ([TranslateConfig.sfxMode]) says the same thing; see DefaultsAgreeTest.
-     */
+    /** Left as drawn unless he asks for them lettered: sound effects are not translated by default. */
     val sfxMode: SfxMode = SfxMode.REPLACE,
-    /** Free text outside a balloon (a caption on the art, a sign): erased and redrawn, which is what a run does today. */
     val freeTextMode: FreeTextMode = FreeTextMode.ERASE,
     val patchQuality: Int = 100,
     /**
