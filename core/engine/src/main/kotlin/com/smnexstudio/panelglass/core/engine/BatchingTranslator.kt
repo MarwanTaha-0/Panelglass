@@ -193,8 +193,12 @@ class BatchingTranslator @Inject constructor(
     }
 
     private fun flushLocked(laneKey: LaneKey, lane: Lane) {
-        val members = ArrayList(lane.items.take(MAX_ITEMS))
-        lane.items.subList(0, members.size).clear()
+        // A call carries at most MAX_ITEMS text items and at most MAX_IMAGES pictures: a crop is what the provider
+        // bills per request, and every item of a page a vision engine reads carries one, so a page of 60 bubbles used
+        // to go as a single call of 60 images.
+        val take = CallBudget.take(lane.items.size) { lane.items[it].read }
+        val members = ArrayList(lane.items.subList(0, take))
+        lane.items.subList(0, take).clear()
         lane.flushJob?.cancel(); lane.flushJob = null
         if (lane.items.isEmpty()) lanes.remove(laneKey)
         val batch = Batch(members)
@@ -266,7 +270,9 @@ class BatchingTranslator @Inject constructor(
     }
 
     companion object {
-        const val MAX_ITEMS = 60
+        /** Text items one call may carry; pictures are capped separately by [CallBudget.MAX_IMAGES]. */
+        const val MAX_ITEMS = CallBudget.MAX_ITEMS
+        /** Pages one call may cover. */
         const val IMAGES_PER_CALL = 3
         const val WINDOW_MS = 80L
     }
