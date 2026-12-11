@@ -8,6 +8,8 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.activity.ComponentActivity
@@ -80,10 +82,19 @@ class SettingsScreenTest {
         compose.setContent { SettingsScreen(openKeyFor = openKeyFor, vm = vm) }
     }
 
-    /** Opens a page from the hub by its row's title. */
-    private fun open(titleRes: Int) = compose.onNodeWithText(s(titleRes)).tap()
+    /**
+     * The node that both shows [text] and takes the click.
+     *
+     * Asking for the text alone can land on a label inside the row rather than the row itself, and tapping that throws
+     * IllegalArgumentException because it has no click action - which is how privacyAndLicencesOpenInsideTheApp failed
+     * once on CI. Asking for the click as well makes the selection the one the tap needs.
+     */
+    private fun clickableWithText(text: String) = compose.onNode(hasText(text) and hasClickAction())
 
-    private fun back() = compose.onNodeWithContentDescription(s(UiR.string.cd_back)).tap()
+    /** Opens a page from the hub by its row's title. */
+    private fun open(titleRes: Int) = clickableWithText(s(titleRes)).tap()
+
+    private fun back() = compose.onNode(hasContentDescription(s(UiR.string.cd_back)) and hasClickAction()).tap()
 
     /** Waits for [done], letting real time pass between checks (DataStore and Room answer on their own threads). */
     private fun eventually(done: () -> Boolean) {
