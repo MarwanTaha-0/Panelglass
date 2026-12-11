@@ -56,7 +56,10 @@ class LibraryViewModel @Inject constructor(
      * equal to the Settings default is stored as "no override", so the site keeps following later Settings changes.
      */
     fun openWith(site: Site, src: Lang, tgt: Lang, then: () -> Unit) = viewModelScope.launch {
-        val s = settings.value
+        // Read, not taken from [settings]'s placeholder: this decides whether the site keeps an override, and an
+        // override is written into the database. Compared against a default that is not the user's, a pair equal to his
+        // real default would be frozen onto the site - which is the one thing "no override" exists to prevent.
+        val s = settingsRepo.current()
         val updated = site.copy(
             sourceLang = src.takeIf { it != s.defaultSourceLang },
             targetLang = tgt.takeIf { it != s.defaultTargetLang },
