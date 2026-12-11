@@ -339,13 +339,17 @@ private fun StagedTile(p: StagedPage, vm: ImportViewModel, number: Int, enabled:
                 number.toString(), fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 11.sp, color = Tokens.Card,
                 modifier = Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(6.dp)).background(Tokens.Ink).padding(horizontal = 6.dp, vertical = 2.dp),
             )
-            // A plain box: IconButton would grow the circle to its 48 dp touch minimum.
+            // The circle stays 28 dp so it does not cover the page it sits on; the target around it is 48 dp.
             if (enabled) Box(
-                Modifier.align(Alignment.TopEnd).padding(4.dp).size(28.dp).clip(CircleShape).background(Tokens.Card.copy(alpha = 0.92f))
-                    .clickable { vm.remove(p) },
+                Modifier.align(Alignment.TopEnd).size(48.dp).clickable { vm.remove(p) },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Filled.Close, contentDescription = stringResource(UiR.string.cd_remove), tint = Tokens.Ink, modifier = Modifier.size(15.dp))
+                Box(
+                    Modifier.size(28.dp).clip(CircleShape).background(Tokens.Card.copy(alpha = 0.92f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(UiR.string.cd_remove), tint = Tokens.Ink, modifier = Modifier.size(15.dp))
+                }
             }
         }
         Text(

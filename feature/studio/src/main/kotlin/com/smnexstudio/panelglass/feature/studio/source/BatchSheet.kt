@@ -1200,10 +1200,10 @@ private fun answerLabel(option: BatchPreflight.Option): String = when (option) {
 @Composable
 private fun AnswerChip(text: String, picked: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.clip(RoundedCornerShape(20.dp))
+        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(20.dp))
             .border(if (picked) 2.dp else 1.dp, if (picked) Tokens.Ink else Tokens.Border, RoundedCornerShape(20.dp))
             .selectable(selected = picked, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -1218,10 +1218,10 @@ private fun AnswerChip(text: String, picked: Boolean, onClick: () -> Unit) {
 @Composable
 private fun FolderOption(name: String, picked: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
             .border(if (picked) 2.dp else 1.dp, if (picked) Tokens.Ink else Tokens.Border, RoundedCornerShape(12.dp))
             .selectable(selected = picked, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

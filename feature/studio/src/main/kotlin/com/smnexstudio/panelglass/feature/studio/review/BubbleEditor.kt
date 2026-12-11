@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -198,8 +199,9 @@ private fun TextBox(value: String, onChange: (String) -> Unit, strong: Boolean, 
 @Composable
 private fun ActionChip(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, busy: Boolean = false, on: Boolean = false, onClick: () -> Unit) {
     Row(
-        Modifier.padding(end = 8.dp).clip(RoundedCornerShape(50)).background(if (on) Tokens.Ink else Tokens.Ink.copy(alpha = 0.06f))
-            .clickable(enabled = !busy, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier.padding(end = 8.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(50))
+            .background(if (on) Tokens.Ink else Tokens.Ink.copy(alpha = 0.06f))
+            .clickable(enabled = !busy, onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (busy) CircularProgressIndicator(Modifier.size(15.dp), color = Tokens.Ink, strokeWidth = 2.dp)
@@ -323,13 +325,18 @@ internal fun ProofreadTab(all: List<Bubble>, texts: (Bubble) -> BubbleTexts, sel
     val numbers = all.associate { it.id to if (it.ignored) null else ++n }
     Column {
     if (hasEffects) Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
-        Text(
-            stringResource(UiR.string.studio_sfx_only), fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 12.sp,
-            color = if (effectsOnly) Tokens.Card else Tokens.Ink,
-            modifier = Modifier.clip(RoundedCornerShape(50)).background(if (effectsOnly) Tokens.Ink else Tokens.Ink.copy(alpha = 0.06f))
+        Box(
+            Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
+                .background(if (effectsOnly) Tokens.Ink else Tokens.Ink.copy(alpha = 0.06f))
                 .toggleable(value = effectsOnly, role = Role.Checkbox, onValueChange = { effectsOnly = it })
-                .padding(horizontal = 12.dp, vertical = 5.dp),
-        )
+                .padding(horizontal = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                stringResource(UiR.string.studio_sfx_only), fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 12.sp,
+                color = if (effectsOnly) Tokens.Card else Tokens.Ink,
+            )
+        }
     }
     // The scrollbar says there is more below: a page often has more bubbles than the pane shows.
     LazyColumn(state = list, modifier = Modifier.verticalScrollbar(list), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {

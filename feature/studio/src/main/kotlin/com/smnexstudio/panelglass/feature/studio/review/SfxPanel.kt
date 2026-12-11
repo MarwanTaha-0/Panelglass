@@ -10,7 +10,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -150,13 +152,16 @@ private val OUTLINE_COLOURS = listOf(0xFF000000, 0xFFFFFFFF, 0x00000000, 0xFF8B0
 
 @Composable
 private fun PresetChip(text: String, on: Boolean, onClick: () -> Unit) {
-    Text(
-        text, fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 13.sp, color = if (on) Tokens.Card else Tokens.Ink,
-        modifier = Modifier.padding(end = 6.dp, bottom = 6.dp).clip(RoundedCornerShape(50))
+    // A pill a thumb can hit: the shape is drawn at the minimum touch size, and the label sits centred in it.
+    Box(
+        Modifier.padding(end = 6.dp, bottom = 6.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(50))
             .background(if (on) Tokens.Ink else Tokens.Ink.copy(alpha = 0.06f))
             .toggleable(value = on, role = Role.Checkbox, onValueChange = { onClick() })
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-    )
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 13.sp, color = if (on) Tokens.Card else Tokens.Ink)
+    }
 }
 
 @Composable

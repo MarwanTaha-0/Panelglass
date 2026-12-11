@@ -27,8 +27,8 @@ import com.smnexstudio.panelglass.core.ui.R as UiR
  *
  * Four states, because he asked to be able to see what it is doing: shut (faint glasses), opening (a spinner in the
  * icon's own slot), open (glasses in the accent), and open with another page loading (the spinner again). The
- * slot is a fixed 36dp with a 20dp box inside it, and the spinner is 16dp in that same box, so the row cannot move when
- * the first page lands or when a later one starts.
+ * slot is a fixed 48dp - the smallest target a thumb can be asked to hit - with a 20dp box inside it, and the spinner is
+ * 16dp in that same box, so the row cannot move when the first page lands or when a later one starts.
  */
 @Composable
 fun PrivateBrowsingButton(phase: PrivateWindowPhase, onClick: () -> Unit) {
@@ -44,7 +44,7 @@ fun PrivateBrowsingButton(phase: PrivateWindowPhase, onClick: () -> Unit) {
     // one of the four states. The inner icon passes null so the label is not read twice.
     IconButton(
         onClick = onClick,
-        modifier = Modifier.size(36.dp).semantics { contentDescription = description },
+        modifier = Modifier.size(48.dp).semantics { contentDescription = description },
     ) {
         Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
             when (phase) {

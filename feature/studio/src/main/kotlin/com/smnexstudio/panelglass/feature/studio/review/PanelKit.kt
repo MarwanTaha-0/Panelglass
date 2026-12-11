@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -98,9 +99,10 @@ internal fun <T> OptionGroup(options: List<T>, selected: T?, label: @Composable 
         for (o in options) {
             val on = o == selected
             Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (on) Tokens.Card else Color.Transparent)
+                Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(9.dp))
+                    .background(if (on) Tokens.Card else Color.Transparent)
                     .selectable(selected = on, role = Role.RadioButton, onClick = { onSelect(o) })
-                    .padding(vertical = 9.dp, horizontal = 6.dp),
+                    .padding(vertical = 6.dp, horizontal = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(label(o), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.5.sp, color = if (on) Tokens.Ink else Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -117,7 +119,7 @@ internal fun ToggleGroup(items: List<ToggleItem>, modifier: Modifier = Modifier)
     Row(modifier.clip(RoundedCornerShape(12.dp)).background(Tokens.Ink.copy(alpha = 0.06f)).padding(3.dp)) {
         for (t in items) {
             Box(
-                Modifier.size(width = 44.dp, height = 36.dp).clip(RoundedCornerShape(9.dp)).background(if (t.on) Tokens.Ink else Color.Transparent)
+                Modifier.size(width = 48.dp, height = 48.dp).clip(RoundedCornerShape(9.dp)).background(if (t.on) Tokens.Ink else Color.Transparent)
                     // "B" is a shape, not a name: the switch says what it switches.
                     .toggleable(value = t.on, role = Role.Checkbox, onValueChange = { t.onClick() })
                     .semantics { contentDescription = t.description },
@@ -201,30 +203,35 @@ private val RAINBOW = (0..6).map { Color(ColorMath.toArgb(Hsv(it * 60f, 1f, 1f))
 /** The swatch that opens the colour picker: a colour wheel's ring around the colour picked there (white until then). */
 @Composable
 private fun RainbowSwatch(color: Int?, selected: Boolean, description: String, onClick: () -> Unit) {
-    Box(
-        Modifier.size(32.dp).clip(CircleShape).background(Brush.sweepGradient(RAINBOW))
-            .border(if (selected) 3.dp else 0.dp, Tokens.Yellow, CircleShape)
-            .clickable(onClickLabel = description, onClick = onClick).padding(if (selected) 7.dp else 6.dp).clip(CircleShape)
-            .background(color?.let { Color(it or (0xFF shl 24)) } ?: Tokens.Card),
-        contentAlignment = Alignment.Center,
-    ) {
-        // An icon, not a "+" character: a glyph sits on its baseline and looks low in the circle.
-        if (color == null) Icon(Icons.Filled.Add, contentDescription = null, tint = Tokens.Ink, modifier = Modifier.size(14.dp))
+    // The circle stays the size it is drawn at; the target around it is the 48 dp a thumb needs.
+    Box(Modifier.size(48.dp).clickable(onClickLabel = description, onClick = onClick), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(32.dp).clip(CircleShape).background(Brush.sweepGradient(RAINBOW))
+                .border(if (selected) 3.dp else 0.dp, Tokens.Yellow, CircleShape)
+                .padding(if (selected) 7.dp else 6.dp).clip(CircleShape)
+                .background(color?.let { Color(it or (0xFF shl 24)) } ?: Tokens.Card),
+            contentAlignment = Alignment.Center,
+        ) {
+            // An icon, not a "+" character: a glyph sits on its baseline and looks low in the circle.
+            if (color == null) Icon(Icons.Filled.Add, contentDescription = null, tint = Tokens.Ink, modifier = Modifier.size(14.dp))
+        }
     }
 }
 
 @Composable
 private fun Swatch(color: Int?, selected: Boolean, description: String? = null, onClick: () -> Unit) {
     val none = color == null || android.graphics.Color.alpha(color) == 0
-    Box(
-        Modifier.size(32.dp).clip(CircleShape)
-            .border(if (selected) 3.dp else 1.dp, if (selected) Tokens.Yellow else Tokens.Ink.copy(alpha = 0.15f), CircleShape)
-            .clickable(onClickLabel = description, onClick = onClick).padding(if (selected) 4.dp else 0.dp).clip(CircleShape)
-            .background(if (none) Tokens.Card else Color(color!!)),
-        contentAlignment = Alignment.Center,
-    ) {
-        // "Auto" and "None" have no colour of their own: a slash says so.
-        if (none) Text("⁄", color = Tokens.InkSoft, fontSize = 18.sp)
+    Box(Modifier.size(48.dp).clickable(onClickLabel = description, onClick = onClick), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(32.dp).clip(CircleShape)
+                .border(if (selected) 3.dp else 1.dp, if (selected) Tokens.Yellow else Tokens.Ink.copy(alpha = 0.15f), CircleShape)
+                .padding(if (selected) 4.dp else 0.dp).clip(CircleShape)
+                .background(if (none) Tokens.Card else Color(color!!)),
+            contentAlignment = Alignment.Center,
+        ) {
+            // "Auto" and "None" have no colour of their own: a slash says so.
+            if (none) Text("⁄", color = Tokens.InkSoft, fontSize = 18.sp)
+        }
     }
 }
 

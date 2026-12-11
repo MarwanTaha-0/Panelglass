@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -135,15 +136,20 @@ internal fun TextStylePanel(
                 stringResource(UiR.string.studio_size), style.sizePx?.let { "${it.roundToInt()} px" } ?: "",
                 style.sizePx ?: 32f, 8f..120f, onChange = { change(style.copy(sizePx = it)) },
                 trailing = {
-                    Text(
-                        stringResource(UiR.string.studio_size_auto), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.sp,
-                        color = if (style.sizePx == null) Tokens.Card else Tokens.Ink,
-                        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (style.sizePx == null) Tokens.Ink else Tokens.Ink.copy(alpha = 0.06f))
+                    Box(
+                        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
+                            .background(if (style.sizePx == null) Tokens.Ink else Tokens.Ink.copy(alpha = 0.06f))
                             .toggleable(
                                 value = style.sizePx == null, role = Role.Checkbox,
                                 onValueChange = { change(style.copy(sizePx = if (it) 32f else null)) },
-                            ).padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
+                            ).padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            stringResource(UiR.string.studio_size_auto), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.sp,
+                            color = if (style.sizePx == null) Tokens.Card else Tokens.Ink,
+                        )
+                    }
                 },
             )
         }

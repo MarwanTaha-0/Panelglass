@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -216,13 +217,19 @@ private fun OperationsCard(
 @Composable
 private fun RowChip(text: String, filled: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
-    Text(
-        text, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.5.sp,
-        color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.clip(shape)
+    // Pause and Cancel are the two things a batch is steered with, and they were 33 dp tall: a thumb aimed at one of
+    // them could land on the card behind it, which opens the series instead.
+    Box(
+        Modifier.heightIn(min = 48.dp).clip(shape)
             .then(if (filled) Modifier.background(Tokens.Yellow) else Modifier.border(1.dp, Tokens.Border, shape))
-            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
-    )
+            .clickable(onClick = onClick).padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.5.sp,
+            color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @HiltViewModel

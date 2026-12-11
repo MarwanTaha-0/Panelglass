@@ -24,7 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -85,6 +87,28 @@ class OperationsScreenshotTest {
             }
         }
         capture("studio-running-ar")
+    }
+
+    /**
+     * Pause and Cancel are what a running batch is steered with. They were 33 dp tall, and the card behind them is a
+     * way into the series: a thumb that missed the chip by a few pixels opened a screen instead of pausing.
+     */
+    @Test
+    fun pauseAndCancelAreThumbSized() {
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    OperationsList(
+                        rows = listOf(
+                            OperationsRow(1L, "Solo Leveling", chapter = 3, chapters = 12, pagesDone = 118, pagesTotal = 240, state = OperationsState.RUNNING),
+                        ),
+                        onPause = {}, onResume = {}, onStop = {},
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText(compose.activity.getString(UiR.string.studio_progress_pause)).assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithText(compose.activity.getString(UiR.string.studio_progress_cancel)).assertHeightIsAtLeast(48.dp)
     }
 
     @Composable

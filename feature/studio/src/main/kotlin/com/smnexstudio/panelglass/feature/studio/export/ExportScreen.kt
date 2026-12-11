@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -590,7 +591,7 @@ private fun ChoiceOption(title: String, note: String, icon: ImageVector, on: Boo
 @Composable
 private fun QualityTab(text: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Box(
-        modifier.height(36.dp).clip(RoundedCornerShape(10.dp)).background(if (on) Tokens.Card else Tokens.Card.copy(alpha = 0f))
+        modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(if (on) Tokens.Card else Tokens.Card.copy(alpha = 0f))
             .selectable(selected = on, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Text(text, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.sp, color = if (on) Tokens.Ink else Tokens.InkSoft, maxLines = 1) }
