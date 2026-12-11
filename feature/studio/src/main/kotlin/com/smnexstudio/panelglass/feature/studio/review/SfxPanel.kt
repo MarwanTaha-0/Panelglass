@@ -46,8 +46,8 @@ import kotlin.math.roundToInt
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /**
- * A sound effect's options (docs/STUDIO_PLAN.md › Sound effects): keep, gloss, overlay or replace it; a preset to
- * start from; font, fill and outlines; and its size, stretch, rotation, slant and bend. On the page, the transform box
+ * A sound effect's options (docs/STUDIO_PLAN.md › Sound effects): keep it as it is or replace it; a preset to start
+ * from; font, fill and outlines; and its size, stretch, rotation, slant and bend. On the page, the transform box
  * moves, turns and scales it too. "Remember this effect" keeps its replacement for every later page of the manga.
  */
 @Composable
