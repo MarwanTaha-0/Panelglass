@@ -234,6 +234,15 @@ class RegistryAndQwenTest {
         assertEquals(LocalPrompt.plain(items(2)[0], TranslateRequest(items(2), Lang.JA, Lang.EN)).flat(), runner.prompts[1])
     }
 
+    /** A model that answers the single-item prompt with the bubble itself must not put the original back on the page. */
+    @Test
+    fun aPlainAnswerThatIsTheSourceIsNotLettered() = runBlocking {
+        val runner = ScriptedRunner(listOf("I cannot do that", "文0").iterator())
+        qwen.runnerFactory = { runner }
+        val out = qwen.translate(TranslateRequest(items(1), Lang.JA, Lang.EN))
+        assertEquals("", out.single().text)
+    }
+
     @Test
     fun partialReplyKeepsWhatParsedAndRetriesOnlyTheRest() = runBlocking {
         // Item 1 is skipped and item 2 echoed back in Japanese: only those two cost an extra generation.

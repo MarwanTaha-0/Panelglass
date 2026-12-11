@@ -268,12 +268,13 @@ class LocalLlmEngine(
     private suspend fun plain(r: LlmRunner, item: RegionItem, req: TranslateRequest): String {
         // The answer is one line: stop at the first line break after it, or once it runs far past any translation.
         val cap = LocalPrompt.maxReplyChars(listOf(item))
-        val text = run(r, LocalPrompt.plain(item, req)) { t -> t.isNotBlank() && t.trimStart().contains('\n') || t.length > cap }
-            .trim().lines().firstOrNull { it.isNotBlank() }?.trim()
-            ?.let { TextCheck.withoutStrayScript(TextCheck.withoutSource(it, item.text, req.tgt), req.tgt) } ?: ""
-        // Nothing usable came back: an empty answer leaves the bubble as drawn. Returning the source here lettered the
-        // original into the bubble in the target's font, and passed it on as continuity context.
-        return text
+        val line = run(r, LocalPrompt.plain(item, req)) { t -> t.isNotBlank() && t.trimStart().contains('\n') || t.length > cap }
+            .trim().lines().firstOrNull { it.isNotBlank() }?.trim() ?: return ""
+        // The same rules the batch reply passes ([LocalPrompt.parse] and [TextCheck.tidy]): a line that is still the
+        // source, or holds a writing system the target cannot use, is not lettered. Without them a model that answered
+        // the single-item prompt by repeating the bubble put the original back onto the page in the target's font, and
+        // an empty answer still leaves the bubble as drawn.
+        return TextCheck.tidy(listOf(TranslatedItem(item.i, line)), req).firstOrNull()?.text.orEmpty()
     }
 
     private suspend fun run(r: LlmRunner, prompt: ChatPrompt, done: (String) -> Boolean): String = withContext(Dispatchers.Default) {
