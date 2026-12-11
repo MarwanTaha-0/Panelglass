@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.feature.studio
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.rememberScrollState
