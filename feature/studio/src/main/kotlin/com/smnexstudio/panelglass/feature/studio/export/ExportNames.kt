@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.feature.studio.export
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.ComicInfo
 import com.smnexstudio.panelglass.core.model.Manga
+import com.smnexstudio.panelglass.core.model.ReleaseDate
 
 /**
  * Names on disk for an export: `<Manga>/<Ch 012 - Title>/001.png … ComicInfo.xml` (docs/STUDIO_PLAN.md › Export).
@@ -87,7 +88,7 @@ object ExportNames {
     /** The chapter's ComicInfo.xml, from the manga's and chapter's details; [clean] pages have no text, so no language. */
     fun comicInfo(m: Manga, c: Chapter, pages: Int, clean: Boolean = false): ComicInfo {
         val tgt = c.language ?: m.tgtLang
-        val date = Regex("^(\\d{4})-(\\d{2})-(\\d{2})$").matchEntire(c.releaseDate.trim())?.groupValues
+        val date = Regex("^(\\d{4})-(\\d{2})-(\\d{2})$").matchEntire(ReleaseDate.normalize(c.releaseDate).trim())?.groupValues
         return ComicInfo(
             series = m.title,
             localizedSeries = m.altTitle,

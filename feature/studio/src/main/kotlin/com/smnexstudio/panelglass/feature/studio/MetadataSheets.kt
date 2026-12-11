@@ -239,7 +239,7 @@ data class ChapterDraft(
         volume = volume.trim().toIntOrNull(),
         title = title.trim(),
         language = language,
-        releaseDate = releaseDate.trim(),
+        releaseDate = ReleaseDate.normalize(releaseDate).trim(),
         notes = notes.trim(),
     )
 

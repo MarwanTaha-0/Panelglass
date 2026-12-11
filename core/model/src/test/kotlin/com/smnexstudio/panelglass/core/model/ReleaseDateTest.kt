@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.core.model
 
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -26,6 +27,24 @@ class ReleaseDateTest {
     }
 
     @Test fun aBlankDateMeansNotKnown() = assertTrue(ReleaseDate.isValid(""))
+
+    /** An Arabic keyboard writes the day in its own digits, and the Arabic separator between its parts. */
+    @Test fun arabicIndicDigitsAreTheSameDay() {
+        assertTrue(ReleaseDate.isValid("٢٠٢٤-٠٥-٠١"))
+        assertTrue(ReleaseDate.isValid("٢٠٢٤٫٠٥٫٠١"))
+        assertEquals("2024-05-01", ReleaseDate.normalize("٢٠٢٤٫٠٥٫٠١"))
+    }
+
+    @Test fun persianDigitsAreTheSameDay() {
+        assertTrue(ReleaseDate.isValid("۲۰۲۴-۰۵-۰۱"))
+        assertEquals("2024-05-01", ReleaseDate.normalize("۲۰۲۴-۰۵-۰۱"))
+    }
+
+    /** A full stop between the parts is the same day; what the field stores is the dash. */
+    @Test fun aFullStopIsTheFieldsSeparator() {
+        assertTrue(ReleaseDate.isValid("2024.05.01"))
+        assertEquals("2024-05-01", ReleaseDate.normalize("2024.05.01"))
+    }
 
     @Test fun theShapeIsStillRequired() {
         assertFalse(ReleaseDate.isValid("2024-2-9"))
