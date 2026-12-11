@@ -157,8 +157,12 @@ class StudioBatchRunnerTest {
         runner.start(listOf(second))
 
         assertEquals("the running batch is still the one published", listOf(first), runner.queue.value!!.items.map { it.chapterId })
-        assertEquals("and the second is waiting, not dropped", 1, runner.waiting.value.size)
-        assertEquals(listOf(second), runner.waiting.value.first().items.map { it.chapterId })
+        // Read through the flow rather than off the value: the drive that ends clears the list on its way out, and on a
+        // loaded machine that can happen between two reads of the same test. A batch that was dropped never appears at
+        // all, so this still fails on the old behaviour - it just stops racing the end of the first drive.
+        val waiting = withTimeout(5_000) { runner.waiting.first { it.isNotEmpty() } }
+        assertEquals("the second batch is waiting, not dropped", 1, waiting.size)
+        assertEquals(listOf(second), waiting.first().items.map { it.chapterId })
         gate.open.complete(Unit)
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
         assertTrue(translated(first))
