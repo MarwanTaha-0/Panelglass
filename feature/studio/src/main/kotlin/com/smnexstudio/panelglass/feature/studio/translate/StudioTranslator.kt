@@ -490,8 +490,10 @@ class StudioTranslator @Inject constructor(
                 ready(ChapterRun(chapterId, RunPhase.CLEANING, i, toClean.size, last, failedPages))
                 var why: String? = null
                 pageWork { why = cleanOff(page) } // already off the main thread, at the run's low priority
-                if (why != null) {
-                    val failure = EngineFailure.Unavailable(cfg.engineId, why)
+                // Read once into a val: the lambda above writes it, so the compiler will not narrow the field itself.
+                val reason = why
+                if (reason != null) {
+                    val failure = EngineFailure.Unavailable(cfg.engineId, reason)
                     repo.getPage(page.id)?.let { repo.updatePage(it.copy(failed = encode(failure))) }
                     if (stopsTheRun(failure)) {
                         set(ChapterRun(chapterId, RunPhase.FAILED, done, toTranslate, failure, failedPages + 1))
