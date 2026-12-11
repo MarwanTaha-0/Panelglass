@@ -926,6 +926,44 @@ class StudioBatchRunnerTest {
         assertNull(runner.remove("M", emptyList()))
         assertTrue(settings.studioProblems().isEmpty())
     }
+
+    /**
+     * A batch that still holds chapters is not put away by one tap on "Done".
+     *
+     * The record is the only thing that knows which chapters were left, where they were copied from and where they were
+     * to be written. Dropping it with the summary left the problem row naming chapters that nothing could start again.
+     */
+    @Test fun aStoppedBatchIsNotPutAwayUntilHeSaysSo() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        val gate = HoldingGate()
+        val runner = runnerFor(translator().also { it.gate = gate })
+        runner.start(listOf(first, second))
+        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+        runner.cancel()
+        gate.open.complete(Unit)
+        withTimeout(10_000) { runner.queue.first { it != null && !it.active } }
+
+        assertEquals("both chapters are still his to run", 2, runner.unfinished())
+        assertFalse("one tap does not put it away", runner.dismiss())
+        assertNotNull("the batch is still on screen", runner.queue.value)
+        assertNotNull("and its record is still there", settings.studioBatch())
+
+        runner.dismissForGood()
+        assertNull(runner.queue.value)
+        assertNull(settings.studioBatch())
+    }
+
+    @Test fun aFinishedBatchIsPutAwayInOneAnswer() = runBlocking<Unit> {
+        val only = chapter(1)
+        val runner = runnerFor(translator())
+        runner.start(listOf(only))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+
+        assertEquals("nothing was left behind", 0, runner.unfinished())
+        assertTrue("so the summary closes in one answer", runner.dismiss())
+        assertNull(runner.queue.value)
+    }
 }
 
 /**

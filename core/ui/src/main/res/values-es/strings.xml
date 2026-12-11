@@ -985,6 +985,13 @@
     <string name="studio_cancel_ask_only">Solo parar</string>
     <string name="studio_cancel_ask_remove">Parar y quitar lo que ha guardado</string>
     <string name="studio_cancel_ask_keep">Dejarlo seguir</string>
+    <string name="studio_dismiss_ask_title">¿Cerrar el lote?</string>
+    <plurals name="studio_dismiss_ask_note">
+        <item quantity="one">El capítulo que no terminó se queda sin lote que lo vuelva a ejecutar.</item>
+        <item quantity="other">Los %d capítulos que no terminó se quedan sin lote que los vuelva a ejecutar.</item>
+    </plurals>
+    <string name="studio_dismiss_ask_away">Cerrarlo igualmente</string>
+    <string name="studio_dismiss_ask_away_note">Se borra el registro. Esos capítulos siguen en el Studio, pero nada aquí puede continuar el lote.</string>
     <string name="studio_problems_title">Capítulos por resolver</string>
     <string name="studio_problems_note">El lote siguió sin ellos.</string>
     <string name="studio_problems_retry">Intentar otra vez</string>

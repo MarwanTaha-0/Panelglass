@@ -985,6 +985,13 @@
     <string name="studio_cancel_ask_only">Nur anhalten</string>
     <string name="studio_cancel_ask_remove">Anhalten und entfernen, was er gespeichert hat</string>
     <string name="studio_cancel_ask_keep">Weiterlaufen lassen</string>
+    <string name="studio_dismiss_ask_title">Stapelverarbeitung schließen?</string>
+    <plurals name="studio_dismiss_ask_note">
+        <item quantity="one">Ein Kapitel, das sie nicht fertig gestellt hat, bleibt ohne Stapelverarbeitung, die es erneut startet.</item>
+        <item quantity="other">%d Kapitel, die sie nicht fertig gestellt hat, bleiben ohne Stapelverarbeitung, die sie erneut startet.</item>
+    </plurals>
+    <string name="studio_dismiss_ask_away">Trotzdem schließen</string>
+    <string name="studio_dismiss_ask_away_note">Der Eintrag wird gelöscht. Die Kapitel bleiben im Studio, aber nichts hier kann die Stapelverarbeitung fortsetzen.</string>
     <string name="studio_problems_title">Kapitel, um die du dich kümmern musst</string>
     <string name="studio_problems_note">Der Stapel lief ohne sie weiter.</string>
     <string name="studio_problems_retry">Erneut versuchen</string>

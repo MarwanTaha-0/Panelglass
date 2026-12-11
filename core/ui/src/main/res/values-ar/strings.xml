@@ -1091,6 +1091,17 @@
     <string name="studio_cancel_ask_only">إيقاف فقط</string>
     <string name="studio_cancel_ask_remove">إيقاف مع حذف ما حفظته</string>
     <string name="studio_cancel_ask_keep">إبقاؤها تعمل</string>
+    <string name="studio_dismiss_ask_title">إغلاق الدفعة؟</string>
+    <plurals name="studio_dismiss_ask_note">
+        <item quantity="zero">لا فصول متبقية.</item>
+        <item quantity="one">يبقى فصل واحد لم تكتمله بلا دفعة تشغله من جديد.</item>
+        <item quantity="two">يبقى فصلان لم تكتملهما بلا دفعة تشغلهما من جديد.</item>
+        <item quantity="few">تبقى %d فصول لم تكتملها بلا دفعة تشغلهما من جديد.</item>
+        <item quantity="many">يبقى %d فصلًا لم تكتمله بلا دفعة تشغله من جديد.</item>
+        <item quantity="other">يبقى %d فصل لم تكتمله بلا دفعة تشغله من جديد.</item>
+    </plurals>
+    <string name="studio_dismiss_ask_away">أغلقها على أي حال</string>
+    <string name="studio_dismiss_ask_away_note">يُحذف سجل الدفعة. الفصول تبقى في الاستوديو، لكن لا شيء هنا يستطيع متابعة الدفعة.</string>
     <string name="studio_problems_title">فصول بحاجة إلى إجراء</string>
     <string name="studio_problems_note">الدفعة كمّلت الباقي.</string>
     <string name="studio_problems_retry">جرّب مرة أخرى</string>

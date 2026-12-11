@@ -1019,6 +1019,15 @@
     <string name="studio_cancel_ask_only">Только остановить</string>
     <string name="studio_cancel_ask_remove">Остановить и убрать сохранённое</string>
     <string name="studio_cancel_ask_keep">Пусть продолжает</string>
+    <string name="studio_dismiss_ask_title">Закрыть пакет?</string>
+    <plurals name="studio_dismiss_ask_note">
+        <item quantity="one">Глава, которую он не закончил, останется без пакета, который запустит её снова.</item>
+        <item quantity="few">%d главы, которые он не закончил, останутся без пакета, который запустит их снова.</item>
+        <item quantity="many">%d глав, которые он не закончил, останутся без пакета, который запустит их снова.</item>
+        <item quantity="other">%d главы, которые он не закончил, останутся без пакета, который запустит их снова.</item>
+    </plurals>
+    <string name="studio_dismiss_ask_away">Всё равно закрыть</string>
+    <string name="studio_dismiss_ask_away_note">Запись удаляется. Эти главы остаются в Studio, но продолжить пакет отсюда нельзя.</string>
     <string name="studio_problems_title">Главы, с которыми нужно разобраться</string>
     <string name="studio_problems_note">Пакет продолжился без них.</string>
     <string name="studio_problems_retry">Повторить</string>

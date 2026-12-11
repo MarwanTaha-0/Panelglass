@@ -195,6 +195,11 @@ class MihonViewModel @Inject constructor(
          * what the batch itself wrote.
          */
         val saved: Int = 0,
+        /**
+         * Chapters of this batch that did not finish: what a "Done" on it would drop the record of, and the number the
+         * question it asks instead says.
+         */
+        val unfinished: Int = 0,
     )
 
     /** Files the copy-in left out of the batch that is running; 0 until a copy-in skips something. */
@@ -212,6 +217,7 @@ class MihonViewModel @Inject constructor(
                 canCarryOn = !it.active && it.items.any { item -> item.status == BatchStatus.CANCELLED },
                 leftOut = skipped,
                 saved = it.items.count { item -> item.wrote != null },
+                unfinished = it.items.count { item -> item.status != BatchStatus.DONE },
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -243,9 +249,30 @@ class MihonViewModel @Inject constructor(
     /** Carries on a batch that stopped with chapters left, from the first of them. */
     fun carryOnBatch() = runner.carryOn()
 
-    /** Puts a finished batch away. The problem list keeps whatever it could not finish. */
-    fun dismissBatch() = runner.dismiss()
+    /**
+     * Whether putting the batch away is asking first: it still holds chapters that only its record can bring back.
+     */
+    val dismissAsk = MutableStateFlow(false)
 
+    /**
+     * Puts a finished batch away. The problem list keeps whatever it could not finish.
+     *
+     * A batch that still holds chapters asks first: the record is what knows which chapters were left, where they came
+     * from and where they were going, and a batch the app forgets cannot be carried on.
+     */
+    fun dismissBatch() {
+        if (runner.dismiss()) return
+        if (runner.queue.value != null) dismissAsk.value = true
+    }
+
+    /** The question answered with "put it away anyway": the chapters it did not finish go with the record. */
+    fun dismissForGood() {
+        dismissAsk.value = false
+        runner.dismissForGood()
+    }
+
+    /** The question answered with "keep it": nothing is put away, and the batch is where it was. */
+    fun keepBatch() { dismissAsk.value = false }
     /**
      * The pre-flight's questions, waiting for the user's word: empty when there is nothing to ask. A batch does not
      * start while this is not empty, and nothing is written until it is answered, which is the point of asking first.

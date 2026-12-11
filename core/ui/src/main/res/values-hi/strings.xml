@@ -985,6 +985,13 @@
     <string name="studio_cancel_ask_only">सिर्फ़ रोकें</string>
     <string name="studio_cancel_ask_remove">रोकें और जो सेव हुआ है हटाएँ</string>
     <string name="studio_cancel_ask_keep">इसे चलने दें</string>
+    <string name="studio_dismiss_ask_title">बैच बंद करें?</string>
+    <plurals name="studio_dismiss_ask_note">
+        <item quantity="one">जो %d अध्याय पूरा नहीं हुआ, उसे दोबारा चलाने के लिए कोई बैच नहीं बचेगा।</item>
+        <item quantity="other">जो %d अध्याय पूरे नहीं हुए, उन्हें दोबारा चलाने के लिए कोई बैच नहीं बचेगा।</item>
+    </plurals>
+    <string name="studio_dismiss_ask_away">फिर भी बंद करें</string>
+    <string name="studio_dismiss_ask_away_note">रिकॉर्ड हट जाएगा। वे अध्याय स्टूडियो में रहेंगे, लेकिन यहाँ से बैच आगे नहीं बढ़ सकेगा।</string>
     <string name="studio_problems_title">जिन अध्यायों को संभालना है</string>
     <string name="studio_problems_note">बैच इनके बिना आगे बढ़ गया।</string>
     <string name="studio_problems_retry">फिर आज़माएँ</string>

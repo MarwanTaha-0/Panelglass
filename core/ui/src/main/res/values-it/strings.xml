@@ -985,6 +985,13 @@
     <string name="studio_cancel_ask_only">Solo ferma</string>
     <string name="studio_cancel_ask_remove">Ferma e rimuovi ciò che ha salvato</string>
     <string name="studio_cancel_ask_keep">Lascialo continuare</string>
+    <string name="studio_dismiss_ask_title">Chiudere il lotto?</string>
+    <plurals name="studio_dismiss_ask_note">
+        <item quantity="one">Il capitolo che non ha finito resta senza un lotto che lo riavvii.</item>
+        <item quantity="other">I %d capitoli che non ha finito restano senza un lotto che li riavvii.</item>
+    </plurals>
+    <string name="studio_dismiss_ask_away">Chiudi comunque</string>
+    <string name="studio_dismiss_ask_away_note">Il record viene eliminato. Quei capitoli restano nello Studio, ma qui nulla può proseguire il lotto.</string>
     <string name="studio_problems_title">Capitoli da gestire</string>
     <string name="studio_problems_note">Il lotto è proseguito senza.</string>
     <string name="studio_problems_retry">Riprova</string>

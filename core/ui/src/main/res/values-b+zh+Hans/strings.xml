@@ -968,6 +968,12 @@
     <string name="studio_cancel_ask_only">只停下</string>
     <string name="studio_cancel_ask_remove">停下并删除已保存的内容</string>
     <string name="studio_cancel_ask_keep">让它继续</string>
+    <string name="studio_dismiss_ask_title">关闭这批任务？</string>
+    <plurals name="studio_dismiss_ask_note">
+        <item quantity="other">没完成的 %d 章将没有任务可以再跑一遍。</item>
+    </plurals>
+    <string name="studio_dismiss_ask_away">仍然关闭</string>
+    <string name="studio_dismiss_ask_away_note">记录会被删除。这些章仍留在工作室里，但这里无法继续这批任务。</string>
     <string name="studio_problems_title">需要处理的章节</string>
     <string name="studio_problems_note">批次已在没有这些章节的情况下继续。</string>
     <string name="studio_problems_retry">重试</string>

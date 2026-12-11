@@ -968,6 +968,12 @@
     <string name="studio_cancel_ask_only">只停下</string>
     <string name="studio_cancel_ask_remove">停下並刪除已儲存的內容</string>
     <string name="studio_cancel_ask_keep">讓它繼續</string>
+    <string name="studio_dismiss_ask_title">關閉這批任務？</string>
+    <plurals name="studio_dismiss_ask_note">
+        <item quantity="other">沒完成的 %d 章將沒有任務可以再跑一遍。</item>
+    </plurals>
+    <string name="studio_dismiss_ask_away">仍然關閉</string>
+    <string name="studio_dismiss_ask_away_note">記錄會被刪除。這些章仍留在工作室裡，但這裡無法繼續這批任務。</string>
     <string name="studio_problems_title">需要處理的章節</string>
     <string name="studio_problems_note">批次已在沒有這些章節的情況下繼續。</string>
     <string name="studio_problems_retry">重試</string>

@@ -985,6 +985,13 @@
     <string name="studio_cancel_ask_only">Arrêter seulement</string>
     <string name="studio_cancel_ask_remove">Arrêter et retirer ce qu\'il a enregistré</string>
     <string name="studio_cancel_ask_keep">Le laisser continuer</string>
+    <string name="studio_dismiss_ask_title">Fermer le lot ?</string>
+    <plurals name="studio_dismiss_ask_note">
+        <item quantity="one">Le chapitre qu\'il n\'a pas terminé n\'a plus de lot pour le relancer.</item>
+        <item quantity="other">Les %d chapitres qu\'il n\'a pas terminés n\'ont plus de lot pour les relancer.</item>
+    </plurals>
+    <string name="studio_dismiss_ask_away">Fermer quand même</string>
+    <string name="studio_dismiss_ask_away_note">L\'enregistrement disparaît. Ces chapitres restent dans le Studio, mais rien ici ne peut reprendre le lot.</string>
     <string name="studio_problems_title">Chapitres à traiter</string>
     <string name="studio_problems_note">Le lot a continué sans eux.</string>
     <string name="studio_problems_retry">Réessayer</string>

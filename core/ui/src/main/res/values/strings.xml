@@ -1067,6 +1067,13 @@
         <item quantity="other">Takes back the %d chapters this batch wrote. Anything that was already there stays.</item>
     </plurals>
     <string name="studio_cancel_ask_keep">Keep it running</string>
+    <string name="studio_dismiss_ask_title">Put the batch away?</string>
+    <plurals name="studio_dismiss_ask_note">
+        <item quantity="one">%d chapter it did not finish is left with no batch to run it again.</item>
+        <item quantity="other">%d chapters it did not finish are left with no batch to run them again.</item>
+    </plurals>
+    <string name="studio_dismiss_ask_away">Put it away anyway</string>
+    <string name="studio_dismiss_ask_away_note">The record goes. Those chapters stay in the Studio, but nothing here can carry the batch on.</string>
     <plurals name="studio_progress_left_out">
         <item quantity="one">%1$d file in these chapters was left out: it could not be read as a page.</item>
         <item quantity="other">%1$d files in these chapters were left out: they could not be read as pages.</item>

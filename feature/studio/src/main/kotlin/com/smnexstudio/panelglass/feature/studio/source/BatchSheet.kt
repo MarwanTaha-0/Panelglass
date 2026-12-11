@@ -658,6 +658,56 @@ private fun CancelAskRow(label: String, note: String, onClick: () -> Unit, error
 }
 
 /**
+ * The question "Done" asks on a batch that did not finish everything it was given.
+ *
+ * The record a batch leaves behind is the only thing that knows which chapters were left, where they were copied from
+ * and where they were to be written. Putting the batch away drops it, and those chapters have no way back afterwards, so
+ * the answer that keeps them is the one under his thumb, in the place the sheet puts its actions.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DismissAskSheet(left: Int, onPutAway: () -> Unit, onKeep: () -> Unit) {
+    StudioSheet(onDismiss = onKeep) {
+        DismissAskSheetBody(left, onPutAway, onKeep)
+    }
+}
+
+/** The question's content on its own, so it can be drawn without a sheet around it. */
+@Composable
+internal fun DismissAskSheetBody(
+    left: Int,
+    onPutAway: () -> Unit = {},
+    onKeep: () -> Unit = {},
+) {
+    Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
+        SheetScroller(Modifier.weight(1f, fill = false).fillMaxWidth()) {
+            Text(
+                stringResource(UiR.string.studio_dismiss_ask_title), fontFamily = headingFont(),
+                fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
+                modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+            )
+            Text(
+                numberedPlural(UiR.plurals.studio_dismiss_ask_note, left, left), fontSize = 14.sp, color = Tokens.InkSoft,
+                modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+            )
+            Spacer(Modifier.height(14.dp))
+            CancelAskRow(
+                stringResource(UiR.string.studio_dismiss_ask_away),
+                stringResource(UiR.string.studio_dismiss_ask_away_note),
+                onPutAway,
+                error = true,
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        PrimaryPill(
+            text = stringResource(UiR.string.studio_progress_resume), onClick = onKeep,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+/**
  * The chapters a batch could not finish, kept where he can open them.
  *
  * A chapter that went wrong mid-run does not stop the batch, which is what he asked for, so the record is the only place

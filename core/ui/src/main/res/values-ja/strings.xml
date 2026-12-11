@@ -968,6 +968,12 @@
     <string name="studio_cancel_ask_only">止めるだけ</string>
     <string name="studio_cancel_ask_remove">止めて保存した分を削除</string>
     <string name="studio_cancel_ask_keep">続行する</string>
+    <string name="studio_dismiss_ask_title">バッチを閉じますか？</string>
+    <plurals name="studio_dismiss_ask_note">
+        <item quantity="other">終わらなかった%d章をやり直すバッチはなくなります。</item>
+    </plurals>
+    <string name="studio_dismiss_ask_away">それでも閉じる</string>
+    <string name="studio_dismiss_ask_away_note">記録は削除されます。章はスタジオに残りますが、ここからバッチを続けることはできません。</string>
     <string name="studio_problems_title">対応が必要な章</string>
     <string name="studio_problems_note">バッチはこれらを除いて続行しました。</string>
     <string name="studio_problems_retry">再試行</string>

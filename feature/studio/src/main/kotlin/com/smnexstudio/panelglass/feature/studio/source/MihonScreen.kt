@@ -135,6 +135,7 @@ fun MihonScreen(
     val onlineStopped by vm.onlineStopped.collectAsStateWithLifecycle()
     val problemsOpen by vm.problemsOpen.collectAsStateWithLifecycle()
     val cancelAsk by vm.cancelAsk.collectAsStateWithLifecycle()
+    val dismissAsk by vm.dismissAsk.collectAsStateWithLifecycle()
     val folderChoice by vm.folderChoice.collectAsStateWithLifecycle()
     val chosenFolder by vm.chosenFolder.collectAsStateWithLifecycle()
     var batching by remember { mutableStateOf(false) }
@@ -201,7 +202,8 @@ fun MihonScreen(
         if (shown != null) {
             if (showProgress) {
                 // The cancel asks in place of the progress sheet rather than on top of it: one question at a time, and
-                // the sheet he was looking at comes back if he keeps the batch running.
+                // the sheet he was looking at comes back if he keeps the batch running. "Done" asks the same way when
+                // the batch still holds chapters, because the record it would drop is the only way back to them.
                 if (cancelAsk) {
                     CancelAskSheet(
                         saved = shown.saved,
@@ -209,13 +211,19 @@ fun MihonScreen(
                         onStopAndRemove = { vm.cancelBatch(true) },
                         onKeep = vm::keepRunning,
                     )
+                } else if (dismissAsk) {
+                    DismissAskSheet(
+                        left = shown.unfinished,
+                        onPutAway = { vm.dismissForGood(); showProgress = false },
+                        onKeep = vm::keepBatch,
+                    )
                 } else BatchProgressSheet(
                     progress = shown,
                     onPause = vm::pauseBatch,
                     onResume = vm::resumeBatch,
                     onCancel = vm::askCancel,
                     onCarryOn = vm::carryOnBatch,
-                    onDismiss = { vm.dismissBatch(); showProgress = false },
+                    onDismiss = { vm.dismissBatch() },
                     onHide = { showProgress = false },
                 )
             } else {

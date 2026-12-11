@@ -525,8 +525,28 @@ class StudioBatchRunner @Inject constructor(
         }
     }
 
-    /** Forgets a finished batch (the user closed the summary). */
-    fun dismiss() {
+    /**
+     * The chapters of the batch on screen that did not finish: the ones a cancel or a stop left behind, which only the
+     * record can bring back. 0 when the batch finished everything it was given.
+     */
+    fun unfinished(): Int = _queue.value?.items?.count { it.status != BatchStatus.DONE } ?: 0
+
+    /**
+     * Forgets a finished batch (the user closed the summary); false when the batch still has chapters to answer for.
+     *
+     * Putting a stopped batch away used to drop its record with it, and the record is the only thing that knows which
+     * chapters were left, where they were copied from and where they were to be written: the problem row that names them
+     * was left with nothing to start. The sheet asks, with [unfinished] in the question.
+     */
+    fun dismiss(): Boolean {
+        if (_queue.value?.active == true) return false
+        if (unfinished() > 0) return false
+        dismissForGood()
+        return true
+    }
+
+    /** Forgets the batch whatever it holds: the answer to the question [dismiss] asks. */
+    fun dismissForGood() {
         if (_queue.value?.active == true) return
         _queue.value = null
         scope.launch { settings.setStudioBatch(null) }

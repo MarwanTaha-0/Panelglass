@@ -968,6 +968,13 @@
     <string name="studio_cancel_ask_only">Hentikan saja</string>
     <string name="studio_cancel_ask_remove">Hentikan dan hapus yang sudah disimpan</string>
     <string name="studio_cancel_ask_keep">Biarkan lanjut</string>
+    <string name="studio_dismiss_ask_title">Tutup batch?</string>
+    <plurals name="studio_dismiss_ask_note">
+        <item quantity="one">%d bab yang belum selesai tidak punya batch lagi untuk menjalankannya.</item>
+        <item quantity="other">%d bab yang belum selesai tidak punya batch lagi untuk menjalankannya.</item>
+    </plurals>
+    <string name="studio_dismiss_ask_away">Tutup saja</string>
+    <string name="studio_dismiss_ask_away_note">Catatannya dihapus. Bab-bab itu tetap di Studio, tetapi tidak ada yang bisa melanjutkan batch dari sini.</string>
     <string name="studio_problems_title">Bab yang perlu ditangani</string>
     <string name="studio_problems_note">Batch berlanjut tanpa ini.</string>
     <string name="studio_problems_retry">Coba lagi</string>

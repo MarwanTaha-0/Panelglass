@@ -968,6 +968,12 @@
     <string name="studio_cancel_ask_only">หยุดอย่างเดียว</string>
     <string name="studio_cancel_ask_remove">หยุดและลบสิ่งที่บันทึกไว้</string>
     <string name="studio_cancel_ask_keep">ให้ทำต่อ</string>
+    <string name="studio_dismiss_ask_title">ปิดแบตช์หรือไม่?</string>
+    <plurals name="studio_dismiss_ask_note">
+        <item quantity="other">%d บทที่ยังไม่เสร็จจะไม่มีแบตช์ให้รันอีก</item>
+    </plurals>
+    <string name="studio_dismiss_ask_away">ปิดเลย</string>
+    <string name="studio_dismiss_ask_away_note">บันทึกจะถูกลบ บทเหล่านั้นยังอยู่ในสตูดิโอ แต่ที่นี่ทำแบตช์ต่อไม่ได้แล้ว</string>
     <string name="studio_problems_title">บทที่ต้องจัดการ</string>
     <string name="studio_problems_note">ชุดงานดำเนินต่อโดยไม่มีรายการเหล่านี้</string>
     <string name="studio_problems_retry">ลองใหม่</string>
