@@ -505,7 +505,7 @@ class MihonViewModel @Inject constructor(
 
     /** Takes a chapter off the list: the chapter stays in the Studio, it is just no longer waiting to be answered. */
     fun dismissProblem(problem: BatchProblem) = viewModelScope.launch {
-        settings.setStudioProblems(settings.studioProblems().filterNot { it.sameAs(problem) })
+        settings.dropProblem { it.sameAs(problem) }
     }
 
     /**

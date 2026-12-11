@@ -226,14 +226,13 @@ class StudioBatchRunner @Inject constructor(
             detail = folder,
             at = now(),
         )
-        val known = settings.studioProblems()
         // The same folder in the same series failing again says the same thing, so it is replaced. A different folder is a
         // different thing still waiting for him, and dropping it because it carries the same kind would leave a batch he
         // was told about with nothing left to start it again from.
         val sameFolder = { other: BatchProblem ->
             other.kind == ProblemKind.DELETE_FAILED && other.series == series && other.detail == folder
         }
-        settings.setStudioProblems(listOf(problem) + known.filterNot(sameFolder))
+        settings.addProblem(problem, sameFolder)
     }
 
     private fun launchDrive(queue: BatchQueue, resume: Boolean) {
@@ -740,13 +739,12 @@ class StudioBatchRunner @Inject constructor(
      */
     suspend fun recordUnread(series: String, names: List<String>) {
         if (names.isEmpty()) return
-        val known = settings.studioProblems()
         val rows = names.map { name ->
             BatchProblem(chapterId = 0, chapter = name, series = series, kind = ProblemKind.CHAPTER_EMPTY, at = now())
         }
         // The same chapter unreadable again says the same thing, so it is replaced rather than piled up; rows about other
         // chapters, and about other things entirely, are left where they are.
-        settings.setStudioProblems(rows + known.filterNot { other -> rows.any { it.sameAs(other) } })
+        settings.addProblems(rows) { other -> rows.any { it.sameAs(other) } }
     }
 
     /**
@@ -765,7 +763,6 @@ class StudioBatchRunner @Inject constructor(
         failure: SaveFailure? = null,
         pageFailure: PageFailure? = null,
     ) {
-        val known = settings.studioProblems()
         val row = repo.getChapter(chapterId)
         val manga = row?.let { repo.getManga(it.mangaId) }
         val problem = BatchProblem(
@@ -782,7 +779,7 @@ class StudioBatchRunner @Inject constructor(
             at = now(),
         )
         // One record per chapter: a chapter that fails again replaces what was said about it before.
-        settings.setStudioProblems(listOf(problem) + known.filterNot { it.chapterId == chapterId })
+        settings.addProblem(problem) { it.chapterId == chapterId }
     }
 
     /**
@@ -807,13 +804,12 @@ class StudioBatchRunner @Inject constructor(
             chapterIds = chapterIds,
             at = now(),
         )
-        val known = settings.studioProblems()
         // Replaced when it is about the same chapters: starting that batch again and stopping in the same place says the
         // same thing. A stop that left other chapters behind is a separate thing waiting for him, and one entry per kind
         // would erase the earlier one the moment a second series stopped, which is the failure this record exists to
         // prevent.
         val sameChapters = { other: BatchProblem -> other.kind == kind && other.chapterIds.any(chapterIds::contains) }
-        settings.setStudioProblems(listOf(problem) + known.filterNot(sameChapters))
+        settings.addProblem(problem, sameChapters)
     }
 
     /** The name a chapter's source gave it, from the batch's own record: the fallback once the Studio no longer holds it. */

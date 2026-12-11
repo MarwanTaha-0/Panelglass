@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.core.data.prefs
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -549,27 +550,60 @@ class SettingsRepository @Inject constructor(
      * The chapters a batch could not finish, newest first, kept until the user deals with them. They outlive the batch
      * that raised them: a batch dismissed from the screen still left work that has to be seen and answered.
      */
-    suspend fun studioProblems(): List<BatchProblem> =
-        dataStore.data.first()[K.studioProblems]?.let { json ->
-            runCatching { batchJson.decodeFromString(ListSerializer(BatchProblem.serializer()), json) }.getOrDefault(emptyList())
-        } ?: emptyList()
+    suspend fun studioProblems(): List<BatchProblem> = problemsOf(dataStore.data.first())
 
+    /**
+     * Replaces the whole list. For the callers that answer it in one go; a screen that adds or takes off one row uses
+     * [addProblem] or [dropProblem], which read the list inside their own edit instead of before it.
+     */
     suspend fun setStudioProblems(problems: List<BatchProblem>) {
-        // Newest first, and only the newest [MAX_STUDIO_PROBLEMS] are kept: the list is answered from the top, and the
-        // ones beyond that are old enough that he has already moved on from the series that raised them.
-        val kept = problems.take(MAX_STUDIO_PROBLEMS)
+        dataStore.edit { p -> putProblems(p, problems) }
+    }
+
+    /**
+     * Puts [problem] at the top of the list, dropping what [replaces] says it has already been said by, in one edit.
+     *
+     * The decode, the filter and the encode all happen inside that one [dataStore.edit]. Read-modify-write across two
+     * operations let a chapter's failure and a dismissal that landed together each start from the list the other had
+     * already changed, and the later write put back what the earlier one had just taken off: a failed chapter vanished
+     * from the sheet, or a row he had already answered came back.
+     */
+    suspend fun addProblem(problem: BatchProblem, replaces: (BatchProblem) -> Boolean = { it.sameAs(problem) }) {
+        addProblems(listOf(problem), replaces)
+    }
+
+    /** [addProblem] for several rows at once, in the same single edit. */
+    suspend fun addProblems(problems: List<BatchProblem>, replaces: (BatchProblem) -> Boolean) {
+        if (problems.isEmpty()) return
+        dataStore.edit { p -> putProblems(p, problems + problemsOf(p).filterNot(replaces)) }
+    }
+
+    /** Takes off the list every row [removes] names, in one edit; everything else on it is left as it is. */
+    suspend fun dropProblem(removes: (BatchProblem) -> Boolean) {
         dataStore.edit { p ->
-            if (kept.isEmpty()) p.remove(K.studioProblems)
-            else p[K.studioProblems] = batchJson.encodeToString(ListSerializer(BatchProblem.serializer()), kept)
+            val known = problemsOf(p)
+            val kept = known.filterNot(removes)
+            if (kept.size != known.size) putProblems(p, kept)
         }
     }
 
-    /** [studioProblems] as it changes: the Studio's screens follow it to show the item and hide it once it is dealt with. */
-    val studioProblemsFlow: Flow<List<BatchProblem>> = dataStore.data.map { p ->
+    private fun problemsOf(p: Preferences): List<BatchProblem> =
         p[K.studioProblems]?.let { json ->
             runCatching { batchJson.decodeFromString(ListSerializer(BatchProblem.serializer()), json) }.getOrDefault(emptyList())
         } ?: emptyList()
+
+    /**
+     * Writes [problems] newest first, and only the newest [MAX_STUDIO_PROBLEMS] of them: the list is answered from the
+     * top, and the ones beyond that are old enough that he has already moved on from the series that raised them.
+     */
+    private fun putProblems(p: MutablePreferences, problems: List<BatchProblem>) {
+        val kept = problems.take(MAX_STUDIO_PROBLEMS)
+        if (kept.isEmpty()) p.remove(K.studioProblems)
+        else p[K.studioProblems] = batchJson.encodeToString(ListSerializer(BatchProblem.serializer()), kept)
     }
+
+    /** [studioProblems] as it changes: the Studio's screens follow it to show the item and hide it once it is dealt with. */
+    val studioProblemsFlow: Flow<List<BatchProblem>> = dataStore.data.map(::problemsOf)
 
     /** The cover the user picked for the series whose name key is [key], or null when he has not picked one. */
     suspend fun studioCover(key: String): String? = studioCovers().byKey[key]
