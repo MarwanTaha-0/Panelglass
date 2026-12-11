@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.feature.browser.block
 import com.smnexstudio.panelglass.core.data.block.BlockListOutcome
 import com.smnexstudio.panelglass.core.data.block.BlockListUpdater
 import android.content.Context
+import android.net.ConnectivityManager
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.work.StopSignal
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -64,14 +65,31 @@ class BlockListRepository @Inject constructor(
     /** The clock a cached list's age is measured with; tests set it. */
     internal var now: () -> Long = System::currentTimeMillis
 
-    /** Loads the cached lists immediately and refreshes in the background when one is stale or missing. */
+    /**
+     * Loads the cached lists immediately and refreshes in the background when one is stale or missing.
+     *
+     * The refresh is a few megabytes of text from three hosts, and nothing else in this app spends that on mobile data
+     * without being asked: on a metered connection it waits for Wi-Fi, and the copy he already has goes on working. The
+     * first fetch is the exception - with no list at all there is nothing to keep working, so it runs on whatever
+     * network is there. Settings' own Update is his tap and is not held by this.
+     */
     fun ensureLoaded() {
         scope.launch {
             preloadNow()
             val at = now()
-            if (SOURCES.any { at - cacheOf(it).lastModified() > REFRESH_MS }) refresh()
+            val stale = SOURCES.any { at - cacheOf(it).lastModified() > REFRESH_MS }
+            if (stale && (!hasCache() || !metered())) refresh()
         }
     }
+
+    /** Whether any source was ever downloaded: until one is, the merge holds no hosts at all. */
+    private fun hasCache(): Boolean = SOURCES.any { cacheOf(it).isFile }
+
+    /** Whether the phone is on a metered connection now; a phone that will not say is treated as unmetered. */
+    private fun metered(): Boolean = runCatching {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return@runCatching false
+        cm.activeNetwork != null && cm.isActiveNetworkMetered
+    }.getOrDefault(false)
 
     /**
      * Parses the cached lists now, once per process, without waiting for them.
