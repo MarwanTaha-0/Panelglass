@@ -616,19 +616,38 @@ private data class Measured(val studio: Long, val cache: Long, val history: Int,
      */
     fun loadStorage(): Job = storageJob?.takeIf { it.isActive } ?: viewModelScope.launch {
         // The trash's own limits are applied before it is read, so the row and the screen agree on what is in there.
-        studio.sweepTrash()
-        studio.refreshTrash()
-        val studioList = studio.storage()
-        studioStorage.value = studioList
+        orLast(Unit) { studio.sweepTrash() }
+        orLast(Unit) { studio.refreshTrash() }
+        // Each figure is measured on its own. One that cannot be read - a page folder the phone will not list, a count
+        // the database refuses - used to take the whole measurement with it, and every number on the page then read
+        // "…" until the page was opened again. What it held last is a better answer than nothing.
+        val before = measured.value
+        val studioList = try {
+            studio.storage()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        studioList?.let { studioStorage.value = it }
         measured.value = Measured(
-            studio = studioList.sumOf { it.bytes },
-            cache = patchCache.sizeBytes(),
-            history = history.count(),
-            sfx = sfx.count(),
+            studio = studioList?.sumOf { it.bytes } ?: before?.studio ?: 0L,
+            cache = orLast(before?.cache ?: 0L) { patchCache.sizeBytes() },
+            history = orLast(before?.history ?: 0) { history.count() },
+            sfx = orLast(before?.sfx ?: 0) { sfx.count() },
             // The WebView's own files: the only honest answer for data the platform gives no size call for.
-            browsing = browsing.bytes(),
+            browsing = orLast(before?.browsing ?: 0L) { browsing.bytes() },
         )
     }.also { storageJob = it }
+
+    /** [block]'s answer, or [last] when it cannot be read: one unreadable figure must not take the page with it. */
+    private suspend inline fun <T> orLast(last: T, block: () -> T): T = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        last
+    }
 
     /**
      * Moves the page cache cap. Written down and applied to the cache in the same tap, so the size readout and the
