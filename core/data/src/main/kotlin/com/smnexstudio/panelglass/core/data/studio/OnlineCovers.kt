@@ -16,6 +16,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.text.Normalizer
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -264,8 +265,14 @@ class OnlineCovers @Inject constructor() {
         .readTimeout(15, TimeUnit.SECONDS)
         .build()
 
-    /** One answer per series name, kept so a reopened screen does not ask again. */
-    private val remembered = HashMap<String, List<OnlineCover>>()
+    /**
+     * One answer per series name, kept so a reopened screen does not ask again.
+     *
+     * Concurrent, because it is read and written on [Dispatchers.IO] by every search in the app: two screens opening at
+     * once - a series' covers and the library's grid - write into it from two threads, and a plain [HashMap] resized
+     * under two writers loses entries or hands back one series' answer for another's name.
+     */
+    private val remembered = ConcurrentHashMap<String, List<OnlineCover>>()
 
     /** Up to [TILES] covers for a series: AniList, then MangaDex, then Kitsu, stopping as soon as the tiles are full. */
     suspend fun coversFor(seriesName: String): CoverAnswer = coversFor(seriesName, ANILIST, MANGA_DEX, KITSU)
