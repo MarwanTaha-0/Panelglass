@@ -179,7 +179,10 @@ fun PanelglassTheme(theme: AppTheme = AppTheme.DEFAULT, content: @Composable () 
         outlineVariant = colors.border,
         error = colors.error,
         onError = colors.card,
-        scrim = colors.ink,
+        // The dimming layer, not a text colour. Material paints a modal sheet's scrim from this at 32% over the
+        // screen behind it, and every dark theme's ink is near-white: a scrim built from it washed the screen out
+        // instead of darkening it. Black is what a scrim means in both schemes.
+        scrim = Color.Black,
     ) else lightColorScheme(
         primary = colors.yellow,
         onPrimary = onAccent,
@@ -205,7 +208,10 @@ fun PanelglassTheme(theme: AppTheme = AppTheme.DEFAULT, content: @Composable () 
         outlineVariant = colors.border,
         error = colors.error,
         onError = colors.card,
-        scrim = colors.ink,
+        // The dimming layer, not a text colour. Material paints a modal sheet's scrim from this at 32% over the
+        // screen behind it, and every dark theme's ink is near-white: a scrim built from it washed the screen out
+        // instead of darkening it. Black is what a scrim means in both schemes.
+        scrim = Color.Black,
     )
 
     // Every line follows the screen's own direction, not the direction of its first strong word. Compose lays a
