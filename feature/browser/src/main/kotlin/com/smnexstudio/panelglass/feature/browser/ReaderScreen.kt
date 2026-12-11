@@ -89,7 +89,10 @@ import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.SeriesMemorySheet
 import com.smnexstudio.panelglass.core.ui.StickerDialog
 import com.smnexstudio.panelglass.core.ui.TextAction
+import com.smnexstudio.panelglass.core.ui.PrivateBack
+import com.smnexstudio.panelglass.core.ui.PrivateWindowSession
 import com.smnexstudio.panelglass.core.ui.PrivateWindowStatus
+import com.smnexstudio.panelglass.core.ui.privateBackAction
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.feature.browser.web.NewWindows
@@ -232,7 +235,9 @@ fun ReaderScreen(
     // Back walks the page history, as a browser does, and only leaving the window closes it. That exit drops any page
     // parked by an earlier step-out first, so back is never the path that keeps a session alive by accident.
     BackHandler {
-        if (!vm.goBack()) {
+        if (privateBackAction(canGoBack = ui.canGoBack) == PrivateBack.HISTORY) {
+            vm.goBack()
+        } else {
             if (initialPrivate) PrivateWindowSession.clearParked()
             onBack()
         }

@@ -1,4 +1,4 @@
-package com.smnexstudio.panelglass.feature.browser
+package com.smnexstudio.panelglass.core.ui
 
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -14,44 +14,33 @@ import org.junit.jupiter.api.Test
  * never does. These tests hold the rule instead: leaving wipes unless he only stepped out.
  */
 class PrivateWindowSessionTest {
-    /** Every surface, counted, so a wipe that loses a line is visible rather than plausible. */
-    private class CountingStore : PrivateWindowStore {
-        var cookies = 0
-        var storage = 0
-        var cache = 0
-        var history = 0
-        var form = 0
-        override fun clearCookies() { cookies++ }
-        override fun clearWebStorage() { storage++ }
-        override fun clearCache() { cache++ }
-        override fun clearHistory() { history++ }
-        override fun clearFormData() { form++ }
-        fun total() = cookies + storage + cache + history + form
+    private var wipes = 0
+    private val wipe: () -> Unit = { wipes++ }
+
+    @AfterEach fun noSessionLeaksBetweenTests() {
+        PrivateWindowSession.clearParked()
+        wipes = 0
     }
 
-    @AfterEach fun noSessionLeaksBetweenTests() = PrivateWindowSession.clearParked()
-
-    @Test fun closingWipesEverySurface() {
-        val store = CountingStore()
-        PrivateWindowSession.close(store)
-        assertEquals(5, store.total(), "all five surfaces, once each")
+    @Test fun closingWipesAndForgetsThePage() {
+        PrivateWindowSession.close(wipe)
+        assertEquals(1, wipes, "closing wipes, once")
         assertNull(PrivateWindowSession.parkedUrl.value, "a closed session has no page to return to")
     }
 
     @Test fun steppingOutWipesNothingAndKeepsThePage() {
-        val store = CountingStore()
         PrivateWindowSession.stepOut("https://example.test/chapter/12")
-        assertEquals(0, store.total(), "stepping out is not leaving: nothing is wiped")
+        assertEquals(0, wipes, "stepping out is not leaving: nothing is wiped")
         assertEquals("https://example.test/chapter/12", PrivateWindowSession.parkedUrl.value)
         assertFalse(PrivateWindowSession.leavingWipes(), "the window going away must not wipe a stepped-out session")
     }
 
     @Test fun aParkedSessionStillWipesWhenItIsClosedLater() {
-        val store = CountingStore()
         PrivateWindowSession.stepOut("https://example.test/chapter/12")
-        PrivateWindowSession.close(store)
-        assertEquals(5, store.total())
+        PrivateWindowSession.close(wipe)
+        assertEquals(1, wipes)
         assertTrue(PrivateWindowSession.leavingWipes())
+        assertNull(PrivateWindowSession.parkedUrl.value)
     }
 
     @Test fun backWalksTheHistoryAndOnlyLeavesAtTheEnd() {

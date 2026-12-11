@@ -1,4 +1,4 @@
-package com.smnexstudio.panelglass.feature.browser
+package com.smnexstudio.panelglass.core.ui
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,15 +20,16 @@ fun privateBackAction(canGoBack: Boolean): PrivateBack = if (canGoBack) PrivateB
  *
  * He settled three exits and they are not the same path: back at the end of the history closes and wipes with no
  * question; the X asks whether to step out or close completely; and stepping out wipes nothing and leaves the session
- * reachable, on the same page, from a marker in the reader.
+ * reachable, on the same page, from a marker in the Sites window.
  *
  * So there is one close that wipes ([close]) and one step-out that does not ([stepOut]), and the only thing that tells
  * them apart is whether a page is parked here when the window goes away. That is deliberately a single fact rather than
  * a flag on each exit: a wipe attached to one button's click handler is exactly the bug this replaces, because the
  * device back button never goes through that handler.
  *
- * Nothing here is written to disk. A parked session lives in memory, so killing the app leaves nothing behind and the
- * next launch starts a clean window with no page restored, which is what he was told.
+ * The wipe itself is passed in rather than named here, because what a WebView keeps is the browser module's business and
+ * this object is read by the Sites window too. Nothing here is written to disk: a parked session lives in memory, so
+ * killing the app leaves nothing behind and the next launch starts a clean window with no page restored.
  */
 object PrivateWindowSession {
     private val _parkedUrl = MutableStateFlow<String?>(null)
@@ -45,12 +46,12 @@ object PrivateWindowSession {
     }
 
     /** He closed it, or back left the end of the history: the parked page is forgotten and every surface is wiped. */
-    fun close(store: PrivateWindowStore) {
+    fun close(wipe: () -> Unit) {
         _parkedUrl.value = null
-        wipePrivateWindow(store)
+        wipe()
     }
 
-    /** Forgets the parked page without wiping, for a session that never had a window to wipe. */
+    /** Forgets the parked page without wiping, for an exit whose window wipes itself as it goes away. */
     fun clearParked() {
         _parkedUrl.value = null
     }

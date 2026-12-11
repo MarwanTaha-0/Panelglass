@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.feature.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -65,6 +67,7 @@ import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.ValueRow
 
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
+import com.smnexstudio.panelglass.core.ui.PrivateWindowSession
 import com.smnexstudio.panelglass.core.ui.PrivateWindowStatus
 import com.smnexstudio.panelglass.core.ui.PanelCard
 import com.smnexstudio.panelglass.core.ui.themeBackground
@@ -86,6 +89,8 @@ fun LibraryScreen(
     val settings by vm.settings.collectAsStateWithLifecycle()
     // The private window is a reader route, so its progress comes from the one place both screens can see.
     val privatePhase by PrivateWindowStatus.phase.collectAsStateWithLifecycle()
+    // A private session he stepped out of: it keeps its page, and this is the way back in until he closes it.
+    val parkedPrivate by PrivateWindowSession.parkedUrl.collectAsStateWithLifecycle()
     val theme = LocalAppTheme.current
     var query by remember { mutableStateOf("") }
     var adding by remember { mutableStateOf(false) }
@@ -157,6 +162,33 @@ fun LibraryScreen(
                 query.isBlank() -> onOpenPrivate(SEARCH_HOME)
                 looksLikeUrl(query) -> onOpenPrivate(query.trim())
                 else -> onOpenPrivate(searchUrl(query))
+            }
+        }
+        // The way back into a session he stepped out of, on the page he left. Visible rather than buried in a menu,
+        // because a session he cannot find again is one he will close by accident or leave open for good.
+        parkedPrivate?.let { url ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(12.dp)).background(Tokens.Ink)
+                    .clickable { onOpenPrivate(url) }.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Outlined.PictureInPictureAlt, contentDescription = null,
+                    tint = Tokens.Yellow, modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.size(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(UiR.string.private_return_marker),
+                        fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 13.sp, color = Tokens.Bg,
+                    )
+                    Text(
+                        runCatching { java.net.URI(url).host.orEmpty() }.getOrDefault("").ifBlank { url },
+                        fontFamily = Jakarta, fontSize = 11.sp, color = Tokens.InkFaint, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
         SearchField(
