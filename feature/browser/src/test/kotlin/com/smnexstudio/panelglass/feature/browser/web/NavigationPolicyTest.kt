@@ -174,11 +174,14 @@ class NavigationPolicyTest {
         assertEquals(1, prompts.size)
     }
 
-    /** A sub-frame never raises the bar: an ad iframe would ask on a screen he cannot act on. */
-    @Test fun aSubFrameIsBlockedWithoutAsking() {
-        assertTrue(navigate(Req("https://elsewhere.example.org/landing", main = false, gesture = false)))
+    /**
+     * A sub-frame never raises the bar, and is not held either: the policy returns before any of that for a request
+     * that is not the main frame, so an ad iframe neither asks him nor counts as a blocked navigation.
+     */
+    @Test fun aSubFrameIsLeftAloneAndAsksNothing() {
+        assertFalse(navigate(Req("https://elsewhere.example.org/landing", main = false, gesture = false)))
         assertTrue("a sub-frame asked him: $prompts", prompts.isEmpty())
-        assertEquals(1, client.blockedCount)
+        assertEquals(0, client.blockedCount)
     }
 
     /** "Click anywhere" handlers send the first tap to an ad network: a blocked host never gets the reader. */

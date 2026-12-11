@@ -91,14 +91,13 @@ class MangaWebViewClient(
         // Script-driven cross-site navigation without a tap is how a popup or redirect ad moves the reader. It is not
         // refused in silence: the main frame asks him, naming the host, and a host he has allowed goes straight through
         // from then on. A sub-frame never asks, because a bar per ad iframe would be noise he cannot act on.
-        if (crossSite && !request.hasGesture() && !request.isRedirect && request.isForMainFrame) {
+        if (crossSite && !request.hasGesture() && !request.isRedirect) {
             val host = Uri.parse(url.toString()).host.orEmpty()
             if (allowedHosts.allows(host)) return false
             countBlocked()
             listener.onNavigationNeedsPermission(url.toString(), host)
             return true
         }
-        if (crossSite && !request.hasGesture() && !request.isRedirect) { countBlocked(); return true }
         // https only: an http link is followed as its https upgrade (cleartext is off app-wide, so it would only fail).
         // A server redirect down to http is left to fail: upgrading it would loop against that redirect.
         if (scheme == "http" && !request.isRedirect) { WebUrl.https(url.toString())?.let { view.loadUrl(it) }; return true }
