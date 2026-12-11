@@ -209,23 +209,69 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      # History, because the first step diffs this push against the commit it lands on.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # A commit that touches no screen draws the same pictures the last one did. Decided here, once, and every step
+      # below is gated on it: the job ends in seconds instead of compiling the module for nothing. Anything this script
+      # cannot be sure about runs the screens, and "[shots]" in a commit message always runs them.
+      - name: Does this commit touch a screen?
+        id: ui
+        run: |
+          set -uo pipefail
+          base="${{ github.event.before }}"
+          head="${{ github.sha }}"
+          changed=true   # unless the diff below says otherwise
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "no base commit to diff against (dispatch or a new branch): drawing the screens"
+          else
+            files="$(git diff --name-only "$base" "$head" || true)"
+            if [ -n "$files" ]; then
+              changed=false
+              while IFS= read -r f; do
+                [ -z "$f" ] && continue
+                case "$f" in
+                  # The modules that carry the interface, the resources they draw from, and the files that decide
+                  # which Compose and which Kotlin the build compiles.
+                  feature/browser/*|feature/studio/*|core/ui/*|core/render/*|app/src/main/*|*/src/main/res/*|*/res/values*/*|gradle/libs.versions.toml|build.gradle.kts|app/build.gradle.kts)
+                    changed=true; echo "path: $f"; break ;;
+                  *strings.xml)
+                    changed=true; echo "strings: $f"; break ;;
+                esac
+                # Any other file that declares or themes a Composable.
+                if git show "$head:$f" 2>/dev/null | grep -qE '@Composable|Composable\(|MaterialTheme|CompositionLocal|ColorScheme\(|Typography\('; then
+                  changed=true; echo "composable: $f"; break
+                fi
+              done <<< "$files"
+            fi
+            if git log --format=%B "$base".."$head" | grep -q '\[shots\]'; then
+              changed=true; echo "[shots] in the commit message"
+            fi
+          fi
+          echo "screens needed: $changed"
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v4
+        if: steps.ui.outputs.changed == 'true'
         with:
           distribution: temurin
           java-version: "21"
 
       - uses: gradle/actions/setup-gradle@v4
+        if: steps.ui.outputs.changed == 'true'
 
       # The same jar cache the tests job has, for the same reason: this job's draw step is the one that kept losing
       # runs 262 and 266 to the 429 on the runtime jar.
       - name: Key the runtime cache on the versions the build asks for
         id: robolectric-versions
+        if: steps.ui.outputs.changed == 'true'
         run: echo "key=$(grep -oE '[0-9]+-robolectric-[0-9]+-i7' build.gradle.kts | paste -sd- -)" >> "$GITHUB_OUTPUT"
 
       - name: Cache the Robolectric runtime jars
         id: robolectric-cache
+        if: steps.ui.outputs.changed == 'true'
         uses: actions/cache@v4
         with:
           path: build/robolectric-runtime
@@ -235,7 +281,7 @@ jobs:
       # the three behind, and excluding the task on a hit would then hand Robolectric an offline directory with a jar
       # missing. Anything short of all three falls through to the normal fetch.
       - name: Trust the cache only if all three jars are on disk
-        if: steps.robolectric-cache.outputs.cache-hit == 'true'
+        if: steps.ui.outputs.changed == 'true' && steps.robolectric-cache.outputs.cache-hit == 'true'
         run: |
           for v in $(grep -oE '[0-9]+-robolectric-[0-9]+-i7' build.gradle.kts); do
             if [ ! -s "build/robolectric-runtime/android-all-instrumented-$v.jar" ]; then
@@ -250,6 +296,7 @@ jobs:
       # row to "Plugin [id: 'com.google.devtools.ksp'] was not found in any of the following sources" while the apk and
       # tests jobs in the same run both passed, which is a cold job eating a transient answer, not a broken screen.
       - name: Warm the plugin and test classpaths
+        if: steps.ui.outputs.changed == 'true'
         run: |
           ./gradlew :feature:studio:compileDebugUnitTestKotlin :feature:browser:compileDebugUnitTestKotlin \
             :robolectricRuntimeJars ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
@@ -258,6 +305,7 @@ jobs:
             -Dorg.gradle.internal.repository.initial.backoff=3000 || echo "classpath warm-up skipped"
 
       - name: Draw the screens
+        if: steps.ui.outputs.changed == 'true'
         run: |
           # Six bounded attempts too: a screenshot job that waits out a portal or Maven outage is cheaper than a red
           # run that costs him another round of waiting for a picture.
@@ -280,7 +328,7 @@ jobs:
           exit 1
 
       - name: Upload the screenshots
-        if: always()
+        if: always() && steps.ui.outputs.changed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: screenshots
