@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="studio_run_refused_title">แปลต่อในเบื้องหลังไม่ได้</string>
+    <string name="studio_run_refused_text">Android ไม่ได้เริ่มบริการ Studio งานนี้จึงจะไม่ทำงานต่อ เปิด Panelglass ค้างไว้จนกว่าจะเสร็จ</string>
+</resources>

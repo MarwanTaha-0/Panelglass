@@ -1137,4 +1137,14 @@
     <string name="set_sfx_cache_note">Un mes de traducciones y las cinco mil más recientes</string>
     <string name="set_sfx_cache_count">%1$d conservadas</string>
     <string name="cd_site_settings">Ajustes del sitio</string>
+    <string name="action_discard">Descartar cambios</string>
+    <string name="reader_nav_prompt">Esta página quiere llevarte automáticamente a %1$s.</string>
+    <string name="reader_nav_allow_once">Permitir una vez</string>
+    <string name="reader_nav_allow_always">Permitir siempre este sitio</string>
+    <string name="studio_delete_refused_title">No se pudo eliminar</string>
+    <string name="studio_delete_refused_body">No se pudieron mover %1$d carpetas de páginas a la papelera, así que no se eliminó nada y tus páginas siguen donde estaban. Inténtalo de nuevo y, si vuelve a pasar, libera espacio en el teléfono primero.</string>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="one">Deshace el único capítulo (%d) que escribió este lote. Lo que ya existía se conserva.</item>
+        <item quantity="other">Deshace los %d capítulos que escribió este lote. Lo que ya existía se conserva.</item>
+    </plurals>
 </resources>

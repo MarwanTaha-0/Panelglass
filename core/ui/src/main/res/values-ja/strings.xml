@@ -1113,4 +1113,13 @@
     <string name="set_sfx_cache_note">1か月分と最新の5,000件</string>
     <string name="set_sfx_cache_count">%1$d件を保存</string>
     <string name="cd_site_settings">サイトの設定</string>
+    <string name="action_discard">変更を破棄</string>
+    <string name="reader_nav_prompt">このページは自動的に %1$s へ移動しようとしています。</string>
+    <string name="reader_nav_allow_once">今回のみ許可</string>
+    <string name="reader_nav_allow_always">このサイトを常に許可</string>
+    <string name="studio_delete_refused_title">削除できませんでした</string>
+    <string name="studio_delete_refused_body">%1$d 個のページフォルダをゴミ箱に移動できなかったため、何も削除されていません。ページは元の場所にあります。もう一度お試しください。繰り返し失敗する場合は、まずスマートフォンの空き容量を増やしてください。</string>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="other">このバッチが作成した %d 話分を取り消します。すでにあった内容はそのまま残ります。</item>
+    </plurals>
 </resources>

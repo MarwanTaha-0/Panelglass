@@ -1113,4 +1113,13 @@
     <string name="set_sfx_cache_note">保留一個月，以及最新的五千筆</string>
     <string name="set_sfx_cache_count">已保留 %1$d 筆</string>
     <string name="cd_site_settings">網站設定</string>
+    <string name="action_discard">放棄變更</string>
+    <string name="reader_nav_prompt">此頁面想自動帶你前往 %1$s。</string>
+    <string name="reader_nav_allow_once">僅允許一次</string>
+    <string name="reader_nav_allow_always">永遠允許此網站</string>
+    <string name="studio_delete_refused_title">無法刪除</string>
+    <string name="studio_delete_refused_body">無法將 %1$d 個頁面資料夾移至垃圾桶，因此沒有刪除任何內容，頁面仍在原處。請再試一次；若問題持續，請先釋出手機儲存空間。</string>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="other">復原此批次寫入的 %d 個章節。原有內容會保留。</item>
+    </plurals>
 </resources>

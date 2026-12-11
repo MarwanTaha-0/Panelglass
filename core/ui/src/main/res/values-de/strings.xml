@@ -1137,4 +1137,14 @@
     <string name="set_sfx_cache_note">Ein Monat davon und die 5.000 neuesten</string>
     <string name="set_sfx_cache_count">%1$d gespeichert</string>
     <string name="cd_site_settings">Website-Einstellungen</string>
+    <string name="action_discard">Änderungen verwerfen</string>
+    <string name="reader_nav_prompt">Diese Seite möchte dich automatisch zu %1$s weiterleiten.</string>
+    <string name="reader_nav_allow_once">Einmal zulassen</string>
+    <string name="reader_nav_allow_always">Diese Website immer zulassen</string>
+    <string name="studio_delete_refused_title">Löschen nicht möglich</string>
+    <string name="studio_delete_refused_body">%1$d Seitenordner konnten nicht in den Papierkorb verschoben werden. Es wurde nichts gelöscht, deine Seiten sind noch da. Versuch es erneut und schaffe zuerst etwas Speicherplatz auf dem Handy, falls es wieder passiert.</string>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="one">Macht das eine Kapitel (%d) rückgängig, das dieser Durchlauf geschrieben hat. Bereits vorhandene Inhalte bleiben erhalten.</item>
+        <item quantity="other">Macht die %d Kapitel rückgängig, die dieser Durchlauf geschrieben hat. Bereits vorhandene Inhalte bleiben erhalten.</item>
+    </plurals>
 </resources>

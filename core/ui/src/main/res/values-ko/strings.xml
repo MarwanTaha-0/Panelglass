@@ -1113,4 +1113,13 @@
     <string name="set_sfx_cache_note">한 달치와 최신 5천 건</string>
     <string name="set_sfx_cache_count">%1$d개 보관됨</string>
     <string name="cd_site_settings">사이트 설정</string>
+    <string name="action_discard">변경사항 취소</string>
+    <string name="reader_nav_prompt">이 페이지가 자동으로 %1$s(으)로 이동하려고 합니다.</string>
+    <string name="reader_nav_allow_once">한 번 허용</string>
+    <string name="reader_nav_allow_always">이 사이트 항상 허용</string>
+    <string name="studio_delete_refused_title">삭제되지 않았어요</string>
+    <string name="studio_delete_refused_body">페이지 폴더 %1$d개를 휴지통으로 옮기지 못해 아무것도 삭제되지 않았고 페이지도 그대로 있어요. 다시 시도하고, 계속 실패하면 먼저 휴대전화 공간을 확보하세요.</string>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="other">이 배치에서 작성한 %d개 챕터를 되돌립니다. 기존 내용은 그대로 유지됩니다.</item>
+    </plurals>
 </resources>

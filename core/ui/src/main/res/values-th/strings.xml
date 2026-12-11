@@ -1113,4 +1113,13 @@
     <string name="set_sfx_cache_note">คำแปลหนึ่งเดือนและห้าพันรายการล่าสุด</string>
     <string name="set_sfx_cache_count">เก็บไว้ %1$d รายการ</string>
     <string name="cd_site_settings">การตั้งค่าเว็บไซต์</string>
+    <string name="action_discard">ทิ้งการเปลี่ยนแปลง</string>
+    <string name="reader_nav_prompt">หน้านี้ต้องการพาคุณไปที่ %1$s โดยอัตโนมัติ</string>
+    <string name="reader_nav_allow_once">อนุญาตครั้งเดียว</string>
+    <string name="reader_nav_allow_always">อนุญาตเว็บไซต์นี้เสมอ</string>
+    <string name="studio_delete_refused_title">ลบไม่สำเร็จ</string>
+    <string name="studio_delete_refused_body">ย้ายโฟลเดอร์หน้า %1$d โฟลเดอร์ไปถังขยะไม่ได้ จึงไม่มีอะไรถูกลบ และหน้ายังอยู่ที่เดิม ลองอีกครั้ง หากยังเกิดปัญหา ให้เพิ่มพื้นที่ว่างในโทรศัพท์ก่อน</string>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="other">ย้อนการทำงานของบท %d บทที่ชุดนี้สร้างไว้ ส่วนเนื้อหาที่มีอยู่ก่อนจะยังคงเดิม</item>
+    </plurals>
 </resources>

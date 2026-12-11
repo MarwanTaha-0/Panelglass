@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="studio_run_refused_title">Перевод не может работать в фоне</string>
+    <string name="studio_run_refused_text">Android не запустил службу Studio, поэтому этот процесс не будет выполняться дальше. Не закрывайте Panelglass до завершения.</string>
+</resources>

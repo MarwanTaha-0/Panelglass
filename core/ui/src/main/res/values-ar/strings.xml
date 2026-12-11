@@ -1243,4 +1243,12 @@
     <string name="private_exit_step_out">أطلع مؤقتًا</string>
     <string name="private_exit_close">اقفل بالكامل</string>
     <string name="private_return_marker">رجوع للنافذة الخاصة</string>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="zero">لن يُعاد شيء مما كتبه هذا التشغيل. سيبقى المحتوى الموجود مسبقًا كما هو.</item>
+        <item quantity="one">سيُعاد ما كتبه هذا التشغيل من فصل واحد (%d). أما المحتوى الموجود مسبقًا فسيبقى كما هو.</item>
+        <item quantity="two">سيُعاد ما كتبه هذا التشغيل من فصلين (%d). أما المحتوى الموجود مسبقًا فسيبقى كما هو.</item>
+        <item quantity="few">سيُعاد ما كتبه هذا التشغيل من %d فصول. أما المحتوى الموجود مسبقًا فسيبقى كما هو.</item>
+        <item quantity="many">سيُعاد ما كتبه هذا التشغيل من %d فصلًا. أما المحتوى الموجود مسبقًا فسيبقى كما هو.</item>
+        <item quantity="other">سيُعاد ما كتبه هذا التشغيل من %d فصل. أما المحتوى الموجود مسبقًا فسيبقى كما هو.</item>
+    </plurals>
 </resources>

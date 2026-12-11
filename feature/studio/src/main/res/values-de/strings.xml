@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="studio_run_refused_title">Übersetzung kann nicht im Hintergrund laufen</string>
+    <string name="studio_run_refused_text">Android hat den Studio-Dienst nicht gestartet. Daher bleibt dieser Lauf nicht aktiv. Lass Panelglass geöffnet, bis er fertig ist.</string>
+</resources>

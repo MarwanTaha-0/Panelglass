@@ -1113,4 +1113,13 @@
     <string name="set_sfx_cache_note">Bản dịch trong một tháng và năm nghìn bản mới nhất</string>
     <string name="set_sfx_cache_count">Đã giữ %1$d</string>
     <string name="cd_site_settings">Cài đặt trang web</string>
+    <string name="action_discard">Bỏ thay đổi</string>
+    <string name="reader_nav_prompt">Trang này muốn tự chuyển bạn đến %1$s.</string>
+    <string name="reader_nav_allow_once">Cho phép một lần</string>
+    <string name="reader_nav_allow_always">Luôn cho phép trang web này</string>
+    <string name="studio_delete_refused_title">Không thể xóa</string>
+    <string name="studio_delete_refused_body">Không thể chuyển %1$d thư mục trang vào thùng rác, nên chưa có gì bị xóa và các trang vẫn ở nguyên chỗ cũ. Hãy thử lại; nếu vẫn gặp lỗi, trước tiên hãy giải phóng dung lượng trên điện thoại.</string>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="other">Hoàn tác %d chương do lượt chạy này tạo ra. Nội dung đã có từ trước vẫn được giữ nguyên.</item>
+    </plurals>
 </resources>

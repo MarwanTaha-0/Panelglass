@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="studio_run_refused_title">翻訳をバックグラウンドで実行できません</string>
+    <string name="studio_run_refused_text">Android が Studio サービスを開始できなかったため、この処理は継続されません。完了するまで Panelglass を開いたままにしてください。</string>
+</resources>

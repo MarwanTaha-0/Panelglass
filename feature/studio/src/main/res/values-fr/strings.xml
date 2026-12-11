@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="studio_run_refused_title">La traduction ne peut pas continuer en arrière-plan</string>
+    <string name="studio_run_refused_text">Android n’a pas démarré le service Studio. Cette exécution ne restera donc pas active. Gardez Panelglass ouvert jusqu’à la fin.</string>
+</resources>

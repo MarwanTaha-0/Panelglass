@@ -1113,4 +1113,13 @@
     <string name="set_sfx_cache_note">保留一个月，以及最新的五千条</string>
     <string name="set_sfx_cache_count">已保留 %1$d 条</string>
     <string name="cd_site_settings">网站设置</string>
+    <string name="action_discard">放弃更改</string>
+    <string name="reader_nav_prompt">此页面想自动带你前往 %1$s。</string>
+    <string name="reader_nav_allow_once">仅允许一次</string>
+    <string name="reader_nav_allow_always">始终允许此网站</string>
+    <string name="studio_delete_refused_title">未能删除</string>
+    <string name="studio_delete_refused_body">无法将 %1$d 个页面文件夹移入回收站，因此没有删除任何内容，页面仍在原处。请重试；如果问题再次出现，请先释放手机存储空间。</string>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="other">撤销此批次写入的 %d 章内容。原有内容会保留。</item>
+    </plurals>
 </resources>

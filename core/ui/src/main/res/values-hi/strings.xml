@@ -1137,4 +1137,14 @@
     <string name="set_sfx_cache_note">एक महीने के अनुवाद और सबसे नए पाँच हज़ार</string>
     <string name="set_sfx_cache_count">%1$d सहेजे गए</string>
     <string name="cd_site_settings">साइट की सेटिंग</string>
+    <string name="action_discard">बदल छोड़ें</string>
+    <string name="reader_nav_prompt">यह पेज आपको अपने-आप %1$s पर ले जाना चाहता है।</string>
+    <string name="reader_nav_allow_once">एक बार अनुमति दें</string>
+    <string name="reader_nav_allow_always">इस साइट को हमेशा अनुमति दें</string>
+    <string name="studio_delete_refused_title">डिलीट नहीं हुआ</string>
+    <string name="studio_delete_refused_body">%1$d पेज फ़ोल्डर ट्रैश में नहीं जा सके, इसलिए कुछ भी डिलीट नहीं हुआ और आपके पेज वहीं हैं। फिर कोशिश करें; अगर समस्या बनी रहे, तो पहले फ़ोन में जगह खाली करें।</string>
+    <plurals name="studio_cancel_ask_remove_note">
+        <item quantity="one">इस बैच ने जो एक अध्याय (%d) लिखा था, उसे वापस लेता है। पहले से मौजूद चीज़ें वैसी ही रहेंगी।</item>
+        <item quantity="other">इस बैच ने जो %d अध्याय लिखे थे, उन्हें वापस लेता है। पहले से मौजूद चीज़ें वैसी ही रहेंगी।</item>
+    </plurals>
 </resources>

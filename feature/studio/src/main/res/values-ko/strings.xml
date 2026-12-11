@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="studio_run_refused_title">번역을 백그라운드에서 실행할 수 없어요</string>
+    <string name="studio_run_refused_text">Android가 Studio 서비스를 시작하지 않아 이 작업이 계속 실행되지 않아요. 완료될 때까지 Panelglass를 열어 두세요.</string>
+</resources>

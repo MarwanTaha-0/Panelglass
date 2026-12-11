@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="studio_run_refused_title">अनुवाद बैकग्राउंड में नहीं चल सकता</string>
+    <string name="studio_run_refused_text">Android ने Studio सेवा शुरू नहीं की, इसलिए यह रन चालू नहीं रहेगा। पूरा होने तक Panelglass खुला रखें।</string>
+</resources>

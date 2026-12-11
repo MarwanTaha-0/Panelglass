@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="studio_run_refused_title">Không thể chạy bản dịch nền</string>
+    <string name="studio_run_refused_text">Android không khởi động dịch vụ Studio nên lượt chạy này sẽ không được duy trì. Hãy để Panelglass mở đến khi hoàn tất.</string>
+</resources>

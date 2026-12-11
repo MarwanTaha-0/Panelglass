@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="studio_run_refused_title">翻譯無法在背景執行</string>
+    <string name="studio_run_refused_text">Android 未能啟動 Studio 服務，因此此工作無法在背景繼續執行。請保持 Panelglass 開啟，直到工作完成。</string>
+</resources>
