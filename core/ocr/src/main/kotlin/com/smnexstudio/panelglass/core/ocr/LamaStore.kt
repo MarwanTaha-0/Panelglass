@@ -58,7 +58,15 @@ class LamaStore @Inject constructor(
     private fun check() {
         _state.value = ModelState.Downloading(EXPECTED_BYTES, EXPECTED_BYTES, SystemDownloads.CHECKING)
         job = scope.launch {
-            _state.value = if (downloads.adopt(file, SHA256) != null && isGood()) ModelState.Ready(file.length()) else ModelState.Failed(SystemDownloads.CORRUPT)
+            // A check that throws still has to leave a state behind: left at CHECKING, the row says "checking the file"
+            // for good and nothing brings the model back.
+            _state.value = try {
+                if (downloads.adopt(file, SHA256) != null && isGood()) ModelState.Ready(file.length()) else ModelState.Failed(SystemDownloads.CORRUPT)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ModelState.Failed(SystemDownloads.CORRUPT)
+            }
         }
     }
 

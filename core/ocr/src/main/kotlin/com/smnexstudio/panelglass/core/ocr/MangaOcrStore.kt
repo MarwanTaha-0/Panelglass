@@ -79,11 +79,19 @@ class MangaOcrStore @Inject constructor(
         val todo = unchecked()
         _state.value = ModelState.Downloading(EXPECTED_BYTES, EXPECTED_BYTES, SystemDownloads.CHECKING)
         job = scope.launch {
-            val bad = todo.count { (p, f) -> downloads.adopt(f, p.sha256) == null }
-            _state.value = when {
-                bad > 0 -> ModelState.Failed(SystemDownloads.CORRUPT)
-                isReadyOnDisk() -> ModelState.Ready(sizeOnDisk())
-                else -> ModelState.Missing
+            // A check that throws still has to leave a state behind: left at CHECKING, the row says "checking the file"
+            // for good and nothing brings the model back.
+            _state.value = try {
+                val bad = todo.count { (p, f) -> downloads.adopt(f, p.sha256) == null }
+                when {
+                    bad > 0 -> ModelState.Failed(SystemDownloads.CORRUPT)
+                    isReadyOnDisk() -> ModelState.Ready(sizeOnDisk())
+                    else -> ModelState.Missing
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ModelState.Failed(SystemDownloads.CORRUPT)
             }
         }
     }

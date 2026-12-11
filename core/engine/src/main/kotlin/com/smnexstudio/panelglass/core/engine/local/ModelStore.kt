@@ -4,6 +4,7 @@ import android.content.Context
 import com.smnexstudio.panelglass.core.data.download.SystemDownloads
 import com.smnexstudio.panelglass.core.model.ModelState
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -110,12 +111,18 @@ class ModelStore(
      */
     suspend fun awaitSettled(): ModelState {
         loaded.await()
-        while ((_state.value as? ModelState.Downloading)?.note == SystemDownloads.CHECKING) {
+        while (true) {
+            val state = _state.value
+            if ((state as? ModelState.Downloading)?.note != SystemDownloads.CHECKING) return state
             // [settling] is published before the state says CHECKING, so a state that says it always has a check to
             // join; the loop also covers a second check started while this one was finishing.
-            settling?.join() ?: return _state.value
+            val gate = settling ?: return state
+            gate.join()
+            // The check this state belongs to has ended and the state did not move: there is nothing left to wait for,
+            // and asking again would spin on a finished gate for as long as the page waits. A check that died without
+            // a state of its own is how a state gets here.
+            if (_state.value === state) return state
         }
-        return _state.value
     }
 
     /** Ready only once the file's SHA-256 has been checked where it will be loaded from. */
@@ -155,6 +162,14 @@ class ModelStore(
             try {
                 val ok = downloads.adopt(file, model.sha256)
                 _state.value = if (ok != null) ModelState.Ready(ok.length()) else ModelState.Failed(SystemDownloads.CORRUPT)
+            } catch (e: CancellationException) {
+                // No check is running any more, so nothing may still say one is.
+                _state.value = ModelState.Missing
+                throw e
+            } catch (e: Exception) {
+                // A check that could not finish still has to leave a state behind: one left at CHECKING is a state
+                // [awaitSettled] can never leave, and the row says "checking the file" for good.
+                _state.value = ModelState.Failed(SystemDownloads.CORRUPT)
             } finally {
                 gate.complete(Unit)
             }
