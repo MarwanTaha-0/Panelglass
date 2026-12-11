@@ -256,11 +256,15 @@ class MainActivity : ComponentActivity() {
                                 PrivateWindowSession.clearParked()
                                 // A window with a profile of its own is closed by deleting that profile; the app-wide
                                 // clears are for the fallback store, where the window shares the app's own cookies.
-                                PrivateWipePending.closeParked(
-                                    this,
-                                    isolated = PrivateBrowserStores.forDevice(this, privatePatches).store.isolated,
-                                ) {
-                                    CoroutineScope(Dispatchers.IO).launch { privatePatches.clear() }
+                                val isolated = PrivateBrowserStores.forDevice(this, privatePatches).store.isolated
+                                // The marker is written before this lambda returns, so a kill in the next few
+                                // milliseconds still owes the wipe; everything the wipe does runs off the click's own
+                                // thread, which is what kept the window from closing while it ran.
+                                PrivateWipePending.mark(this, isolated)
+                                CoroutineScope(Dispatchers.IO).launch {
+                                    PrivateWipePending.closeParked(this@MainActivity, isolated = isolated) {
+                                        CoroutineScope(Dispatchers.IO).launch { privatePatches.clear() }
+                                    }
                                 }
                             },
                         )
