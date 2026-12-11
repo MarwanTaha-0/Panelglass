@@ -68,14 +68,27 @@ class RenderedPageComposer @Inject constructor(
     }
 
     /**
-     * The clean layer's PNG is the closest measure of the exported page (the same pixels, plus lettering); a page not
-     * cleaned yet counts twice its original (a JPEG grows as PNG). A JPEG page counts a third of that: screentone
-     * and lettering keep a page at quality 90 well above the usual tenth.
+     * About how many bytes this page's export takes.
+     *
+     * The exported page is the clean layer's pixels with the lettering drawn over them, compressed again, so a clean
+     * layer already on disk is the measure itself. A page not cleaned yet is the case that matters: it used to count
+     * twice the original's length, which only holds when the original is already a PNG. The pages this app is given are
+     * usually JPEG or WebP, and a cleaned page written losslessly comes out several times larger than the source it came
+     * from - so that figure could be a quarter of what the export was about to write, the free-space check passed on it,
+     * and the disk filled in the middle of a chapter. It now comes from the page's own pixels.
+     *
+     * A JPEG page counts a third of the PNG: screentone and lettering keep a page at quality 90 well above the usual
+     * tenth, so this stays on the asking-for-room side too.
      */
     override fun estimateBytes(page: StudioPage, quality: PageQuality): Long {
         val clean = repo.files.file(StudioFiles.layer(page.file, StudioFiles.CLEAN))
-        val png = if (clean.isFile) clean.length() else repo.files.file(page.file).length() * 2
-        return if (quality == PageQuality.JPEG) png / 3 else png
+        return estimateExportBytes(
+            cleanBytes = clean.length().takeIf { clean.isFile },
+            pageW = page.width,
+            pageH = page.height,
+            sourceBytes = repo.files.file(page.file).length(),
+            jpeg = quality == PageQuality.JPEG,
+        )
     }
 
     private companion object {
@@ -90,3 +103,36 @@ class RenderedPageComposer @Inject constructor(
         },
     )
 }
+
+/**
+ * About what one page's export takes, from what is known before anything is written.
+ *
+ * [cleanBytes] is the clean layer's own length when it is on disk, which is exact: the export compresses the same
+ * pixels. Without it the page has yet to be cleaned, and its size comes from its pixels rather than from its source
+ * file - a JPEG source is several times smaller than the lossless page it becomes. [sourceBytes] is only the fallback
+ * for a row with no dimensions. [jpeg] applies the divisor a JPEG page needs against its PNG.
+ */
+internal fun estimateExportBytes(cleanBytes: Long?, pageW: Int, pageH: Int, sourceBytes: Long, jpeg: Boolean): Long {
+    val png = when {
+        cleanBytes != null -> cleanBytes
+        pageW > 0 && pageH > 0 -> pngEstimate(pageW, pageH)
+        else -> sourceBytes * 2
+    }
+    return if (jpeg) png / JPEG_OF_PNG else png
+}
+
+/**
+ * About what [pageW] x [pageH] pixels take as a lossless PNG of a cleaned comic page: about a byte a pixel.
+ *
+ * The clean layer is the page with its text painted out, at the size it was analysed at, and a manga page of screentone
+ * and line art lands around that figure once the flat background has compressed. It is an estimate for a warning and a
+ * free-space check, so it is written to be a figure the export fits inside rather than the best case. A page whose clean
+ * layer is already on disk uses that file's own length instead, which is exact.
+ */
+internal fun pngEstimate(pageW: Int, pageH: Int): Long = maxOf(pageW.toLong() * pageH, MIN_PNG_BYTES)
+
+/** Below this the estimate is not a picture: a page too small to measure still needs room for its file. */
+private const val MIN_PNG_BYTES = 64L * 1024
+
+/** What a JPEG export of the same page takes against its PNG: the divisor the estimate has always used. */
+private const val JPEG_OF_PNG = 3
