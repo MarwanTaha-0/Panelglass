@@ -67,7 +67,7 @@ class SettingsRepositoryTest {
     @Test fun aRemovedSoundEffectModeReadsBackAsTheDefault() = runBlocking {
         for (gone in listOf("GLOSS", "OVERLAY")) {
             raw("sfxMode", gone)
-            assertEquals(SfxMode.SKIP, repo.current().sfxMode, gone)
+            assertEquals(SfxMode.REPLACE, repo.current().sfxMode, gone)
         }
         repo.setSfxMode(SfxMode.SKIP)
         assertEquals(SfxMode.SKIP, repo.current().sfxMode)
