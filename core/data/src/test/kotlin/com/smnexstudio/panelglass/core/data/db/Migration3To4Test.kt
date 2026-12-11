@@ -55,7 +55,7 @@ class Migration3To4Test {
             assertEquals(1, sites.size)
             assertEquals("Example", sites[0].name)
             assertTrue(sites[0].pinned)
-            assertEquals(listOf("https://example.org/a/"), db.history().observeRecent().first().map { it.url })
+            assertEquals(listOf("https://example.org/a/"), db.history().observeRecent(0L).first().map { it.url })
             assertEquals(mapOf("先輩" to "senpai"), db.glossary().forSeries("example.org/manga").associate { it.source to it.target })
             assertEquals("BOOM", db.sfxCache().get("どん|ja|en"))
         } finally {

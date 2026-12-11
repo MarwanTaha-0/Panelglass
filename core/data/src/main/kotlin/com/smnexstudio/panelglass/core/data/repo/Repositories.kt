@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.data.repo
 
 import androidx.room.withTransaction
+import com.smnexstudio.panelglass.core.data.db.HISTORY_KEEP_MS
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.db.SFX_KEEP_MS
 import com.smnexstudio.panelglass.core.data.prefs.NavigationAllowList
@@ -12,6 +13,8 @@ import com.smnexstudio.panelglass.core.model.SfxKeyChapter
 import com.smnexstudio.panelglass.core.model.Site
 import com.smnexstudio.panelglass.core.model.TranslationNotes
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -128,7 +131,16 @@ class GlossaryRepository @Inject constructor(private val db: PanelglassDb) {
 
 @Singleton
 class HistoryRepository @Inject constructor(private val db: PanelglassDb) {
-    val recent: Flow<List<HistoryEntry>> = db.history().observeRecent()
+    /** The clock the history's month is measured against; tests set it. */
+    internal var now: () -> Long = System::currentTimeMillis
+
+    /**
+     * The visits inside the history's month, newest first.
+     *
+     * The cut-off is worked out at every collection rather than once when this is built: the app is a singleton and can
+     * outlive the month, and a number fixed at its start would go on serving rows the cap had already dropped.
+     */
+    val recent: Flow<List<HistoryEntry>> = flow { emitAll(db.history().observeRecent(now() - HISTORY_KEEP_MS)) }
     suspend fun record(url: String, title: String) {
         if (!url.startsWith("http")) return
         db.history().put(HistoryEntry(url, title.ifBlank { Site.hostOf(url) }, Site.hostOf(url), System.currentTimeMillis()))
@@ -136,6 +148,6 @@ class HistoryRepository @Inject constructor(private val db: PanelglassDb) {
     suspend fun delete(entry: HistoryEntry) = db.history().delete(entry)
     suspend fun clear() = db.history().clear()
 
-    /** How many visits the history holds: what Settings shows, never a reason to clear it from there. */
-    suspend fun count(): Int = db.history().count()
+    /** How many visits the history holds inside its month: what Settings shows, never a number the cap would hide. */
+    suspend fun count(): Int = db.history().countSince(now() - HISTORY_KEEP_MS)
 }

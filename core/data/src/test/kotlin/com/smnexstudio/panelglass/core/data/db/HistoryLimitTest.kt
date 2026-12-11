@@ -30,7 +30,9 @@ class HistoryLimitTest {
 
     @Before fun setUp() {
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
-        history = HistoryRepository(db)
+        // The read's month is measured against this test's own clock, so a visit written at `now` is as old as the
+        // timestamps say rather than as old as the wall clock makes it.
+        history = HistoryRepository(db).apply { now = { this@HistoryLimitTest.now } }
     }
 
     @After fun tearDown() = db.close()
@@ -52,6 +54,18 @@ class HistoryLimitTest {
         db.history().put(HistoryEntry("https://recent", "Recent", "recent", now - 29 * day))
         db.history().put(HistoryEntry("https://new", "New", "new", now))
         assertEquals(2, db.history().count())
+    }
+
+    /**
+     * A phone left alone for more than a month still holds the visits from before it: the write that would have swept
+     * them never ran. The read must not serve them, and the number Settings shows must not count them.
+     */
+    @Test fun aVisitThatExpiredWhileThePhoneWasIdleIsNotServed() = runBlocking<Unit> {
+        db.history().insert(HistoryEntry("https://stale", "Stale", "stale", now - 31 * day))
+
+        assertTrue("nothing inside the month", history.recent.first().isEmpty())
+        assertEquals("the count follows the same month", 0, history.count())
+        assertEquals("the row is still on disk until a write sweeps it", 1, db.history().count())
     }
 
     @Test fun onlyTheTwoThousandMostRecentVisitsAreKept() = runBlocking<Unit> {

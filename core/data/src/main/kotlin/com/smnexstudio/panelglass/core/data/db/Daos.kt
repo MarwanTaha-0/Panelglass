@@ -187,8 +187,16 @@ const val HISTORY_KEEP_MS = 30L * 24 * 60 * 60 * 1000
 
 @Dao
 interface HistoryDao {
-    @Query("SELECT * FROM history ORDER BY visitedAt DESC LIMIT $HISTORY_LIMIT")
-    fun observeRecent(): Flow<List<HistoryEntry>>
+    /**
+     * The visits inside the history's month, newest first.
+     *
+     * The age limit is applied when a visit is written, so a phone that is not used for a month still holds the rows
+     * that expired in the meantime: serving them would list a page the history says it no longer keeps, and the count
+     * on Settings would disagree with the limit it names. The cut-off is passed in, so the clock that decided the
+     * write is the one that decides the read.
+     */
+    @Query("SELECT * FROM history WHERE visitedAt >= :cutoff ORDER BY visitedAt DESC LIMIT $HISTORY_LIMIT")
+    fun observeRecent(cutoff: Long): Flow<List<HistoryEntry>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entry: HistoryEntry)
@@ -197,9 +205,13 @@ interface HistoryDao {
     @Query("DELETE FROM history WHERE url NOT IN (SELECT url FROM history ORDER BY visitedAt DESC LIMIT $HISTORY_LIMIT)")
     suspend fun trim()
 
-    /** How many visits the history holds: what Settings shows, and what the limits above are measured against. */
+    /** How many rows the table holds, expired ones included: what a test measures the trim against, never Settings. */
     @Query("SELECT COUNT(*) FROM history")
     suspend fun count(): Int
+
+    /** How many of them are inside the month: what Settings shows, so the number and the limit agree. */
+    @Query("SELECT COUNT(*) FROM history WHERE visitedAt >= :cutoff")
+    suspend fun countSince(cutoff: Long): Int
 
     /** Drops every visit older than [cutoff]. */
     @Query("DELETE FROM history WHERE visitedAt < :cutoff")
