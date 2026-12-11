@@ -40,7 +40,10 @@ private fun ThePrivateWindow() {
             Column(Modifier.fillMaxSize().background(Tokens.Ink)) {
                 ReaderTopBar(
                     privateWindow = true,
-                    url = "https://www.google.com/search?q=vinland+saga",
+                    // Short enough to sit whole in the pill in both languages: the same string clipped at opposite
+                    // ends in Arabic and English reads as two different addresses, and a frame pair that looks like
+                    // two different windows is worse than a shorter address.
+                    url = "https://www.google.com/?q=saga",
                     onUrlChange = {}, onGo = {},
                     adBlockEnabled = true, onToggleAdBlock = {},
                     menuOpen = false, onMenuOpen = {}, onMenuDismiss = {},
