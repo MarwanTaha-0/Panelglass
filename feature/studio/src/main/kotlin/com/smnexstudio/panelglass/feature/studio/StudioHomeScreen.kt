@@ -102,6 +102,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -256,7 +257,11 @@ fun StudioHomeScreen(
     vm: StudioHomeViewModel = hiltViewModel(),
 ) {
     val wide = widthClass().wide
-    val continueItems by vm.continueItems.collectAsStateWithLifecycle()
+    // The strip is drawn only on a wide screen, so its scan runs only there: on a phone nothing reads it, and it would
+    // still walk every series and every chapter's pages each time the library changed.
+    val continueItems by remember(wide) {
+        if (wide) vm.continueItems else flowOf(emptyList<ContinueItem>())
+    }.collectAsStateWithLifecycle(emptyList())
     val mangas by vm.mangas.collectAsStateWithLifecycle()
     val total by vm.total.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
