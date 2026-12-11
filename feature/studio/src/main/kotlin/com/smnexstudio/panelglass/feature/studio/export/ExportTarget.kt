@@ -177,7 +177,10 @@ class SystemExportTargets @Inject constructor(@ApplicationContext private val co
                 if (existing == null) runCatching { resolver.delete(uri, null, null) }
                 throw e
             }
-            if (existing == null) resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+            // Cleared whether the row is new or was reused. A row left pending by a kill in the middle of a write is
+            // invisible to every app, and this call is the only thing that would ever show it again: an export that
+            // found that row and cleared nothing kept it hidden for good, and every export after it found it the same.
+            resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
         }
 
         override fun read(dir: String, name: String): ByteArray? =
