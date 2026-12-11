@@ -9,6 +9,8 @@ import android.graphics.Bitmap
 import android.util.Log
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import com.smnexstudio.panelglass.core.engine.EngineResolution
 import com.smnexstudio.panelglass.core.engine.EngineResolver
 import com.smnexstudio.panelglass.core.model.Bubble
@@ -592,8 +594,10 @@ class StudioTranslator @Inject constructor(
                     return if (StorageSpace.isFull(e)) STORAGE_FULL else CLEAN_WRITE_FAILED
                 }
                 if (!tmp.renameTo(target)) {
-                    target.delete()
-                    if (!tmp.renameTo(target)) {
+                    // The layer that is already there is his page as he last saw it, and a retry that deletes it first is
+                    // a retry that can lose it: the second attempt goes through the file system's own replace, and a
+                    // second failure leaves the old layer exactly where it was.
+                    if (runCatching { Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING) }.isFailure) {
                         tmp.delete()
                         return CLEAN_WRITE_FAILED
                     }

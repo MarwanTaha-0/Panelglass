@@ -16,6 +16,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.roundToInt
@@ -124,7 +126,14 @@ class Covers @Inject constructor(
         target.parentFile?.mkdirs()
         val tmp = File(target.path + ".part")
         tmp.outputStream().buffered().use { it.write(bytes) }
-        if (!tmp.renameTo(target)) { target.delete(); tmp.renameTo(target) }
+        // The cover that is already there stays until the new one replaces it in one step: deleting it first is a cover
+        // lost to a rename that failed, and the folder then falls back to the first page with nothing to say why.
+        if (!tmp.renameTo(target)) {
+            if (runCatching { Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING) }.isFailure) {
+                tmp.delete()
+                return@withContext false
+            }
+        }
         version.value++
         true
     }
