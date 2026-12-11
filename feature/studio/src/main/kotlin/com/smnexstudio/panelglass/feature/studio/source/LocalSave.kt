@@ -55,7 +55,10 @@ class LocalSave(private val target: ExportTarget) {
         val existing = runCatching { target.list(local) }.getOrElse { throw SaveFailed(SaveFailed.Reason.NO_LOCAL, local, it) }
             .firstOrNull { it.isDir && FolderName.key(it.name) == FolderName.key(series) }
         if (existing != null) return existing.id to true
-        return target.folder(local, series.trim()) to false
+        // Named the way the export side names a manga folder, with the same sanitiser and the same fallback. A ComicInfo
+        // Series can be "Fate/stay night", and a name carrying a separator is a path below the series folder that no
+        // listing ever shows again: the next run cannot find it, and every chapter piles up in a folder of its own.
+        return target.folder(local, ExportNames.sanitize(series.trim(), MANGA_FALLBACK)) to false
     }
 
     /**
@@ -155,7 +158,9 @@ class LocalSave(private val target: ExportTarget) {
      * way. Never a name the series folder already holds, so creating this folder cannot write into one that is there.
      */
     private fun freeChapterName(existing: List<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>, name: String): String {
-        val base = name.trim().ifEmpty { "Chapter" }
+        // Sanitised here rather than at the call site, so the name this creates and the name a later run compares
+        // against are the same string: a chapter titled "Ch 1/2" would otherwise be a path the folder never lists.
+        val base = ExportNames.sanitize(name, "Chapter")
         if (existing.none { it.name.equals(base, ignoreCase = true) }) return base
         for (n in 1..MAX_TRIES) {
             val suffix = if (n == 1) BESIDE else "$BESIDE $n"
@@ -250,7 +255,9 @@ class LocalSave(private val target: ExportTarget) {
     ): Written {
         if (pages.isEmpty()) throw SaveFailed(SaveFailed.Reason.PAGE_FAILED, chapter.name)
         val (seriesDir, reusedSeries) = seriesFolder(series)
-        val name = chapter.name.trim() + "." + extension
+        // A file name inside the series folder, sanitised exactly as a folder's is: a separator in it is a path the
+        // folder never shows, so the next run would write a second archive beside the one it cannot see.
+        val name = ExportNames.sanitize(chapter.name, "Chapter") + "." + extension
         // An archive that is already there is the user's, so the batch may replace its contents but may never take the
         // file away again on a cancel: only a file this save created is recorded as removable.
         val existed = runCatching { target.find(seriesDir, name) }.getOrNull() != null
@@ -417,6 +424,9 @@ class LocalSave(private val target: ExportTarget) {
 
         /** The marker a chapter folder this tool created carries; nothing else in the library has one. */
         const val OURS = ".panelglass"
+
+        /** What a series folder is called when its name leaves nothing behind, as the export side names a manga. */
+        const val MANGA_FALLBACK = "Manga"
 
         /** What a chapter's folder is called when one of its own name is already there, and how many times it may grow. */
         const val BESIDE = " trans"

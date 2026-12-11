@@ -292,6 +292,38 @@ class LocalSaveTest {
     }
 
     @Test
+    fun aSeriesNameWithASeparatorBecomesOneFolderAndIsFoundAgain() = runBlocking<Unit> {
+        // A ComicInfo Series can carry a slash. Written as it stands, the name is a path below the series folder that no
+        // listing shows again, so the next run makes a second one and every chapter piles up in a folder of its own.
+        val (save, root) = rig()
+        val first = save.chapter("Fate/stay night", chapter(1f, "Chapter 1"), listOf("001.jpg")) { i, out -> body(i, out) }
+        assertTrue(File(root, "local/Fate stay night/Chapter 1/001.jpg").exists())
+        assertFalse("nothing is created below the series folder", File(root, "local/Fate/stay night").exists())
+
+        val second = save.chapter("Fate/stay night", chapter(2f, "Chapter 2"), listOf("001.jpg")) { i, out -> body(i, out) }
+        assertEquals("the run after it finds the folder it made", first.seriesFolder, second.seriesFolder)
+        assertTrue(second.reusedSeriesFolder)
+        val folders = File(root, "local/Fate stay night").listFiles().orEmpty().filter { it.isDirectory }.map { it.name }
+        assertEquals(listOf("Chapter 1", "Chapter 2"), folders.sorted())
+    }
+
+    @Test
+    fun aChapterNameWithASeparatorStaysOneFolder() = runBlocking<Unit> {
+        val (save, root) = rig()
+        val written = save.chapter("Solo Leveling", chapter(1f, "Ch 1/2"), listOf("001.jpg")) { i, out -> body(i, out) }
+        assertTrue(File(root, "local/Solo Leveling/Ch 1 2/001.jpg").exists())
+        assertEquals("Ch 1 2", File(written.chapterFolder).name)
+    }
+
+    @Test
+    fun anArchiveNamedWithASeparatorIsOneFile() = runBlocking<Unit> {
+        val (save, root) = rig()
+        val written = save.archive("Solo Leveling", chapter(3f, "Ch 3/4"), listOf("001.jpg")) { i, out -> body(i, out) }
+        assertTrue(File(root, "local/Solo Leveling/Ch 3 4.cbz").isFile)
+        assertEquals("Ch 3 4.cbz", File(written.chapterFolder).name)
+    }
+
+    @Test
     fun aDeleteNamesAChapterThatIsNotThereAsNotGone() = runBlocking<Unit> {
         val (save, root) = rig()
         save.chapter("Solo Leveling", chapter(1f, "Chapter 1"), listOf("001.jpg")) { _, out -> out.write("p".toByteArray()) }
