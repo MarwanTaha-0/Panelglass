@@ -20,8 +20,13 @@ import java.util.Locale
  * dragging the words around it. The marks are invisible and change no word.
  */
 @Composable
-fun numberedString(@StringRes id: Int, vararg args: Any): String =
-    String.format(Locale.US, LocalContext.current.resources.getString(id), *args.map(::isolated).toTypedArray())
+fun numberedString(@StringRes id: Int, vararg args: Any): String {
+    val format = LocalContext.current.resources.getString(id)
+    // A sentence with no arguments is returned as it is. Formatting it anyway read a literal "%" in it (the battery
+    // threshold on Settings' wait list) as the start of a conversion and threw.
+    if (args.isEmpty()) return format
+    return String.format(Locale.US, format, *args.map(::isolated).toTypedArray())
+}
 
 /**
  * The plural form of [numberedString]: the count still picks the form the language asks for, and only the digits in the
