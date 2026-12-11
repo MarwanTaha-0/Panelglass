@@ -825,6 +825,8 @@
     <string name="set_browsing_clearing">削除中…</string>
     <string name="set_browsing_cleared">削除しました</string>
     <string name="set_browsing_partial">消せる分だけ削除しました。残りは端末が保持しています</string>
+    <string name="set_browsing_confirm_title">閲覧データを削除しますか？</string>
+    <string name="set_browsing_confirm_message">読んだページが端末に残した Cookie、サイトのストレージ、キャッシュ、保存されたフォームを削除し、アプリ内で開いているすべてのサイトからサインアウトします。元に戻せません。</string>
     <string name="set_all_languages">全 %1$d 言語</string>
     <string name="set_app_language_note">変わるのはアプリの表示だけです。ページは「言語とメモ」で設定した言語に翻訳されます。</string>
     <string name="set_updates">アップデート</string>

@@ -841,6 +841,8 @@
     <string name="set_browsing_clearing">Suppression…</string>
     <string name="set_browsing_cleared">Supprimé</string>
     <string name="set_browsing_partial">Supprimé ce qui a pu l’être ; le téléphone a gardé le reste</string>
+    <string name="set_browsing_confirm_title">Effacer les données de navigation ?</string>
+    <string name="set_browsing_confirm_message">Cela efface les cookies, le stockage des sites, le cache et les formulaires enregistrés que les pages que vous lisez ont laissés sur le téléphone, et vous déconnecte de tous les sites ouverts dans l’app. C’est irréversible.</string>
     <string name="set_all_languages">Les %1$d langues</string>
     <string name="set_app_language_note">Seuls les mots de l’application changent. Les pages sont traduites dans la langue choisie sous « Langues et notes ».</string>
     <string name="set_updates">Mises à jour</string>

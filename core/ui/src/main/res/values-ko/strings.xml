@@ -825,6 +825,8 @@
     <string name="set_browsing_clearing">지우는 중…</string>
     <string name="set_browsing_cleared">지웠습니다</string>
     <string name="set_browsing_partial">지울 수 있는 만큼 지웠고, 나머지는 휴대전화가 보관했습니다</string>
+    <string name="set_browsing_confirm_title">탐색 데이터를 지울까요?</string>
+    <string name="set_browsing_confirm_message">읽은 페이지가 휴대전화에 남긴 쿠키, 사이트 저장소, 캐시, 저장된 양식을 지우고, 앱 안에서 열려 있는 모든 사이트에서 로그아웃합니다. 되돌릴 수 없습니다.</string>
     <string name="set_all_languages">전체 %1$d개 언어</string>
     <string name="set_app_language_note">앱의 글자만 바뀝니다. 페이지는 ‘언어 및 메모’에서 정한 언어로 번역됩니다.</string>
     <string name="set_updates">업데이트</string>

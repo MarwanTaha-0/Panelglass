@@ -825,6 +825,8 @@
     <string name="set_browsing_clearing">กำลังล้าง…</string>
     <string name="set_browsing_cleared">ล้างแล้ว</string>
     <string name="set_browsing_partial">ล้างเท่าที่ทำได้ ส่วนที่เหลือโทรศัพท์เก็บไว้</string>
+    <string name="set_browsing_confirm_title">ล้างข้อมูลการท่องเว็บ?</string>
+    <string name="set_browsing_confirm_message">การนี้จะลบคุกกี้ ที่จัดเก็บของเว็บไซต์ แคช และแบบฟอร์มที่บันทึกไว้ซึ่งหน้าที่คุณอ่านทิ้งไว้ในโทรศัพท์ และจะออกจากระบบทุกเว็บไซต์ที่เปิดอยู่ในแอป ย้อนกลับไม่ได้</string>
     <string name="set_all_languages">ทั้งหมด %1$d ภาษา</string>
     <string name="set_app_language_note">เปลี่ยนเฉพาะข้อความของแอป หน้าเว็บจะแปลเป็นภาษาที่ตั้งไว้ใน ‘ภาษาและบันทึก’</string>
     <string name="set_updates">การอัปเดต</string>

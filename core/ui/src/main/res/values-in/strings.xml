@@ -825,6 +825,8 @@
     <string name="set_browsing_clearing">Menghapus…</string>
     <string name="set_browsing_cleared">Terhapus</string>
     <string name="set_browsing_partial">Terhapus sebisanya; sisanya ditahan ponsel</string>
+    <string name="set_browsing_confirm_title">Hapus data penjelajahan?</string>
+    <string name="set_browsing_confirm_message">Ini menghapus cookie, penyimpanan situs, cache, dan formulir tersimpan yang ditinggalkan halaman yang kamu baca di ponsel, dan mengeluarkanmu dari setiap situs yang terbuka di dalam app. Tidak bisa dibatalkan.</string>
     <string name="set_all_languages">Semua %1$d bahasa</string>
     <string name="set_app_language_note">Hanya teks aplikasi yang berubah. Halaman diterjemahkan ke bahasa di “Bahasa &amp; catatan”.</string>
     <string name="set_updates">Pembaruan</string>

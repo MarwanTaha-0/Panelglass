@@ -841,6 +841,8 @@
     <string name="set_browsing_clearing">Wird gelöscht…</string>
     <string name="set_browsing_cleared">Gelöscht</string>
     <string name="set_browsing_partial">So weit wie möglich gelöscht; den Rest hat das Telefon behalten</string>
+    <string name="set_browsing_confirm_title">Browserdaten löschen?</string>
+    <string name="set_browsing_confirm_message">Das löscht die Cookies, den Website-Speicher, den Cache und die gespeicherten Formulare, die die gelesenen Seiten auf dem Telefon hinterlassen haben, und meldet dich auf jeder in der App geöffneten Website ab. Es lässt sich nicht rückgängig machen.</string>
     <string name="set_all_languages">Alle %1$d Sprachen</string>
     <string name="set_app_language_note">Nur die Texte der App ändern sich. Seiten werden in die Sprache unter „Sprachen &amp; Hinweise“ übersetzt.</string>
     <string name="set_updates">Updates</string>

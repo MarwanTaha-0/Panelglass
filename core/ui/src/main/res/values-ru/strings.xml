@@ -873,6 +873,8 @@
     <string name="set_browsing_clearing">Очистка…</string>
     <string name="set_browsing_cleared">Очищено</string>
     <string name="set_browsing_partial">Очищено всё, что удалось; остальное телефон сохранил</string>
+    <string name="set_browsing_confirm_title">Очистить данные браузера?</string>
+    <string name="set_browsing_confirm_message">Это удалит cookie, хранилище сайтов, кеш и сохранённые формы, которые оставили прочитанные страницы, и выйдет из аккаунтов на всех сайтах, открытых в приложении. Отменить это нельзя.</string>
     <string name="set_all_languages">Все языки (%1$d)</string>
     <string name="set_app_language_note">Меняются только надписи приложения. Страницы переводятся на язык из раздела «Языки и заметки».</string>
     <string name="set_updates">Обновления</string>

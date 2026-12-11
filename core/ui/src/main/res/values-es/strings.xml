@@ -841,6 +841,8 @@
     <string name="set_browsing_clearing">Borrando…</string>
     <string name="set_browsing_cleared">Borrado</string>
     <string name="set_browsing_partial">Se borró lo que se pudo; el teléfono conservó el resto</string>
+    <string name="set_browsing_confirm_title">¿Borrar los datos de navegación?</string>
+    <string name="set_browsing_confirm_message">Esto borra las cookies, el almacenamiento de sitios, la caché y los formularios guardados que las páginas que lees dejaron en el teléfono, y te cierra la sesión en todos los sitios abiertos dentro de la app. No se puede deshacer.</string>
     <string name="set_all_languages">Los %1$d idiomas</string>
     <string name="set_app_language_note">Solo cambian los textos de la app. Las páginas se traducen al idioma de «Idiomas y notas».</string>
     <string name="set_updates">Actualizaciones</string>

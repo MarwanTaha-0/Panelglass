@@ -898,10 +898,11 @@ private fun WaitRule(icon: ImageVector, text: String) {
  * the app paid an engine to draw.
  *
  * [bytes] is the measurement [SettingsViewModel.loadStorage] took, already written as a size; null while the screen is
- * still measuring.
+ * still measuring. [onAsk] opens the question the wipe waits for ([ClearBrowsingDialog]): this row is the only way in,
+ * and it is not itself the wipe.
  */
 @Composable
-private fun BrowsingRow(vm: SettingsViewModel, bytes: String?) {
+private fun BrowsingRow(vm: SettingsViewModel, bytes: String?, onAsk: () -> Unit) {
     val wipe by vm.browsingWipe.collectAsStateWithLifecycle()
     ActionRow(
         stringResource(UiR.string.set_browsing_title),
@@ -914,7 +915,7 @@ private fun BrowsingRow(vm: SettingsViewModel, bytes: String?) {
         // No action while it runs: a second tap would ask for a wipe that is already going.
         if (wipe == BrowsingWipe.RUNNING) null else stringResource(UiR.string.action_clear),
         Tokens.ErrorText,
-        onAction = { vm.clearBrowsingData() },
+        onAction = onAsk,
     )
 }
 
@@ -972,7 +973,7 @@ private fun StoragePage(
                 size(trash.sumOf { it.bytes }), onClick = onOpenTrash,
             )
             CardDivider()
-            BrowsingRow(vm, st?.let { size(it.browsing) })
+            BrowsingRow(vm, st?.let { size(it.browsing) }, onAsk = { sheets.browsingConfirm = true })
             CardDivider()
             CacheRows(vm, st?.cache, st?.sfxCount)
         }

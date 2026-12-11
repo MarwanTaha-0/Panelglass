@@ -135,6 +135,9 @@ internal class SettingsSheets {
     var font by mutableStateOf(false)
     var pageTarget by mutableStateOf(false)
     var deleting by mutableStateOf<MangaStorage?>(null)
+
+    /** Settings › Storage › Browsing data › Clear: the question the wipe waits for. */
+    var browsingConfirm by mutableStateOf(false)
 }
 
 /**
@@ -211,6 +214,12 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
     )
     sheets.deleting?.let { m ->
         DeleteMangaDialog(m, s.trashDays, onDismiss = { sheets.deleting = null }) { vm.deleteStudioManga(m.manga); sheets.deleting = null }
+    }
+    if (sheets.browsingConfirm) {
+        ClearBrowsingDialog(onDismiss = { sheets.browsingConfirm = false }) {
+            vm.clearBrowsingData()
+            sheets.browsingConfirm = false
+        }
     }
     // A delete the trash refused: the series is still here, and this is the only thing that says so.
     vm.deleteRefused.collectAsStateWithLifecycle().value?.let { refused ->
@@ -533,6 +542,32 @@ internal fun DeleteMangaDialog(m: MangaStorage, trashDays: Int, onDismiss: () ->
             TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onDismiss)
             Spacer(Modifier.width(8.dp))
             PrimaryPill(stringResource(UiR.string.action_delete).uppercase(), letterSpaced = true, onClick = onConfirm)
+        }
+    }
+}
+
+/**
+ * Settings › Storage › Browsing data asks before it wipes.
+ *
+ * The wipe clears the app's cookie jar, so every site the reader is signed in to inside the app is signed out, and
+ * nothing brings the session back. A row with a Clear on it is not enough for that: the row opens this, and the button
+ * here is the only tap that spends it. The sentence says what goes and what it costs, in the same words the row uses,
+ * so the question cannot be answered from a word the user has not seen before.
+ */
+@Composable
+internal fun ClearBrowsingDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    StickerDialog(onDismiss) {
+        Text(stringResource(UiR.string.set_browsing_confirm_title), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
+        Spacer(Modifier.height(10.dp))
+        Text(
+            stringResource(UiR.string.set_browsing_confirm_message),
+            style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft,
+        )
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onDismiss)
+            Spacer(Modifier.width(8.dp))
+            PrimaryPill(stringResource(UiR.string.action_clear).uppercase(), letterSpaced = true, onClick = onConfirm)
         }
     }
 }

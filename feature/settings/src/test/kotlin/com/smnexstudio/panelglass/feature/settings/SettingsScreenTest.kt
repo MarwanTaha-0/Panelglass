@@ -356,6 +356,31 @@ class SettingsScreenTest {
         eventually { runBlocking { rig.history.recent.first().isEmpty() } }
     }
 
+    /**
+     * Browsing data asks before it runs: the tap on the row's Clear only opens the question, and the wipe is the
+     * dialog's own button. One tap would sign him out of every site the reader has open inside the app, so the two taps
+     * are held apart here - Cancel leaves the store alone, Clear runs it once.
+     */
+    @Test fun clearingBrowsingDataAsksFirst() {
+        screen()
+        open(UiR.string.settings_storage)
+        // The browsing row is the first row on this page with a Clear action; the dialog it opens is what the test
+        // asserts, so the order only has to reach it.
+        compose.onAllNodesWithText(s(UiR.string.action_clear)).onFirst().tap()
+        eventually { shown(s(UiR.string.set_browsing_confirm_title)) }
+        assertEquals(0, rig.browsingWipes)
+
+        compose.onNodeWithText(s(UiR.string.action_cancel)).tap()
+        eventually { !shown(s(UiR.string.set_browsing_confirm_title)) }
+        assertEquals(0, rig.browsingWipes)
+
+        compose.onAllNodesWithText(s(UiR.string.action_clear)).onFirst().tap()
+        eventually { shown(s(UiR.string.set_browsing_confirm_title)) }
+        compose.onNodeWithText(s(UiR.string.action_clear).uppercase()).tap()
+        eventually { rig.browsingWipes == 1 }
+        eventually { shown(s(UiR.string.set_browsing_cleared)) }
+    }
+
     /** Storage lists each Studio manga; Delete asks first and then removes it. */
     @Test fun aStudioMangaIsDeletedAfterConfirming() {
         runBlocking {

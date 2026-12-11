@@ -825,6 +825,8 @@
     <string name="set_browsing_clearing">Đang xóa…</string>
     <string name="set_browsing_cleared">Đã xóa</string>
     <string name="set_browsing_partial">Đã xóa những gì có thể; phần còn lại điện thoại giữ</string>
+    <string name="set_browsing_confirm_title">Xóa dữ liệu duyệt web?</string>
+    <string name="set_browsing_confirm_message">Thao tác này xóa cookie, bộ nhớ trang, bộ nhớ đệm và biểu mẫu đã lưu mà những trang bạn đọc để lại trên điện thoại, và đăng xuất bạn khỏi mọi trang đang mở trong ứng dụng. Không thể hoàn tác.</string>
     <string name="set_all_languages">Tất cả %1$d ngôn ngữ</string>
     <string name="set_app_language_note">Chỉ chữ trong ứng dụng thay đổi. Trang được dịch sang ngôn ngữ đặt ở “Ngôn ngữ &amp; ghi chú”.</string>
     <string name="set_updates">Cập nhật</string>

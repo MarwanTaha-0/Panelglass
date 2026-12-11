@@ -9,7 +9,7 @@ workflow publishes the version's section as the GitHub Release notes.
 
 ### Added
 
-- **Browsing data** (Settings › Storage): a row that clears what the reader's WebView kept for the pages you read - cookies, site storage, the HTTP cache, saved form entries and the HTTP auth replies - and says whether all of it went or the phone kept some. It runs the wipe the private window already runs when it closes, over the app's own store; the translated pages cache has its own row and is not touched.
+- **Browsing data** (Settings › Storage): a row that clears what the reader's WebView kept for the pages you read - cookies, site storage, the HTTP cache, saved form entries and the HTTP auth replies - and says whether all of it went or the phone kept some. It asks first, because clearing the cookies signs you out of every site open inside the app, and it runs the wipe the private window already runs when it closes, over the app's own store; the translated pages cache has its own row and is not touched.
 - **Mihon folder** (Studio): pick your Mihon folder once and see every series it holds and, inside a series, its chapters in reading order with their numbers, titles and page counts, read from `ComicInfo.xml` first and the folder name after it. The folder is remembered between visits, the screen can forget it, and the grant it keeps is read-only, so nothing in your Mihon folder is ever changed.
 
 ### Fixed
@@ -24,6 +24,7 @@ workflow publishes the version's section as the GitHub Release notes.
 - **Arabic and Russian counts** read right at every number: three items or three days no longer take the singular form in Arabic, and Russian no longer says "3 объектов".
 - **The scrollbar** sits on the left in an Arabic interface, where every other bar on the phone is, instead of on the right.
 - **A batch that cannot reach its save folder** tells you to pick the folder again and try that chapter, in Arabic as in English, instead of telling you to carry on without it.
+
 ### Changed
 
 - **Settings › Storage now counts the reader's browsing data.** The cookies, site storage, HTTP cache and saved forms the pages you read leave on the phone are measured on that page and in the figure at the top, instead of taking up space no number there admitted to.

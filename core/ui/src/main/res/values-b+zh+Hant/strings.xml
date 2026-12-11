@@ -825,6 +825,8 @@
     <string name="set_browsing_clearing">正在清除…</string>
     <string name="set_browsing_cleared">已清除</string>
     <string name="set_browsing_partial">已盡量清除，其餘被手機保留</string>
+    <string name="set_browsing_confirm_title">清除瀏覽資料？</string>
+    <string name="set_browsing_confirm_message">這會清除你讀過的頁面留在手機上的 Cookie、網站儲存、快取和已儲存的表單，並讓你登出應用程式內所有已開啟的網站。此操作無法復原。</string>
     <string name="set_all_languages">全部 %1$d 種語言</string>
     <string name="set_app_language_note">只改變應用程式本身的文字。頁面會翻譯成「語言與備註」中設定的語言。</string>
     <string name="set_updates">更新</string>

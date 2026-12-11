@@ -841,6 +841,8 @@
     <string name="set_browsing_clearing">Cancellazione…</string>
     <string name="set_browsing_cleared">Cancellati</string>
     <string name="set_browsing_partial">Cancellato il possibile; il telefono ha tenuto il resto</string>
+    <string name="set_browsing_confirm_title">Cancellare i dati di navigazione?</string>
+    <string name="set_browsing_confirm_message">Questo cancella i cookie, l’archiviazione dei siti, la cache e i moduli salvati che le pagine che leggi hanno lasciato sul telefono, e ti disconnette da ogni sito aperto nell’app. Non si può annullare.</string>
     <string name="set_all_languages">Tutte le %1$d lingue</string>
     <string name="set_app_language_note">Cambiano solo i testi dell’app. Le pagine sono tradotte nella lingua impostata in «Lingue e note».</string>
     <string name="set_updates">Aggiornamenti</string>

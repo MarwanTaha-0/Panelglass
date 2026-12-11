@@ -961,6 +961,8 @@
     <string name="set_browsing_clearing">Clearing…</string>
     <string name="set_browsing_cleared">Cleared</string>
     <string name="set_browsing_partial">Cleared what it could; the phone kept the rest</string>
+    <string name="set_browsing_confirm_title">Clear browsing data?</string>
+    <string name="set_browsing_confirm_message">This clears the cookies, site storage, cache and saved forms the pages you read left on the phone, and signs you out of every site open inside the app. It cannot be undone.</string>
     <string name="set_all_languages">All %1$d languages</string>
     <string name="set_app_language_note">Only the app’s own words change. Pages are translated into the language set under Languages &amp; notes.</string>
     <string name="set_updates">Updates</string>

@@ -841,6 +841,8 @@
     <string name="set_browsing_clearing">साफ़ किया जा रहा है…</string>
     <string name="set_browsing_cleared">साफ़ हो गया</string>
     <string name="set_browsing_partial">जितना हो सका साफ़ हुआ; बाकी फ़ोन ने रख लिया</string>
+    <string name="set_browsing_confirm_title">ब्राउज़िंग डेटा साफ़ करें?</string>
+    <string name="set_browsing_confirm_message">इससे आपके पढ़े पेजों द्वारा फ़ोन पर छोड़े गए कुकीज़, साइट स्टोरेज, कैश और सहेजे गए फ़ॉर्म साफ़ हो जाएँगे, और ऐप में खुले हर साइट से आप साइन आउट हो जाएँगे। इसे वापस नहीं लाया जा सकता।</string>
     <string name="set_all_languages">सभी %1$d भाषाएँ</string>
     <string name="set_app_language_note">सिर्फ़ ऐप के शब्द बदलते हैं। पेज ‘भाषाएँ और नोट्स’ में चुनी भाषा में अनुवादित होते हैं।</string>
     <string name="set_updates">अपडेट</string>

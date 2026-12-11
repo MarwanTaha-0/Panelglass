@@ -841,6 +841,8 @@
     <string name="set_browsing_clearing">Limpando…</string>
     <string name="set_browsing_cleared">Limpo</string>
     <string name="set_browsing_partial">Limpou o que pôde; o telefone manteve o resto</string>
+    <string name="set_browsing_confirm_title">Limpar os dados de navegação?</string>
+    <string name="set_browsing_confirm_message">Isto apaga os cookies, o armazenamento dos sites, o cache e os formulários salvos que as páginas que você lê deixaram no telefone, e desconecta você de todos os sites abertos dentro do app. Não dá para desfazer.</string>
     <string name="set_all_languages">Todos os %1$d idiomas</string>
     <string name="set_app_language_note">Só mudam os textos da app. As páginas são traduzidas para o idioma definido em «Idiomas e notas».</string>
     <string name="set_updates">Atualizações</string>
