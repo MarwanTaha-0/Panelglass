@@ -90,6 +90,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import androidx.compose.runtime.collectAsState
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.update.AppUpdates
+import com.smnexstudio.panelglass.core.model.PrivateWindowTint
 import com.smnexstudio.panelglass.core.model.Settings
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -193,7 +194,7 @@ class MainActivity : ComponentActivity() {
                     // A fresh install picks its look first; nothing else is reachable until it does.
                     ThemeChoiceScreen(onPick = { picked -> lifecycleScope.launch { settingsRepo.setAppTheme(picked) } })
                 } else {
-                    PanelglassMain(startUrl, startEngine, startExtras, startChapter)
+                    PanelglassMain(startUrl, startEngine, startExtras, startChapter, settings.privateWindowTint)
                     // A newer release from GitHub, over whatever screen is open (AppUpdates; once a day, never in debug).
                     val update by updates.state.collectAsState()
                     UpdateHost(update, updates)
@@ -300,7 +301,14 @@ data class LaunchExtras(val src: String?, val tgt: String?, val start: Boolean) 
 }
 
 @Composable
-private fun PanelglassMain(startUrl: String? = null, startEngine: String? = null, startExtras: LaunchExtras? = null, startChapter: Long? = null) {
+private fun PanelglassMain(
+    startUrl: String? = null,
+    startEngine: String? = null,
+    startExtras: LaunchExtras? = null,
+    startChapter: Long? = null,
+    /** The night the private window is drawn in. Its own setting, so it is passed in rather than read from the theme. */
+    privateWindowTint: PrivateWindowTint = PrivateWindowTint.DEFAULT,
+) {
     val nav = rememberNavController()
     LaunchedEffect(startChapter) {
         startChapter?.let { nav.navigate(Routes.studioChapter(it)) { launchSingleTop = true } }
@@ -507,7 +515,7 @@ private fun PanelglassMain(startUrl: String? = null, startEngine: String? = null
                     val url = entry.arguments?.getString("url").orEmpty()
                     val engine = entry.arguments?.getString("engine").orEmpty()
                     val privateWindow = entry.arguments?.getString("private") == "true"
-                    PrivateWindowPalette(privateWindow, settings.privateWindowTint) {
+                    PrivateWindowPalette(privateWindow, privateWindowTint) {
                     ReaderScreen(
                         initialUrl = url,
                         initialEngine = engine.ifBlank { null },
