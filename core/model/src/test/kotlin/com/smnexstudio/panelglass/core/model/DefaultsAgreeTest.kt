@@ -1,7 +1,7 @@
 package com.smnexstudio.panelglass.core.model
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 /**
  * The two defaults, written down so a change to either is a decision and not a tidy-up.
