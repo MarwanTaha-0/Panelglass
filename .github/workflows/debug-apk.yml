@@ -37,7 +37,12 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      # cache-read-only is true on every branch but the default one, so a branch run
+      # restored the dependency cache and never wrote it back. One job per workflow
+      # writes; the rest restore what it wrote.
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
 
       # The key that signs the debug APK, restored from repository secrets into a file that dies with the runner.
       # Without it the build falls back to the key AGP generates per run, which means the APK from one run cannot
@@ -62,7 +67,7 @@ jobs:
           # the KSP marker in runs 261, 263 and 268, each attempt dying in under twenty seconds against an outage that
           # lasted hours. A re-run costs more than waiting does. The job's own 90-minute timeout still bounds it.
           for attempt in 1 2 3 4 5 6; do
-            if ./gradlew :app:assembleDebug --no-configuration-cache --stacktrace \
+            if ./gradlew :app:assembleDebug --stacktrace \
                 -Dorg.gradle.internal.repository.max.retries=5 \
                 -Dorg.gradle.internal.repository.initial.backoff=1000 > "$log" 2>&1; then
               cat "$log"
@@ -79,6 +84,7 @@ jobs:
 
       - name: Show the APK
         run: |
+          echo "debug APK: arm64-v8a only (release builds keep every ABI)"
           ls -l app/build/outputs/apk/debug/
           sha256sum app/build/outputs/apk/debug/*.apk | tee app/build/outputs/apk/debug/SHA256SUMS.txt
 
@@ -152,7 +158,7 @@ jobs:
       - name: Warm the test classpaths
         run: |
           ./gradlew :feature:studio:compileDebugUnitTestKotlin :feature:browser:compileDebugUnitTestKotlin \
-            --no-configuration-cache -q \
+            -q \
             -Dorg.gradle.internal.repository.max.retries=5 \
             -Dorg.gradle.internal.repository.initial.backoff=1000 || echo "classpath warm-up skipped"
 
@@ -168,7 +174,7 @@ jobs:
           # The same six bounded attempts as the apk job, for the same reason.
           for attempt in 1 2 3 4 5 6; do
             if ./gradlew testDebugUnitTest :core:model:test ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
-                --no-configuration-cache --stacktrace \
+                --stacktrace \
                 -Dorg.gradle.internal.repository.max.retries=5 \
                 -Dorg.gradle.internal.repository.initial.backoff=1000 > "$log" 2>&1; then
               cat "$log"
@@ -248,7 +254,7 @@ jobs:
         run: |
           ./gradlew :feature:studio:compileDebugUnitTestKotlin :feature:browser:compileDebugUnitTestKotlin \
             :robolectricRuntimeJars ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
-            --no-configuration-cache -q \
+            -q \
             -Dorg.gradle.internal.repository.max.retries=5 \
             -Dorg.gradle.internal.repository.initial.backoff=2000 || echo "classpath warm-up skipped"
 
@@ -261,7 +267,7 @@ jobs:
                 ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
                 --tests '*GateScreenshotTest*' \
                 --tests 'com.smnexstudio.panelglass.feature.browser.ReaderBar*ScreenshotTest' \
-                --no-configuration-cache --stacktrace \
+                --stacktrace \
                 -Dorg.gradle.internal.repository.max.retries=5 \
                 -Dorg.gradle.internal.repository.initial.backoff=1000; then
               exit 0

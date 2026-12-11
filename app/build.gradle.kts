@@ -53,6 +53,10 @@ android {
         // comes from src/debug/res. The namespace (R, BuildConfig, class names) stays the same.
         debug {
             applicationIdSuffix = ".debug"
+            // The debug APK is what gets installed on a phone, and merging four ABIs of the
+            // onnxruntime / LiteRT-LM / ML Kit .so files was ~120s of every CI build.
+            // Release keeps every ABI: that is the build that ships.
+            ndk { abiFilters.clear(); abiFilters += "arm64-v8a" }
         }
         release {
             isMinifyEnabled = true
