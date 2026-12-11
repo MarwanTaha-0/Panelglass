@@ -37,5 +37,10 @@ internal class TestViewModels {
      * has to come back to Main to finish, and if Main is swapped back to the real one before it does, the swap throws
      * "Dispatchers.Main is used concurrently with setting it". Waiting on these is what makes the swap safe.
      */
-    fun anyRunning(): Boolean = kept.any { it.viewModelScope.coroutineContext[Job]?.isActive == true }
+    fun anyRunning(): Boolean = kept.any { vm ->
+        // Completion, not cancellation: a cancelled coroutine suspended on a background dispatcher is no longer active,
+        // and it still has to come back to Main to finish. Asking isActive let the wait end while one was on its way,
+        // and the swap to the real Main then threw "Dispatchers.Main is used concurrently with setting it".
+        vm.viewModelScope.coroutineContext[Job]?.isCompleted == false
+    }
 }

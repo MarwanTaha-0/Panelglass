@@ -1,0 +1,55 @@
+package com.smnexstudio.panelglass.feature.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/**
+ * The rig's wait has to be a fact, not a timeout.
+ *
+ * A cleared view model's scope is cancelled, but a coroutine suspended on a background dispatcher is not finished: it
+ * still comes back to Main. Waiting on "is anything active" ended the wait while one was on its way, and the swap to the
+ * real Main then threw the very error that wait was written to avoid.
+ */
+class TestViewModelsTest {
+    private val main = UnconfinedTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
+    @After fun tearDown() {
+        main.scheduler.runCurrent()
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun aCancelledScopeThatHasNotFinishedStillCountsAsRunning() = runTest {
+        val models = TestViewModels()
+        val gate = CompletableDeferred<Unit>()
+        val vm = object : ViewModel() {
+            init {
+                viewModelScope.launch(Dispatchers.Default) { gate.await() }
+            }
+        }
+        models.keep(vm)
+        models.clear()
+        assertTrue("cancelled is not finished: it still has to come back to Main", models.anyRunning())
+        gate.complete(Unit)
+        repeat(200) {
+            main.scheduler.runCurrent()
+            main.scheduler.advanceUntilIdle()
+            if (!models.anyRunning()) return@repeat
+            Thread.sleep(5)
+        }
+        assertFalse("finished is finished", models.anyRunning())
+    }
+}
