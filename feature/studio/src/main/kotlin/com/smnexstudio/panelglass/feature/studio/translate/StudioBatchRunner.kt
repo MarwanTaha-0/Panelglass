@@ -617,6 +617,17 @@ class StudioBatchRunner @Inject constructor(
                 write(q)
             }
             val pages = repo.pageList(chapterId).size
+            // A chapter that holds no page cannot be run, and must not read as one that was: nothing is read, nothing
+            // is paid for, and the save would refuse it ("no pages") and say the chapter could not be *saved*, which
+            // names the wrong thing and hides that there was nothing to translate at all. It goes on the problem list
+            // as the empty chapter it is - the kind the copy-in already uses for one - and the chapters behind it still
+            // run.
+            if (pages == 0) {
+                q = q.withStatus(index, BatchStatus.FAILED)
+                write(q)
+                record(chapterId, ProblemKind.CHAPTER_EMPTY)
+                continue
+            }
             q = q.copy(current = index, pagesInCurrent = 0, pagesInChapter = pages, updatedAt = now())
                 .withStatus(index, BatchStatus.RUNNING)
             q = q.copy(pagesTotal = q.pagesBefore + pages + pagesAfter(q, index))
