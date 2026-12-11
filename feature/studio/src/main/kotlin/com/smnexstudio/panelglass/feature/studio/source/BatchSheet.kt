@@ -1077,6 +1077,8 @@ internal fun GateSheetBody(
                 }
             }
             Spacer(Modifier.height(12.dp))
+            // Unused: a cover-only gate has already returned at the top of this body, so this branch cannot be taken. It
+            // stays because deleting it is a change nobody asked for; the two footers it draws are the one above it.
             if (coverOnly) {
                 PrimaryPill(
                     text = stringResource(
@@ -1229,6 +1231,8 @@ private fun FolderOption(name: String, picked: Boolean, onClick: () -> Unit) {
     }
 }
 
+// This block documents CoverGrid, further down: the gate's own cover step was added between the doc and the function it
+// belongs to, so it reads as a doc for the wrong function.
 /**
  * The cover grid: three pictures from the catalogues, three from the folder's own pages, and one answer that is not a
  * picture at all.
