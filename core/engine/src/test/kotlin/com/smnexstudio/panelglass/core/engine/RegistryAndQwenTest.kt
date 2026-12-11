@@ -371,12 +371,12 @@ class RegistryAndQwenTest {
         settings.setLocalCpuThreads(4)
         qwen.translate(req)
         assertEquals(2, loaded.size)
-        assertEquals(1, loaded[0].closed, "the runner loaded with the old count is let go")
+        assertEquals("the runner loaded with the old count is let go", 1, loaded[0].closed)
         qwen.translate(req)
         assertEquals(2, loaded.size)
         settings.setLocalCpuThreads(null)
         qwen.translate(req)
-        assertEquals(3, loaded.size, "back to Automatic is another load")
+        assertEquals("back to Automatic is another load", 3, loaded.size)
     }
 
     /** Automatic takes the CPU below a 6 GB phone (≥ 5 GiB reported); an explicit choice wins whatever the RAM. */

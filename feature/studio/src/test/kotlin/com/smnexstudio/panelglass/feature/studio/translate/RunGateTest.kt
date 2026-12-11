@@ -130,7 +130,7 @@ class RunGateTest {
         device = DeviceState(severeThermal = true, batteryPercent = 5)
         val seen = mutableListOf<PauseReason?>()
         gate.await(gemini) { seen += it }
-        assertTrue("nothing to report: the run goes on", seen.isEmpty())
+        assertTrue(seen.isEmpty(), "nothing to report: the run goes on")
     }
 
     @Test fun theReaderLeavingWakesAnOnDeviceRun() = runBlocking {
