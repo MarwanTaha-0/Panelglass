@@ -78,6 +78,35 @@ class StudioBatchRunner @Inject constructor(
      */
     val waiting: StateFlow<List<BatchQueue>> = _waiting.asStateFlow()
 
+    /** Serializes the writes of the waiting list, so the record ends at the last list rather than at the last writer. */
+    private val waitingWrites = Mutex()
+    private var waitingRestored = false
+
+    /**
+     * Publishes the waiting list and writes it down beside the running batch's record.
+     *
+     * The record is written from the flow rather than from the list the caller passed: two changes in a row then end at
+     * the last one instead of racing to write an older list over it.
+     */
+    private fun setWaiting(list: List<BatchQueue>) {
+        _waiting.value = list
+        scope.launch { waitingWrites.withLock { settings.setStudioBatchWaiting(_waiting.value) } }
+    }
+
+    /**
+     * Brings back the batches a killed process left waiting, once.
+     *
+     * Once, and only into an empty list: a list he has changed since in memory is never written over by the record it
+     * came from. Nothing is started here - a batch spends the engine's time, so [pendingResume] offers it and he decides.
+     */
+    private suspend fun restoreWaiting() {
+        if (waitingRestored) return
+        waitingRestored = true
+        if (_waiting.value.isNotEmpty()) return
+        val saved = settings.studioBatchWaiting()
+        if (saved.isNotEmpty()) _waiting.value = saved
+    }
+
     /** Guards starting and stopping; the translator's own mutex is never taken here. */
     private val one = Mutex()
     private var job: Job? = null
@@ -110,7 +139,7 @@ class StudioBatchRunner @Inject constructor(
         // A batch started while another is going waits its turn instead of replacing it. Replacing it used to cancel the
         // running batch's driver and write the new queue over its record, which lost the rest of that batch outright.
         if (busy()) {
-            _waiting.value = _waiting.value + queue
+            setWaiting(_waiting.value + queue)
             return
         }
         _queue.value = queue
@@ -126,14 +155,14 @@ class StudioBatchRunner @Inject constructor(
      */
     private fun startNextWaiting() {
         val next = _waiting.value.firstOrNull() ?: return
-        _waiting.value = _waiting.value.drop(1)
+        setWaiting(_waiting.value.drop(1))
         _queue.value = next
         launchDrive(next, resume = false)
     }
 
     /** Drops the batches that are waiting, leaving the one that is running alone. */
     fun clearWaiting() {
-        _waiting.value = emptyList()
+        setWaiting(emptyList())
     }
 
     /**
@@ -143,7 +172,7 @@ class StudioBatchRunner @Inject constructor(
      * and the row he pressed has to keep pointing at the batch he saw.
      */
     fun cancelWaiting(startedAt: Long) {
-        _waiting.value = _waiting.value.filterNot { it.startedAt == startedAt }
+        setWaiting(_waiting.value.filterNot { it.startedAt == startedAt })
     }
 
     /**
@@ -226,12 +255,19 @@ class StudioBatchRunner @Inject constructor(
      * when no batch was cut short, or when one is already going.
      */
     suspend fun pendingResume(): BatchQueue? {
-        val saved = settings.studioBatch() ?: return null
+        restoreWaiting()
+        val saved = settings.studioBatch()
         if (_queue.value?.active == true || job?.isActive == true) return null
         // A batch the user stopped himself is offered too: the chapters he did not reach are still his to run, and a
         // cancel that quietly threw them away would be the same complaint as a batch that dropped the rest of a series.
-        val left = saved.items.any { it.status == BatchStatus.CANCELLED }
-        if (!saved.active && !left) return null
+        val left = saved != null && saved.items.any { it.status == BatchStatus.CANCELLED }
+        if (saved == null || (!saved.active && !left)) {
+            // Nothing was cut short, but a batch that was waiting its turn when the process died is still his to run.
+            // It is offered rather than started, for the same reason the batch above is.
+            val queued = _waiting.value.firstOrNull() ?: return null
+            pending = queued
+            return queued
+        }
         pending = saved
         return saved
     }
@@ -242,6 +278,9 @@ class StudioBatchRunner @Inject constructor(
      */
     suspend fun waitingForAnswer(): Boolean {
         if (_queue.value?.active == true || job?.isActive == true) return true
+        restoreWaiting()
+        // A batch waiting its turn is offered by the batch's own prompt, so the chapter prompt stays quiet for it too.
+        if (_waiting.value.isNotEmpty()) return true
         val saved = settings.studioBatch() ?: return false
         return saved.active || saved.items.any { it.status == BatchStatus.CANCELLED }
     }
@@ -253,8 +292,16 @@ class StudioBatchRunner @Inject constructor(
     fun resumePending() {
         val saved = pending ?: return
         pending = null
+        // A batch that was only waiting its turn is still on the list, and it has no part-done record to resume from:
+        // it leaves the queue here and starts at its first chapter, not at the record of the batch that was killed.
+        val queued = _waiting.value.any { it.startedAt == saved.startedAt }
+        if (queued) setWaiting(_waiting.value.filterNot { it.startedAt == saved.startedAt })
         _queue.value = saved
-        if (saved.active) launchDrive(saved, resume = true) else carryOn()
+        when {
+            !saved.active -> carryOn()
+            queued -> launchDrive(saved, resume = false)
+            else -> launchDrive(saved, resume = true)
+        }
     }
 
     /** Leaves the batch where it stopped (the user said not now); it can be picked up again from the studio. */

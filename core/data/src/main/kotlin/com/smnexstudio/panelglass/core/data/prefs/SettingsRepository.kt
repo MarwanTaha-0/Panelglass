@@ -117,6 +117,8 @@ class SettingsRepository @Inject constructor(
         val studioRunChapter = longPreferencesKey("studioRunChapter")
         /** The chapter batch being worked through; JSON, so it can grow without a schema change. */
         val studioBatch = stringPreferencesKey("studioBatch")
+        /** The batches started behind a running one, in the order they wait; JSON, as the queue is. */
+        val studioBatchWaiting = stringPreferencesKey("studioBatchWaiting")
         /** The chapters a batch could not finish, kept until the user deals with them; JSON, as the queue is. */
         val studioProblems = stringPreferencesKey("studioProblems")
         /** The cover picked for each series, by the series' name key; one JSON map. */
@@ -415,6 +417,24 @@ class SettingsRepository @Inject constructor(
     suspend fun setStudioBatch(queue: BatchQueue?) {
         dataStore.edit { p ->
             if (queue == null) p.remove(K.studioBatch) else p[K.studioBatch] = batchJson.encodeToString(BatchQueue.serializer(), queue)
+        }
+    }
+
+    /**
+     * The batches started behind a running one, oldest first, or empty when none is waiting.
+     *
+     * Kept beside the queue and in the same shape: a batch he started is work he asked for, and the list used to live
+     * in memory alone, so a process kill dropped every one of them without a trace.
+     */
+    suspend fun studioBatchWaiting(): List<BatchQueue> =
+        dataStore.data.first()[K.studioBatchWaiting]?.let { raw ->
+            runCatching { batchJson.decodeFromString(ListSerializer(BatchQueue.serializer()), raw) }.getOrDefault(emptyList())
+        }.orEmpty()
+
+    suspend fun setStudioBatchWaiting(queues: List<BatchQueue>) {
+        dataStore.edit { p ->
+            if (queues.isEmpty()) p.remove(K.studioBatchWaiting)
+            else p[K.studioBatchWaiting] = batchJson.encodeToString(ListSerializer(BatchQueue.serializer()), queues)
         }
     }
 
