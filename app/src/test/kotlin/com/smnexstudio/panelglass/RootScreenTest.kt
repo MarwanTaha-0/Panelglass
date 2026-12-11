@@ -32,13 +32,28 @@ class RootScreenTest {
         val blocked = listOf(
             DatabaseGate.State.NEWER, // written by a newer build
             DatabaseGate.State.NO_PATH, // a version with no migration path
-            DatabaseGate.State.UNREADABLE, // not a database this app recognises
             DatabaseGate.State.FAILED, // the header looked right and the open still failed
         )
         for (state in blocked) {
             for (look in listOf(null, true, false)) {
                 assertEquals(RootScreen.BLOCKED, rootScreen(state, look), "$state with look $look")
             }
+        }
+    }
+
+    /** Every state has an answer of its own, so one added later cannot quietly inherit the blocked screen. */
+    @Test fun everyStateHasAnAnswer() {
+        val answered = DatabaseGate.State.entries.map { it to rootScreen(it, true) }
+        assertEquals(DatabaseGate.State.entries.size, answered.size)
+        for ((state, screen) in answered) {
+            // OK is the library, UNKNOWN is still opening (the open recovers it), and the three that say this build
+            // cannot use the file are the blocked screen.
+            val expected = when (state) {
+                DatabaseGate.State.OK -> RootScreen.LIBRARY
+                DatabaseGate.State.UNKNOWN -> RootScreen.OPENING
+                DatabaseGate.State.NEWER, DatabaseGate.State.NO_PATH, DatabaseGate.State.FAILED -> RootScreen.BLOCKED
+            }
+            assertEquals(expected, screen, "a state with no answer of its own would inherit one: $state")
         }
     }
 

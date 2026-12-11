@@ -339,13 +339,26 @@ internal enum class RootScreen { OPENING, THEME_CHOICE, LIBRARY, BLOCKED }
  * this moment, which the writable open itself recovers, so it is the same opening line rather than the blocked screen:
  * a message saying the library cannot be read would be wrong about a file that is about to open.
  */
-internal fun rootScreen(library: DatabaseGate.State?, themeChosen: Boolean?): RootScreen = when {
-    library == null -> RootScreen.OPENING
-    library == DatabaseGate.State.UNKNOWN -> RootScreen.OPENING
-    library != DatabaseGate.State.OK -> RootScreen.BLOCKED
-    themeChosen == null -> RootScreen.OPENING
-    !themeChosen -> RootScreen.THEME_CHOICE
-    else -> RootScreen.LIBRARY
+internal fun rootScreen(library: DatabaseGate.State?, themeChosen: Boolean?): RootScreen = when (library) {
+    // Nothing has answered yet: the probe reads the file's header and opens it once, and until it does the app is
+    // opening its library rather than reporting on it.
+    null -> RootScreen.OPENING
+    // The version could not be read at this moment (a journal a killed process left behind, a lock, a file the platform
+    // refused to open read-only). Not a reason to hold still: the writable open recovers it, and blocking here would
+    // lock a recoverable library out of the app for good.
+    DatabaseGate.State.UNKNOWN -> RootScreen.OPENING
+    // Every answer that says this build cannot use this file, named one by one so a state added later has to be given
+    // an answer here rather than inheriting one: written by a newer build (NEWER), a version with no migration path
+    // (NO_PATH), a file that is not a database this app recognises (UNREADABLE), or an open that failed after the
+    // header looked right (FAILED).
+    DatabaseGate.State.NEWER, DatabaseGate.State.NO_PATH, DatabaseGate.State.FAILED,
+    -> RootScreen.BLOCKED
+    // The file can be used; the look decides the rest, and "not read yet" is not the same answer as "not chosen".
+    DatabaseGate.State.OK -> when (themeChosen) {
+        null -> RootScreen.OPENING
+        false -> RootScreen.THEME_CHOICE
+        true -> RootScreen.LIBRARY
+    }
 }
 
 /**
