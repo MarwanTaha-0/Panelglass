@@ -37,6 +37,14 @@ data class BatchItem(
     val chapterId: Long,
     val status: BatchStatus = BatchStatus.QUEUED,
     val wrote: String? = null,
+    /**
+     * Whether the chapter was written into the save folder at all.
+     *
+     * [wrote] is only the entry this batch created, which a save into a folder that was already there does not have, so
+     * it cannot tell "written" from "nothing was written". This can: a batch that finished with no save folder picked
+     * says so instead of counting every chapter as done with nothing on disk.
+     */
+    val written: Boolean = false,
     /** Where the chapter came from, so it can be copied back in once its working copy is gone. */
     val source: BatchSource? = null,
 )
@@ -157,6 +165,10 @@ data class BatchQueue(
     /** This record with [index]'s written entry set (or cleared), so a removal cannot lose the rest of the queue. */
     fun withWrote(index: Int, entry: String?): BatchQueue =
         if (index !in items.indices) this else copy(items = items.toMutableList().also { it[index] = it[index].copy(wrote = entry) })
+
+    /** This record with [index] marked as written (or not), so a save's outcome cannot lose the rest of the queue. */
+    fun withWritten(index: Int, written: Boolean): BatchQueue =
+        if (index !in items.indices) this else copy(items = items.toMutableList().also { it[index] = it[index].copy(written = written) })
 
     /**
      * This record with [index]'s chapter set to [chapterId]: what a chapter copied back in becomes. The entry a previous

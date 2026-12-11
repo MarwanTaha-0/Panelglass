@@ -200,6 +200,12 @@ class MihonViewModel @Inject constructor(
          * question it asks instead says.
          */
         val unfinished: Int = 0,
+        /**
+         * Chapters the batch translated and never wrote anywhere, because no save folder is picked. They are done as far
+         * as the Studio is concerned and they are the only copy of their pages, so the sheet says so and offers the one
+         * answer that puts them in a folder.
+         */
+        val notSaved: List<Long> = emptyList(),
     )
 
     /** Files the copy-in left out of the batch that is running; 0 until a copy-in skips something. */
@@ -218,6 +224,8 @@ class MihonViewModel @Inject constructor(
                 leftOut = skipped,
                 saved = it.items.count { item -> item.wrote != null },
                 unfinished = it.items.count { item -> item.status != BatchStatus.DONE },
+                notSaved = it.items.filter { item -> item.status == BatchStatus.DONE && !item.written }
+                    .map { item -> item.chapterId },
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -797,6 +805,27 @@ class MihonViewModel @Inject constructor(
         val trans = BatchPreflight.transName(destination.folderName)
         val held = if (save.hasFolder(trans)) save.destination(trans)?.chapters?.size ?: 0 else null
         return BatchPreflight.folderChoice(destination, held)
+    }
+
+    /**
+     * Picks a save folder for the chapters a batch finished without writing, and writes them.
+     *
+     * Running with no save folder picked is a real answer - the pages stay in the Studio to be saved later - but the batch
+     * used to end every chapter as "done" with nothing written anywhere and no word about it. Those chapters run again as
+     * a batch of their own: their pages are already translated, so the run reaches the save step without paying an engine
+     * for a page, and each one is written into the folder the picker returned.
+     */
+    fun saveFinished(picked: Uri) = viewModelScope.launch {
+        val ids = progress.value?.notSaved.orEmpty()
+        if (ids.isEmpty()) return@launch
+        val kept = withContext(Dispatchers.IO) { saveDestination.choose(picked.toString()) }
+        if (!kept) {
+            ui.value = MihonUi.NeedsFolder(lost = true)
+            return@launch
+        }
+        settings.setStudioSaveTreeUri(picked.toString())
+        refresh()
+        runner.retry(ids)
     }
 
     /** Copies the chosen chapters in and starts the batch over them. */

@@ -964,6 +964,35 @@ class StudioBatchRunnerTest {
         assertTrue("so the summary closes in one answer", runner.dismiss())
         assertNull(runner.queue.value)
     }
+
+    /**
+     * A chapter translated with no save folder picked says so: it is done, and nothing of it is on disk.
+     *
+     * The batch used to end every such chapter as a plain "done", which read as though the series was in his library
+     * when the only copy of it was the pages the Studio still held.
+     */
+    @Test fun aChapterFinishedWithNoSaveFolderIsNotCountedAsWritten() = runBlocking<Unit> {
+        val only = chapter(1)
+        val runner = runnerFor(translator())
+        runner.start(listOf(only))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+
+        assertFalse("nothing was written anywhere", runner.queue.value!!.items.single().written)
+    }
+
+    @Test fun aChapterWrittenIntoTheLibraryIsCountedAsWritten() = runBlocking<Unit> {
+        // The save created no entry of its own - the folder was already there - so the entry cannot be what says the
+        // chapter was written; the record has to say it on its own.
+        val only = chapter(1)
+        val saver = KeepingSaver(own = emptySet())
+        val runner = runnerFor(translator(), saver)
+        runner.start(listOf(only))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+
+        val item = runner.queue.value!!.items.single()
+        assertTrue("it was written", item.written)
+        assertNull("into a folder this batch did not make, so it has no entry of its own", item.wrote)
+    }
 }
 
 /**

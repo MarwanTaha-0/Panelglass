@@ -1080,6 +1080,10 @@
     </plurals>
     <string name="studio_progress_stopped_note">%1$d chapters are left to do.</string>
     <string name="studio_progress_done">Done</string>
+    <plurals name="studio_progress_not_saved">
+        <item quantity="one">%d chapter was translated but not written: no save folder is picked.</item>
+        <item quantity="other">%d chapters were translated but not written: no save folder is picked.</item>
+    </plurals>
     <string name="mihon_scan_cancel_note">Stops the scan. What it had found is dropped; the list goes back to what it was.</string>
     <string name="studio_problems_title">Chapters to deal with</string>
     <string name="studio_problems_note">The batch carried on without them.</string>

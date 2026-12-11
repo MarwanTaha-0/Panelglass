@@ -493,10 +493,11 @@ internal fun BatchProgressSheet(
     onCarryOn: () -> Unit,
     onDismiss: () -> Unit,
     onHide: () -> Unit,
+    onPickSaveFolder: () -> Unit = {},
 ) {
     // Closing the sheet only puts it away: the batch keeps going, and the line on the screen brings it back.
     StudioSheet(onDismiss = onHide) {
-        BatchProgressSheetBody(progress, onPause, onResume, onCancel, onCarryOn, onDismiss)
+        BatchProgressSheetBody(progress, onPause, onResume, onCancel, onCarryOn, onDismiss, onPickSaveFolder)
     }
 }
 
@@ -509,6 +510,7 @@ internal fun BatchProgressSheetBody(
     onCancel: () -> Unit = {},
     onCarryOn: () -> Unit = {},
     onDismiss: () -> Unit = {},
+    onPickSaveFolder: () -> Unit = {},
 ) {
     val left = progress.size - progress.position + 1
     Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
@@ -550,6 +552,19 @@ internal fun BatchProgressSheetBody(
                 Text(
                     numberedString(UiR.string.studio_progress_stopped_note, left), fontSize = 12.sp, color = Tokens.MutedText,
                     modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                )
+            }
+            // A batch that ran with no save folder picked translated its chapters and wrote nothing anywhere. Saying
+            // "done" for that is the one thing this sheet must not do: the count is what happened, and the picker is
+            // the way out - the chapters are run again, reach the save step without a page being translated twice, and
+            // are written where the new folder says.
+            if (progress.notSaved.isNotEmpty()) {
+                Text(
+                    numberedPlural(UiR.plurals.studio_progress_not_saved, progress.notSaved.size, progress.notSaved.size),
+                    fontSize = 12.sp, color = Tokens.MutedText, modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                )
+                TextAction(
+                    stringResource(UiR.string.studio_problem_pick_folder), onClick = onPickSaveFolder,
                 )
             }
         }

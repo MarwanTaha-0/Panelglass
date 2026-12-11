@@ -1017,6 +1017,10 @@
     <string name="studio_progress_paused_note">En pause entre deux pages.</string>
     <string name="studio_progress_stopped_note">Chapitres restants : %1$d.</string>
     <string name="studio_progress_done">Terminé</string>
+    <plurals name="studio_progress_not_saved">
+        <item quantity="one">Un chapitre a été traduit mais pas écrit : aucun dossier d\'enregistrement n\'est choisi.</item>
+        <item quantity="other">%d chapitres ont été traduits mais pas écrits : aucun dossier d\'enregistrement n\'est choisi.</item>
+    </plurals>
     <string name="studio_start_cancel">Annuler</string>
     <string name="studio_start_cancel_note">Arrête la copie. Les chapitres déjà copiés sont retirés.</string>
     <string name="studio_start_copying">Copie du chapitre %1$d sur %2$d</string>

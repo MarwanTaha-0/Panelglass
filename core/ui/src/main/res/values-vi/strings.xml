@@ -1000,6 +1000,10 @@
     <string name="studio_progress_paused_note">Tạm dừng giữa các trang.</string>
     <string name="studio_progress_stopped_note">Còn %1$d chương.</string>
     <string name="studio_progress_done">Xong</string>
+    <plurals name="studio_progress_not_saved">
+        <item quantity="one">%d chương đã dịch nhưng chưa được ghi ra: chưa chọn thư mục lưu.</item>
+        <item quantity="other">%d chương đã dịch nhưng chưa được ghi ra: chưa chọn thư mục lưu.</item>
+    </plurals>
     <string name="studio_start_cancel">Hủy</string>
     <string name="studio_start_cancel_note">Dừng việc sao chép. Các chương đã sao chép sẽ bị xóa.</string>
     <string name="studio_start_copying">Đang sao chép chương %1$d trên %2$d</string>

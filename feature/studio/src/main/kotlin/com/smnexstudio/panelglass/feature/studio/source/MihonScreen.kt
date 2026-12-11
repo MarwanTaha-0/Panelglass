@@ -104,6 +104,11 @@ fun MihonScreen(
     val savePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { picked ->
         if (picked != null) vm.adoptSave(picked)
     }
+    // The save folder picker the progress sheet offers when a batch finished without writing anything: those chapters
+    // run again into the folder it returns, without a page of them being translated twice.
+    val saveFinishedPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { picked ->
+        if (picked != null) vm.saveFinished(picked)
+    }
     val pickShown: () -> Unit = { if (side == MihonSide.SAVE) savePicker.launch(null) else picker.launch(null) }
     val open = (ui as? MihonUi.Chapters)?.series
     val settings by vm.current.collectAsStateWithLifecycle()
@@ -224,6 +229,7 @@ fun MihonScreen(
                     onCancel = vm::askCancel,
                     onCarryOn = vm::carryOnBatch,
                     onDismiss = { vm.dismissBatch() },
+                    onPickSaveFolder = { saveFinishedPicker.launch(null) },
                     onHide = { showProgress = false },
                 )
             } else {

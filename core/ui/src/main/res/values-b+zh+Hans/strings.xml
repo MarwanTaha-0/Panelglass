@@ -999,6 +999,9 @@
     <string name="studio_progress_paused_note">在页面之间暂停。</string>
     <string name="studio_progress_stopped_note">还剩 %1$d 章。</string>
     <string name="studio_progress_done">完成</string>
+    <plurals name="studio_progress_not_saved">
+        <item quantity="other">%d 章已翻译但没有写出：还没有选择保存文件夹。</item>
+    </plurals>
     <string name="studio_start_cancel">取消</string>
     <string name="studio_start_cancel_note">停止复制。已复制的章节会被删除。</string>
     <string name="studio_start_copying">正在复制第 %1$d 章，共 %2$d 章</string>

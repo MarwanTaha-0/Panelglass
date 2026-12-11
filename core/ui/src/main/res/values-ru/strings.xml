@@ -1053,6 +1053,12 @@
     <string name="studio_progress_paused_note">Пауза между страницами.</string>
     <string name="studio_progress_stopped_note">Осталось глав: %1$d.</string>
     <string name="studio_progress_done">Готово</string>
+    <plurals name="studio_progress_not_saved">
+        <item quantity="one">Глава переведена, но не записана: папка сохранения не выбрана.</item>
+        <item quantity="few">%d главы переведены, но не записаны: папка сохранения не выбрана.</item>
+        <item quantity="many">%d глав переведены, но не записаны: папка сохранения не выбрана.</item>
+        <item quantity="other">%d главы переведены, но не записаны: папка сохранения не выбрана.</item>
+    </plurals>
     <string name="studio_start_cancel">Отмена</string>
     <string name="studio_start_cancel_note">Останавливает копирование. Уже скопированные главы удаляются.</string>
     <string name="studio_start_copying">Копирование главы %1$d из %2$d</string>

@@ -999,6 +999,9 @@
     <string name="studio_progress_paused_note">หยุดชั่วคราวระหว่างหน้า</string>
     <string name="studio_progress_stopped_note">เหลืออีก %1$d บท</string>
     <string name="studio_progress_done">เสร็จ</string>
+    <plurals name="studio_progress_not_saved">
+        <item quantity="other">แปลแล้ว %d บทแต่ยังไม่ได้เขียนลงดิสก์: ยังไม่ได้เลือกโฟลเดอร์บันทึก</item>
+    </plurals>
     <string name="studio_start_cancel">ยกเลิก</string>
     <string name="studio_start_cancel_note">หยุดการคัดลอก บทที่คัดลอกแล้วจะถูกลบ</string>
     <string name="studio_start_copying">กำลังคัดลอกบทที่ %1$d จาก %2$d</string>

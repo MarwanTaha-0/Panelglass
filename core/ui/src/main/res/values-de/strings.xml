@@ -1017,6 +1017,10 @@
     <string name="studio_progress_paused_note">Zwischen zwei Seiten angehalten.</string>
     <string name="studio_progress_stopped_note">Noch offene Kapitel: %1$d.</string>
     <string name="studio_progress_done">Fertig</string>
+    <plurals name="studio_progress_not_saved">
+        <item quantity="one">Ein Kapitel wurde übersetzt, aber nicht geschrieben: es ist kein Speicherordner gewählt.</item>
+        <item quantity="other">%d Kapitel wurden übersetzt, aber nicht geschrieben: es ist kein Speicherordner gewählt.</item>
+    </plurals>
     <string name="studio_start_cancel">Abbrechen</string>
     <string name="studio_start_cancel_note">Beendet das Kopieren. Bereits kopierte Kapitel werden wieder entfernt.</string>
     <string name="studio_start_copying">Kapitel %1$d von %2$d wird kopiert</string>

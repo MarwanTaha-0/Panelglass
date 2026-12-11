@@ -999,6 +999,9 @@
     <string name="studio_progress_paused_note">ページの合間で一時停止しています。</string>
     <string name="studio_progress_stopped_note">残り %1$d 章。</string>
     <string name="studio_progress_done">完了</string>
+    <plurals name="studio_progress_not_saved">
+        <item quantity="other">%d章は翻訳されましたが書き出されていません。保存先フォルダーが選ばれていません。</item>
+    </plurals>
     <string name="studio_start_cancel">キャンセル</string>
     <string name="studio_start_cancel_note">コピーを止めます。コピー済みの章は削除されます。</string>
     <string name="studio_start_copying">第 %1$d 章 / %2$d をコピー中</string>

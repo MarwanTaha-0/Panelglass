@@ -1000,6 +1000,10 @@
     <string name="studio_progress_paused_note">Jeda di antara halaman.</string>
     <string name="studio_progress_stopped_note">Sisa %1$d bab.</string>
     <string name="studio_progress_done">Selesai</string>
+    <plurals name="studio_progress_not_saved">
+        <item quantity="one">%d bab sudah diterjemahkan tetapi tidak ditulis: belum ada folder simpan yang dipilih.</item>
+        <item quantity="other">%d bab sudah diterjemahkan tetapi tidak ditulis: belum ada folder simpan yang dipilih.</item>
+    </plurals>
     <string name="studio_start_cancel">Batal</string>
     <string name="studio_start_cancel_note">Menghentikan penyalinan. Bab yang sudah disalin dihapus.</string>
     <string name="studio_start_copying">Menyalin bab %1$d dari %2$d</string>

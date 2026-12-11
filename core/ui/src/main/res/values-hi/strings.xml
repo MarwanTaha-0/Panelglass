@@ -1017,6 +1017,10 @@
     <string name="studio_progress_paused_note">पेजों के बीच ठहराव।</string>
     <string name="studio_progress_stopped_note">%1$d अध्याय बाकी हैं।</string>
     <string name="studio_progress_done">हो गया</string>
+    <plurals name="studio_progress_not_saved">
+        <item quantity="one">%d अध्याय का अनुवाद हुआ पर लिखा नहीं गया: कोई सेव फ़ोल्डर नहीं चुना गया।</item>
+        <item quantity="other">%d अध्यायों का अनुवाद हुआ पर वे लिखे नहीं गए: कोई सेव फ़ोल्डर नहीं चुना गया।</item>
+    </plurals>
     <string name="studio_start_cancel">रद्द करें</string>
     <string name="studio_start_cancel_note">कॉपी करना रोकता है। जो अध्याय कॉपी हो चुके हैं वे हटा दिए जाते हैं।</string>
     <string name="studio_start_copying">अध्याय %1$d / %2$d कॉपी हो रहा है</string>

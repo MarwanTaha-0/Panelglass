@@ -54,4 +54,27 @@ class BatchProgressSheetTest {
         val wouldSay = context.resources.getQuantityString(UiR.plurals.studio_progress_left_out, 0, 0)
         compose.onNodeWithText(wouldSay).assertDoesNotExist()
     }
+
+    /**
+     * A batch that ran with no save folder picked translated its chapters and wrote nothing anywhere.
+     *
+     * It used to read as a plain "done", which is the one thing the sheet must not say about a series that is not in
+     * the library: the count of chapters is said instead, with the picker beside it.
+     */
+    @Test
+    fun aBatchThatWroteNothingSaysHowManyChaptersAreNotSaved() {
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                BatchProgressSheetBody(
+                    MihonViewModel.Progress(
+                        position = 3, size = 12, pagesDone = 186, pagesTotal = 186,
+                        paused = false, running = false, canCarryOn = false, notSaved = listOf(1L, 2L),
+                    ),
+                )
+            }
+        }
+        val said = context.resources.getQuantityString(UiR.plurals.studio_progress_not_saved, 2, 2)
+        compose.onNodeWithText(said).assertExists()
+        compose.onNodeWithText(context.getString(UiR.string.studio_problem_pick_folder)).assertExists()
+    }
 }

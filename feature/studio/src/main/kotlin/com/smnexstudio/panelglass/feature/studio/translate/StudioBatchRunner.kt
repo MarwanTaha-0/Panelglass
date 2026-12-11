@@ -612,6 +612,10 @@ class StudioBatchRunner @Inject constructor(
                 // What this save created is remembered against the chapter while it is still the same chapter: a
                 // cancel that removes may take back this batch's own writing, and needs to know which entries those are.
                 if (saved is ChapterSave.Saved && saved.wrote != null) q = q.withWrote(index, saved.wrote)
+                // Whether anything was written at all is kept apart from the entry: a save into a folder that was already
+                // there records no entry, and a batch that finished with no save folder picked records neither. Only this
+                // can tell "written" from "nothing was written anywhere".
+                if (saved is ChapterSave.Saved) q = q.withWritten(index, true)
                 // The save folder holds this chapter now, so the working copy goes: the app keeps no second copy of a
                 // chapter it has already written out. It goes before the queue says the chapter is done, so "done" is
                 // only ever read once the copy is actually gone. A chapter that finished with no save folder picked
