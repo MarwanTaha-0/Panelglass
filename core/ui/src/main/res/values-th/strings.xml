@@ -255,7 +255,7 @@
     <string name="studio_move_to_manga">ย้ายไปมังงะเรื่องอื่น</string>
     <string name="studio_move_to_chapter">ย้ายไปยังตอน</string>
     <string name="studio_delete_manga">ลบมังงะ</string>
-    <string name="studio_delete_manga_confirm">ลบมังงะเรื่องนี้ รวมทั้งทุกตอนและทุกหน้าใช่ไหม จะอยู่ในถังขยะ 15 วัน แล้วหายไป</string>
+    <string name="studio_delete_manga_confirm">ลบมังงะเรื่องนี้ รวมทั้งทุกตอนและทุกหน้าใช่ไหม จะอยู่ในถังขยะ %1$s แล้วหายไป</string>
     <string name="studio_delete_chapter">ลบตอน</string>
     <string name="studio_delete_chapter_confirm">ลบตอนนี้และทุกหน้าใช่ไหม จะอยู่ในถังขยะ 15 วัน แล้วหายไป</string>
     <string name="studio_delete_pages">ลบหน้า</string>
@@ -446,7 +446,7 @@
     <string name="settings_studio_empty">ยังไม่มีอะไรใน Studio</string>
     <string name="settings_studio_total">ใช้ %1$s บนโทรศัพท์นี้: หน้าต้นฉบับ หน้าที่ทำความสะอาดแล้ว และการแก้ไข</string>
     <string name="settings_studio_delete_title">ลบ “%1$s” ไหม</string>
-    <string name="settings_studio_delete_message">การลบจะนำ %1$s (%2$s) ออกจากโทรศัพท์นี้: หน้าต้นฉบับ คำแปล การแก้ไข และหน้าที่ทำความสะอาดแล้ว ประมาณ %3$s หน้าที่ส่งออกไว้จะยังอยู่ที่เดิม จะอยู่ในถังขยะ 15 วัน แล้วหายไป</string>
+    <string name="settings_studio_delete_message">การลบจะนำ %1$s (%2$s) ออกจากโทรศัพท์นี้: หน้าต้นฉบับ คำแปล การแก้ไข และหน้าที่ทำความสะอาดแล้ว ประมาณ %3$s หน้าที่ส่งออกไว้จะยังอยู่ที่เดิม จะอยู่ในถังขยะ %4$s แล้วหายไป</string>
     <string name="script_latin">ละติน</string>
     <string name="script_vietnamese">เวียดนาม</string>
     <string name="script_cyrillic">ซีริลลิก</string>

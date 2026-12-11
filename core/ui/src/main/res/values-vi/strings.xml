@@ -255,7 +255,7 @@
     <string name="studio_move_to_manga">Chuyển sang manga khác</string>
     <string name="studio_move_to_chapter">Chuyển sang chương</string>
     <string name="studio_delete_manga">Xóa manga</string>
-    <string name="studio_delete_manga_confirm">Xóa manga này cùng các chương và mọi trang? Nó nằm trong thùng rác mười lăm ngày rồi biến mất.</string>
+    <string name="studio_delete_manga_confirm">Xóa manga này cùng các chương và mọi trang? Nó nằm trong thùng rác %1$s rồi biến mất.</string>
     <string name="studio_delete_chapter">Xóa chương</string>
     <string name="studio_delete_chapter_confirm">Xóa chương này và mọi trang của nó? Nó nằm trong thùng rác mười lăm ngày rồi biến mất.</string>
     <string name="studio_delete_pages">Xóa trang</string>
@@ -446,7 +446,7 @@
     <string name="settings_studio_empty">Chưa có gì trong Studio.</string>
     <string name="settings_studio_total">%1$s trên điện thoại này: trang gốc, trang đã làm sạch và chỉnh sửa.</string>
     <string name="settings_studio_delete_title">Xóa “%1$s”?</string>
-    <string name="settings_studio_delete_message">Thao tác này xóa %1$s (%2$s) khỏi điện thoại: trang gốc, bản dịch, chỉnh sửa và trang đã làm sạch, khoảng %3$s. Các trang đã xuất vẫn ở nơi bạn đã lưu. Nó nằm trong thùng rác mười lăm ngày rồi biến mất.</string>
+    <string name="settings_studio_delete_message">Thao tác này xóa %1$s (%2$s) khỏi điện thoại: trang gốc, bản dịch, chỉnh sửa và trang đã làm sạch, khoảng %3$s. Các trang đã xuất vẫn ở nơi bạn đã lưu. Nó nằm trong thùng rác %4$s rồi biến mất.</string>
     <string name="script_latin">Latinh</string>
     <string name="script_vietnamese">Tiếng Việt</string>
     <string name="script_cyrillic">Kirin</string>

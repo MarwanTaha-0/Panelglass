@@ -260,7 +260,7 @@
     <string name="studio_move_to_manga">Sposta in un altro manga</string>
     <string name="studio_move_to_chapter">Sposta nel capitolo</string>
     <string name="studio_delete_manga">Elimina manga</string>
-    <string name="studio_delete_manga_confirm">Eliminare questo manga, i suoi capitoli e tutte le pagine? Resta nel cestino per quindici giorni, poi sparisce.</string>
+    <string name="studio_delete_manga_confirm">Eliminare questo manga, i suoi capitoli e tutte le pagine? Resta nel cestino per %1$s, poi sparisce.</string>
     <string name="studio_delete_chapter">Elimina capitolo</string>
     <string name="studio_delete_chapter_confirm">Eliminare questo capitolo e tutte le sue pagine? Resta nel cestino per quindici giorni, poi sparisce.</string>
     <string name="studio_delete_pages">Elimina pagine</string>
@@ -456,7 +456,7 @@
     <string name="settings_studio_empty">Ancora niente nello Studio.</string>
     <string name="settings_studio_total">%1$s su questo telefono: pagine originali, pagine pulite e modifiche.</string>
     <string name="settings_studio_delete_title">Eliminare “%1$s”?</string>
-    <string name="settings_studio_delete_message">Rimuove da questo telefono i suoi %1$s (%2$s): pagine originali, traduzioni, modifiche e pagine pulite, circa %3$s. Le pagine esportate restano dove le hai salvate. Resta nel cestino per quindici giorni, poi sparisce.</string>
+    <string name="settings_studio_delete_message">Rimuove da questo telefono i suoi %1$s (%2$s): pagine originali, traduzioni, modifiche e pagine pulite, circa %3$s. Le pagine esportate restano dove le hai salvate. Resta nel cestino per %4$s, poi sparisce.</string>
     <string name="script_latin">Latino</string>
     <string name="script_vietnamese">Vietnamita</string>
     <string name="script_cyrillic">Cirillico</string>

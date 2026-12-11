@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.feature.studio
 
+import com.smnexstudio.panelglass.core.model.Settings
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -162,6 +163,10 @@ class MangaViewModel @Inject constructor(
     handle: SavedStateHandle,
 ) : ViewModel() {
     val mangaId: Long = handle.get<String>("id")?.toLongOrNull() ?: 0L
+
+    /** How long a deleted series waits in the trash, for the delete dialog: it is a setting, so no number is written into it. */
+    val trashDays: StateFlow<Int> = settings.settings.map { it.trashDays }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Settings().trashDays)
 
     val manga: StateFlow<Manga?> = repo.manga(mangaId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -510,6 +515,7 @@ fun MangaScreen(
     var changingCover by remember { mutableStateOf(false) }
     var choosingSource by remember { mutableStateOf(false) }
     var deletingManga by remember { mutableStateOf(false) }
+    val trashDays by vm.trashDays.collectAsStateWithLifecycle()
     var menuFor by remember { mutableStateOf<Chapter?>(null) }
     var editingChapter by remember { mutableStateOf<Chapter?>(null) }
     var movingChapter by remember { mutableStateOf<Chapter?>(null) }
@@ -692,7 +698,8 @@ fun MangaScreen(
         )
     }
     if (deletingManga) ConfirmDialog(
-        stringResource(UiR.string.studio_delete_manga), stringResource(UiR.string.studio_delete_manga_confirm),
+        stringResource(UiR.string.studio_delete_manga),
+        numberedString(UiR.string.studio_delete_manga_confirm, numberedPlural(UiR.plurals.studio_trash_keep_days, trashDays, trashDays)),
         stringResource(UiR.string.action_delete), onDismiss = { deletingManga = false },
     ) { vm.deleteManga(onBack) }
     // A delete the trash refused: nothing was deleted, and the dialog is the only thing that says so.

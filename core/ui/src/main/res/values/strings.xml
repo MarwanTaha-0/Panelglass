@@ -317,7 +317,7 @@
     <string name="studio_move_to_manga">Move to another manga</string>
     <string name="studio_move_to_chapter">Move to chapter</string>
     <string name="studio_delete_manga">Delete manga</string>
-    <string name="studio_delete_manga_confirm">Delete this manga, its chapters and all their pages? It waits in the trash for fifteen days, then it\'s gone.</string>
+    <string name="studio_delete_manga_confirm">Delete this manga, its chapters and all their pages? It waits in the trash for %1$s, then it\'s gone.</string>
     <string name="studio_delete_chapter">Delete chapter</string>
     <string name="studio_delete_chapter_confirm">Delete this chapter and all its pages? It waits in the trash for fifteen days, then it\'s gone.</string>
     <string name="studio_delete_pages">Delete pages</string>
@@ -521,7 +521,7 @@
     <string name="settings_studio_empty">Nothing in the Studio yet.</string>
     <string name="settings_studio_total">%1$s on this phone: original pages, cleaned pages and edits.</string>
     <string name="settings_studio_delete_title">Delete “%1$s”?</string>
-    <string name="settings_studio_delete_message">This removes its %1$s (%2$s) from this phone: the original pages, translations, edits and cleaned pages, about %3$s. Pages you exported stay where you saved them. It waits in the trash for fifteen days, then it is gone.</string>
+    <string name="settings_studio_delete_message">This removes its %1$s (%2$s) from this phone: the original pages, translations, edits and cleaned pages, about %3$s. Pages you exported stay where you saved them. It waits in the trash for %4$s, then it is gone.</string>
     <string name="script_latin">Latin</string>
     <string name="script_vietnamese">Vietnamese</string>
     <string name="script_cyrillic">Cyrillic</string>

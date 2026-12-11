@@ -255,7 +255,7 @@
     <string name="studio_move_to_manga">別のマンガへ移動</string>
     <string name="studio_move_to_chapter">章へ移動</string>
     <string name="studio_delete_manga">マンガを削除</string>
-    <string name="studio_delete_manga_confirm">このマンガと、その章とすべてのページを削除しますか？15 日間ゴミ箱に残り、その後消えます。</string>
+    <string name="studio_delete_manga_confirm">このマンガと、その章とすべてのページを削除しますか？%1$s間ゴミ箱に残り、その後消えます。</string>
     <string name="studio_delete_chapter">章を削除</string>
     <string name="studio_delete_chapter_confirm">この章とすべてのページを削除しますか？15 日間ゴミ箱に残り、その後消えます。</string>
     <string name="studio_delete_pages">ページを削除</string>
@@ -446,7 +446,7 @@
     <string name="settings_studio_empty">Studio にはまだ何もありません。</string>
     <string name="settings_studio_total">この端末で %1$s 使用中：元のページ、クリーン済みページ、編集内容。</string>
     <string name="settings_studio_delete_title">「%1$s」を削除しますか？</string>
-    <string name="settings_studio_delete_message">%1$s（%2$s）をこの端末から削除します。元のページ、翻訳、編集内容、クリーン済みページ（約 %3$s）が消えます。書き出したファイルは保存先に残ります。15 日間ゴミ箱に残り、その後消えます。</string>
+    <string name="settings_studio_delete_message">%1$s（%2$s）をこの端末から削除します。元のページ、翻訳、編集内容、クリーン済みページ（約 %3$s）が消えます。書き出したファイルは保存先に残ります。%4$s間ゴミ箱に残り、その後消えます。</string>
     <string name="script_latin">ラテン文字</string>
     <string name="script_vietnamese">ベトナム語</string>
     <string name="script_cyrillic">キリル文字</string>

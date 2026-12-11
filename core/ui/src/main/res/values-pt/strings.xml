@@ -260,7 +260,7 @@
     <string name="studio_move_to_manga">Mover para outro mangá</string>
     <string name="studio_move_to_chapter">Mover para capítulo</string>
     <string name="studio_delete_manga">Excluir mangá</string>
-    <string name="studio_delete_manga_confirm">Excluir este mangá, seus capítulos e todas as páginas? Fica na lixeira por quinze dias e depois some.</string>
+    <string name="studio_delete_manga_confirm">Excluir este mangá, seus capítulos e todas as páginas? Fica na lixeira por %1$s e depois some.</string>
     <string name="studio_delete_chapter">Excluir capítulo</string>
     <string name="studio_delete_chapter_confirm">Excluir este capítulo e todas as suas páginas? Fica na lixeira por quinze dias e depois some.</string>
     <string name="studio_delete_pages">Excluir páginas</string>
@@ -456,7 +456,7 @@
     <string name="settings_studio_empty">Ainda não há nada no Studio.</string>
     <string name="settings_studio_total">%1$s neste telefone: páginas originais, páginas limpas e edições.</string>
     <string name="settings_studio_delete_title">Excluir “%1$s”?</string>
-    <string name="settings_studio_delete_message">Isso remove os seus %1$s (%2$s) deste telefone: páginas originais, traduções, edições e páginas limpas, cerca de %3$s. As páginas que você exportou continuam onde foram salvas. Fica na lixeira por quinze dias e depois some.</string>
+    <string name="settings_studio_delete_message">Isso remove os seus %1$s (%2$s) deste telefone: páginas originais, traduções, edições e páginas limpas, cerca de %3$s. As páginas que você exportou continuam onde foram salvas. Fica na lixeira por %4$s e depois some.</string>
     <string name="script_latin">Latino</string>
     <string name="script_vietnamese">Vietnamita</string>
     <string name="script_cyrillic">Cirílico</string>

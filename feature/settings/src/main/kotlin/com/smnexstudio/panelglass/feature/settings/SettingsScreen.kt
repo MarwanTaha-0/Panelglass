@@ -210,7 +210,7 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
         onFont = vm::setReaderFont, onDismiss = { sheets.font = false },
     )
     sheets.deleting?.let { m ->
-        DeleteMangaDialog(m, onDismiss = { sheets.deleting = null }) { vm.deleteStudioManga(m.manga); sheets.deleting = null }
+        DeleteMangaDialog(m, s.trashDays, onDismiss = { sheets.deleting = null }) { vm.deleteStudioManga(m.manga); sheets.deleting = null }
     }
     // A delete the trash refused: the series is still here, and this is the only thing that says so.
     vm.deleteRefused.collectAsStateWithLifecycle().value?.let { folders ->
@@ -489,17 +489,19 @@ internal fun StudioStorage(list: List<MangaStorage>?, onDelete: (MangaStorage) -
 
 /** Says exactly what a delete removes, and what it keeps, before anything is deleted. */
 @Composable
-internal fun DeleteMangaDialog(m: MangaStorage, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun DeleteMangaDialog(m: MangaStorage, trashDays: Int, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     val context = LocalContext.current
     StickerDialog(onDismiss) {
         Text(numberedString(UiR.string.settings_studio_delete_title, m.manga.title), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
         Spacer(Modifier.height(10.dp))
         Text(
-            stringResource(
+            numberedString(
                 UiR.string.settings_studio_delete_message,
                 numberedPlural(UiR.plurals.studio_chapters, m.chapters, m.chapters),
                 numberedPlural(UiR.plurals.studio_pages, m.pages, m.pages),
                 westernFileSize(context, m.bytes),
+                // The retention is a setting now, so the sentence cannot carry a number of its own.
+                numberedPlural(UiR.plurals.studio_trash_keep_days, trashDays, trashDays),
             ),
             style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft,
         )

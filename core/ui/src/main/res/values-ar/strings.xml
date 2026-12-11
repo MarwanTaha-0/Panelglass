@@ -289,7 +289,7 @@
     <string name="studio_move_to_manga">نقل إلى مانغا أخرى</string>
     <string name="studio_move_to_chapter">نقل إلى فصل</string>
     <string name="studio_delete_manga">حذف المانغا</string>
-    <string name="studio_delete_manga_confirm">هل تريد حذف هذه المانغا وفصولها وكل صفحاتها؟ تبقى في السلة 15 يوم ثم تختفي.</string>
+    <string name="studio_delete_manga_confirm">هل تريد حذف هذه المانغا وفصولها وكل صفحاتها؟ تبقى في السلة %1$s ثم تختفي.</string>
     <string name="studio_delete_chapter">حذف الفصل</string>
     <string name="studio_delete_chapter_confirm">هل تريد حذف هذا الفصل وكل صفحاته؟ تبقى في السلة 15 يوم ثم تختفي.</string>
     <string name="studio_delete_pages">حذف الصفحات</string>
@@ -510,7 +510,7 @@
     <string name="settings_studio_empty">لا يوجد شيء في Studio بعد.</string>
     <string name="settings_studio_total">%1$s على هذا الهاتف: الصفحات الأصلية والصفحات المنظَّفة والتعديلات.</string>
     <string name="settings_studio_delete_title">حذف “%1$s”؟</string>
-    <string name="settings_studio_delete_message">سيُحذف من هذا الهاتف %1$s (%2$s): الصفحات الأصلية والترجمات والتعديلات والصفحات المنظَّفة، نحو %3$s. تبقى الصفحات التي صدّرتها حيث حفظتها. تبقى في السلة 15 يوم ثم تختفي.</string>
+    <string name="settings_studio_delete_message">سيُحذف من هذا الهاتف %1$s (%2$s): الصفحات الأصلية والترجمات والتعديلات والصفحات المنظَّفة، نحو %3$s. تبقى الصفحات التي صدّرتها حيث حفظتها. تبقى في السلة %4$s ثم تختفي.</string>
     <string name="script_latin">اللاتينية</string>
     <string name="script_vietnamese">الفيتنامية</string>
     <string name="script_cyrillic">السيريلية</string>

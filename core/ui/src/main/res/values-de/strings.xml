@@ -260,7 +260,7 @@
     <string name="studio_move_to_manga">In anderen Manga verschieben</string>
     <string name="studio_move_to_chapter">In Kapitel verschieben</string>
     <string name="studio_delete_manga">Manga löschen</string>
-    <string name="studio_delete_manga_confirm">Diesen Manga mit allen Kapiteln und Seiten löschen? Es bleibt 15 Tage im Papierkorb, danach ist es weg.</string>
+    <string name="studio_delete_manga_confirm">Diesen Manga mit allen Kapiteln und Seiten löschen? Es bleibt %1$s im Papierkorb, danach ist es weg.</string>
     <string name="studio_delete_chapter">Kapitel löschen</string>
     <string name="studio_delete_chapter_confirm">Dieses Kapitel mit allen Seiten löschen? Es bleibt 15 Tage im Papierkorb, danach ist es weg.</string>
     <string name="studio_delete_pages">Seiten löschen</string>
@@ -456,7 +456,7 @@
     <string name="settings_studio_empty">Noch nichts im Studio.</string>
     <string name="settings_studio_total">%1$s auf diesem Telefon: Originalseiten, bereinigte Seiten und Bearbeitungen.</string>
     <string name="settings_studio_delete_title">„%1$s“ löschen?</string>
-    <string name="settings_studio_delete_message">Das entfernt %1$s (%2$s) von diesem Telefon: Originalseiten, Übersetzungen, Bearbeitungen und bereinigte Seiten, etwa %3$s. Exportierte Seiten bleiben, wo du sie gespeichert hast. Es bleibt 15 Tage im Papierkorb, danach ist es weg.</string>
+    <string name="settings_studio_delete_message">Das entfernt %1$s (%2$s) von diesem Telefon: Originalseiten, Übersetzungen, Bearbeitungen und bereinigte Seiten, etwa %3$s. Exportierte Seiten bleiben, wo du sie gespeichert hast. Es bleibt %4$s im Papierkorb, danach ist es weg.</string>
     <string name="script_latin">Lateinisch</string>
     <string name="script_vietnamese">Vietnamesisch</string>
     <string name="script_cyrillic">Kyrillisch</string>

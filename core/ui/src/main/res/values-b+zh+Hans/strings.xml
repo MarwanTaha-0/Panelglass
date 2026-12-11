@@ -255,7 +255,7 @@
     <string name="studio_move_to_manga">移到其他漫画</string>
     <string name="studio_move_to_chapter">移到章节</string>
     <string name="studio_delete_manga">删除漫画</string>
-    <string name="studio_delete_manga_confirm">删除这部漫画及其所有章节和页面？它会先放进回收站 15 天，然后才消失。</string>
+    <string name="studio_delete_manga_confirm">删除这部漫画及其所有章节和页面？它会先放进回收站 %1$s，然后才消失。</string>
     <string name="studio_delete_chapter">删除章节</string>
     <string name="studio_delete_chapter_confirm">删除这一章及其所有页面？它会先放进回收站 15 天，然后才消失。</string>
     <string name="studio_delete_pages">删除页面</string>
@@ -446,7 +446,7 @@
     <string name="settings_studio_empty">Studio 中还没有内容。</string>
     <string name="settings_studio_total">在此设备上占用 %1$s：原始页面、清理后的页面和编辑内容。</string>
     <string name="settings_studio_delete_title">删除“%1$s”？</string>
-    <string name="settings_studio_delete_message">将从此设备删除它的 %1$s（%2$s）：原始页面、翻译、编辑和清理后的页面，约 %3$s。已导出的页面仍保留在你保存的位置。它会先放进回收站 15 天，然后才消失。</string>
+    <string name="settings_studio_delete_message">将从此设备删除它的 %1$s（%2$s）：原始页面、翻译、编辑和清理后的页面，约 %3$s。已导出的页面仍保留在你保存的位置。它会先放进回收站 %4$s，然后才消失。</string>
     <string name="script_latin">拉丁文</string>
     <string name="script_vietnamese">越南文</string>
     <string name="script_cyrillic">西里尔文</string>

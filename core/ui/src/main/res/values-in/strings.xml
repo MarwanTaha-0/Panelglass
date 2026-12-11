@@ -255,7 +255,7 @@
     <string name="studio_move_to_manga">Pindahkan ke manga lain</string>
     <string name="studio_move_to_chapter">Pindahkan ke bab</string>
     <string name="studio_delete_manga">Hapus manga</string>
-    <string name="studio_delete_manga_confirm">Hapus manga ini beserta bab dan semua halamannya? Item ini menunggu di tempat sampah selama 15 hari, lalu hilang.</string>
+    <string name="studio_delete_manga_confirm">Hapus manga ini beserta bab dan semua halamannya? Item ini menunggu di tempat sampah selama %1$s, lalu hilang.</string>
     <string name="studio_delete_chapter">Hapus bab</string>
     <string name="studio_delete_chapter_confirm">Hapus bab ini beserta semua halamannya? Item ini menunggu di tempat sampah selama 15 hari, lalu hilang.</string>
     <string name="studio_delete_pages">Hapus halaman</string>
@@ -446,7 +446,7 @@
     <string name="settings_studio_empty">Belum ada apa pun di Studio.</string>
     <string name="settings_studio_total">%1$s di ponsel ini: halaman asli, halaman yang dibersihkan, dan suntingan.</string>
     <string name="settings_studio_delete_title">Hapus “%1$s”?</string>
-    <string name="settings_studio_delete_message">Ini menghapus %1$s (%2$s) dari ponsel ini: halaman asli, terjemahan, suntingan, dan halaman yang dibersihkan, sekitar %3$s. Halaman yang Anda ekspor tetap di tempat Anda menyimpannya. Item ini menunggu di tempat sampah selama 15 hari, lalu hilang.</string>
+    <string name="settings_studio_delete_message">Ini menghapus %1$s (%2$s) dari ponsel ini: halaman asli, terjemahan, suntingan, dan halaman yang dibersihkan, sekitar %3$s. Halaman yang Anda ekspor tetap di tempat Anda menyimpannya. Item ini menunggu di tempat sampah selama %4$s, lalu hilang.</string>
     <string name="script_latin">Latin</string>
     <string name="script_vietnamese">Vietnam</string>
     <string name="script_cyrillic">Sirilik</string>

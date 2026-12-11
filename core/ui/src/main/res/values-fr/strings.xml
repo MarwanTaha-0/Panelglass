@@ -260,7 +260,7 @@
     <string name="studio_move_to_manga">Déplacer vers un autre manga</string>
     <string name="studio_move_to_chapter">Déplacer vers un chapitre</string>
     <string name="studio_delete_manga">Supprimer le manga</string>
-    <string name="studio_delete_manga_confirm">Supprimer ce manga, ses chapitres et toutes leurs pages ? Il reste quinze jours dans la corbeille, puis il disparaît.</string>
+    <string name="studio_delete_manga_confirm">Supprimer ce manga, ses chapitres et toutes leurs pages ? Il reste %1$s dans la corbeille, puis il disparaît.</string>
     <string name="studio_delete_chapter">Supprimer le chapitre</string>
     <string name="studio_delete_chapter_confirm">Supprimer ce chapitre et toutes ses pages ? Il reste quinze jours dans la corbeille, puis il disparaît.</string>
     <string name="studio_delete_pages">Supprimer les pages</string>
@@ -456,7 +456,7 @@
     <string name="settings_studio_empty">Rien dans le Studio pour l\'instant.</string>
     <string name="settings_studio_total">%1$s sur ce téléphone : pages originales, pages nettoyées et modifications.</string>
     <string name="settings_studio_delete_title">Supprimer « %1$s » ?</string>
-    <string name="settings_studio_delete_message">Cela retire ses %1$s (%2$s) de ce téléphone : pages originales, traductions, modifications et pages nettoyées, environ %3$s. Les pages exportées restent là où vous les avez enregistrées. Il reste quinze jours dans la corbeille, puis il disparaît.</string>
+    <string name="settings_studio_delete_message">Cela retire ses %1$s (%2$s) de ce téléphone : pages originales, traductions, modifications et pages nettoyées, environ %3$s. Les pages exportées restent là où vous les avez enregistrées. Il reste %4$s dans la corbeille, puis il disparaît.</string>
     <string name="script_latin">Latin</string>
     <string name="script_vietnamese">Vietnamien</string>
     <string name="script_cyrillic">Cyrillique</string>

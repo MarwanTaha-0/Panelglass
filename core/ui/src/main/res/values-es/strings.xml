@@ -260,7 +260,7 @@
     <string name="studio_move_to_manga">Mover a otro manga</string>
     <string name="studio_move_to_chapter">Mover a capítulo</string>
     <string name="studio_delete_manga">Eliminar manga</string>
-    <string name="studio_delete_manga_confirm">¿Eliminar este manga, sus capítulos y todas sus páginas? Se queda en la papelera quince días y luego desaparece.</string>
+    <string name="studio_delete_manga_confirm">¿Eliminar este manga, sus capítulos y todas sus páginas? Se queda en la papelera %1$s y luego desaparece.</string>
     <string name="studio_delete_chapter">Eliminar capítulo</string>
     <string name="studio_delete_chapter_confirm">¿Eliminar este capítulo y todas sus páginas? Se queda en la papelera quince días y luego desaparece.</string>
     <string name="studio_delete_pages">Eliminar páginas</string>
@@ -456,7 +456,7 @@
     <string name="settings_studio_empty">Aún no hay nada en Studio.</string>
     <string name="settings_studio_total">%1$s en este teléfono: páginas originales, páginas limpias y ediciones.</string>
     <string name="settings_studio_delete_title">¿Eliminar “%1$s”?</string>
-    <string name="settings_studio_delete_message">Se eliminarán sus %1$s (%2$s) de este teléfono: las páginas originales, las traducciones, las ediciones y las páginas limpias, unos %3$s. Las páginas que exportaste se quedan donde las guardaste. Se queda en la papelera quince días y luego desaparece.</string>
+    <string name="settings_studio_delete_message">Se eliminarán sus %1$s (%2$s) de este teléfono: las páginas originales, las traducciones, las ediciones y las páginas limpias, unos %3$s. Las páginas que exportaste se quedan donde las guardaste. Se queda en la papelera %4$s y luego desaparece.</string>
     <string name="script_latin">Latino</string>
     <string name="script_vietnamese">Vietnamita</string>
     <string name="script_cyrillic">Cirílico</string>

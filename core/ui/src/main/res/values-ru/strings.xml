@@ -270,7 +270,7 @@
     <string name="studio_move_to_manga">Перенести в другую мангу</string>
     <string name="studio_move_to_chapter">Перенести в главу</string>
     <string name="studio_delete_manga">Удалить мангу</string>
-    <string name="studio_delete_manga_confirm">Удалить эту мангу, её главы и все страницы? Оно полежит в корзине пятнадцать дней, потом исчезнет.</string>
+    <string name="studio_delete_manga_confirm">Удалить эту мангу, её главы и все страницы? Оно полежит в корзине %1$s, потом исчезнет.</string>
     <string name="studio_delete_chapter">Удалить главу</string>
     <string name="studio_delete_chapter_confirm">Удалить эту главу и все её страницы? Оно полежит в корзине пятнадцать дней, потом исчезнет.</string>
     <string name="studio_delete_pages">Удалить страницы</string>
@@ -476,7 +476,7 @@
     <string name="settings_studio_empty">В Studio пока ничего нет.</string>
     <string name="settings_studio_total">%1$s на этом телефоне: исходные страницы, очищенные страницы и правки.</string>
     <string name="settings_studio_delete_title">Удалить «%1$s»?</string>
-    <string name="settings_studio_delete_message">С телефона будут удалены %1$s (%2$s): исходные страницы, переводы, правки и очищенные страницы, около %3$s. Экспортированные страницы останутся там, где вы их сохранили. Оно полежит в корзине пятнадцать дней, потом исчезнет.</string>
+    <string name="settings_studio_delete_message">С телефона будут удалены %1$s (%2$s): исходные страницы, переводы, правки и очищенные страницы, около %3$s. Экспортированные страницы останутся там, где вы их сохранили. Оно полежит в корзине %4$s, потом исчезнет.</string>
     <string name="script_latin">Латиница</string>
     <string name="script_vietnamese">Вьетнамский</string>
     <string name="script_cyrillic">Кириллица</string>

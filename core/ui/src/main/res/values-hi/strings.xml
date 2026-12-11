@@ -260,7 +260,7 @@
     <string name="studio_move_to_manga">दूसरी मांगा में ले जाएँ</string>
     <string name="studio_move_to_chapter">अध्याय में ले जाएँ</string>
     <string name="studio_delete_manga">मांगा हटाएँ</string>
-    <string name="studio_delete_manga_confirm">यह मांगा, इसके अध्याय और सभी पेज हटाएँ? यह पंद्रह दिन रीसायकल बिन में रहेगा, फिर चला जाएगा।</string>
+    <string name="studio_delete_manga_confirm">यह मांगा, इसके अध्याय और सभी पेज हटाएँ? यह %1$s तक रीसायकल बिन में रहेगा, फिर चला जाएगा।</string>
     <string name="studio_delete_chapter">अध्याय हटाएँ</string>
     <string name="studio_delete_chapter_confirm">यह अध्याय और इसके सभी पेज हटाएँ? यह पंद्रह दिन रीसायकल बिन में रहेगा, फिर चला जाएगा।</string>
     <string name="studio_delete_pages">पेज हटाएँ</string>
@@ -456,7 +456,7 @@
     <string name="settings_studio_empty">Studio में अभी कुछ नहीं है।</string>
     <string name="settings_studio_total">इस फ़ोन पर %1$s: मूल पेज, साफ़ किए गए पेज और बदलाव।</string>
     <string name="settings_studio_delete_title">“%1$s” हटाएँ?</string>
-    <string name="settings_studio_delete_message">इससे इसके %1$s (%2$s) इस फ़ोन से हट जाएँगे: मूल पेज, अनुवाद, बदलाव और साफ़ किए गए पेज, लगभग %3$s। निर्यात किए गए पेज वहीं रहेंगे जहाँ आपने उन्हें सहेजा था। इसे वापस नहीं किया जा सकता।</string>
+    <string name="settings_studio_delete_message">इससे इसके %1$s (%2$s) इस फ़ोन से हट जाएँगे: मूल पेज, अनुवाद, बदलाव और साफ़ किए गए पेज, लगभग %3$s। निर्यात किए गए पेज वहीं रहेंगे जहाँ आपने उन्हें सहेजा था। यह %4$s तक रीसायकल बिन में रहेगा, फिर चला जाएगा।</string>
     <string name="script_latin">लैटिन</string>
     <string name="script_vietnamese">वियतनामी</string>
     <string name="script_cyrillic">सिरिलिक</string>
