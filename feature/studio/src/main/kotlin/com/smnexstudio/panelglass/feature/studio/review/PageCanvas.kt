@@ -130,6 +130,14 @@ class CanvasState(startZoom: Float) {
     }
 }
 
+/**
+ * Whether a layout is a page the view has not been laid out for yet: the page's own identity, not its size. The pages of
+ * one chapter are usually the same size, so reading the size made a page turn look like a resize and left the view
+ * scrolled where the page he came from was instead of at the top of the one he turned to. Pure, so it is tested on the
+ * JVM (`CanvasStateTest`).
+ */
+internal fun isNewPage(laidOutFor: Any?, pageKey: Any?): Boolean = laidOutFor != pageKey
+
 /** What one finger does on the canvas (two fingers always pan and zoom). */
 /** [SFX]: the selected sound effect's transform box takes one-finger drags (move, rotate, scale); elsewhere it selects. */
 enum class CanvasMode { SELECT, DRAW_BOX, RESHAPE, BRUSH, SFX }
@@ -246,13 +254,12 @@ fun PageCanvas(
         }.filter { it.second <= handleHit }.minByOrNull { it.second }?.first
     }
 
-    // A new page (or the first layout) resets the view; a new size keeps it. "New page" is the page's own identity, not
-    // its size: the pages of one chapter are usually the same size, and reading the size left the view scrolled where the
-    // page he came from was, instead of at the top of the one he turned to.
+    // A new page (or the first layout) resets the view; a new size keeps it. What counts as a new page is decided in
+    // [isNewPage], so the rule is tested without a canvas.
     var laidOutFor by remember { mutableStateOf<Any?>(null) }
     LaunchedEffect(tiles, size, pageKey) {
         val t = tiles ?: return@LaunchedEffect
-        val newPage = laidOutFor != pageKey || state.transform == null
+        val newPage = isNewPage(laidOutFor, pageKey) || state.transform == null
         laidOutFor = pageKey
         state.layout(t.pageW, t.pageH, size.width, size.height, newPage)
     }
