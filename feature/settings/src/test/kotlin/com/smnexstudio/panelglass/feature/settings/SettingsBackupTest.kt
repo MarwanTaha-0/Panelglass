@@ -94,6 +94,16 @@ class SettingsBackupTest {
         assertTrue(rig.db.sites().all().isEmpty())
     }
 
+    @Test fun aStoppedBackupSaysStoppedRatherThanFailedAndWritesNothing() = runBlocking<Unit> {
+        // His own tap is not the phone refusing the write. The stop lands while the file is being built, before the
+        // target is opened, so nothing is written at all - and the answer says stopped, not failed.
+        val vm = rig.vm()
+        vm.saveBackup(Uri.fromFile(file))
+        vm.cancelBackup()
+        assertEquals(BackupUi.Stopped, vm.settled())
+        assertTrue("no backup content was written", !file.exists() || file.readText().isEmpty())
+    }
+
     @Test fun aBackupThatCannotBeWrittenSaysSo() = runBlocking<Unit> {
         val vm = rig.vm()
         // A folder is no file: nothing can be written there.

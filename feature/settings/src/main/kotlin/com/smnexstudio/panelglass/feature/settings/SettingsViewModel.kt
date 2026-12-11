@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.feature.settings
 import androidx.lifecycle.ViewModel
 import com.smnexstudio.panelglass.core.model.TranslationNotes
 import com.smnexstudio.panelglass.core.data.backup.AppBackup
+import com.smnexstudio.panelglass.core.data.backup.BackupStopped
 import com.smnexstudio.panelglass.core.data.backup.BackupException
 import com.smnexstudio.panelglass.core.data.backup.BackupFile
 import com.smnexstudio.panelglass.core.data.backup.BackupProblem
@@ -131,6 +132,12 @@ sealed interface BackupUi {
     data class Saved(val summary: BackupSummary) : BackupUi
     data class Restored(val summary: BackupSummary) : BackupUi
     data class Failed(val problem: BackupFailure) : BackupUi
+
+    /**
+     * He stopped it. Told apart from [Failed] for the same reason the block lists are: nothing broke, and a backup
+     * stopped halfway is deleted rather than left looking finished.
+     */
+    data object Stopped : BackupUi
 }
 
 /**
@@ -234,6 +241,9 @@ class SettingsViewModel @Inject constructor(
     private val _backup = MutableStateFlow<BackupUi>(BackupUi.Idle)
     val backup: StateFlow<BackupUi> = _backup
 
+    /** The stop the page's Cancel asks, for the save or read under way; null when nothing is running. */
+    private var backupStop: StopSignal? = null
+
     /** The name the save dialog offers: the day's date in it. */
     fun backupFileName(): String = AppBackup.fileName(java.time.LocalDate.now())
 
@@ -241,46 +251,83 @@ class SettingsViewModel @Inject constructor(
      * Writes a backup to [target], a document the user created in the save dialog. The dialog creates the file
      * before anything is written, so a backup that fails deletes it again: no empty file is left behind.
      */
-    fun saveBackup(target: Uri) = viewModelScope.launch {
-        _backup.value = BackupUi.Working
-        _backup.value = try {
-            val file = backups.create(appVersion)
-            withContext(Dispatchers.IO) {
-                context.contentResolver.openOutputStream(target, "wt")?.use { backups.write(file, it) }
-                    ?: throw java.io.IOException("no stream")
+    fun saveBackup(target: Uri) {
+        val stop = StopSignal()
+        backupStop = stop
+        viewModelScope.launch {
+            _backup.value = BackupUi.Working
+            _backup.value = try {
+                val file = backups.create(appVersion)
+                // Asked once the file is built and before the target is opened: a stop here writes nothing at all,
+                // where one landing between two chunks leaves a partial file that has to be deleted again.
+                if (stop.asked()) {
+                    discard(target)
+                    _backup.value = BackupUi.Stopped
+                    return@launch
+                }
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(target, "wt")?.use { backups.write(file, it, stop) }
+                        ?: throw java.io.IOException("no stream")
+                }
+                BackupUi.Saved(backups.summary(file))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: BackupStopped) {
+                // The document the save dialog created is left with a piece of a file in it: deleted, as a failed
+                // write deletes it, so nothing half-written is ever left looking like a backup.
+                discard(target)
+                BackupUi.Stopped
+            } catch (_: Exception) {
+                discard(target)
+                BackupUi.Failed(BackupFailure.WRITE)
+            } finally {
+                backupStop = null
             }
-            BackupUi.Saved(backups.summary(file))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            withContext(Dispatchers.IO) {
-                runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, target) }
-            }
-            BackupUi.Failed(BackupFailure.WRITE)
+        }
+    }
+
+    /** Deletes the document a stopped or failed save was writing to. */
+    private suspend fun discard(target: Uri) {
+        withContext(Dispatchers.IO) {
+            runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, target) }
         }
     }
 
     /** Reads and checks [source]; the restore waits for [confirmRestore]. */
-    fun openBackup(source: Uri) = viewModelScope.launch {
-        _backup.value = BackupUi.Working
-        _backup.value = try {
-            val file = withContext(Dispatchers.IO) {
-                context.contentResolver.openInputStream(source)?.use { backups.read(it) }
-                    ?: throw BackupException(BackupProblem.UNREADABLE)
-            }
-            BackupUi.Confirm(file, backups.summary(file))
+    fun openBackup(source: Uri) {
+        val stop = StopSignal()
+        backupStop = stop
+        viewModelScope.launch {
+            _backup.value = BackupUi.Working
+            _backup.value = try {
+                val file = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(source)?.use { backups.read(it) }
+                        ?: throw BackupException(BackupProblem.UNREADABLE)
+                }
+                // Asked before the confirm sheet opens: a stop that lands while the file is being read leaves
+                // nothing applied, so the sheet would ask him to approve a restore he has already called off.
+                if (stop.asked()) BackupUi.Stopped else BackupUi.Confirm(file, backups.summary(file))
         } catch (e: CancellationException) {
             throw e
         } catch (e: BackupException) {
-            BackupUi.Failed(if (e.problem == BackupProblem.NEWER) BackupFailure.NEWER else BackupFailure.UNREADABLE)
-        } catch (_: Exception) {
-            BackupUi.Failed(BackupFailure.UNREADABLE)
+                BackupUi.Failed(if (e.problem == BackupProblem.NEWER) BackupFailure.NEWER else BackupFailure.UNREADABLE)
+            } catch (_: Exception) {
+                BackupUi.Failed(BackupFailure.UNREADABLE)
+            } finally {
+                backupStop = null
+            }
         }
     }
 
     /** Applies the backup [openBackup] read. A failure here is the phone's (its storage), never the file's. */
     fun confirmRestore() = viewModelScope.launch {
         val pending = _backup.value as? BackupUi.Confirm ?: return@launch
+        // Asked before the transaction opens and not during it: a restore is one transaction, so it either lands
+        // whole or not at all, and the only honest place to stop is before it starts.
+        if (backupStop?.asked() == true) {
+            _backup.value = BackupUi.Stopped
+            return@launch
+        }
         _backup.value = BackupUi.Working
         _backup.value = try {
             BackupUi.Restored(backups.restore(pending.file))
@@ -293,6 +340,9 @@ class SettingsViewModel @Inject constructor(
 
     /** Clears the message, or cancels a restore not yet confirmed. */
     fun dismissBackup() { _backup.value = BackupUi.Idle }
+
+    /** Stops a backup being written or a file being read, at the next place the work looks. */
+    fun cancelBackup() { backupStop?.ask() }
 
     /**
      * Exports go to [tree] (a folder the system picker returned) from now on, for every manga without its own folder;

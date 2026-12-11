@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.core.data.backup
 import androidx.room.withTransaction
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.data.work.StopSignal
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.Lang
@@ -76,6 +77,12 @@ enum class BackupProblem {
 
 class BackupException(val problem: BackupProblem) : Exception(problem.name)
 
+/**
+ * A backup write the user stopped. Its own type, not an [java.io.IOException], because the caller treats it
+ * differently: a failed write is the phone's fault and says so, a stopped one is his own tap and says nothing broke.
+ */
+class BackupStopped : Exception()
+
 @Singleton
 class AppBackup @Inject constructor(
     private val db: PanelglassDb,
@@ -96,8 +103,20 @@ class AppBackup @Inject constructor(
         translationNotes = settings.current().translationNotes,
     )
 
-    fun write(backup: BackupFile, out: OutputStream) {
-        out.write(JSON.encodeToString(BackupFile.serializer(), backup).toByteArray(Charsets.UTF_8))
+    /**
+     * Writes [backup] to [out] a chunk at a time, so a stop lands between two chunks and never inside one. A stop
+     * throws [BackupStopped]: the file being written is then incomplete by definition, so the caller deletes it,
+     * which is the same ending a failed write has. Nothing of the user's is touched either way.
+     */
+    fun write(backup: BackupFile, out: OutputStream, stop: StopSignal = StopSignal()) {
+        val bytes = JSON.encodeToString(BackupFile.serializer(), backup).toByteArray(Charsets.UTF_8)
+        var at = 0
+        while (at < bytes.size) {
+            if (stop.asked()) throw BackupStopped()
+            val n = minOf(CHUNK_BYTES, bytes.size - at)
+            out.write(bytes, at, n)
+            at += n
+        }
         out.flush()
     }
 
@@ -197,6 +216,8 @@ class AppBackup @Inject constructor(
         const val MAX_TERMS = 50_000
         const val MAX_SERIES = 10_000
         const val MAX_NAME_CHARS = 200
+        /** How much is written between two looks at the stop: small enough that a stop is felt, large enough to matter. */
+        const val CHUNK_BYTES = 64 * 1024
         const val MAX_URL_CHARS = 2_048
 
         /** The file's name as the save dialog offers it, with the day it was made. */

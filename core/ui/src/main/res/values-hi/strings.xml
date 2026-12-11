@@ -755,6 +755,7 @@
     <string name="backup_restore">फ़ाइल से रीस्टोर करें</string>
     <string name="backup_restore_note">बैकअप की सामग्री आपके डेटा में जोड़ता है; कुछ भी हटाया नहीं जाता</string>
     <string name="backup_working">काम चल रहा है…</string>
+    <string name="backup_stopped">रोक दिया; कुछ नहीं बदला</string>
     <string name="backup_saved">बैकअप सहेजा गया।</string>
     <string name="backup_restored">रीस्टोर हो गया।</string>
     <string name="backup_counts">साइटें: %1$d · शब्द: %2$d · सीरीज़: %3$d</string>

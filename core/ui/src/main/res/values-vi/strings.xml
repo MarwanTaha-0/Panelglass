@@ -739,6 +739,7 @@
     <string name="backup_restore">Khôi phục từ tệp</string>
     <string name="backup_restore_note">Thêm nội dung bản sao lưu vào dữ liệu của bạn; không có gì bị xóa</string>
     <string name="backup_working">Đang xử lý…</string>
+    <string name="backup_stopped">Đã dừng; không có gì thay đổi</string>
     <string name="backup_saved">Đã lưu bản sao lưu.</string>
     <string name="backup_restored">Đã khôi phục.</string>
     <string name="backup_counts">Trang web: %1$d · Thuật ngữ: %2$d · Bộ truyện: %3$d</string>

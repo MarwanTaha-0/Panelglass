@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
@@ -280,6 +281,79 @@ class SettingsStorageScreenshotTest {
         compose.waitForIdle()
         capture(name)
         rig.blockListHold!!.complete(Unit)
+    }
+
+    /**
+     * The backup page with a save running: the line that says so now carries Cancel beside it. The write is held by
+     * an output stream that blocks until this test lets it finish, because a real backup finishes before the frame
+     * could be drawn.
+     */
+    @Test
+    fun theRunningBackupIsDrawnInArabic() = backupRunning("settings-backup-running-ar")
+
+    /** The same row in the same state in English. */
+    @Test
+    @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
+    fun theRunningBackupIsDrawnInEnglish() = backupRunning("settings-backup-running-en")
+
+    /** The backup page after a stop: it says stopped, not failed, and offers the two ways again. */
+    @Test
+    fun theStoppedBackupIsDrawnInArabic() = backupStopped("settings-backup-stopped-ar")
+
+    /** The same row in the same state in English. */
+    @Test
+    @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
+    fun theStoppedBackupIsDrawnInEnglish() = backupStopped("settings-backup-stopped-en")
+
+    private fun backupRunning(name: String) {
+        rig = SettingsRig(ApplicationProvider.getApplicationContext())
+        val vm = rig.vm()
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val held = object : java.io.ByteArrayOutputStream() {
+            override fun write(b: ByteArray, off: Int, len: Int) {
+                // Blocks the first chunk, which is where the save would otherwise be finished already.
+                gate.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                super.write(b, off, len)
+            }
+        }
+        val uri = android.net.Uri.parse("content://panelglass.test/backup.json")
+        org.robolectric.Shadows.shadowOf(compose.activity.contentResolver).registerOutputStream(uri, held)
+        compose.setContent {
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) { SettingsScreen(vm = vm) }
+            }
+        }
+        compose.onNodeWithText(compose.activity.getString(UiR.string.set_page_backup)).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        vm.saveBackup(uri)
+        compose.waitForIdle()
+        capture(name)
+        gate.countDown()
+    }
+
+    private fun backupStopped(name: String) {
+        rig = SettingsRig(ApplicationProvider.getApplicationContext())
+        val vm = rig.vm()
+        compose.setContent {
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) { SettingsScreen(vm = vm) }
+            }
+        }
+        compose.onNodeWithText(compose.activity.getString(UiR.string.set_page_backup)).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        vm.saveBackup(android.net.Uri.fromFile(File(rig.root, "stopped.json")))
+        vm.cancelBackup()
+        // The save finishes on a thread the compose clock does not pump, so the frame waits for the answer itself:
+        // captured too early, it shows Working and the picture would claim a state the screen never reached.
+        val deadline = System.currentTimeMillis() + 5_000
+        while (vm.backup.value is BackupUi.Working && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        // And the frame waits for the sentence itself, not just for the state: the flow's value changes a moment
+        // before the composition that shows it is redrawn, and a capture in between shows the row it replaced.
+        val stopped = compose.activity.getString(UiR.string.backup_stopped)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(stopped).fetchSemanticsNodes().isNotEmpty() }
+        capture(name)
     }
 
     /** The window is drawn into a bitmap directly: captureToImage waits for a redraw Robolectric never performs. */

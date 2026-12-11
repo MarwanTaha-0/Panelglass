@@ -929,6 +929,7 @@ private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
             BackupUi.Working -> stringResource(UiR.string.backup_working) to Tokens.InkSoft
             is BackupUi.Saved -> stringResource(UiR.string.backup_saved) + "\n" + backupCounts(s.summary) to Tokens.Ink
             is BackupUi.Restored -> stringResource(UiR.string.backup_restored) + "\n" + backupCounts(s.summary) to Tokens.Ink
+            BackupUi.Stopped -> stringResource(UiR.string.backup_stopped) to Tokens.InkSoft
             is BackupUi.Failed -> stringResource(
                 when (s.problem) {
                     BackupFailure.WRITE -> UiR.string.backup_failed_write
@@ -939,7 +940,15 @@ private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
             ) to Tokens.Error
         }
         message?.let { (text, color) ->
-            Text(text, style = MaterialTheme.typography.bodyMedium, color = color, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp))
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(text, style = MaterialTheme.typography.bodyMedium, color = color, modifier = Modifier.weight(1f))
+                // While a file is being written or read, the line that says so carries the way out of it: the same
+                // Cancel the block-list row has, for the same reason - a spinner with nothing to do is a dead end.
+                if (state == BackupUi.Working) TextAction(stringResource(UiR.string.action_cancel), Tokens.SkyDeep) { vm.cancelBackup() }
+            }
         }
         PageNote(stringResource(UiR.string.backup_note))
     }

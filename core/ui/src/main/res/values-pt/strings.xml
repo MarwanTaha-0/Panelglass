@@ -755,6 +755,7 @@
     <string name="backup_restore">Restaurar de um arquivo</string>
     <string name="backup_restore_note">Adiciona o conteúdo do backup ao seu; nada é apagado</string>
     <string name="backup_working">Processando…</string>
+    <string name="backup_stopped">Interrompido; nada foi alterado</string>
     <string name="backup_saved">Backup salvo.</string>
     <string name="backup_restored">Backup restaurado.</string>
     <string name="backup_counts">Sites: %1$d · Termos: %2$d · Séries: %3$d</string>

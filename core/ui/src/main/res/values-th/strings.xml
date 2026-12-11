@@ -739,6 +739,7 @@
     <string name="backup_restore">กู้คืนจากไฟล์</string>
     <string name="backup_restore_note">เพิ่มข้อมูลในไฟล์สำรองเข้าไปในข้อมูลของคุณ โดยไม่ลบสิ่งใด</string>
     <string name="backup_working">กำลังดำเนินการ…</string>
+    <string name="backup_stopped">หยุดแล้ว ไม่มีอะไรถูกเปลี่ยน</string>
     <string name="backup_saved">บันทึกไฟล์สำรองแล้ว</string>
     <string name="backup_restored">กู้คืนแล้ว</string>
     <string name="backup_counts">เว็บไซต์: %1$d · คำศัพท์: %2$d · เรื่อง: %3$d</string>

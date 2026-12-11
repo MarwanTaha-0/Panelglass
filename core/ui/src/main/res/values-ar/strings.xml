@@ -819,6 +819,7 @@
     <string name="backup_restore">استعادة من ملف</string>
     <string name="backup_restore_note">يضيف محتوى النسخة إلى بياناتك؛ لا يُحذف أي شيء</string>
     <string name="backup_working">جارٍ العمل…</string>
+    <string name="backup_stopped">وقفت؛ مفيش حاجة اتغيرت</string>
     <string name="backup_saved">حُفظت النسخة الاحتياطية.</string>
     <string name="backup_restored">تمت الاستعادة.</string>
     <string name="backup_counts">المواقع: %1$d · المصطلحات: %2$d · السلاسل: %3$d</string>

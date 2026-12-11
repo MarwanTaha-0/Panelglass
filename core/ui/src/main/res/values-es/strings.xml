@@ -755,6 +755,7 @@
     <string name="backup_restore">Restaurar desde un archivo</string>
     <string name="backup_restore_note">Añade el contenido de la copia a lo tuyo; no se borra nada</string>
     <string name="backup_working">Procesando…</string>
+    <string name="backup_stopped">Detenido; no se cambió nada</string>
     <string name="backup_saved">Copia guardada.</string>
     <string name="backup_restored">Copia restaurada.</string>
     <string name="backup_counts">Sitios: %1$d · Términos: %2$d · Series: %3$d</string>

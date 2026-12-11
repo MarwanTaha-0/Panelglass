@@ -755,6 +755,7 @@
     <string name="backup_restore">Ripristina da file</string>
     <string name="backup_restore_note">Aggiunge il contenuto del backup ai tuoi dati; non viene eliminato nulla</string>
     <string name="backup_working">In corso…</string>
+    <string name="backup_stopped">Interrotto; non è cambiato nulla</string>
     <string name="backup_saved">Backup salvato.</string>
     <string name="backup_restored">Backup ripristinato.</string>
     <string name="backup_counts">Siti: %1$d · Termini: %2$d · Serie: %3$d</string>

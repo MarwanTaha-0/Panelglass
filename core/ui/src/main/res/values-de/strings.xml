@@ -755,6 +755,7 @@
     <string name="backup_restore">Aus einer Datei wiederherstellen</string>
     <string name="backup_restore_note">Fügt den Inhalt der Sicherung zu deinem hinzu; nichts wird gelöscht</string>
     <string name="backup_working">Wird bearbeitet…</string>
+    <string name="backup_stopped">Gestoppt; nichts wurde geändert</string>
     <string name="backup_saved">Sicherung gespeichert.</string>
     <string name="backup_restored">Sicherung wiederhergestellt.</string>
     <string name="backup_counts">Websites: %1$d · Begriffe: %2$d · Serien: %3$d</string>

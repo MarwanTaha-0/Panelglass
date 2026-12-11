@@ -739,6 +739,7 @@
     <string name="backup_restore">Pulihkan dari file</string>
     <string name="backup_restore_note">Menambahkan isi cadangan ke data Anda; tidak ada yang dihapus</string>
     <string name="backup_working">Memproses…</string>
+    <string name="backup_stopped">Dihentikan; tidak ada yang berubah</string>
     <string name="backup_saved">Cadangan disimpan.</string>
     <string name="backup_restored">Cadangan dipulihkan.</string>
     <string name="backup_counts">Situs: %1$d · Istilah: %2$d · Seri: %3$d</string>

@@ -739,6 +739,7 @@
     <string name="backup_restore">从文件恢复</string>
     <string name="backup_restore_note">将备份内容添加到现有数据中，不会删除任何内容</string>
     <string name="backup_working">正在处理…</string>
+    <string name="backup_stopped">已停止；没有更改任何内容</string>
     <string name="backup_saved">备份已保存。</string>
     <string name="backup_restored">已恢复。</string>
     <string name="backup_counts">网站：%1$d · 术语：%2$d · 作品：%3$d</string>

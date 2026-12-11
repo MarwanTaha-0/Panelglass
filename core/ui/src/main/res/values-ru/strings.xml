@@ -787,6 +787,7 @@
     <string name="backup_restore">Восстановить из файла</string>
     <string name="backup_restore_note">Добавляет содержимое копии к вашим данным; ничего не удаляется</string>
     <string name="backup_working">Выполняется…</string>
+    <string name="backup_stopped">Остановлено; ничего не изменено</string>
     <string name="backup_saved">Резервная копия сохранена.</string>
     <string name="backup_restored">Восстановлено.</string>
     <string name="backup_counts">Сайты: %1$d · Термины: %2$d · Серии: %3$d</string>

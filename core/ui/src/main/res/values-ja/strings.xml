@@ -739,6 +739,7 @@
     <string name="backup_restore">ファイルから復元</string>
     <string name="backup_restore_note">バックアップの内容を今のデータに追加します。何も削除されません</string>
     <string name="backup_working">処理中…</string>
+    <string name="backup_stopped">停止しました。何も変更されていません</string>
     <string name="backup_saved">バックアップを保存しました。</string>
     <string name="backup_restored">復元しました。</string>
     <string name="backup_counts">サイト: %1$d · 用語: %2$d · 作品: %3$d</string>
