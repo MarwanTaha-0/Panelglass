@@ -554,6 +554,45 @@ class StudioBatchRunnerTest {
         assertTrue("the chapter behind the cancel was run after all", translated(second))
     }
 
+    /**
+     * A batch that stopped on a shared failure is carried on as the same batch, with the folder it was given.
+     *
+     * The problem row for a stop starts the remainder again. It used to start a bare batch of chapter ids, so the folder
+     * the gate chose, the sources and the beside/replace answers were all gone, and the record of the batch those
+     * chapters belonged to was overwritten by a queue that knew nothing about them.
+     */
+    @Test fun carryingOnAStoppedBatchKeepsItsFolderAndRunsTheChapterItStoppedOn() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        val saver = KeepingSaver(own = setOf(first, second))
+        val runner = runnerFor(translator(), saver)
+        resolver.failure = EngineFailure.MissingKey(EngineId.GEMINI)
+        runner.start(listOf(first, second), folder = "M trans")
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertEquals(
+            "the chapter it stopped on failed and the one behind it was never started",
+            listOf(BatchStatus.FAILED, BatchStatus.CANCELLED),
+            runner.queue.value!!.items.map { it.status },
+        )
+        val stopped = settings.studioProblems().single()
+        assertEquals(ProblemKind.RUN_STOPPED, stopped.kind)
+        assertEquals(listOf(first, second), stopped.chapterIds)
+
+        resolver.failure = null
+        runner.carryOn(stopped.chapterIds)
+
+        withTimeout(60_000) {
+            runner.queue.first { q -> q != null && !q.active && q.items.all { item -> item.status == BatchStatus.DONE } }
+        }
+        assertTrue(translated(first))
+        assertTrue(translated(second))
+        assertEquals(
+            "both chapters are written into the folder the batch was started with",
+            listOf<String?>("M trans", "M trans"),
+            saver.folders.toList(),
+        )
+    }
+
     @Test fun aCancelThatRemovesTakesBackOnlyWhatThisBatchWrote() = runBlocking<Unit> {
         val first = chapter(1)
         val alreadyThere = chapter(1)

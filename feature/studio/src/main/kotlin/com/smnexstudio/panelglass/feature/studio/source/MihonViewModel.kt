@@ -19,6 +19,7 @@ import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.MangaStatus
+import com.smnexstudio.panelglass.core.model.ProblemKind
 import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.RoleFonts
 import com.smnexstudio.panelglass.core.render.StudioFonts
@@ -445,14 +446,22 @@ class MihonViewModel @Inject constructor(
      * went wrong on its own (the run resumes at the first page without its translation, so a retry costs the pages that
      * failed, not the whole chapter), and the whole remainder for a batch that stopped on a shared failure, which is
      * what brings those chapters back once the key or the connection is fixed.
+     *
+     * The remainder is carried on as the batch it already is rather than started as a new one: the new queue a retry
+     * used to build had no folder, no sources and none of the gate's answers, so the chapters it ran were written into
+     * the series' own folder instead of the one he chose, and the record they came back from was overwritten.
      */
     fun retryProblem(problem: BatchProblem) = viewModelScope.launch {
         dismissProblem(problem.chapterId)
         val ids = if (problem.chapterIds.isNotEmpty()) problem.chapterIds else listOf(problem.chapterId)
-        val still = ids.filter { repo.getChapter(it) != null }
-        // Nothing left to run means the chapters are gone from the Studio: there is only the record to clear.
-        if (still.isEmpty()) return@launch
-        runner.start(still)
+        when (problem.kind) {
+            // A stop that was the whole batch's: the batch is still the one he has, so it is carried on from where it
+            // stopped, the chapter it stopped on included.
+            ProblemKind.RUN_STOPPED, ProblemKind.SAVE_STOPPED -> runner.carryOn(ids)
+            // A chapter that failed on its own runs again as a batch of its own, with the same folder and the same
+            // answers. Nothing left to run means the chapters are gone from the Studio: there is only the record to clear.
+            else -> ids.filter { repo.getChapter(it) != null }.takeIf { it.isNotEmpty() }?.let { runner.retry(it) }
+        }
     }
     /**
      * The problems sheet's folder action: keep the folder the system picker returned as the save folder and run what

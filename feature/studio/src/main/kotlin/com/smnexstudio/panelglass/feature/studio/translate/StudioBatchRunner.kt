@@ -316,15 +316,85 @@ class StudioBatchRunner @Inject constructor(
      * back: they are put back in the queue and the batch starts at the first of them. A chapter already done is skipped,
      * and the one that was interrupted resumes at its first page without a translation, so nothing is translated twice.
      */
-    fun carryOn() {
-        val current = _queue.value ?: return
+    fun carryOn(retry: Collection<Long> = emptyList()) {
+        val current = _queue.value
+        if (current != null) {
+            carryOn(current, retry)
+            return
+        }
+        // The record outlives the queue: a batch the process dropped is still the batch a problem row is about. It is
+        // read back rather than a new one started, because the record is what carries the folder, the sources and the
+        // answers the gate took. No record at all means there is nothing left to carry on.
+        scope.launch {
+            val saved = settings.studioBatch() ?: return@launch
+            if (_queue.value != null || job?.isActive == true) return@launch
+            _queue.value = saved
+            carryOn(saved, retry)
+        }
+    }
+
+    /**
+     * Carries [current] on, putting back the cancelled chapters and the [retry] ones.
+     *
+     * [retry] names the chapters the problem row that asked for this is about. The chapter a batch *stopped on* is
+     * FAILED rather than cancelled, so the rule above does not reach it: without it, the row that says "these chapters
+     * were left" would start every one of them except the first.
+     */
+    private fun carryOn(current: BatchQueue, retry: Collection<Long>) {
         if (current.active) return
+        val again = retry.toSet()
         val ready = current.copy(
-            items = current.items.map { if (it.status == BatchStatus.CANCELLED) it.copy(status = BatchStatus.QUEUED) else it },
+            items = current.items.map { item ->
+                when {
+                    item.status == BatchStatus.CANCELLED -> item.copy(status = BatchStatus.QUEUED)
+                    item.status == BatchStatus.FAILED && item.chapterId in again -> item.copy(status = BatchStatus.QUEUED)
+                    else -> item
+                }
+            },
         )
         if (ready.resumeIndex() == null) return
         _queue.value = ready
         launchDrive(ready, resume = false)
+    }
+
+    /**
+     * Runs [chapterIds] again as a batch of their own, keeping the answers the batch they came from was given.
+     *
+     * A retry used to start a bare queue: no folder, no sources, and none of the gate's beside/replace answers. A chapter
+     * that could not be written was then written into the series' own folder the second time, or refused a second time,
+     * because the answer that let it write into a folder this tool did not make had been dropped with the queue.
+     */
+    fun retry(chapterIds: List<Long>) {
+        if (chapterIds.isEmpty()) return
+        val from = _queue.value
+        if (from != null) {
+            startRetry(chapterIds, from)
+            return
+        }
+        scope.launch {
+            val saved = settings.studioBatch()
+            if (_queue.value != null || job?.isActive == true) return@launch
+            // No record either: the chapters are still in the Studio, so they run as a plain batch, which is what a
+            // retry has always been able to do.
+            if (saved == null) start(chapterIds) else startRetry(chapterIds, saved)
+        }
+    }
+
+    private fun startRetry(chapterIds: List<Long>, from: BatchQueue) {
+        val sources = chapterIds
+            .mapNotNull { id -> from.items.firstOrNull { it.chapterId == id }?.source?.let { id to it } }
+            .toMap()
+        // Only the answers that belong to the chapters being run again: a name this batch does not hold says nothing
+        // about what may be replaced, or written beside, on its behalf.
+        val names = sources.values.map { it.name }.toSet()
+        start(
+            chapterIds,
+            folder = from.folder,
+            sources = sources,
+            sourceSeries = from.sourceSeries,
+            beside = from.beside.filter { it in names },
+            replace = from.replace.filter { it in names },
+        )
     }
 
     /** The user's pause: the chapter in progress stops before its next page, and the batch stays where it is. */
