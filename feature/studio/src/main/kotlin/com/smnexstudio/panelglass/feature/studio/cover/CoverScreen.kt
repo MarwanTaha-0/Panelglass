@@ -183,7 +183,7 @@ internal fun CoverScreen(
                             )
                             if (unreadable) Text(
                                 stringResource(UiR.string.studio_error_unreadable), fontFamily = Jakarta, fontSize = 12.sp,
-                                color = Tokens.Error,
+                                color = Tokens.ErrorText,
                             )
                         } else {
                             // The line names what was actually picked: "a page of this manga" over a catalogue cover
@@ -200,7 +200,7 @@ internal fun CoverScreen(
                                 color = Tokens.InkSoft,
                             ) else if (unreadable) Text(
                                 stringResource(UiR.string.studio_error_unreadable), fontFamily = Jakarta, fontSize = 12.sp,
-                                color = Tokens.Error,
+                                color = Tokens.ErrorText,
                             )
                         }
                     }

@@ -223,7 +223,7 @@ fun FontBrowser(
                 Icon(Icons.Filled.Search, null, tint = Tokens.InkSoft, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) Text(stringResource(UiR.string.studio_font_search), color = Tokens.InkFaint, fontSize = 15.sp)
+                    if (query.isEmpty()) Text(stringResource(UiR.string.studio_font_search), color = Tokens.MutedText, fontSize = 15.sp)
                     BasicTextField(
                         value = query, onValueChange = { query = it }, singleLine = true,
                         textStyle = TextStyle(color = Tokens.Ink, fontSize = 15.sp), cursorBrush = SolidColor(Tokens.Ink),
@@ -351,7 +351,7 @@ private fun FontRow(
                 Text(name, fontFamily = family, fontSize = 17.sp, color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 note?.let {
                     Spacer(Modifier.width(8.dp))
-                    Text(it, fontFamily = Jakarta, fontSize = 11.sp, color = if (fits) Tokens.InkFaint else Tokens.Error, maxLines = 1)
+                    Text(it, fontFamily = Jakarta, fontSize = 11.sp, color = if (fits) Tokens.MutedText else Tokens.ErrorText, maxLines = 1)
                 }
             }
             Text(StudioFonts.sample(tgt), fontFamily = family, fontSize = 14.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)

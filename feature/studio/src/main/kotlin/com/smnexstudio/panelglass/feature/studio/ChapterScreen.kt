@@ -314,7 +314,7 @@ fun ChapterScreen(
             // one later would be scrolled out of sight (the grid keeps its first visible item where it is).
             if (sel == null && !wide) item(key = "translate", span = { GridItemSpan(maxLineSpan) }) { translation() }
             if (pages.size > 1 && sel == null) item(key = "hint", span = { GridItemSpan(maxLineSpan) }) {
-                Text(stringResource(UiR.string.studio_reorder_hint), style = MaterialTheme.typography.bodySmall, color = Tokens.InkFaint, modifier = Modifier.padding(horizontal = 4.dp))
+                Text(stringResource(UiR.string.studio_reorder_hint), style = MaterialTheme.typography.bodySmall, color = Tokens.MutedText, modifier = Modifier.padding(horizontal = 4.dp))
             }
             items(pages, key = { it.id }) { p ->
                 Box(reorder.itemModifier(p.id)) {

@@ -133,7 +133,7 @@ fun ApiKeyDialog(
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = Tokens.Ink, unfocusedBorderColor = Tokens.Border,
         focusedTextColor = Tokens.Ink, unfocusedTextColor = Tokens.Ink, cursorColor = Tokens.Ink,
-        focusedPlaceholderColor = Tokens.InkFaint, unfocusedPlaceholderColor = Tokens.InkFaint,
+        focusedPlaceholderColor = Tokens.MutedText, unfocusedPlaceholderColor = Tokens.MutedText,
     )
     StickerDialog(onDismiss) {
         Text(
@@ -191,7 +191,7 @@ fun ApiKeyDialog(
                         text = {
                             Column {
                                 Text(id, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink)
-                                if (name != id) Text(name, fontFamily = Jakarta, fontSize = 11.5.sp, color = Tokens.InkFaint)
+                                if (name != id) Text(name, fontFamily = Jakarta, fontSize = 11.5.sp, color = Tokens.MutedText)
                             }
                         },
                         onClick = { model = id; menuOpen = false },
@@ -223,9 +223,9 @@ fun ApiKeyDialog(
                             else -> stringResource(R.string.key_models_hint)
                         },
                         fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp,
-                        color = if (modelsError != null) Tokens.Error else Tokens.MutedText, modifier = Modifier.weight(1f),
+                        color = if (modelsError != null) Tokens.ErrorText else Tokens.MutedText, modifier = Modifier.weight(1f),
                     )
-                    TextAction(stringResource(R.string.key_refresh), Tokens.SkyDeep) { onLoadModels(key.trim().ifEmpty { null }) }
+                    TextAction(stringResource(R.string.key_refresh), Tokens.AccentText) { onLoadModels(key.trim().ifEmpty { null }) }
                 }
             }
         }
@@ -244,7 +244,7 @@ fun ApiKeyDialog(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Tokens.Ink, unfocusedBorderColor = Tokens.Border, disabledBorderColor = Tokens.Border,
                     focusedTextColor = Tokens.Ink, unfocusedTextColor = Tokens.Ink, disabledTextColor = Tokens.Ink, cursorColor = Tokens.Ink,
-                    focusedPlaceholderColor = Tokens.InkFaint, unfocusedPlaceholderColor = Tokens.InkFaint,
+                    focusedPlaceholderColor = Tokens.MutedText, unfocusedPlaceholderColor = Tokens.MutedText,
                     disabledLabelColor = Tokens.InkSoft, disabledLeadingIconColor = Tokens.InkSoft, disabledContainerColor = Tokens.Bg,
                 ),
                 modifier = Modifier.fillMaxWidth(),
@@ -280,7 +280,7 @@ fun ApiKeyDialog(
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-                    TextAction(stringResource(R.string.key_host_new_key), Tokens.SkyDeep) { hostPrompt = null; keyFocus.requestFocus() }
+                    TextAction(stringResource(R.string.key_host_new_key), Tokens.AccentText) { hostPrompt = null; keyFocus.requestFocus() }
                     Spacer(Modifier.width(8.dp))
                     PrimaryPill(stringResource(R.string.key_host_keep).uppercase(), enabled = canSave, letterSpaced = true, onClick = save)
                 }

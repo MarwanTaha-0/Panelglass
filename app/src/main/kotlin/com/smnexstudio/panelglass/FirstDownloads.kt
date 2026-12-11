@@ -129,7 +129,7 @@ fun FirstDownloadsBody(
             NetworkChoice(stringResource(UiR.string.setup_wifi), wifiOnly) { onWifiOnly(true) }
             NetworkChoice(stringResource(UiR.string.setup_any), !wifiOnly) { onWifiOnly(false) }
         }
-        Text(stringResource(UiR.string.setup_note), fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 16.sp, color = Tokens.InkFaint)
+        Text(stringResource(UiR.string.setup_note), fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 16.sp, color = Tokens.MutedText)
         Spacer(Modifier.height(18.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
             TextAction(stringResource(UiR.string.update_later), Tokens.InkSoft, onLater)

@@ -489,7 +489,7 @@ private fun NotesEditor(saved: String, vm: SettingsViewModel) {
             shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Tokens.Ink, unfocusedBorderColor = Tokens.Border, focusedTextColor = Tokens.Ink, unfocusedTextColor = Tokens.Ink,
-                cursorColor = Tokens.Ink, focusedPlaceholderColor = Tokens.InkFaint, unfocusedPlaceholderColor = Tokens.InkFaint,
+                cursorColor = Tokens.Ink, focusedPlaceholderColor = Tokens.MutedText, unfocusedPlaceholderColor = Tokens.MutedText,
             ),
         )
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -768,7 +768,7 @@ private fun StudioPage(vm: SettingsViewModel, onBack: (() -> Unit)?, onManageFon
                 // Downloads is a path on the phone, the same in every language; a picked folder shows its own name.
                 Text(
                     if (s.studioExportFolder == null) ExportFolders.DOWNLOADS_DIR else folderName.orEmpty(),
-                    fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 13.sp, color = Tokens.SkyDeep,
+                    fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 13.sp, color = Tokens.AccentText,
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 10.dp).widthIn(max = 180.dp),
                 )
@@ -986,7 +986,7 @@ private fun AppearancePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack
             }
             CardDivider()
             Row(Modifier.fillMaxWidth().clickable { sheets.appLang = true }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(numberedString(UiR.string.set_all_languages, AppLocale.tags.size), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.SkyDeep, modifier = Modifier.weight(1f))
+                Text(numberedString(UiR.string.set_all_languages, AppLocale.tags.size), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.AccentText, modifier = Modifier.weight(1f))
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Tokens.InkFaint, modifier = Modifier.size(20.dp))
             }
         }
@@ -1043,7 +1043,7 @@ private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
                 Text(text, style = MaterialTheme.typography.bodyMedium, color = color, modifier = Modifier.weight(1f))
                 // While a file is being written or read, the line that says so carries the way out of it: the same
                 // Cancel the block-list row has, for the same reason - a spinner with nothing to do is a dead end.
-                if (state == BackupUi.Working) TextAction(stringResource(UiR.string.action_cancel), Tokens.SkyDeep) { vm.cancelBackup() }
+                if (state == BackupUi.Working) TextAction(stringResource(UiR.string.action_cancel), Tokens.AccentText) { vm.cancelBackup() }
             }
         }
         PageNote(stringResource(UiR.string.backup_note))
@@ -1070,7 +1070,7 @@ private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
                 TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft) { vm.dismissBackup() }
                 Spacer(Modifier.width(4.dp))
-                TextAction(stringResource(UiR.string.backup_confirm_action), Tokens.SkyDeep) { vm.confirmRestore() }
+                TextAction(stringResource(UiR.string.backup_confirm_action), Tokens.AccentText) { vm.confirmRestore() }
             }
         }
     }

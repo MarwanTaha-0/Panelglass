@@ -258,7 +258,7 @@ private fun Review(vm: ImportViewModel, saving: Boolean, slow: Boolean) {
                 }
             }
             SectionLabel(numberedPlural(UiR.plurals.studio_pages, pages.size, pages.size), inset = 0.dp)
-            if (pages.size > 1) Text(stringResource(UiR.string.studio_import_order_hint), style = MaterialTheme.typography.bodySmall, color = Tokens.InkFaint)
+            if (pages.size > 1) Text(stringResource(UiR.string.studio_import_order_hint), style = MaterialTheme.typography.bodySmall, color = Tokens.MutedText)
             if (skipped.isNotEmpty()) {
                 val reasons = SkipReason.entries.associateWith { skipReason(it) }
                 Spacer(Modifier.height(4.dp))
@@ -349,7 +349,7 @@ private fun StagedTile(p: StagedPage, vm: ImportViewModel, number: Int, enabled:
             }
         }
         Text(
-            p.name.substringAfterLast('/'), style = MaterialTheme.typography.labelSmall, color = Tokens.InkFaint, maxLines = 1,
+            p.name.substringAfterLast('/'), style = MaterialTheme.typography.labelSmall, color = Tokens.MutedText, maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
         )
     }

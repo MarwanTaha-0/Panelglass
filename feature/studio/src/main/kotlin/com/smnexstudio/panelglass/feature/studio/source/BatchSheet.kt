@@ -279,10 +279,10 @@ private fun SheetRow(
         if (note != null || noteEnd != null) {
             Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (note != null) {
-                    Text(note, fontSize = 12.sp, color = Tokens.InkFaint, modifier = Modifier.weight(1f))
+                    Text(note, fontSize = 12.sp, color = Tokens.MutedText, modifier = Modifier.weight(1f))
                 }
                 if (noteEnd != null) {
-                    Text(noteEnd, fontSize = 12.sp, color = Tokens.InkFaint, textAlign = TextAlign.End)
+                    Text(noteEnd, fontSize = 12.sp, color = Tokens.MutedText, textAlign = TextAlign.End)
                 }
             }
         }
@@ -360,7 +360,7 @@ internal fun BatchSheetBody(
             if (rangeOn && from > to) {
                 Text(
                     stringResource(UiR.string.studio_batch_range_read_as, chapterNumber(numbers[to]), chapterNumber(numbers[from])),
-                    fontSize = 12.sp, color = Tokens.InkFaint, modifier = Modifier.padding(start = 4.dp),
+                    fontSize = 12.sp, color = Tokens.MutedText, modifier = Modifier.padding(start = 4.dp),
                 )
             }
 
@@ -396,7 +396,7 @@ internal fun BatchSheetBody(
             // same field the review screen shows, so the name is drawn in its own face and Auto says what it means.
             SectionLabel(stringResource(UiR.string.studio_batch_lettering), inset = 4.dp)
             Text(
-                stringResource(UiR.string.studio_batch_lettering_note), fontSize = 12.sp, color = Tokens.InkFaint,
+                stringResource(UiR.string.studio_batch_lettering_note), fontSize = 12.sp, color = Tokens.MutedText,
                 modifier = Modifier.padding(start = 4.dp),
             )
             FontField(fonts.dialogue, tgt, FontRole.DIALOGUE, onClick = { onFontRow(FontRole.DIALOGUE) })
@@ -414,7 +414,7 @@ internal fun BatchSheetBody(
                     UiR.string.studio_batch_cost_estimate,
                     estimate.calls, estimate.images, estimate.inputTokens / 1000,
                 ),
-                fontSize = 12.sp, color = Tokens.InkFaint,
+                fontSize = 12.sp, color = Tokens.MutedText,
                 modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 6.dp),
             )
         }
@@ -464,7 +464,7 @@ internal fun StartingSheetBody(starting: MihonViewModel.Starting, onCancel: () -
             TextAction(stringResource(UiR.string.studio_start_cancel), onClick = onCancel)
         }
         Text(
-            stringResource(UiR.string.studio_start_cancel_note), fontSize = 12.sp, color = Tokens.InkFaint,
+            stringResource(UiR.string.studio_start_cancel_note), fontSize = 12.sp, color = Tokens.MutedText,
             modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp), textAlign = TextAlign.Center,
         )
     }
@@ -527,18 +527,18 @@ internal fun BatchProgressSheetBody(
             if (progress.leftOut > 0) {
                 Text(
                     numberedPlural(UiR.plurals.studio_progress_left_out, progress.leftOut, progress.leftOut),
-                    fontSize = 12.sp, color = Tokens.InkFaint, modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                    fontSize = 12.sp, color = Tokens.MutedText, modifier = Modifier.padding(start = 4.dp, top = 2.dp),
                 )
             }
             if (progress.paused) {
                 Text(
-                    stringResource(UiR.string.studio_progress_paused_note), fontSize = 12.sp, color = Tokens.InkFaint,
+                    stringResource(UiR.string.studio_progress_paused_note), fontSize = 12.sp, color = Tokens.MutedText,
                     modifier = Modifier.padding(start = 4.dp, top = 2.dp),
                 )
             }
             if (progress.canCarryOn) {
                 Text(
-                    numberedString(UiR.string.studio_progress_stopped_note, left), fontSize = 12.sp, color = Tokens.InkFaint,
+                    numberedString(UiR.string.studio_progress_stopped_note, left), fontSize = 12.sp, color = Tokens.MutedText,
                     modifier = Modifier.padding(start = 4.dp, top = 2.dp),
                 )
             }
@@ -560,7 +560,7 @@ internal fun BatchProgressSheetBody(
         }
         if (progress.running) {
             Text(
-                stringResource(UiR.string.studio_progress_cancel_note), fontSize = 12.sp, color = Tokens.InkFaint,
+                stringResource(UiR.string.studio_progress_cancel_note), fontSize = 12.sp, color = Tokens.MutedText,
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp), textAlign = TextAlign.Center,
             )
         } else {
@@ -643,7 +643,7 @@ private fun CancelAskRow(label: String, note: String, onClick: () -> Unit, error
             label, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp,
             color = if (error) Tokens.Error else Tokens.Ink,
         )
-        Text(note, fontSize = 12.sp, color = Tokens.InkFaint, modifier = Modifier.padding(top = 2.dp))
+        Text(note, fontSize = 12.sp, color = Tokens.MutedText, modifier = Modifier.padding(top = 2.dp))
     }
 }
 
@@ -777,7 +777,7 @@ internal fun ProblemsSheetBody(
             fontSize = 20.sp, color = Tokens.Ink, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
         )
         Text(
-            stringResource(UiR.string.studio_problems_note), fontSize = 12.sp, color = Tokens.InkFaint,
+            stringResource(UiR.string.studio_problems_note), fontSize = 12.sp, color = Tokens.MutedText,
             modifier = Modifier.padding(start = 4.dp, top = 2.dp),
         )
         Spacer(Modifier.height(10.dp))
@@ -816,7 +816,7 @@ internal fun ProblemsSheetBody(
                         problem.kind != ProblemKind.DELETE_FAILED
                     ) {
                         Text(
-                            problem.detail, fontSize = 11.sp, color = Tokens.InkFaint,
+                            problem.detail, fontSize = 11.sp, color = Tokens.MutedText,
                             modifier = Modifier.padding(start = 4.dp, top = 1.dp),
                         )
                     }
@@ -991,7 +991,7 @@ internal fun GateSheetBody(
             )
             Text(
                 stringResource(UiR.string.studio_gate_note),
-                fontSize = 12.sp, color = Tokens.InkFaint,
+                fontSize = 12.sp, color = Tokens.MutedText,
                 modifier = Modifier.padding(start = 4.dp, top = 2.dp),
             )
             // How many there are, in the sheet's own words: with the list scrolling at the cap, the count is what tells
@@ -1024,7 +1024,7 @@ internal fun GateSheetBody(
                     } else {
                         Text(
                             numberedString(UiR.string.studio_gate_trans_line, folder.trans, folder.transChapters ?: 0),
-                            fontSize = 12.sp, color = Tokens.InkFaint, modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                            fontSize = 12.sp, color = Tokens.MutedText, modifier = Modifier.padding(start = 4.dp, top = 2.dp),
                         )
                     }
                 }
@@ -1098,7 +1098,7 @@ internal fun GateSheetBody(
                     )
                 }
                 Text(
-                    stringResource(UiR.string.studio_cover_keep_note), fontSize = 12.sp, color = Tokens.InkFaint,
+                    stringResource(UiR.string.studio_cover_keep_note), fontSize = 12.sp, color = Tokens.MutedText,
                     modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                     textAlign = TextAlign.Center,
                 )
@@ -1125,7 +1125,7 @@ internal fun GateSheetBody(
                 TextAction(stringResource(UiR.string.studio_gate_cancel), onClick = { onChoice(MihonViewModel.GateChoice.CANCEL) })
             }
             Text(
-                stringResource(UiR.string.studio_gate_cancel_note), fontSize = 12.sp, color = Tokens.InkFaint,
+                stringResource(UiR.string.studio_gate_cancel_note), fontSize = 12.sp, color = Tokens.MutedText,
                 modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                 textAlign = TextAlign.Center,
             )
@@ -1155,7 +1155,7 @@ internal fun GateSheetBody(
             // The note says what the sheet will do with the rows he left alone, because the chapters named above are
             // not a warning any more: each one carries the answer the run will take.
             Text(
-                stringResource(UiR.string.studio_gate_start_answers_note), fontSize = 12.sp, color = Tokens.InkFaint,
+                stringResource(UiR.string.studio_gate_start_answers_note), fontSize = 12.sp, color = Tokens.MutedText,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 textAlign = TextAlign.Center,
             )
@@ -1202,7 +1202,7 @@ private fun AnswerChip(text: String, picked: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.clip(RoundedCornerShape(20.dp))
             .border(if (picked) 2.dp else 1.dp, if (picked) Tokens.Ink else Tokens.Border, RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
+            .selectable(selected = picked, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1220,7 +1220,8 @@ private fun FolderOption(name: String, picked: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
             .border(if (picked) 2.dp else 1.dp, if (picked) Tokens.Ink else Tokens.Border, RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+            .selectable(selected = picked, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -1356,7 +1357,7 @@ private fun GateCoverScreen(
                 )
             }
             Text(
-                stringResource(UiR.string.studio_cover_keep_note), fontSize = 12.sp, color = Tokens.InkFaint,
+                stringResource(UiR.string.studio_cover_keep_note), fontSize = 12.sp, color = Tokens.MutedText,
                 modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                 textAlign = TextAlign.Center,
             )
@@ -1500,7 +1501,7 @@ private fun NoCoverRectangle(picked: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(Radii.card))
             .border(if (picked) 2.dp else 1.dp, if (picked) Tokens.Yellow else Tokens.Border, RoundedCornerShape(Radii.card))
-            .clickable(onClick = onClick),
+            .selectable(selected = picked, role = Role.RadioButton, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
         Text(
@@ -1526,7 +1527,7 @@ private fun CoverTile(
             .fillMaxHeight()
             .clip(RoundedCornerShape(Radii.card))
             .border(if (picked) 2.dp else 1.dp, if (picked) Tokens.Yellow else Tokens.Border, RoundedCornerShape(Radii.card))
-            .clickable(onClick = onClick)
+            .selectable(selected = picked, role = Role.RadioButton, onClick = onClick)
             .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 6.dp),
     ) {
         // Portrait, 2:3, the shape a cover actually is: a wide box cut the top and bottom off every real cover, and the

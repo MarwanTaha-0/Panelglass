@@ -127,7 +127,8 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, pinned: Boolean = 
                     fontFamily = Jakarta,
                     fontWeight = FontWeight.W700,
                     fontSize = 13.sp,
-                    color = Tokens.Yellow,
+                    // The lavender is a fill; as a word on a card it read at 2.5:1.
+                    color = Tokens.AccentTextOnYellow,
                 )
             }
         }
@@ -162,7 +163,7 @@ fun SheetSectionLabel(text: String, modifier: Modifier = Modifier) {
         fontWeight = FontWeight.W700,
         fontSize = 11.5.sp,
         letterSpacing = letterSpacingFor(text, 0.04f),
-        color = Tokens.InkFaint,
+        color = Tokens.MutedText,
         modifier = modifier.padding(start = 4.dp, top = 18.dp, bottom = 8.dp),
     )
 }
@@ -377,7 +378,7 @@ fun ValueRow(label: String, value: String, onClick: () -> Unit, leading: (@Compo
         Text(label, style = MaterialTheme.typography.bodyLarge, color = Tokens.Ink, modifier = Modifier.weight(1f))
         // The value fills its share and sits against the chevron, at the card's edge like every row's action.
         Text(
-            value, fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 14.sp, color = Tokens.SkyDeep,
+            value, fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 14.sp, color = Tokens.AccentText,
             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End,
             modifier = Modifier.weight(1.2f).padding(start = 10.dp),
         )
@@ -387,7 +388,7 @@ fun ValueRow(label: String, value: String, onClick: () -> Unit, leading: (@Compo
 
 /** Card row with a title, a subtitle and a trailing text action (Download / Delete / Cancel / Clear). */
 @Composable
-fun ActionRow(title: String, subtitle: String, action: String?, actionColor: Color = Tokens.SkyDeep, onAction: () -> Unit = {}, below: (@Composable () -> Unit)? = null) {
+fun ActionRow(title: String, subtitle: String, action: String?, actionColor: Color = Tokens.AccentText, onAction: () -> Unit = {}, below: (@Composable () -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -536,7 +537,7 @@ fun DashedRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) 
                     val r = 22.dp.toPx()
                     drawRoundRect(color = accent, cornerRadius = CornerRadius(r, r), style = stroke)
                 }
-                Text(text, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.YellowDeep)
+                Text(text, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.AccentText)
             }
         }
         AppTheme.PAPER_INK -> {
@@ -600,7 +601,7 @@ fun SearchField(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.weight(1f)) {
-                        if (value.isEmpty()) Text(placeholder, fontFamily = FontFamily.Serif, fontSize = 15.sp, color = Tokens.InkFaint)
+                        if (value.isEmpty()) Text(placeholder, fontFamily = FontFamily.Serif, fontSize = 15.sp, color = Tokens.MutedText)
                         BasicTextField(
                             value = value, onValueChange = onValueChange, singleLine = true,
                             textStyle = MaterialTheme.typography.bodyLarge.copy(color = Tokens.Ink, fontFamily = FontFamily.Serif),
@@ -626,7 +627,7 @@ fun SearchField(
                 Icon(Icons.Filled.Search, contentDescription = null, tint = Tokens.Ink, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f)) {
-                    if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = Tokens.InkFaint)
+                    if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = Tokens.MutedText)
                     BasicTextField(
                         value = value, onValueChange = onValueChange, singleLine = true,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = Tokens.Ink, fontWeight = FontWeight.W600),
@@ -659,10 +660,10 @@ fun SearchField(
                         .border(1.dp, Tokens.Border, shape).padding(start = 14.dp, end = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Filled.Search, contentDescription = null, tint = Tokens.Yellow, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Filled.Search, contentDescription = null, tint = Tokens.AccentTextOnYellow, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(10.dp))
                     Box(Modifier.weight(1f)) {
-                        if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = Tokens.InkFaint)
+                        if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = Tokens.MutedText)
                         BasicTextField(
                             value = value, onValueChange = onValueChange, singleLine = true,
                             textStyle = MaterialTheme.typography.bodyLarge.copy(color = Tokens.Ink),
@@ -685,7 +686,7 @@ fun SearchField(
                 Icon(Icons.Filled.Search, contentDescription = null, tint = Tokens.InkFaint, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f)) {
-                    if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = Tokens.InkFaint)
+                    if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = Tokens.MutedText)
                     BasicTextField(
                         value = value, onValueChange = onValueChange, singleLine = true,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = Tokens.Ink),

@@ -571,7 +571,8 @@ private fun ChoiceOption(title: String, note: String, icon: ImageVector, on: Boo
     val shape = RoundedCornerShape(16.dp)
     Row(
         Modifier.fillMaxWidth().clip(shape).background(if (on) Tokens.YellowTint.copy(alpha = 0.45f) else Tokens.Card)
-            .border(if (on) 2.dp else 1.5.dp, if (on) Tokens.Ink else Tokens.Border, shape).clickable(onClick = onPick).padding(12.dp),
+            .border(if (on) 2.dp else 1.5.dp, if (on) Tokens.Ink else Tokens.Border, shape)
+            .selectable(selected = on, role = Role.RadioButton, onClick = onPick).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(if (on) Tokens.Yellow else Tokens.Ink.copy(alpha = 0.06f)), contentAlignment = Alignment.Center) {
@@ -589,7 +590,8 @@ private fun ChoiceOption(title: String, note: String, icon: ImageVector, on: Boo
 @Composable
 private fun QualityTab(text: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Box(
-        modifier.height(36.dp).clip(RoundedCornerShape(10.dp)).background(if (on) Tokens.Card else Tokens.Card.copy(alpha = 0f)).clickable(onClick = onClick),
+        modifier.height(36.dp).clip(RoundedCornerShape(10.dp)).background(if (on) Tokens.Card else Tokens.Card.copy(alpha = 0f))
+            .selectable(selected = on, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Text(text, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.sp, color = if (on) Tokens.Ink else Tokens.InkSoft, maxLines = 1) }
 }
@@ -739,7 +741,7 @@ private fun SummaryRow(label: String, value: String) {
 @Composable
 private fun StepHeader(n: Int, title: String, subtitle: String?) {
     Column {
-        Text(numberedString(UiR.string.studio_export_step, n, STEPS).uppercase(), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.sp, letterSpacing = 1.4.sp, color = Tokens.InkFaint)
+        Text(numberedString(UiR.string.studio_export_step, n, STEPS).uppercase(), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.sp, letterSpacing = 1.4.sp, color = Tokens.MutedText)
         Text(title, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 21.sp, color = Tokens.Ink, modifier = Modifier.padding(top = 4.dp))
         subtitle?.let { Text(it, fontFamily = Jakarta, fontSize = 13.sp, color = Tokens.InkSoft, modifier = Modifier.padding(top = 4.dp)) }
     }
@@ -818,7 +820,7 @@ private fun ColumnScope.Progress(vm: ExportViewModel, run: ExportRun, onBack: ()
             }
         }
         item {
-            Text(stringResource(UiR.string.studio_export_leave_note), style = MaterialTheme.typography.bodySmall, color = Tokens.InkFaint, modifier = Modifier.padding(vertical = 8.dp))
+            Text(stringResource(UiR.string.studio_export_leave_note), style = MaterialTheme.typography.bodySmall, color = Tokens.MutedText, modifier = Modifier.padding(vertical = 8.dp))
         }
     }
     Row(Modifier.fillMaxWidth().background(Tokens.Card).padding(horizontal = 16.dp, vertical = 12.dp).navigationBarsPadding(), verticalAlignment = Alignment.CenterVertically) {

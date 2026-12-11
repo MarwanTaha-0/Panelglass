@@ -276,7 +276,7 @@ fun StudioHomeScreen(
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(UiR.string.nav_studio), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 22.sp, color = Tokens.Ink)
-                Text(stringResource(UiR.string.studio_subtitle), fontFamily = headingFont(), fontSize = 13.sp, color = Tokens.InkFaint)
+                Text(stringResource(UiR.string.studio_subtitle), fontFamily = headingFont(), fontSize = 13.sp, color = Tokens.MutedText)
             }
             // A wide screen has room for the search in the title row.
             if (wide && (total ?: 0) > 0) {
@@ -450,7 +450,7 @@ private fun ContinueStrip(items: List<ContinueItem>, onReview: (Long, Int) -> Un
     Column(Modifier.padding(bottom = 8.dp)) {
         Text(
             stringResource(UiR.string.studio_continue_reviewing).uppercase(), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 11.sp,
-            letterSpacing = 1.2.sp, color = Tokens.InkFaint, modifier = Modifier.padding(bottom = 8.dp),
+            letterSpacing = 1.2.sp, color = Tokens.MutedText, modifier = Modifier.padding(bottom = 8.dp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items.forEach { c ->

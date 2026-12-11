@@ -117,7 +117,7 @@ internal fun EditorHeader(tab: EditorTab, onTab: (EditorTab) -> Unit, index: Int
                 kind?.let {
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        it, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 11.sp, color = Tokens.SkyDeep, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        it, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 11.sp, color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Tokens.Sky.copy(alpha = 0.18f)).padding(horizontal = 7.dp, vertical = 2.dp),
                     )
                 }
@@ -185,7 +185,7 @@ private fun TextBox(value: String, onChange: (String) -> Unit, strong: Boolean, 
             .border(if (strong) 1.5.dp else 1.dp, if (strong) Tokens.Ink else Tokens.Border, RoundedCornerShape(12.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        if (value.isEmpty()) Text(placeholder, color = Tokens.InkFaint, fontSize = 15.sp)
+        if (value.isEmpty()) Text(placeholder, color = Tokens.MutedText, fontSize = 15.sp)
         BasicTextField(
             value = value, onValueChange = onChange, maxLines = 4,
             textStyle = TextStyle(color = Tokens.Ink, fontSize = 15.sp, fontWeight = if (strong) FontWeight.W600 else FontWeight.Normal),
@@ -225,7 +225,7 @@ private fun BadgedField(
         Box(Modifier.padding(top = 2.dp)) { LangBadge(lang) }
         Spacer(Modifier.width(8.dp))
         Box(Modifier.weight(1f).padding(top = 1.dp)) {
-            if (value.isEmpty()) Text(placeholder, color = Tokens.InkFaint, fontSize = 15.sp)
+            if (value.isEmpty()) Text(placeholder, color = Tokens.MutedText, fontSize = 15.sp)
             BasicTextField(
                 value = value, onValueChange = onChange, maxLines = 4,
                 textStyle = TextStyle(color = Tokens.Ink, fontSize = 15.sp, fontWeight = if (strong) FontWeight.W600 else FontWeight.Normal),
@@ -300,7 +300,7 @@ internal fun reviewField(value: String, onChange: (String) -> Unit, label: Strin
         keyboardActions = KeyboardActions(onDone = { done?.invoke() }),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = Tokens.Ink, unfocusedBorderColor = Tokens.Border, focusedTextColor = Tokens.Ink, unfocusedTextColor = Tokens.Ink,
-            cursorColor = Tokens.Ink, focusedLabelColor = Tokens.InkSoft, unfocusedLabelColor = Tokens.InkFaint,
+            cursorColor = Tokens.Ink, focusedLabelColor = Tokens.InkSoft, unfocusedLabelColor = Tokens.MutedText,
         ),
     )
 }
@@ -353,7 +353,7 @@ internal fun ProofreadTab(all: List<Bubble>, texts: (Bubble) -> BubbleTexts, sel
                         Text(
                             t.translation.ifBlank { stringResource(UiR.string.studio_not_translated) },
                             fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp,
-                            color = if (b.ignored || t.translation.isBlank()) Tokens.InkFaint else Tokens.Ink,
+                            color = if (b.ignored || t.translation.isBlank()) Tokens.MutedText else Tokens.Ink,
                             maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                         )
                         if (b.kind == RegionKind.SFX) Tag(stringResource(UiR.string.studio_sfx_tag))

@@ -319,7 +319,7 @@ internal fun MihonTile(onClick: () -> Unit) {
         )
         Text(
             stringResource(UiR.string.mihon_tile_note),
-            fontSize = 10.sp, color = Tokens.InkFaint, textAlign = TextAlign.Center,
+            fontSize = 10.sp, color = Tokens.MutedText, textAlign = TextAlign.Center,
             maxLines = 3, overflow = TextOverflow.Ellipsis,
         )
     }
@@ -373,7 +373,7 @@ private fun FolderSegment(label: String, name: String?, picked: Boolean, modifie
         )
         Text(
             name ?: stringResource(UiR.string.mihon_side_none),
-            fontSize = 11.sp, color = Tokens.InkFaint, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            fontSize = 11.sp, color = Tokens.MutedText, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -385,9 +385,9 @@ private fun FolderRow(folder: String, note: String, onChange: () -> Unit, onForg
             Text(folder, fontSize = 14.sp, fontWeight = FontWeight.W700, color = Tokens.Ink, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             TextAction(stringResource(UiR.string.mihon_change), onClick = onChange)
             Spacer(Modifier.width(12.dp))
-            TextAction(stringResource(UiR.string.mihon_forget), color = Tokens.InkFaint, onClick = onForget)
+            TextAction(stringResource(UiR.string.mihon_forget), color = Tokens.MutedText, onClick = onForget)
         }
-        Text(note, fontSize = 12.sp, color = Tokens.InkFaint)
+        Text(note, fontSize = 12.sp, color = Tokens.MutedText)
     }
 }
 
@@ -409,7 +409,7 @@ private fun NeedsFolder(lost: Boolean, save: Boolean, onPick: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         Text(
             stringResource(if (save) UiR.string.mihon_save_note else UiR.string.mihon_read_only),
-            fontSize = 12.sp, color = Tokens.InkFaint, textAlign = TextAlign.Center,
+            fontSize = 12.sp, color = Tokens.MutedText, textAlign = TextAlign.Center,
         )
     }
 }
@@ -423,7 +423,7 @@ private fun ScanNote(onCancel: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         TextAction(stringResource(UiR.string.mihon_scan_cancel), onClick = onCancel)
         Text(
-            stringResource(UiR.string.mihon_scan_cancel_note), fontSize = 12.sp, color = Tokens.InkFaint,
+            stringResource(UiR.string.mihon_scan_cancel_note), fontSize = 12.sp, color = Tokens.MutedText,
             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp),
         )
     }
@@ -446,7 +446,7 @@ internal fun SeriesList(series: List<SourceSeries>, onOpen: (SourceSeries) -> Un
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(one.title, fontSize = 15.sp, fontWeight = FontWeight.W700, color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(seriesLine(one), fontSize = 12.sp, color = Tokens.InkFaint)
+                    Text(seriesLine(one), fontSize = 12.sp, color = Tokens.MutedText)
                 }
             }
             HorizontalDivider(thickness = 1.dp, color = Tokens.Border)
@@ -470,7 +470,7 @@ internal fun ChapterList(series: SourceSeries) {
             ) {
                 Text(
                     chapter.numberLabel ?: stringResource(UiR.string.mihon_no_number),
-                    fontSize = 13.sp, fontWeight = FontWeight.W700, color = Tokens.SkyDeep,
+                    fontSize = 13.sp, fontWeight = FontWeight.W700, color = Tokens.AccentText,
                     textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.widthIn(min = 52.dp),
                 )
@@ -480,7 +480,7 @@ internal fun ChapterList(series: SourceSeries) {
                         chapter.title.ifBlank { chapter.name },
                         fontSize = 15.sp, color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
-                    Text(chapterLine(chapter), fontSize = 12.sp, color = Tokens.InkFaint)
+                    Text(chapterLine(chapter), fontSize = 12.sp, color = Tokens.MutedText)
                 }
             }
             HorizontalDivider(thickness = 1.dp, color = Tokens.Border)
@@ -505,12 +505,12 @@ private fun SeriesMeta(series: SourceSeries) {
         info?.publishingStatus?.trim()?.takeIf { it.isNotEmpty() }?.let { MetaLine(stringResource(UiR.string.mihon_status), it) }
         info?.languageIso?.trim()?.takeIf { it.isNotEmpty() }?.let { MetaLine(stringResource(UiR.string.mihon_language), languageName(it)) }
         info?.summary?.trim()?.takeIf { it.isNotEmpty() }?.let {
-            Text(stringResource(UiR.string.mihon_summary), fontSize = 11.sp, fontWeight = FontWeight.W700, color = Tokens.InkFaint, modifier = Modifier.padding(top = 8.dp))
+            Text(stringResource(UiR.string.mihon_summary), fontSize = 11.sp, fontWeight = FontWeight.W700, color = Tokens.MutedText, modifier = Modifier.padding(top = 8.dp))
             // The summary is whatever the file says, in whatever language it was written in: isolated, so an English
             // sentence inside this Arabic screen keeps its full stop at its own end instead of the paragraph's.
             Text(bidiIsolated(it), fontSize = 13.sp, color = Tokens.InkSoft, maxLines = 6, overflow = TextOverflow.Ellipsis)
         }
-        Text(seriesLine(series), fontSize = 12.sp, color = Tokens.InkFaint, modifier = Modifier.padding(top = 8.dp))
+        Text(seriesLine(series), fontSize = 12.sp, color = Tokens.MutedText, modifier = Modifier.padding(top = 8.dp))
     }
     HorizontalDivider(thickness = 1.dp, color = Tokens.Border)
 }
@@ -518,7 +518,7 @@ private fun SeriesMeta(series: SourceSeries) {
 @Composable
 private fun MetaLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-        Text(label, fontSize = 11.sp, fontWeight = FontWeight.W700, color = Tokens.InkFaint, modifier = Modifier.widthIn(min = 84.dp))
+        Text(label, fontSize = 11.sp, fontWeight = FontWeight.W700, color = Tokens.MutedText, modifier = Modifier.widthIn(min = 84.dp))
         Text(value, fontSize = 13.sp, color = Tokens.InkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -615,7 +615,7 @@ private fun ProgressRow(progress: MihonViewModel.Progress, onOpen: () -> Unit) {
                 UiR.string.studio_batch_pages, progress.pagesDone, progress.pagesTotal,
                 if (progress.pagesTotal > 0) progress.pagesDone * 100 / progress.pagesTotal else 0,
             ),
-            fontSize = 12.sp, color = Tokens.InkFaint,
+            fontSize = 12.sp, color = Tokens.MutedText,
         )
     }
 }

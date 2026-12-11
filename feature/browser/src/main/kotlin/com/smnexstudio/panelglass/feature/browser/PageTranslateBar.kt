@@ -75,6 +75,8 @@ internal fun PageTranslateBar(
             Text(
                 statusText(s),
                 style = MaterialTheme.typography.labelSmall,
+                // The bar sits on the reader's dark chrome, and in the private window the palette is that chrome turned
+                // inside out: the raw error and the hairline are the two colours that read on both.
                 color = if (s.status == Status.FAILED || s.status == Status.UNDETECTED || s.status == Status.NEEDS_PACK) Tokens.Error else Tokens.InkFaint,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )

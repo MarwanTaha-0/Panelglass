@@ -322,8 +322,8 @@ internal fun ModelRow(
         is ModelState.Failed -> stringResource(UiR.string.model_failed, name, downloadText(state.reason))
     }
     val (action, color, handler) = when (state) {
-        ModelState.Missing -> Triple(stringResource(UiR.string.action_download), Tokens.SkyDeep, onDownload)
-        is ModelState.Failed -> Triple(stringResource(UiR.string.action_retry), Tokens.SkyDeep, onDownload)
+        ModelState.Missing -> Triple(stringResource(UiR.string.action_download), Tokens.AccentText, onDownload)
+        is ModelState.Failed -> Triple(stringResource(UiR.string.action_retry), Tokens.AccentText, onDownload)
         is ModelState.Downloading -> Triple(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onCancel)
         is ModelState.Ready -> Triple(stringResource(UiR.string.action_delete), Tokens.Error, onDelete)
     }
@@ -339,7 +339,7 @@ internal fun PacksRow(p: PackState, onManage: () -> Unit) {
     val all = LanguagePackStore.ALL_TAGS
     val subtitle = p.current?.let { stringResource(UiR.string.packs_downloading_one, packName(it)) }
         ?: stringResource(UiR.string.packs_count, all.count { p.has(it) }, all.size)
-    ActionRow(stringResource(UiR.string.packs_title), subtitle, stringResource(UiR.string.packs_manage), Tokens.SkyDeep, onAction = onManage,
+    ActionRow(stringResource(UiR.string.packs_title), subtitle, stringResource(UiR.string.packs_manage), Tokens.AccentText, onAction = onManage,
         below = if (p.current != null) ({
             LinearProgressIndicator(color = Tokens.Yellow, trackColor = Tokens.Border, modifier = Modifier.fillMaxWidth().padding(top = 10.dp, end = 8.dp))
         }) else null)
@@ -377,8 +377,8 @@ internal fun PacksSheet(p: PackState, onDownload: (String) -> Unit, onDelete: (S
                         tag == LanguagePackStore.BUILT_IN -> Unit
                         busy -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Tokens.Ink)
                         p.has(tag) -> TextAction(stringResource(UiR.string.action_delete), Tokens.ErrorText) { onDelete(tag) }
-                        p.failed == tag -> TextAction(stringResource(UiR.string.action_retry), Tokens.SkyDeep) { onDownload(tag) }
-                        else -> TextAction(stringResource(UiR.string.action_download), Tokens.SkyDeep) { onDownload(tag) }
+                        p.failed == tag -> TextAction(stringResource(UiR.string.action_retry), Tokens.AccentText) { onDownload(tag) }
+                        else -> TextAction(stringResource(UiR.string.action_download), Tokens.AccentText) { onDownload(tag) }
                     }
                 }
             }
@@ -399,7 +399,7 @@ internal fun TryBox(
             label = { Text(stringResource(UiR.string.try_source_text)) }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Tokens.Ink, unfocusedBorderColor = Tokens.Border, focusedTextColor = Tokens.Ink, unfocusedTextColor = Tokens.Ink,
-                cursorColor = Tokens.Ink, focusedLabelColor = Tokens.InkSoft, unfocusedLabelColor = Tokens.InkFaint,
+                cursorColor = Tokens.Ink, focusedLabelColor = Tokens.InkSoft, unfocusedLabelColor = Tokens.MutedText,
             ),
         )
         Spacer(Modifier.height(12.dp))
@@ -408,7 +408,7 @@ internal fun TryBox(
             if (t.running) {
                 Spacer(Modifier.width(12.dp)); CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Tokens.Ink)
                 // A try that hangs (a slow model, a stuck connection) can always be stopped, then run again.
-                Spacer(Modifier.width(8.dp)); TextAction(stringResource(UiR.string.action_cancel), Tokens.SkyDeep, onCancel)
+                Spacer(Modifier.width(8.dp)); TextAction(stringResource(UiR.string.action_cancel), Tokens.AccentText, onCancel)
             }
         }
         t.output?.let {
@@ -422,10 +422,10 @@ internal fun TryBox(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(msg, style = MaterialTheme.typography.bodySmall, color = Tokens.ErrorText, modifier = Modifier.weight(1f))
                 when (action) {
-                    Action.ADD_KEY -> TextAction(stringResource(UiR.string.action_add_key), Tokens.SkyDeep) { onAddKey(f.engine) }
-                    Action.USE_ON_DEVICE -> TextAction(stringResource(UiR.string.action_use_on_device), Tokens.SkyDeep, onUseOnDevice)
+                    Action.ADD_KEY -> TextAction(stringResource(UiR.string.action_add_key), Tokens.AccentText) { onAddKey(f.engine) }
+                    Action.USE_ON_DEVICE -> TextAction(stringResource(UiR.string.action_use_on_device), Tokens.AccentText, onUseOnDevice)
                     Action.DOWNLOAD_PACK -> (f as? EngineFailure.PackMissing)?.let { m ->
-                        TextAction(stringResource(UiR.string.action_download), Tokens.SkyDeep) { onDownloadPacks(m.tags) }
+                        TextAction(stringResource(UiR.string.action_download), Tokens.AccentText) { onDownloadPacks(m.tags) }
                     }
                     Action.NONE -> Unit
                 }

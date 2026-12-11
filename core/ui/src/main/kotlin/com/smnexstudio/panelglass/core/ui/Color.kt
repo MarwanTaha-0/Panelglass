@@ -43,13 +43,13 @@ data class PanelglassColors(
      * pale to read as a word (the link teal measured 2.6:1, the lavender 2.1:1), so text asks for this instead: the same
      * hue walked toward the ink until it clears [TEXT_CONTRAST].
      */
-    val accentText: Color get() = readableText(skyDeep, card)
+    val accentText: Color get() = readableTextOn(skyDeep, listOf(card, bg))
 
     /** The same for [yellow], for the places that draw a word in the accent itself. */
-    val accentTextOnYellow: Color get() = readableText(yellow, card)
+    val accentTextOnYellow: Color get() = readableTextOn(yellow, listOf(card, bg))
 
     /** Error as text: the fill error is picked to be seen as a shape, not to be read as a sentence on a pale card. */
-    val errorText: Color get() = readableText(error, card)
+    val errorText: Color get() = readableTextOn(error, listOf(card, bg))
 
     /**
      * The one colour that means a thing cannot be undone, and nothing else in the app uses it.
@@ -66,9 +66,10 @@ data class PanelglassColors(
      *
      * [inkFaint] is the colour those were drawn in, and it is a hairline colour: 2.6:1 on a white card, well under the
      * 4.5:1 a sentence needs, and under the 3:1 even an icon needs. Walked from the same colour until it clears
-     * [TEXT_CONTRAST] on both surfaces it can land on, so a theme keeps its own temperature instead of gaining a grey.
+     * [TEXT_CONTRAST] on every surface it can land on - the card, the ground behind it, and the tint a chip or a badge
+     * is drawn on - so a theme keeps its own temperature instead of gaining a grey.
      */
-    val mutedText: Color get() = readableTextOn(inkFaint, listOf(card, bg))
+    val mutedText: Color get() = readableTextOn(inkFaint, listOf(card, bg, yellowTint))
 }
 
 /** WCAG 2.1 contrast ratio between two opaque colours. */
@@ -339,7 +340,9 @@ private val PrivateWindowBase = PanelglassColors(
     ink = Color(0xFF0B0D10),
     inkRaised = Color(0xFF1C2027),
     inkSoft = Color(0xFFA7AEB8),
-    inkFaint = Color(0xFF7C848F),
+    // The quiet line and the off-state glyphs of this window are drawn on the night itself, not on a pale card, so the
+    // hairline is set for that ground: the four nights sit between 4.6:1 and 5.7:1 under this one.
+    inkFaint = Color(0xFF949DA9),
     yellow = Color(0xFFFFD24A),
     yellowDeep = Color(0xFFF0B21F),
     yellowTint = Color(0xFF23262C),

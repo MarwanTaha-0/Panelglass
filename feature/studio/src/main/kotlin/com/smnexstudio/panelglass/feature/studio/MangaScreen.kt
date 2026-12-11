@@ -573,7 +573,7 @@ fun MangaScreen(
                 Row(verticalAlignment = Alignment.Bottom) {
                     SectionLabel(stringResource(UiR.string.studio_chapters_section), Modifier.weight(1f))
                     if (chapters.size > 1) Text(
-                        stringResource(UiR.string.studio_reorder_hint), style = MaterialTheme.typography.bodySmall, color = Tokens.InkFaint,
+                        stringResource(UiR.string.studio_reorder_hint), style = MaterialTheme.typography.bodySmall, color = Tokens.MutedText,
                         modifier = Modifier.padding(end = 20.dp, bottom = 8.dp),
                     )
                 }
@@ -768,7 +768,12 @@ private fun Hero(m: Manga, cover: MangaCover, onChangeCover: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         Box(Modifier.size(width = 132.dp, height = 198.dp)) {
             val shape = RoundedCornerShape(14.dp)
-            Box(Modifier.matchParentSize().clip(shape).background(Tokens.Border).border(1.dp, Tokens.Border, shape).clickable(onClick = onChangeCover)) {
+            // A shortcut, not a second control: the camera badge is the named one, and two unnamed-or-twice-named
+            // targets over the same picture is one more stop for TalkBack and no new answer.
+            Box(
+                Modifier.matchParentSize().clip(shape).background(Tokens.Border).border(1.dp, Tokens.Border, shape)
+                    .clearAndSetSemantics { }.clickable(onClick = onChangeCover),
+            ) {
                 if (cover.file != null) PageThumb(cover.file, Modifier.matchParentSize(), targetDp = 220)
                 else Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) { IconTile(m.title, size = 56, radius = 14) }
                 if (cover.file != null && !cover.custom) Badge(stringResource(UiR.string.studio_cover_page_badge), Modifier.align(Alignment.BottomStart).padding(8.dp))
@@ -806,7 +811,7 @@ private fun Detail(label: String, value: String, dot: Color? = null, names: Bool
     Row(verticalAlignment = Alignment.Top) {
         Text(
             label.uppercase(), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 11.sp, letterSpacing = 1.sp,
-            color = Tokens.InkFaint, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = Tokens.MutedText, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.widthIn(min = 66.dp).padding(end = 10.dp, top = 3.dp),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -910,13 +915,13 @@ internal fun SummaryCard(
                     // instead of letting the paragraph's direction move it to the front of the sentence.
                     bidiIsolated(shown).ifBlank { stringResource(UiR.string.studio_summary_empty) },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (shown.isBlank()) Tokens.InkFaint else Tokens.Ink, maxLines = 6, overflow = TextOverflow.Ellipsis,
+                    color = if (shown.isBlank()) Tokens.MutedText else Tokens.Ink, maxLines = 6, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 4.dp),
                 )
                 if (fileSummary.isNotBlank()) {
                     Text(
                         stringResource(UiR.string.studio_summary_from_file), fontFamily = Jakarta, fontSize = 11.sp,
-                        color = Tokens.InkFaint, modifier = Modifier.padding(top = 4.dp),
+                        color = Tokens.MutedText, modifier = Modifier.padding(top = 4.dp),
                     )
                 }
                 // The translation sits under the words it came from, never in place of them: he asked for the summary

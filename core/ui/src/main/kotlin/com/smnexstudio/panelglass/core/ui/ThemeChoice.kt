@@ -3,6 +3,8 @@ package com.smnexstudio.panelglass.core.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -82,7 +84,7 @@ fun ThemeChoiceCard(
             .clip(shape)
             .background(palette.card)
             .border(if (selected) 2.dp else 1.dp, if (selected) palette.yellow else palette.border, shape)
-            .clickable(onClick = onClick)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(10.dp),
     ) {
         Row(Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(10.dp))) {
@@ -150,7 +152,7 @@ fun PrivateTintChoice(
                     .clip(shape)
                     .background(palette.ink)
                     .border(if (chosen) 2.dp else 1.dp, if (chosen) palette.yellow else palette.border, shape)
-                    .clickable { onSelect(tint) }
+                    .selectable(selected = chosen, role = Role.RadioButton, onClick = { onSelect(tint) })
                     .padding(horizontal = 6.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

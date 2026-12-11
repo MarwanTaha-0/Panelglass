@@ -559,6 +559,9 @@ fun ReaderScreen(
             ) {
                 Text(
                     numberedPlural(UiR.plurals.reader_blocked, ui.blockedCount, ui.blockedCount),
+                    // The hairline, not the muted token: this line is drawn on the reader's dark chrome, and the
+                    // private window runs its palette the other way round - its "ground" is the light type and its card
+                    // is the night - so a colour walked to clear a pale surface lands dark on the one it sits on here.
                     style = MaterialTheme.typography.labelSmall, color = Tokens.InkFaint,
                     modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )

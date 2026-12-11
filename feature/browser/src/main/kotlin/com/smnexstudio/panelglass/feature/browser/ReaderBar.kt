@@ -77,6 +77,7 @@ internal fun ReaderBarActive(
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (error != null && !working) Tokens.Error else Tokens.Bg,
             )
+            // Drawn on the reader's dark bar, and on the private window's night: the hairline is the colour for it.
             Text(note ?: engineLabel, style = MaterialTheme.typography.labelSmall, color = Tokens.InkFaint)
         }
         // The hidden window is offered only where prepare-ahead has nothing to fetch, and only as an icon: the top line

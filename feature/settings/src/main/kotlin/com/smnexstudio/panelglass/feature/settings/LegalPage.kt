@@ -107,7 +107,7 @@ private fun MdBlockView(block: MarkdownLite.Block) {
 /** Spans as styled text; links open through the platform's URI handler (the browser). */
 @Composable
 private fun annotated(spans: List<MarkdownLite.Span>): AnnotatedString {
-    val link = TextLinkStyles(SpanStyle(color = Tokens.SkyDeep, textDecoration = TextDecoration.Underline))
+    val link = TextLinkStyles(SpanStyle(color = Tokens.AccentText, textDecoration = TextDecoration.Underline))
     return buildAnnotatedString {
         for (s in spans) {
             val style = SpanStyle(

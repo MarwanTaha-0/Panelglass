@@ -138,7 +138,7 @@ private fun MangaFields(
             }
         }
         if (withCover) Text(
-            stringResource(UiR.string.studio_cover_optional_note), style = MaterialTheme.typography.bodySmall, color = Tokens.InkFaint,
+            stringResource(UiR.string.studio_cover_optional_note), style = MaterialTheme.typography.bodySmall, color = Tokens.MutedText,
             modifier = Modifier.padding(top = 6.dp),
         )
         Spacer(Modifier.height(8.dp))
@@ -147,7 +147,7 @@ private fun MangaFields(
             Spacer(Modifier.width(8.dp))
             StudioField(draft.artist, { draft = draft.copy(artist = it) }, stringResource(UiR.string.studio_field_artist), Modifier.weight(1f))
         }
-        Text(stringResource(UiR.string.studio_field_names_hint), style = MaterialTheme.typography.bodySmall, color = Tokens.InkFaint, modifier = Modifier.padding(top = 4.dp))
+        Text(stringResource(UiR.string.studio_field_names_hint), style = MaterialTheme.typography.bodySmall, color = Tokens.MutedText, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(8.dp))
         StudioField(draft.genres, { draft = draft.copy(genres = it) }, stringResource(UiR.string.studio_field_genres))
         Spacer(Modifier.height(8.dp))

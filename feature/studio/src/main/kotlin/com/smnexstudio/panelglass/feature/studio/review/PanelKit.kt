@@ -7,8 +7,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -96,7 +99,8 @@ internal fun <T> OptionGroup(options: List<T>, selected: T?, label: @Composable 
             val on = o == selected
             Box(
                 Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (on) Tokens.Card else Color.Transparent)
-                    .clickable { onSelect(o) }.padding(vertical = 9.dp, horizontal = 6.dp),
+                    .selectable(selected = on, role = Role.RadioButton, onClick = { onSelect(o) })
+                    .padding(vertical = 9.dp, horizontal = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(label(o), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 12.5.sp, color = if (on) Tokens.Ink else Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -114,7 +118,9 @@ internal fun ToggleGroup(items: List<ToggleItem>, modifier: Modifier = Modifier)
         for (t in items) {
             Box(
                 Modifier.size(width = 44.dp, height = 36.dp).clip(RoundedCornerShape(9.dp)).background(if (t.on) Tokens.Ink else Color.Transparent)
-                    .clickable(onClickLabel = t.description, onClick = t.onClick),
+                    // "B" is a shape, not a name: the switch says what it switches.
+                    .toggleable(value = t.on, role = Role.Checkbox, onValueChange = { t.onClick() })
+                    .semantics { contentDescription = t.description },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

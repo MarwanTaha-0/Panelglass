@@ -118,7 +118,7 @@ internal fun OperationsList(
         )
         if (rows.isEmpty()) {
             Text(
-                stringResource(UiR.string.running_empty), fontSize = 13.sp, color = Tokens.InkFaint,
+                stringResource(UiR.string.running_empty), fontSize = 13.sp, color = Tokens.MutedText,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
             return@Column
