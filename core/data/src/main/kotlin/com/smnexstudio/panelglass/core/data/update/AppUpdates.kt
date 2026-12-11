@@ -191,7 +191,12 @@ class AppUpdates internal constructor(
             clearSpent()
             if (debuggable || !settings.current().autoUpdateCheck) return@launch
             val at = now()
-            if (at - settings.updateCheckedAt() < CHECK_EVERY_MS) return@launch
+            // A check is due unless one ran inside the last day. A negative gap means the clock was set back after the
+            // last check (a wrong phone clock, a date set by hand, a restore), and "less than a day since" would then
+            // be true for as long as the clock takes to catch up - a year of app starts that never asked GitHub
+            // anything. So only a gap that is genuinely inside the day holds the check back.
+            val since = at - settings.updateCheckedAt()
+            if (since in 0 until CHECK_EVERY_MS) return@launch
             val release = runCatching { latest() }.getOrNull() ?: return@launch
             settings.setUpdateCheckedAt(at)
             if (ReleaseInfo.isNewer(release.version, currentVersion)) {

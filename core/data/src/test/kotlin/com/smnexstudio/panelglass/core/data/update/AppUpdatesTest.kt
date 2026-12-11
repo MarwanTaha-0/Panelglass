@@ -342,4 +342,20 @@ class AppUpdatesTest {
         const val KEY = "app-update"
         fun sha(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     }
+
+    /**
+     * The phone's clock set back after a check: a month of app starts with no question asked.
+     *
+     * "Less than a day since the last check" was a plain subtraction, so a clock put back a month made that true for a
+     * month, and the app never looked for a new release until the clock caught up. A gap that is negative is a clock
+     * that was changed, not a recent check.
+     */
+    @Test fun aClockSetBackwardsDoesNotStopTheStartupCheck() = runBlocking<Unit> {
+        serveLatest(release("0.3.0"))
+        settings.setUpdateCheckedAt(clock + 30L * 24 * 60 * 60 * 1000)
+        val u = updates(installed = "0.2.0")
+        u.checkOnStart(); u.idle()
+        assertTrue("a clock set back left the app with no update check", u.state.value is UpdateState.Available)
+        assertEquals("the check is remembered at the time it ran", clock, settings.updateCheckedAt())
+    }
 }
