@@ -456,4 +456,30 @@ class StudioTrashTest {
             root.setWritable(true)
         }
     }
+
+    /**
+     * The phone's clock set back, and the trash's age limit read against it.
+     *
+     * An entry deleted at a time the clock now reads as the future is younger than its limit, not older: the subtraction
+     * is negative, and nothing may be removed on the strength of it.
+     */
+    @Test
+    fun aClockSetBackwardsRemovesNothingFromTheTrash() {
+        val trash = StudioTrash(files)
+        val entry = TrashEntry("a", TrashKind.MANGA, "A", deletedAt = 10 * day, bytes = 1, pages = 1)
+        val (kept, sweep) = trash.sweep(
+            listOf(entry), now = 10 * day - 365 * day, keepMs = 15 * day, capBytes = 1L shl 30,
+        )
+        assertEquals(listOf("a"), kept.map { it.id })
+        assertTrue("a clock set back made an entry look old enough to delete", sweep.removed.isEmpty())
+    }
+
+    /** The same clock, on the sweep's other half: a directory written in the future is not the leftover of a delete. */
+    @Test
+    fun aDirectoryWrittenInTheFutureIsNotTreatedAsALeftover() {
+        val trash = StudioTrash(files)
+        files.trashDir("future").apply { mkdirs() }.setLastModified(System.currentTimeMillis() + 365 * day)
+        assertTrue("a directory from the future looked unclaimed", trash.unclaimed(emptyList()).isEmpty())
+        assertFalse(trash.orphans(emptyList()).contains("future"))
+    }
 }
