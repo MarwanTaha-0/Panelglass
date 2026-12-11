@@ -246,10 +246,15 @@ fun PageCanvas(
         }.filter { it.second <= handleHit }.minByOrNull { it.second }?.first
     }
 
-    // A new page (or the first layout) resets the view; a new size keeps it.
-    LaunchedEffect(tiles, size) {
+    // A new page (or the first layout) resets the view; a new size keeps it. "New page" is the page's own identity, not
+    // its size: the pages of one chapter are usually the same size, and reading the size left the view scrolled where the
+    // page he came from was, instead of at the top of the one he turned to.
+    var laidOutFor by remember { mutableStateOf<Any?>(null) }
+    LaunchedEffect(tiles, size, pageKey) {
         val t = tiles ?: return@LaunchedEffect
-        state.layout(t.pageW, t.pageH, size.width, size.height, newPage = state.transform?.let { it.pageW != t.pageW.toFloat() || it.pageH != t.pageH.toFloat() } ?: true)
+        val newPage = laidOutFor != pageKey || state.transform == null
+        laidOutFor = pageKey
+        state.layout(t.pageW, t.pageH, size.width, size.height, newPage)
     }
     LaunchedEffect(pageKey) { draft = null }
 
