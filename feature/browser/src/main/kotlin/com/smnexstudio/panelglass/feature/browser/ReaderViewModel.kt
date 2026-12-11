@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import com.smnexstudio.panelglass.core.pipeline.RegionOfInterest
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.Site
-import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.model.TranslateConfig
 import com.smnexstudio.panelglass.core.model.WebUrl
 import com.smnexstudio.panelglass.core.pipeline.TranslationPipeline
@@ -522,10 +521,11 @@ class ReaderViewModel @Inject constructor(
         val image = pageImage(identity) ?: return emptyList<String>() to false
         val bitmap = image.bitmap
         return try {
-            // The reader never translates sound effects, in either window: their translations are what the shared
-            // table holds, and the reading path is where that table grows. Studio keeps the setting's own answer.
+            // The reader keeps the setting's own answer (Settings › Languages & notes › Sound effects). A private
+            // window is forced to Skip inside the pipeline, so an effect is never rewritten on a page the user asked
+            // not to keep.
             val lines = pipeline.translate(
-                ImageSource.Native(bitmap), cfg.copy(sfxMode = SfxMode.SKIP), imageId = identity,
+                ImageSource.Native(bitmap), cfg, imageId = identity,
                 privatePage = privateWindow, onPatch = {},
             ).fold(
                 onSuccess = { result -> result.contextPairs.map { it.translation } },
@@ -847,7 +847,7 @@ class ReaderViewModel @Inject constructor(
         var failure: EngineFailure? = null
         try {
             val result = pipeline.translate(
-                ImageSource.Native(c.bitmap), cfg.copy(sfxMode = SfxMode.SKIP), imageId = "screen", roi = roi, bypassCache = bypass,
+                ImageSource.Native(c.bitmap), cfg, imageId = "screen", roi = roi, bypassCache = bypass,
                 // A private window's page is written to its own store, which the close deletes whole.
                 privatePage = privateWindow,
             ) { patch ->
