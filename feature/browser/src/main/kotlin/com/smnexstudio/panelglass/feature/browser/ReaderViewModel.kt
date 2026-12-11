@@ -1319,6 +1319,27 @@ class ReaderViewModel @Inject constructor(
     }
 
     /**
+     * Attaches a private window: its store is emptied first, then the page loads.
+     *
+     * The order is the promise - a page must never open into what the last session left in the profile - and it belongs
+     * to this view model rather than to the screen's composition, which is cancelled the moment he leaves.
+     */
+    fun attachPrivate(
+        webView: WebView,
+        store: PrivateBrowserStore?,
+        requestedUrl: String,
+        siteId: Long? = null,
+        external: Boolean = false,
+    ) {
+        // Owned from here on: whatever happens to the coroutine below, [onCleared] destroys it.
+        web = webView
+        viewModelScope.launch {
+            store?.open()
+            attach(webView, requestedUrl, siteId, external, privateWindow = true)
+        }
+    }
+
+    /**
      * [external]: [requestedUrl] came from another app's intent. Such a page is never translated on open, whatever
      * translate-on-open says, or any installed app could spend the user's provider quota on a page of its choosing.
      */

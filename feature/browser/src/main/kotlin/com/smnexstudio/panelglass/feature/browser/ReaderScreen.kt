@@ -332,10 +332,10 @@ fun ReaderScreen(
                 // moment one exists. So the open runs here, not before the window: delete the profile if the platform
                 // still allows it, then clear what the last session left inside it, and only then let the page load.
                 // Attaching first would load the page into a profile that still holds the previous session.
-                scope.launch {
-                    privateStore?.open()
-                    vm.attach(this@apply, initialUrl, initialSiteId, initialExternal, initialPrivate)
-                }
+                // The open and the attach run in the view model, not in this composition: a scope that dies with the
+                // screen can be cancelled between the WebView's creation and its attach, and the view would then be
+                // owned by nobody - alive, unloaded, and never destroyed.
+                vm.attachPrivate(this@apply, privateStore, initialUrl, initialSiteId, initialExternal)
             } else {
                 vm.attach(this, initialUrl, initialSiteId, initialExternal, initialPrivate)
             }
