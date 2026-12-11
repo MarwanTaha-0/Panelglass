@@ -189,6 +189,25 @@ class StudioTrashTest {
         assertEquals(emptyList<Any>(), repo.trashEntries.value)
     }
 
+    @Test fun aCoverThatWasHalfWrittenGoesWithTheCoverItNeverBecame() = runBlocking {
+        val dao = db.studio()
+        val mangaId = series(pages = 2)
+        files.cover(mangaId).parentFile?.mkdirs()
+        files.cover(mangaId).writeText("cover")
+        // A save killed between the write and the rename leaves `covers/<id>.jpg.part`, which no screen can show.
+        val half = File(files.cover(mangaId).path + StudioFiles.COVER_PART).apply { writeText("half") }
+
+        repo.deleteManga(dao.manga(mangaId)!!)
+        val entry = repo.trashEntries.value.single()
+
+        assertTrue("the cover itself went", File(files.trashDir(entry.id), StudioFiles.COVER_IN_TRASH).isFile)
+        assertFalse(
+            "half a cover is not carried into the trash",
+            File(files.trashDir(entry.id), StudioFiles.COVER_IN_TRASH + StudioFiles.COVER_PART).exists(),
+        )
+        assertFalse("and it is gone from the covers", half.exists())
+    }
+
     @Test fun aRestoreThatCannotMoveItsFilesBackPutsNothingBackAndKeepsTheEntry() = runBlocking {
         val dao = db.studio()
         val mangaId = series(pages = 2)

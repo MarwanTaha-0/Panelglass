@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.net.Uri
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -95,6 +96,9 @@ class Covers @Inject constructor(
 
     fun file(mangaId: Long): File = repo.files.cover(mangaId)
 
+    /** Where a cover is written before it is renamed into place; a kill between the two leaves it here. */
+    private fun partial(mangaId: Long): File = File(file(mangaId).path + StudioFiles.COVER_PART)
+
     /** The custom cover when there is one. */
     fun custom(mangaId: Long): File? = file(mangaId).takeIf { it.isFile && it.length() > 0 }
 
@@ -124,7 +128,7 @@ class Covers @Inject constructor(
         val bytes = bytes(source, biasX, biasY) ?: return@withContext false
         val target = file(mangaId)
         target.parentFile?.mkdirs()
-        val tmp = File(target.path + ".part")
+        val tmp = partial(mangaId)
         tmp.outputStream().buffered().use { it.write(bytes) }
         // The cover that is already there stays until the new one replaces it in one step: deleting it first is a cover
         // lost to a rename that failed, and the folder then falls back to the first page with nothing to say why.
@@ -140,7 +144,11 @@ class Covers @Inject constructor(
 
     /** Back to the first page. */
     suspend fun clear(mangaId: Long) {
-        withContext(Dispatchers.IO) { file(mangaId).delete() }
+        withContext(Dispatchers.IO) {
+            // Half a cover of a save the process did not survive: no screen can show it, and nothing else deletes it.
+            partial(mangaId).delete()
+            file(mangaId).delete()
+        }
         version.value++
     }
 

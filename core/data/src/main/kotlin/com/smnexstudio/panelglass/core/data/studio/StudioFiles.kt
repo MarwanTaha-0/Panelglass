@@ -149,6 +149,9 @@ class StudioFiles(
 
     /** The series' cover into its trash entry, so a restore brings the cover back too. */
     fun moveCoverToTrash(entryId: String, mangaId: Long): Boolean {
+        // A cover that was being written when the app died is not a cover: it is deleted here rather than carried into
+        // the trash, where a restore would put half a picture back as the series' cover.
+        File(cover(mangaId).path + COVER_PART).delete()
         val from = cover(mangaId)
         if (!from.exists()) return false
         val to = File(trashDir(entryId), COVER_IN_TRASH)
@@ -200,6 +203,8 @@ class StudioFiles(
         const val TRASH = "trash"
         /** A trashed series' cover inside its entry (`trash/<entryId>/cover.jpg`). */
         const val COVER_IN_TRASH = "cover.jpg"
+        /** A cover being written sits at `covers/<mangaId>.jpg.part` until it is renamed into place. */
+        const val COVER_PART = ".part"
         const val ORIGINAL = "original"
         /** The page with the source text removed (rebuilt from the original, the bubbles and the strokes). */
         const val CLEAN = "clean.png"
