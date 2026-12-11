@@ -32,30 +32,22 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      # Robolectric fetches its native runtime jar itself, outside Gradle, and a fresh runner met Maven Central's rate
-      # limit three runs in a row (429). That failure arrives as an AssertionError inside MavenArtifactFetcher, which
-      # reads like a broken test rather than a download. Its own directory is cached here, keyed on the version file so a
-      # Robolectric bump starts a fresh download instead of reusing a stale one.
-      - name: Cache Robolectric's downloaded runtime
-        uses: actions/cache@v4
-        with:
-          path: ~/.robolectric
-          key: robolectric-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
-
       # :core:model is plain Kotlin: its tests run under `test`, which testDebugUnitTest does not include. --continue
       # runs every module's tests even when one fails, so the report covers all of them; the job fails at the end.
       #
-      # The -D flags are for the same rate limit, one on each side of it. Robolectric downloads through the mirror below
-      # into the cached directory instead of re-fetching from Maven Central every run; and Gradle itself retries a
-      # dependency it could not fetch, where the default is no retry at all, so a single 429 failed the whole job. The
-      # Gradle home's dependency cache from setup-gradle is what makes the retry find what an earlier run downloaded.
+      # The -D flags are for Maven Central's rate limit, which a fresh runner meets with a 429. Gradle retries a
+      # dependency it could not fetch, where the default is no retry at all, so one 429 no longer fails the whole job,
+      # and the Gradle home's dependency cache from setup-gradle is what the retry finds.
+      #
+      # Robolectric's own runtime jar is no longer a download at test time: build.gradle.kts resolves the three jars with
+      # Gradle (retries, cached home) into build/robolectric-runtime and runs Robolectric offline against it. Its
+      # downloader knew nothing about Gradle's retry, and a 429 there arrived as an AssertionError inside
+      # MavenArtifactFetcher, which reads like a broken test rather than a rate limit.
       - name: Unit tests
         id: tests
         continue-on-error: true
         run: >
           ./gradlew
-          -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
-          -Drobolectric.dependency.dir=$HOME/.robolectric
           -Dorg.gradle.internal.repository.max.retries=5
           -Dorg.gradle.internal.repository.initial.backoff=1000
           testDebugUnitTest :core:model:test --continue --no-configuration-cache

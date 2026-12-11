@@ -108,29 +108,16 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      # Robolectric downloads the Android runtime jars it draws with from Maven Central inside the test JVM, where
-      # Gradle's own repository retry does not reach. Run 203 lost every screenshot to that fetch, three attempts
-      # running, on a night when the same job had just passed. Warming its local repository first means the fetch
-      # never happens: these are the three jars its SDK 31, 34 and default tests ask for.
-      - name: Warm Robolectric's runtime jars
+      # Gradle's own resolution of the test classpaths is warmed here, with the same bounded patience the tests job
+      # uses: run 220 lost the whole screenshots job to a 429 on nativeruntime-dist-compat. A failure here is not a
+      # failure of the commit, because the draw step resolves it again.
+      #
+      # Robolectric's runtime jars are no longer downloaded here or at test time: build.gradle.kts resolves them with
+      # Gradle into build/robolectric-runtime and every test task runs Robolectric offline against that directory. The
+      # curl warm-up that used to live in this step lost the race it was written for - run 257 skipped the SDK 34 jar on
+      # a 429 and the tests fetched it themselves and failed.
+      - name: Warm the test classpaths
         run: |
-          set -euo pipefail
-          base="$HOME/.m2/repository/org/robolectric/android-all-instrumented"
-          # Bounded on purpose. Maven Central answers 429 here when this workflow's jobs resolve at once, and it sends a
-          # Retry-After that curl honours in full: with only --retry set, that rate limit parked two jobs for twenty
-          # minutes with no output. --retry-max-time caps the wait, and a jar that does not arrive is not a failure,
-          # because Robolectric fetches it itself when the tests ask for it. This step only saves that fetch.
-          for v in 12-robolectric-7732740-i7 14-robolectric-10818077-i7 15-robolectric-12650502-i7; do
-            mkdir -p "$base/$v"
-            curl -fsSL --connect-timeout 10 --max-time 90 --retry 2 --retry-delay 3 --retry-max-time 30 \
-              -o "$base/$v/android-all-instrumented-$v.jar" \
-              "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$v/android-all-instrumented-$v.jar" \
-              || echo "warm-up skipped $v"
-          done
-          ls -l "$base"/*/*.jar || true
-          # Gradle's own resolution of the test classpaths is warmed here too, with the same bounded patience the tests
-          # job uses: run 220 lost the whole screenshots job to a 429 on nativeruntime-dist-compat, a jar this step had
-          # never asked for. A failure here is not a failure of the commit, because the draw step resolves it again.
           ./gradlew :feature:studio:compileDebugUnitTestKotlin :feature:browser:compileDebugUnitTestKotlin \
             --no-configuration-cache -q \
             -Dorg.gradle.internal.repository.max.retries=5 \
@@ -191,30 +178,6 @@ jobs:
           java-version: "21"
 
       - uses: gradle/actions/setup-gradle@v4
-
-      # Robolectric fetches the Android runtime jars it draws with from Maven Central inside the test JVM, where Gradle's
-      # own repository retry does not reach: run 196 lost all twenty renders to one IOException on that fetch. The step
-      # is retried as a whole instead, and only a render that fails three times is reported as a failing commit.
-      # Robolectric downloads the Android runtime jars it draws with from Maven Central inside the test JVM, where
-      # Gradle's own repository retry does not reach. Run 203 lost every screenshot to that fetch, three attempts
-      # running, on a night when the same job had just passed. Warming its local repository first means the fetch
-      # never happens: these are the three jars its SDK 31, 34 and default tests ask for.
-      - name: Warm Robolectric's runtime jars
-        run: |
-          set -euo pipefail
-          base="$HOME/.m2/repository/org/robolectric/android-all-instrumented"
-          # Bounded on purpose. Maven Central answers 429 here when this workflow's jobs resolve at once, and it sends a
-          # Retry-After that curl honours in full: with only --retry set, that rate limit parked two jobs for twenty
-          # minutes with no output. --retry-max-time caps the wait, and a jar that does not arrive is not a failure,
-          # because Robolectric fetches it itself when the tests ask for it. This step only saves that fetch.
-          for v in 12-robolectric-7732740-i7 14-robolectric-10818077-i7 15-robolectric-12650502-i7; do
-            mkdir -p "$base/$v"
-            curl -fsSL --connect-timeout 10 --max-time 90 --retry 2 --retry-delay 3 --retry-max-time 30 \
-              -o "$base/$v/android-all-instrumented-$v.jar" \
-              "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$v/android-all-instrumented-$v.jar" \
-              || echo "warm-up skipped $v"
-          done
-          ls -l "$base"/*/*.jar || true
 
       - name: Draw the screens
         run: |
