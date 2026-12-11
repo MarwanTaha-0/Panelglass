@@ -50,6 +50,11 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/debug.keystore"
           echo "PANELGLASS_DEBUG_KEYSTORE_FILE=$RUNNER_TEMP/debug.keystore" >> "$GITHUB_ENV"
 
+      # Ten attempts with a three-second first pause: run 341 lost the tests job while Maven Central answered 429 to
+      # junit-jupiter and mockwebserver for the whole six-attempt loop, because nine runs were resolving the same
+      # dependencies at once. Five retries and a one-second pause were sized for a blip, not for a rate limit that
+      # outlasts a minute. The attempt loops below are unchanged; this only makes each attempt wait longer.
+      #
       # The same retry the tests job uses, for the same reason: run 196 failed here on a plugin portal fetch that would
       # have cleared on the next try, and run 238 failed here on the KSP plugin itself - "was not found in any of the
       # following sources" - which is the rate limit landing on a plugin fetch rather than a dependency one. Gradle's
@@ -63,8 +68,8 @@ jobs:
           # lasted hours. A re-run costs more than waiting does. The job's own 90-minute timeout still bounds it.
           for attempt in 1 2 3 4 5 6; do
             if ./gradlew :app:assembleDebug --no-configuration-cache --stacktrace \
-                -Dorg.gradle.internal.repository.max.retries=5 \
-                -Dorg.gradle.internal.repository.initial.backoff=1000 > "$log" 2>&1; then
+                -Dorg.gradle.internal.repository.max.retries=10 \
+                -Dorg.gradle.internal.repository.initial.backoff=3000 > "$log" 2>&1; then
               cat "$log"
               exit 0
             fi
@@ -153,8 +158,8 @@ jobs:
         run: |
           ./gradlew :feature:studio:compileDebugUnitTestKotlin :feature:browser:compileDebugUnitTestKotlin \
             --no-configuration-cache -q \
-            -Dorg.gradle.internal.repository.max.retries=5 \
-            -Dorg.gradle.internal.repository.initial.backoff=1000 || echo "classpath warm-up skipped"
+            -Dorg.gradle.internal.repository.max.retries=10 \
+            -Dorg.gradle.internal.repository.initial.backoff=3000 || echo "classpath warm-up skipped"
 
       # The same retry and backoff ci.yml uses: Maven Central answers 429 when this workflow's three jobs resolve the
       # same dependencies at once, and a rate limit that clears in a second must not be reported as a failing commit.
@@ -169,8 +174,8 @@ jobs:
           for attempt in 1 2 3 4 5 6; do
             if ./gradlew testDebugUnitTest :core:model:test ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
                 --no-configuration-cache --stacktrace \
-                -Dorg.gradle.internal.repository.max.retries=5 \
-                -Dorg.gradle.internal.repository.initial.backoff=1000 > "$log" 2>&1; then
+                -Dorg.gradle.internal.repository.max.retries=10 \
+                -Dorg.gradle.internal.repository.initial.backoff=3000 > "$log" 2>&1; then
               cat "$log"
               exit 0
             fi
@@ -249,8 +254,8 @@ jobs:
           ./gradlew :feature:studio:compileDebugUnitTestKotlin :feature:browser:compileDebugUnitTestKotlin \
             :robolectricRuntimeJars ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
             --no-configuration-cache -q \
-            -Dorg.gradle.internal.repository.max.retries=5 \
-            -Dorg.gradle.internal.repository.initial.backoff=2000 || echo "classpath warm-up skipped"
+            -Dorg.gradle.internal.repository.max.retries=10 \
+            -Dorg.gradle.internal.repository.initial.backoff=3000 || echo "classpath warm-up skipped"
 
       - name: Draw the screens
         run: |
@@ -262,8 +267,8 @@ jobs:
                 --tests '*GateScreenshotTest*' \
                 --tests 'com.smnexstudio.panelglass.feature.browser.ReaderBar*ScreenshotTest' \
                 --no-configuration-cache --stacktrace \
-                -Dorg.gradle.internal.repository.max.retries=5 \
-                -Dorg.gradle.internal.repository.initial.backoff=1000; then
+                -Dorg.gradle.internal.repository.max.retries=10 \
+                -Dorg.gradle.internal.repository.initial.backoff=3000; then
               exit 0
             fi
             # Maven Central answers 429 to this job's download of the Robolectric runtime jar, and a rate limit that
