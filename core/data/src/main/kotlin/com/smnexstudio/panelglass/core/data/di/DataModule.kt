@@ -23,11 +23,22 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object DataModule {
 
+    /**
+     * The library, and the one rule about it: an old file is only rebuilt when the app has no way to read it.
+     *
+     * `fallbackToDestructiveMigration(true)` rebuilt the whole database - every series, chapter, page and its lettering -
+     * for any version without a migration at all, so a forgotten migration for the version just written silently emptied
+     * the library on the first launch after an update. The two cases the fallback is really for are named instead:
+     * versions 1 and 2 predate the Studio tables and nothing can migrate them, and a newer file from a later build
+     * cannot be read by an older one. Every version from 3 up has a migration in [PanelglassDb.MIGRATIONS], and a gap
+     * there now fails the open instead of deleting what the user made.
+     */
     @Provides @Singleton
     fun db(@ApplicationContext ctx: Context): PanelglassDb =
         Room.databaseBuilder(ctx, PanelglassDb::class.java, "panelglass.db")
             .addMigrations(*PanelglassDb.MIGRATIONS)
-            .fallbackToDestructiveMigration(true)
+            .fallbackToDestructiveMigrationFrom(true, 1, 2)
+            .fallbackToDestructiveMigrationOnDowngrade(true)
             .build()
 
     @Provides @Singleton

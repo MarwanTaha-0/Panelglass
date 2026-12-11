@@ -48,7 +48,13 @@ abstract class PanelglassDb : RoomDatabase() {
     abstract fun userFonts(): UserFontDao
 
     companion object {
-        /** Every migration, in order. A version without a path here is rebuilt empty (`fallbackToDestructiveMigration`). */
+        /**
+         * Every migration, in order.
+         *
+         * Versions 1 and 2 predate the Studio tables and are the only ones rebuilt empty
+         * (`fallbackToDestructiveMigrationFrom(true, 1, 2)` in `DataModule`). A version from 3 up with no path here is a
+         * gap: the open fails rather than the library being deleted. `MigrationPathTest` holds both halves of that.
+         */
         val MIGRATIONS: Array<Migration> get() =
             arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
     }
