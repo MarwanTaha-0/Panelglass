@@ -237,8 +237,16 @@ fun ReaderScreen(
     // Back from Settings the view model still has the page (hostedWebView): no reload, same scroll, same patches.
     // The private window's store, decided per open: a profile of its own where the device can keep one, the app's jar
     // where it cannot. Ordinary reading never asks, so it never pays for the check.
+    // The store needs the window's own WebView: every surface it clears is reached through it, so a store built without
+    // one reports success while clearing nothing. The WebView is made below, so the store is handed a holder that it
+    // reads at the moment it needs the view rather than a null captured now.
+    val privateWebView = remember { mutableStateOf<WebView?>(null) }
     val privateStore = remember(initialPrivate) {
-        if (initialPrivate) PrivateBrowserStores.forDevice(context, vm.privatePatches).store else null
+        if (initialPrivate) {
+            PrivateBrowserStores.forDevice(context, vm.privatePatches, currentWebView = { privateWebView.value }).store
+        } else {
+            null
+        }
     }
     // Page images behind a login ask the window's own store, not the app's jar, for as long as this window exists.
     LaunchedEffect(privateStore) { if (initialPrivate) vm.useStoreCookies(privateStore) }
@@ -302,6 +310,7 @@ fun ReaderScreen(
                 if (e.actionMasked == android.view.MotionEvent.ACTION_UP) vm.onGestureEnd()
                 false
             }
+            if (initialPrivate) privateWebView.value = this
             vm.attach(this, initialUrl, initialSiteId, initialExternal, initialPrivate)
         }
     }
