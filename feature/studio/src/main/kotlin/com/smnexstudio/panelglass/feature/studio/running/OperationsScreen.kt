@@ -35,8 +35,10 @@ import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.BatchStatus
 import com.smnexstudio.panelglass.core.ui.Jakarta
+import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.headingFont
+import com.smnexstudio.panelglass.core.ui.themeBackground
 // Unused today (the row counts with numberedString). Kept rather than deleted.
 import com.smnexstudio.panelglass.core.ui.numberedPlural
 import com.smnexstudio.panelglass.core.ui.numberedString
@@ -98,7 +100,7 @@ internal fun OperationsList(
     onStop: () -> Unit,
     onOpenSeries: (Long) -> Unit = {},
 ) {
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current)) {
         Text(
             stringResource(UiR.string.running_tab),
             fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 22.sp, color = Tokens.Ink,
