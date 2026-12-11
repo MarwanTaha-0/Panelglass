@@ -417,24 +417,36 @@ class StudioTranslator @Inject constructor(
             workedMs += (now() - started).coerceAtLeast(0L)
         }
 
+        // How often a batch takes that breather, in pages of the chapter (Settings › Studio). Read once for the run: a
+        // value changed under a chapter would move the count the run is keeping.
+        val gapEvery = settings.current().studioPageGapPages.coerceAtLeast(1)
+
         // Before every page: the run waits while something stops it (paused, too hot, the reader using the model…).
-        suspend fun ready(state: ChapterRun, gap: Boolean = true) {
+        // [at] is the page's own place in the chapter, from 0, which is what the breather counts.
+        suspend fun ready(state: ChapterRun, at: Int, gap: Boolean = true) {
             // The counters go with every state this run publishes, the paused one included: the batch reads them off the
             // run, and a pause that dropped them would make it take the same page's work twice when the run came back.
             set(state.copy(workPages = worked, workMs = workedMs))
             gate.await(cfg.engineId) { why -> set(state.copy(paused = why, workPages = worked, workMs = workedMs)) }
             // A batch's own breather, after the gate has let it go: between two pages, never before the first (a
             // chapter started by hand is not held at all, and a batch does not wait before its opening page either).
-            if (gap && batch && state.done > 0) {
+            // It is owed once every [gapEvery] pages, and the count is the page's own place rather than this run's
+            // tally, so a chapter picked up again carries on the count it had; it is never taken after a chapter's last
+            // page either, because the pause comes before the page that follows it and there is no such page.
+            if (gap && batch && at > 0 && at % gapEvery == 0) {
                 val seconds = settings.current().studioPageGapSeconds
                 if (seconds > 0) pageGap(seconds)
             }
         }
 
         // ---- read: detector + OCR, every page first ----------------------------------------------------------
-        val toRead = repo.pageList(chapterId).filter { needsReading(it, read) }
+        val chapterPages = repo.pageList(chapterId)
+        val toRead = chapterPages.filter { needsReading(it, read) }
+        // Where each page sits in the chapter. The three passes walk the same chapter, so a page keeps its place across
+        // all of them, which is what makes the breather's count the chapter's own and not one pass's.
+        val placeOf = chapterPages.withIndex().associate { (i, page) -> page.id to i }
         for ((i, page) in toRead.withIndex()) {
-            ready(ChapterRun(chapterId, RunPhase.READING, i, toRead.size))
+            ready(ChapterRun(chapterId, RunPhase.READING, i, toRead.size), at = placeOf.getValue(page.id))
             pageWork { readPage(page, cfg, read) }
         }
 
@@ -454,12 +466,12 @@ class StudioTranslator @Inject constructor(
         // Pages that failed one after another, with none translated in between: an engine that has stopped answering
         // properly fails every page the same way, and a batch would pay for each one and a repair call behind it.
         var inARow = 0
-        for (page in pages) {
+        for ((place, page) in pages.withIndex()) {
             if (StudioStage.TRANSLATED in page.stages) {
                 context = contextOf(skipped[page.id].orEmpty())
                 continue
             }
-            ready(ChapterRun(chapterId, RunPhase.TRANSLATING, done, toTranslate, last, failedPages))
+            ready(ChapterRun(chapterId, RunPhase.TRANSLATING, done, toTranslate, last, failedPages), at = place)
             // A page the read pass could not decode carries no detected regions at all, so translating it would do
             // nothing but mark it translated: the chapter would read as finished with an untranslated page inside it,
             // and the mark the read pass left on that page would be cleared on the way. It counts as a page that failed
@@ -483,7 +495,7 @@ class StudioTranslator @Inject constructor(
                     if (f is EngineFailure.Network && f.kind == NetworkKind.UNREACHABLE && dropped < NETWORK_RETRIES) {
                         dropped++
                         // The same page again, not a new one: the batch's breather belongs between pages.
-                        ready(ChapterRun(chapterId, RunPhase.TRANSLATING, done, toTranslate, f, failedPages), gap = false)
+                        ready(ChapterRun(chapterId, RunPhase.TRANSLATING, done, toTranslate, f, failedPages), at = place, gap = false)
                         continue
                     }
                     repo.updatePage(page.copy(failed = encode(f)))
@@ -513,7 +525,7 @@ class StudioTranslator @Inject constructor(
         // ---- clean: every read page whose clean layer is missing or out of date -------------------------------
         try {
             for ((i, page) in toClean.withIndex()) {
-                ready(ChapterRun(chapterId, RunPhase.CLEANING, i, toClean.size, last, failedPages))
+                ready(ChapterRun(chapterId, RunPhase.CLEANING, i, toClean.size, last, failedPages), at = placeOf.getValue(page.id))
                 var why: String? = null
                 pageWork { why = cleanOff(page) } // already off the main thread, at the run's low priority
                 // Read once into a val: the lambda above writes it, so the compiler will not narrow the field itself.

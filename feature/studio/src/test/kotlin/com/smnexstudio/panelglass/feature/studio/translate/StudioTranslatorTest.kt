@@ -161,6 +161,54 @@ class StudioTranslatorTest {
     }
 
     /**
+     * The breather can be spaced over several pages - five pages and a second is one pause instead of five - and the
+     * count is the page's place in the chapter, so a chapter whose last page lands on the count is never left waiting
+     * after it: a pause comes before the page that follows, and there is none.
+     */
+    @Test fun thePauseComesEveryFewPagesAndNeverAfterAChaptersLast() = runBlocking {
+        settings.setStudioPageGapSeconds(1)
+        settings.setStudioPageGapPages(2)
+        val gaps = mutableListOf<Int>()
+        val t = translator().apply { pageGap = { gaps += it } }
+        // Four pages and a pause every two: one in the read pass, one translating, one cleaning. The fourth page of a
+        // pass lands on the count and is not waited for.
+        t.run(chapter(4), batch = true)
+        assertEquals(List(3) { 1 }, gaps)
+
+        // Every page is the pacing the app had before the spacing existed: three pauses in each of the three passes.
+        gaps.clear()
+        settings.setStudioPageGapPages(1)
+        t.run(chapter(4), batch = true)
+        assertEquals(List(9) { 1 }, gaps)
+    }
+
+    /**
+     * A chapter picked up after a stop carries on the count it had instead of starting a new one: the pages the run
+     * before it left translated are already behind the count, so the next pause falls where it would have fallen.
+     */
+    @Test fun aResumedChapterCarriesOnTheCountBetweenPauses() = runBlocking {
+        val ch = chapter(7)
+        settings.setStudioPageGapSeconds(1)
+        settings.setStudioPageGapPages(3)
+        val gaps = mutableListOf<Int>()
+        val t = translator().apply { pageGap = { gaps += it } }
+        stages.failOn["p5"] = EngineFailure.Network(EngineId.GOOGLE)
+        t.run(ch, batch = true)
+        // Reading: a pause before the fourth page and another before the seventh. Translating: one before the fourth,
+        // and the fifth page stops the run there.
+        assertEquals(3, gaps.size)
+
+        stages.failOn.clear()
+        gaps.clear()
+        t.run(ch, batch = true)
+        // Pages 5 to 7 are left, at places 4, 5 and 6, and six pages of the chapter are translated by the time the
+        // seventh is reached: the count the earlier run left makes a pause due before it. A run that started counting
+        // from zero would have three pages in hand and never reach one. The clean pass then walks the whole chapter,
+        // which owes the two pauses its own count has.
+        assertEquals(3, gaps.size)
+    }
+
+    /**
      * The run times the page's own work, not the wall clock around it: the pause between two pages, and a wait for the
      * phone, are outside the number the batch's estimate is built from.
      */

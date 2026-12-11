@@ -11,6 +11,7 @@ workflow publishes the version's section as the GitHub Release notes.
 
 - **Browsing data** (Settings › Storage): a row that clears what the reader's WebView kept for the pages you read - cookies, site storage, the HTTP cache, saved form entries and the HTTP auth replies - and says whether all of it went or the phone kept some. It asks first, because clearing the cookies signs you out of every site open inside the app, and it runs the wipe the private window already runs when it closes, over the app's own store; the translated pages cache has its own row and is not touched.
 - **Mihon folder** (Studio): pick your Mihon folder once and see every series it holds and, inside a series, its chapters in reading order with their numbers, titles and page counts, read from `ComicInfo.xml` first and the folder name after it. The folder is remembered between visits, the screen can forget it, and the grant it keeps is read-only, so nothing in your Mihon folder is ever changed.
+- **A pause every few pages** (Settings › Studio): the batch's breather now comes every few pages as well as lasting a set time, so 5 pages and 1 second is one pause instead of five, and it never falls after a chapter's last page.
 
 ### Fixed
 
