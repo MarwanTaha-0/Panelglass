@@ -96,9 +96,8 @@ class TextEraserTest {
         val result = eraser.erase(crop, IntRect(0, 0, 220, 140), region)
         var dark = 0
         for (y in bbox.top + 4 until bbox.bottom - 4) for (x in bbox.left + 4 until bbox.right - 4) if (Raster.lum(result.raster[x, y]) < 128) dark++
-        if (result.erased) assertEquals(0, dark, "erased=true must mean the lettering is gone (${result.method})")
-        else assertTrue(true) // the renderer will paint the mask instead
         assertTrue(result.erased, "interior seeds should let the container fill succeed here (${result.method})")
+        assertEquals(0, dark, "erased=true must mean the lettering is gone (${result.method})")
     }
 
     @Test
