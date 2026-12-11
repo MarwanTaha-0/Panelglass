@@ -119,6 +119,10 @@ class SystemDownloads @Inject constructor(@ApplicationContext private val contex
                 DownloadManager.STATUS_FAILED -> {
                     forget(key)
                     runCatching { dm.remove(id) }
+                    // Removing the record does not remove the file the system was writing: a failed download left its
+                    // .part behind for good (up to a model's full size), and the row that follows offers Retry, never a
+                    // delete. The store's own cancel() clears its part; this is the path that never reaches it.
+                    runCatching { root()?.let { discardPart(File(it, "$relativePath.part"), row.file) } }
                     throw IOException(failure(row.reason))
                 }
                 else -> onProgress(Progress(row.bytes, row.total, when {
@@ -239,4 +243,14 @@ class SystemDownloads @Inject constructor(@ApplicationContext private val contex
         /** Suffix of the remembered "queued for Wi-Fi only" flag beside a download's id. */
         private const val WIFI = "#wifi"
     }
+}
+
+/**
+ * Deletes what a download left on disk when it did not finish: the `.part` it was writing, and the one the system
+ * reports when it wrote `name-1.part` instead ([DownloadManager.COLUMN_LOCAL_URI]). Either can be there; neither is a
+ * model, so both go. Returns how many files were removed.
+ */
+internal fun discardPart(asked: File, reported: File?): Int {
+    val beside = reported?.takeIf { it.parentFile?.canonicalPath == asked.parentFile?.canonicalPath }
+    return listOfNotNull(asked, beside).distinct().count { it.isFile && it.delete() }
 }
