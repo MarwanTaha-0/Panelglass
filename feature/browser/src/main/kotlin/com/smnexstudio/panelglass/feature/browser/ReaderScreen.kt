@@ -144,15 +144,18 @@ internal fun ReaderTopBar(
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // The target is the box and the glyph keeps its own size: a tap does nothing (the long press is the action,
-            // as it always was), and what the finger gets is 48 dp around a 16 dp drawing.
+            // The target is the box and the glyph keeps its own size, and a tap toggles it as the long press always did:
+            // with the tap doing nothing, a double tap and the keyboard's Enter reached no action at all. What the finger
+            // gets is 48 dp around a 16 dp drawing, and the name is the action rather than the state it is in.
             Box(
-                Modifier.size(48.dp).combinedClickable(onClick = {}, onLongClick = onToggleAdBlock),
+                Modifier.size(48.dp).combinedClickable(onClick = onToggleAdBlock, onLongClick = onToggleAdBlock),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     if (adBlockEnabled) Icons.Filled.Shield else Icons.Outlined.Shield,
-                    contentDescription = stringResource(if (adBlockEnabled) UiR.string.reader_adblock_on else UiR.string.reader_adblock_off),
+                    contentDescription = stringResource(
+                        if (adBlockEnabled) UiR.string.reader_adblock_turn_off else UiR.string.reader_adblock_turn_on,
+                    ),
                     tint = if (adBlockEnabled) Tokens.Yellow else Tokens.InkFaint,
                     modifier = Modifier.size(16.dp),
                 )
@@ -549,11 +552,18 @@ fun ReaderScreen(
 
         // ---- blocked-requests strip --------------------------------------------------------
         if (ui.blockedCount > 0 && !ui.stripDismissed) {
+            // The same rule as the shield it reports on, and the same name for the same action.
+            val toggle = stringResource(
+                if (ui.adBlockEnabled) UiR.string.reader_adblock_turn_off else UiR.string.reader_adblock_turn_on,
+            )
             Row(
-                // Same rule as the shield it reports on: the long press toggles, a tap does nothing, and the row keeps
-                // a finger-sized height instead of the 32 dp it used to ask for.
+                // A tap toggles here too, as the long press always did, and the row keeps a finger-sized height instead
+                // of the 32 dp it used to ask for.
                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .combinedClickable(onClick = {}, onLongClick = { vm.toggleAdBlock() })
+                    .combinedClickable(
+                        onClickLabel = toggle, onLongClickLabel = toggle,
+                        onLongClick = { vm.toggleAdBlock() }, onClick = { vm.toggleAdBlock() },
+                    )
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
