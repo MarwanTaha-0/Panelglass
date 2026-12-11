@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -36,6 +37,11 @@ data class PackState(
      * says nothing while it waits.
      */
     val waitingForWifi: Boolean = false,
+    /**
+     * Packs are still asked for this long after the ask, with nothing arriving. ML Kit gives no progress and no reason,
+     * so this is the point where a screen stops saying "downloading" and offers the ask again instead.
+     */
+    val stalled: Boolean = false,
 ) {
     fun has(tag: String): Boolean = tag == LanguagePackStore.BUILT_IN || tag in downloaded
 }
@@ -77,6 +83,7 @@ class LanguagePackStore @Inject constructor() : PackGate {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val queue = Mutex()
     private val jobs = ArrayList<Job>()
+    private var stallJob: Job? = null
 
     private val _state = MutableStateFlow(PackState())
     val state: StateFlow<PackState> = _state
@@ -90,16 +97,35 @@ class LanguagePackStore @Inject constructor() : PackGate {
     fun download(tags: Collection<String>) {
         val want = tags.filter { it != BUILT_IN }.toSet()
         if (want.isEmpty()) return
-        _state.update { it.copy(pending = it.pending + want, failed = null) }
+        _state.update { it.copy(pending = it.pending + want, failed = null, stalled = false) }
         track(scope.launch { fetch(want) })
+        armStall()
     }
 
     /** Downloads [tags] and waits for them: true when every one is on the phone afterwards. */
     suspend fun downloadNow(tags: Collection<String>): Boolean {
         val want = tags.filter { it != BUILT_IN }.toSet()
         if (want.isEmpty()) return true
-        _state.update { it.copy(pending = it.pending + want, failed = null) }
+        _state.update { it.copy(pending = it.pending + want, failed = null, stalled = false) }
+        armStall()
         return fetch(want)
+    }
+
+    /**
+     * Watches the packs still asked for, and marks them [PackState.stalled] once [STALL_MS] has gone by with nothing
+     * arriving. It ends by itself as soon as nothing is pending, and asking again clears the mark and arms it again.
+     */
+    private fun armStall() {
+        if (stallJob?.isActive == true) return
+        stallJob = scope.launch {
+            var waited = 0L
+            while (waited < STALL_MS) {
+                delay(STALL_CHECK_MS)
+                waited += STALL_CHECK_MS
+                if (_state.value.pending.isEmpty()) return@launch
+            }
+            if (_state.value.pending.isNotEmpty()) _state.update { it.copy(stalled = true) }
+        }
     }
 
     /**
@@ -123,8 +149,9 @@ class LanguagePackStore @Inject constructor() : PackGate {
      */
     fun cancel() {
         synchronized(jobs) { jobs.forEach { it.cancel() }; jobs.clear() }
+        stallJob?.cancel(); stallJob = null
         runCatching { dropWaiting(PACKS_URL) }
-        _state.update { it.copy(pending = emptySet(), current = null, waitingForWifi = false) }
+        _state.update { it.copy(pending = emptySet(), current = null, waitingForWifi = false, stalled = false) }
     }
 
     /**
@@ -205,6 +232,12 @@ class LanguagePackStore @Inject constructor() : PackGate {
 
         /** How long one pack is waited for before the caller is let go; the fetch itself is not stopped by this. */
         const val WAIT_MS = 180_000L
+
+        /** How long packs may stay asked for with nothing arriving before a screen stops saying "downloading". */
+        const val STALL_MS = 600_000L
+
+        /** How often that is checked. */
+        private const val STALL_CHECK_MS = 30_000L
 
         /** Where ML Kit's own pack requests sit in the system's download list, so [cancel] can remove them. */
         const val PACKS_URL = "/edgedl/translate/"

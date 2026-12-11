@@ -344,6 +344,7 @@ internal fun PacksRow(p: PackState, onManage: () -> Unit) {
     // A pack ML Kit is holding for Wi-Fi says so: "downloading" over a wait with no end in sight was the one thing this
     // row got wrong, and it is the difference between a screen that is working and one that is stuck.
     val subtitle = when {
+        p.stalled && p.pending.isNotEmpty() -> stringResource(UiR.string.download_failed)
         p.waitingForWifi -> stringResource(UiR.string.download_waiting_wifi)
         current != null -> stringResource(UiR.string.packs_downloading_one, packName(current))
         else -> stringResource(UiR.string.packs_count, all.count { p.has(it) }, all.size)
@@ -374,6 +375,7 @@ internal fun PacksSheet(
                 val status = when {
                     tag == LanguagePackStore.BUILT_IN -> stringResource(UiR.string.pack_built_in)
                     p.has(tag) -> stringResource(UiR.string.pack_ready)
+                    busy && p.stalled -> stringResource(UiR.string.download_failed)
                     busy && p.waitingForWifi -> stringResource(UiR.string.download_waiting_wifi)
                     busy -> stringResource(UiR.string.pack_downloading)
                     p.failed == tag -> stringResource(UiR.string.pack_failed)
@@ -387,8 +389,9 @@ internal fun PacksSheet(
                     }
                     when {
                         tag == LanguagePackStore.BUILT_IN -> Unit
-                        // Cancel is real: it stops the fetch and removes ML Kit's own queued request from the system's
-                        // download list, so a pack waiting for Wi-Fi does not land later unasked.
+                        // A download that has stopped moving offers the ask again instead of a spinner for ever; cancel
+                        // is real either way, and removes ML Kit's own queued request from the system's download list.
+                        busy && p.stalled -> TextAction(stringResource(UiR.string.action_retry), Tokens.AccentText) { onDownload(tag) }
                         busy -> TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft) { onCancel() }
                         p.has(tag) -> TextAction(stringResource(UiR.string.action_delete), Tokens.ErrorText) { onDelete(tag) }
                         p.failed == tag -> TextAction(stringResource(UiR.string.action_retry), Tokens.AccentText) { onDownload(tag) }
