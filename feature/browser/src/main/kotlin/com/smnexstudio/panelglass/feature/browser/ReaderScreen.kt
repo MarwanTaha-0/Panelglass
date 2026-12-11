@@ -21,6 +21,7 @@ import com.smnexstudio.panelglass.core.model.Lang
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -94,6 +95,68 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
 @SuppressLint("SetJavaScriptEnabled")
+/**
+ * The reader's top row: the way out, the address, and the menu.
+ *
+ * Pulled out of the screen so it can be drawn on its own in a frame: the window's picture has to show the real control
+ * that leaves it, not a drawing of one. The menu's items stay with the screen, because they act on the screen's own
+ * state; everything the row itself needs is here.
+ */
+@Composable
+internal fun ReaderTopBar(
+    privateWindow: Boolean,
+    url: String,
+    onUrlChange: (String) -> Unit,
+    onGo: () -> Unit,
+    adBlockEnabled: Boolean,
+    onToggleAdBlock: () -> Unit,
+    menuOpen: Boolean,
+    onMenuOpen: () -> Unit,
+    onMenuDismiss: () -> Unit,
+    onBack: () -> Unit,
+    menu: @Composable ColumnScope.() -> Unit,
+) {
+    Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        // The way out, and in a private window it is the only one that needs no explaining: closing is the promise,
+        // so it is drawn as a close, in the accent, where the back arrow sits in an ordinary reader.
+        if (privateWindow) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Filled.Close, contentDescription = stringResource(UiR.string.cd_private_close), tint = Tokens.Yellow)
+            }
+        } else {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(UiR.string.cd_back), tint = Tokens.Bg) }
+        }
+        Row(
+            Modifier.weight(1f).height(36.dp)
+                .background(Tokens.InkRaised, RoundedCornerShape(18.dp))
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                if (adBlockEnabled) Icons.Filled.Shield else Icons.Outlined.Shield,
+                contentDescription = stringResource(if (adBlockEnabled) UiR.string.reader_adblock_on else UiR.string.reader_adblock_off),
+                tint = if (adBlockEnabled) Tokens.Yellow else Tokens.InkFaint,
+                modifier = Modifier.size(16.dp).combinedClickable(onClick = {}, onLongClick = onToggleAdBlock),
+            )
+            Spacer(Modifier.size(8.dp))
+            BasicTextField(
+                value = url,
+                onValueChange = onUrlChange,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = Tokens.Bg, fontSize = 13.sp),
+                cursorBrush = SolidColor(Tokens.Yellow),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { onGo() }),
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Box {
+            IconButton(onClick = onMenuOpen) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(UiR.string.cd_more), tint = Tokens.Bg) }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = onMenuDismiss) { menu() }
+        }
+    }
+}
+
 @Composable
 fun ReaderScreen(
     initialUrl: String,
@@ -288,43 +351,18 @@ fun ReaderScreen(
         // Drawn after the page (zIndex): until the WebView has its first frame its hardware draw clears whatever
         // was painted before it, which left this bar black while the bottom bar, painted later, showed.
         Column(Modifier.fillMaxWidth().zIndex(1f).background(Tokens.Ink).statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            // The way out, and in a private window it is the only one that needs no explaining: closing is the promise,
-            // so it is drawn as a close, in the accent, where the back arrow sits in an ordinary reader.
-            if (initialPrivate) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(UiR.string.cd_private_close), tint = Tokens.Yellow)
-                }
-            } else {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(UiR.string.cd_back), tint = Tokens.Bg) }
-            }
-            Row(
-                Modifier.weight(1f).height(36.dp)
-                    .background(Tokens.InkRaised, RoundedCornerShape(18.dp))
-                    .padding(horizontal = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    if (ui.adBlockEnabled) Icons.Filled.Shield else Icons.Outlined.Shield,
-                    contentDescription = stringResource(if (ui.adBlockEnabled) UiR.string.reader_adblock_on else UiR.string.reader_adblock_off),
-                    tint = if (ui.adBlockEnabled) Tokens.Yellow else Tokens.InkFaint,
-                    modifier = Modifier.size(16.dp).combinedClickable(onClick = {}, onLongClick = { vm.toggleAdBlock() }),
-                )
-                Spacer(Modifier.size(8.dp))
-                BasicTextField(
-                    value = urlText,
-                    onValueChange = { urlText = it; editing = true },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = Tokens.Bg, fontSize = 13.sp),
-                    cursorBrush = SolidColor(Tokens.Yellow),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                    keyboardActions = KeyboardActions(onGo = { editing = false; focus.clearFocus(); vm.load(urlText) }),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(UiR.string.cd_more), tint = Tokens.Bg) }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        ReaderTopBar(
+            privateWindow = initialPrivate,
+            url = urlText,
+            onUrlChange = { urlText = it; editing = true },
+            onGo = { editing = false; focus.clearFocus(); vm.load(urlText) },
+            adBlockEnabled = ui.adBlockEnabled,
+            onToggleAdBlock = { vm.toggleAdBlock() },
+            menuOpen = menu,
+            onMenuOpen = { menu = true },
+            onMenuDismiss = { menu = false },
+            onBack = onBack,
+        ) {
                     DropdownMenuItem(text = { Text(stringResource(UiR.string.reader_reload)) }, onClick = { menu = false; vm.reload() })
                     DropdownMenuItem(text = { Text(stringResource(if (ui.adBlockEnabled) UiR.string.reader_adblock_turn_off else UiR.string.reader_adblock_turn_on)) }, onClick = { menu = false; vm.toggleAdBlock() })
                     // Fresh OCR + engine call for what is on screen: for a poor translation, or after switching the engine.
@@ -335,9 +373,7 @@ fun ReaderScreen(
                     if (ui.config != null) DropdownMenuItem(text = { Text(stringResource(UiR.string.reader_series_memory)) }, onClick = { menu = false; seriesSheet = true })
                     // The whole page: the app scrolls it by itself and translates every stop.
                     if (ui.config != null) DropdownMenuItem(text = { Text(stringResource(UiR.string.reader_translate_whole_page)) }, onClick = { menu = false; scope.launch { requestScan() } })
-                    if (ui.site == null) DropdownMenuItem(text = { Text(stringResource(UiR.string.reader_add_to_sites)) }, onClick = { menu = false; scope.launch { vm.addCurrentSite() } })
-                }
-            }
+            if (ui.site == null) DropdownMenuItem(text = { Text(stringResource(UiR.string.reader_add_to_sites)) }, onClick = { menu = false; scope.launch { vm.addCurrentSite() } })
         }
         HorizontalDivider(thickness = 1.dp, color = Tokens.InkRaised)
 
