@@ -74,11 +74,17 @@ class PanelglassApp : Application() {
         // are gone by the time the app can show anything.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { privatePatches.clear() }
         // The same rule for the rest of a close: if the app died while a parked session was being wiped, the marker
-        // is still on disk, and the surfaces it owes are wiped again here before anything can read them.
-        PrivateWipePending.settle(
-            this,
-            isolated = PrivateBrowserStores.forDevice(this, privatePatches).store.isolated,
-        ) { CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { privatePatches.clear() } }
+        // is still on disk, and the surfaces it owes are wiped again here before anything can read them. The check is
+        // one stat of one file, so it stays on this thread; the wipe is a profile delete, three app-wide clears and a
+        // throwaway WebView, so it runs on IO and the first frame is not held behind it.
+        if (PrivateWipePending.isPending(this)) {
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                PrivateWipePending.settle(
+                    this@PanelglassApp,
+                    isolated = PrivateBrowserStores.forDevice(this@PanelglassApp, privatePatches).store.isolated,
+                ) { CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { privatePatches.clear() } }
+            }
+        }
         // The other half of that debt: a private window whose profile is still on disk from a run that died with it
         // open is deleted whole, before anything can load it. Only the profile store runs this: the shared store's
         // recover() is its erase(), which clears the jar the user's own browsing lives in.
