@@ -80,6 +80,12 @@ private val DEAD_KEYS_PURGED = booleanPreferencesKey("deadKeysPurged")
 /** The pauses between two pages of a batch that Settings › Studio offers, in seconds; 0 is off. */
 val STUDIO_PAGE_GAP_SECONDS = 0..3
 
+/**
+ * The pages a batch works between two of those pauses that Settings › Studio offers: 1 is a pause after every page,
+ * and 5 is the longest spacing the row holds. The pause is still [STUDIO_PAGE_GAP_SECONDS] long either way.
+ */
+val STUDIO_PAGE_GAP_PAGES = 1..5
+
 /** The stored words each verdict family writes; a write replaces only its own. */
 private val IDENTITY_VERDICT_WORDS = setOf("pass", "fail", "nofetch")
 private val OFFSCREEN_VERDICT_WORDS = setOf("offscreen-pass", "offscreen-fail")
@@ -148,6 +154,8 @@ class SettingsRepository @Inject constructor(
         val localCpuThreads = intPreferencesKey("localCpuThreads")
         /** How long a batch waits between two pages, in seconds; absent until he sets one. */
         val studioPageGap = intPreferencesKey("studioPageGap")
+        /** How many pages a batch works between two of those waits; absent until he spaces them out. */
+        val studioPageGapPages = intPreferencesKey("studioPageGapPages")
         /** Whether a run stands aside for heat and a low battery; absent until he turns it off. */
         val studioAutoPause = booleanPreferencesKey("studioAutoPause")
         val studioExportFolder = stringPreferencesKey("studioExportFolder")
@@ -217,6 +225,7 @@ class SettingsRepository @Inject constructor(
             autoUpdateCheck = p[K.autoUpdateCheck] ?: d.autoUpdateCheck,
             studioOnlyWhileCharging = p[K.studioOnlyWhileCharging] ?: d.studioOnlyWhileCharging,
             studioPageGapSeconds = (p[K.studioPageGap] ?: d.studioPageGapSeconds).coerceIn(STUDIO_PAGE_GAP_SECONDS),
+            studioPageGapPages = (p[K.studioPageGapPages] ?: d.studioPageGapPages).coerceIn(STUDIO_PAGE_GAP_PAGES),
             studioAutoPause = p[K.studioAutoPause] ?: d.studioAutoPause,
             studioExportFolder = p[K.studioExportFolder]?.takeIf { it.isNotBlank() },
             mihonTreeUri = p[K.mihonTree]?.takeIf { it.isNotBlank() },
@@ -474,6 +483,12 @@ class SettingsRepository @Inject constructor(
 
     /** How long a batch waits between two pages, kept inside what Settings › Studio offers. */
     suspend fun setStudioPageGapSeconds(v: Int) { dataStore.edit { it[K.studioPageGap] = v.coerceIn(STUDIO_PAGE_GAP_SECONDS) } }
+
+    /**
+     * How many pages a batch works between two of those waits, kept inside what Settings › Studio offers: 0 and below
+     * are a wait after every page, and so is anything past the last choice.
+     */
+    suspend fun setStudioPageGapPages(v: Int) { dataStore.edit { it[K.studioPageGapPages] = v.coerceIn(STUDIO_PAGE_GAP_PAGES) } }
 
     /** Whether a run stands aside while the phone is too hot or the battery is low. */
     suspend fun setStudioAutoPause(v: Boolean) { dataStore.edit { it[K.studioAutoPause] = v } }

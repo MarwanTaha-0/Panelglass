@@ -121,6 +121,7 @@ import com.smnexstudio.panelglass.core.ui.R as UiR
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import com.smnexstudio.panelglass.core.data.prefs.READER_PREFETCH_MAX
+import com.smnexstudio.panelglass.core.data.prefs.STUDIO_PAGE_GAP_PAGES
 import com.smnexstudio.panelglass.core.data.prefs.STUDIO_PAGE_GAP_SECONDS
 
 /** One page of Settings, by [page]; [onBack] is null beside the hub on a wide window. */
@@ -840,6 +841,22 @@ private fun StudioPage(vm: SettingsViewModel, onBack: (() -> Unit)?, onManageFon
                 )
                 Text(
                     stringResource(UiR.string.set_page_gap_note),
+                    style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(top = 10.dp),
+                )
+            }
+            CardDivider()
+            // How often that pause comes: five pages and a second is one breather instead of five. The row keeps its
+            // place while the pause is off, because it is the pause's own spacing rather than a second feature.
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Text(stringResource(UiR.string.set_page_gap_every), style = MaterialTheme.typography.bodyLarge, color = Tokens.Ink)
+                Spacer(Modifier.height(10.dp))
+                SegmentedChoice(
+                    STUDIO_PAGE_GAP_PAGES.toList(), s.studioPageGapPages,
+                    label = { "$it" },
+                    onPick = { vm.setStudioPageGapPages(it) },
+                )
+                Text(
+                    stringResource(UiR.string.set_page_gap_every_note),
                     style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(top = 10.dp),
                 )
             }

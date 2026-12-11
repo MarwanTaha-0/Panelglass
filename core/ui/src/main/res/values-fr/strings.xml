@@ -817,7 +817,9 @@
     <string name="set_page_gap">Pause entre les pages</string>
     <string name="set_page_gap_off">Désactivé</string>
     <string name="set_page_gap_seconds">%1$d s</string>
-    <string name="set_page_gap_note">Un lot attend ce temps après chaque page, ce qui garde le téléphone plus frais. Un chapitre que tu lances toi-même n\'est jamais mis en pause.</string>
+    <string name="set_page_gap_note">Un lot attend ce temps quand il fait une pause entre deux pages, ce qui garde le téléphone plus frais. Un chapitre que tu lances toi-même n\'est jamais mis en pause.</string>
+    <string name="set_page_gap_every">Toutes les combien de pages</string>
+    <string name="set_page_gap_every_note">La pause arrive après ce nombre de pages : 5 pages et 1 seconde font une pause au lieu de cinq. La dernière page d\'un chapitre n\'est jamais suivie d\'une pause.</string>
     <string name="set_export">Export</string>
     <string name="set_export_folder">Dossier par défaut</string>
     <string name="set_export_folder_note">Chaque manga peut choisir le sien</string>

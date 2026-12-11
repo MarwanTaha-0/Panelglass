@@ -817,7 +817,9 @@
     <string name="set_page_gap">Pausa entre páginas</string>
     <string name="set_page_gap_off">Desativado</string>
     <string name="set_page_gap_seconds">%1$d s</string>
-    <string name="set_page_gap_note">Um lote espera esse tempo após cada página, o que mantém o telefone mais frio. Um capítulo que inicias nunca é pausado.</string>
+    <string name="set_page_gap_note">Um lote espera esse tempo quando faz uma pausa entre páginas, o que mantém o telefone mais frio. Um capítulo que inicias nunca é pausado.</string>
+    <string name="set_page_gap_every">A cada quantas páginas</string>
+    <string name="set_page_gap_every_note">A pausa vem depois deste número de páginas, por isso 5 páginas e 1 segundo são uma pausa em vez de cinco. A última página de um capítulo nunca é seguida de uma.</string>
     <string name="set_export">Exportação</string>
     <string name="set_export_folder">Pasta predefinida</string>
     <string name="set_export_folder_note">Cada manga pode escolher a sua</string>

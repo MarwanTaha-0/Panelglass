@@ -801,7 +801,9 @@
     <string name="set_page_gap">หยุดระหว่างหน้า</string>
     <string name="set_page_gap_off">ปิด</string>
     <string name="set_page_gap_seconds">%1$d วิ</string>
-    <string name="set_page_gap_note">ชุดงานจะรอตามเวลานี้หลังแต่ละหน้า ทำให้เครื่องเย็นขึ้น บทที่คุณเริ่มเองจะไม่ถูกหยุด</string>
+    <string name="set_page_gap_note">ชุดงานจะรอนานเท่านี้เมื่อหยุดระหว่างหน้า ทำให้เครื่องเย็นขึ้น บทที่คุณเริ่มเองจะไม่ถูกหยุด</string>
+    <string name="set_page_gap_every">ทุกกี่หน้า</string>
+    <string name="set_page_gap_every_note">การหยุดจะมาหลังจากครบจำนวนหน้านี้ เช่น 5 หน้าและ 1 วินาที คือหยุดครั้งเดียวไม่ใช่ห้าครั้ง หน้าสุดท้ายของบทจะไม่มีการหยุดตามหลัง</string>
     <string name="set_export">ส่งออก</string>
     <string name="set_export_folder">โฟลเดอร์เริ่มต้น</string>
     <string name="set_export_folder_note">มังงะแต่ละเรื่องเลือกเองได้</string>

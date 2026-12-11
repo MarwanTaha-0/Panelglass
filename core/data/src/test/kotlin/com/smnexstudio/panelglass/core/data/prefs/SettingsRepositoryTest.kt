@@ -159,6 +159,22 @@ class SettingsRepositoryTest {
         assertEquals(0, repo.current().studioPageGapSeconds, "below the first, it is off rather than a negative wait")
     }
 
+    /**
+     * How often that pause comes: after every page until he spaces it out, and kept inside what Settings offers. A count
+     * of 0, or a negative one, is a pause after every page rather than a pause that never comes.
+     */
+    @Test fun thePageGapComesAfterEveryPageUntilSpacedOut() = runBlocking {
+        assertEquals(1, repo.current().studioPageGapPages)
+        repo.setStudioPageGapPages(4)
+        assertEquals(4, repo.current().studioPageGapPages)
+        repo.setStudioPageGapPages(99)
+        assertEquals(5, repo.current().studioPageGapPages, "past the last choice the page offers, it reads as that one")
+        repo.setStudioPageGapPages(0)
+        assertEquals(1, repo.current().studioPageGapPages, "a pause after no pages at all is a pause after every one")
+        repo.setStudioPageGapPages(-3)
+        assertEquals(1, repo.current().studioPageGapPages, "a negative count waits after every page rather than never")
+    }
+
     /** Threads are Automatic until he picks a count, and Automatic again when he clears it or the count is unusable. */
     @Test fun theCpuThreadCountIsAutomaticUntilChosen() = runBlocking {
         assertNull(repo.current().localCpuThreads)

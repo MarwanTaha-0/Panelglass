@@ -136,6 +136,12 @@ data class Settings(
      */
     val studioPageGapSeconds: Int = 0,
     /**
+     * How many pages a batch works between two of those pauses (Settings › Studio). 1 is a pause after every page, and
+     * the default, so a version that never asked keeps the pacing it had. [studioPageGapSeconds] is how long the pause
+     * is; this is how often it comes, and a value below 1 reads as 1.
+     */
+    val studioPageGapPages: Int = 1,
+    /**
      * Whether a Studio run stands aside while the phone is too hot or the battery is low, and carries on by itself when
      * that clears (Settings › Studio). On by default: a run that keeps working through a severe thermal state is how a
      * phone gets throttled mid-series. Off is a choice he can make, and then only the pauses he started himself stop it.

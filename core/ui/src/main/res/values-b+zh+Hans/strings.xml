@@ -801,7 +801,9 @@
     <string name="set_page_gap">页面之间暂停</string>
     <string name="set_page_gap_off">关闭</string>
     <string name="set_page_gap_seconds">%1$d 秒</string>
-    <string name="set_page_gap_note">批量在每页之后等待这么久，手机更凉。你自己启动的章节不会等待。</string>
+    <string name="set_page_gap_note">批量在页与页之间暂停时等这么久，手机更凉。你自己启动的章节不会等待。</string>
+    <string name="set_page_gap_every">每隔多少页</string>
+    <string name="set_page_gap_every_note">暂停发生在这个页数之后，所以 5 页加 1 秒是一次暂停，而不是五次。章节的最后一页之后不会有暂停。</string>
     <string name="set_export">导出</string>
     <string name="set_export_folder">默认文件夹</string>
     <string name="set_export_folder_note">每部漫画都可以选择自己的文件夹</string>

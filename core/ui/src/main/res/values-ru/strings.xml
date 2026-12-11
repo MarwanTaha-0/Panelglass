@@ -849,7 +849,9 @@
     <string name="set_page_gap">Пауза между страницами</string>
     <string name="set_page_gap_off">Выкл.</string>
     <string name="set_page_gap_seconds">%1$d с</string>
-    <string name="set_page_gap_note">Пакет ждёт столько после каждой страницы, чтобы телефон меньше нагревался. Глава, запущенная вами вручную, не останавливается.</string>
+    <string name="set_page_gap_note">Пакет ждёт столько, когда делает паузу между страницами, чтобы телефон меньше нагревался. Глава, запущенная вами вручную, не останавливается.</string>
+    <string name="set_page_gap_every">Через сколько страниц</string>
+    <string name="set_page_gap_every_note">Пауза наступает после стольких страниц: 5 страниц и 1 секунда — это одна пауза вместо пяти. После последней страницы главы паузы нет.</string>
     <string name="set_export">Экспорт</string>
     <string name="set_export_folder">Папка по умолчанию</string>
     <string name="set_export_folder_note">Для каждой манги можно выбрать свою</string>

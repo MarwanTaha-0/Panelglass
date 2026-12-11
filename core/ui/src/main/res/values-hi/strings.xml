@@ -817,7 +817,9 @@
     <string name="set_page_gap">पेजों के बीच रुकें</string>
     <string name="set_page_gap_off">बंद</string>
     <string name="set_page_gap_seconds">%1$d सेकंड</string>
-    <string name="set_page_gap_note">बैच हर पेज के बाद इतना रुकता है, जिससे फ़ोन ठंडा रहता है। आपने खुद शुरू किया अध्याय कभी नहीं रुकता।</string>
+    <string name="set_page_gap_note">बैच पेजों के बीच रुकते समय इतना रुकता है, जिससे फ़ोन ठंडा रहता है। आपने खुद शुरू किया अध्याय कभी नहीं रुकता।</string>
+    <string name="set_page_gap_every">हर कितने पेज</string>
+    <string name="set_page_gap_every_note">रुकना इतने पेजों के बाद आता है, यानी 5 पेज और 1 सेकंड का मतलब पाँच के बजाय एक बार रुकना। अध्याय के आख़िरी पेज के बाद कभी नहीं।</string>
     <string name="set_export">एक्सपोर्ट</string>
     <string name="set_export_folder">डिफ़ॉल्ट फ़ोल्डर</string>
     <string name="set_export_folder_note">हर मंगा अपना फ़ोल्डर चुन सकता है</string>

@@ -253,6 +253,8 @@ class SettingsViewModel @Inject constructor(
     fun setStudioOnlyWhileCharging(v: Boolean) = viewModelScope.launch { repo.setStudioOnlyWhileCharging(v) }
     /** How long a batch waits between two pages; read at the next page, so a change lands without a restart. */
     fun setStudioPageGapSeconds(v: Int) = viewModelScope.launch { repo.setStudioPageGapSeconds(v) }
+    /** How many pages a batch works between two of those waits; read at the next chapter, so a change lands without a restart. */
+    fun setStudioPageGapPages(v: Int) = viewModelScope.launch { repo.setStudioPageGapPages(v) }
     /** Whether a run stands aside while the phone is too hot or the battery is low; read at the next page. */
     fun setStudioAutoPause(v: Boolean) = viewModelScope.launch { repo.setStudioAutoPause(v) }
     /** Models and language packs over Wi-Fi only; the app keeps the download code in step (`PanelglassApp`). */
