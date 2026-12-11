@@ -157,7 +157,9 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
         // more is exactly the kind of thing that piles up unseen.
         forgetSfx(bubbles, manga)
         forgetRecordedSfx(chapters.map { it.id })
-        trash.writeSnapshot(id, snapshot)
+        // The rows are written before a single row is deleted, and a write that did not land stops the delete: an entry
+        // whose files are there and whose rows are not can never be restored.
+        if (!trash.writeSnapshot(id, snapshot)) refuseDelete(id, moved, moved)
         db.withTransaction { dao.deleteManga(manga) } // pages and bubbles go with it (foreign keys cascade)
         val cover = files.moveCoverToTrash(id, manga.id)
         index += TrashEntry(
@@ -201,7 +203,7 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
         }
         dao.manga(chapter.mangaId)?.let { forgetSfx(bubbles, it) }
         forgetRecordedSfx(listOf(chapter.id))
-        trash.writeSnapshot(id, snapshot)
+        if (!trash.writeSnapshot(id, snapshot)) refuseDelete(id, moved, moved)
         db.withTransaction {
             dao.deleteChapter(chapter)
             renumberChapters(chapter.mangaId)
@@ -267,7 +269,7 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
         // from the record is the lines pointing at rows the cache no longer holds. Forgetting the whole chapter here
         // took the translations of the pages that stayed with it, for a page they were never about.
         db.sfxCache().deleteOrphanRecords()
-        trash.writeSnapshot(id, snapshot)
+        if (!trash.writeSnapshot(id, snapshot)) refuseDelete(id, step.moved, step.moved)
         db.withTransaction {
             dao.deletePages(pages)
             pages.map { it.chapterId }.distinct().forEach { renumberPages(it) }

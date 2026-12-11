@@ -152,10 +152,31 @@ class StudioTrash(private val files: StudioFiles) {
         }
     }
 
-    fun writeSnapshot(id: String, snapshot: TrashSnapshot) {
+    /**
+     * Writes the entry's rows through a temporary file, and answers whether they landed.
+     *
+     * The rows are the only description of what the entry holds: a write that truncates them and then fails - the card
+     * filled up mid-write - leaves an entry whose files are there and whose rows are gone, which is a restore that can
+     * never happen. The old file is replaced, never written over, so a failed write leaves the previous rows readable
+     * and says so to the delete that was about to trust them.
+     */
+    fun writeSnapshot(id: String, snapshot: TrashSnapshot): Boolean {
         val dir = files.trashDir(id)
         dir.mkdirs()
-        File(dir, ROWS).writeText(json.encodeToString(snapshot))
+        val f = File(dir, ROWS)
+        val tmp = File(dir, "$ROWS.tmp")
+        return try {
+            tmp.writeText(json.encodeToString(snapshot))
+            try {
+                Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: Exception) {
+                Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+            true
+        } catch (_: Exception) {
+            tmp.delete()
+            false
+        }
     }
 
     fun readSnapshot(id: String): TrashSnapshot? = runCatching {
