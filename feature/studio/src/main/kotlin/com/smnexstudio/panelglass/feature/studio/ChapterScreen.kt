@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.data.repo.StudioDeleteRefused
 import com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.Chapter
@@ -71,6 +72,7 @@ import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.ui.TextAction
+import com.smnexstudio.panelglass.core.ui.DeleteRefusedDialog
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.themeBackground
@@ -143,9 +145,19 @@ class ChapterViewModel @Inject constructor(
     fun stopSelecting() { selected.value = null }
 
     fun deleteSelected() = viewModelScope.launch {
-        repo.deletePages(selected.value.orEmpty())
-        selected.value = null
+        // The selection stays until the pages really went: a refused delete leaves them on screen, selected.
+        try {
+            repo.deletePages(selected.value.orEmpty())
+            selected.value = null
+        } catch (e: StudioDeleteRefused) {
+            deleteRefused.value = e.dirs.size
+        }
     }
+
+    /** How many page folders a refused delete could not move, or null: the screen says so and nothing was deleted. */
+    val deleteRefused = MutableStateFlow<Int?>(null)
+
+    fun dismissDeleteRefused() { deleteRefused.value = null }
 
     fun loadOtherChapters() = viewModelScope.launch {
         val c = chapter.value ?: return@launch
@@ -197,6 +209,7 @@ fun ChapterScreen(
     val manga by vm.manga.collectAsStateWithLifecycle()
     val pages by vm.pages.collectAsStateWithLifecycle()
     val selected by vm.selected.collectAsStateWithLifecycle()
+    val deleteRefused by vm.deleteRefused.collectAsStateWithLifecycle()
     val others by vm.otherChapters.collectAsStateWithLifecycle()
     val engine by vm.engine.collectAsStateWithLifecycle()
     val run by vm.run.collectAsStateWithLifecycle()
@@ -313,6 +326,8 @@ fun ChapterScreen(
         stringResource(UiR.string.studio_delete_pages), stringResource(UiR.string.studio_delete_pages_confirm),
         stringResource(UiR.string.action_delete), onDismiss = { deleting = false },
     ) { vm.deleteSelected() }
+    // A delete the trash refused: the pages are still here, and this is what says so.
+    deleteRefused?.let { folders -> DeleteRefusedDialog(folders, onDismiss = vm::dismissDeleteRefused) }
 }
 
 @Composable

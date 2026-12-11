@@ -1216,6 +1216,8 @@
     <string name="studio_trash_swept_age">%1$s اتمسحت: عدّى عليها 15 يوم.</string>
     <string name="studio_trash_swept_cap">%1$s اتمسحت: السلة عدّت %2$s.</string>
     <string name="studio_trash_unreadable">مقدرناش نقرأ السلة، فمافيش حاجة اتشالت. صفحاتك زي ما هي.</string>
+    <string name="studio_delete_refused_title">الحذف ماتمّش</string>
+    <string name="studio_delete_refused_body">%1$d مجلدات صفحات ماقدرتش تتنقل لسلة المحذوفات، فمحصلش أي حذف وصفحاتك زي ما هي. جرّب تاني، ولو اتكرر فضّي شوية مساحة على الفون الأول.</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d عنصر</item>
         <item quantity="other">%d عنصر</item>

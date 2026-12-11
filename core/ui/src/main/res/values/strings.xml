@@ -1150,6 +1150,8 @@
     <string name="studio_trash_swept_age">%1$s was removed: fifteen days had passed.</string>
     <string name="studio_trash_swept_cap">%1$s was removed: the trash was over %2$s.</string>
     <string name="studio_trash_unreadable">The trash could not be read, so nothing was removed. Your pages are still there.</string>
+    <string name="studio_delete_refused_title">The delete did not happen</string>
+    <string name="studio_delete_refused_body">%1$d page folders could not be moved into the trash, so nothing was deleted and your pages are where they were. Try again, and if it keeps happening free some space on the phone first.</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>

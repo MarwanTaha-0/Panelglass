@@ -1,0 +1,36 @@
+package com.smnexstudio.panelglass.core.ui
+
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/**
+ * One thing the app could not do, said plainly, with the one way out.
+ *
+ * It exists so the same sentence is drawn the same way on every screen that can fail this way: a delete whose files
+ * could not be moved is refused in the Studio's series screen, its chapter screen and Settings › Storage, and the three
+ * are three modules that cannot share a screen. What they share is this card and the words it is given.
+ */
+@Composable
+fun NoticeDialog(title: String, body: String, dismissLabel: String, onDismiss: () -> Unit) = StickerDialog(onDismiss) {
+    Text(title, fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
+    Spacer(Modifier.height(8.dp))
+    Text(body, fontSize = 13.sp, lineHeight = 18.sp, color = Tokens.InkSoft)
+    Spacer(Modifier.height(16.dp))
+    TextAction(dismissLabel, Tokens.InkSoft, onDismiss)
+}
+
+/** [NoticeDialog] with the words a refused delete uses, so no screen has to write them again. */
+@Composable
+fun DeleteRefusedDialog(folders: Int, onDismiss: () -> Unit) = NoticeDialog(
+    title = stringResource(UiR.string.studio_delete_refused_title),
+    body = numberedString(UiR.string.studio_delete_refused_body, folders),
+    dismissLabel = stringResource(UiR.string.action_close),
+    onDismiss = onDismiss,
+)

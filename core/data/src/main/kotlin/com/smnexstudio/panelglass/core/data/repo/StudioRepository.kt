@@ -126,31 +126,43 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
         )
         // Bytes are counted before anything moves: after the move they are the trash's, not the library's.
         var bytes = pages.sumOf { files.pageBytes(it.dir) } + files.cover(manga.id).length()
-        // The series' sound-effect translations go with it: they are the cache's, and a cache of a series nobody has any
-        // more is exactly the kind of thing that piles up unseen.
-        forgetSfx(bubbles, manga)
-        forgetRecordedSfx(chapters.map { it.id })
         var pageCount = pages.size
         val index = trash.load().toMutableList()
+        // The files go into the trash before a single row is deleted, and a move that failed stops the delete here: a
+        // row that is gone is a series the user cannot get back, and a page whose art stayed behind is destroyed by the
+        // next sweep of orphans.
+        val moved = ArrayList<String>()
+        fun moveIn(rels: List<String>) {
+            val step = files.moveToTrash(id, rels)
+            moved += step.moved
+            if (!step.complete) refuseDelete(id, moved, step.failed)
+        }
+        moveIn(pages.map { it.dir })
         // A chapter or a page deleted from this series earlier joins the series' own entry, so the trash never lists a
-        // chapter whose series is gone and which therefore could not be put back.
-        for (e in index.filter { it.kind != TrashKind.MANGA }.toList()) {
-            val other = trash.readSnapshot(e.id) ?: continue
-            if (other.chapters.firstOrNull()?.chapter?.mangaId != manga.id) continue
+        // chapter whose series is gone and which therefore could not be put back. Its folders are moved first and the
+        // entry it came from is only dropped once every one of them is here: a merge that failed after deleting the old
+        // entry would leave pages with no rows in the library and no entry to restore them from.
+        val merges = index.filter { it.kind != TrashKind.MANGA }.mapNotNull { e -> trash.readSnapshot(e.id)?.let { e to it } }
+            .filter { (_, other) -> other.chapters.firstOrNull()?.chapter?.mangaId == manga.id }
+        for ((e, _) in merges) moveIn(e.dirs)
+        for ((e, other) in merges) {
             snapshot = snapshot.merge(other)
-            files.moveToTrash(id, e.dirs)
             trash.delete(e.id)
             index.remove(e)
             bytes += e.bytes
             pageCount += e.pages
         }
+        // Only now that every page folder is where a restore can find it: the cache entries, the rows, then the entry.
+        // The series' sound-effect translations go with it: they are the cache's, and a cache of a series nobody has any
+        // more is exactly the kind of thing that piles up unseen.
+        forgetSfx(bubbles, manga)
+        forgetRecordedSfx(chapters.map { it.id })
         trash.writeSnapshot(id, snapshot)
         db.withTransaction { dao.deleteManga(manga) } // pages and bubbles go with it (foreign keys cascade)
-        val dirs = files.moveToTrash(id, pages.map { it.dir })
         val cover = files.moveCoverToTrash(id, manga.id)
         index += TrashEntry(
             id = id, kind = TrashKind.MANGA, title = manga.title, deletedAt = now, bytes = bytes,
-            pages = pageCount, chapters = snapshot.chapters.size, dirs = dirs, cover = cover,
+            pages = pageCount, chapters = snapshot.chapters.size, dirs = moved, cover = cover,
         )
         settle(index)
     }
@@ -163,33 +175,41 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
         var snapshot = TrashSnapshot(
             chapters = listOf(TrashedChapter(chapter, pages.map { p -> TrashedPage(p, bubbles.filter { it.pageId == p.id }) })),
         )
-        dao.manga(chapter.mangaId)?.let { forgetSfx(bubbles, it) }
-        forgetRecordedSfx(listOf(chapter.id))
         var bytes = pages.sumOf { files.pageBytes(it.dir) }
         var pageCount = pages.size
         val index = trash.load().toMutableList()
+        // The files first, as in [deleteManga]: nothing is deleted until the trash really holds what it says it does.
+        val moved = ArrayList<String>()
+        fun moveIn(rels: List<String>) {
+            val step = files.moveToTrash(id, rels)
+            moved += step.moved
+            if (!step.complete) refuseDelete(id, moved, step.failed)
+        }
+        moveIn(pages.map { it.dir })
         // Pages deleted out of this chapter earlier belong to it: they join its entry, so restoring the chapter brings
-        // the whole chapter back rather than the part that happened to be deleted with it.
-        for (e in index.filter { it.kind == TrashKind.PAGES }.toList()) {
-            val other = trash.readSnapshot(e.id) ?: continue
-            if (other.chapters.firstOrNull()?.chapter?.id != chapter.id) continue
+        // the whole chapter back rather than the part that happened to be deleted with it. Folders first, the old entry
+        // only after they are all here - as in [deleteManga].
+        val merges = index.filter { it.kind == TrashKind.PAGES }.mapNotNull { e -> trash.readSnapshot(e.id)?.let { e to it } }
+            .filter { (_, other) -> other.chapters.firstOrNull()?.chapter?.id == chapter.id }
+        for ((e, _) in merges) moveIn(e.dirs)
+        for ((e, other) in merges) {
             snapshot = snapshot.merge(other)
-            files.moveToTrash(id, e.dirs)
             trash.delete(e.id)
             index.remove(e)
             bytes += e.bytes
             pageCount += e.pages
         }
+        dao.manga(chapter.mangaId)?.let { forgetSfx(bubbles, it) }
+        forgetRecordedSfx(listOf(chapter.id))
         trash.writeSnapshot(id, snapshot)
         db.withTransaction {
             dao.deleteChapter(chapter)
             renumberChapters(chapter.mangaId)
         }
-        val dirs = files.moveToTrash(id, pages.map { it.dir })
         index += TrashEntry(
             id = id, kind = TrashKind.CHAPTER, title = dao.manga(chapter.mangaId)?.title.orEmpty(),
             number = chapter.number, chapterTitle = chapter.title, deletedAt = now, bytes = bytes,
-            pages = pageCount, dirs = dirs,
+            pages = pageCount, dirs = moved,
         )
         settle(index)
     }
@@ -232,11 +252,6 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
         val bubbles = dao.bubblesOfPages(pages.map { it.id })
         val chapters = pages.map { it.chapterId }.distinct().mapNotNull { dao.chapter(it) }
         if (chapters.isEmpty()) return@withLock
-        dao.manga(chapters.first().mangaId)?.let { forgetSfx(bubbles, it) }
-        // Only the keys of the pages that went: forgetSfx above named them from their own bubbles, and what has to go
-        // from the record is the lines pointing at rows the cache no longer holds. Forgetting the whole chapter here
-        // took the translations of the pages that stayed with it, for a page they were never about.
-        db.sfxCache().deleteOrphanRecords()
         val id = newTrashId()
         val snapshot = TrashSnapshot(
             chapters = chapters.map { c ->
@@ -244,20 +259,42 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
             },
         )
         val bytes = pages.sumOf { files.pageBytes(it.dir) }
+        // The files first, as in [deleteManga]: a page whose art could not move keeps its row, so nothing is lost.
+        val step = files.moveToTrash(id, pages.map { it.dir })
+        if (!step.complete) refuseDelete(id, step.moved, step.failed)
+        dao.manga(chapters.first().mangaId)?.let { forgetSfx(bubbles, it) }
+        // Only the keys of the pages that went: forgetSfx above named them from their own bubbles, and what has to go
+        // from the record is the lines pointing at rows the cache no longer holds. Forgetting the whole chapter here
+        // took the translations of the pages that stayed with it, for a page they were never about.
+        db.sfxCache().deleteOrphanRecords()
         trash.writeSnapshot(id, snapshot)
         db.withTransaction {
             dao.deletePages(pages)
             pages.map { it.chapterId }.distinct().forEach { renumberPages(it) }
         }
-        val dirs = files.moveToTrash(id, pages.map { it.dir })
         val first = chapters.first()
         val index = trash.load().toMutableList()
         index += TrashEntry(
             id = id, kind = TrashKind.PAGES, title = dao.manga(first.mangaId)?.title.orEmpty(),
             number = first.number, chapterTitle = first.title, deletedAt = now, bytes = bytes,
-            pages = pages.size, dirs = dirs,
+            pages = pages.size, dirs = step.moved,
         )
         settle(index)
+    }
+
+    /**
+     * Puts back what a refused delete had already moved, drops the entry it was building, and says why.
+     *
+     * The rows are untouched at this point, so the library is exactly what it was before the tap: the user is told the
+     * delete did not happen, instead of finding half a series in the trash and the rest of it destroyed later.
+     */
+    private fun refuseDelete(entryId: String, moved: List<String>, failed: List<String>): Nothing {
+        val back = files.restoreFromTrash(entryId, moved)
+        // The entry is dropped only when everything came back: a folder left inside it is the only copy of that page's
+        // art, and deleting the entry would destroy it. A rename back is the same filesystem the move came from, so
+        // this is the rare case of a card that went read-only mid-delete, not a full one.
+        if (back == moved.size) files.deleteTrashEntry(entryId)
+        throw StudioDeleteRefused(failed)
     }
 
     /** Chapter order as the user dragged it: [orderedIds] are the manga's chapter ids, first to last. */
@@ -497,3 +534,12 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
         pages.forEach { files.deletePageDir(it.dir) }
     }
 }
+
+/**
+ * A delete whose page folders could not all be moved into the trash.
+ *
+ * Nothing was deleted: the rows are where they were and whatever had already moved was put back. The screen says so,
+ * because finishing a delete with the files left behind is a series the app destroys on its next sweep of orphans.
+ */
+class StudioDeleteRefused(val dirs: List<String>) :
+    Exception("${dirs.size} page folders could not be moved into the trash")

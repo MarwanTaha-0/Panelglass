@@ -8,7 +8,17 @@ import java.util.UUID
  * `mask.png`) beside it. Once imported, a page never depends on the picker's URI (its permission can be revoked).
  * A page keeps its directory when it is reordered or moved to another chapter, so only a delete touches the files.
  */
-class StudioFiles(val root: File) {
+class StudioFiles(
+    val root: File,
+    /**
+     * How one directory is moved, and moved back.
+     *
+     * A parameter because a move is the one step of a delete that can fail without raising anything - a full card, a
+     * permission the system took back, a file the provider keeps open - and a test has to be able to make it fail the
+     * way a phone does. Everything else here either works or throws.
+     */
+    private val move: (File, File) -> Boolean = { from, to -> from.renameTo(to) },
+) {
     /** Directories an import is still writing: not in the database yet, and not orphans. */
     private val pending = java.util.Collections.synchronizedSet(HashSet<String>())
 
@@ -65,21 +75,35 @@ class StudioFiles(val root: File) {
     fun trashDir(entryId: String): File = File(root, "$TRASH/$entryId")
 
     /**
-     * Moves page directories into an entry's trash directory, keeping the path they had inside it (`pages/<key>`), so a
-     * restore is the same move in reverse. Returns the ones that moved: a page whose files were already gone is left
-     * out of the entry rather than listed as restorable when it is not.
+     * What a move into the trash did: the directories that went, and the ones that refused to.
+     *
+     * The two lists are different things and are kept apart on purpose. A directory that was never there is a page whose
+     * files an earlier crash or the user already took: leaving it out of the entry is honest. A directory that is there
+     * and would not move is a page the app could not pick up, and a delete that carries on past it deletes the rows of a
+     * page whose art stays behind - where the next sweep of orphans destroys it for good.
      */
-    fun moveToTrash(entryId: String, rels: List<String>): List<String> {
+    data class TrashMove(val moved: List<String> = emptyList(), val failed: List<String> = emptyList()) {
+        /** Every directory that existed went, so the rows of this delete may be removed. */
+        val complete: Boolean get() = failed.isEmpty()
+    }
+
+    /**
+     * Moves page directories into an entry's trash directory, keeping the path they had inside it (`pages/<key>`), so a
+     * restore is the same move in reverse.
+     */
+    fun moveToTrash(entryId: String, rels: List<String>): TrashMove {
         val moved = ArrayList<String>(rels.size)
+        val failed = ArrayList<String>()
         for (rel in rels.distinct()) {
             if (!rel.startsWith("$PAGES/")) continue
             val from = File(root, rel)
+            // Already gone: nothing to keep, and nothing a restore could bring back.
             if (!from.exists()) continue
             val to = File(trashDir(entryId), rel)
             to.parentFile?.mkdirs()
-            if (from.renameTo(to)) moved += rel
+            if (move(from, to)) moved += rel else failed += rel
         }
-        return moved
+        return TrashMove(moved, failed)
     }
 
     /** Moves an entry's page directories back to `pages/<key>`. Returns how many returned. */
@@ -91,7 +115,7 @@ class StudioFiles(val root: File) {
             if (!from.exists()) continue
             val to = File(root, rel)
             to.parentFile?.mkdirs()
-            if (from.renameTo(to)) back++
+            if (move(from, to)) back++
         }
         return back
     }
@@ -102,7 +126,7 @@ class StudioFiles(val root: File) {
         if (!from.exists()) return false
         val to = File(trashDir(entryId), COVER_IN_TRASH)
         to.parentFile?.mkdirs()
-        return from.renameTo(to)
+        return move(from, to)
     }
 
     /** The cover back out of a trash entry, for the series it is restored as (whose id may be a new one). */
@@ -110,7 +134,7 @@ class StudioFiles(val root: File) {
         val from = File(trashDir(entryId), COVER_IN_TRASH)
         if (!from.exists()) return false
         cover(mangaId).parentFile?.mkdirs()
-        return from.renameTo(cover(mangaId))
+        return move(from, cover(mangaId))
     }
 
     /** Bytes an entry's directory holds, files and rows together: what the trash screen reports for it. */

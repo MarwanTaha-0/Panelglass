@@ -70,6 +70,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smnexstudio.panelglass.core.data.download.SystemDownloads
 import com.smnexstudio.panelglass.core.data.repo.MangaStorage
+import com.smnexstudio.panelglass.core.ui.DeleteRefusedDialog
 import com.smnexstudio.panelglass.core.engine.mt.GoogleTranslateEngine
 import com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore
 import com.smnexstudio.panelglass.core.engine.mt.PackState
@@ -209,6 +210,10 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
     )
     sheets.deleting?.let { m ->
         DeleteMangaDialog(m, onDismiss = { sheets.deleting = null }) { vm.deleteStudioManga(m.manga); sheets.deleting = null }
+    }
+    // A delete the trash refused: the series is still here, and this is the only thing that says so.
+    vm.deleteRefused.collectAsStateWithLifecycle().value?.let { folders ->
+        DeleteRefusedDialog(folders, onDismiss = vm::dismissDeleteRefused)
     }
     if (sheets.packs) PacksSheet(packs, onDownload = { vm.downloadPack(it) }, onDelete = { vm.deletePack(it) }, onDismiss = { sheets.packs = false })
     if (sheets.src) ChoiceSheet(stringResource(UiR.string.lang_source), Lang.sourceChoices, s.defaultSourceLang, { it.uiName() }, onPick = { vm.setSrc(it) }, onDismiss = { sheets.src = false })

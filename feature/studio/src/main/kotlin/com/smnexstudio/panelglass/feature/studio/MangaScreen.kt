@@ -75,11 +75,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.smnexstudio.panelglass.core.data.db.ChapterSummary
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.data.repo.StudioDeleteRefused
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.ComicInfo
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
+import com.smnexstudio.panelglass.core.ui.DeleteRefusedDialog
 import com.smnexstudio.panelglass.core.ui.IconTile
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.headingFont
@@ -397,7 +399,27 @@ class MangaViewModel @Inject constructor(
 
     fun save(m: Manga) = viewModelScope.launch { repo.updateManga(m) }
     fun save(c: Chapter) = viewModelScope.launch { repo.updateChapter(c) }
-    fun deleteChapter(c: Chapter) = viewModelScope.launch { repo.deleteChapter(c) }
+
+    /**
+     * How many page folders a refused delete could not move into the trash, or null when the last one went through.
+     *
+     * The library is untouched when this is set - the repository puts back whatever it had already moved - so the
+     * screen's only job is to say so and leave the series where it is.
+     */
+    val deleteRefused = MutableStateFlow<Int?>(null)
+
+    fun dismissDeleteRefused() { deleteRefused.value = null }
+
+    /** Runs one delete; a refused one is reported instead of finishing the delete or failing the screen silently. */
+    private suspend fun delete(block: suspend () -> Unit): Boolean = try {
+        block()
+        true
+    } catch (e: StudioDeleteRefused) {
+        deleteRefused.value = e.dirs.size
+        false
+    }
+
+    fun deleteChapter(c: Chapter) = viewModelScope.launch { delete { repo.deleteChapter(c) } }
 
     /**
      * Translates the chapter again from its own pages, replacing what is there.
@@ -406,7 +428,11 @@ class MangaViewModel @Inject constructor(
      * opened to be done over. The confirmation is the screen's, not this function's, because the words are the screen's.
      */
     fun retranslate(c: Chapter) = translator.start(c.id, redo = true)
-    fun deleteManga(then: () -> Unit) = viewModelScope.launch { manga.value?.let { repo.deleteManga(it) }; then() }
+    fun deleteManga(then: () -> Unit) = viewModelScope.launch {
+        val m = manga.value ?: return@launch
+        // Back to the library only once the series really went: a refused delete leaves the screen where it is.
+        if (delete { repo.deleteManga(m) }) then()
+    }
     fun loadOthers() = viewModelScope.launch { otherMangas.value = repo.allMangas().filter { it.id != mangaId } }
     fun moveChapter(c: Chapter, to: Manga) = viewModelScope.launch { repo.moveChapter(c.id, to.id) }
 }
@@ -633,6 +659,10 @@ fun MangaScreen(
         stringResource(UiR.string.studio_delete_manga), stringResource(UiR.string.studio_delete_manga_confirm),
         stringResource(UiR.string.action_delete), onDismiss = { deletingManga = false },
     ) { vm.deleteManga(onBack) }
+    // A delete the trash refused: nothing was deleted, and the dialog is the only thing that says so.
+    vm.deleteRefused.collectAsStateWithLifecycle().value?.let { folders ->
+        DeleteRefusedDialog(folders, onDismiss = vm::dismissDeleteRefused)
+    }
     menuFor?.let { c ->
         val labels = mapOf(
             // First, because it is about the chapter's own pages: the rest are about the row.

@@ -20,6 +20,7 @@ import com.smnexstudio.panelglass.core.data.repo.HistoryRepository
 import com.smnexstudio.panelglass.core.data.repo.MangaStorage
 import com.smnexstudio.panelglass.core.data.repo.SfxCacheRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.data.repo.StudioDeleteRefused
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.engine.EngineRegistry
 import com.smnexstudio.panelglass.core.engine.EngineResolution
@@ -431,10 +432,21 @@ class SettingsViewModel @Inject constructor(
     val trash = studio.trashEntries
     /** Deletes the manga with its chapters, pages and their files; exported files are not touched. */
     fun deleteStudioManga(m: Manga) = viewModelScope.launch {
-        studio.deleteManga(m)
+        try {
+            studio.deleteManga(m)
+        } catch (e: StudioDeleteRefused) {
+            // Nothing was deleted: the series stays in the list, and the dialog says what the phone refused to move.
+            deleteRefused.value = e.dirs.size
+            return@launch
+        }
         storageJob?.join() // a measurement started before the delete would show the manga again
         loadStorage()
     }
+
+    /** How many page folders a refused delete could not move into the trash, or null when the last one went through. */
+    val deleteRefused = MutableStateFlow<Int?>(null)
+
+    fun dismissDeleteRefused() { deleteRefused.value = null }
 
     // ---- translation --------------------------------------------------------------------------
     /** One side, read and written in one edit (two quick picks never undo each other); see [SettingsRepository.setSource]. */
