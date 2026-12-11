@@ -99,7 +99,10 @@
       var text = '', w = document.body ? document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null) : null;
       var n;
       while (w && text.length < 2000 && (n = w.nextNode())) {
-        if (n.parentElement && WORD.test(n.nodeValue) && !skipped(n.parentElement)) text += n.nodeValue.trim() + '\n';
+        if (!n.parentElement || !WORD.test(n.nodeValue) || skipped(n.parentElement)) continue;
+        var r = n.parentElement.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;   // hidden: not the text he is reading
+        text += n.nodeValue.trim() + '\n';
       }
       return { text: text.slice(0, 2000), lang: document.documentElement.lang || '' };
     },
