@@ -3,6 +3,8 @@ package com.smnexstudio.panelglass.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -37,7 +39,11 @@ class TestViewModelsTest {
         val gate = CompletableDeferred<Unit>()
         val vm = object : ViewModel() {
             init {
-                viewModelScope.launch(Dispatchers.Default) { gate.await() }
+                // The wait is not cancellable on purpose. A plain await() ends the moment clear() cancels the scope,
+                // and on a loaded runner that happened before the assertion below could read the job: run 345 failed
+                // here with "cancelled is not finished". The coroutine now stays suspended until the gate opens, which
+                // is the state this test is about: cancelled, still on its way back to Main.
+                viewModelScope.launch(Dispatchers.Default) { withContext(NonCancellable) { gate.await() } }
             }
         }
         models.keep(vm)
