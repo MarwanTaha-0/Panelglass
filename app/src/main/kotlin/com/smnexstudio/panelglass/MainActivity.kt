@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -40,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.smnexstudio.panelglass.core.ui.R as UiR
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -91,9 +93,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.smnexstudio.panelglass.core.ui.PanelglassTheme
+import com.smnexstudio.panelglass.core.ui.Tokens
 import dagger.hilt.android.AndroidEntryPoint
 
 import androidx.compose.runtime.collectAsState
+import com.smnexstudio.panelglass.core.data.db.DatabaseGate
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.update.AppUpdates
 import com.smnexstudio.panelglass.core.model.AppTheme
@@ -110,6 +114,8 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var settingsRepo: SettingsRepository
+    /** Whether the library can be opened at all: what decides between the app and the screen that explains it. */
+    @Inject lateinit var databaseHealth: com.smnexstudio.panelglass.core.data.db.DatabaseHealth
     @Inject @com.smnexstudio.panelglass.core.data.cache.PrivatePatches lateinit var privatePatches: com.smnexstudio.panelglass.core.data.cache.PatchCache
     @Inject lateinit var readerWarmup: ReaderWarmup
     @Inject lateinit var updates: AppUpdates
@@ -216,35 +222,52 @@ class MainActivity : ComponentActivity() {
                 }
             }
             PanelglassTheme(theme = look.appTheme) {
-                if (!look.themeChosen) {
-                    // A fresh install picks its look first; nothing else is reachable until it does.
-                    ThemeChoiceScreen(onPick = { picked -> lifecycleScope.launch { settingsRepo.setAppTheme(picked) } })
-                } else {
-                    PanelglassMain(
-                        startUrl, startEngine, startExtras, startChapter, look.privateWindowTint,
-                        // His call: from outside the window the close is immediate and wipes, with no question. The
-                        // wipe runs here because the parked window's WebView is already gone, and the marker it leaves
-                        // makes a kill mid-close finish the job at the next start.
-                        preparePrivateWindow = {
-                            PrivateBrowserStores.forDevice(this, privatePatches).store.open()
-                        },
-                        onCloseParkedPrivate = {
-                            PrivateWindowSession.clearParked()
-                            // A window with a profile of its own is closed by deleting that profile; the app-wide
-                            // clears are for the fallback store, where the window shares the app's own cookies.
-                            PrivateWipePending.closeParked(
-                                this,
-                                isolated = PrivateBrowserStores.forDevice(this, privatePatches).store.isolated,
-                            ) {
-                                CoroutineScope(Dispatchers.IO).launch { privatePatches.clear() }
-                            }
-                        },
-                    )
-                    // A newer release from GitHub, over whatever screen is open (AppUpdates; once a day, never in debug).
-                    val update by updates.state.collectAsState()
-                    UpdateHost(update, updates)
-                    firstDownloads?.let { items ->
-                        FirstDownloadsDialog(items, onDownload = ::startFirstDownloads, onLater = { firstDownloads = null })
+                // Nothing that reads the library is drawn until the app knows it can read it: the check runs once at
+                // start (PanelglassApp), so this is a frame or two of the theme's own background. A library that cannot
+                // be read gets its own screen and nothing else, because every screen behind this one can write.
+                val libraryState by databaseHealth.state.collectAsState()
+                val update by updates.state.collectAsState()
+                when (val library = libraryState) {
+                    // The check is a header read and one open, so this is normally a frame; a long migration is the
+                    // one case it is visible, and a line of text is better than a screen that looks stuck.
+                    null -> Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                        Text(stringResource(R.string.db_opening), color = Tokens.InkSoft, modifier = Modifier.padding(20.dp))
+                    }
+                    DatabaseGate.State.OK -> if (!look.themeChosen) {
+                        // A fresh install picks its look first; nothing else is reachable until it does.
+                        ThemeChoiceScreen(onPick = { picked -> lifecycleScope.launch { settingsRepo.setAppTheme(picked) } })
+                    } else {
+                        PanelglassMain(
+                            startUrl, startEngine, startExtras, startChapter, look.privateWindowTint,
+                            // His call: from outside the window the close is immediate and wipes, with no question. The
+                            // wipe runs here because the parked window's WebView is already gone, and the marker it leaves
+                            // makes a kill mid-close finish the job at the next start.
+                            preparePrivateWindow = {
+                                PrivateBrowserStores.forDevice(this, privatePatches).store.open()
+                            },
+                            onCloseParkedPrivate = {
+                                PrivateWindowSession.clearParked()
+                                // A window with a profile of its own is closed by deleting that profile; the app-wide
+                                // clears are for the fallback store, where the window shares the app's own cookies.
+                                PrivateWipePending.closeParked(
+                                    this,
+                                    isolated = PrivateBrowserStores.forDevice(this, privatePatches).store.isolated,
+                                ) {
+                                    CoroutineScope(Dispatchers.IO).launch { privatePatches.clear() }
+                                }
+                            },
+                        )
+                        // A newer release from GitHub, over whatever screen is open (AppUpdates; once a day, never in debug).
+                        UpdateHost(update, updates)
+                        firstDownloads?.let { items ->
+                            FirstDownloadsDialog(items, onDownload = ::startFirstDownloads, onLater = { firstDownloads = null })
+                        }
+                    }
+                    else -> {
+                        // The file on this phone cannot be read by this build. Nothing is imported, exported or deleted
+                        // until it can be, and the update offer is the way out when a newer build wrote the file.
+                        DatabaseBlockedScreen(library)
+                        UpdateHost(update, updates)
                     }
                 }
             }

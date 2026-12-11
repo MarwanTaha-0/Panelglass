@@ -51,9 +51,11 @@ abstract class PanelglassDb : RoomDatabase() {
         /**
          * Every migration, in order.
          *
-         * Versions 1 and 2 predate the Studio tables and are the only ones rebuilt empty
-         * (`fallbackToDestructiveMigrationFrom(true, 1, 2)` in `DataModule`). A version from 3 up with no path here is a
-         * gap: the open fails rather than the library being deleted. `MigrationPathTest` holds both halves of that.
+         * There is no destructive fallback anywhere any more, so this list is the whole answer to "can this build open
+         * an older file": a version with no path here is refused before the open ([DatabaseGate]), not rebuilt empty.
+         * Versions 1 and 2 predate the Studio tables and have no migration, so a phone still on one gets the message
+         * rather than a fresh empty library. `MigrationPathTest` holds the list to it, and `DatabaseGate` holds the file
+         * that is actually on the phone.
          */
         val MIGRATIONS: Array<Migration> get() =
             arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
+import com.smnexstudio.panelglass.core.data.db.DatabaseGate
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.secure.BlobCrypto
 import com.smnexstudio.panelglass.core.data.secure.KeyStoreBlobCrypto
@@ -24,22 +25,36 @@ import javax.inject.Singleton
 object DataModule {
 
     /**
-     * The library, and the one rule about it: an old file is only rebuilt when the app has no way to read it.
+     * The library, and the one rule about it: no path in this app rebuilds it empty.
      *
-     * `fallbackToDestructiveMigration(true)` rebuilt the whole database - every series, chapter, page and its lettering -
-     * for any version without a migration at all, so a forgotten migration for the version just written silently emptied
-     * the library on the first launch after an update. The two cases the fallback is really for are named instead:
-     * versions 1 and 2 predate the Studio tables and nothing can migrate them, and a newer file from a later build
-     * cannot be read by an older one. Every version from 3 up has a migration in [PanelglassDb.MIGRATIONS], and a gap
-     * there now fails the open instead of deleting what the user made.
+     * There used to be a destructive fallback here, and then a narrowed one (versions 1 and 2 on the way in, any
+     * downgrade on the way out). Both were the same mistake at different sizes: they answered "a file this build cannot
+     * read" by deleting the library - every series, chapter, page and its lettering - and carrying on with an empty one.
+     * A forgotten migration, an older APK installed over a newer build, or a version-2 file from years ago then cost the
+     * user everything he had made, silently, on the first launch. And it was never only the rows: the page art is on
+     * disk beside them, so `sweepOrphanFiles` deleted the pictures too once the rows were gone.
+     *
+     * The reasons it was there are real: `exportSchema = false` leaves Room no schema on disk to compare against, so a
+     * migration can only be proven by the tests that replay it ([com.smnexstudio.panelglass.core.data.db.DatabaseGate]
+     * and the `Migration*Test`s), and a header cannot promise a migration's SQL will run. So the case is handled where
+     * it belongs instead: [DatabaseGate] reads the file's version before Room touches it, and
+     * [com.smnexstudio.panelglass.core.data.db.DatabaseHealth] opens it
+     * once and records the outcome. Until that answer is OK the app gets an in-memory database - every query answered
+     * by an empty one that dies with the process - and the screens say what is wrong. The file on the phone is never
+     * opened, written or rebuilt in that state, which is the whole point: it is the only copy of the library.
      */
     @Provides @Singleton
-    fun db(@ApplicationContext ctx: Context): PanelglassDb =
-        Room.databaseBuilder(ctx, PanelglassDb::class.java, "panelglass.db")
+    fun db(@ApplicationContext ctx: Context): PanelglassDb {
+        val file = DatabaseGate.fileIn(ctx)
+        if (DatabaseGate.stateOf(file) != DatabaseGate.State.OK) {
+            // Nothing of the user's is read or written while the real file cannot be read: an in-memory schema answers
+            // every query so the app can start far enough to explain itself, and it is gone when the process is.
+            return Room.inMemoryDatabaseBuilder(ctx, PanelglassDb::class.java).build()
+        }
+        return Room.databaseBuilder(ctx, PanelglassDb::class.java, DatabaseGate.NAME)
             .addMigrations(*PanelglassDb.MIGRATIONS)
-            .fallbackToDestructiveMigrationFrom(true, 1, 2)
-            .fallbackToDestructiveMigrationOnDowngrade(true)
             .build()
+    }
 
     @Provides @Singleton
     fun dataStore(@ApplicationContext ctx: Context): DataStore<Preferences> =

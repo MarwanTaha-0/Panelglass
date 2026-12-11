@@ -19,14 +19,17 @@ import org.robolectric.annotation.Config
 /**
  * The database exactly as the app opens it ([DataModule.db]) when the file on the phone has no migration path: a
  * version from before 3 (no Migration was written for it) or a newer one (an older APK installed over a newer build).
- * Either is rebuilt empty at version [CURRENT] rather than crashing the launch. Versions 3 and 4 migrate
- * ([Migration3To4Test], [Migration4To5Test]).
+ *
+ * Neither is rebuilt any more. The fallback that used to empty the file and carry on is gone, so the app starts on an
+ * empty in-memory schema, says why on its own screen, and leaves the file exactly as it was for the build that can read
+ * it. That last part is what this holds: the version and the rows of the old file are still there afterwards. Versions
+ * 3 and up migrate ([Migration3To4Test] through [Migration7To8Test]).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class UnmigratedVersionsTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val name = "panelglass.db"
+    private val name = DatabaseGate.NAME
 
     @Before @After fun clean() { context.deleteDatabase(name) }
 
@@ -43,31 +46,40 @@ class UnmigratedVersionsTest {
             buildSet { while (c.moveToNext()) add(c.getString(0)) }
         }
 
-    private fun check(version: Int) = runBlocking {
+    /** The file is still the one that was written: same version, same rows, nothing rebuilt over it. */
+    private fun assertFileUntouched(version: Int) {
+        val file = context.getDatabasePath(name)
+        assertEquals("the file's version was changed", version, DatabaseFile.versionOf(file))
+        val raw = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY)
+        try {
+            raw.query("SELECT value FROM legacy_thing").use { c ->
+                assertTrue("the old file's rows are gone", c.moveToFirst())
+                assertEquals("invented", c.getString(0))
+            }
+        } finally {
+            raw.close()
+        }
+    }
+
+    private fun checkRefused(version: Int, expected: DatabaseGate.State) = runBlocking {
         writeOldFile(version)
+        assertEquals(expected, DatabaseGate.stateOf(context.getDatabasePath(name)))
         val db = DataModule.db(context)
         try {
+            // The app still starts, on an empty schema of its own, and can be written to without touching the file.
             val t = tables(db)
-            assertFalse("the old file was dropped", "legacy_thing" in t)
+            assertFalse("the old file was opened and rebuilt", "legacy_thing" in t)
             assertTrue(t.containsAll(listOf("sites", "glossary", "series_notes", "history")))
-            assertEquals(CURRENT, db.openHelper.readableDatabase.version)
-            // Usable straight away.
             db.glossary().upsert(GlossaryEntry(seriesKey = "s", source = "a", target = "b"))
             assertEquals(1, db.glossary().forSeries("s").size)
         } finally {
             db.close()
         }
+        assertFileUntouched(version)
     }
 
-    @Test fun aVersionWithNoMigrationIsRebuiltEmptyNotACrash() = check(version = 2)
+    @Test fun aVersionWithNoMigrationIsRefusedAndLeftWhole() = checkRefused(2, DatabaseGate.State.NO_PATH)
 
-    @Test fun aNewerDatabaseFromALaterBuildIsRebuiltOnDowngrade() = check(version = CURRENT + 1)
-
-    /**
-     * The version the app's own database is on, read from the entity rather than written here.
-     *
-     * It was a literal 5, so the schema moving to 6 turned two of these tests red for the wrong reason: the old file
-     * was rebuilt correctly and the assertion compared it against a number that no longer existed.
-     */
-    private val CURRENT: Int = DbSchema.VERSION
+    @Test fun aNewerFileFromALaterBuildIsRefusedAndLeftWhole() =
+        checkRefused(DbSchema.VERSION + 1, DatabaseGate.State.NEWER)
 }

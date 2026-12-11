@@ -41,6 +41,8 @@ class PanelglassApp : Application() {
     @Inject lateinit var modelStores: ModelStores
     @Inject lateinit var packs: LanguagePackStore
     @Inject lateinit var settingsRepo: SettingsRepository
+    /** The library's own state: whether the file can be opened at all, and why not when it cannot. */
+    @Inject lateinit var databaseHealth: com.smnexstudio.panelglass.core.data.db.DatabaseHealth
     @Inject lateinit var patchCache: PatchCache
     /** The private window's own patch store: emptied at every start, because a kill never runs the window's close. */
     @Inject @com.smnexstudio.panelglass.core.data.cache.PrivatePatches lateinit var privatePatches: PatchCache
@@ -63,6 +65,10 @@ class PanelglassApp : Application() {
         if (LlmCompare.trigger(this) != null) {
             CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { LlmCompare.run(this@PanelglassApp, locals, modelStores) }
         }
+        // The library is opened once, here, before any screen can ask it a question: a migration that cannot run is
+        // then something the app can say, rather than the first screen that reads a row crashing on it. Nothing is
+        // written while it fails, and no screen that could write is reachable until it does not.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { databaseHealth.probe() }
         // A private window deletes its own patch store when it closes. A crash or a swipe-kill never runs that close,
         // so the store is emptied again here, before anything can read it: the pages of a window that no longer exists
         // are gone by the time the app can show anything.

@@ -3,4 +3,8 @@
     <string name="app_name">Panelglass</string>
     <string name="first_run_theme_title">Choose a look</string>
     <string name="first_run_theme_note">Four designs, each in a light and a dark version. You can change this in Settings at any time.</string>
+    <string name="db_opening">Opening your library…</string>
+    <string name="db_blocked_title">Panelglass can\'t open your library</string>
+    <string name="db_blocked_newer">The library on this phone was written by a newer version of Panelglass, and this one can\'t read it. Install that newer version. Do not reinstall this app and do not clear its data: what is on this phone is the only copy of your series, pages and lettering, and none of it has been deleted.</string>
+    <string name="db_blocked_unreadable">This build can\'t read the library file on this phone. Nothing has been deleted, and nothing will be: no import, export or delete runs while this is so. Leave the app installed, because its data is the library, and report this.</string>
 </resources>

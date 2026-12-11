@@ -4,6 +4,8 @@ import androidx.room.withTransaction
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.data.db.ChapterSummary
 import com.smnexstudio.panelglass.core.data.db.MangaSummary
+import com.smnexstudio.panelglass.core.data.db.DatabaseGate
+import com.smnexstudio.panelglass.core.data.db.DatabaseHealth
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
@@ -75,6 +77,15 @@ class StudioRepository @Inject constructor(
     val files: StudioFiles,
     /** Null only for a repository built without the app's settings (a test): the trash then sweeps with the defaults. */
     private val settings: SettingsRepository? = null,
+    /**
+     * Whether the library file can be read at all. Null only in a test that built this repository by hand.
+     *
+     * A database that could not be opened is replaced by an empty in-memory one (`DataModule.db`), so a query here
+     * answers "no pages" - and "no pages" is the one answer [sweepOrphanFiles] must never act on: every directory under
+     * `pages/` would be an orphan, and the art of a library that is still on the phone would be deleted because its
+     * rows could not be read.
+     */
+    private val health: DatabaseHealth? = null,
 ) {
     private val dao = db.studio()
 
@@ -406,6 +417,10 @@ class StudioRepository @Inject constructor(
 
     /** Deletes page directories left by an import that never finished (the app was killed mid-way). */
     suspend fun sweepOrphanFiles(): Int {
+        // Nothing is swept while the library cannot be read. The rows are the only record of which directories are the
+        // user's, so without them every one of them looks like a killed import's leftover, and this is the call that
+        // turned a version mistake into deleted art.
+        if (health != null && (health.state.value ?: health.fileState) != DatabaseGate.State.OK) return 0
         val known = dao.allPageFiles().map { it.substringBeforeLast('/') }.toSet()
         return withContext(Dispatchers.IO) { files.sweepOrphans(known) }
     }
