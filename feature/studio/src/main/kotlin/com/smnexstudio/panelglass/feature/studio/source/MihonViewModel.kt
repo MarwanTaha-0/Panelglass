@@ -709,7 +709,7 @@ class MihonViewModel @Inject constructor(
         coverChoices.value = emptyList()
         chosenCover.value = null
         chosenFolder.value = null
-        startingJob = viewModelScope.launch { runBatch(series, plan.chapters, cover, crop, folder, plan.beside, plan.delete) }
+        startingJob = viewModelScope.launch { runBatch(series, plan.chapters, cover, crop, folder, plan.beside, plan.delete, plan.replace) }
     }
 
     /**
@@ -772,6 +772,7 @@ class MihonViewModel @Inject constructor(
         folder: String?,
         beside: List<String> = emptyList(),
         delete: List<String> = emptyList(),
+        replace: List<String> = emptyList(),
     ) {
         // The rows answered "delete it for good" are carried out before a chapter is copied: a folder that could not be
         // removed stops the batch here, with the problem list naming it, rather than after the work of copying a series.
@@ -791,7 +792,10 @@ class MihonViewModel @Inject constructor(
             starting.value = null
         }
         if (sources.isNotEmpty()) {
-            runner.start(sources.keys.toList(), folder, sources, sourceSeries = series.uri.toString(), beside = beside)
+            runner.start(
+                sources.keys.toList(), folder, sources, sourceSeries = series.uri.toString(),
+                beside = beside, replace = replace,
+            )
         }
     }
 

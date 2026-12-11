@@ -96,6 +96,14 @@ data class BatchQueue(
      * survives a batch being dropped and picked up again.
      */
     val beside: List<String> = emptyList(),
+    /**
+     * The chapters this batch may write into a folder of the save destination that this tool did not make: the gate's
+     * "run it anyway" answer, by the name the source gave them.
+     *
+     * Its own list rather than the absence of a [beside] entry, because the writer refuses to replace a folder it did
+     * not create unless it is told to: an answer nobody gave must never be read as permission.
+     */
+    val replace: List<String> = emptyList(),
     /** Pages of the current chapter finished so far. */
     val pagesInCurrent: Int = 0,
     /** Pages the current chapter has; 0 until it is known. */

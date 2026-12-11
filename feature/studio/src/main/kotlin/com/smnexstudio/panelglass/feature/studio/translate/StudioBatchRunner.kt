@@ -88,10 +88,11 @@ class StudioBatchRunner @Inject constructor(
         sources: Map<Long, BatchSource> = emptyMap(),
         sourceSeries: String? = null,
         beside: List<String> = emptyList(),
+        replace: List<String> = emptyList(),
     ) {
         if (chapterIds.isEmpty()) return
         val queue = BatchQueue.of(chapterIds, now(), sources)
-            .copy(folder = folder, sourceSeries = sourceSeries, beside = beside)
+            .copy(folder = folder, sourceSeries = sourceSeries, beside = beside, replace = replace)
         // A batch started while another is going waits its turn instead of replacing it. Replacing it used to cancel the
         // running batch's driver and write the new queue over its record, which lost the rest of that batch outright.
         if (busy()) {
@@ -403,9 +404,12 @@ class StudioBatchRunner @Inject constructor(
             // A chapter that was read and translated is written back before it counts as done: a chapter the library
             // never got is not finished, however well its pages came out.
             if (end.phase == RunPhase.DONE) {
-                // Beside his chapter rather than over it, when that is the answer the gate took for this one.
-                val beside = q.items.getOrNull(index)?.source?.name?.let { it in q.beside } == true
-                val saved = saver.save(chapterId, q.folder, q.sourceSeries, beside = beside)
+                // Beside his chapter rather than over it, when that is the answer the gate took for this one; and over
+                // it only when the answer was "run it anyway", which is the one answer that allows replacing it.
+                val source = q.items.getOrNull(index)?.source
+                val beside = source?.name?.let { it in q.beside } == true
+                val replace = source?.name?.let { it in q.replace } == true
+                val saved = saver.save(chapterId, q.folder, q.sourceSeries, beside = beside, replace = replace)
                 q = q.withStatus(index, statusOf(saved))
                 // What this save created is remembered against the chapter while it is still the same chapter: a
                 // cancel that removes may take back this batch's own writing, and needs to know which entries those are.

@@ -140,13 +140,66 @@ class LocalSaveTest {
     }
 
     @Test
-    fun aChapterFolderWithTheSameNumberIsReusedRatherThanDuplicated() = runBlocking<Unit> {
+    fun aChapterFolderThisToolWroteIsReusedByItsNumber() = runBlocking<Unit> {
+        // A folder this tool made is its own to write into again: the number is enough, because the marker beside the
+        // pages says who made it.
         val (save, root) = rig()
-        File(root, "local/Solo Leveling/Chapter 007").mkdirs()
-        val written = save.chapter("Solo Leveling", chapter(7f, "Chapter 7"), listOf("001.jpg")) { i, out -> body(i, out) }
+        save.chapter("Solo Leveling", chapter(7f, "Chapter 7"), listOf("001.jpg")) { i, out -> body(i, out) }
+        val written = save.chapter("Solo Leveling", chapter(7f, "Chapter 7 again"), listOf("001.jpg")) { i, out -> body(i, out) }
         assertTrue(written.reusedChapterFolder)
-        assertEquals("Chapter 007", File(written.chapterFolder).name)
+        assertEquals("Chapter 7", File(written.chapterFolder).name)
         assertEquals(1, File(root, "local/Solo Leveling").listFiles()!!.count { it.isDirectory })
+    }
+
+    @Test
+    fun aChapterFolderWeDidNotWriteIsNeverWrittenInto() = runBlocking<Unit> {
+        // His own chapter 12 in the save folder, named the way his tool names it while ours is named "Chapter 12". The
+        // two are one chapter by number, and the old save took that as permission to write over his pages.
+        val (save, root) = rig()
+        val series = File(root, "local/Solo Leveling").apply { mkdirs() }
+        val his = File(series, "Ch 012 - Title").apply { mkdirs() }
+        File(his, "001.png").writeText("his page")
+
+        val written = save.chapter("Solo Leveling", chapter(12f, "Chapter 12"), listOf("001.png")) { _, out ->
+            out.write("ours".toByteArray())
+        }
+
+        assertFalse("his folder is not reused", written.reusedChapterFolder)
+        assertEquals("Chapter 12", File(written.chapterFolder).name)
+        assertEquals("his page is exactly as it was", "his page", File(his, "001.png").readText())
+        assertEquals("and ours is beside it", "ours", File(series, "Chapter 12/001.png").readText())
+    }
+
+    @Test
+    fun theSecondChapterOfTheSameNameGoesBesideTheFirstRatherThanOverIt() = runBlocking<Unit> {
+        // Nothing to reuse and nothing to replace: the folder's own name is taken, so the new one takes the word the
+        // series folder uses when it is written beside another, and no page of the first is touched.
+        val (save, root) = rig()
+        val series = File(root, "local/Solo Leveling").apply { mkdirs() }
+        val first = File(series, "Chapter 12").apply { mkdirs() }
+        File(first, "001.png").writeText("first")
+
+        val written = save.chapter("Solo Leveling", chapter(null, "Chapter 12"), listOf("001.png")) { _, out ->
+            out.write("second".toByteArray())
+        }
+
+        assertEquals("Chapter 12 trans", File(written.chapterFolder).name)
+        assertEquals("first", File(first, "001.png").readText())
+    }
+
+    @Test
+    fun runAnywayIsTheOneAnswerThatLetsTheSaveReplaceHisFolder() = runBlocking<Unit> {
+        val (save, root) = rig()
+        val series = File(root, "local/Solo Leveling").apply { mkdirs() }
+        val his = File(series, "Ch 012 - Title").apply { mkdirs() }
+        File(his, "001.png").writeText("his page")
+
+        val written = save.chapter("Solo Leveling", chapter(12f, "Chapter 12"), listOf("001.png"), replace = true) { _, out ->
+            out.write("ours".toByteArray())
+        }
+
+        assertTrue("the answer he gave is the one that replaces it", written.reusedChapterFolder)
+        assertEquals("ours", File(his, "001.png").readText())
     }
 
     @Test

@@ -118,7 +118,11 @@ object BatchPreflight {
         data class RunFirst(val name: String) : Option
         /** Saves a chapter with no number under its own name. */
         data class KeepName(val chapter: String) : Option
-        /** Runs a chapter longer than the page cap anyway. */
+        /**
+         * Runs the chapter anyway: past the page cap when that is the row, and into the folder the save destination
+         * already holds when the row is a chapter of that number. It is the only answer that lets a save replace a
+         * folder this tool did not make, which is why it is never the recommended one.
+         */
         data class RunAnyway(val chapter: String, val pages: Int) : Option
         /** Runs the first chapters up to the cap and leaves the rest out. */
         data class FirstChapters(val cap: Int) : Option
@@ -190,6 +194,7 @@ object BatchPreflight {
         var cap: Int? = null
         var beside = emptyList<String>()
         var delete = emptyList<String>()
+        var replace = emptyList<String>()
         questions.forEachIndexed { index, question ->
             val answer = answers.getOrNull(index) ?: recommended(question) ?: return@forEachIndexed
             when (answer) {
@@ -208,9 +213,16 @@ object BatchPreflight {
                         run = run.filterNot { it.number == question.number && it.name != answer.name }
                     }
                 }
-                // His chapter stays as it is and ours is written under a name of its own next to it.
+                // His chapter stays as it is and ours is written under a name of its own next to it. The answer names
+                // the folder it found in the save destination; the run names the chapter by the name its source gave
+                // it, and the number is what ties the two together.
                 is Option.CopyBeside -> {
-                    beside = beside + answer.chapter
+                    sourceOf(question, chosen)?.let { beside = beside + it }
+                }
+                // "Run it anyway" is the one answer that lets this tool write into a folder it did not make, so it is
+                // carried as a list of its own rather than left as the absence of an answer.
+                is Option.RunAnyway -> {
+                    sourceOf(question, chosen)?.let { replace = replace + it }
                 }
                 // His chapter goes, and ours takes its place: the row is not left out, because the chapter that was
                 // in the way is exactly what this answer removes.
@@ -223,7 +235,20 @@ object BatchPreflight {
                 else -> Unit
             }
         }
-        return Plan(cap?.let { run.take(it) } ?: run, beside, delete)
+        return Plan(cap?.let { run.take(it) } ?: run, beside, delete, replace)
+    }
+
+    /**
+     * The chapter the sheet selected that a row about the save folder is about.
+     *
+     * The two sides name one chapter differently: a row names the folder it found in the save destination, because that
+     * is the thing its answer changes, and the run names the chapter by the name its source gave it, because that is
+     * the thing it can copy. The number is the one fact both carry, and it is what ties them together. Null when the
+     * run holds no chapter with that number, which is a chapter another row already took out.
+     */
+    internal fun sourceOf(question: Question, chosen: List<SourceChapter>): String? = when (question) {
+        is Question.ChapterExists -> question.number?.let { number -> chosen.firstOrNull { it.number == number }?.name }
+        else -> null
     }
 
     /**
@@ -233,11 +258,16 @@ object BatchPreflight {
      * [delete] is kept apart from the run rather than applied here because removing something from his library is not
      * a decision a list can carry out: it happens on disk, once, and a removal that fails stops the batch instead of
      * letting it write as if the folder were gone.
+     *
+     * [beside] and [replace] name chapters by the name their source gave them, not folders: that is the one name both
+     * the run and the tree know. [replace] is the gate's "run it anyway" answer and nothing else, so a writer can hold
+     * back a folder it did not make unless this list says the user asked for that one.
      */
     data class Plan(
         val chapters: List<SourceChapter>,
         val beside: List<String> = emptyList(),
         val delete: List<String> = emptyList(),
+        val replace: List<String> = emptyList(),
     )
 
     /**

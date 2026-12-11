@@ -89,12 +89,47 @@ class GatePlanTest {
     @Test
     fun theChapterHeKeptBesideHisOwnRunsAndIsWrittenBeside() {
         // His folder stays as it is: the chapter still runs, and the plan says the writer must not take the name that
-        // is already there.
+        // is already there. The plan names the chapter by its source ("Ch 002"), not by the folder it found ("Ch 002 -
+        // The Gate"): the writer looks the chapter up by the name its source gave it, and nothing else would match.
         val questions = listOf(BatchPreflight.Question.ChapterExists(2f, "Ch 002 - The Gate"))
         val run = BatchPreflight.plan(questions, listOf(BatchPreflight.Option.CopyBeside("Ch 002 - The Gate")), chapters)
 
         assertEquals(chapters.map { it.name }, run.chapters.map { it.name })
-        assertEquals(listOf("Ch 002 - The Gate"), run.beside)
+        assertEquals(listOf("Ch 002"), run.beside)
+    }
+
+    @Test
+    fun theAnswerNamesTheChapterByItsSourceAndNotByTheFolderItFound() {
+        // The two names come from two tools: the save destination holds "Ch 012 - Title", which this app wrote, and the
+        // Mihon tree holds "Chapter 12", which whoever ripped the chapter wrote. One chapter, two names, and the number
+        // is what says so. Carrying the folder's name into the run is what let a save write over the user's own pages.
+        val chosen = listOf(chapter("Chapter 12", 12f))
+        val questions = listOf(BatchPreflight.Question.ChapterExists(12f, "Ch 012 - Title"))
+        val run = BatchPreflight.plan(questions, listOf(BatchPreflight.Option.CopyBeside("Ch 012 - Title")), chosen)
+
+        assertEquals(listOf("Chapter 12"), run.beside)
+        assertEquals("and nothing here allows replacing his folder", emptyList<String>(), run.replace)
+    }
+
+    @Test
+    fun runAnywayIsTheOnlyAnswerThatAllowsReplacingHisFolder() {
+        val chosen = listOf(chapter("Chapter 12", 12f))
+        val questions = listOf(BatchPreflight.Question.ChapterExists(12f, "Ch 012 - Title"))
+        val run = BatchPreflight.plan(questions, listOf(BatchPreflight.Option.RunAnyway("Ch 012 - Title", 0)), chosen)
+
+        assertEquals(listOf("Chapter 12"), run.replace)
+        assertEquals("and ours is not written beside it as well", emptyList<String>(), run.beside)
+    }
+
+    @Test
+    fun aChapterPastThePageCapIsNotAChapterHeMayReplace() {
+        // "Run it anyway" answers two different rows. Only the row about a folder the save destination already holds
+        // says anything about replacing: a chapter that is merely long must not come out of the plan as permission.
+        val questions = listOf(BatchPreflight.Question.ChapterTooLong("Ch 003", 512))
+        val run = BatchPreflight.plan(questions, listOf(BatchPreflight.Option.RunAnyway("Ch 003", 512)), chapters)
+
+        assertEquals(emptyList<String>(), run.replace)
+        assertEquals(emptyList<String>(), run.beside)
     }
 
     @Test

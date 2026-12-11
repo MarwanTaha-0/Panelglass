@@ -52,12 +52,17 @@ interface ChapterWriter {
     /**
      * Writes [chapterId] back into the library. [folder] is the series folder to write into when the batch is not using
      * the series' own name (the " trans" folder the gate offered); null writes into the series' own folder.
+     *
+     * [replace] is true only for a chapter the gate answered "run it anyway" about: the one answer that lets this save
+     * write into a folder in the save destination that this tool did not make. False everywhere else, including for a
+     * chapter nobody answered about, so an answer nobody gave can never cost the user a page.
      */
     suspend fun save(
         chapterId: Long,
         folder: String? = null,
         sourceSeries: String? = null,
         beside: Boolean = false,
+        replace: Boolean = false,
     ): ChapterSave
 
     /**
@@ -84,6 +89,7 @@ interface ChapterWriter {
             folder: String?,
             sourceSeries: String?,
             beside: Boolean,
+            replace: Boolean,
         ): ChapterSave = ChapterSave.NotChosen
     }
 }
@@ -111,6 +117,7 @@ class ChapterSaver @Inject constructor(
         folder: String?,
         sourceSeries: String?,
         beside: Boolean,
+        replace: Boolean,
     ): ChapterSave {
         val chapter = repo.getChapter(chapterId) ?: return ChapterSave.Failed("chapter $chapterId is gone")
         val manga = repo.getManga(chapter.mangaId) ?: return ChapterSave.Failed("the chapter's series is gone")
@@ -159,7 +166,7 @@ class ChapterSaver @Inject constructor(
         }
         return try {
             val written = when (ok.format) {
-                SaveFormat.FOLDER -> ok.save.chapter(seriesName, source, names, seriesInfo, body)
+                SaveFormat.FOLDER -> ok.save.chapter(seriesName, source, names, seriesInfo, replace = replace, body = body)
                 SaveFormat.CBZ -> ok.save.archive(seriesName, source, names, seriesInfo, body)
             }
             ChapterSave.Saved(

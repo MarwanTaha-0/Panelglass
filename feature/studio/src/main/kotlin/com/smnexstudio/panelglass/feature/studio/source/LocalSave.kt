@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.feature.studio.source
 import com.smnexstudio.panelglass.core.model.ChapterNumber
 import com.smnexstudio.panelglass.core.model.ComicInfo
 import com.smnexstudio.panelglass.core.model.FolderName
+import com.smnexstudio.panelglass.feature.studio.export.ExportNames
 import com.smnexstudio.panelglass.feature.studio.export.ExportTarget
 import kotlinx.coroutines.CancellationException
 import java.io.IOException
@@ -65,16 +66,28 @@ class LocalSave(private val target: ExportTarget) {
         chapter: SourceChapter,
         pages: List<String>,
         seriesInfo: ByteArray? = null,
+        replace: Boolean = false,
         body: suspend (index: Int, out: OutputStream) -> Unit,
     ): Written {
         if (pages.isEmpty()) throw SaveFailed(SaveFailed.Reason.PAGE_FAILED, chapter.name)
         val (seriesDir, reusedSeries) = seriesFolder(series)
-        val existing = runCatching { target.list(seriesDir) }.getOrDefault(emptyList())
-        val chapterDir = chapter.number?.let { number ->
-            existing.firstOrNull { it.isDir && ChapterNumber.read(it.name).number == number }?.id
+        // The folder's own list, read once: what it already holds decides what here is this tool's to write into, and a
+        // listing that cannot be read is not the same answer as a folder that holds nothing.
+        val existing = runCatching { target.list(seriesDir) }
+            .getOrElse { throw SaveFailed(SaveFailed.Reason.NO_CHAPTER_FOLDER, seriesDir, it) }
+        val found = chapter.number?.let { number ->
+            existing.firstOrNull { it.isDir && ChapterNumber.read(it.name).number == number }
         }
-        val dir = chapterDir ?: target.folder(seriesDir, chapter.name.trim())
-        val reusedChapter = chapterDir != null
+        // A chapter folder is written into again only when this tool made it, or when the gate's "run it anyway" answer
+        // for this chapter said so. One the user's own tool made is never replaced, however well its number matches: an
+        // answer nobody gave is not permission, and a page he made is not ours to lose.
+        val reuse = found != null && (replace || isOurs(found.id))
+        val dir = if (reuse && found != null) {
+            found.id
+        } else {
+            target.folder(seriesDir, freeChapterName(existing, chapter.name))
+        }
+        val reusedChapter = reuse
         val created = ArrayList<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>()
         try {
             // A series folder this call created is this call's to take back: a failed chapter must not leave an empty
@@ -123,6 +136,25 @@ class LocalSave(private val target: ExportTarget) {
             throw SaveFailed(SaveFailed.Reason.WRITE_FAILED, dir, e)
         }
         return Written(seriesDir, dir, pages.size, reusedSeries, reusedChapter, entry = dir, ours = !reusedChapter)
+    }
+
+    /** Whether [chapterDir] is a folder this tool made: it carries the marker written beside its pages when it was. */
+    private fun isOurs(chapterDir: String): Boolean =
+        runCatching { target.list(chapterDir) }.getOrDefault(emptyList()).any { it.name == OURS }
+
+    /**
+     * The name a chapter's new folder gets: its own, or one with [BESIDE] after it when a folder of that name is in the
+     * way. Never a name the series folder already holds, so creating this folder cannot write into one that is there.
+     */
+    private fun freeChapterName(existing: List<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>, name: String): String {
+        val base = name.trim().ifEmpty { "Chapter" }
+        if (existing.none { it.name.equals(base, ignoreCase = true) }) return base
+        for (n in 1..MAX_TRIES) {
+            val suffix = if (n == 1) BESIDE else "$BESIDE $n"
+            val candidate = base.take(ExportNames.MAX_NAME - suffix.length).trimEnd('.', ' ') + suffix
+            if (existing.none { it.name.equals(candidate, ignoreCase = true) }) return candidate
+        }
+        return base.take(ExportNames.MAX_NAME - 12).trimEnd('.', ' ') + "$BESIDE $MAX_TRIES"
     }
 
     /** Writes [name] into [dir] and records the entry it created, so a failure can take it back. */
@@ -361,6 +393,10 @@ class LocalSave(private val target: ExportTarget) {
 
         /** The marker a chapter folder this tool created carries; nothing else in the library has one. */
         const val OURS = ".panelglass"
+
+        /** What a chapter's folder is called when one of its own name is already there, and how many times it may grow. */
+        const val BESIDE = " trans"
+        const val MAX_TRIES = 99
 
         const val COMIC_INFO = "ComicInfo.xml"
 
