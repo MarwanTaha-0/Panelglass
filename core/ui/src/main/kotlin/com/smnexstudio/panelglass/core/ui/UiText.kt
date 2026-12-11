@@ -1,5 +1,7 @@
 package com.smnexstudio.panelglass.core.ui
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
@@ -32,6 +34,15 @@ fun languageName(tag: String, locale: Locale = Locale.getDefault()): String {
     val name = Locale.forLanguageTag(tag).getDisplayName(locale)
     return if (name.isBlank()) tag else name.replaceFirstChar { it.titlecase(locale) }
 }
+
+/**
+ * Two languages as a pair, with the arrow pointing the way the screen reads: "Japanese → English", and "Japanese ←
+ * English" on an Arabic screen, where the same arrow would point back at the first name. One place builds this so no
+ * screen can put its own arrow in.
+ */
+@Composable
+fun languagePair(src: String, tgt: String): String =
+    src + (if (LocalLayoutDirection.current == LayoutDirection.Rtl) " ← " else " → ") + tgt
 
 /** An engine's name for the UI. Product names stay as they are; on-device models carry a translated "(on-device)". */
 fun EngineId.uiName(context: Context): String = when (this) {

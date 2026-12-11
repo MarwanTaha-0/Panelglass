@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.feature.browser
 
+import com.smnexstudio.panelglass.core.ui.languagePair
 import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.numberedPlural
 import android.annotation.SuppressLint
@@ -451,7 +452,7 @@ fun ReaderScreen(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                numberedString(UiR.string.reader_scan_confirm_body, steps, vm.engineLabel().substringBefore(" ·")),
+                numberedString(UiR.string.reader_scan_confirm_body, steps, vm.engineName()),
                 fontFamily = Jakarta, fontSize = 12.5.sp, lineHeight = 17.sp, color = Tokens.InkSoft,
             )
             Spacer(Modifier.height(18.dp))
@@ -626,7 +627,7 @@ fun ReaderScreen(
                     scanStep = screen.scan?.step,
                     scanSteps = screen.scan?.steps ?: 0,
                     patchCount = screen.patches.size,
-                    engineLabel = vm.engineLabel(),
+                    engineLabel = engineLine(vm),
                     note = vm.prefetchNote(),
                     hiddenWindow = vm.hiddenWindowOffer(served = hiddenServed, testing = prefetchChecking, off = hiddenWindowOff),
                     onHiddenWindow = { vm.askHiddenWindow() },
@@ -642,7 +643,7 @@ fun ReaderScreen(
                     PrimaryPill(stringResource(UiR.string.reader_start), onClick = { vm.startScreen { captureViewport(webView) } })
                     Spacer(Modifier.size(16.dp))
                     Text(
-                        text = vm.engineLabel(),
+                        text = engineLine(vm),
                         style = MaterialTheme.typography.bodyMedium,
                         color = Tokens.InkFaint,
                         modifier = Modifier.weight(1f),
@@ -653,6 +654,20 @@ fun ReaderScreen(
             }
         }
     }
+}
+
+/**
+ * "Gemini 2.5 Flash · Japanese → English": the engine the reader will use, then the two languages with the arrow the
+ * screen reads by. The words come from the view model and the arrow from [languagePair], which is the only place that
+ * decides which way it points.
+ */
+@Composable
+private fun engineLine(vm: ReaderViewModel): String {
+    val pair = vm.languageNames()
+    return listOfNotNull(
+        vm.engineName().takeIf { it.isNotEmpty() },
+        pair?.let { languagePair(it.first, it.second) },
+    ).joinToString(" · ")
 }
 
 /** Height of the bottom bar's row in every state (the Start pill's row is the tallest, at about 62 dp). */

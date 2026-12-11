@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.feature.settings
 
+import com.smnexstudio.panelglass.core.ui.languagePair
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -352,7 +353,7 @@ private fun LanguagesPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack:
                         for ((src, tgt) in recent) {
                             val current = src == s.defaultSourceLang && tgt == s.defaultTargetLang
                             Text(
-                                "${src.uiName()} → ${tgt.uiName()}", fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 13.sp,
+                                languagePair(src.uiName(), tgt.uiName()), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 13.sp,
                                 color = if (current) Tokens.Card else Tokens.Ink,
                                 modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (current) Tokens.Ink else Tokens.Bg)
                                     .selectable(selected = current, role = Role.RadioButton) { vm.setLanguages(src, tgt) }

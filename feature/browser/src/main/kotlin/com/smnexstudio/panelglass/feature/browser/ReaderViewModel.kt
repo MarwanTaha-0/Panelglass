@@ -1488,13 +1488,22 @@ class ReaderViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.Default) { runCatching { pipeline.warmUp(cfg) } }
     }
 
-    fun engineLabel(): String {
+    /**
+     * The engine and its model, as the reader names them: "Gemini 2.5 Flash". The languages are the screen's own, so
+     * the bar adds them through [languagePair]: an arrow built here could not follow the layout's direction.
+     */
+    fun engineName(): String {
         val cfg = _ui.value.config ?: return ""
         // The model too, for engines that have one: after a change in Settings this shows which one Start will use.
         // Only the model that belongs to this engine: after a switch it is never another engine's.
         val model = knownModel?.takeIf { cfg.engineId.hasModel && it.first == cfg.engineId && it.second.isNotBlank() }?.second
-        val engine = cfg.engineId.uiName(context) + (model?.let { " ($it)" } ?: "")
-        return engine + " · " + cfg.src.code.uppercase() + " → " + cfg.tgt.code.uppercase()
+        return cfg.engineId.uiName(context) + (model?.let { " ($it)" } ?: "")
+    }
+
+    /** This session's two languages, named in the UI's language; null before a session has one. */
+    fun languageNames(): Pair<String, String>? {
+        val cfg = _ui.value.config ?: return null
+        return cfg.src.uiName() to cfg.tgt.uiName()
     }
 
 

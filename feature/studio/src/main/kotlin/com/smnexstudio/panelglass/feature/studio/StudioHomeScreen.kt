@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.feature.studio
 
+import com.smnexstudio.panelglass.core.ui.languagePair
 import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -49,14 +50,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalLayoutDirection
 // Unused today (the counts come from numberedPlural). Kept rather than deleted.
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -312,7 +311,7 @@ fun StudioHomeScreen(
             val list = mangas
             if (list != null && list.isEmpty()) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                 Text(
-                    if (query.isBlank()) stringResource(UiR.string.studio_empty) else stringResource(UiR.string.studio_no_match, query.trim()),
+                    if (query.isBlank()) stringResource(UiR.string.studio_empty) else numberedString(UiR.string.studio_no_match, query.trim()),
                     style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
@@ -487,7 +486,4 @@ internal fun langPair(m: Manga): String = langPair(m.srcLang, m.tgtLang)
 
 /** The same pair from two languages, for a screen that has no series in hand. */
 @Composable
-internal fun langPair(src: Lang, tgt: Lang): String {
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    return src.uiName() + (if (rtl) " ← " else " → ") + tgt.uiName()
-}
+internal fun langPair(src: Lang, tgt: Lang): String = languagePair(src.uiName(), tgt.uiName())
