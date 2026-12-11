@@ -18,6 +18,7 @@ import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.NetworkKind
 import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.RegionItem
 import com.smnexstudio.panelglass.core.model.RegionKind
@@ -408,16 +409,30 @@ class StudioTranslator @Inject constructor(
                 failedPages++
                 continue
             }
-            try {
-                context = translatePage(page, cfg, context)
-            } catch (e: EngineException) {
-                repo.updatePage(page.copy(failed = encode(e.failure)))
-                if (stopsTheRun(e.failure)) {
-                    set(ChapterRun(chapterId, RunPhase.FAILED, done, toTranslate, e.failure, failedPages + 1))
-                    return
+            // A connection that goes away under a page is the one failure the run can wait out: [ready] holds the run
+            // while the phone is offline (PauseReason.OFFLINE), and the page is asked for again when it is back, before
+            // it counts as a page that failed. Anything else that stops a run stops it on the first page, as before.
+            var dropped = 0
+            while (true) {
+                try {
+                    context = translatePage(page, cfg, context)
+                    break
+                } catch (e: EngineException) {
+                    val f = e.failure
+                    if (f is EngineFailure.Network && f.kind == NetworkKind.UNREACHABLE && dropped < NETWORK_RETRIES) {
+                        dropped++
+                        ready(ChapterRun(chapterId, RunPhase.TRANSLATING, done, toTranslate, f, failedPages))
+                        continue
+                    }
+                    repo.updatePage(page.copy(failed = encode(f)))
+                    if (stopsTheRun(f)) {
+                        set(ChapterRun(chapterId, RunPhase.FAILED, done, toTranslate, f, failedPages + 1))
+                        return
+                    }
+                    failedPages++
+                    last = f
+                    break
                 }
-                failedPages++
-                last = e.failure
             }
             done++
         }
@@ -632,6 +647,9 @@ class StudioTranslator @Inject constructor(
         const val CLEAN_WRITE_FAILED = "The clean layer could not be written"
 
         private const val TAG = "StudioTranslator"
+
+        /** How many times a page is tried again after the connection went away under it before the run stops. */
+        private const val NETWORK_RETRIES = 2
 
         /** The image id a summary item carries: it belongs to no page, and nothing reads it back. */
         const val SUMMARY_KEY = "summary"
