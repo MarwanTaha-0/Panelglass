@@ -137,6 +137,16 @@ class StudioBatchRunner @Inject constructor(
     }
 
     /**
+     * Drops the batch that has been waiting since [startedAt], leaving the one that is running and the rest of the queue.
+     *
+     * By the stamp the batch was created with rather than by its place in the list: the list shifts as batches start,
+     * and the row he pressed has to keep pointing at the batch he saw.
+     */
+    fun cancelWaiting(startedAt: Long) {
+        _waiting.value = _waiting.value.filterNot { it.startedAt == startedAt }
+    }
+
+    /**
      * Carries out the gate's "delete it for good" answers, before a batch copies or writes anything, and returns the
      * first folder that is still there, or null when they are all gone.
      *

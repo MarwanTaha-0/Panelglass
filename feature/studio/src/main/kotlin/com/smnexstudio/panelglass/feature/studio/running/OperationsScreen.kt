@@ -48,7 +48,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 /** What one batch is doing, as the list tells it apart: working, waiting for its turn, or paused by the user. */
@@ -64,6 +64,13 @@ data class OperationsRow(
     val pagesDone: Int,
     val pagesTotal: Int,
     val state: OperationsState,
+    /** When the batch was created: what a row's own cancel names, so the list can shift under it. */
+    val startedAt: Long = 0,
+    /**
+     * Whether this batch is waiting behind another one rather than being the one the translator is on. A running batch
+     * also reads as waiting between two chapters, and its cancel is the run's own: the two must not share a button.
+     */
+    val queued: Boolean = false,
 )
 
 /**
@@ -88,6 +95,7 @@ fun OperationsScreen(
         onResume = vm::resume,
         onStop = vm::stop,
         onOpenSeries = onOpenSeries,
+        onCancelWaiting = vm::cancelWaiting,
     )
 }
 
@@ -99,6 +107,8 @@ internal fun OperationsList(
     onResume: () -> Unit,
     onStop: () -> Unit,
     onOpenSeries: (Long) -> Unit = {},
+    /** Stops one batch that is waiting its turn, named by the stamp it was created with. */
+    onCancelWaiting: (Long) -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current)) {
         Text(
@@ -120,8 +130,10 @@ internal fun OperationsList(
             contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(rows, key = { it.chapterId }) { row ->
-                OperationsCard(row, onPause, onResume, onStop, onOpenSeries)
+            // Two rows can name the same chapter - the batch that is working, and one waiting its turn that sits on the
+            // same chapter - so the key is the batch's own stamp rather than the chapter's id.
+            items(rows, key = { "${it.startedAt}:${it.chapterId}" }) { row ->
+                OperationsCard(row, onPause, onResume, onStop, onOpenSeries, onCancelWaiting)
             }
         }
     }
@@ -134,6 +146,7 @@ private fun OperationsCard(
     onResume: () -> Unit,
     onStop: () -> Unit,
     onOpenSeries: (Long) -> Unit,
+    onCancelWaiting: (Long) -> Unit,
 ) {
     val shape = RoundedCornerShape(12.dp)
     Column(
@@ -188,7 +201,12 @@ private fun OperationsCard(
                 }
                 // Nothing to pause or carry on, but the quiet way out stays: a batch he queued by mistake must not sit
                 // there until its turn only to be droppable once it has started.
-                OperationsState.WAITING -> RowChip(stringResource(UiR.string.studio_progress_cancel), filled = false, onClick = onStop)
+                // Two different things read as waiting: a batch queued behind another one, whose cancel drops that batch
+                // and leaves the running one alone, and the running batch between two chapters, whose cancel stops it.
+                OperationsState.WAITING -> RowChip(
+                    stringResource(UiR.string.studio_progress_cancel), filled = false,
+                    onClick = { if (row.queued) onCancelWaiting(row.startedAt) else onStop() },
+                )
             }
         }
     }
@@ -214,22 +232,29 @@ class OperationsViewModel @Inject constructor(
 ) : ViewModel() {
 
     /**
-     * The batch the list shows, and only while there is something left to do in it. The runner holds one queue at a
-     * time, so this is one row built from it; it stays a list rather than a single row so that a runner holding more
-     * than one batch would need the row built per queue and not the screen rewritten.
+     * The batches the list shows: the one that is going, and every one waiting its turn behind it.
+     *
+     * The waiting ones used to be left out - the list read the runner's live queue and nothing else - so a batch he
+     * started while another was running was accepted and then invisible: no row, no way to stop it, and it began by
+     * itself when the first one ended.
      *
      * A batch that is done leaves here rather than being drawn as waiting: it keeps its queue until the summary is
      * closed, and a row offering to stop a batch that has already stopped is the one thing this screen must not show.
      */
-    val rows: StateFlow<List<OperationsRow>> = runner.queue
-        .map { queue -> if (queue != null && queue.active) listOf(rowOf(queue)) else emptyList() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val rows: StateFlow<List<OperationsRow>> = combine(runner.queue, runner.waiting) { queue, waiting ->
+        buildList<OperationsRow> {
+            queue?.takeIf { it.active }?.let { add(rowOf(it, working = true)) }
+            waiting.forEach { add(rowOf(it, working = false)) }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private suspend fun rowOf(queue: BatchQueue): OperationsRow {
+    private suspend fun rowOf(queue: BatchQueue, working: Boolean): OperationsRow {
         val item = queue.items.getOrNull(queue.current)
         val chapter = item?.chapterId?.let { repo.getChapter(it) }
         val title = chapter?.let { repo.getManga(it.mangaId)?.title }.orEmpty()
         val state = when {
+            // A batch that is not the one being driven is waiting its turn, whatever its own record says.
+            !working -> OperationsState.WAITING
             queue.paused -> OperationsState.PAUSED
             queue.items.any { it.status == BatchStatus.RUNNING } -> OperationsState.RUNNING
             else -> OperationsState.WAITING
@@ -242,6 +267,8 @@ class OperationsViewModel @Inject constructor(
             pagesDone = queue.pagesDone,
             pagesTotal = queue.pagesTotal,
             state = state,
+            startedAt = queue.startedAt,
+            queued = !working,
         )
     }
 
@@ -250,4 +277,7 @@ class OperationsViewModel @Inject constructor(
     fun resume() = runner.resume()
 
     fun stop() = runner.cancel()
+
+    /** The cancel on a waiting row: that batch goes, the one that is running is untouched. */
+    fun cancelWaiting(startedAt: Long) = runner.cancelWaiting(startedAt)
 }
