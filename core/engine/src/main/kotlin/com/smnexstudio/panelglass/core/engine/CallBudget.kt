@@ -1,5 +1,7 @@
 package com.smnexstudio.panelglass.core.engine
 
+import kotlin.math.ceil
+
 /**
  * How much one engine call may carry.
  *
@@ -34,6 +36,40 @@ object CallBudget {
         return n.coerceAtLeast(1)
     }
 
+    /** Bubbles a page is assumed to hold before detection has run: an average manhwa page, for the pre-run estimate. */
+    const val REGIONS_PER_PAGE = 10
+
+    /** Rough tokens one text item costs, in the prompt and in the reply. */
+    const val TOKENS_PER_ITEM = 90
+
+    /** Gemini's documented cost of one image up to 384 px, which `CropJpeg` stays near. */
+    const val TOKENS_PER_IMAGE = 258
+
+    /** The prompt itself (rules, glossary, notes), once per call. */
+    const val TOKENS_PER_CALL = 400
+
+    /** What [items] items, [images] of them pictures, are likely to cost. An estimate for a warning before a run. */
+    fun estimate(items: Int, images: Int): Cost {
+        val n = items.coerceAtLeast(0)
+        if (n == 0) return Cost(0, 0, 0, 0)
+        val pics = images.coerceIn(0, n)
+        val calls = maxOf(1, ceil(pics.toDouble() / MAX_IMAGES).toInt(), ceil(n.toDouble() / MAX_ITEMS).toInt())
+        val input = n * TOKENS_PER_ITEM + pics * TOKENS_PER_IMAGE + calls * TOKENS_PER_CALL
+        // Mirrors LlmContract.outputBudget: 300 base + 120 per item, never more than 8192 per call.
+        val output = minOf(calls.toLong() * 8192, calls.toLong() * 300 + n.toLong() * 120).toInt()
+        return Cost(calls, pics, input, output)
+    }
+
+    /**
+     * What [pages] pages are likely to cost before anything is read: [regionsPerPage] bubbles a page, and one picture
+     * per bubble for an engine that reads the crops itself ([EngineId.readsCrops]). The bubble count is an assumption:
+     * the real one is only known after detection.
+     */
+    fun estimatePages(pages: Int, readsCrops: Boolean, regionsPerPage: Int = REGIONS_PER_PAGE): Cost {
+        val items = pages.coerceAtLeast(0) * regionsPerPage
+        return estimate(items, if (readsCrops) items else 0)
+    }
+
     /** The per-call item counts [items] is split into, in order. Every item lands in exactly one call. */
     fun plan(items: Int, isImage: (Int) -> Boolean): List<Int> {
         val out = ArrayList<Int>()
@@ -44,5 +80,10 @@ object CallBudget {
             done += take
         }
         return out
+    }
+
+    /** An estimate's numbers: calls, pictures and tokens, and their sum. */
+    class Cost(val calls: Int, val images: Int, val inputTokens: Int, val outputTokens: Int) {
+        val totalTokens: Int get() = inputTokens + outputTokens
     }
 }

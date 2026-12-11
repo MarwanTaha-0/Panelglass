@@ -1022,6 +1022,7 @@
     <string name="studio_batch_range_summary">%1$s إلى %2$s</string>
     <string name="studio_batch_range_read_as">يُقرأ هذا من %1$s إلى %2$s</string>
     <string name="studio_batch_lettering">خطوط الكتابة</string>
+    <string name="studio_batch_cost_estimate">≈ %1$d نداء · %2$d صورة · %3$d ألف توكن إدخال. ده تقدير مش رقم نهائي.</string>
     <string name="studio_batch_lettering_note">الخط الذي يُكتب به كل نوع من النصوص. «التلقائي» يتبع اللغة.</string>
     <string name="studio_batch_next_chapter">يُطبَّق بدءًا من الفصل التالي</string>
     <string name="studio_gate_title">قبل أن تبدأ هذه الدفعة</string>

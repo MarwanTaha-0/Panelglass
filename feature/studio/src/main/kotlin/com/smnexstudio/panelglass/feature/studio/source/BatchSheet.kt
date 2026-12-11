@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smnexstudio.panelglass.core.engine.CallBudget
 import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.ChapterSelection
 import com.smnexstudio.panelglass.core.data.studio.CoverService
@@ -398,6 +399,21 @@ internal fun BatchSheetBody(
             FontField(fonts.dialogue, tgt, FontRole.DIALOGUE, onClick = { onFontRow(FontRole.DIALOGUE) })
             FontField(fonts.caption, tgt, FontRole.CAPTION, onClick = { onFontRow(FontRole.CAPTION) })
             FontField(fonts.sfx, tgt, FontRole.SFX, onClick = { onFontRow(FontRole.SFX) })
+        }
+        // What the run is likely to cost, before it starts: a paid engine bills per call and per picture, and a
+        // chapter is hundreds of them. The bubble count is an assumption (ten a page), so the line says it is one.
+        if (count > 0) {
+            val estimate = remember(count, settings.engineId) {
+                CallBudget.estimatePages(count, settings.engineId.readsCrops)
+            }
+            Text(
+                stringResource(
+                    UiR.string.studio_batch_cost_estimate,
+                    estimate.calls, estimate.images, estimate.inputTokens / 1000,
+                ),
+                fontSize = 12.sp, color = Tokens.InkFaint,
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 6.dp),
+            )
         }
         Spacer(Modifier.height(10.dp))
         PrimaryPill(
