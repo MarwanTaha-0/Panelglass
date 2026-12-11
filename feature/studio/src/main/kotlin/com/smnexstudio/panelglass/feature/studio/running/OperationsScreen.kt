@@ -37,6 +37,7 @@ import com.smnexstudio.panelglass.core.model.BatchStatus
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.headingFont
+// Unused today (the row counts with numberedString). Kept rather than deleted.
 import com.smnexstudio.panelglass.core.ui.numberedPlural
 import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.R as UiR

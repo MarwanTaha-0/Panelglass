@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+// Unused today (the list is a LazyVerticalGrid, one column on a phone). Kept rather than deleted.
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -34,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+// Unused today (numberedPlural reads the plurals). Kept rather than deleted.
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -52,9 +54,11 @@ import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.UserFont
 import com.smnexstudio.panelglass.core.render.StudioFonts
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
+// Unused today (the rows on this screen are FontCard and TextAction). Kept rather than deleted.
 import com.smnexstudio.panelglass.core.ui.DashedRow
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
+// Unused today (a font's own card is FontCard, not a PanelCard). Kept rather than deleted.
 import com.smnexstudio.panelglass.core.ui.PanelCard
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.R as UiR
