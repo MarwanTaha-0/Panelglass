@@ -962,6 +962,7 @@
     <string name="set_patch_quality_title">Качество отрисовки</string>
     <string name="set_patch_quality_note">Насколько чёткими получаются перерисованные пузыри; 100 — без потерь. Изменение действует со следующей главы.</string>
     <string name="studio_batch_all">Все главы</string>
+    <string name="studio_batch_already_queued">Эти главы уже в пакете, который выполняется или ждёт очереди. Дождитесь его окончания или остановите его, прежде чем запускать их снова.</string>
     <string name="studio_batch_chapters">Главы</string>
     <string name="studio_batch_from">С</string>
     <string name="studio_batch_to">По</string>

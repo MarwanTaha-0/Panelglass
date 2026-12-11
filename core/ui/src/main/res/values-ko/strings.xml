@@ -909,6 +909,7 @@
     <string name="set_patch_quality_title">그리기 품질</string>
     <string name="set_patch_quality_note">다시 그린 말풍선이 얼마나 선명한지입니다. 100이면 손실이 없습니다. 변경은 다음 장부터 적용됩니다.</string>
     <string name="studio_batch_all">모든 장</string>
+    <string name="studio_batch_already_queued">이 장들은 이미 실행 중이거나 대기 중인 배치에 들어 있습니다. 끝나기를 기다리거나 중지한 뒤 다시 시작하세요.</string>
     <string name="studio_batch_chapters">장</string>
     <string name="studio_batch_from">시작</string>
     <string name="studio_batch_to">끝</string>

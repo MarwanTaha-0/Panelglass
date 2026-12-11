@@ -1035,6 +1035,7 @@
     <string name="set_patch_quality_title">جودة الرسم</string>
     <string name="set_patch_quality_note">مدى حدّة الفقاعات المُعاد رسمها، و100 يعني بلا فقد. يُطبَّق التغيير بدءًا من الفصل التالي.</string>
     <string name="studio_batch_all">كل الفصول</string>
+    <string name="studio_batch_already_queued">الفصول دي أصلًا في دفعة شغّالة أو مستنية دورها. خلّيها تخلص أو وقّفها قبل ما تبدأها تاني.</string>
     <string name="studio_batch_chapters">الفصول</string>
     <string name="studio_batch_from">من</string>
     <string name="studio_batch_to">إلى</string>

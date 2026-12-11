@@ -926,6 +926,7 @@
     <string name="set_patch_quality_title">Calidad del parche</string>
     <string name="set_patch_quality_note">Lo nítidos que quedan los bocadillos redibujados; 100 es sin pérdida. El cambio se aplica desde el próximo capítulo.</string>
     <string name="studio_batch_all">Todos los capítulos</string>
+    <string name="studio_batch_already_queued">Estos capítulos ya están en un lote que se está ejecutando o esperando turno. Déjalo terminar o detenlo antes de volver a empezarlos.</string>
     <string name="studio_batch_chapters">Capítulos</string>
     <string name="studio_batch_from">Desde</string>
     <string name="studio_batch_to">Hasta</string>

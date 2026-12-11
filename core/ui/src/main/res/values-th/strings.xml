@@ -909,6 +909,7 @@
     <string name="set_patch_quality_title">คุณภาพการวาด</string>
     <string name="set_patch_quality_note">ความคมชัดของบอลลูนที่วาดใหม่ 100 คือไม่มีการสูญเสีย การเปลี่ยนมีผลตั้งแต่บทถัดไป</string>
     <string name="studio_batch_all">ทุกบท</string>
+    <string name="studio_batch_already_queued">ตอนเหล่านี้อยู่ในชุดที่กำลังทำงานหรือรอคิวอยู่แล้ว ปล่อยให้เสร็จหรือหยุดก่อน แล้วค่อยเริ่มใหม่</string>
     <string name="studio_batch_chapters">บท</string>
     <string name="studio_batch_from">เริ่ม</string>
     <string name="studio_batch_to">ถึง</string>

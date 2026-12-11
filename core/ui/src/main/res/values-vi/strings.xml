@@ -909,6 +909,7 @@
     <string name="set_patch_quality_title">Chất lượng vẽ</string>
     <string name="set_patch_quality_note">Độ nét của bong bóng được vẽ lại; 100 là không mất gì. Thay đổi có hiệu lực từ chương sau.</string>
     <string name="studio_batch_all">Tất cả chương</string>
+    <string name="studio_batch_already_queued">Các chương này đã nằm trong một lô đang chạy hoặc đang chờ. Hãy để lô đó xong, hoặc dừng nó, rồi mới bắt đầu lại.</string>
     <string name="studio_batch_chapters">Chương</string>
     <string name="studio_batch_from">Từ</string>
     <string name="studio_batch_to">Đến</string>

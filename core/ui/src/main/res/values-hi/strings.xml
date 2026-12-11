@@ -926,6 +926,7 @@
     <string name="set_patch_quality_title">चित्रकारी की गुणवत्ता</string>
     <string name="set_patch_quality_note">दोबारा बनाए गए बबल कितने साफ़ आते हैं; 100 का मतलब बिना किसी नुकसान के। बदलाव अगले अध्याय से लागू होता है।</string>
     <string name="studio_batch_all">सभी अध्याय</string>
+    <string name="studio_batch_already_queued">ये चैप्टर पहले से एक चल रहे या कतार में लगे बैच में हैं। दोबारा शुरू करने से पहले उसे पूरा होने दें या रोक दें।</string>
     <string name="studio_batch_chapters">अध्याय</string>
     <string name="studio_batch_from">से</string>
     <string name="studio_batch_to">तक</string>

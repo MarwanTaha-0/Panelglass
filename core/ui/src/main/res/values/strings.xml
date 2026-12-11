@@ -895,6 +895,7 @@
 
     <string name="studio_batch_chapters">Chapters</string>
     <string name="studio_batch_all">All chapters</string>
+    <string name="studio_batch_already_queued">These chapters are already in a batch that is running or waiting its turn. Let it finish, or stop it, before starting them again.</string>
     <string name="studio_batch_range">A range</string>
     <string name="studio_batch_range_switch">Select a range</string>
     <string name="studio_batch_range_read_as">Reading this as %1$s to %2$s</string>

@@ -909,6 +909,7 @@
     <string name="set_patch_quality_title">描画の品質</string>
     <string name="set_patch_quality_note">描き直した吹き出しのくっきり具合です。100 で劣化なし。変更は次の章から反映されます。</string>
     <string name="studio_batch_all">すべての章</string>
+    <string name="studio_batch_already_queued">この章はすでに実行中か待機中のバッチに入っています。終わるのを待つか停止してから、もう一度始めてください。</string>
     <string name="studio_batch_chapters">章</string>
     <string name="studio_batch_from">開始</string>
     <string name="studio_batch_to">終了</string>

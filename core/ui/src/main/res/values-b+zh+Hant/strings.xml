@@ -909,6 +909,7 @@
     <string name="set_patch_quality_title">描繪品質</string>
     <string name="set_patch_quality_note">重繪對話框的清晰程度；100 表示無損失。變更從下一章起生效。</string>
     <string name="studio_batch_all">全部章節</string>
+    <string name="studio_batch_already_queued">這些章節已在執行中或排隊等待的批次裡。請等它完成，或先停止它，再重新開始。</string>
     <string name="studio_batch_chapters">章節</string>
     <string name="studio_batch_from">起</string>
     <string name="studio_batch_to">止</string>

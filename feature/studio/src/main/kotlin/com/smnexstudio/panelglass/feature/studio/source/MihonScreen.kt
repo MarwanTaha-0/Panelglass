@@ -119,6 +119,7 @@ fun MihonScreen(
     val gateAnswers by vm.gateAnswers.collectAsStateWithLifecycle()
     val starting by vm.starting.collectAsStateWithLifecycle()
     val nothingToRun by vm.nothingToRun.collectAsStateWithLifecycle()
+    val startBlocked by vm.startBlocked.collectAsStateWithLifecycle()
     val problems by vm.problems.collectAsStateWithLifecycle()
     // The save folder picker for the problems sheet: the row asks, the system picker answers, and the chapters that
     // could not be written run into the folder it returned.
@@ -264,6 +265,10 @@ fun MihonScreen(
         // A start whose chapters all held no page copied nothing: there is no batch, and this is the only place that says
         // so rather than closing the way a started batch does.
         nothingToRun?.let { count -> NothingToRunNote(count = count, onDismiss = vm::clearNothingToRun) }
+
+        // A Start refused because those chapters are already in a batch: the press did nothing, and this is the only
+        // place that says why rather than leaving the button looking broken.
+        if (startBlocked) StartBlockedNote(onDismiss = vm::clearStartBlocked)
 
         // The folder choice opens the gate on its own when there is nothing else to ask: it is a real question about
         // this batch, not a note on someone else's.
@@ -481,6 +486,18 @@ private fun NothingToRunNote(count: Int, onDismiss: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
         Text(
             numberedPlural(UiR.plurals.studio_batch_nothing_to_run, count, count),
+            fontSize = 13.sp, color = Tokens.Error,
+        )
+        TextAction(stringResource(UiR.string.studio_problems_done), onClick = onDismiss)
+    }
+}
+
+/** A Start refused: the chapters it was given are already in a batch that is running or waiting its turn. */
+@Composable
+private fun StartBlockedNote(onDismiss: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Text(
+            stringResource(UiR.string.studio_batch_already_queued),
             fontSize = 13.sp, color = Tokens.Error,
         )
         TextAction(stringResource(UiR.string.studio_problems_done), onClick = onDismiss)

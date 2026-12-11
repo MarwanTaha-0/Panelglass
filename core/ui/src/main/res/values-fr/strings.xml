@@ -926,6 +926,7 @@
     <string name="set_patch_quality_title">Qualité du rendu</string>
     <string name="set_patch_quality_note">Netteté des bulles redessinées ; 100 signifie sans perte. Le changement s\'applique à partir du prochain chapitre.</string>
     <string name="studio_batch_all">Tous les chapitres</string>
+    <string name="studio_batch_already_queued">Ces chapitres sont déjà dans un lot en cours ou en attente. Laissez-le finir, ou arrêtez-le, avant de les relancer.</string>
     <string name="studio_batch_chapters">Chapitres</string>
     <string name="studio_batch_from">Du</string>
     <string name="studio_batch_to">Au</string>

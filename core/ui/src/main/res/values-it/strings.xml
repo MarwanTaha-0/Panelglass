@@ -926,6 +926,7 @@
     <string name="set_patch_quality_title">Qualità del disegno</string>
     <string name="set_patch_quality_note">Quanto sono nitidi i balloon ridisegnati; 100 significa senza perdita. La modifica vale dal prossimo capitolo.</string>
     <string name="studio_batch_all">Tutti i capitoli</string>
+    <string name="studio_batch_already_queued">Questi capitoli sono già in un lotto in corso o in attesa. Lascialo finire, o fermalo, prima di ricominciarli.</string>
     <string name="studio_batch_chapters">Capitoli</string>
     <string name="studio_batch_from">Da</string>
     <string name="studio_batch_to">A</string>

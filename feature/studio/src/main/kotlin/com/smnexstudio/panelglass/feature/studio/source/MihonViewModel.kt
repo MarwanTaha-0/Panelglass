@@ -474,6 +474,16 @@ class MihonViewModel @Inject constructor(
 
     fun clearNothingToRun() { nothingToRun.value = null }
 
+    /**
+     * A Start refused because the chapters it was given are already in a batch that is running or waiting its turn.
+     *
+     * The screen says so rather than closing the way a started batch does: the press did nothing, and a press that does
+     * nothing reads as a broken button.
+     */
+    val startBlocked = MutableStateFlow(false)
+
+    fun clearStartBlocked() { startBlocked.value = false }
+
     private var startingJob: Job? = null
 
     /** Stops the copy-in; the chapters it already imported are taken back, so nothing is left to tidy up. */
@@ -722,9 +732,16 @@ class MihonViewModel @Inject constructor(
      */
     fun startBatch(series: SourceSeries, indexes: List<Int>) {
         if (indexes.isEmpty()) return
+        val chosen = indexes.mapNotNull { series.chapters.getOrNull(it) }
+        if (chosen.isEmpty()) return
+        // A batch that already holds these chapters is running or waiting its turn: starting them again would import
+        // each of them a second time and pay the engine for every page twice. Refused, and said on the screen.
+        if (BatchOverlap.count(series.name, chosen, runner.queue.value, runner.waiting.value) > 0) {
+            startBlocked.value = true
+            return
+        }
+        startBlocked.value = false
         viewModelScope.launch {
-            val chosen = indexes.mapNotNull { series.chapters.getOrNull(it) }
-            if (chosen.isEmpty()) return@launch
             // Both sides are read before anything is copied or written, so a question about what is already in the
             // folder is asked while the folder is still untouched. The save folder is listed once for all three
             // questions: each of them used to read the same destination for itself, on the thread drawing the screen,

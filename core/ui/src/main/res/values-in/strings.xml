@@ -909,6 +909,7 @@
     <string name="set_patch_quality_title">Kualitas penggambaran</string>
     <string name="set_patch_quality_note">Seberapa tajam balon yang digambar ulang; 100 berarti tanpa kehilangan. Perubahan berlaku mulai bab berikutnya.</string>
     <string name="studio_batch_all">Semua bab</string>
+    <string name="studio_batch_already_queued">Chapter ini sudah ada di batch yang sedang berjalan atau menunggu giliran. Biarkan selesai, atau hentikan, sebelum memulainya lagi.</string>
     <string name="studio_batch_chapters">Bab</string>
     <string name="studio_batch_from">Dari</string>
     <string name="studio_batch_to">Sampai</string>

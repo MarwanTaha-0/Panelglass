@@ -926,6 +926,7 @@
     <string name="set_patch_quality_title">Zeichnungsqualität</string>
     <string name="set_patch_quality_note">Wie scharf die neu gezeichneten Sprechblasen sind; 100 heißt verlustfrei. Die Änderung gilt ab dem nächsten Kapitel.</string>
     <string name="studio_batch_all">Alle Kapitel</string>
+    <string name="studio_batch_already_queued">Diese Kapitel stecken schon in einem Lauf, der läuft oder wartet. Lass ihn fertig werden oder stoppe ihn, bevor du sie erneut startest.</string>
     <string name="studio_batch_chapters">Kapitel</string>
     <string name="studio_batch_from">Von</string>
     <string name="studio_batch_to">Bis</string>

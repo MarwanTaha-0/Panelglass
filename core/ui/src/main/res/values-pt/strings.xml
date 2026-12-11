@@ -926,6 +926,7 @@
     <string name="set_patch_quality_title">Qualidade do desenho</string>
     <string name="set_patch_quality_note">O quanto nítidos ficam os balões redesenhados; 100 significa sem perda. A mudança vale a partir do próximo capítulo.</string>
     <string name="studio_batch_all">Todos os capítulos</string>
+    <string name="studio_batch_already_queued">Estes capítulos já estão num lote em execução ou à espera. Deixa-o terminar, ou para-o, antes de os iniciares outra vez.</string>
     <string name="studio_batch_chapters">Capítulos</string>
     <string name="studio_batch_from">De</string>
     <string name="studio_batch_to">Até</string>
