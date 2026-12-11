@@ -177,7 +177,10 @@ data class Settings(
      */
     fun modelFor(id: EngineId): String {
         val stored = models[id]?.trim()?.takeIf { it.isNotEmpty() }
-        return if (stored == null || stored in RETIRED_MODELS) id.defaultModel.orEmpty() else stored
+        // The retired list is Gemini's own: another server may serve a model of that name itself, and reading its
+        // choice as retired replaced it with an empty default, which reads as "no model configured".
+        val retired = id == EngineId.GEMINI && stored in RETIRED_MODELS
+        return if (stored == null || retired) id.defaultModel.orEmpty() else stored
     }
 
     companion object {
