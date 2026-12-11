@@ -599,6 +599,7 @@ class StudioRepository @Inject constructor(
         return (s.trashDays.coerceAtLeast(1) * TRASH_DAY_MS) to (s.trashCapMb.coerceAtLeast(1) * TRASH_MB)
     }
 
+    // Unused today (no caller): the trash replaced it. Kept as the direct removal a later "delete without a bin" needs.
     private suspend fun deleteFiles(pages: List<StudioPage>) = withContext(Dispatchers.IO) {
         pages.forEach { files.deletePageDir(it.dir) }
     }

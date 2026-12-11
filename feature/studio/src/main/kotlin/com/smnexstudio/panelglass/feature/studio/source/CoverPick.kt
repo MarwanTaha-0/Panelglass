@@ -38,6 +38,7 @@ fun CoverPick.remembered(): String = when (this) {
     is CoverPick.FromPicture -> "picture:$url"
 }
 
+// Unused today: the sheet restores a remembered pick as a folder picture. Kept for the day it restores a catalogue one.
 /** The service and id in a remembered catalogue pick, or null when the remembered string was a folder picture. */
 fun rememberedCatalogueId(remembered: String?): String? =
     remembered?.takeIf { it.startsWith("catalogue:") }?.split(':')?.getOrNull(2)

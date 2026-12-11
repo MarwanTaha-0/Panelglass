@@ -58,6 +58,7 @@ class StudioFiles(
      */
     fun cover(mangaId: Long): File = File(root, "$COVERS/$mangaId.jpg")
 
+    // Unused today: Covers.clear deletes the file itself. Kept as the delete a caller can use without knowing the path.
     fun deleteCover(mangaId: Long) { cover(mangaId).delete() }
 
     /** Bytes a page directory holds (`pages/<key>`, or a file inside it: its directory): the original and its layers. */
@@ -143,6 +144,7 @@ class StudioFiles(
         return move(from, cover(mangaId))
     }
 
+    // Unused today: an entry's bytes are counted when it is deleted. Kept for a recount of what an entry holds on disk.
     /** Bytes an entry's directory holds, files and rows together: what the trash screen reports for it. */
     fun trashBytes(entryId: String): Long =
         runCatching { trashDir(entryId).walkTopDown().filter { it.isFile }.sumOf { it.length() } }.getOrDefault(0)

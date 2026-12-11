@@ -34,6 +34,7 @@ class LocalSave(private val target: ExportTarget) {
         val seriesFolder: String,
         val chapterFolder: String,
         val pages: Int,
+        // Read by tests only: kept as part of what a save reports about the folder it wrote into.
         val reusedSeriesFolder: Boolean,
         val reusedChapterFolder: Boolean,
         val entry: String = "",

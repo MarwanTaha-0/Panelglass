@@ -104,12 +104,16 @@ object BatchPreflight {
         data class Skip(val chapter: String) : Option
         /** Writes ours under a name of its own, so the folder he has stays exactly as it is. */
         data class CopyBeside(val chapter: String) : Option
+        // Not offered today: the sheet draws the folder choice as its own control. Kept as the answer a row could carry.
         /** Writes into the series folder that is already there. */
         data class IntoExisting(val folder: String) : Option
+        // Not offered today: the sheet draws the folder choice as its own control. Kept as the answer a row could carry.
         /** Writes into a new folder beside it, named with " trans". */
         data class IntoTrans(val folder: String) : Option
+        // Not offered today: wired() keeps it off the sheet until the folder side can carry it out.
         /** Leaves a cover this app did not write exactly as it is. */
         data class KeepCover(val folder: String) : Option
+        // Not offered today: wired() keeps it off the sheet until the folder side can carry it out.
         /** Writes our cover beside his, without touching his. */
         data class CoverBeside(val folder: String) : Option
         /** Runs both chapters that carry the same number, the second one renamed. */
@@ -126,10 +130,13 @@ object BatchPreflight {
         data class RunAnyway(val chapter: String, val pages: Int) : Option
         /** Runs the first chapters up to the cap and leaves the rest out. */
         data class FirstChapters(val cap: Int) : Option
+        // Not offered today: wired() keeps it off the sheet until a row can end the run on its own answer.
         /** Stops here: nothing is written, and he fixes the folder himself. */
         data object Stop : Option
+        // Not offered today: a series folder that matches more than one is not a question the sheet can draw yet.
         /** One of the candidate series folders, when the name matches more than one. */
         data class Folder(val name: String) : Option
+        // Not offered today: wired() keeps it off the sheet until a folder side has a bin to move into.
         /** Moves the file or folder into the app's bin, where it stays for fifteen days. */
         data class Bin(val target: String) : Option
         /** Deletes it for good. Never preselected, never recommended, and named by its exact path. */
@@ -295,14 +302,17 @@ object BatchPreflight {
 
     /** The questions, in the order they should be shown; empty means the batch can start on its own. */
     data class Result(val questions: List<Question>) {
+        // Read by tests only: kept as the plain "nothing to ask" answer, which the sheet reads from the list itself.
         val clean: Boolean get() = questions.isEmpty()
 
         /** No answer but the user's folder choice exists; nothing can start until it is made. */
         val blocking: Boolean get() = questions.any { handling(it) == Handling.BLOCKING }
 
+        // Read by tests only: kept as the question about leaving chapters out, which the sheet does not ask yet.
         /** Whether leaving chapters out is what would let the rest run. */
         val hasSkippable: Boolean get() = questions.any { handling(it) == Handling.SKIPPABLE }
 
+        // Read by tests only: kept as the check on which chapters a list of questions says cannot be written.
         /**
          * [chosen] without the chapters these questions say cannot be written: one whose pages cannot be read or that
          * has none, and one that would replace a chapter in the folder that this tool did not write.

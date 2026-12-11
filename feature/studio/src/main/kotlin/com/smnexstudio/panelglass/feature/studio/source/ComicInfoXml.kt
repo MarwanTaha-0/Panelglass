@@ -11,6 +11,7 @@ import com.smnexstudio.panelglass.core.model.ComicInfo
  * they were before they were translated.
  */
 object ComicInfoXml {
+    // Unused today: every writer spells "ComicInfo.xml" itself. Kept as the one place that name should come from.
     /** The file name every reader of local folders looks for. */
     const val NAME = "ComicInfo.xml"
 
@@ -53,6 +54,7 @@ object ComicInfoXml {
         return stripped.substring(0, end) + marker + stripped.substring(end)
     }
 
+    // Read by tests only: nothing in the app asks the file whether it wrote it yet. Kept as the reader for withMarker.
     /** Whether [xml] carries the marker, which is the whole test of whether the chapter came from here. */
     fun isMarked(xml: String): Boolean = MARKER.find(xml)?.value?.contains(MARKER_VALUE) == true
 
