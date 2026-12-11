@@ -52,7 +52,7 @@ class UnmigratedVersionsTest {
         assertEquals("the file's version was changed", version, DatabaseFile.versionOf(file))
         val raw = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY)
         try {
-            raw.query("SELECT value FROM legacy_thing").use { c ->
+            raw.rawQuery("SELECT value FROM legacy_thing", null).use { c ->
                 assertTrue("the old file's rows are gone", c.moveToFirst())
                 assertEquals("invented", c.getString(0))
             }
