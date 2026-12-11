@@ -504,6 +504,18 @@ class SettingsRepository @Inject constructor(
     }
 
     /**
+     * Forgets the run on chapter [id], and only while the record still names that chapter.
+     *
+     * A run that ends clears its own record, but another chapter may have started behind it and written its own id by
+     * then: clearing the key outright took that chapter's record with it, so the "continue where it stopped" prompt
+     * never appeared for the run that was actually interrupted. The check and the removal are one edit, so a record
+     * written between them is never dropped.
+     */
+    suspend fun clearStudioRunChapter(id: Long) {
+        dataStore.edit { if (it[K.studioRunChapter] == id) it.remove(K.studioRunChapter) }
+    }
+
+    /**
      * The chapter batch the Studio is working through, or null when there is none. Stored as JSON in DataStore so a
      * batch outlives the process without a database schema change, and so the queue can gain fields later.
      */

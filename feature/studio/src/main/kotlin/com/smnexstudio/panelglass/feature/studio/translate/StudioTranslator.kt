@@ -152,11 +152,15 @@ class StudioTranslator @Inject constructor(
         set(ChapterRun(chapterId, RunPhase.QUEUED))
         host.started(chapterId)
         jobs[chapterId] = scope.launch {
-            // Remembered until the run ends: a run the system stopped (the app killed, which skips `finally`) carries on
-            // at the next start. A run that ended any other way, an error included, is forgotten, never retried.
-            settings.setStudioRunChapter(chapterId)
             try {
-                one.withLock { run(chapterId, redo, batch) }
+                one.withLock {
+                    // Remembered once this run actually holds the one run slot, and not before: a chapter still waiting
+                    // behind another used to write its id first, and the run that finished ahead of it cleared the
+                    // record, so a kill during this chapter offered nothing to carry on. A run the system stopped (the
+                    // app killed, which skips `finally`) is the one that leaves it behind.
+                    settings.setStudioRunChapter(chapterId)
+                    run(chapterId, redo, batch)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
@@ -166,7 +170,10 @@ class StudioTranslator @Inject constructor(
                 Log.w(TAG, "chapter $chapterId stopped by an unexpected error", t)
                 set(ChapterRun(chapterId, RunPhase.FAILED, failure = unexpected(engineForMessage(), t)))
             } finally {
-                withContext(NonCancellable) { settings.setStudioRunChapter(null) }
+                // Only its own record is cleared. A chapter that started behind this one has written its own id by now,
+                // and that is the id the next open has to ask about; clearing the key outright took it with it, so the
+                // prompt never appeared for the chapter that was really interrupted.
+                withContext(NonCancellable) { settings.clearStudioRunChapter(chapterId) }
             }
         }
     }
@@ -197,7 +204,7 @@ class StudioTranslator @Inject constructor(
         val id = settings.studioRunChapter() ?: return null
         if (jobs[id]?.isActive == true) return null
         if (repo.getChapter(id) == null) {
-            settings.setStudioRunChapter(null)
+            settings.clearStudioRunChapter(id)
             return null
         }
         pending = id
