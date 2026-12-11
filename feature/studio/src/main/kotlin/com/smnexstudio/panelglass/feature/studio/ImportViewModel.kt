@@ -19,6 +19,7 @@ import com.smnexstudio.panelglass.feature.studio.importer.StagedPage
 import com.smnexstudio.panelglass.feature.studio.importer.Staging
 import com.smnexstudio.panelglass.feature.studio.importer.StudioImporter
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -149,25 +150,33 @@ class ImportViewModel @Inject constructor(
         if (list.isEmpty() || ui.value != ImportUi.Review) return
         ui.value = ImportUi.Saving
         viewModelScope.launch {
-            if (bySeries()) {
-                saveSeries(list, series.value)
-                return@launch
+            // A write that fails has to end the wait: the screen draws a spinner while it is Saving and takes no back
+            // press, so without this a full disk or a refused insert left it spinning with nothing said and no way out.
+            try {
+                if (bySeries()) {
+                    saveSeries(list, series.value)
+                    return@launch
+                }
+                val groups = folders.value
+                if (split.value && groups.size > 1) {
+                    saveFolders(list, groups)
+                    return@launch
+                }
+                val draft = chapter.value
+                val target = when {
+                    appendTo != null -> ImportTarget.AppendTo(appendTo)
+                    destManga.value != null -> ImportTarget.NewChapter(destManga.value!!.id, draft.applyTo(Chapter(mangaId = 0)))
+                    else -> ImportTarget.NewManga(newManga.value.normalized(), draft.applyTo(Chapter(mangaId = 0)))
+                }
+                val id = repo.import(target, list.map { it.page })
+                committed += list.map { it.page.dir }
+                saved = true
+                ui.value = ImportUi.Done(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ui.value = ImportUi.Failed(if (StorageSpace.isFull(e)) ImportRefused.Reason.NO_SPACE else ImportRefused.Reason.UNREADABLE)
             }
-            val groups = folders.value
-            if (split.value && groups.size > 1) {
-                saveFolders(list, groups)
-                return@launch
-            }
-            val draft = chapter.value
-            val target = when {
-                appendTo != null -> ImportTarget.AppendTo(appendTo)
-                destManga.value != null -> ImportTarget.NewChapter(destManga.value!!.id, draft.applyTo(Chapter(mangaId = 0)))
-                else -> ImportTarget.NewManga(newManga.value.normalized(), draft.applyTo(Chapter(mangaId = 0)))
-            }
-            val id = repo.import(target, list.map { it.page })
-            committed += list.map { it.page.dir }
-            saved = true
-            ui.value = ImportUi.Done(id)
         }
     }
 
