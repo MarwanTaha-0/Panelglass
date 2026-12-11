@@ -100,8 +100,12 @@ class BatchingTranslator @Inject constructor(
         var flushJob: Job? = null
     }
 
-    /** Lanes are keyed by the full notes, not a hash of them: two series must never share a call. */
-    private data class LaneKey(val engineId: EngineId, val src: Lang, val tgt: Lang, val notes: String)
+    /**
+     * Lanes are keyed by the full notes and the glossary, not a hash of them: two series must never share a call. The
+     * glossary is per series, so a call carries one series' terms; without it two series with the same (usually empty)
+     * notes shared a lane and each got the other's terms, merged by [runBatch].
+     */
+    private data class LaneKey(val engineId: EngineId, val src: Lang, val tgt: Lang, val notes: String, val glossary: String)
 
     private val lanes = HashMap<LaneKey, Lane>()
     private val lock = Mutex()
@@ -167,7 +171,8 @@ class BatchingTranslator @Inject constructor(
     }
 
     /** One lane per engine, language pair and notes: a call carries one set of notes. */
-    private fun laneKey(engineId: EngineId, first: Pending) = LaneKey(engineId, first.src, first.tgt, first.notes)
+    private fun laneKey(engineId: EngineId, first: Pending) =
+        LaneKey(engineId, first.src, first.tgt, first.notes, glossaryKey(first.glossary))
 
     private suspend fun enqueue(engineId: EngineId, items: List<Pending>, immediate: Boolean) {
         val laneKey = laneKey(engineId, items.first())
@@ -270,6 +275,10 @@ class BatchingTranslator @Inject constructor(
     }
 
     companion object {
+        /** The glossary part of a lane key: one entry per line, sorted, so two spellings of the same terms agree. */
+        internal fun glossaryKey(glossary: Map<String, String>): String =
+            if (glossary.isEmpty()) "" else glossary.entries.sortedBy { it.key }.joinToString("\u0000") { it.key + "\u0001" + it.value }
+
         /** Text items one call may carry; pictures are capped separately by [CallBudget.MAX_IMAGES]. */
         const val MAX_ITEMS = CallBudget.MAX_ITEMS
         /** Pages one call may cover. */
