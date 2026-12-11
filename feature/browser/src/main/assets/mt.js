@@ -9,6 +9,8 @@
 (function () {
   if (window.__mt) return;
   var started = false;
+  // Layers hidden as interstitials, with what it takes to put each one back.
+  var hiddenLayers = [];
   // Taken before the page's own scripts run (document-start injection), so a page cannot swap the serialiser.
   var stringify = JSON.stringify;
 
@@ -33,6 +35,50 @@
     return false;
   }
 
+  // The things he is meant to press, inside a layer that would otherwise be hidden.
+  var PRESSABLE = 'button,input,select,textarea,a[href],[onclick],[role="button"]';
+
+  // Whether el holds something he can press: such a layer is his, not an interstitial. A pressable that covers the
+  // layer itself is the ad's own click target, not a control inside it, and does not count.
+  function pressable(el, area) {
+    var found = el.querySelectorAll(PRESSABLE);
+    for (var i = 0; i < found.length; i++) {
+      var f = found[i];
+      if (f === el) continue;
+      var cs = window.getComputedStyle(f);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      var fr = f.getBoundingClientRect();
+      if (fr.width === 0 || fr.height === 0) continue;
+      if (fr.width * fr.height >= area * 0.6) continue;
+      return true;
+    }
+    return false;
+  }
+
+  // Gives back a layer hidden as an interstitial that has since grown something he has to press.
+  function giveBackPressed() {
+    for (var i = hiddenLayers.length - 1; i >= 0; i--) {
+      var h = hiddenLayers[i];
+      if (!h.el.isConnected) { hiddenLayers.splice(i, 1); continue; }
+      // Nothing inside a hidden layer has a size, so it is shown for the length of this check with visibility off:
+      // the measurement is real, and the task has not yielded, so nothing is painted before it is hidden again.
+      var vis = h.el.style.getPropertyValue('visibility'), visPri = h.el.style.getPropertyPriority('visibility');
+      h.el.style.setProperty('visibility', 'hidden', 'important');
+      h.el.style.removeProperty('display');
+      var pressed = pressable(h.el, h.area);
+      if (pressed) { if (h.display) h.el.style.setProperty('display', h.display, h.priority); }
+      else h.el.style.setProperty('display', 'none', 'important');
+      if (vis) h.el.style.setProperty('visibility', vis, visPri); else h.el.style.removeProperty('visibility');
+      if (pressed) hiddenLayers.splice(i, 1);
+    }
+  }
+
+  // Whether node landed inside a layer that is hidden: the only thing that can turn one back into something he uses.
+  function touchesHidden(node) {
+    for (var i = 0; i < hiddenLayers.length; i++) if (hiddenLayers[i].el.contains(node)) return true;
+    return false;
+  }
+
   function transparent(cs) {
     return !cs.backgroundColor || cs.backgroundColor === 'rgba(0, 0, 0, 0)' || cs.backgroundColor === 'transparent' ||
       parseFloat(cs.opacity) < 0.05;
@@ -41,7 +87,8 @@
   // Cosmetic pass for fixed-position layers over most of the viewport:
   //   interstitials (an ad iframe, or a high z-index box that is not the comic), and
   //   tap-catchers (an empty, invisible layer whose only job is to send the first tap to an ad).
-  // Hiding one also lifts the scroll lock such layers put on the page.
+  // Hiding one also lifts the scroll lock such layers put on the page. A layer with something he can press inside it
+  // is his (a menu, a dialog, a settings sheet), not one of these.
   // roots: the elements to look at (with their descendants); the whole body when omitted.
   function hideOverlays(roots) {
     var hid = false;
@@ -66,7 +113,14 @@
         var isAd = el.tagName === 'IFRAME' || el.getElementsByTagName('iframe').length > 0;
         var empty = (el.textContent || '').trim().length === 0 && !el.querySelector('img,svg,canvas,video,input,button');
         var catcher = z > 0 && transparent(cs) && empty;
-        if (isAd || z > 1000 || catcher) { el.style.setProperty('display', 'none', 'important'); hid = true; }
+        // Something he can press inside it: his layer, not the page's interstitial. It is left alone, and given back
+        // if the page draws such a thing into it later (giveBackPressed).
+        if ((isAd || z > 1000 || catcher) && !pressable(el, r.width * r.height)) {
+          hiddenLayers.push({ el: el, area: r.width * r.height,
+            display: el.style.getPropertyValue('display'), priority: el.style.getPropertyPriority('display') });
+          el.style.setProperty('display', 'none', 'important');
+          hid = true;
+        }
       }
       if (hid) {
         [document.documentElement, document.body].forEach(function (n) {
@@ -77,25 +131,36 @@
   }
 
   // Interstitials often arrive seconds after load: for the first minute, look at what gets added to the page (only
-  // that, batched per 500 ms, at most 40 passes) so a long chapter is not rescanned on every change.
+  // that, batched per 500 ms, at most 40 passes) so a long chapter is not rescanned on every change. The watch stays
+  // on while a layer is hidden, and a layer that grows something he can press is given back however late that is.
   function watchOverlays() {
     if (!window.MutationObserver || !document.body) return;
-    var added = [], passes = 0;
+    var added = [], passes = 0, open = true, queued = false, grown = false;
+    function pass() {
+      queued = false;
+      if (grown) { grown = false; giveBackPressed(); }
+      if (open && added.length) {
+        var batch = added.slice(); added.length = 0;
+        hideOverlays(batch);
+        if (++passes >= 40) open = false;
+      }
+      if (!open && hiddenLayers.length === 0) mo.disconnect();
+    }
     var mo = new MutationObserver(function (records) {
       for (var i = 0; i < records.length; i++) {
         var nodes = records[i].addedNodes;
-        for (var j = 0; j < nodes.length; j++) if (nodes[j].nodeType === 1) added.push(nodes[j]);
+        for (var j = 0; j < nodes.length; j++) {
+          if (nodes[j].nodeType !== 1) continue;
+          added.push(nodes[j]);
+          if (touchesHidden(nodes[j])) grown = true;
+        }
       }
-      if (added.length === 0 || added.pending) return;
-      added.pending = true;
-      setTimeout(function () {
-        var batch = added.slice(); added.length = 0; added.pending = false;
-        hideOverlays(batch);
-        if (++passes >= 40) mo.disconnect();
-      }, 500);
+      if (queued || (added.length === 0 && !grown)) return;
+      queued = true;
+      setTimeout(pass, 500);
     });
     mo.observe(document.body, { childList: true, subtree: true });
-    setTimeout(function () { mo.disconnect(); }, 60000);
+    setTimeout(function () { open = false; if (hiddenLayers.length === 0) mo.disconnect(); }, 60000);
   }
 
   // Read-only and frozen: a page script cannot replace the bridge or its methods to feed the app its own answers.
