@@ -299,12 +299,13 @@ class ReaderViewModel @Inject constructor(
 
     /** Points image fetching at [store]'s cookies, or back at the app's jar when there is no private window. */
     internal fun useStoreCookies(store: PrivateBrowserStore?) {
-        cookieSource = if (store == null) {
-            { url -> runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull() }
-        } else {
-            { url -> store.cookiesFor(url) }
+        cookieSource = cookieSourceForWindow(store) { url ->
+            runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull()
         }
     }
+
+    /** What the image fetcher would be handed for [url]; the test's way in without building a whole view model. */
+    internal fun cookieSourceFor(url: String): String? = cookieSource(url)
 
     private val pageImages = PageImageFetcher(
         client = OkHttpClient(),
@@ -1527,3 +1528,15 @@ class ReaderViewModel @Inject constructor(
         const val PAGE_PATCH_BUDGET_BYTES = 96L * 1024 * 1024
     }
 }
+
+/**
+ * Where a window's page images get their cookies.
+ *
+ * A private window asks its own store and nothing else: the app's jar holds the user's ordinary session, and handing
+ * it to a private page is the one thing the window exists to prevent. An ordinary window asks the app's jar, which is
+ * why the jar is a parameter here rather than a call inside.
+ */
+internal fun cookieSourceForWindow(
+    store: PrivateBrowserStore?,
+    appJar: (String) -> String?,
+): (String) -> String? = if (store == null) appJar else { url -> store.cookiesFor(url) }
