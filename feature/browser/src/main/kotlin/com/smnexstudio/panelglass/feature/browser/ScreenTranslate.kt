@@ -57,13 +57,16 @@ suspend fun captureViewport(webView: WebView): ViewportCapture? {
     if (w <= 0 || h <= 0) return null
     // Pages still downloading are painted partly or not at all: wait for them (briefly — a stalled image must not
     // hold the translation back). The scroll offset is read after the wait, with the pixels it belongs to.
-    var map = viewportMap(webView, webView.scale)
+    // Only the images are watched while waiting: asking the page for its whole map every 250 ms walked the entire
+    // DOM (a layout and a style read per element) to read one number. The map is read once, after the wait.
+    var pending = pendingCount(webView)
     val waitUntil = System.currentTimeMillis() + IMAGE_WAIT_MS
-    while (map.pending > 0 && System.currentTimeMillis() < waitUntil) {
+    while (pending > 0 && System.currentTimeMillis() < waitUntil) {
         delay(IMAGE_POLL_MS)
-        map = viewportMap(webView, webView.scale)
+        pending = pendingCount(webView)
     }
-    if (map.pending > 0) android.util.Log.d("ScreenCapture", "capturing with ${map.pending} image(s) still loading")
+    if (pending > 0) android.util.Log.d("ScreenCapture", "capturing with $pending image(s) still loading")
+    val map = viewportMap(webView, webView.scale)
     val scrollX = webView.scrollX; val scrollY = webView.scrollY; val scale = webView.scale
     val images = map.images; val overlays = map.overlays
     // Asked again later (main thread, as here): where each page image is by then, at the zoom by then, so patches
@@ -73,7 +76,7 @@ suspend fun captureViewport(webView: WebView): ViewportCapture? {
         if (webView.width <= 0) null
         else viewportMap(webView, s).let { ImageLayout(it.images, it.keys, webView.scrollX, webView.scrollY, s) }
     }
-    val pendingNow: suspend () -> Int = { viewportMap(webView, webView.scale).pending }
+    val pendingNow: suspend () -> Int = { pendingCount(webView) }
     // What the viewport looks like now, small (patches included: the comparison masks them).
     val thumbNow: suspend () -> Thumb? = {
         val tw = Thumb.WIDTH; val th = (Thumb.WIDTH * webView.height / webView.width.coerceAtLeast(1)).coerceAtLeast(1)
@@ -109,6 +112,20 @@ private suspend fun pixelCopy(webView: WebView, dest: Bitmap): Boolean {
  * data: image keys); a larger one is a page feeding the app junk and is dropped before it is parsed.
  */
 internal const val MAX_BRIDGE_REPLY = 1_000_000
+
+/**
+ * How many page images on screen are still downloading (`__mt.pendingCount`): the same test [viewportMap] counts its
+ * `pending` with, over the page's images alone. A capture waits on this number, and a follow-up capture polls it, so
+ * it is asked repeatedly; the whole map is not.
+ */
+private suspend fun pendingCount(webView: WebView): Int {
+    val raw = suspendCancellableCoroutine<String?> { cont ->
+        try { webView.evaluateJavascript("window.__mt ? __mt.pendingCount() : 0") { v -> if (cont.isActive) cont.resume(v) } }
+        catch (_: Exception) { if (cont.isActive) cont.resume(null) }
+    } ?: return 0
+    // A number comes back as its own text; anything else (a page that replaced the bridge, junk) reads as none.
+    return raw.trim().toIntOrNull() ?: 0
+}
 
 private class ViewportMap(val images: List<IntRect>, val keys: List<String>, val overlays: List<IntRect>, val pending: Int)
 

@@ -188,6 +188,24 @@
       }
       return out;
     },
+    // How many page images on screen are still downloading, the one number a wait for them needs. The same test
+    // viewportMap counts `pending` with, over the images alone: waiting used to walk the whole document for it.
+    pendingCount: function () {
+      var vv = window.visualViewport;
+      var ox = vv ? vv.offsetLeft : 0, oy = vv ? vv.offsetTop : 0;
+      var vw = vv ? vv.width : window.innerWidth, vh = vv ? vv.height : window.innerHeight;
+      var media = document.querySelectorAll('img'), n = 0;
+      try {
+        for (var i = 0; i < media.length; i++) {
+          var el = media[i];
+          var r = el.getBoundingClientRect();
+          if (!(r.width > 0 && r.height > 0 && r.right > ox && r.bottom > oy && r.left < ox + vw && r.top < oy + vh)) continue;
+          if (r.width < 96 || r.height < 96) continue;
+          if (!(el.complete && el.naturalWidth > 0)) n++;
+        }
+      } catch (e) {}
+      return n;
+    },
     // The parts of the viewport that are page images, and the DOM controls floating over them.
     // Nothing outside an image rect is comic art, and nothing under an overlay rect is either.
     // Rects are relative to what is on screen, the visual viewport: getBoundingClientRect is relative to the layout
