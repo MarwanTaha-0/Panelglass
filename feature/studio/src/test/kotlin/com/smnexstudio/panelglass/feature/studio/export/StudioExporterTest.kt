@@ -56,7 +56,7 @@ class StudioExporterTest {
         repo = StudioRepository(db, StudioFiles(File(root, "studio")))
         settings = SettingsRepository(PreferenceDataStoreFactory.create { File(root, "settings.preferences_pb") })
         targets.dirs[null] = downloads
-        targets.dirs[PICKED] = picked
+        targets.dirs[picked.path] = picked
     }
 
     @After fun tearDown() {
@@ -86,7 +86,9 @@ class StudioExporterTest {
         val e = exporter()
         e.export(m, listOf(ch), e.folderFor(m), ExportFormat.IMAGES)
         val dir = File(downloads, "Stardust/Ch 012 - Bread")
-        assertEquals(listOf("001.png", "002.png", "003.png", "ComicInfo.xml"), dir.list()!!.sorted())
+        // The manifest is part of what an export writes now: it is how the next export knows which files here are the
+        // app's own, so a folder it did not write is asked about instead of taken over.
+        assertEquals(listOf(ExportNames.MANIFEST, "001.png", "002.png", "003.png", "ComicInfo.xml"), dir.list()!!.sorted())
         assertEquals("page:a2:EN", File(dir, "002.png").readText())
         val info = ComicInfo.parse(File(dir, "ComicInfo.xml").readText())
         assertEquals("Stardust", info.series)
