@@ -46,6 +46,11 @@ object PrivateWipePending {
     /** Whether a close was interrupted before it finished wiping. */
     fun isPending(context: Context): Boolean = marker(context).isFile
 
+    /** Forgets the marker after a close that finished its own wipe. */
+    fun clear(context: Context) {
+        runCatching { marker(context).delete() }
+    }
+
     /** Closes a parked session: marks, wipes every reachable surface, then forgets the marker. */
     fun closeParked(context: Context, clearPatches: () -> Unit) {
         mark(context)

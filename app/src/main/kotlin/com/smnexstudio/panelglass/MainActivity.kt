@@ -453,9 +453,9 @@ private fun PanelglassMain(
                         ChapterScreen(
                             onBack = { nav.popBackStack() },
                             onAddImages = { nav.navigate(Routes.studioImport(ImportSource.IMAGES, chapterId = it)) },
-                            onOpenSettings = { engine -> nav.navigate(Routes.settings(engine?.name)) },
                             onReview = { chapterId, page -> nav.navigate(Routes.studioReview(chapterId, page)) },
                             onExport = { mangaId, chapterId -> nav.navigate(Routes.studioExport(mangaId, chapterId)) },
+                            onOpenSettings = { engine -> nav.navigate(Routes.settings(engine?.name)) },
                         )
                     }
                 }
@@ -563,7 +563,6 @@ private fun PanelglassMain(
                         initialExternal = entry.arguments?.getString("ext") == "true",
                         initialPrivate = privateWindow,
                         onBack = { nav.popBackStack() },
-                        onOpenSettings = { nav.navigate(Routes.settings()) },
                         onOpenKeySheet = { engine -> nav.navigate(Routes.settings(engine)) },
                     )
                     }
