@@ -95,6 +95,21 @@ class ModelStore(
         return _state.value
     }
 
+    /**
+     * The state once a check that is already running has finished.
+     *
+     * A complete-looking file found on disk (an earlier install's, a side-load) is hashed before it may be loaded, and
+     * the state reports [ModelState.Downloading] with [SystemDownloads.CHECKING] while that runs. That is a model on
+     * the phone, not a missing one: a page asked for during the hash used to fail with "the model is not downloaded
+     * yet", which was the one thing that was not true. A download that is still running is not waited on - it can take
+     * minutes, and what the state says about it is honest.
+     */
+    suspend fun awaitSettled(): ModelState {
+        loaded.await()
+        if ((_state.value as? ModelState.Downloading)?.note == SystemDownloads.CHECKING) job?.join()
+        return _state.value
+    }
+
     /** Ready only once the file's SHA-256 has been checked where it will be loaded from. */
     private fun isReadyOnDisk() = modelFile.let {
         it.length() >= model.minValidBytes && downloads.isVerified(it, model.sha256)

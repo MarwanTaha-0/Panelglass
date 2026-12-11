@@ -10,6 +10,7 @@ import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.ModelState
 import com.smnexstudio.panelglass.core.model.RegionItem
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.TranslateRequest
@@ -239,6 +240,10 @@ class LocalLlmEngine(
     private suspend fun ensureRunner(): LlmRunner {
         val wantCpu = cpuOnly()
         runner?.let { if (loadedCpuOnly == wantCpu) return it else release() }
+        // A model found on disk is hashed before it may be loaded, and the store reports "checking" while that runs. It
+        // is on the phone, so a page asked for in that moment waits for the hash instead of being refused as if the
+        // file were not there.
+        if (store.awaitSettled() !is ModelState.Ready) throw EngineException(EngineFailure.ModelMissing(id))
         return withContext(Dispatchers.Default) {
             siblings().filter { it !== this@LocalLlmEngine }.forEach { it.release() }
             loadCpuOnly = wantCpu
