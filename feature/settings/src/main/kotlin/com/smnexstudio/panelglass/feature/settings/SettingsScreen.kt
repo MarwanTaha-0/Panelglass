@@ -216,7 +216,10 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
     vm.deleteRefused.collectAsStateWithLifecycle().value?.let { folders ->
         DeleteRefusedDialog(folders, onDismiss = vm::dismissDeleteRefused)
     }
-    if (sheets.packs) PacksSheet(packs, onDownload = { vm.downloadPack(it) }, onDelete = { vm.deletePack(it) }, onDismiss = { sheets.packs = false })
+    if (sheets.packs) PacksSheet(
+        packs, onDownload = { vm.downloadPack(it) }, onDelete = { vm.deletePack(it) }, onCancel = { vm.cancelPacks() },
+        onDismiss = { sheets.packs = false },
+    )
     if (sheets.src) ChoiceSheet(stringResource(UiR.string.lang_source), Lang.sourceChoices, s.defaultSourceLang, { it.uiName() }, onPick = { vm.setSrc(it) }, onDismiss = { sheets.src = false })
     if (sheets.tgt) ChoiceSheet(stringResource(UiR.string.lang_target), Lang.targetChoices, s.defaultTargetLang, { it.uiName() }, onPick = { vm.setTgt(it) }, onDismiss = { sheets.tgt = false })
     if (sheets.pageTarget) ChoiceSheet(
@@ -337,8 +340,14 @@ internal fun ModelRow(
 @Composable
 internal fun PacksRow(p: PackState, onManage: () -> Unit) {
     val all = LanguagePackStore.ALL_TAGS
-    val subtitle = p.current?.let { stringResource(UiR.string.packs_downloading_one, packName(it)) }
-        ?: stringResource(UiR.string.packs_count, all.count { p.has(it) }, all.size)
+    val current = p.current
+    // A pack ML Kit is holding for Wi-Fi says so: "downloading" over a wait with no end in sight was the one thing this
+    // row got wrong, and it is the difference between a screen that is working and one that is stuck.
+    val subtitle = when {
+        p.waitingForWifi -> stringResource(UiR.string.download_waiting_wifi)
+        current != null -> stringResource(UiR.string.packs_downloading_one, packName(current))
+        else -> stringResource(UiR.string.packs_count, all.count { p.has(it) }, all.size)
+    }
     ActionRow(stringResource(UiR.string.packs_title), subtitle, stringResource(UiR.string.packs_manage), Tokens.AccentText, onAction = onManage,
         below = if (p.current != null) ({
             LinearProgressIndicator(color = Tokens.Yellow, trackColor = Tokens.Border, modifier = Modifier.fillMaxWidth().padding(top = 10.dp, end = 8.dp))
@@ -351,7 +360,9 @@ internal fun PacksRow(p: PackState, onManage: () -> Unit) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PacksSheet(p: PackState, onDownload: (String) -> Unit, onDelete: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun PacksSheet(
+    p: PackState, onDownload: (String) -> Unit, onDelete: (String) -> Unit, onCancel: () -> Unit, onDismiss: () -> Unit,
+) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Tokens.Card) {
         LazyColumn(Modifier.padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
@@ -363,6 +374,7 @@ internal fun PacksSheet(p: PackState, onDownload: (String) -> Unit, onDelete: (S
                 val status = when {
                     tag == LanguagePackStore.BUILT_IN -> stringResource(UiR.string.pack_built_in)
                     p.has(tag) -> stringResource(UiR.string.pack_ready)
+                    busy && p.waitingForWifi -> stringResource(UiR.string.download_waiting_wifi)
                     busy -> stringResource(UiR.string.pack_downloading)
                     p.failed == tag -> stringResource(UiR.string.pack_failed)
                     tag in LanguagePackStore.AUTOMATIC -> stringResource(UiR.string.pack_auto)
@@ -375,7 +387,9 @@ internal fun PacksSheet(p: PackState, onDownload: (String) -> Unit, onDelete: (S
                     }
                     when {
                         tag == LanguagePackStore.BUILT_IN -> Unit
-                        busy -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Tokens.Ink)
+                        // Cancel is real: it stops the fetch and removes ML Kit's own queued request from the system's
+                        // download list, so a pack waiting for Wi-Fi does not land later unasked.
+                        busy -> TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft) { onCancel() }
                         p.has(tag) -> TextAction(stringResource(UiR.string.action_delete), Tokens.ErrorText) { onDelete(tag) }
                         p.failed == tag -> TextAction(stringResource(UiR.string.action_retry), Tokens.AccentText) { onDownload(tag) }
                         else -> TextAction(stringResource(UiR.string.action_download), Tokens.AccentText) { onDownload(tag) }

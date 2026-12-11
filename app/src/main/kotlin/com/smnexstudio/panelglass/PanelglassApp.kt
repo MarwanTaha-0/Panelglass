@@ -136,6 +136,10 @@ class PanelglassApp : Application() {
         startupScope.launch {
             // The network choice is in place before anything is queued, then follows the setting as it changes.
             DownloadNetwork.wifiOnly = settingsRepo.current().downloadWifiOnly
+            // What the phone is on, read at each download; and the system's own list, so a pack the user cancels stops
+            // waiting for Wi-Fi instead of landing later unasked.
+            DownloadNetwork.bind(this@PanelglassApp)
+            packs.dropWaiting = { urlPart -> systemDownloads.dropWaiting(urlPart) }
             // Mobile data allowed: an ML Kit pack request left waiting for Wi-Fi (asked before the change, the app
             // closed since) would hold the new one back, so it goes first.
             if (!DownloadNetwork.wifiOnly) systemDownloads.dropWaiting(MLKIT_PACKS_URL)

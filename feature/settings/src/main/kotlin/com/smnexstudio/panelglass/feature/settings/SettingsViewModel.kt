@@ -671,6 +671,9 @@ private data class Measured(val studio: Long, val cache: Long, val history: Int,
     fun downloadPack(tag: String) = packStore.download(listOf(tag))
     fun deletePack(tag: String) = packStore.delete(tag)
 
+    /** Stops a pack that is waiting or arriving, and drops ML Kit's own queued request with it. */
+    fun cancelPacks() = packStore.cancel()
+
     /** The Try box's "Download": fetch the missing packs, then run the same text again. */
     fun downloadPacksAndTry(tags: List<String>) {
         tryJob?.cancel()

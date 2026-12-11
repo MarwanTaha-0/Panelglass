@@ -115,7 +115,10 @@ class PageTextTranslation(
         job?.cancel()
         job = scope.launch {
             _state.update { it.copy(status = PageTextState.Status.DOWNLOADING, missingPacks = emptyList()) }
-            if (fetchPacks(tags)) restart(restore = false) else status(PageTextState.Status.FAILED)
+            // A pack that did not arrive (no network, a download held for Wi-Fi, a cancel) puts the bar back to asking
+            // for it, with its own Download, instead of a "couldn't translate this page" that names no cause.
+            if (fetchPacks(tags)) restart(restore = false)
+            else _state.update { it.copy(status = PageTextState.Status.NEEDS_PACK, missingPacks = tags) }
         }
     }
 

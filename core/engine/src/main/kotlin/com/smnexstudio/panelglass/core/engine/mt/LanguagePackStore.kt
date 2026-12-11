@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -29,6 +30,12 @@ data class PackState(
     val current: String? = null,
     /** The last pack that failed to download, until it is asked for again. */
     val failed: String? = null,
+    /**
+     * The pack being fetched is held by ML Kit for Wi-Fi, because Settings allows it on Wi-Fi only and the phone is on
+     * mobile data. It is a wait and not a failure, and it is the one thing that tells the two apart on a screen: ML Kit
+     * says nothing while it waits.
+     */
+    val waitingForWifi: Boolean = false,
 ) {
     fun has(tag: String): Boolean = tag == LanguagePackStore.BUILT_IN || tag in downloaded
 }
@@ -63,6 +70,9 @@ fun interface PackGate {
 @Singleton
 class LanguagePackStore @Inject constructor() : PackGate {
     var manager: PackManager = MlKitPackManager()
+
+    /** Removes this app's still-waiting downloads whose address holds the given text; bound to the system downloads. */
+    var dropWaiting: (String) -> Int = { 0 }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val queue = Mutex()
@@ -106,9 +116,15 @@ class LanguagePackStore @Inject constructor() : PackGate {
         }
     }
 
+    /**
+     * Stops asking. The tracked fetches are cancelled, and ML Kit's own queued pack downloads are removed from the
+     * system's download list ([dropWaiting]): that is the only way to stop a request ML Kit has already handed over,
+     * and without it a pack cancelled while waiting for Wi-Fi would land later, unasked. Packs that arrived stay.
+     */
     fun cancel() {
         synchronized(jobs) { jobs.forEach { it.cancel() }; jobs.clear() }
-        _state.update { it.copy(pending = emptySet(), current = null) }
+        runCatching { dropWaiting(PACKS_URL) }
+        _state.update { it.copy(pending = emptySet(), current = null, waitingForWifi = false) }
     }
 
     /**
@@ -139,17 +155,35 @@ class LanguagePackStore @Inject constructor() : PackGate {
         val have = onDisk().toMutableSet()
         for (tag in want) {
             if (tag in have) { _state.update { it.copy(pending = it.pending - tag) }; continue }
-            _state.update { it.copy(current = tag) }
+            // With no network at all nothing can be fetched, and ML Kit would wait on it without a word: the pack is
+            // left not downloaded, so the screen offers Download again, and the caller is answered at once.
+            if (!DownloadNetwork.online) {
+                ok = false
+                _state.update { it.copy(pending = it.pending - tag, current = null, waitingForWifi = false) }
+                continue
+            }
+            val heldForWifi = DownloadNetwork.wifiOnly && DownloadNetwork.metered
+            _state.update { it.copy(current = tag, waitingForWifi = heldForWifi) }
             try {
-                manager.download(tag)
-                have += tag
-                _state.update { it.copy(downloaded = it.downloaded + tag, pending = it.pending - tag, current = null) }
+                // ML Kit waits for the network it was asked for and says nothing meanwhile, so the wait is bounded here:
+                // a pack that has not arrived in this long leaves the caller free to say so and stays pending, and ML
+                // Kit goes on fetching it if it was only slow.
+                val arrived = withTimeoutOrNull(WAIT_MS) { manager.download(tag); true } == true
+                if (arrived) {
+                    have += tag
+                    _state.update { it.copy(downloaded = it.downloaded + tag, pending = it.pending - tag, current = null, waitingForWifi = false) }
+                } else {
+                    ok = false
+                    // Still asked for: ML Kit holds the request, so the pack stays pending and the screen keeps saying
+                    // what it is waiting for.
+                    _state.update { it.copy(current = null, waitingForWifi = DownloadNetwork.wifiOnly && DownloadNetwork.metered) }
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
-                _state.update { it.copy(pending = it.pending - want, current = null) }
+                _state.update { it.copy(pending = it.pending - want, current = null, waitingForWifi = false) }
                 throw e
             } catch (e: Exception) {
                 ok = false
-                _state.update { it.copy(pending = it.pending - tag, current = null, failed = tag) }
+                _state.update { it.copy(pending = it.pending - tag, current = null, waitingForWifi = false, failed = tag) }
             }
         }
         ok
@@ -168,6 +202,12 @@ class LanguagePackStore @Inject constructor() : PackGate {
     companion object {
         /** ML Kit ships English inside the library: never downloaded, never deleted. */
         const val BUILT_IN: String = TranslateLanguage.ENGLISH
+
+        /** How long one pack is waited for before the caller is let go; the fetch itself is not stopped by this. */
+        const val WAIT_MS = 180_000L
+
+        /** Where ML Kit's own pack requests sit in the system's download list, so [cancel] can remove them. */
+        const val PACKS_URL = "/edgedl/translate/"
 
         /** Fetched without asking: the languages most manga, manhwa and manhua are read from. */
         val AUTOMATIC: Set<String> = setOf(TranslateLanguage.JAPANESE, TranslateLanguage.KOREAN, TranslateLanguage.CHINESE)
