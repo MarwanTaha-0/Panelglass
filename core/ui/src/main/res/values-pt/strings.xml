@@ -550,6 +550,7 @@
     <string name="studio_cover_a_page">Uma página deste mangá</string>
     <string name="studio_cover_hint">Arraste a imagem para escolher o que a capa mostra.</string>
         <string name="studio_cover_pick_prompt">Escolha uma capa</string>
+        <string name="studio_cover_current">A capa atual</string>
     <string name="studio_cover_web">Resultados de pesquisa da web</string>
     <string name="studio_cover_pages">Das suas páginas</string>
     <string name="studio_cover_none_found">Nada encontrado com %1$s. Estas são as páginas da pasta.</string>

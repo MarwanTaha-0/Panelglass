@@ -538,6 +538,7 @@
     <string name="studio_cover_a_page">本漫画的一页</string>
     <string name="studio_cover_hint">拖动图片，选择封面显示的部分。</string>
         <string name="studio_cover_pick_prompt">选择一个封面</string>
+        <string name="studio_cover_current">当前封面</string>
     <string name="studio_cover_web">来自网络的搜索结果</string>
     <string name="studio_cover_pages">来自作品页面</string>
     <string name="studio_cover_none_found">没有找到名为 %1$s 的条目。以下是文件夹中的页面。</string>

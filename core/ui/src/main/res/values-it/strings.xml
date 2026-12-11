@@ -550,6 +550,7 @@
     <string name="studio_cover_a_page">Una pagina di questo manga</string>
     <string name="studio_cover_hint">Trascina l\'immagine per scegliere cosa mostra la copertina.</string>
         <string name="studio_cover_pick_prompt">Scegli una copertina</string>
+        <string name="studio_cover_current">La copertina attuale</string>
     <string name="studio_cover_web">Risultati di ricerca dal web</string>
     <string name="studio_cover_pages">Dalle sue pagine</string>
     <string name="studio_cover_none_found">Niente trovato con %1$s. Queste sono le pagine della cartella.</string>

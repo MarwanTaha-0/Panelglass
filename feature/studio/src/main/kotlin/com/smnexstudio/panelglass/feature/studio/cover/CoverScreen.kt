@@ -96,6 +96,16 @@ internal fun CoverScreen(
      */
     pictures: List<CoverOption> = emptyList(),
     current: String?,
+    /**
+     * Whether the series already has a cover that this screen is not offering as a candidate.
+     *
+     * The cover it has now is not one of the pictures to choose from - a series' own cover file is neither a page nor a
+     * catalogue answer - so without this the screen could only say "pick a cover" over a series that has one, and the
+     * footer's action, which there means "keep it as it is", had nothing to be ready for.
+     */
+    currentKept: Boolean = false,
+    /** The picture the cover shows now, drawn in the preview so the screen is looking at something. */
+    currentPreview: (suspend (Int) -> Bitmap?)? = null,
     onPick: (key: String?, biasX: Float, biasY: Float) -> Unit,
     onStopSearch: () -> Unit,
     onRetrySearch: () -> Unit,
@@ -118,12 +128,14 @@ internal fun CoverScreen(
     // Keyed on the pick as well as on [current]: the crop a kind of picture wants is only known once it resolves.
     var biasY by remember(current, picked?.key) { mutableFloatStateOf(picked?.biasY ?: 0f) }
     // Same reason: a decode that could not start has to start when the pick resolves, or the footer never enables.
-    // A pick whose picture cannot be read has to say so: the footer's action waits for the decode, so without a word
-    // the screen showed a dead button and nothing explaining it.
+    // What it draws is the pick, or the cover the series already has when that is not one of the pictures on offer: a
+    // screen that drew nothing over a series that has a cover read as a series without one. A picture that cannot be read
+    // has to say so - the footer waits for the decode, so without a word it was a dead button and no reason for it.
+    val shown: (suspend (Int) -> Bitmap?)? = picked?.preview ?: if (currentKept) currentPreview else null
     var unreadable by remember(current, picked?.key) { mutableStateOf(false) }
     val bmp by produceState<Bitmap?>(null, current, picked?.key) {
-        val loaded = runCatching { picked?.preview(PREVIEW_PX) }.getOrNull()
-        unreadable = picked != null && loaded == null
+        val loaded = runCatching { shown?.invoke(PREVIEW_PX) }.getOrNull()
+        unreadable = shown != null && loaded == null
         value = loaded
     }
     // The preview keeps a cover's 2 : 3 but takes its size from the height the phone has. A fixed 156dp preview pushed
@@ -158,13 +170,20 @@ internal fun CoverScreen(
                     CropPreview(
                         bmp, biasX, biasY, onBias = { x, y -> biasX = x; biasY = y; onPick(current, x, y) },
                         modifier = Modifier.size(width = room * (2f / 3f), height = room),
+                        // With nothing picked there is no window to move: the preview shows the cover as it stands.
+                        draggable = picked != null,
                     )
                     Spacer(Modifier.width(16.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (picked == null) {
+                            // A series that has a cover is told so, rather than asked to pick one it already has.
                             Text(
-                                stringResource(UiR.string.studio_cover_pick_prompt),
+                                stringResource(if (currentKept) UiR.string.studio_cover_current else UiR.string.studio_cover_pick_prompt),
                                 fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink,
+                            )
+                            if (unreadable) Text(
+                                stringResource(UiR.string.studio_error_unreadable), fontFamily = Jakarta, fontSize = 12.sp,
+                                color = Tokens.Error,
                             )
                         } else {
                             // The line names what was actually picked: "a page of this manga" over a catalogue cover
@@ -245,7 +264,9 @@ internal fun CoverScreen(
                     )
                 }
             }
-            Box(Modifier.fillMaxWidth().padding(top = 16.dp)) { footer(picked != null && bmp != null) }
+            // Ready means there is something to act on: a pick whose picture is decoded, or a cover that is already there
+            // and needs no change. A pick whose picture could not be read is neither.
+            Box(Modifier.fillMaxWidth().padding(top = 16.dp)) { footer(if (picked != null) bmp != null else currentKept) }
         }
     }
 }

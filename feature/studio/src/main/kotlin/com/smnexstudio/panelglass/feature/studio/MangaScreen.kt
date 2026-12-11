@@ -636,6 +636,13 @@ fun MangaScreen(
             pages = pageOptions,
             pictures = pictureOptions,
             current = picked,
+            // The cover it has now is not offered as a choice, but the screen still shows it and the save has something
+            // to keep, so opening this screen and closing it changes nothing.
+            currentKept = cover.file != null,
+            currentPreview = cover.file?.let { f ->
+                val of: suspend (Int) -> Bitmap? = { px -> vm.covers.preview(CoverSource.Page(f), px) }
+                of
+            },
             onPick = { key, bx, by -> picked = key; bias = bx to by },
             onStopSearch = vm::cancelCoverSearch,
             onRetrySearch = { vm.startCoverSearch(title) },

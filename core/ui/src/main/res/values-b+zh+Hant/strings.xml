@@ -538,6 +538,7 @@
     <string name="studio_cover_a_page">本漫畫的一頁</string>
     <string name="studio_cover_hint">拖曳圖片，選擇封面顯示的部分。</string>
         <string name="studio_cover_pick_prompt">選擇一個封面</string>
+        <string name="studio_cover_current">目前封面</string>
     <string name="studio_cover_web">來自網路的搜尋結果</string>
     <string name="studio_cover_pages">來自作品頁面</string>
     <string name="studio_cover_none_found">找不到名為 %1$s 的條目。以下是資料夾中的頁面。</string>

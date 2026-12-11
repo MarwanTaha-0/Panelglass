@@ -538,6 +538,7 @@
     <string name="studio_cover_a_page">Một trang của manga này</string>
     <string name="studio_cover_hint">Kéo ảnh để chọn phần hiển thị trên bìa.</string>
         <string name="studio_cover_pick_prompt">Chọn một bìa</string>
+        <string name="studio_cover_current">Bìa hiện tại</string>
     <string name="studio_cover_web">Kết quả tìm kiếm từ web</string>
     <string name="studio_cover_pages">Từ trang truyện</string>
     <string name="studio_cover_none_found">Không tìm thấy gì với %1$s. Đây là các trang trong thư mục.</string>

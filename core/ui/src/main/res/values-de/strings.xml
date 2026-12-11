@@ -550,6 +550,7 @@
     <string name="studio_cover_a_page">Eine Seite dieses Mangas</string>
     <string name="studio_cover_hint">Ziehe das Bild, um zu wählen, was das Cover zeigt.</string>
         <string name="studio_cover_pick_prompt">Wähle ein Cover</string>
+        <string name="studio_cover_current">Das aktuelle Cover</string>
     <string name="studio_cover_web">Suchergebnisse aus dem Netz</string>
     <string name="studio_cover_pages">Aus den Seiten</string>
     <string name="studio_cover_none_found">Nichts unter %1$s gefunden. Das sind die Seiten aus dem Ordner.</string>

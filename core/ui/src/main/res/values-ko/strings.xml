@@ -538,6 +538,7 @@
     <string name="studio_cover_a_page">이 만화의 페이지</string>
     <string name="studio_cover_hint">그림을 드래그해 표지에 보일 부분을 고르세요.</string>
         <string name="studio_cover_pick_prompt">표지를 고르세요</string>
+        <string name="studio_cover_current">현재 표지</string>
     <string name="studio_cover_web">웹 검색 결과</string>
     <string name="studio_cover_pages">작품 페이지에서</string>
     <string name="studio_cover_none_found">%1$s(으)로는 찾지 못했습니다. 아래는 폴더에 있는 페이지입니다.</string>

@@ -550,6 +550,7 @@
     <string name="studio_cover_a_page">Una página de este manga</string>
     <string name="studio_cover_hint">Arrastra la imagen para elegir qué muestra la portada.</string>
         <string name="studio_cover_pick_prompt">Elige una portada</string>
+        <string name="studio_cover_current">Su portada actual</string>
     <string name="studio_cover_web">Resultados de búsqueda de la web</string>
     <string name="studio_cover_pages">De sus páginas</string>
     <string name="studio_cover_none_found">No se encontró nada con %1$s. Estas son las páginas de la carpeta.</string>
