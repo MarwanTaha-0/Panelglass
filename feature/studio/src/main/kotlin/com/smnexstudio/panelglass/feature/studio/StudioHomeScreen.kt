@@ -67,6 +67,7 @@ import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.Chapter
+import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.StudioStage
@@ -475,7 +476,11 @@ private fun ContinueStrip(items: List<ContinueItem>, onReview: (Long, Int) -> Un
 
 /** "Japanese → English" (the arrow follows the layout direction). */
 @Composable
-internal fun langPair(m: Manga): String {
+internal fun langPair(m: Manga): String = langPair(m.srcLang, m.tgtLang)
+
+/** The same pair from two languages, for a screen that has no series in hand. */
+@Composable
+internal fun langPair(src: Lang, tgt: Lang): String {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    return m.srcLang.uiName() + (if (rtl) " ← " else " → ") + m.tgtLang.uiName()
+    return src.uiName() + (if (rtl) " ← " else " → ") + tgt.uiName()
 }

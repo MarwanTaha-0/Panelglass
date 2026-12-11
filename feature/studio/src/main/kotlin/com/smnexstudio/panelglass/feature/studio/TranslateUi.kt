@@ -106,7 +106,9 @@ internal fun TranslationCard(
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(engine.uiName(), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink)
-                    Text(src.uiName() + " → " + tgt.uiName(), fontFamily = Jakarta, fontSize = 12.5.sp, color = Tokens.InkSoft)
+                    // The same pair the series screen draws: the arrow follows the layout direction, and a hard-coded
+                    // "→" put it on the wrong side of an Arabic line.
+                    Text(langPair(src, tgt), fontFamily = Jakarta, fontSize = 12.5.sp, color = Tokens.InkSoft)
                 }
                 if (run?.active != true) TextAction(stringResource(UiR.string.studio_change), onClick = onChangeEngine)
             }
