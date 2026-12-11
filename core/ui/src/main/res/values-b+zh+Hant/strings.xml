@@ -948,6 +948,10 @@
     <string name="studio_gate_delete_ask">%1$s 將被永久刪除。它不會進入應用程式的回收站，也無法復原。</string>
     <string name="studio_gate_delete_confirm">刪除</string>
     <string name="studio_problem_delete_failed">%1$s 無法刪除，因此批次沒有開始。</string>
+    <string name="studio_problem_chapter_empty">這一章沒有可讀取的頁面，所以被跳過。</string>
+    <plurals name="studio_batch_nothing_to_run">
+        <item quantity="other">什麼都沒執行：%d 章沒有可讀取的頁面。</item>
+    </plurals>
     <string name="studio_gate_start_batch">開始批次</string>
     <string name="studio_gate_start_answers_note">上面跳過的章節不會執行。資料夾裡已有的內容不會被取代。</string>
     <string name="studio_retranslate_chapter">重新翻譯這一話</string>

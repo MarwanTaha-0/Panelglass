@@ -452,6 +452,17 @@ class MihonViewModel @Inject constructor(
     data class Starting(val series: String, val done: Int, val total: Int)
 
     val starting = MutableStateFlow<Starting?>(null)
+
+    /**
+     * How many chapters a start could not copy in at all, so nothing ran; null when there is nothing to say.
+     *
+     * A series whose chapters all opened with no page in them used to start a batch of nothing and say nothing about it,
+     * which reads exactly like a batch that worked.
+     */
+    val nothingToRun = MutableStateFlow<Int?>(null)
+
+    fun clearNothingToRun() { nothingToRun.value = null }
+
     private var startingJob: Job? = null
 
     /** Stops the copy-in; the chapters it already imported are taken back, so nothing is left to tidy up. */
@@ -472,8 +483,8 @@ class MihonViewModel @Inject constructor(
     fun closeProblems() { problemsOpen.value = false }
 
     /** Takes a chapter off the list: the chapter stays in the Studio, it is just no longer waiting to be answered. */
-    fun dismissProblem(chapterId: Long) = viewModelScope.launch {
-        settings.setStudioProblems(settings.studioProblems().filterNot { it.chapterId == chapterId })
+    fun dismissProblem(problem: BatchProblem) = viewModelScope.launch {
+        settings.setStudioProblems(settings.studioProblems().filterNot { it.sameAs(problem) })
     }
 
     /**
@@ -487,7 +498,7 @@ class MihonViewModel @Inject constructor(
      * the series' own folder instead of the one he chose, and the record they came back from was overwritten.
      */
     fun retryProblem(problem: BatchProblem) = viewModelScope.launch {
-        dismissProblem(problem.chapterId)
+        dismissProblem(problem)
         val ids = if (problem.chapterIds.isNotEmpty()) problem.chapterIds else listOf(problem.chapterId)
         when (problem.kind) {
             // A stop that was the whole batch's: the batch is still the one he has, so it is carried on from where it
@@ -843,6 +854,9 @@ class MihonViewModel @Inject constructor(
         // removed stops the batch here, with the problem list naming it, rather than after the work of copying a series.
         if (runner.remove(series.name, delete) != null) return
         starting.value = Starting(series.name, 0, chosen.size)
+        // The chapters the copy-in had to leave behind, by the name their source gave them: a chapter that opens and holds
+        // no page never reaches the queue, so this is the only place it can be reported.
+        val dropped = mutableListOf<SourceChapter>()
         val sources = try {
             copy.into(
                 series = series,
@@ -852,15 +866,21 @@ class MihonViewModel @Inject constructor(
                 folder = folder,
                 onProgress = { done, total -> starting.value = Starting(series.name, done, total) },
                 onSkipped = { leftOut.value = it },
+                onDropped = { dropped += it },
             )
         } finally {
             starting.value = null
         }
+        if (dropped.isNotEmpty()) runner.recordUnread(series.name, dropped.map { it.name })
         if (sources.isNotEmpty()) {
             runner.start(
                 sources.keys.toList(), folder, sources, sourceSeries = series.uri.toString(),
                 beside = beside, replace = replace,
             )
+        } else if (dropped.isNotEmpty()) {
+            // Nothing was copied, so there is no batch at all: the screen says how many chapters held no page rather than
+            // closing as though a batch had started.
+            nothingToRun.value = dropped.size
         }
     }
 

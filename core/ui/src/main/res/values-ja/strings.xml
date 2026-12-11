@@ -948,6 +948,10 @@
     <string name="studio_gate_delete_ask">%1$s は完全に削除されます。アプリのゴミ箱には入らず、元に戻す方法はありません。</string>
     <string name="studio_gate_delete_confirm">削除</string>
     <string name="studio_problem_delete_failed">%1$s を削除できなかったため、バッチは開始されませんでした。</string>
+    <string name="studio_problem_chapter_empty">この章には読み取れるページがないため、除外されました。</string>
+    <plurals name="studio_batch_nothing_to_run">
+        <item quantity="other">何も実行されませんでした：%d章に読み取れるページがありませんでした。</item>
+    </plurals>
     <string name="studio_gate_start_batch">バッチを開始</string>
     <string name="studio_gate_start_answers_note">上でスキップしたチャプターは実行されません。フォルダーにあるものは置き換えません。</string>
     <string name="studio_retranslate_chapter">このチャプターを翻訳し直す</string>

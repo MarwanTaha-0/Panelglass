@@ -965,6 +965,11 @@
     <string name="studio_gate_delete_ask">%1$s é excluído de vez. Não vai para a lixeira do app e nada o traz de volta.</string>
     <string name="studio_gate_delete_confirm">Excluir</string>
     <string name="studio_problem_delete_failed">Não foi possível excluir %1$s, então o lote não começou.</string>
+    <string name="studio_problem_chapter_empty">Este capítulo não tem nenhuma página que se possa ler, por isso ficou de fora.</string>
+    <plurals name="studio_batch_nothing_to_run">
+        <item quantity="one">Nada foi executado: um capítulo não tinha nenhuma página que se pudesse ler.</item>
+        <item quantity="other">Nada foi executado: %d capítulos não tinham nenhuma página que se pudesse ler.</item>
+    </plurals>
     <string name="studio_gate_start_batch">Iniciar o lote</string>
     <string name="studio_gate_start_answers_note">Os capítulos ignorados acima não são executados. Nada do que já está na pasta é substituído.</string>
     <string name="studio_retranslate_chapter">Traduzir este capítulo de novo</string>

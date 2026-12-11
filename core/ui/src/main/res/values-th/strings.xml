@@ -948,6 +948,10 @@
     <string name="studio_gate_delete_ask">%1$s จะถูกลบถาวร ไม่ได้ไปอยู่ในถังขยะของแอป และไม่มีอะไรกู้คืนได้</string>
     <string name="studio_gate_delete_confirm">ลบ</string>
     <string name="studio_problem_delete_failed">ลบ %1$s ไม่ได้ ชุดงานจึงไม่เริ่ม</string>
+    <string name="studio_problem_chapter_empty">บทนี้ไม่มีหน้าที่อ่านได้ จึงถูกข้ามไป</string>
+    <plurals name="studio_batch_nothing_to_run">
+        <item quantity="other">ไม่ได้รันอะไรเลย: %d บทไม่มีหน้าที่อ่านได้</item>
+    </plurals>
     <string name="studio_gate_start_batch">เริ่มชุดนี้</string>
     <string name="studio_gate_start_answers_note">ตอนที่ข้ามไว้ด้านบนจะไม่ถูกรัน และไม่มีอะไรในโฟลเดอร์เดิมถูกแทนที่</string>
     <string name="studio_retranslate_chapter">แปลตอนนี้ใหม่</string>

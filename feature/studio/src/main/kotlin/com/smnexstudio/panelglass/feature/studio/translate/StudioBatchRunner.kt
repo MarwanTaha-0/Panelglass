@@ -671,6 +671,24 @@ class StudioBatchRunner @Inject constructor(
     }
 
     /**
+     * Puts the chapters a copy-in could not read on the problem list.
+     *
+     * A chapter that opens and holds no page is not a chapter that was run and finished: the copy-in drops it, and
+     * leaving it out in silence is how a series came back one chapter short with nothing said about it. They have no
+     * chapter in the Studio, so the record carries their own name and no id.
+     */
+    suspend fun recordUnread(series: String, names: List<String>) {
+        if (names.isEmpty()) return
+        val known = settings.studioProblems()
+        val rows = names.map { name ->
+            BatchProblem(chapterId = 0, chapter = name, series = series, kind = ProblemKind.CHAPTER_EMPTY, at = now())
+        }
+        // The same chapter unreadable again says the same thing, so it is replaced rather than piled up; rows about other
+        // chapters, and about other things entirely, are left where they are.
+        settings.setStudioProblems(rows + known.filterNot { other -> rows.any { it.sameAs(other) } })
+    }
+
+    /**
      * Keeps a chapter that went wrong in front of the user, beside any earlier one, newest first.
      *
      * The chapter's own name and series are read here rather than at the point of failure, so a record made from a run

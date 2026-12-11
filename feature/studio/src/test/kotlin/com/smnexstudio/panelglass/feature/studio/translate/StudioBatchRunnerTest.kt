@@ -919,6 +919,32 @@ class StudioBatchRunnerTest {
         assertTrue("and so are the second run's", stopped.any { it.chapterIds == secondRun })
     }
 
+    /**
+     * A chapter the copy-in could not read is on the problem list by name.
+     *
+     * It never reached the Studio, so it has no chapter id and no page to look at: the row carries the name the source
+     * gave it, which is the only way he can find it again.
+     */
+    @Test fun aChapterWithNoPageIsOnTheProblemListByName() = runBlocking<Unit> {
+        val runner = runnerFor(translator())
+
+        runner.recordUnread("Solo Leveling", listOf("Chapter 2"))
+
+        val problem = settings.studioProblems().single()
+        assertEquals(ProblemKind.CHAPTER_EMPTY, problem.kind)
+        assertEquals("Chapter 2", problem.chapter)
+        assertEquals("Solo Leveling", problem.series)
+    }
+
+    @Test fun theSameUnreadChapterIsRecordedOnce() = runBlocking<Unit> {
+        val runner = runnerFor(translator())
+
+        runner.recordUnread("Solo Leveling", listOf("Chapter 2", "Chapter 3"))
+        runner.recordUnread("Solo Leveling", listOf("Chapter 2"))
+
+        assertEquals(listOf("Chapter 2", "Chapter 3"), settings.studioProblems().map { it.chapter })
+    }
+
     @Test fun aBatchWithNoDeletionsAsksTheFolderForNothing() = runBlocking<Unit> {
         // The default answer on every row leaves his folder alone, so the runner must not touch it at all.
         val runner = runnerFor(translator(), DeletingSaver(goes = false))

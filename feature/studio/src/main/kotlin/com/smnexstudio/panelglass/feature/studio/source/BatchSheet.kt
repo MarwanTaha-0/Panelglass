@@ -736,7 +736,7 @@ internal fun ProblemsSheet(
     problems: List<BatchProblem>,
     onRetry: (BatchProblem) -> Unit,
     onOpenChapter: (Long) -> Unit,
-    onSkip: (Long) -> Unit,
+    onSkip: (BatchProblem) -> Unit,
     onDismiss: () -> Unit,
     onPickFolder: (BatchProblem) -> Unit = {},
 ) {
@@ -782,6 +782,8 @@ private fun fixFor(problem: BatchProblem): ProblemFix = when (problem.kind) {
     // The batch did not start, and the folder that would not go is the whole story: nothing here can remove it for him,
     // so the row says which folder it is and offers no action that would fail again.
     ProblemKind.DELETE_FAILED -> ProblemFix.NOTHING
+    // Nothing was copied and nothing ran: the chapter holds no page, which is not something the app can fix for him.
+    ProblemKind.CHAPTER_EMPTY -> ProblemFix.NOTHING
     ProblemKind.SAVE_FAILED -> when (problem.failure) {
         SaveFailure.NO_LOCAL, SaveFailure.NO_SERIES_FOLDER, SaveFailure.NO_CHAPTER_FOLDER -> ProblemFix.PICK_FOLDER
         SaveFailure.NO_SPACE -> ProblemFix.NOTHING
@@ -824,6 +826,7 @@ internal fun problemLine(problem: BatchProblem): String = when (problem.kind) {
     ProblemKind.SAVE_STOPPED ->
         numberedPlural(UiR.plurals.studio_problem_save_stopped, problem.pages, problem.pages)
     ProblemKind.DELETE_FAILED -> stringResource(UiR.string.studio_problem_delete_failed, problem.detail)
+    ProblemKind.CHAPTER_EMPTY -> stringResource(UiR.string.studio_problem_chapter_empty)
 }
 
 /** Why a write failed, in words: a code on the screen is not a message, and these are the failures he can act on. */
@@ -842,7 +845,7 @@ internal fun ProblemsSheetBody(
     problems: List<BatchProblem>,
     onRetry: (BatchProblem) -> Unit = {},
     onOpenChapter: (Long) -> Unit = {},
-    onSkip: (Long) -> Unit = {},
+    onSkip: (BatchProblem) -> Unit = {},
     onDismiss: () -> Unit = {},
     onPickFolder: (BatchProblem) -> Unit = {},
 ) {
@@ -916,11 +919,14 @@ internal fun ProblemsSheetBody(
                             ProblemFix.NOTHING -> Unit
                         }
                         // Nothing to look at in the Studio for chapters that were never started, nor for a batch that
-                        // stopped on the save folder: the chapter to look at is not the point there, the folder is.
-                        if (problem.kind != ProblemKind.RUN_STOPPED && problem.kind != ProblemKind.SAVE_STOPPED) {
+                        // stopped on the save folder: the chapter to look at is not the point there, the folder is. And
+                        // a chapter that was never copied in has no screen to open at all: its id is not one.
+                        if (problem.kind != ProblemKind.RUN_STOPPED && problem.kind != ProblemKind.SAVE_STOPPED &&
+                            problem.chapterId != 0L
+                        ) {
                             TextAction(stringResource(UiR.string.studio_problems_open), onClick = { onOpenChapter(problem.chapterId) })
                         }
-                        TextAction(stringResource(UiR.string.studio_problems_skip), onClick = { onSkip(problem.chapterId) })
+                        TextAction(stringResource(UiR.string.studio_problems_skip), onClick = { onSkip(problem) })
                     }
                 }
             }

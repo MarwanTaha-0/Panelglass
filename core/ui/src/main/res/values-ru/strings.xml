@@ -999,6 +999,13 @@
     <string name="studio_gate_delete_ask">%1$s удаляется навсегда. Он не попадёт в корзину приложения, и вернуть его нечем.</string>
     <string name="studio_gate_delete_confirm">Удалить</string>
     <string name="studio_problem_delete_failed">%1$s не удалось удалить, поэтому пакет не запустился.</string>
+    <string name="studio_problem_chapter_empty">В этой главе нет ни одной читаемой страницы, поэтому она пропущена.</string>
+    <plurals name="studio_batch_nothing_to_run">
+        <item quantity="one">Ничего не запустилось: в главе не было ни одной читаемой страницы.</item>
+        <item quantity="few">Ничего не запустилось: в %d главах не было ни одной читаемой страницы.</item>
+        <item quantity="many">Ничего не запустилось: в %d главах не было ни одной читаемой страницы.</item>
+        <item quantity="other">Ничего не запустилось: в %d главах не было ни одной читаемой страницы.</item>
+    </plurals>
     <string name="studio_gate_start_batch">Запустить пакет</string>
     <string name="studio_gate_start_answers_note">Пропущенные выше главы не запускаются. Ничего из уже лежащего в папке не заменяется.</string>
     <string name="studio_retranslate_chapter">Перевести эту главу заново</string>

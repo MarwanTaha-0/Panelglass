@@ -965,6 +965,11 @@
     <string name="studio_gate_delete_ask">%1$s se borra del todo. No va a la papelera de la app y nada lo recupera.</string>
     <string name="studio_gate_delete_confirm">Borrar</string>
     <string name="studio_problem_delete_failed">No se pudo borrar %1$s, así que el lote no empezó.</string>
+    <string name="studio_problem_chapter_empty">Este capítulo no tiene ninguna página que se pueda leer, así que se quedó fuera.</string>
+    <plurals name="studio_batch_nothing_to_run">
+        <item quantity="one">No se ejecutó nada: un capítulo no tenía ninguna página que se pudiera leer.</item>
+        <item quantity="other">No se ejecutó nada: %d capítulos no tenían ninguna página que se pudiera leer.</item>
+    </plurals>
     <string name="studio_gate_start_batch">Empezar el lote</string>
     <string name="studio_gate_start_answers_note">Los capítulos omitidos arriba no se ejecutan. Nada de lo que ya está en la carpeta se reemplaza.</string>
     <string name="studio_retranslate_chapter">Volver a traducir este capítulo</string>

@@ -34,6 +34,10 @@ class BatchCopy @Inject constructor(
     /**
      * Copies [chosen] in, writes [cover] into the save folder cropped to [crop], and returns where each copied chapter
      * came from, keyed by the chapter it became. An empty map means nothing was copied and the batch has nothing to run.
+     *
+     * [onDropped] gets each chapter that opened and held no page. It is not the same as a file left out of a chapter
+     * that still arrived ([onSkipped]): the chapter itself is missing from the batch, and the caller is the only place
+     * that can say so.
      */
     suspend fun into(
         series: SourceSeries,
@@ -43,6 +47,7 @@ class BatchCopy @Inject constructor(
         folder: String?,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
         onSkipped: (Int) -> Unit = {},
+        onDropped: (SourceChapter) -> Unit = {},
     ): Map<Long, BatchSource> {
         val base = settings.settings.first()
         val info = series.info
@@ -71,7 +76,12 @@ class BatchCopy @Inject constructor(
                 }
                 skipped += staging.skipped.size
                 val pages = staging.pages.map { it.page }
-                if (pages.isEmpty()) return@copy null
+                // A chapter that opened and held no page is dropped, and the batch is told: a series that comes back one
+                // chapter short with nothing said about it reads as though the chapter was translated.
+                if (pages.isEmpty()) {
+                    onDropped(chapter)
+                    return@copy null
+                }
                 val row = Chapter(mangaId = 0, number = chapter.number, title = chapter.title)
                 val open = mangaId
                 val id = if (open == null) {

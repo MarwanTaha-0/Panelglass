@@ -965,6 +965,11 @@
     <string name="studio_gate_delete_ask">%1$s wird endgültig gelöscht. Es landet nicht im Papierkorb der App, und nichts holt es zurück.</string>
     <string name="studio_gate_delete_confirm">Löschen</string>
     <string name="studio_problem_delete_failed">%1$s konnte nicht gelöscht werden, deshalb hat der Stapel nicht begonnen.</string>
+    <string name="studio_problem_chapter_empty">Dieses Kapitel enthält keine lesbare Seite und wurde deshalb ausgelassen.</string>
+    <plurals name="studio_batch_nothing_to_run">
+        <item quantity="one">Nichts lief: ein Kapitel enthielt keine lesbare Seite.</item>
+        <item quantity="other">Nichts lief: %d Kapitel enthielten keine lesbare Seite.</item>
+    </plurals>
     <string name="studio_gate_start_batch">Stapel starten</string>
     <string name="studio_gate_start_answers_note">Die oben ausgelassenen Kapitel laufen nicht. Nichts im Ordner Vorhandenes wird ersetzt.</string>
     <string name="studio_retranslate_chapter">Dieses Kapitel neu übersetzen</string>

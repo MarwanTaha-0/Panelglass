@@ -237,6 +237,14 @@ enum class ProblemKind {
      * one thing he needs to know is which one refused to go.
      */
     DELETE_FAILED,
+
+    /**
+     * A chapter opened and held no page that could be read, so it was never copied in and never ran.
+     *
+     * Its own kind and not [PAGES_FAILED]: nothing of that chapter reached a page, and there is no chapter in the Studio
+     * to open. The batch carried on without it, and the row is the only place it is named.
+     */
+    CHAPTER_EMPTY,
 }
 
 /**
@@ -319,7 +327,17 @@ data class BatchProblem(
     /** For [ProblemKind.RUN_STOPPED]: the chapters left to run, in the order the batch would have taken them. */
     val chapterIds: List<Long> = emptyList(),
     val at: Long = 0,
-)
+) {
+    /**
+     * Whether [other] is this same thing waiting for him.
+     *
+     * A row about a chapter is replaced by the next row about that chapter, and a row about a batch-wide stop by the next
+     * row about the same chapters; two rows about different chapters are different work and both stay. The chapter is
+     * compared by name as well as by id, because a chapter that never reached the Studio has no id of its own.
+     */
+    fun sameAs(other: BatchProblem): Boolean =
+        kind == other.kind && series == other.series && chapter == other.chapter && chapterId == other.chapterId
+}
 
 /**
  * The cover the user picked for each series, by the series' name key.

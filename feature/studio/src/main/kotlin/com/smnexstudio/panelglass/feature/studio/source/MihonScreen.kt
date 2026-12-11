@@ -117,6 +117,7 @@ fun MihonScreen(
     // The answers the rows carry: each one starts on what its row recommends, so Start runs the sheet as it is drawn.
     val gateAnswers by vm.gateAnswers.collectAsStateWithLifecycle()
     val starting by vm.starting.collectAsStateWithLifecycle()
+    val nothingToRun by vm.nothingToRun.collectAsStateWithLifecycle()
     val problems by vm.problems.collectAsStateWithLifecycle()
     // The save folder picker for the problems sheet: the row asks, the system picker answers, and the chapters that
     // could not be written run into the folder it returned.
@@ -246,6 +247,10 @@ fun MihonScreen(
         // The pre-flight's questions come after the sheet closes: the batch it would start is held until they are answered.
         // Copying a series in can take minutes: it says so, and it can be cancelled.
         starting?.let { StartingSheet(starting = it, onCancel = vm::cancelStart) }
+
+        // A start whose chapters all held no page copied nothing: there is no batch, and this is the only place that says
+        // so rather than closing the way a started batch does.
+        nothingToRun?.let { count -> NothingToRunNote(count = count, onDismiss = vm::clearNothingToRun) }
 
         // The folder choice opens the gate on its own when there is nothing else to ask: it is a real question about
         // this batch, not a note on someone else's.
@@ -443,6 +448,23 @@ private fun ScanNote(onCancel: () -> Unit) {
             stringResource(UiR.string.mihon_scan_cancel_note), fontSize = 12.sp, color = Tokens.MutedText,
             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp),
         )
+    }
+}
+
+/**
+ * A start that copied nothing, because every chapter it was given opened with no page in it.
+ *
+ * There is no batch behind it, so there is nothing on the progress sheet to explain: without this the screen looked the
+ * same as one where a batch had started, and the chapters were simply not there.
+ */
+@Composable
+private fun NothingToRunNote(count: Int, onDismiss: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Text(
+            numberedPlural(UiR.plurals.studio_batch_nothing_to_run, count, count),
+            fontSize = 13.sp, color = Tokens.Error,
+        )
+        TextAction(stringResource(UiR.string.studio_problems_done), onClick = onDismiss)
     }
 }
 

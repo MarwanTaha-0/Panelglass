@@ -965,6 +965,11 @@
     <string name="studio_gate_delete_ask">%1$s est supprimé définitivement. Il ne va pas dans la corbeille de l\'application et rien ne le ramène.</string>
     <string name="studio_gate_delete_confirm">Supprimer</string>
     <string name="studio_problem_delete_failed">%1$s n\'a pas pu être supprimé, donc le lot n\'a pas démarré.</string>
+    <string name="studio_problem_chapter_empty">Ce chapitre ne contient aucune page lisible : il a été laissé de côté.</string>
+    <plurals name="studio_batch_nothing_to_run">
+        <item quantity="one">Rien n\'a été lancé : un chapitre ne contenait aucune page lisible.</item>
+        <item quantity="other">Rien n\'a été lancé : %d chapitres ne contenaient aucune page lisible.</item>
+    </plurals>
     <string name="studio_gate_start_batch">Lancer le lot</string>
     <string name="studio_gate_start_answers_note">Les chapitres ignorés ci-dessus ne sont pas traités. Aucun élément déjà présent dans le dossier n’est remplacé.</string>
     <string name="studio_retranslate_chapter">Retraduire ce chapitre</string>

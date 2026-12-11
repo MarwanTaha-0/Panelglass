@@ -965,6 +965,11 @@
     <string name="studio_gate_delete_ask">%1$s हमेशा के लिए मिट जाएगा। यह ऐप के बिन में नहीं जाता, और इसे वापस लाने का कोई तरीका नहीं है।</string>
     <string name="studio_gate_delete_confirm">मिटाएँ</string>
     <string name="studio_problem_delete_failed">%1$s मिटाया नहीं जा सका, इसलिए बैच शुरू नहीं हुआ।</string>
+    <string name="studio_problem_chapter_empty">इस अध्याय में कोई पढ़ने योग्य पृष्ठ नहीं है, इसलिए इसे छोड़ दिया गया।</string>
+    <plurals name="studio_batch_nothing_to_run">
+        <item quantity="one">कुछ नहीं चला: %d अध्याय में कोई पढ़ने योग्य पृष्ठ नहीं था।</item>
+        <item quantity="other">कुछ नहीं चला: %d अध्यायों में कोई पढ़ने योग्य पृष्ठ नहीं था।</item>
+    </plurals>
     <string name="studio_gate_start_batch">बैच शुरू करें</string>
     <string name="studio_gate_start_answers_note">ऊपर छोड़े गए अध्याय नहीं चलेंगे। फ़ोल्डर में पहले से मौजूद कुछ भी बदला नहीं जाएगा।</string>
     <string name="studio_retranslate_chapter">इस अध्याय का अनुवाद फिर से करें</string>

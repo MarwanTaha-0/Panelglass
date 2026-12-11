@@ -1147,6 +1147,11 @@
     <string name="studio_gate_delete_ask">%1$s is deleted for good. It does not go to the app\'s bin, and nothing brings it back.</string>
     <string name="studio_gate_delete_confirm">Delete it</string>
     <string name="studio_problem_delete_failed">%1$s could not be deleted, so the batch did not start.</string>
+    <string name="studio_problem_chapter_empty">This chapter holds no page that could be read, so it was left out.</string>
+    <plurals name="studio_batch_nothing_to_run">
+        <item quantity="one">Nothing ran: %d chapter held no page that could be read.</item>
+        <item quantity="other">Nothing ran: %d chapters held no page that could be read.</item>
+    </plurals>
     <string name="studio_gate_start_batch">Start the batch</string>
     <string name="studio_gate_start_answers_note">The chapters left out above do not run. Nothing already in the folder is replaced.</string>
     <string name="studio_retranslate_chapter">Re-translate this chapter</string>

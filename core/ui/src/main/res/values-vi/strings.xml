@@ -948,6 +948,11 @@
     <string name="studio_gate_delete_ask">%1$s sẽ bị xoá hẳn. Tệp không vào thùng rác của ứng dụng và không có gì khôi phục lại được.</string>
     <string name="studio_gate_delete_confirm">Xoá</string>
     <string name="studio_problem_delete_failed">Không xoá được %1$s nên lượt chạy không bắt đầu.</string>
+    <string name="studio_problem_chapter_empty">Chương này không có trang nào đọc được nên đã bị bỏ qua.</string>
+    <plurals name="studio_batch_nothing_to_run">
+        <item quantity="one">Không có gì chạy: %d chương không có trang nào đọc được.</item>
+        <item quantity="other">Không có gì chạy: %d chương không có trang nào đọc được.</item>
+    </plurals>
     <string name="studio_gate_start_batch">Bắt đầu lô</string>
     <string name="studio_gate_start_answers_note">Các chương bị bỏ qua ở trên sẽ không chạy. Không có gì đã có trong thư mục bị thay thế.</string>
     <string name="studio_retranslate_chapter">Dịch lại chương này</string>

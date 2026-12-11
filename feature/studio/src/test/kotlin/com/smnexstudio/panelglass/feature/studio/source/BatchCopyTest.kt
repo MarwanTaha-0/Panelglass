@@ -210,6 +210,33 @@ class BatchCopyTest {
         picture.recycle()
     }
 
+    /**
+     * A chapter that opens and holds no page is handed back to the batch, not dropped in silence.
+     *
+     * The copy answered with the chapters it took, and a chapter with nothing in it was simply not in that answer: the
+     * batch ran the rest and the series came back one chapter short with nothing said about the one that was missing.
+     */
+    @Test
+    fun aChapterWithNoPagesIsHandedBackInsteadOfDroppedInSilence() = runBlocking<Unit> {
+        val saveRoot = tmp.newFolder("save")
+        val (copy, _) = rig(saveRoot)
+        val empty = series().chapters.single()
+            .copy(name = "Chapter 2", uri = Uri.parse("content://test/Chapter 002"))
+        val dropped = mutableListOf<String>()
+
+        val sources = copy.into(
+            series = series().copy(chapters = listOf(empty)),
+            chosen = listOf(empty),
+            cover = null,
+            crop = 0f to 0f,
+            folder = null,
+            onDropped = { dropped += it.name },
+        )
+
+        assertTrue("nothing was copied in", sources.isEmpty())
+        assertEquals("and the batch is told which chapter it was", listOf("Chapter 2"), dropped)
+    }
+
     private companion object {
         const val CHAPTER = "Chapter 001"
         const val SAVE_TREE = "tree://save"

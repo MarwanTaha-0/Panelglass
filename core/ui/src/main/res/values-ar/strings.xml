@@ -1071,6 +1071,15 @@
     <string name="studio_gate_delete_ask">‏%1$s هيتشال خالص. مش هيروح لسلة التطبيق، ومفيش حاجة ترجّعه.</string>
     <string name="studio_gate_delete_confirm">امسح</string>
     <string name="studio_problem_delete_failed">‏%1$s مش اتمسح، فالدفعة مبدأتش.</string>
+    <string name="studio_problem_chapter_empty">هذا الفصل لا يحتوي على صفحة يمكن قراءتها، فاستُثني.</string>
+    <plurals name="studio_batch_nothing_to_run">
+        <item quantity="zero">لم يعمل شيء: لا فصول في هذه الدفعة.</item>
+        <item quantity="one">لم يعمل شيء: فصل واحد بلا صفحة يمكن قراءتها.</item>
+        <item quantity="two">لم يعمل شيء: فصلان بلا صفحة يمكن قراءتها.</item>
+        <item quantity="few">لم يعمل شيء: %d فصول بلا صفحة يمكن قراءتها.</item>
+        <item quantity="many">لم يعمل شيء: %d فصلًا بلا صفحة يمكن قراءتها.</item>
+        <item quantity="other">لم يعمل شيء: %d فصل بلا صفحة يمكن قراءتها.</item>
+    </plurals>
     <string name="studio_gate_start_batch">ابدأ الدفعة</string>
     <string name="studio_gate_start_answers_note">الفصول اللي سايبها فوق مش هتشتغل. ومفيش حاجة موجودة في المجلد هتتغيّر.</string>
     <string name="studio_retranslate_chapter">ترجم الفصل ده تاني</string>

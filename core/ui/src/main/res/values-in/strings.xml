@@ -948,6 +948,11 @@
     <string name="studio_gate_delete_ask">%1$s dihapus permanen. Berkas ini tidak masuk ke tempat sampah aplikasi, dan tidak ada yang bisa mengembalikannya.</string>
     <string name="studio_gate_delete_confirm">Hapus</string>
     <string name="studio_problem_delete_failed">%1$s tidak bisa dihapus, jadi batch tidak dimulai.</string>
+    <string name="studio_problem_chapter_empty">Bab ini tidak punya halaman yang bisa dibaca, jadi dilewati.</string>
+    <plurals name="studio_batch_nothing_to_run">
+        <item quantity="one">Tidak ada yang berjalan: %d bab tidak punya halaman yang bisa dibaca.</item>
+        <item quantity="other">Tidak ada yang berjalan: %d bab tidak punya halaman yang bisa dibaca.</item>
+    </plurals>
     <string name="studio_gate_start_batch">Mulai batch</string>
     <string name="studio_gate_start_answers_note">Bab yang dilewati di atas tidak dijalankan. Tidak ada yang sudah ada di folder yang diganti.</string>
     <string name="studio_retranslate_chapter">Terjemahkan ulang bab ini</string>
