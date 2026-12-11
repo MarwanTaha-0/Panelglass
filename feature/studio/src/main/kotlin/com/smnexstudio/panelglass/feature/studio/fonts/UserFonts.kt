@@ -16,6 +16,7 @@ import com.smnexstudio.panelglass.feature.studio.StorageSpace
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -61,7 +62,11 @@ class UserFontStore @Inject constructor(
     /** Keeps [StudioFonts] in step with the table; called once at app start. */
     fun start() {
         StudioFonts.userDir = dir
-        scope.launch { repo.fonts.collect { StudioFonts.setUserFonts(it) } }
+        // A library this build cannot open answers no query at all, and that answer arrives here as a thrown flow: it
+        // must not take the process down, because the app has a screen for exactly that state and a collector started
+        // from the Application would crash it before the screen could be drawn. The fonts stay at none for that run,
+        // which is what the blocked screen leaves the user with anyway.
+        scope.launch { repo.fonts.catch { }.collect { StudioFonts.setUserFonts(it) } }
     }
 
     val fonts = repo.fonts
