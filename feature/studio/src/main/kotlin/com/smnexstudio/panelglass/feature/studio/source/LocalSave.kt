@@ -197,10 +197,14 @@ class LocalSave(private val target: ExportTarget) {
         created: MutableList<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>,
         body: suspend (OutputStream) -> Unit,
     ): com.smnexstudio.panelglass.feature.studio.export.ExportEntry? {
+        // A file that was already there is the user's, however recently it was written: what this save created can be
+        // taken back, and what it replaced cannot. Said by the name rather than by the entry's id, which a destination
+        // that writes through a temporary file hands out fresh every time.
+        val existed = runCatching { target.find(dir, name) }.getOrNull() != null
         val before = runCatching { target.list(dir).map { it.id } }.getOrDefault(emptyList())
         target.write(dir, name, mime, body)
         val entry = runCatching { target.list(dir).firstOrNull { it.id !in before } }.getOrNull()
-        if (entry != null) created += entry
+        if (entry != null && !existed) created += entry
         return entry
     }
 

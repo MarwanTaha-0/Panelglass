@@ -45,7 +45,14 @@ interface ExportTarget {
      */
     fun read(dir: String, name: String): ByteArray? = null
 
-    /** Writes [name] in [dir]. */
+    /**
+     * Writes [name] in [dir], replacing a file of that name.
+     *
+     * A file that is already there is replaced, never truncated. Opening it for writing was the one thing a destination
+     * could not make safe: the user's own chapter lost every byte of itself the moment the write began, so a failure - a
+     * full card, a cancel, a process killed - left him with a shorter file than the one he had. The new bytes go to a
+     * `<name>.part` beside it instead, and the name is taken in one step once they are all written.
+     */
     suspend fun write(dir: String, name: String, mime: String, body: suspend (OutputStream) -> Unit)
 
     /**
@@ -174,24 +181,34 @@ class SystemExportTargets @Inject constructor(@ApplicationContext private val co
         override fun folder(dir: String, name: String): String = "$dir/$name"
 
         override suspend fun write(dir: String, name: String, mime: String, body: suspend (OutputStream) -> Unit) {
-            val existing = find(dir, name)?.takeIf { !it.isDir }?.let { Uri.parse(it.id) }
-            val uri = existing ?: resolver.insert(collection, ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            val existing = find(dir, name)?.takeIf { !it.isDir }
+            // A file that is already there is not the one written: the bytes go to a `<name>.part` row, and the file they
+            // replace is taken away only once they are all written and the new one is visible.
+            val part = if (existing == null) name else "$name${ExportNames.PART}"
+            find(dir, part)?.takeIf { !it.isDir }?.let { runCatching { resolver.delete(Uri.parse(it.id), null, null) } }
+            val uri = resolver.insert(collection, ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, part)
                 put(MediaStore.MediaColumns.MIME_TYPE, mime)
                 put(MediaStore.MediaColumns.RELATIVE_PATH, "$dir/")
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }) ?: throw IOException("file not created")
             try {
-                (resolver.openOutputStream(uri, if (existing != null) "wt" else "w") ?: throw IOException("file not writable"))
+                (resolver.openOutputStream(uri, "w") ?: throw IOException("file not writable"))
                     .buffered().use { body(it) }
             } catch (e: Throwable) {
-                if (existing == null) runCatching { resolver.delete(uri, null, null) }
+                runCatching { resolver.delete(uri, null, null) }
                 throw e
             }
             // Cleared whether the row is new or was reused. A row left pending by a kill in the middle of a write is
             // invisible to every app, and this call is the only thing that would ever show it again: an export that
             // found that row and cleared nothing kept it hidden for good, and every export after it found it the same.
             resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+            if (existing != null) {
+                // The complete file is visible under the part's name before the one it replaces goes, and then takes the
+                // name in a single update: at no point does the destination hold half a file, or nothing at all.
+                runCatching { resolver.delete(Uri.parse(existing.id), null, null) }
+                resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, name) }, null, null)
+            }
         }
 
         override fun read(dir: String, name: String): ByteArray? =
@@ -247,6 +264,17 @@ class SystemExportTargets @Inject constructor(@ApplicationContext private val co
 
         override suspend fun write(dir: String, name: String, mime: String, body: suspend (OutputStream) -> Unit) {
             val existing = find(dir, name)?.takeIf { !it.isDir }
+            // A file that is already there is never opened for writing: "wt" truncated it before a single new byte had
+            // arrived. The bytes go to a `<name>.part` document beside it, which then takes the name in one rename.
+            if (existing != null) {
+                val part = writePart(dir, "$name${ExportNames.PART}", mime, body)
+                if (part != null) {
+                    if (renameOver(part, dir, name)) return
+                    // The complete file is still there, under the part's name: the write did not land, and saying so is
+                    // the only honest answer - the caller's body has already run and cannot run again.
+                    throw IOException("file not renamed")
+                }
+            }
             val doc = existing?.let { uri(it.id) }
                 ?: DocumentsContract.createDocument(resolver, uri(dir), mime, name)
                 ?: throw IOException("file not created")
@@ -260,6 +288,59 @@ class SystemExportTargets @Inject constructor(@ApplicationContext private val co
                 if (existing == null) runCatching { DocumentsContract.deleteDocument(resolver, doc) }
                 throw e
             }
+        }
+
+        /**
+         * Writes [part] in [dir] and answers the document it made, or null when the provider cannot rename it.
+         *
+         * Null is not a failure: it means this provider gives no way to put a complete file under a name in one step, and
+         * the caller has to write the file itself. What is left behind by a failed write is taken away here, so the
+         * folder never keeps a part of a page.
+         */
+        private suspend fun writePart(dir: String, part: String, mime: String, body: suspend (OutputStream) -> Unit): Uri? {
+            find(dir, part)?.takeIf { !it.isDir }?.let { runCatching { DocumentsContract.deleteDocument(resolver, uri(it.id)) } }
+            val doc = DocumentsContract.createDocument(resolver, uri(dir), mime, part) ?: throw IOException("file not created")
+            // Asked before a single byte is written: the caller's body writes once, so it may not be spent on a file
+            // this provider would leave under the wrong name.
+            if (!canRename(doc)) {
+                runCatching { DocumentsContract.deleteDocument(resolver, doc) }
+                return null
+            }
+            try {
+                val stream = runCatching { resolver.openOutputStream(doc, "wt") }.getOrNull()
+                    ?: resolver.openOutputStream(doc, "w")
+                    ?: throw IOException("file not writable")
+                stream.buffered().use { body(it) }
+            } catch (e: Throwable) {
+                runCatching { DocumentsContract.deleteDocument(resolver, doc) }
+                throw e
+            }
+            return doc
+        }
+
+        /** Whether [doc] can be renamed, which is the one step that puts a complete file under its name. */
+        private fun canRename(doc: Uri): Boolean = runCatching {
+            resolver.query(doc, arrayOf(DocumentsContract.Document.COLUMN_FLAGS), null, null, null)?.use { c ->
+                c.moveToFirst() && (c.getInt(0) and DocumentsContract.Document.FLAG_SUPPORTS_RENAME) != 0
+            } ?: false
+        }.getOrDefault(false)
+
+        /**
+         * Renames [doc] to [name] in [dir], taking away a file of that name when the provider kept both.
+         *
+         * The system's own storage provider renames over a file in one step. One that answers a taken name with a free
+         * one (`cover (1).jpg`) gets the file that was there taken away and the name asked for again, so a folder never
+         * ends up holding both an old cover and a new one under a name nothing reads.
+         */
+        private fun renameOver(doc: Uri, dir: String, name: String): Boolean {
+            val moved = runCatching { DocumentsContract.renameDocument(resolver, doc, name) }.getOrNull() ?: return false
+            val id = runCatching { DocumentsContract.getDocumentId(moved) }.getOrNull() ?: return false
+            if (find(dir, name)?.id == id) return true
+            find(dir, name)?.takeIf { !it.isDir }?.let { old ->
+                runCatching { DocumentsContract.deleteDocument(resolver, uri(old.id)) }
+            }
+            val again = runCatching { DocumentsContract.renameDocument(resolver, moved, name) }.getOrNull() ?: return false
+            return find(dir, name)?.id == runCatching { DocumentsContract.getDocumentId(again) }.getOrNull()
         }
 
         override fun read(dir: String, name: String): ByteArray? = runCatching {

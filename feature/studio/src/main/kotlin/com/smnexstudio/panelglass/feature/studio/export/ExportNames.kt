@@ -27,6 +27,12 @@ object ExportNames {
     const val COVER = "cover.jpg"
     /** Ends a clean export's chapter name, so it never replaces the translated export beside it. */
     const val CLEAN_SUFFIX = " (Clean)"
+    /**
+     * What a file is called while it is being written: `<name>.part`, beside it, renamed over the name once the bytes
+     * are all there. A name of this app's own, so what a killed write leaves behind is something the next write clears
+     * rather than a file the user has to tell apart from his own.
+     */
+    const val PART = ".part"
 
     private val reserved = Regex("[\\\\/:*?\"<>|\\p{Cntrl}]")
     private val spaces = Regex("\\s+")
