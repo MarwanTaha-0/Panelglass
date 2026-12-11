@@ -38,13 +38,7 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      # cache-read-only is true on every branch but the default one, so a branch run
-      # restored the dependency cache and never wrote it back. One job per workflow
-      # writes; the rest restore what it wrote. Independent of the configuration cache,
-      # which stays off here: --no-configuration-cache is left in place.
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-read-only: false
 
       - name: Unit tests
         run: ./gradlew testDebugUnitTest :core:model:test --no-configuration-cache
