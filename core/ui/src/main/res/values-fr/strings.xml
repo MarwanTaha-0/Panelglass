@@ -1099,4 +1099,9 @@
         <item quantity="one">%d jour restant</item>
         <item quantity="other">%d jours restants</item>
     </plurals>
+    <!-- The private window's button, one description per state so the control says what it is doing. -->
+    <string name="cd_private_closed">Ouvrir la fenêtre privée</string>
+    <string name="cd_private_opening">Ouverture de la fenêtre privée</string>
+    <string name="cd_private_open">Fenêtre privée ouverte</string>
+    <string name="cd_private_loading">Fenêtre privée ouverte, chargement de la page</string>
 </resources>

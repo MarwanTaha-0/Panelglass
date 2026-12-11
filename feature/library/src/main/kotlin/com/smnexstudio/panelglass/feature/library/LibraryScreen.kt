@@ -65,6 +65,7 @@ import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.ValueRow
 
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
+import com.smnexstudio.panelglass.core.ui.PrivateWindowStatus
 import com.smnexstudio.panelglass.core.ui.PanelCard
 import com.smnexstudio.panelglass.core.ui.themeBackground
 import androidx.compose.foundation.shape.CircleShape
@@ -77,10 +78,14 @@ fun LibraryScreen(
     onOpen: (url: String) -> Unit,
     /** A saved site, after its languages were confirmed: the reader keeps that site's settings. */
     onOpenSite: (Site) -> Unit,
+    /** The private window, opened from the field or its button: it keeps nothing and is dark on purpose. */
+    onOpenPrivate: (url: String) -> Unit = {},
     vm: LibraryViewModel = hiltViewModel(),
 ) {
     val sites by vm.siteList.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
+    // The private window is a reader route, so its progress comes from the one place both screens can see.
+    val privatePhase by PrivateWindowStatus.phase.collectAsStateWithLifecycle()
     val theme = LocalAppTheme.current
     var query by remember { mutableStateOf("") }
     var adding by remember { mutableStateOf(false) }
@@ -145,10 +150,20 @@ fun LibraryScreen(
                 }
             }
         }
+        // A link opens as a link; anything else is a name, and a name is not an address, so it goes to a browser that
+        // searches for it. Both end up in the private window, which is the only window this field can open.
+        val openTyped = {
+            when {
+                query.isBlank() -> onOpenPrivate(SEARCH_HOME)
+                looksLikeUrl(query) -> onOpenPrivate(query.trim())
+                else -> onOpenPrivate(searchUrl(query))
+            }
+        }
         SearchField(
             value = query, onValueChange = { query = it }, placeholder = stringResource(UiR.string.library_search),
-            onGo = { if (looksLikeUrl(query)) onOpen(query) },
+            onGo = { if (looksLikeUrl(query)) onOpen(query) else openTyped() },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            trailing = { PrivateBrowsingButton(privatePhase, onClick = openTyped) },
         )
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
             if (pinned.isNotEmpty()) {
@@ -205,6 +220,13 @@ fun LibraryScreen(
 }
 
 internal fun looksLikeUrl(s: String) = WebUrl.https(s) != null
+
+/** Where the private window opens when the field is empty: a search engine's front page, not a blank page. */
+internal const val SEARCH_HOME = "https://www.google.com/"
+
+/** A typed name, turned into the search that finds it. The name itself is never stored: the window keeps nothing. */
+internal fun searchUrl(query: String) =
+    SEARCH_HOME + "search?q=" + java.net.URLEncoder.encode(query.trim(), "UTF-8")
 
 /** Theme-styled site row/card. */
 @Composable

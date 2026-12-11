@@ -1199,4 +1199,9 @@
         <item quantity="one">باقي %d يوم</item>
         <item quantity="other">باقي %d يوم</item>
     </plurals>
+    <!-- The private window's button, one description per state so the control says what it is doing. -->
+    <string name="cd_private_closed">افتح نافذة التصفح الخاص</string>
+    <string name="cd_private_opening">بيفتح نافذة التصفح الخاص</string>
+    <string name="cd_private_open">نافذة التصفح الخاص مفتوحة</string>
+    <string name="cd_private_loading">نافذة التصفح الخاص مفتوحة، بيحمّل الصفحة</string>
 </resources>

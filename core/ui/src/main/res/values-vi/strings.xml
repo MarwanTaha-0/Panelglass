@@ -1075,4 +1075,9 @@
         <item quantity="one">còn %d ngày</item>
         <item quantity="other">còn %d ngày</item>
     </plurals>
+    <!-- The private window's button, one description per state so the control says what it is doing. -->
+    <string name="cd_private_closed">Mở cửa sổ riêng tư</string>
+    <string name="cd_private_opening">Đang mở cửa sổ riêng tư</string>
+    <string name="cd_private_open">Cửa sổ riêng tư đang mở</string>
+    <string name="cd_private_loading">Cửa sổ riêng tư đang mở, đang tải trang</string>
 </resources>

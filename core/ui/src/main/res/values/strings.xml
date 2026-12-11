@@ -1133,4 +1133,9 @@
         <item quantity="one">%d day left</item>
         <item quantity="other">%d days left</item>
     </plurals>
+    <!-- The private window's button, one description per state so the control says what it is doing. -->
+    <string name="cd_private_closed">Open the private window</string>
+    <string name="cd_private_opening">Opening the private window</string>
+    <string name="cd_private_open">Private window open</string>
+    <string name="cd_private_loading">Private window open, loading the page</string>
 </resources>

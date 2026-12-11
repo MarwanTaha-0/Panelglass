@@ -1099,4 +1099,9 @@
         <item quantity="one">noch %d Tag</item>
         <item quantity="other">noch %d Tage</item>
     </plurals>
+    <!-- The private window's button, one description per state so the control says what it is doing. -->
+    <string name="cd_private_closed">Privates Fenster öffnen</string>
+    <string name="cd_private_opening">Privates Fenster wird geöffnet</string>
+    <string name="cd_private_open">Privates Fenster ist offen</string>
+    <string name="cd_private_loading">Privates Fenster ist offen, Seite wird geladen</string>
 </resources>

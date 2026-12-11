@@ -1073,4 +1073,9 @@
         <item quantity="one">sisa %d hari</item>
         <item quantity="other">sisa %d hari</item>
     </plurals>
+    <!-- The private window's button, one description per state so the control says what it is doing. -->
+    <string name="cd_private_closed">Buka jendela privat</string>
+    <string name="cd_private_opening">Membuka jendela privat</string>
+    <string name="cd_private_open">Jendela privat terbuka</string>
+    <string name="cd_private_loading">Jendela privat terbuka, memuat halaman</string>
 </resources>

@@ -1075,4 +1075,9 @@
         <item quantity="one">%d일 남음</item>
         <item quantity="other">%d일 남음</item>
     </plurals>
+    <!-- The private window's button, one description per state so the control says what it is doing. -->
+    <string name="cd_private_closed">비공개 창 열기</string>
+    <string name="cd_private_opening">비공개 창을 여는 중</string>
+    <string name="cd_private_open">비공개 창이 열려 있음</string>
+    <string name="cd_private_loading">비공개 창이 열려 있음, 페이지 불러오는 중</string>
 </resources>

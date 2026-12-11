@@ -1075,4 +1075,9 @@
         <item quantity="one">เหลือ %d วัน</item>
         <item quantity="other">เหลือ %d วัน</item>
     </plurals>
+    <!-- The private window's button, one description per state so the control says what it is doing. -->
+    <string name="cd_private_closed">เปิดหน้าต่างส่วนตัว</string>
+    <string name="cd_private_opening">กำลังเปิดหน้าต่างส่วนตัว</string>
+    <string name="cd_private_open">หน้าต่างส่วนตัวเปิดอยู่</string>
+    <string name="cd_private_loading">หน้าต่างส่วนตัวเปิดอยู่ กำลังโหลดหน้า</string>
 </resources>

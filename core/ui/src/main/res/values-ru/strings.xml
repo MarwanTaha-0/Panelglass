@@ -1147,4 +1147,9 @@
         <item quantity="one">остался %d день</item>
         <item quantity="other">осталось %d дней</item>
     </plurals>
+    <!-- The private window's button, one description per state so the control says what it is doing. -->
+    <string name="cd_private_closed">Открыть приватное окно</string>
+    <string name="cd_private_opening">Открываем приватное окно</string>
+    <string name="cd_private_open">Приватное окно открыто</string>
+    <string name="cd_private_loading">Приватное окно открыто, страница загружается</string>
 </resources>

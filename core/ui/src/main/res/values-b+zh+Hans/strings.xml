@@ -1075,4 +1075,9 @@
         <item quantity="one">还剩 %d 天</item>
         <item quantity="other">还剩 %d 天</item>
     </plurals>
+    <!-- The private window's button, one description per state so the control says what it is doing. -->
+    <string name="cd_private_closed">打开隐私窗口</string>
+    <string name="cd_private_opening">正在打开隐私窗口</string>
+    <string name="cd_private_open">隐私窗口已打开</string>
+    <string name="cd_private_loading">隐私窗口已打开，正在加载页面</string>
 </resources>

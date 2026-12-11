@@ -1099,4 +1099,9 @@
         <item quantity="one">%d दिन बाकी</item>
         <item quantity="other">%d दिन बाकी</item>
     </plurals>
+    <!-- The private window's button, one description per state so the control says what it is doing. -->
+    <string name="cd_private_closed">निजी विंडो खोलें</string>
+    <string name="cd_private_opening">निजी विंडो खुल रही है</string>
+    <string name="cd_private_open">निजी विंडो खुली है</string>
+    <string name="cd_private_loading">निजी विंडो खुली है, पेज लोड हो रहा है</string>
 </resources>

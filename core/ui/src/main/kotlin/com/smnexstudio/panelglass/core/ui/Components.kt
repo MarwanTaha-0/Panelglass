@@ -567,10 +567,29 @@ fun DashedRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) 
     }
 }
 
-/** Theme-aware search field. */
+/**
+ * Theme-aware search field.
+ *
+ * [trailing] is drawn at the end of the field, inside the same surface, for a control that belongs to the field rather
+ * than to the page: the private window's button sits there. It is a slot rather than a second parameter of its own so
+ * the field keeps one shape across the four themes.
+ */
 @Composable
-fun SearchField(value: String, onValueChange: (String) -> Unit, placeholder: String, onGo: () -> Unit, modifier: Modifier = Modifier) {
+fun SearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    onGo: () -> Unit,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
+) {
     val theme = LocalAppTheme.current
+    val tail: @Composable () -> Unit = {
+        if (trailing != null) {
+            Spacer(Modifier.width(6.dp))
+            trailing()
+        }
+    }
     when (theme.light) {
         AppTheme.PAPER_INK -> {
             Column(modifier = modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp)) {
@@ -589,6 +608,7 @@ fun SearchField(value: String, onValueChange: (String) -> Unit, placeholder: Str
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
+                    tail()
                 }
                 HorizontalDivider(thickness = 1.dp, color = Tokens.Border)
             }
@@ -614,6 +634,7 @@ fun SearchField(value: String, onValueChange: (String) -> Unit, placeholder: Str
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+                tail()
             }
         }
         AppTheme.SOFT_BLOOM -> {
@@ -649,6 +670,7 @@ fun SearchField(value: String, onValueChange: (String) -> Unit, placeholder: Str
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
+                    tail()
                 }
             }
         }
@@ -671,6 +693,7 @@ fun SearchField(value: String, onValueChange: (String) -> Unit, placeholder: Str
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+                tail()
             }
         }
     }

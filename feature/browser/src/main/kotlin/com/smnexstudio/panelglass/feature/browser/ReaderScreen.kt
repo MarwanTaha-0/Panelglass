@@ -86,6 +86,7 @@ import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.SeriesMemorySheet
 import com.smnexstudio.panelglass.core.ui.StickerDialog
 import com.smnexstudio.panelglass.core.ui.TextAction
+import com.smnexstudio.panelglass.core.ui.PrivateWindowStatus
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.feature.browser.web.NewWindows
@@ -218,8 +219,13 @@ fun ReaderScreen(
      * visited, and the app-wide web storage. Wiping on dispose is what makes "it is all gone the moment you close it"
      * true rather than nearly true. It runs only for a private window, so an ordinary reader never pays for it.
      */
+    // What the Sites window's button shows while this window is the one on screen.
+    LaunchedEffect(initialPrivate, ui.progress) { if (initialPrivate) PrivateWindowStatus.report(ui.progress) }
+
     DisposableEffect(initialPrivate) {
+        if (initialPrivate) PrivateWindowStatus.opened()
         onDispose {
+            if (initialPrivate) PrivateWindowStatus.closed()
             if (initialPrivate) runCatching {
                 CookieManager.getInstance().removeAllCookies(null)
                 CookieManager.getInstance().flush()

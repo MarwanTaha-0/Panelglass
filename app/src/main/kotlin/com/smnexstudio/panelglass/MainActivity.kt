@@ -380,6 +380,7 @@ private fun PanelglassMain(startUrl: String? = null, startEngine: String? = null
                         LibraryScreen(
                             onOpen = { nav.navigate(Routes.reader(it)) },
                             onOpenSite = { site -> nav.navigate(Routes.reader(site.url, siteId = site.id)) },
+                            onOpenPrivate = { url -> nav.navigate(Routes.reader(url, private = true)) },
                         )
                     }
                 }
