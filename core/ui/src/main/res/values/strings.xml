@@ -619,6 +619,7 @@
     <string name="studio_cover_use_page">Or use a page</string>
     <string name="studio_cover_auto">Use the first page automatically</string>
     <string name="studio_cover_failed">That picture could not be read. Try another one.</string>
+    <string name="studio_row_gone">It is no longer in the library.</string>
     <string name="studio_add_cover">Add cover</string>
     <string name="studio_cover_optional_note">No cover? The first page of the first chapter is shown, and you can change it later.</string>
     <string name="studio_import_chapter">Import chapter</string>

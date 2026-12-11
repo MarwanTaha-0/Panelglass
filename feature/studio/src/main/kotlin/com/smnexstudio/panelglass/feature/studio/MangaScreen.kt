@@ -164,6 +164,13 @@ class MangaViewModel @Inject constructor(
     val manga: StateFlow<Manga?> = repo.manga(mangaId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /**
+     * True once the library has answered and the series is not there. False before the first answer, so a screen that
+     * is still loading does not read as a series that is gone.
+     */
+    val gone: StateFlow<Boolean> = repo.manga(mangaId).map { it == null }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /**
      * The series' own `ComicInfo.xml`, read from the folder when this screen opens: null when the library is not
      * picked, the folder cannot be read, or the series has no file. The screen shows the file's words when it has them
      * and the database copy when it does not, and says which one it is showing.
@@ -479,6 +486,7 @@ fun MangaScreen(
     val chapters by vm.chapters.collectAsStateWithLifecycle()
     val cover by vm.cover.collectAsStateWithLifecycle()
     val coverFailed by vm.coverFailed.collectAsStateWithLifecycle()
+    val gone by vm.gone.collectAsStateWithLifecycle()
     val coverWriteAsk by vm.coverWriteAsk.collectAsStateWithLifecycle()
     val libraryTree by vm.libraryTree.collectAsStateWithLifecycle()
     // The write grant is the system picker's to give, and it opens on the library folder he already chose: the grant is
@@ -501,7 +509,13 @@ fun MangaScreen(
     var movingChapter by remember { mutableStateOf<Chapter?>(null) }
     var deletingChapter by remember { mutableStateOf<Chapter?>(null) }
     var retranslatingChapter by remember { mutableStateOf<Chapter?>(null) }
-    val m = manga ?: return
+    val m = manga
+    if (m == null) {
+        // The series left the library while its screen was open: say so and leave the way back, rather than a blank
+        // screen with nothing on it to press.
+        if (gone) RowGone(onBack)
+        return
+    }
 
     val grid = rememberLazyGridState()
     val reorder = rememberGridReorder(grid, movable = { it is Long }, onMove = vm::move, onDrop = vm::drop)

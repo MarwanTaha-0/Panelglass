@@ -629,6 +629,7 @@
     <string name="studio_cover_use_page">أو استخدم صفحة</string>
     <string name="studio_cover_auto">استخدم الصفحة الأولى تلقائيًا</string>
     <string name="studio_cover_failed">تعذّرت قراءة هذه الصورة. جرّب صورة أخرى.</string>
+    <string name="studio_row_gone">لم يبقَ في المكتبة.</string>
     <string name="studio_add_cover">إضافة غلاف</string>
     <string name="studio_cover_optional_note">بلا غلاف؟ تُعرض الصفحة الأولى من الفصل الأول، ويمكنك تغييره لاحقًا.</string>
     <string name="studio_import_chapter">استيراد فصل</string>

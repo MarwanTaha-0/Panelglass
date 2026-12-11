@@ -60,11 +60,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.ui.Jakarta
+import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.StickerDialog
 import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.themeBackground
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -132,6 +134,21 @@ internal fun ConfirmDialogBody(title: String, message: String, confirm: String, 
         TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onDismiss)
         Spacer(Modifier.width(8.dp))
         PrimaryPill(confirm.uppercase(), letterSpaced = true, onClick = { onConfirm(); onDismiss() })
+    }
+}
+
+/**
+ * A row that left the library while its screen was open (deleted on another screen, or a batch that saved its chapter
+ * and deleted the working copy): the bar with the way back, and why the screen is otherwise empty.
+ */
+@Composable
+internal fun RowGone(onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current)) {
+        StudioTopBar("", onBack)
+        Text(
+            stringResource(UiR.string.studio_row_gone), style = MaterialTheme.typography.bodyMedium,
+            color = Tokens.InkSoft, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+        )
     }
 }
 

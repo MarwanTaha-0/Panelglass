@@ -106,6 +106,11 @@ class ChapterViewModel @Inject constructor(
     val chapterId: Long = handle.get<String>("id")?.toLongOrNull() ?: 0L
 
     val chapter: StateFlow<Chapter?> = repo.chapter(chapterId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** True once the library has answered and the chapter is not there (a batch deletes the copy it saved). */
+    val gone: StateFlow<Boolean> = repo.chapter(chapterId).map { it == null }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     val manga: StateFlow<Manga?> = chapter.filterNotNull().flatMapLatest { repo.manga(it.mangaId) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -206,6 +211,7 @@ fun ChapterScreen(
     vm: ChapterViewModel = hiltViewModel(),
 ) {
     val chapter by vm.chapter.collectAsStateWithLifecycle()
+    val gone by vm.gone.collectAsStateWithLifecycle()
     val manga by vm.manga.collectAsStateWithLifecycle()
     val pages by vm.pages.collectAsStateWithLifecycle()
     val selected by vm.selected.collectAsStateWithLifecycle()
@@ -229,7 +235,13 @@ fun ChapterScreen(
     }
     var moving by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
-    val c = chapter ?: return
+    val c = chapter
+    if (c == null) {
+        // The chapter left the library while its screen was open (a batch that saved it deletes the working copy):
+        // say so and leave the way back.
+        if (gone) RowGone(onBack)
+        return
+    }
 
     val grid = rememberLazyGridState()
     val reorder = rememberGridReorder(grid, movable = { it is Long && selected == null }, onMove = vm::move, onDrop = vm::drop)
