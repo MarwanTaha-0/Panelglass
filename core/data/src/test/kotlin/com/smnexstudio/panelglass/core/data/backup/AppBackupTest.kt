@@ -186,4 +186,18 @@ class AppBackupTest {
         assertEquals("panelglass-backup-2026-11-18.json", AppBackup.fileName(java.time.LocalDate.of(2026, 11, 18)))
         assertEquals("panelglass-backup-2026-01-02.json", AppBackup.fileName(java.time.LocalDate.of(2026, 1, 2)))
     }
+
+    /**
+     * A backup bigger than this version can read back is refused before it is written: [AppBackup.read] would call it
+     * "not a backup", and a save that only fails at restore time is worse than one that never happened.
+     */
+    @Test fun aBackupTooLargeToReadBackIsRefusedBeforeItIsWritten() {
+        val p = phone()
+        val huge = BackupFile(translationNotes = "x".repeat(AppBackup.MAX_BYTES))
+        val out = ByteArrayOutputStream()
+        val error = runCatching { p.backup.write(huge, out) }.exceptionOrNull()
+        assertTrue("refused", error is BackupException)
+        assertEquals(BackupProblem.TOO_LARGE, (error as BackupException).problem)
+        assertEquals("nothing was written", 0, out.size())
+    }
 }

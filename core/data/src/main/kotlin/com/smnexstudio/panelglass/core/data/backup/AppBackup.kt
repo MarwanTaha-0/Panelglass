@@ -75,6 +75,13 @@ enum class BackupProblem {
     UNREADABLE,
     /** Made by a newer Panelglass, whose format this version does not know. */
     NEWER,
+    /**
+     * Too large for this version to read back ([AppBackup.MAX_BYTES]), so it is refused instead of written.
+     *
+     * Its own problem rather than [UNREADABLE], because nothing is wrong with the file: the library in it is simply
+     * bigger than the reader's limit, and the user can be told that instead of being told his backup is damaged.
+     */
+    TOO_LARGE,
 }
 
 class BackupException(val problem: BackupProblem) : Exception(problem.name)
@@ -93,7 +100,7 @@ class AppBackup @Inject constructor(
     /** The clock of [create]; swapped in tests. */
     internal var now: () -> Long = System::currentTimeMillis
 
-    /** Everything a backup holds, as it is now. */
+    /** Everything a backup holds, as it is now. Refused when the result is larger than this version can read back. */
     suspend fun create(appVersion: String): BackupFile = BackupFile(
         createdAt = now(),
         appVersion = appVersion,
@@ -103,7 +110,7 @@ class AppBackup @Inject constructor(
         glossary = db.glossary().all().map { BackupTerm(it.seriesKey, it.source, it.target, it.pronoun?.name) },
         seriesNotes = db.seriesNotes().all().map { BackupNotes(it.seriesKey, it.notes) },
         translationNotes = settings.current().translationNotes,
-    )
+    ).also { encoded(it) }
 
     /**
      * Writes [backup] to [out] a chunk at a time, so a stop lands between two chunks and never inside one. A stop
@@ -111,7 +118,7 @@ class AppBackup @Inject constructor(
      * which is the same ending a failed write has. Nothing of the user's is touched either way.
      */
     fun write(backup: BackupFile, out: OutputStream, stop: StopSignal = StopSignal()) {
-        val bytes = JSON.encodeToString(BackupFile.serializer(), backup).toByteArray(Charsets.UTF_8)
+        val bytes = encoded(backup)
         var at = 0
         while (at < bytes.size) {
             if (stop.asked()) throw BackupStopped()
@@ -206,10 +213,25 @@ class AppBackup @Inject constructor(
                 db.seriesNotes().put(SeriesNotes(key, text))
                 series += key
             }
+            // In the transaction, and last: a restore leaves the app with the file's notes and its rows, or with
+            // neither. The preferences write cannot be rolled back, so it goes as late as possible - a failure before
+            // it takes the whole transaction with it, and a failure after it has nothing left to undo.
+            backup.translationNotes?.let { settings.setTranslationNotes(it) }
         }
-        // Capped and trimmed by the setter, as when typed in Settings.
-        backup.translationNotes?.let { settings.setTranslationNotes(it) }
         return BackupSummary(sites, terms, series.size, backup.translationNotes != null)
+    }
+
+    /**
+     * The file's bytes, or [BackupProblem.TOO_LARGE] when this version would refuse to read them back.
+     *
+     * A backup is only a backup if it can be restored, and [read] refuses anything past [MAX_BYTES]; writing a larger
+     * one reports a save that fails at the one moment it is needed. So the same limit is applied on the way out, in
+     * [create] before anything is called saved and in [write] before a byte is written.
+     */
+    private fun encoded(backup: BackupFile): ByteArray {
+        val bytes = JSON.encodeToString(BackupFile.serializer(), backup).toByteArray(Charsets.UTF_8)
+        if (bytes.size > MAX_BYTES) throw BackupException(BackupProblem.TOO_LARGE)
+        return bytes
     }
 
     companion object {

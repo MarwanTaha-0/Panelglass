@@ -946,6 +946,7 @@ private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
                     BackupFailure.WRITE -> UiR.string.backup_failed_write
                     BackupFailure.UNREADABLE -> UiR.string.backup_failed_read
                     BackupFailure.NEWER -> UiR.string.backup_failed_newer
+                    BackupFailure.TOO_LARGE -> UiR.string.backup_failed_too_large
                     BackupFailure.RESTORE -> UiR.string.backup_failed_restore
                 },
             ) to Tokens.Error

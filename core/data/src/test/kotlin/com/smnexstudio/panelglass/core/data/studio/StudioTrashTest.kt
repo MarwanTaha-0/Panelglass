@@ -20,6 +20,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -222,5 +223,40 @@ class StudioTrashTest {
         repo.emptyTrash()
         assertEquals(emptyList<Any>(), repo.trashEntries.value)
         assertEquals(emptyList<String>(), files.trashRoot().listFiles().orEmpty().filter { it.isDirectory }.map { it.name })
+    }
+
+    /**
+     * A damaged index is not an empty trash. Every directory under `trash/` used to look like the leftover of a delete
+     * whose index line never landed, so one unreadable file deleted every series waiting to be restored.
+     */
+    @Test fun anUnreadableIndexStopsTheSweepInsteadOfDestroyingTheTrash() = runBlocking {
+        val dao = db.studio()
+        repo.deleteManga(dao.manga(series())!!)
+        val entry = repo.trashEntries.value.single()
+        val dir = files.trashDir(entry.id)
+        val index = File(files.trashRoot(), StudioTrash.INDEX)
+        index.writeText("{ not an index")
+
+        val sweep = repo.sweepTrash(now = entry.deletedAt + StudioTrash.KEEP_MS + 1)
+
+        assertTrue("the sweep says it could not read the index", sweep.unreadable)
+        assertTrue("and deletes nothing", dir.exists())
+        assertEquals("the damaged index is left as it was", "{ not an index", index.readText())
+    }
+
+    /** The index is replaced, never deleted first: a write that cannot land leaves the trash exactly as it was. */
+    @Test fun aFailedIndexWriteKeepsTheOldIndexAndSaysSo() {
+        val trash = StudioTrash(files)
+        val first = TrashEntry("a", TrashKind.MANGA, "A", deletedAt = 1_000, bytes = 0, pages = 1)
+        assertTrue(trash.save(listOf(first)))
+        val root = files.trashRoot()
+        root.setWritable(false)
+        assumeTrue("this file system lets a directory be made read-only", !root.canWrite())
+        try {
+            assertFalse("a write that cannot land says so", trash.save(listOf(first.copy(title = "B"))))
+            assertEquals("and the old index is still there", listOf(first), trash.load())
+        } finally {
+            root.setWritable(true)
+        }
     }
 }

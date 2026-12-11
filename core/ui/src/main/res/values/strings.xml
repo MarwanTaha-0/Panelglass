@@ -806,6 +806,7 @@
     <string name="backup_failed_write">The backup could not be saved.</string>
     <string name="backup_failed_read">This file is not a Panelglass backup, or it is damaged.</string>
     <string name="backup_failed_newer">This backup was made by a newer version of Panelglass. Update the app, then restore it.</string>
+    <string name="backup_failed_too_large">This library is too large for a backup this version can restore, so nothing was saved.</string>
     <string name="backup_confirm_title">Restore this backup?</string>
     <string name="backup_made_on">Made on %1$s.</string>
     <string name="backup_confirm_body">Its sites, glossaries and notes are added to yours, and the ones you already have are updated. Your translation notes are replaced by the backup’s.</string>

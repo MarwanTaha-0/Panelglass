@@ -836,6 +836,7 @@
     <string name="backup_failed_write">تعذّر حفظ النسخة الاحتياطية.</string>
     <string name="backup_failed_read">هذا الملف ليس نسخة احتياطية من Panelglass، أو أنه تالف.</string>
     <string name="backup_failed_newer">أُنشئت هذه النسخة بإصدار أحدث من Panelglass. حدّث التطبيق ثم استعدها.</string>
+    <string name="backup_failed_too_large">مكتبتك أكبر من أن تتحمّلها نسخة احتياطية يستطيع هذا الإصدار استعادتها، فلم يُحفظ شيء.</string>
     <string name="backup_confirm_title">استعادة هذه النسخة الاحتياطية؟</string>
     <string name="backup_made_on">أُنشئت في %1$s.</string>
     <string name="backup_confirm_body">تُضاف مواقعها ومساردها وملاحظاتها إلى بياناتك، ويُحدَّث ما لديك منها. وتُستبدل ملاحظات الترجمة لديك بملاحظات النسخة.</string>

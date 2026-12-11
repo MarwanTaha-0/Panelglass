@@ -325,10 +325,17 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
      */
     suspend fun sweepTrash(now: Long = System.currentTimeMillis()): TrashSweep = trashLock.withLock {
         withContext(Dispatchers.IO) {
-            val (kept, sweep) = trash.sweep(trash.load(), now)
+            // An index that cannot be read is not an empty trash: every directory under `trash/` would look like the
+            // leftover of a delete whose index line never landed, and be deleted. Nothing is touched instead, and the
+            // sweep says why.
+            val index = trash.loadOrNull() ?: return@withContext TrashSweep(unreadable = true)
+            val (kept, sweep) = trash.sweep(index, now)
             for (e in sweep.removed) trash.delete(e.id)
-            for (id in trash.orphans(kept)) trash.delete(id)
-            trash.save(kept)
+            // The index that lists what is kept lands before a single orphan goes: if it could not be written, the
+            // entries it would have named are still only described by their directories, and deleting those would
+            // delete the trash itself.
+            val saved = trash.save(kept)
+            if (saved) for (id in trash.orphans(kept)) trash.delete(id)
             _trashEntries.value = kept
             _lastSweep.value = sweep
             sweep
@@ -359,8 +366,11 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
     /** Destroys one entry for good: its files and the rows it was holding. */
     suspend fun deleteTrashEntry(id: String) = trashLock.withLock {
         withContext(Dispatchers.IO) {
+            // With an unreadable index there is no list to take this entry out of, and writing one built from the
+            // empty read would drop every other entry's line - which the next sweep turns into deleted files.
+            val index = trash.loadOrNull() ?: return@withContext
             trash.delete(id)
-            val left = trash.load().filterNot { it.id == id }
+            val left = index.filterNot { it.id == id }
             trash.save(left)
             _trashEntries.value = left
         }

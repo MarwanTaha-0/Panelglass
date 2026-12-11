@@ -7,6 +7,8 @@ import com.smnexstudio.panelglass.core.model.StudioPage
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /** What a trash entry holds: a whole series, one chapter of one, or pages taken out of a chapter. */
 @Serializable
@@ -69,9 +71,21 @@ data class TrashedChapter(val chapter: Chapter, val pages: List<TrashedPage>)
 data class TrashedPage(val page: StudioPage, val bubbles: List<Bubble>)
 
 /** What one sweep of the trash removed, and why, so the screen can say it instead of the item just vanishing. */
-data class TrashSweep(val byAge: List<TrashEntry> = emptyList(), val byCap: List<TrashEntry> = emptyList()) {
+data class TrashSweep(
+    val byAge: List<TrashEntry> = emptyList(),
+    val byCap: List<TrashEntry> = emptyList(),
+    /**
+     * The index could not be read, so the sweep did nothing at all.
+     *
+     * Its own state rather than an empty sweep, because the two are opposite things: an empty sweep means the trash is
+     * within its limits, and this means the trash could not be looked at. What used to happen is that a damaged index
+     * read as an empty trash, every directory under `trash/` then looked like the leftover of a delete whose index line
+     * never landed, and a sweep deleted all of them.
+     */
+    val unreadable: Boolean = false,
+) {
     val removed: List<TrashEntry> get() = byAge + byCap
-    val isEmpty: Boolean get() = removed.isEmpty()
+    val isEmpty: Boolean get() = removed.isEmpty() && !unreadable
 }
 
 /**
@@ -87,21 +101,47 @@ class StudioTrash(private val files: StudioFiles) {
 
     private fun indexFile(): File = File(files.trashRoot(), INDEX)
 
-    /** Every entry the index holds, oldest first. A missing or unreadable index reads as an empty trash. */
-    fun load(): List<TrashEntry> = runCatching {
+    /**
+     * Every entry the index holds, oldest first; empty when there is no index yet, and null when there is one that cannot
+     * be read.
+     *
+     * The null is the whole point. A damaged index used to be indistinguishable from an empty trash, and the sweep that
+     * follows decides what to delete by comparing the index against the directories on disk: with an empty index every
+     * directory looks unclaimed, so one unreadable file deleted every series waiting in the trash. A caller that cannot
+     * tell the two apart must not delete anything, and this is how it tells.
+     */
+    fun loadOrNull(): List<TrashEntry>? {
         val f = indexFile()
-        if (!f.exists()) emptyList() else json.decodeFromString<List<TrashEntry>>(f.readText())
-    }.getOrDefault(emptyList()).sortedBy { it.deletedAt }
+        if (!f.exists()) return emptyList()
+        return runCatching { json.decodeFromString<List<TrashEntry>>(f.readText()) }.getOrNull()?.sortedBy { it.deletedAt }
+    }
 
-    /** Writes the index through a temporary file, so a crash mid-write leaves the previous index rather than half of one. */
-    fun save(entries: List<TrashEntry>) {
+    /** The index, or an empty trash when it cannot be read. For display only: never decide a delete from this. */
+    fun load(): List<TrashEntry> = loadOrNull().orEmpty()
+
+    /**
+     * Writes the index through a temporary file, and answers whether the new one landed.
+     *
+     * The old index is moved over, never deleted and then replaced: between those two steps there is no index at all, and
+     * a sweep that runs in that window reads "no index" as "nothing is claimed" and deletes every directory it finds.
+     * A failed write leaves the previous index in place and says so, which is the answer the sweep needs before it
+     * touches a single directory.
+     */
+    fun save(entries: List<TrashEntry>): Boolean {
         val f = indexFile()
         f.parentFile?.mkdirs()
         val tmp = File(f.parentFile, "$INDEX.tmp")
-        tmp.writeText(json.encodeToString(entries.sortedBy { it.deletedAt }))
-        if (!tmp.renameTo(f)) {
-            f.delete()
-            tmp.renameTo(f)
+        return try {
+            tmp.writeText(json.encodeToString(entries.sortedBy { it.deletedAt }))
+            try {
+                Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: Exception) {
+                // A file system that refuses an atomic move still gets the replace, just not atomically.
+                Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+            true
+        } catch (_: Exception) {
+            false
         }
     }
 

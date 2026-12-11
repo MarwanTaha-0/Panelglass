@@ -144,7 +144,7 @@ sealed interface BackupUi {
  * Why a backup or a restore did not happen: the file could not be written ([WRITE]), is not a backup or is damaged
  * ([UNREADABLE]), is from a newer version ([NEWER]), or was fine but could not be saved into the app ([RESTORE]).
  */
-enum class BackupFailure { WRITE, UNREADABLE, NEWER, RESTORE }
+enum class BackupFailure { WRITE, UNREADABLE, NEWER, RESTORE, TOO_LARGE }
 
 /**
  * Settings > Reader > Block lists > Update. [STOPPED] is the user's own tap, so it is told apart from [FAILED]: the
@@ -278,6 +278,11 @@ class SettingsViewModel @Inject constructor(
                 // write deletes it, so nothing half-written is ever left looking like a backup.
                 discard(target)
                 BackupUi.Stopped
+            } catch (e: BackupException) {
+                // The library is bigger than a file this version can read back: nothing was written, and "could not be
+                // saved" would blame the phone for a limit of the app.
+                discard(target)
+                BackupUi.Failed(if (e.problem == BackupProblem.TOO_LARGE) BackupFailure.TOO_LARGE else BackupFailure.WRITE)
             } catch (_: Exception) {
                 discard(target)
                 BackupUi.Failed(BackupFailure.WRITE)
