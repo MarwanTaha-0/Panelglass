@@ -181,6 +181,8 @@ data class ReaderUiState(
     val title: String = "",
     val blockedCount: Int = 0,
     val adBlockEnabled: Boolean = true,
+    /** Whether the boxes a page draws are hidden: its own switch, apart from [adBlockEnabled]. */
+    val hideAdBoxes: Boolean = true,
     val stripDismissed: Boolean = false,
     val site: Site? = null,
     val config: TranslateConfig? = null,
@@ -1178,6 +1180,7 @@ class ReaderViewModel @Inject constructor(
         viewModelScope.launch { pageText.setTarget(settingsRepo.pageTranslateTarget()) }
         blockLists.ensureLoaded()
         viewModelScope.launch { blockLists.list.collect { list -> if (::client.isInitialized) client.blockList = list } }
+        viewModelScope.launch { blockLists.cosmetic.collect { rules -> if (::client.isInitialized) client.cosmeticRules = rules } }
         // A Studio run on an on-device model waits while the screen is translated with one (one model at a time).
         viewModelScope.launch {
             combine(_screen, _ui) { screen, ui -> screen.active && ui.config?.engineId?.isLocalLlm == true }
@@ -1270,7 +1273,10 @@ class ReaderViewModel @Inject constructor(
         pinnedSiteId = siteId
         web?.takeIf { it !== webView }?.destroy()
         web = webView
-        client = MangaWebViewClient(context, warmup.bridgeScript, this).also { it.blockList = blockLists.list.value }
+        client = MangaWebViewClient(context, warmup.bridgeScript, this).also {
+            it.blockList = blockLists.list.value
+            it.cosmeticRules = blockLists.cosmetic.value
+        }
         webView.webViewClient = client
         // The bridge goes in before any page script runs, so a page cannot define `__mt`/`__pt` first and have the
         // app talk to its fake. The onPageStarted/onPageFinished injections stay as the fallback (a no-op once there).
@@ -1292,10 +1298,12 @@ class ReaderViewModel @Inject constructor(
             val (s, site) = withContext(Dispatchers.IO) { settingsRepo.current() to siteFor(initialUrl) }
             val adBlock = site?.adBlockEnabled ?: s.adBlockDefault
             client.adBlockEnabled = adBlock
+            val hideBoxes = site?.hideAdBoxes ?: s.hideAdBoxesDefault
+            client.hideAdBoxes = hideBoxes
             var cfg = withOverride(s.resolve(site).copy(seriesKey = Site.seriesKeyFor(site, initialUrl)), site)
             pendingEngine?.let { cfg = cfg.copy(engineId = it); pendingEngine = null }
             knownModel = cfg.engineId to s.modelFor(cfg.engineId)
-            _ui.update { it.copy(site = site, adBlockEnabled = adBlock, config = cfg) }
+            _ui.update { it.copy(site = site, adBlockEnabled = adBlock, hideAdBoxes = hideBoxes, config = cfg) }
             prewarm(cfg)
             // Translate-on-open: the screen starts it (it owns the capture), once, when it sees this flag.
             if (!external && (s.translateOnOpen || site?.autoTranslate == true)) _autoStart.value = true
@@ -1327,6 +1335,20 @@ class ReaderViewModel @Inject constructor(
         _ui.update { it.copy(adBlockEnabled = next) }
         // The toggle still works for this page; it just does not become a fact about the site on disk.
         viewModelScope.launch { if (!privateWindow) _ui.value.site?.let { sites.update(it.copy(adBlockEnabled = next)) } }
+        reload()
+    }
+
+    /**
+     * The second switch: hide the boxes a page draws itself. Separate from [toggleAdBlock] on purpose, because a
+     * stylesheet can hide something real on a site that names its own layout like an ad, and turning that off must
+     * never turn the request blocker off with it. The page reloads so the sheet is there, or gone, from the first frame.
+     */
+    fun toggleHideAdBoxes() {
+        val next = !_ui.value.hideAdBoxes
+        client.hideAdBoxes = next
+        _ui.update { it.copy(hideAdBoxes = next) }
+        // The switch works for this page either way; only an ordinary reader makes it a fact about the site on disk.
+        viewModelScope.launch { if (!privateWindow) _ui.value.site?.let { sites.update(it.copy(hideAdBoxes = next)) } }
         reload()
     }
 

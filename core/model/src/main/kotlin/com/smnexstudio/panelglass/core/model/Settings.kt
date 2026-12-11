@@ -20,6 +20,8 @@ data class Settings(
     /** BATCHED (default) sends one call per image; SEQUENTIAL does strict 2-back per region. */
     val contextMode: ContextMode = ContextMode.BATCHED,
     val adBlockDefault: Boolean = true,
+    /** Hide the boxes a page draws itself; its own switch, and [Site.hideAdBoxes] overrides it site by site. */
+    val hideAdBoxesDefault: Boolean = true,
     /**
      * The reader's lettering font, a Studio font id (`cat:…` bundled, `user:…` the user's own, `sys:…` the phone's);
      * null is Auto, the comic font for the target language (`StudioFonts.defaultFor`).

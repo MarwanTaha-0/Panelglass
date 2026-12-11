@@ -418,6 +418,7 @@ fun ReaderScreen(
         ) {
                     DropdownMenuItem(text = { Text(stringResource(UiR.string.reader_reload)) }, onClick = { menu = false; vm.reload() })
                     DropdownMenuItem(text = { Text(stringResource(if (ui.adBlockEnabled) UiR.string.reader_adblock_turn_off else UiR.string.reader_adblock_turn_on)) }, onClick = { menu = false; vm.toggleAdBlock() })
+                    DropdownMenuItem(text = { Text(stringResource(if (ui.hideAdBoxes) UiR.string.reader_adboxes_turn_off else UiR.string.reader_adboxes_turn_on)) }, onClick = { menu = false; vm.toggleHideAdBoxes() })
                     // Fresh OCR + engine call for what is on screen: for a poor translation, or after switching the engine.
                     DropdownMenuItem(text = { Text(stringResource(UiR.string.reader_retranslate)) }, onClick = { menu = false; vm.retranslateScreen { captureViewport(webView) } })
                     // The page's own text (titles, chapter lists), not the art: Chrome's translate bar, on ML Kit.

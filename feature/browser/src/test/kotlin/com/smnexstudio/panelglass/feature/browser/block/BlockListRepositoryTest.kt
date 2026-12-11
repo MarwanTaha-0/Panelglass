@@ -44,6 +44,8 @@ class BlockListRepositoryTest {
     private val adguard = BlockListRepository.SOURCES[0].urls[0]
     private val stevenBlack = BlockListRepository.SOURCES[0].urls[1]
     private val hagezi = BlockListRepository.SOURCES[1].urls[0]
+    private val easyList = BlockListRepository.SOURCES[2].urls[0]
+    private val adGuardBase = BlockListRepository.SOURCES[2].urls[1]
 
     @Before fun setUp() {
         settings = SettingsRepository(MemoryDataStore())
@@ -64,6 +66,9 @@ class BlockListRepositoryTest {
     private fun hosts(domain: String, n: Int = 1_200) = (1..n).joinToString("\n") { "0.0.0.0 h$it.$domain" }
     private fun adblock(domain: String, n: Int = 1_200) = (1..n).joinToString("\n") { "||p$it.$domain^" }
 
+    /** An EasyList-shaped rule list: element-hiding rules, which are the only thing this source is read for. */
+    private fun cosmetic(n: Int = 600) = (1..n).joinToString("\n") { "##.ad-box-$it" }
+
     @Test fun theAdListFallsBackToStevenBlackWhenAdGuardFails() = runBlocking<Unit> {
         replies[adguard] = 503 to "unavailable"
         replies[stevenBlack] = 200 to hosts("ads.example")
@@ -73,7 +78,7 @@ class BlockListRepositoryTest {
         val list = r.list.value
         assertTrue(list.blocksHost("h7.ads.example"))
         assertTrue(list.blocksHost("p7.pop.example"))
-        assertEquals(listOf(adguard, stevenBlack, hagezi), asked)
+        assertEquals(listOf(adguard, stevenBlack, hagezi, easyList, adGuardBase), asked)
         assertTrue(File(dir, "ads.txt").isFile && File(dir, "popups.txt").isFile)
         assertEquals(r.updatedAt.value, settings.current().blockListUpdatedAt)
     }
@@ -173,6 +178,27 @@ class BlockListRepositoryTest {
         assertTrue(r.list.value.blocksHost("h1.legacy.example"))
         assertFalse(File(context.filesDir, "blocklist.txt").exists())
         assertTrue(File(dir, "ads.txt").isFile)
+    }
+
+    /**
+     * The element-hiding rules come from their own source and land in their own flow: the host matcher never sees them,
+     * and a page gets the sheet without the request blocker changing at all.
+     */
+    @Test fun theElementHidingRulesAreTheirOwnSource() = runBlocking<Unit> {
+        replies[easyList] = 200 to cosmetic()
+        val r = repo()
+        assertTrue(r.refresh())
+        assertTrue(r.cosmetic.value.size >= 600)
+        assertTrue(r.cosmetic.value.cssFor("read.example").contains(".ad-box-7"))
+        assertTrue(File(dir, "cosmetic.txt").isFile)
+        assertFalse("the cosmetic list is not a host list", r.list.value.blocksHost("ad-box-7"))
+    }
+
+    /** A reply too small to be the list is refused, as a truncated host list is. */
+    @Test fun aCosmeticReplyTooSmallToBeRealIsRefused() = runBlocking<Unit> {
+        replies[easyList] = 200 to "<html>not a list</html>"
+        assertFalse(repo().refresh())
+        assertFalse(File(dir, "cosmetic.txt").isFile)
     }
 
     @Test fun stalePartsAreRefreshedOnLoad() = runBlocking<Unit> {

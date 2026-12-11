@@ -674,6 +674,8 @@ private fun ReaderPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
             ToggleCardRow(stringResource(UiR.string.block_ads), s.adBlockDefault, secondary = stringResource(UiR.string.set_block_ads_note)) { vm.setAdBlock(it) }
             CardDivider()
+            ToggleCardRow(stringResource(UiR.string.set_hide_ad_boxes), s.hideAdBoxesDefault, secondary = stringResource(UiR.string.set_hide_ad_boxes_note)) { vm.setHideAdBoxes(it) }
+            CardDivider()
             ActionRow(
                 stringResource(UiR.string.set_block_lists),
                 when (update) {

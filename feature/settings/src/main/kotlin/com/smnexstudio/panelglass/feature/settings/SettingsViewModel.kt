@@ -219,6 +219,7 @@ class SettingsViewModel @Inject constructor(
 
     // ---- browsing / storage ------------------------------------------------------------------
     fun setAdBlock(v: Boolean) = viewModelScope.launch { repo.setAdBlockDefault(v) }
+    fun setHideAdBoxes(v: Boolean) = viewModelScope.launch { repo.setHideAdBoxesDefault(v) }
     /** Takes effect at Qwen's next call: a model already loaded on the other backend is reloaded then. */
     fun setQwenBackend(v: QwenBackend) = viewModelScope.launch { repo.setQwenBackend(v) }
     fun setStudioOnlyWhileCharging(v: Boolean) = viewModelScope.launch { repo.setStudioOnlyWhileCharging(v) }

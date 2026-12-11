@@ -21,7 +21,7 @@ import com.smnexstudio.panelglass.core.model.UserFont
         Site::class, SfxCacheEntry::class, GlossaryEntry::class, HistoryEntry::class,
         Manga::class, Chapter::class, StudioPage::class, Bubble::class, UserFont::class, SeriesNotes::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 @TypeConverters(StudioConverters::class)
@@ -36,7 +36,7 @@ abstract class PanelglassDb : RoomDatabase() {
 
     companion object {
         /** Every migration, in order. A version without a path here is rebuilt empty (`fallbackToDestructiveMigration`). */
-        val MIGRATIONS: Array<Migration> get() = arrayOf(MIGRATION_3_4, MIGRATION_4_5)
+        val MIGRATIONS: Array<Migration> get() = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
     }
 }
 
@@ -57,6 +57,16 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
         db.execSQL("CREATE TABLE IF NOT EXISTS `studio_bubble` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `pageId` INTEGER NOT NULL, `order` INTEGER NOT NULL, `kind` TEXT NOT NULL, `polygon` TEXT NOT NULL, `sourceText` TEXT NOT NULL, `translatedText` TEXT NOT NULL, `style` TEXT NOT NULL, `region` TEXT, `sfx` TEXT, `ignored` INTEGER NOT NULL, FOREIGN KEY(`pageId`) REFERENCES `studio_page`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )")
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_studio_bubble_pageId` ON `studio_bubble` (`pageId`)")
         db.execSQL("CREATE TABLE IF NOT EXISTS `user_font` (`id` TEXT NOT NULL, `displayName` TEXT NOT NULL, `family` TEXT NOT NULL, `files` TEXT NOT NULL, `scripts` TEXT NOT NULL, `role` TEXT NOT NULL, `tags` TEXT NOT NULL, `addedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+    }
+}
+
+/**
+ * 5 → 6: a site may turn off hiding the boxes a page draws, on its own, without touching the request blocker. Null
+ * means it follows the default, which is what every site saved before this column did.
+ */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `sites` ADD COLUMN `hideAdBoxes` INTEGER")
     }
 }
 

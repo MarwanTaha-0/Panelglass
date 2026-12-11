@@ -79,6 +79,10 @@
     <string name="reader_reload">Reload</string>
     <string name="reader_adblock_turn_off">Turn off ad blocking here</string>
     <string name="reader_adblock_turn_on">Turn on ad blocking here</string>
+    <string name="reader_adboxes_turn_off">Stop hiding ad boxes here</string>
+    <string name="reader_adboxes_turn_on">Hide ad boxes here</string>
+    <string name="set_hide_ad_boxes">Hide the ad boxes a page draws</string>
+    <string name="set_hide_ad_boxes_note">Separate from blocking; turn it off on a site where it hides something real</string>
     <string name="reader_retranslate">Re-translate</string>
     <string name="reader_add_to_sites">Add to sites</string>
     <plurals name="reader_blocked">

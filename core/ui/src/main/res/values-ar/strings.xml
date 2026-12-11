@@ -65,6 +65,10 @@
     <string name="reader_reload">إعادة التحميل</string>
     <string name="reader_adblock_turn_off">إيقاف حظر الإعلانات هنا</string>
     <string name="reader_adblock_turn_on">تفعيل حظر الإعلانات هنا</string>
+    <string name="reader_adboxes_turn_off">إيقاف إخفاء مربعات الإعلان هنا</string>
+    <string name="reader_adboxes_turn_on">إخفاء مربعات الإعلان هنا</string>
+    <string name="set_hide_ad_boxes">إخفاء مربعات الإعلان اللي جوه الصفحة</string>
+    <string name="set_hide_ad_boxes_note">منفصل عن الحظر؛ اقفله للموقع اللي بيخفي حاجة منه بالغلط</string>
     <string name="reader_retranslate">إعادة الترجمة</string>
     <string name="reader_add_to_sites">إضافة إلى المواقع</string>
     <plurals name="reader_blocked">

@@ -18,6 +18,12 @@ data class Site(
     val targetLang: Lang? = null,
     val engineId: EngineId? = null,
     val adBlockEnabled: Boolean = true,
+    /**
+     * Whether the boxes this site draws are hidden. Null follows Settings' default, which is what a site that never
+     * had it changed gets: this one starts hidden and is turned off site by site, so a site with no opinion must not
+     * be frozen to the default of the day it was added.
+     */
+    val hideAdBoxes: Boolean? = null,
     val autoTranslate: Boolean = false,
 ) {
     val host: String get() = hostOf(url)

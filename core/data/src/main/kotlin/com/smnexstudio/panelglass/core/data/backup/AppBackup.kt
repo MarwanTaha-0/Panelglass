@@ -55,6 +55,8 @@ data class BackupSite(
     val targetLang: String? = null,
     val engineId: String? = null,
     val adBlockEnabled: Boolean = true,
+    /** Null follows the app's default; a backup of an older version has no opinion, as a site saved then did. */
+    val hideAdBoxes: Boolean? = null,
     val autoTranslate: Boolean = false,
 )
 
@@ -96,7 +98,7 @@ class AppBackup @Inject constructor(
         createdAt = now(),
         appVersion = appVersion,
         sites = db.sites().all().sortedBy { it.sortOrder }.map { s ->
-            BackupSite(s.name, s.url, s.pinned, s.sortOrder, s.sourceLang?.name, s.targetLang?.name, s.engineId?.name, s.adBlockEnabled, s.autoTranslate)
+            BackupSite(s.name, s.url, s.pinned, s.sortOrder, s.sourceLang?.name, s.targetLang?.name, s.engineId?.name, s.adBlockEnabled, s.hideAdBoxes, s.autoTranslate)
         },
         glossary = db.glossary().all().map { BackupTerm(it.seriesKey, it.source, it.target, it.pronoun?.name) },
         seriesNotes = db.seriesNotes().all().map { BackupNotes(it.seriesKey, it.notes) },
@@ -169,6 +171,7 @@ class AppBackup @Inject constructor(
                     targetLang = enumOrNull<Lang>(b.targetLang),
                     engineId = enumOrNull<EngineId>(b.engineId)?.takeIf { it.offered },
                     adBlockEnabled = b.adBlockEnabled,
+                    hideAdBoxes = b.hideAdBoxes,
                     autoTranslate = b.autoTranslate,
                 )
                 val key = addressKey(url)

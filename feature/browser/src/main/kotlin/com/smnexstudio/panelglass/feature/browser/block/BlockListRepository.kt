@@ -44,6 +44,10 @@ class BlockListRepository @Inject constructor(
     private val _list = MutableStateFlow(BlockList.EMPTY)
     val list: StateFlow<BlockList> = _list
 
+    private val _cosmetic = MutableStateFlow(CosmeticRules.EMPTY)
+    /** The element-hiding rules (`##`): their own source, their own switch, and never part of the host merge. */
+    val cosmetic: StateFlow<CosmeticRules> = _cosmetic
+
     private val _updatedAt = MutableStateFlow(0L)
     val updatedAt: StateFlow<Long> = _updatedAt
 
@@ -85,13 +89,16 @@ class BlockListRepository @Inject constructor(
     private fun publish() {
         var merged = BlockList.EMPTY
         var newest = 0L
+        var cosmetic = CosmeticRules.EMPTY
         for (source in SOURCES) {
             val f = cacheOf(source)
             if (!f.isFile) continue
-            merged += f.bufferedReader().use { BlockList.parse(it) }
+            if (source.cosmetic) cosmetic = f.bufferedReader().use { CosmeticRules.parse(it) }
+            else merged += f.bufferedReader().use { BlockList.parse(it) }
             newest = maxOf(newest, f.lastModified())
         }
         if (merged.size > 0) _list.value = merged
+        if (cosmetic.size > 0) _cosmetic.value = cosmetic
         _updatedAt.value = newest
     }
 
@@ -136,7 +143,7 @@ class BlockListRepository @Inject constructor(
             for (url in source.urls) {
                 if (stop.asked()) return changed
                 val text = fetch(url) ?: continue
-                if (BlockList.parse(text).size < source.minHosts) continue
+                if (!isRealList(source, text)) continue
                 mutex.withLock {
                     dir.mkdirs()
                     val tmp = File(dir, source.name + ".tmp")
@@ -166,8 +173,25 @@ class BlockListRepository @Inject constructor(
         }
     } catch (_: Exception) { null }
 
-    /** One merged list: [urls] are tried in order and the first that parses to at least [minHosts] hosts wins. */
-    class Source(val name: String, val urls: List<String>, val minHosts: Int)
+    /**
+     * A reply is kept only when it is the list it claims to be: a host list with at least [Source.minHosts] hosts, or a
+     * rule list with at least [Source.minSelectors] element-hiding rules. An error page served as 200 is neither.
+     */
+    private fun isRealList(source: Source, text: String): Boolean =
+        if (source.cosmetic) CosmeticRules.parse(text).size >= source.minSelectors
+        else BlockList.parse(text).size >= source.minHosts
+
+    /**
+     * One list: [urls] are tried in order and the first that parses to at least [minHosts] hosts wins. A [cosmetic]
+     * source is read for its `##` rules only; its host rules are not this reader's request blocker to change.
+     */
+    class Source(
+        val name: String,
+        val urls: List<String>,
+        val minHosts: Int,
+        val cosmetic: Boolean = false,
+        val minSelectors: Int = 0,
+    )
 
     companion object {
         const val REFRESH_MS = 24L * 60 * 60 * 1000
@@ -183,6 +207,20 @@ class BlockListRepository @Inject constructor(
                 minHosts = 1000,
             ),
             Source("popups", listOf("https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/popupads.txt"), minHosts = 1000),
+            // The element-hiding rules. None of the three lists above carries any (measured: the DNS filter and HaGeZi's
+            // pop-up list are host lists, and AdGuard's element rules live in its separate filter), so a sheet built from
+            // what was already downloaded would hide nothing. EasyList is the classic generic set; AdGuard's base filter
+            // is the fallback.
+            Source(
+                "cosmetic",
+                listOf(
+                    "https://easylist.to/easylist/easylist.txt",
+                    "https://filters.adtidy.org/extension/ublock/filters/2.txt",
+                ),
+                minHosts = 0,
+                cosmetic = true,
+                minSelectors = 500,
+            ),
         )
     }
 }

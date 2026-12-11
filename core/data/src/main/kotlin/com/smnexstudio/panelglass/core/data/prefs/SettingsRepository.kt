@@ -63,6 +63,8 @@ class SettingsRepository @Inject constructor(
         val tgt = stringPreferencesKey("defaultTargetLang")
         val engine = stringPreferencesKey("engineId")
         val adBlock = booleanPreferencesKey("adBlockDefault")
+        /** Hiding the boxes a page draws: separate from blocking its requests. */
+        val hideAdBoxes = booleanPreferencesKey("hideAdBoxesDefault")
         /** The page cache cap in MB; absent until he moves it from the 75 the app starts with. */
         val pageCacheMb = intPreferencesKey("pageCacheMb")
         /** Before the Studio's fonts: a [BubbleFont] name, read only while [readerFont] is unset. */
@@ -133,6 +135,7 @@ class SettingsRepository @Inject constructor(
             models = EngineId.entries.mapNotNull { id -> p[K.model(id)]?.let { id to it } }.toMap(),
             contextMode = p[K.contextMode]?.let { enumOrNull<ContextMode>(it) } ?: d.contextMode,
             adBlockDefault = p[K.adBlock] ?: d.adBlockDefault,
+            hideAdBoxesDefault = p[K.hideAdBoxes] ?: d.hideAdBoxesDefault,
             pageCacheMb = p[K.pageCacheMb] ?: d.pageCacheMb,
             // "" is Auto, a choice like any other: only a phone that never chose (no key) reads the font saved before.
             readerFontId = when (val id = p[K.readerFont]) {
@@ -228,6 +231,9 @@ class SettingsRepository @Inject constructor(
     private fun pairsText(list: List<Pair<Lang, Lang>>) = list.take(MAX_RECENT_PAIRS).joinToString(" ") { "${it.first.name}>${it.second.name}" }
     suspend fun setEngine(v: EngineId) { dataStore.edit { it[K.engine] = v.name } }
     suspend fun setAdBlockDefault(v: Boolean) { dataStore.edit { it[K.adBlock] = v } }
+
+    /** Hiding the boxes a page draws, for every site that has no opinion of its own. */
+    suspend fun setHideAdBoxesDefault(v: Boolean) { dataStore.edit { it[K.hideAdBoxes] = v } }
 
     /** The page cache cap he picked on Settings › Storage, kept inside what that page offers. */
     suspend fun setPageCacheMb(mb: Int) { dataStore.edit { it[K.pageCacheMb] = mb.coerceIn(PAGE_CACHE_MB) } }

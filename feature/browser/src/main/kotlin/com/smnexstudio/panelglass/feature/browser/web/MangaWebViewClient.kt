@@ -10,6 +10,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.smnexstudio.panelglass.core.model.WebUrl
 import com.smnexstudio.panelglass.feature.browser.block.BlockList
+import com.smnexstudio.panelglass.feature.browser.block.CosmeticRules
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.ByteArrayInputStream
 import java.util.concurrent.atomic.AtomicInteger
@@ -36,6 +37,9 @@ class MangaWebViewClient(
 
     @Volatile var adBlockEnabled: Boolean = true
     @Volatile var blockList: BlockList = BlockList.EMPTY
+    /** The boxes a page draws itself, hidden by a stylesheet: its own switch, apart from request blocking. */
+    @Volatile var hideAdBoxes: Boolean = true
+    @Volatile var cosmeticRules: CosmeticRules = CosmeticRules.EMPTY
     @Volatile private var pageHost: String = ""
 
     private val blocked = AtomicInteger(0)
@@ -121,6 +125,12 @@ class MangaWebViewClient(
         listener.onPageStarted(url)
         view.evaluateJavascript(COSMETIC_CSS, null)
         view.evaluateJavascript(bridgeScript, null)
+        // The lists' own element-hiding rules, last so a page is never left without the bridge if this is slow. Its own
+        // switch: off sends nothing at all, and request blocking is untouched either way.
+        if (hideAdBoxes) {
+            val css = cosmeticRules.cssFor(pageHost)
+            if (css.isNotEmpty()) view.evaluateJavascript(CosmeticRules.scriptFor(css), null)
+        }
     }
 
     override fun onPageFinished(view: WebView, url: String) {
