@@ -68,6 +68,22 @@ class PrivateWindowSessionTest {
         assertEquals("https://example.test/chapter/12", PrivateWindowSession.parkedUrl.value)
     }
 
+    /**
+     * A window that is still open owes no wipe, whatever happens to the screen it was drawn on.
+     *
+     * The wipe used to hang off the reader screen's dispose, so opening Settings from inside the window - a navigation,
+     * not a close - ended the session and wiped it while he was still in it. The wipe now runs only from a close.
+     */
+    @Test fun aWindowThatIsStillOpenWipesNothing() {
+        PrivateWindowSession.open("https://example.test/chapter/12")
+        assertEquals(0, wipes, "nothing has closed, so nothing is wiped")
+        assertEquals(
+            "https://example.test/chapter/12",
+            PrivateWindowSession.pageToOpen(private = true, routeUrl = ""),
+            "the page is still there to come back to",
+        )
+    }
+
     @Test fun backWalksTheHistoryAndOnlyLeavesAtTheEnd() {
         assertEquals(PrivateBack.HISTORY, privateBackAction(canGoBack = true), "there is a page behind this one")
         assertEquals(PrivateBack.CLOSE, privateBackAction(canGoBack = false), "nothing behind it: back leaves the window")

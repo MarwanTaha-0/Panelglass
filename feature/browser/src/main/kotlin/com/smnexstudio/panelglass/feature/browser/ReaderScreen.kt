@@ -192,7 +192,6 @@ fun ReaderScreen(
      */
     initialPrivate: Boolean = false,
     onBack: () -> Unit,
-    onOpenSettings: () -> Unit,
     onOpenKeySheet: (engineName: String) -> Unit = {},
     vm: ReaderViewModel = hiltViewModel(),
 ) {
@@ -235,17 +234,6 @@ fun ReaderScreen(
     }
 
     LaunchedEffect(ui.url) { if (!editing) urlText = ui.url }
-    // Back walks the page history, as a browser does, and only leaving the window closes it. That exit drops any page
-    // parked by an earlier step-out first, so back is never the path that keeps a session alive by accident.
-    BackHandler {
-        if (privateBackAction(canGoBack = ui.canGoBack) == PrivateBack.HISTORY) {
-            vm.goBack()
-        } else {
-            if (initialPrivate) PrivateWindowSession.clearParked()
-            onBack()
-        }
-    }
-
     // The spare made on the idle frame after launch when there is one: AwContents' construction is the largest
     // single cost of this composition.
     // Back from Settings the view model still has the page (hostedWebView): no reload, same scroll, same patches.
@@ -270,11 +258,15 @@ fun ReaderScreen(
             settings.javaScriptCanOpenWindowsAutomatically = false
             settings.cacheMode = WebSettings.LOAD_DEFAULT
             if (initialPrivate) {
-                // Nothing the page writes survives: no localStorage or IndexedDB on disk, and no HTTP cache. The page
-                // still works; it just cannot leave anything behind in the app's own storage.
-                settings.domStorageEnabled = false
-                settings.databaseEnabled = false
-                settings.cacheMode = WebSettings.LOAD_NO_CACHE
+                // The window's own settings come from what its store can keep apart, not from a fixed list here: today it
+                // shares the app's store, so every write stays off. Form data is off in both cases, which is the line
+                // that used to be missing - WebViewDatabase is one database for the whole app and saves by default, so
+                // a private window was keeping what he typed into a form.
+                val private = PrivateWindowSettings.forStore(isolated = false)
+                settings.cacheMode = private.cacheMode
+                settings.domStorageEnabled = private.domStorageEnabled
+                settings.databaseEnabled = private.databaseEnabled
+                settings.saveFormData = private.saveFormData
             }
             webChromeClient = object : WebChromeClient() {
                 override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message?) =
@@ -312,30 +304,53 @@ fun ReaderScreen(
     // What the Sites window's button shows while this window is the one on screen.
     LaunchedEffect(initialPrivate, ui.progress) { if (initialPrivate) PrivateWindowStatus.report(ui.progress) }
 
-    DisposableEffect(initialPrivate) {
-        if (initialPrivate) PrivateWindowStatus.opened()
-        onDispose {
-            if (initialPrivate) PrivateWindowStatus.closed()
-            // A stepped-out session is not a closed one: it keeps its page, and closing it later is what wipes.
-            if (initialPrivate && PrivateWindowSession.leavingWipes()) wipePrivateWindow(
-                object : PrivateWindowStore {
-                    override fun clearCookies() {
-                        CookieManager.getInstance().removeAllCookies(null)
-                        // Cookies are written to disk lazily: without the flush the removal is only in memory.
-                        CookieManager.getInstance().flush()
-                    }
-                    override fun clearWebStorage() = WebStorage.getInstance().deleteAllData()
-                    override fun clearCache() = webView.clearCache(true)
-                    override fun clearHistory() = webView.clearHistory()
-                    override fun clearFormData() = webView.clearFormData()
-                    // The pages this window translated: its own store, so the whole of it goes at once. Its own scope,
-                    // because the screen is already on its way out and the view model's scope goes with it.
-                    override fun clearPatches() {
-                        CoroutineScope(Dispatchers.IO).launch { vm.privatePatches.clear() }
-                    }
-                },
-            )
+    // The wipe belongs to closing the window, not to this screen going away. Opening Settings from inside a private
+    // window takes the reader off screen without closing anything, and a wipe on dispose ended a session that was
+    // still open, on a screen he had only stepped away from. So the close handlers below are the only callers.
+    val wipeClosedWindow: () -> Unit = {
+        wipePrivateWindow(
+            object : PrivateWindowStore {
+                override fun clearCookies() {
+                    CookieManager.getInstance().removeAllCookies(null)
+                    // Cookies are written to disk lazily: without the flush the removal is only in memory.
+                    CookieManager.getInstance().flush()
+                }
+                override fun clearWebStorage() = WebStorage.getInstance().deleteAllData()
+                override fun clearCache() = webView.clearCache(true)
+                override fun clearHistory() = webView.clearHistory()
+                override fun clearFormData() = webView.clearFormData()
+                override fun clearPatches() {
+                    CoroutineScope(Dispatchers.IO).launch { vm.privatePatches.clear() }
+                }
+            },
+        )
+        // Every surface this window could reach is wiped, so the marker its open left is no longer owed.
+        PrivateWipePending.clear(context)
+    }
+
+    // Back walks the page history, as a browser does, and only leaving the window closes it. That exit drops any page
+    // parked by an earlier step-out first, so back is never the path that keeps a session alive by accident.
+    BackHandler {
+        if (privateBackAction(canGoBack = ui.canGoBack) == PrivateBack.HISTORY) {
+            vm.goBack()
+        } else {
+            if (initialPrivate) {
+                // Back at the end of the history is a close, so it wipes like one.
+                wipeClosedWindow()
+            }
+            onBack()
         }
+    }
+
+
+    DisposableEffect(initialPrivate) {
+        if (initialPrivate) {
+            PrivateWindowStatus.opened()
+            // A marker while the window exists: if the app is killed with it open, no close ever runs, and the next
+            // start finds this and wipes what the dead window left. Cleared by a close that finishes.
+            PrivateWipePending.mark(context)
+        }
+        onDispose { if (initialPrivate) PrivateWindowStatus.closed() }
     }
 
     // Translate-on-open (settings or the site): start once; Stop is then the user's to keep.
@@ -367,8 +382,9 @@ fun ReaderScreen(
                 },
                 onClose = {
                     askingExit = false
-                    // Closing completely: the parked page is forgotten, and the window that goes away wipes.
-                    PrivateWindowSession.clearParked()
+                    // Closing completely: the parked page is forgotten and the window wipes now, while its WebView is
+                    // still here to be wiped.
+                    wipeClosedWindow()
                     onBack()
                 },
             )

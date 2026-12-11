@@ -70,6 +70,16 @@ interface PrivateBrowserStore {
     val isolated: Boolean
 
     /**
+     * The WebView settings this window runs with.
+     *
+     * Derived from [isolated] instead of being chosen by each store, so the two can never disagree about what a window
+     * of theirs may write: a profile opens the storage because the profile is what the wipe deletes, a shared store
+     * keeps it shut because there is nothing between the page and the user's own browsing. The caller applies these to
+     * the WebView's settings once, before it loads anything.
+     */
+    val settings: PrivateWindowSettings get() = PrivateWindowSettings.forStore(isolated)
+
+    /**
      * Points [webView] at this store, before anything else is done with it.
      *
      * A profile has to be chosen before the WebView loads, evaluates a script or reports a setting: the platform
