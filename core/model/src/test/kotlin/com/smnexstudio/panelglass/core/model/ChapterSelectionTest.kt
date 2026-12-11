@@ -81,4 +81,37 @@ class ChapterSelectionTest {
     @Test fun aRangeThatMatchesNothingTakesNothing() {
         assertEquals(emptyList<Int>(), ChapterSelection.pick(listOf(1f, 2f), from = 7f, to = 9f))
     }
+
+    @Test fun aSeriesThatOpensOnAHalfChapterListsIt() {
+        // The first chapter is 10.5: the list used to start at 11, so 10.5 was never visited and could not be picked.
+        assertEquals(
+            listOf(ChapterSelection.Place.Chapter(0), ChapterSelection.Place.Chapter(1), ChapterSelection.Place.Chapter(2)),
+            ChapterSelection.places(listOf(10.5f, 11f, 12f)),
+        )
+    }
+
+    @Test fun aPrologueAtZeroPointFiveIsListedFirst() {
+        assertEquals(
+            listOf(ChapterSelection.Place.Chapter(0), ChapterSelection.Place.Chapter(1), ChapterSelection.Place.Chapter(2)),
+            ChapterSelection.places(listOf(0.5f, 1f, 2f)),
+        )
+    }
+
+    @Test fun aSeriesThatHoldsOnlyAHalfChapterStillListsIt() {
+        assertEquals(listOf(ChapterSelection.Place.Chapter(0)), ChapterSelection.places(listOf(10.5f)))
+    }
+
+    @Test fun aHalfChapterAtTheStartOpensNoGapBeforeTheNextChapter() {
+        assertEquals(
+            listOf(ChapterSelection.Place.Chapter(0), ChapterSelection.Place.Missing(1, 1), ChapterSelection.Place.Chapter(1)),
+            ChapterSelection.places(listOf(0.5f, 2f)),
+        )
+    }
+
+    @Test fun everyChapterTheFolderHoldsIsInTheList() {
+        // The list is what he picks from, so nothing the folder holds may be missing from it.
+        val numbers = listOf(10.5f, 11f, 11.5f, 13f, 20f)
+        val shown = ChapterSelection.places(numbers).filterIsInstance<ChapterSelection.Place.Chapter>().map { it.index }
+        assertEquals(numbers.indices.toList(), shown)
+    }
 }

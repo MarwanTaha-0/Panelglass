@@ -51,8 +51,12 @@ object ChapterSelection {
         val numbered = numbers.indices.filter { numbers[it] != null }.sortedBy { numbers[it] }
         val unnumbered = numbers.indices.filter { numbers[it] == null }
         if (numbered.isEmpty()) return unnumbered.map { Place.Chapter(it) }
-        val lowest = numbers[numbered.first()]!!.let { kotlin.math.ceil(it).toInt() }
-        val highest = numbers[numbered.last()]!!.let { kotlin.math.floor(it).toInt() }
+        // The first whole number the folder covers is the first chapter's own whole part, rounded the same way
+        // [byWhole] below keys its chapters: a series that opens on a half chapter (0.5, 10.5) lists that chapter
+        // instead of starting at the whole number after it. Rounded up, the loop never reached the chapter's own key,
+        // and the chapter was left out of the sheet altogether.
+        val lowest = numbers[numbered.first()]!!.toInt()
+        val highest = numbers[numbered.last()]!!.toInt()
         // A chapter number's whole part is the chapter it belongs to, so a half chapter sits with its own number
         // rather than opening a gap of its own.
         val byWhole = numbered.groupBy { numbers[it]!!.toInt() }
