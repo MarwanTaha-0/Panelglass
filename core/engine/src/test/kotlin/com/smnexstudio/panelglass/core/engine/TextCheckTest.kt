@@ -1,0 +1,52 @@
+package com.smnexstudio.panelglass.core.engine
+
+import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.RegionItem
+import com.smnexstudio.panelglass.core.model.RegionKind
+import com.smnexstudio.panelglass.core.model.TranslateRequest
+import com.smnexstudio.panelglass.core.model.TranslatedItem
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+/** What a hosted model's reply may be lettered as: the checks the on-device prompt already made. */
+class TextCheckTest {
+    /** [pairs] are source to reply; the reply is tidied as an English target unless [tgt] says otherwise. */
+    private fun tidy(vararg pairs: Pair<String, String>, tgt: Lang = Lang.EN): List<String> {
+        val items = pairs.mapIndexed { i, p -> RegionItem(i, "img", RegionKind.ENCLOSED, p.first) }
+        val reply = pairs.mapIndexed { i, p -> TranslatedItem(i, p.second) }
+        return TextCheck.tidy(reply, TranslateRequest(items, Lang.KO, tgt)).map { it.text }
+    }
+
+    /** Seen on a phone (Gemma 4, Korean webtoon): the source came back in front of the translation. */
+    @Test
+    fun aRepeatedSourceIsCutToTheTranslation() {
+        assertEquals(listOf("For example."), tidy("예를 들자면" to "예를 들자면: For example."))
+    }
+
+    /** The same reply with nothing but the source is no translation at all. */
+    @Test
+    fun aLineThatIsOnlyTheSourceIsDropped() {
+        assertEquals(listOf(""), tidy("예를 들자면" to "예를 들자면"))
+    }
+
+    /** Seen on a phone (Gemma 4, Korean -> English): 물론 came back as もちろん inside an English line. */
+    @Test
+    fun aStrayWritingSystemIsCleanedOut() {
+        assertEquals(listOf("I was impressed by it"), tidy("그 가게는 물론 컸다" to "I was गहराईly impressed by it"))
+    }
+
+    @Test
+    fun anOrdinaryTranslationIsKept() {
+        assertEquals(listOf("Wait: what?"), tidy("待って、何？" to "Wait: what?", tgt = Lang.EN))
+        assertEquals(listOf("예: 예시"), tidy("例" to "예: 예시", tgt = Lang.KO))
+        assertEquals(listOf("मैं बहुत प्रभावित हुआ, Ren!"), tidy("とても感動した" to "मैं बहुत प्रभावित हुआ, Ren!", tgt = Lang.HI))
+    }
+
+    /** An engine that read the crop itself answers with what it read: an echo of that is cut the same way. */
+    @Test
+    fun whatTheEngineReadIsTheSourceToo() {
+        val items = listOf(RegionItem(0, "img", RegionKind.ENCLOSED, ""))
+        val reply = listOf(TranslatedItem(0, "ドン => BOOM", source = "ドーン"))
+        assertEquals(listOf("BOOM"), TextCheck.tidy(reply, TranslateRequest(items, Lang.JA, Lang.EN)).map { it.text })
+    }
+}

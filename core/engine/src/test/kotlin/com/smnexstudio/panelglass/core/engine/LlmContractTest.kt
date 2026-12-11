@@ -98,8 +98,8 @@ class LlmContractTest {
         val item = RegionItem(0, "img", RegionKind.CAPTION, "예를 들자면")
         val parsed = LocalPrompt.parse("0: 예를 들자면: For example.", listOf(item), Lang.EN)
         assertEquals("For example.", parsed[0])
-        assertEquals("BOOM", LocalPrompt.withoutSource("ドン => BOOM", "ドーン", Lang.EN))
-        assertEquals("Fine.", LocalPrompt.withoutSource("元気 → Fine.", "元気だ", Lang.EN))
+        assertEquals("BOOM", TextCheck.withoutSource("ドン => BOOM", "ドーン", Lang.EN))
+        assertEquals("Fine.", TextCheck.withoutSource("元気 → Fine.", "元気だ", Lang.EN))
     }
 
     /** Seen on a phone (Gemma 4, Korean → English): 물론 came back as もちろん at the end of an English line. */
@@ -107,33 +107,33 @@ class LlmContractTest {
     fun aLineThatSwitchesScriptIsRetriedThenCleaned() {
         val item = RegionItem(0, "img", RegionKind.CAPTION, "그 가게는 물론 컸다")
         assertTrue(LocalPrompt.parse("0: The shop was big, ofもちろん", listOf(item), Lang.EN).isEmpty())
-        assertEquals("It grew, of course.", LocalPrompt.withoutStrayScript("It grew, of course もちろん.", Lang.EN))
+        assertEquals("It grew, of course.", TextCheck.withoutStrayScript("It grew, of course もちろん.", Lang.EN))
         // Nothing but CJK is not "cleaned" into nothing; a CJK target is never touched.
-        assertEquals("もちろん", LocalPrompt.withoutStrayScript("もちろん", Lang.EN))
-        assertEquals("물론이지", LocalPrompt.withoutStrayScript("물론이지", Lang.KO))
+        assertEquals("もちろん", TextCheck.withoutStrayScript("もちろん", Lang.EN))
+        assertEquals("물론이지", TextCheck.withoutStrayScript("물론이지", Lang.KO))
     }
 
     /** Seen on a phone (Gemma 4, Korean → English): "I was गहराईly impressed by it". Any foreign script counts. */
     @Test
     fun anyWritingSystemOtherThanTheTargetsIsALeak() {
-        assertTrue(LocalPrompt.hasStrayScript("I was गहराईly impressed", Lang.EN))
+        assertTrue(TextCheck.hasStrayScript("I was गहराईly impressed", Lang.EN))
         // The Latin glued onto the foreign word goes with it.
-        assertEquals("I was impressed by it", LocalPrompt.withoutStrayScript("I was गहराईly impressed by it", Lang.EN))
+        assertEquals("I was impressed by it", TextCheck.withoutStrayScript("I was गहराईly impressed by it", Lang.EN))
         // The target's own script, Latin names and punctuation are never stray.
-        assertFalse(LocalPrompt.hasStrayScript("मैं बहुत प्रभावित हुआ, Ren!", Lang.HI))
-        assertFalse(LocalPrompt.hasStrayScript("Привет, Ren — 3:00", Lang.RU))
-        assertFalse(LocalPrompt.hasStrayScript("お兄ちゃん、来て", Lang.JA))
+        assertFalse(TextCheck.hasStrayScript("मैं बहुत प्रभावित हुआ, Ren!", Lang.HI))
+        assertFalse(TextCheck.hasStrayScript("Привет, Ren — 3:00", Lang.RU))
+        assertFalse(TextCheck.hasStrayScript("お兄ちゃん、来て", Lang.JA))
         // Into Japanese, Hangul is a leak; into Korean, Hanja is allowed.
-        assertTrue(LocalPrompt.hasStrayScript("お兄ちゃん、와", Lang.JA))
-        assertFalse(LocalPrompt.hasStrayScript("학교 學校", Lang.KO))
+        assertTrue(TextCheck.hasStrayScript("お兄ちゃん、와", Lang.JA))
+        assertFalse(TextCheck.hasStrayScript("학교 學校", Lang.KO))
     }
 
     @Test
     fun anOrdinaryTranslationWithAColonIsKept() {
-        assertEquals("Wait: what?", LocalPrompt.withoutSource("Wait: what?", "待って、何？", Lang.EN))
-        assertEquals("Note: it's 3:00.", LocalPrompt.withoutSource("Note: it's 3:00.", "メモ", Lang.EN))
+        assertEquals("Wait: what?", TextCheck.withoutSource("Wait: what?", "待って、何？", Lang.EN))
+        assertEquals("Note: it's 3:00.", TextCheck.withoutSource("Note: it's 3:00.", "メモ", Lang.EN))
         // A CJK target is never cut: the source script is the right one there.
-        assertEquals("예: 예시", LocalPrompt.withoutSource("예: 예시", "例", Lang.KO))
+        assertEquals("예: 예시", TextCheck.withoutSource("예: 예시", "例", Lang.KO))
     }
 
     @Test

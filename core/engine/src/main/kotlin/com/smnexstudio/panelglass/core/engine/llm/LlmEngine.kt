@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.core.engine.llm
 
 import android.util.Base64
 import com.smnexstudio.panelglass.core.data.secure.SecureKeyStore
+import com.smnexstudio.panelglass.core.engine.TextCheck
 import com.smnexstudio.panelglass.core.engine.TranslationEngine
 import com.smnexstudio.panelglass.core.engine.http.HttpEngineSupport
 import com.smnexstudio.panelglass.core.model.EngineException
@@ -50,6 +51,13 @@ abstract class LlmEngine(
 
     override suspend fun translate(req: TranslateRequest): List<TranslatedItem> {
         if (req.items.isEmpty()) return emptyList()
+        // Every reply passes the same check the on-device prompt makes: a line that repeats the source, or holds a
+        // writing system the target cannot use, is not lettered into a bubble.
+        return TextCheck.tidy(ask(req), req)
+    }
+
+    /** The reply as the provider wrote it: one call, and at most one repair when it does not match the contract. */
+    private suspend fun ask(req: TranslateRequest): List<TranslatedItem> {
         val key = keys.get(id) ?: throw EngineException(EngineFailure.MissingKey(id))
         val system = LlmContract.systemPrompt(req)
         val montage = if (acceptsImages) req.sfxMontage else null

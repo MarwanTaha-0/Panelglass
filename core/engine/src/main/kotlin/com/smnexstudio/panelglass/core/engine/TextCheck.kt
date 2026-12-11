@@ -1,0 +1,109 @@
+package com.smnexstudio.panelglass.core.engine
+
+import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.TextNorm
+import com.smnexstudio.panelglass.core.model.TranslateRequest
+import com.smnexstudio.panelglass.core.model.TranslatedItem
+
+/**
+ * What a translation may and may not contain, whichever engine wrote it.
+ *
+ * A small on-device model answers a line with the source in front of the translation (`예를 들자면: For example.`) or
+ * switches writing system mid-sentence (`I was गहराईly impressed`); a hosted model does both less often, and does them
+ * too. The on-device prompt has always refused such a line and asked for it again; the checks live here so the cloud
+ * engines refuse it as well, instead of lettering the original into the bubble.
+ */
+object TextCheck {
+    /** The writing systems a translation into [tgt] may use: its own, plus Latin (names, brands) and neutral marks. */
+    fun allowedScripts(tgt: Lang): Set<Character.UnicodeScript> = BASE_SCRIPTS + when (tgt) {
+        Lang.JA -> setOf(Character.UnicodeScript.HAN, Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA)
+        Lang.KO -> setOf(Character.UnicodeScript.HANGUL, Character.UnicodeScript.HAN)
+        Lang.ZH, Lang.ZH_TW -> setOf(Character.UnicodeScript.HAN)
+        Lang.RU -> setOf(Character.UnicodeScript.CYRILLIC)
+        Lang.TH -> setOf(Character.UnicodeScript.THAI)
+        Lang.AR -> setOf(Character.UnicodeScript.ARABIC)
+        Lang.HI -> setOf(Character.UnicodeScript.DEVANAGARI)
+        else -> emptySet()
+    }
+
+    /** A letter or combining mark (Devanagari's vowel signs are marks: ा) of a script [allowed] does not hold. */
+    private fun isStray(cp: Int, allowed: Set<Character.UnicodeScript>) =
+        (Character.isLetter(cp) || isMark(cp)) && Character.UnicodeScript.of(cp) !in allowed
+
+    private fun isMark(cp: Int) = when (Character.getType(cp).toByte()) {
+        Character.NON_SPACING_MARK, Character.COMBINING_SPACING_MARK, Character.ENCLOSING_MARK -> true
+        else -> false
+    }
+
+    /** Whether [text] holds a letter of a writing system [tgt] does not use (गहराई, もちろん in an English line). */
+    fun hasStrayScript(text: String, tgt: Lang): Boolean {
+        val allowed = allowedScripts(tgt)
+        return text.codePoints().anyMatch { isStray(it, allowed) }
+    }
+
+    /**
+     * The last resort after a retry: a word holding letters of another writing system than [tgt]'s loses its letters
+     * (the model glues Latin onto them: `गहराईly`) and keeps its punctuation, when real words remain
+     * (`…, of course もちろん.` → `…, of course.`); a line that is nothing but such words is kept as it is.
+     */
+    fun withoutStrayScript(text: String, tgt: Lang): String {
+        if (!hasStrayScript(text, tgt)) return text
+        val allowed = allowedScripts(tgt)
+        val rest = text.split(Regex("\\s+")).joinToString(" ") { word ->
+            if (word.codePoints().noneMatch { isStray(it, allowed) }) word
+            else word.filterNot { it.isLetter() || isMark(it.code) }
+        }.replace(Regex("\\s+"), " ").replace(Regex("\\s+([,.!?])"), "$1").trim()
+        return if (rest.count { it.isLetter() } >= 2) rest else text
+    }
+
+    /** More than half the letters are CJK: the model repeated the source instead of translating it. */
+    fun isEcho(text: String): Boolean {
+        val letters = text.filter { it.isLetter() }
+        if (letters.isEmpty()) return false
+        return letters.count(TextNorm::isCjk) * 2 > letters.length
+    }
+
+    /**
+     * A reply that repeats the source before its translation, `예를 들자면: For example.` or `元気 => Fine`, is cut to
+     * the translation: lettered as it came, the source script went back onto the page. Only for a non-CJK target,
+     * and only when what precedes the separator is the source itself or mostly CJK.
+     */
+    fun withoutSource(text: String, source: String, tgt: Lang): String {
+        if (tgt.isCjk) return text
+        val src = oneLine(source)
+        if (src.isNotEmpty() && text.startsWith(src)) {
+            val rest = text.substring(src.length).trimStart().removePrefix("=>").removePrefix("->").removePrefix("→")
+                .trimStart(':', '：', '-', '–', '—', '=', ' ')
+            if (rest.any { it.isLetter() } && !isEcho(rest)) return rest.trim()
+        }
+        val m = SOURCE_PREFIX.find(text) ?: return text
+        val head = m.groupValues[1]; val rest = m.groupValues[2].trim()
+        return if (isEcho(head) && rest.any { it.isLetter() } && !isEcho(rest)) rest else text
+    }
+
+    /**
+     * The reply as it may be lettered: a line that repeats the source is cut to its translation, a stray writing system
+     * inside it is cleaned, and a line that is still the source, or still holds a script the target cannot use, is
+     * dropped to nothing. The caller leaves such a region as drawn rather than lettering the original over it.
+     */
+    fun tidy(items: List<TranslatedItem>, req: TranslateRequest): List<TranslatedItem> {
+        val byI = req.items.associateBy { it.i }
+        return items.map { item ->
+            // What the engine read itself is the source too, for an engine that reads the crops.
+            val source = item.source?.takeIf { it.isNotBlank() } ?: byI[item.i]?.text.orEmpty()
+            var text = withoutSource(item.text, source, req.tgt)
+            if (hasStrayScript(text, req.tgt)) text = withoutStrayScript(text, req.tgt)
+            item.copy(text = if (isUsable(text, req.tgt)) text else "")
+        }
+    }
+
+    /** Whether [text] may be lettered into a bubble of [tgt]: not blank, not the source, in the target's own scripts. */
+    fun isUsable(text: String, tgt: Lang): Boolean =
+        text.isNotBlank() && (tgt.isCjk || !isEcho(text)) && !hasStrayScript(text, tgt)
+
+    private fun oneLine(text: String) = text.replace(Regex("\\s*\\n\\s*"), " ").trim()
+
+    /** `head: rest`, `head => rest`, `head → rest`: a possible copy of the source before the translation. */
+    private val SOURCE_PREFIX = Regex("""^(.+?)\s*(?:=>|->|→|[:：])\s*(.+)$""")
+    private val BASE_SCRIPTS = setOf(Character.UnicodeScript.LATIN, Character.UnicodeScript.COMMON, Character.UnicodeScript.INHERITED)
+}
