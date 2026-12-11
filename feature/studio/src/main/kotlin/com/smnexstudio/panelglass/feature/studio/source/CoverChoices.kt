@@ -88,13 +88,15 @@ class CoverChoices @Inject constructor(
      * Sampled the same way a page on disk is, so a catalogue that answers with a large poster costs no more memory than
      * a folder page does, and nothing full-size is ever held for a thumbnail.
      */
-    fun bitmap(bytes: ByteArray, targetPx: Int): Bitmap? = runCatching {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= targetPx) sample *= 2
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
-    }.getOrNull()
+    suspend fun bitmap(bytes: ByteArray, targetPx: Int): Bitmap? = withContext(Dispatchers.IO) {
+        runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= targetPx) sample *= 2
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+        }.getOrNull()
+    }
 
     /** A candidate's picture at tile size, for a screen that shows options rather than files. */
     suspend fun preview(uri: Uri, targetPx: Int): Bitmap? = withContext(Dispatchers.IO) { decode(uri, targetPx) }

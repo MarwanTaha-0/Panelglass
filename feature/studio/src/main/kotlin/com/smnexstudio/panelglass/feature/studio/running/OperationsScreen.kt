@@ -56,9 +56,11 @@ import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import com.smnexstudio.panelglass.feature.studio.translate.pauseText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -316,7 +318,9 @@ class OperationsViewModel @Inject constructor(
                 add(rowOf(saved, working = false, runs = runs).copy(state = OperationsState.PAUSED, stored = true))
             }
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    // rowOf reads the chapter, its series' title and the batch's own row for every entry: Room queries on the thread
+    // that draws the list, rebuilt whenever the runner reports progress.
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private suspend fun rowOf(queue: BatchQueue, working: Boolean, runs: Map<Long, ChapterRun>): OperationsRow {
         val item = queue.items.getOrNull(queue.current)

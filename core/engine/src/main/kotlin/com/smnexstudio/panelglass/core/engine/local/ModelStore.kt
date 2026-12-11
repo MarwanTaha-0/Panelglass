@@ -4,6 +4,7 @@ import android.content.Context
 import com.smnexstudio.panelglass.core.data.download.SystemDownloads
 import com.smnexstudio.panelglass.core.model.ModelState
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -64,12 +65,35 @@ class ModelStore(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
 
-    private val _state = MutableStateFlow<ModelState>(onDisk())
+    /**
+     * The state, filled on [scope] rather than in its own field.
+     *
+     * These stores are built during Hilt injection, on the thread that asked for the app's graph - the main thread of a
+     * cold start - and [onDisk] is a file stat plus a SharedPreferences read for every model that has ever been verified.
+     * The first read happens on IO instead; [awaitState] is how a caller that decides at startup waits for it rather
+     * than reading the placeholder below.
+     */
+    private val _state = MutableStateFlow<ModelState>(ModelState.Missing)
     val state: StateFlow<ModelState> = _state
+
+    /** Completed once the disk has been read for the first time: what [awaitState] waits on. */
+    private val loaded = CompletableDeferred<Unit>()
 
     val isReady: Boolean get() = _state.value is ModelState.Ready
 
-    init { if (downloads.isActive(key)) follow() else if (unchecked() != null) check() }
+    init {
+        scope.launch {
+            _state.value = onDisk()
+            loaded.complete(Unit)
+            if (downloads.isActive(key)) follow() else if (unchecked() != null) check()
+        }
+    }
+
+    /** The state once the disk has been read: for a decision taken before the first read has finished. */
+    suspend fun awaitState(): ModelState {
+        loaded.await()
+        return _state.value
+    }
 
     /** Ready only once the file's SHA-256 has been checked where it will be loaded from. */
     private fun isReadyOnDisk() = modelFile.let {
@@ -86,10 +110,14 @@ class ModelStore(
     }
 
     fun refresh() {
-        if (job?.isActive == true) return
-        if (downloads.isActive(key)) { follow(); return }
-        if (unchecked() != null) { check(); return }
-        _state.value = onDisk()
+        // The same reads as the first load, so the same thread: a refresh is asked for from a settings screen, which is
+        // not a reason to stat every model file on the main thread.
+        scope.launch {
+            if (job?.isActive == true) return@launch
+            if (downloads.isActive(key)) { follow(); return@launch }
+            if (unchecked() != null) { check(); return@launch }
+            _state.value = onDisk()
+        }
     }
 
     /** Hashes a file found on disk once ([SystemDownloads.adopt]); one that does not match is deleted. */

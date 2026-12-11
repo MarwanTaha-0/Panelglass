@@ -131,7 +131,9 @@ class PanelglassApp : Application() {
     fun startupDownloads() {
         val tasks = StartupTasks(
             settingsRepo,
-            qwenOnPhone = { modelStores[LocalModel.QWEN15].state.value !is ModelState.Missing },
+            // Waits for the store's first read rather than reading its placeholder: the stores fill their state on IO
+            // now, and this decision is taken once, at the start of the very same launch.
+            qwenOnPhone = { modelStores[LocalModel.QWEN15].awaitState() !is ModelState.Missing },
             fetchAutomaticPacks = { packs.ensureAutomatic() },
             fetchAutomaticModels = {
                 // Queued, not awaited: DownloadManager carries on across restarts. Done only when each is really

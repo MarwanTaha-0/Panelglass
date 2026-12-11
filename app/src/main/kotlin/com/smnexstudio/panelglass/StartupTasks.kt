@@ -18,7 +18,7 @@ import com.smnexstudio.panelglass.core.model.EngineId
  */
 internal class StartupTasks(
     private val settings: SettingsRepository,
-    private val qwenOnPhone: () -> Boolean,
+    private val qwenOnPhone: suspend () -> Boolean,
     private val fetchAutomaticPacks: suspend () -> Boolean,
     private val fetchAutomaticModels: suspend () -> Boolean,
 ) {
