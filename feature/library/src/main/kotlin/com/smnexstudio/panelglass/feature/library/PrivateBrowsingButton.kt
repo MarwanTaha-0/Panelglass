@@ -3,8 +3,6 @@ package com.smnexstudio.panelglass.feature.library
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -17,6 +15,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.smnexstudio.panelglass.core.ui.PrivateWindowPhase
 import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.icons.IncognitoGlasses
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /**
@@ -53,9 +52,9 @@ fun PrivateBrowsingButton(phase: PrivateWindowPhase, onClick: () -> Unit) {
                 PrivateWindowPhase.OPENING, PrivateWindowPhase.LOADING ->
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Tokens.Yellow)
                 PrivateWindowPhase.CLOSED ->
-                    Icon(Icons.Outlined.VisibilityOff, contentDescription = null, tint = Tokens.InkFaint, modifier = Modifier.size(20.dp))
+                    Icon(IncognitoGlasses, contentDescription = null, tint = Tokens.InkFaint, modifier = Modifier.size(20.dp))
                 PrivateWindowPhase.OPEN ->
-                    Icon(Icons.Filled.VisibilityOff, contentDescription = null, tint = Tokens.Yellow, modifier = Modifier.size(20.dp))
+                    Icon(IncognitoGlasses, contentDescription = null, tint = Tokens.Yellow, modifier = Modifier.size(20.dp))
             }
         }
     }
