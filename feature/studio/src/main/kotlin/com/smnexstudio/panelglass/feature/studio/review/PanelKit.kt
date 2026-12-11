@@ -9,7 +9,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -204,7 +207,11 @@ private val RAINBOW = (0..6).map { Color(ColorMath.toArgb(Hsv(it * 60f, 1f, 1f))
 @Composable
 private fun RainbowSwatch(color: Int?, selected: Boolean, description: String, onClick: () -> Unit) {
     // The circle stays the size it is drawn at; the target around it is the 48 dp a thumb needs.
-    Box(Modifier.size(48.dp).clickable(onClickLabel = description, onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(
+        Modifier.size(48.dp).semantics { contentDescription = description }
+            .clickable(onClickLabel = description, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
         Box(
             Modifier.size(32.dp).clip(CircleShape).background(Brush.sweepGradient(RAINBOW))
                 .border(if (selected) 3.dp else 0.dp, Tokens.Yellow, CircleShape)
@@ -218,10 +225,16 @@ private fun RainbowSwatch(color: Int?, selected: Boolean, description: String, o
     }
 }
 
+/** A colour as the code he would type for it: the name a swatch is announced by, since a colour has no other name. */
+private fun hex(argb: Int): String = "#" + ColorMath.format(argb, false)
+
 @Composable
 private fun Swatch(color: Int?, selected: Boolean, description: String? = null, onClick: () -> Unit) {
     val none = color == null || android.graphics.Color.alpha(color) == 0
-    Box(Modifier.size(48.dp).clickable(onClickLabel = description, onClick = onClick), contentAlignment = Alignment.Center) {
+    // The name is the description as well as the click label: with the label alone the stop read as a button with no name,
+    // and eight presets were told apart by nothing but their place in the row.
+    val named = description?.let { text -> Modifier.semantics { contentDescription = text } } ?: Modifier
+    Box(Modifier.size(48.dp).then(named).clickable(onClickLabel = description, onClick = onClick), contentAlignment = Alignment.Center) {
         Box(
             Modifier.size(32.dp).clip(CircleShape)
                 .border(if (selected) 3.dp else 1.dp, if (selected) Tokens.Yellow else Tokens.Ink.copy(alpha = 0.15f), CircleShape)
@@ -255,7 +268,7 @@ internal fun ColorRow(
     val custom = color != null && presets.none { same(it, color) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (auto) Swatch(null, color == null, stringResource(UiR.string.studio_color_auto)) { onColor(null) }
-        for (c in presets) Swatch(c, same(c, color)) { onColor(c) }
+        for (c in presets) Swatch(c, same(c, color), hex(c)) { onColor(c) }
         RainbowSwatch(if (custom) color else null, custom, stringResource(UiR.string.studio_color_custom)) { openedWith = color; picking = true }
     }
     if (picking) ColorPickerPopup(
@@ -284,7 +297,11 @@ internal fun ColorPickerPopup(initial: Int, withAlpha: Boolean, recent: List<Int
             if (recent.isNotEmpty()) {
                 PanelLabel(stringResource(UiR.string.studio_color_recent))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    recent.forEach { c -> Swatch(c, (c and 0xFFFFFF) == (current and 0xFFFFFF)) { set(if (withAlpha) c else c or (0xFF shl 24)) } }
+                    recent.forEach { c ->
+                        Swatch(c, (c and 0xFFFFFF) == (current and 0xFFFFFF), hex(c)) {
+                            set(if (withAlpha) c else c or (0xFF shl 24))
+                        }
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -320,8 +337,19 @@ private fun ColorPickerBody(argb: Int, withAlpha: Boolean, onColor: (Int) -> Uni
     fun emit(next: Hsv) { hsv = next; report(ColorMath.toArgb(next, alphaNow)) }
 
     val hueColor = Color(ColorMath.toArgb(Hsv(hsv.h, 1f, 1f)))
+    val squareName = stringResource(UiR.string.studio_color_title)
     Canvas(
         Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(14.dp))
+            // A square holds two values and a range holds one, so the horizontal one is what it reports and what an
+            // adjustment moves; the hex and RGB fields under it are the way to a colour when the other axis is out of reach.
+            .semantics {
+                contentDescription = squareName
+                progressBarRangeInfo = ProgressBarRangeInfo(hsv.s, 0f..1f)
+                setProgress { target ->
+                    emit(latest.copy(s = target.coerceIn(0f, 1f)))
+                    true
+                }
+            }
             .pointerInput(Unit) {
                 fun at(p: Offset) = emit(latest.copy(s = (p.x / size.width).coerceIn(0f, 1f), v = 1f - (p.y / size.height).coerceIn(0f, 1f)))
                 detectTapGestures { at(it) }
@@ -360,8 +388,17 @@ private fun ColorPickerBody(argb: Int, withAlpha: Boolean, onColor: (Int) -> Uni
 private fun AlphaBar(argb: Int, onAlpha: (Int) -> Unit) {
     fun at(x: Float, w: Int) = ((x / w).coerceIn(0f, 1f) * 255).toInt()
     val solid = Color(argb or (0xFF shl 24))
+    val opacityName = stringResource(UiR.string.studio_opacity)
     Canvas(
         Modifier.fillMaxWidth().height(26.dp).clip(RoundedCornerShape(13.dp))
+            .semantics {
+                contentDescription = opacityName
+                progressBarRangeInfo = ProgressBarRangeInfo((argb ushr 24) / 255f, 0f..1f)
+                setProgress { target ->
+                    onAlpha((target.coerceIn(0f, 1f) * 255).toInt())
+                    true
+                }
+            }
             .pointerInput(Unit) { detectTapGestures { onAlpha(at(it.x, size.width)) } }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(onDragStart = { onAlpha(at(it.x, size.width)) }) { ch, _ -> ch.consume(); onAlpha(at(ch.position.x, size.width)) }

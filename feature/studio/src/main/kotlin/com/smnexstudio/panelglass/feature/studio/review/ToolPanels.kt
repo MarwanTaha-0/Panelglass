@@ -5,7 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -301,8 +306,17 @@ internal fun ColorChoice(label: String, color: Int?, presets: List<Int>, auto: B
 @Composable
 internal fun HueBar(hue: Float, onHue: (Float) -> Unit) {
     fun at(x: Float, w: Int) = (x / w).coerceIn(0f, 1f) * 359.9f
+    val hueName = stringResource(UiR.string.studio_hue)
     Canvas(
         Modifier.fillMaxWidth().height(26.dp).clip(RoundedCornerShape(13.dp))
+            .semantics {
+                contentDescription = hueName
+                progressBarRangeInfo = ProgressBarRangeInfo(hue, 0f..359.9f)
+                setProgress { target ->
+                    onHue(target.coerceIn(0f, 359.9f))
+                    true
+                }
+            }
             .pointerInput(Unit) { detectTapGestures { onHue(at(it.x, size.width)) } }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(onDragStart = { onHue(at(it.x, size.width)) }) { ch, _ -> ch.consume(); onHue(at(ch.position.x, size.width)) }
