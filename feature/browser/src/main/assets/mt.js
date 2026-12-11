@@ -24,8 +24,11 @@
   function holdsArt(el, vw, vh) {
     var media = el.querySelectorAll('img,canvas');
     for (var i = 0; i < media.length; i++) {
-      var r = media[i].getBoundingClientRect();
+      var m = media[i];
+      var r = m.getBoundingClientRect();
       if (r.width * r.height > vw * vh * 0.2) return true;
+      // A page image that has not loaded yet has no size: the layer is not judged as an overlay until it does.
+      if (m.tagName === 'IMG' && !(m.complete && m.naturalWidth > 0)) return true;
     }
     return false;
   }
