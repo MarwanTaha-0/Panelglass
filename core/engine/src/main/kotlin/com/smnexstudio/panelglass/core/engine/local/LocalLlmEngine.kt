@@ -150,9 +150,22 @@ class LocalLlmEngine(
     private var loadThreads: Int? = null
     private var loadedThreads: Int? = null
 
-    /** Tests inject a fake; production loads the model file from disk. */
-    var runnerFactory: () -> LlmRunner = {
-        if (!store.isReady) throw EngineException(EngineFailure.ModelMissing(id))
+    /**
+     * Tests inject a fake; production loads the model file from disk.
+     *
+     * The wait for a check that is already running belongs here, in the load itself: it is the real file that has to be
+     * there, and a rig that hands the engine its own runtime never touches the store.
+     */
+    var runnerFactory: suspend () -> LlmRunner = {
+        // A model found on disk is hashed before it may be loaded, and the store reports "checking" while that runs. It
+        // is on the phone, so a page asked for in that moment waits for the hash instead of being refused as if the
+        // file were not there. Only the states that mean there is nothing to load are refused: a phone with no model,
+        // and a download that has not finished (or has failed) - both say the model is not there, which is true.
+        when (store.awaitSettled()) {
+            is ModelState.Ready -> Unit
+            is ModelState.Downloading, ModelState.Missing, is ModelState.Failed ->
+                throw EngineException(EngineFailure.ModelMissing(id))
+        }
         LiteRtLmRunner(context, store.modelFile.absolutePath, model.maxTokens, cpuOnly = loadCpuOnly, cpuThreads = loadThreads)
     }
 
@@ -257,10 +270,9 @@ class LocalLlmEngine(
         val wantCpu = cpuOnly()
         val wantThreads = cpuThreads()
         runner?.let { if (loadedCpuOnly == wantCpu && loadedThreads == wantThreads) return it else release() }
-        // A model found on disk is hashed before it may be loaded, and the store reports "checking" while that runs. It
-        // is on the phone, so a page asked for in that moment waits for the hash instead of being refused as if the
-        // file were not there.
-        if (store.awaitSettled() !is ModelState.Ready) throw EngineException(EngineFailure.ModelMissing(id))
+        // The store is asked in [runnerFactory] itself, which is the one place the model file is opened: a rig that
+        // hands this engine its own runtime never reads the store, and the wait for a hash that is still running is
+        // the factory's.
         return withContext(Dispatchers.Default) {
             siblings().filter { it !== this@LocalLlmEngine }.forEach { it.release() }
             loadCpuOnly = wantCpu

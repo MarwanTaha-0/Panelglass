@@ -64,6 +64,8 @@ class ModelStore(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
+    /** The hash [awaitSettled] waits on; set before the state reports [SystemDownloads.CHECKING], never after. */
+    @Volatile private var settling: CompletableDeferred<Unit>? = null
 
     /**
      * The state, filled on [scope] rather than in its own field.
@@ -84,8 +86,10 @@ class ModelStore(
     init {
         scope.launch {
             _state.value = onDisk()
-            loaded.complete(Unit)
+            // Follow a running download, or start the hash of an unchecked file, before the first read is reported as
+            // done: a caller that waits on [loaded] and then reads "checking" must find the check it is waiting for.
             if (downloads.isActive(key)) follow() else if (unchecked() != null) check()
+            loaded.complete(Unit)
         }
     }
 
@@ -106,7 +110,11 @@ class ModelStore(
      */
     suspend fun awaitSettled(): ModelState {
         loaded.await()
-        if ((_state.value as? ModelState.Downloading)?.note == SystemDownloads.CHECKING) job?.join()
+        while ((_state.value as? ModelState.Downloading)?.note == SystemDownloads.CHECKING) {
+            // [settling] is published before the state says CHECKING, so a state that says it always has a check to
+            // join; the loop also covers a second check started while this one was finishing.
+            settling?.join() ?: return _state.value
+        }
         return _state.value
     }
 
@@ -138,10 +146,18 @@ class ModelStore(
     /** Hashes a file found on disk once ([SystemDownloads.adopt]); one that does not match is deleted. */
     private fun check() {
         val file = unchecked() ?: return
+        // The gate goes out first: a reader that sees CHECKING must be able to join the check, and the state used to be
+        // set one line before the job existed, which left a window where it saw CHECKING and nothing to wait for.
+        val gate = CompletableDeferred<Unit>()
+        settling = gate
         _state.value = ModelState.Downloading(file.length(), file.length(), SystemDownloads.CHECKING)
         job = scope.launch {
-            val ok = downloads.adopt(file, model.sha256)
-            _state.value = if (ok != null) ModelState.Ready(ok.length()) else ModelState.Failed(SystemDownloads.CORRUPT)
+            try {
+                val ok = downloads.adopt(file, model.sha256)
+                _state.value = if (ok != null) ModelState.Ready(ok.length()) else ModelState.Failed(SystemDownloads.CORRUPT)
+            } finally {
+                gate.complete(Unit)
+            }
         }
     }
 
