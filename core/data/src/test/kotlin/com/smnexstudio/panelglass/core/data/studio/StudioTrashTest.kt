@@ -240,6 +240,9 @@ class StudioTrashTest {
         val sweep = repo.sweepTrash(now = entry.deletedAt + StudioTrash.KEEP_MS + 1)
 
         assertTrue("the sweep says it could not read the index", sweep.unreadable)
+        // The trash screen never sees this return value: it watches lastSweep, so a sweep that only answered its caller
+        // left the screen silent about the one thing it had to say.
+        assertTrue("and the screen hears it through lastSweep", repo.lastSweep.value.unreadable)
         assertTrue("and deletes nothing", dir.exists())
         assertEquals("the damaged index is left as it was", "{ not an index", index.readText())
     }

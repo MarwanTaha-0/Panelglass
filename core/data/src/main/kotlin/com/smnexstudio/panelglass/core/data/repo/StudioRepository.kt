@@ -366,8 +366,10 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
         withContext(Dispatchers.IO) {
             // An index that cannot be read is not an empty trash: every directory under `trash/` would look like the
             // leftover of a delete whose index line never landed, and be deleted. Nothing is touched instead, and the
-            // sweep says why.
-            val index = trash.loadOrNull() ?: return@withContext TrashSweep(unreadable = true)
+            // sweep says why - to its caller, and to whoever is watching [lastSweep], which is how the trash screen
+            // hears it. Answering only the caller left the one thing the sweep had to say unsaid on the screen.
+            val index = trash.loadOrNull()
+            if (index == null) return@withContext TrashSweep(unreadable = true).also { _lastSweep.value = it }
             val (kept, sweep) = trash.sweep(index, now)
             for (e in sweep.removed) trash.delete(e.id)
             // The index that lists what is kept lands before a single orphan goes: if it could not be written, the
