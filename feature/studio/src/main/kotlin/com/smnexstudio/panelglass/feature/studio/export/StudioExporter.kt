@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.smnexstudio.panelglass.core.model.BatchStatus
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.StudioPage
@@ -99,6 +100,12 @@ enum class ExportError {
     PAGE_UNREADABLE,
     /** Not enough free space: [ExportRun.needBytes] / [ExportRun.freeBytes] when known before writing. */
     NO_SPACE,
+    /**
+     * A batch is working through one of the chapters: it translates, writes and then drops that chapter's working copy
+     * as it goes, so an export reading the same chapter at the same time fails part-way on a page it cannot read and
+     * leaves a half-written chapter in the destination to answer about afterwards. Nothing was written.
+     */
+    BATCH_RUNNING,
 }
 
 /**
@@ -324,13 +331,42 @@ class StudioExporter @Inject constructor(
         }.getOrDefault(emptyList())
     }
 
-    fun start(
+    /**
+     * Starts the export, or says why it will not start.
+     *
+     * A chapter a batch is going through is refused rather than exported: the batch saves it and then drops its working
+     * copy, so an export reading it at the same time ends on a page it cannot read, after it has already written part of
+     * the chapter into the destination. Refusing costs him one answer; a failed export costs him a half-written folder
+     * to find and clear.
+     */
+    suspend fun start(
         mangaId: Long, chapterIds: List<Long>, uri: String?, format: ExportFormat, quality: PageQuality,
         content: ExportContent = ExportContent.TRANSLATED, foreign: ForeignChoice? = null,
     ) {
         if (job?.isActive == true || chapterIds.isEmpty()) return
+        if (inABatch(chapterIds)) {
+            _run.value = ExportRun(
+                mangaId, chapterIds, ExportPhase.FAILED, format, quality, content,
+                error = ExportError.BATCH_RUNNING, startedAt = now(), finishedAt = now(),
+            )
+            return
+        }
         _run.value = ExportRun(mangaId, chapterIds, ExportPhase.RUNNING, format, quality, content, startedAt = now())
         job = scope.launch { export(mangaId, chapterIds, uri, format, quality, content, foreign) }
+    }
+
+    /**
+     * Whether a batch that is still going holds any of [chapterIds].
+     *
+     * Read from the batch's own record rather than from a runner: the record is what a killed process comes back to, so
+     * a batch the system stopped is answered for the same way as one that is running. A chapter the batch has already
+     * finished is not counted: nothing of the batch writes it any more, and a batch that finished with no save folder
+     * keeps it whole.
+     */
+    private suspend fun inABatch(chapterIds: List<Long>): Boolean {
+        val queue = settings.studioBatch()?.takeIf { it.active } ?: return false
+        val held = queue.items.filter { it.status != BatchStatus.DONE }.map { it.chapterId }.toSet()
+        return chapterIds.any { it in held }
     }
 
     fun cancel() {

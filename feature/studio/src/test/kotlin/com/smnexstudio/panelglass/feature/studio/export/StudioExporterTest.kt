@@ -11,6 +11,9 @@ import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.ImportTarget
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
+import com.smnexstudio.panelglass.core.model.BatchItem
+import com.smnexstudio.panelglass.core.model.BatchQueue
+import com.smnexstudio.panelglass.core.model.BatchStatus
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.ComicInfo
 import com.smnexstudio.panelglass.core.model.Lang
@@ -18,7 +21,9 @@ import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.feature.studio.StorageSpace
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -79,6 +84,44 @@ class StudioExporterTest {
             pages(n, "a"),
         )
         return repo.getChapter(ch)!!.mangaId to ch
+    }
+
+    /**
+     * A chapter a batch is working through is refused, not exported under it.
+     *
+     * The batch writes the chapter and then drops its working copy as it goes: an export reading that chapter at the
+     * same moment ends on a page it cannot read, after part of the chapter is already written into the destination, and
+     * the folder it leaves has no manifest, so the next export asks about it as though someone else had put it there.
+     * The refusal writes nothing and says which batch is in the way.
+     */
+    @Test fun aChapterARunningBatchHoldsIsRefusedRatherThanExportedUnderIt() = runBlocking {
+        val (m, ch) = manga(2)
+        settings.setStudioBatch(
+            BatchQueue(items = listOf(BatchItem(ch, BatchStatus.RUNNING)), current = 0, startedAt = 1L),
+        )
+        val e = exporter()
+
+        e.start(m, listOf(ch), null, ExportFormat.IMAGES, PageQuality.PNG)
+
+        val run = e.run.value!!
+        assertEquals(ExportPhase.FAILED, run.phase)
+        assertEquals(ExportError.BATCH_RUNNING, run.error)
+        assertFalse("nothing was written into the destination", File(downloads, "Stardust").exists())
+    }
+
+    /** A chapter the batch has already finished is exported as any other: nothing of the batch writes it any more. */
+    @Test fun aChapterTheBatchAlreadyFinishedIsExportedAsAnyOther() = runBlocking {
+        val (m, ch) = manga(2)
+        settings.setStudioBatch(
+            BatchQueue(items = listOf(BatchItem(ch, BatchStatus.DONE)), current = 0, startedAt = 1L),
+        )
+        val e = exporter()
+
+        e.start(m, listOf(ch), null, ExportFormat.IMAGES, PageQuality.PNG)
+        withTimeout(20_000) { e.run.first { it?.active == false } }
+
+        assertEquals(ExportPhase.DONE, e.run.value!!.phase)
+        assertTrue(File(downloads, "Stardust/Ch 012 - Bread").isDirectory)
     }
 
     @Test fun byDefaultPagesAndComicInfoGoToDownloads() = runBlocking {
