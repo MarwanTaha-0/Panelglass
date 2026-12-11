@@ -171,6 +171,41 @@ class PatchCache(
 
         /** 75 MB, the cap the app starts with until he changes it on Settings › Storage. */
         const val DEFAULT_MAX_BYTES = 75L * 1024 * 1024
+
+        /** The folder names the two stores have always been given; the version is added to them by [folder]. */
+        const val SHARED_PREFIX = "patches"
+        const val PRIVATE_PREFIX = "patches-private"
+
+        /**
+         * The folder one store keeps its pages in, named after the [version] that keys them.
+         *
+         * A page's file name is a hash of its key, and the key carries the version, so nothing inside the folder says
+         * which version wrote it: left in one folder, a bump makes every page written before it unreachable and
+         * unremovable, and the app pays for their disk until the cap happens to evict them by age. With the version in
+         * the name, the folder a bump abandons can be found again and deleted whole.
+         */
+        fun folder(parent: File, prefix: String, version: Int): File = File(parent, "$prefix-v$version")
+
+        /**
+         * Deletes what [prefix] left behind: every other version's folder, and the unversioned folder the app kept
+         * before the version was part of the name.
+         *
+         * Only names this store makes are removed, so the other store's folders beside it are never taken: `patches`
+         * does not match `patches-private-v15`, and neither prefix matches a folder it did not make.
+         */
+        fun sweepOldVersions(parent: File, prefix: String, version: Int) {
+            val keep = folder(parent, prefix, version).name
+            parent.listFiles()?.forEach { entry ->
+                if (entry.isDirectory && entry.name != keep && isVersionFolder(entry.name, prefix)) entry.deleteRecursively()
+            }
+        }
+
+        /** Whether [name] is one of this store's folders: its own prefix, alone or with a version number after it. */
+        private fun isVersionFolder(name: String, prefix: String): Boolean {
+            if (name == prefix) return true
+            val digits = name.removePrefix("$prefix-v")
+            return digits != name && digits.isNotEmpty() && digits.all(Char::isDigit)
+        }
         private const val MAX_PATCHES = 10_000
         private const val MAX_PATCH_BYTES = 20 shl 20
 

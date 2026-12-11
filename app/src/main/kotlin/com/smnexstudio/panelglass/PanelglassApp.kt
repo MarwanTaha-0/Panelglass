@@ -12,6 +12,7 @@ import com.smnexstudio.panelglass.core.engine.local.ModelStores
 import com.smnexstudio.panelglass.core.engine.local.LocalModel
 import com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore
 import com.smnexstudio.panelglass.core.data.cache.PatchCache
+import com.smnexstudio.panelglass.core.pipeline.TranslationPipeline
 import com.smnexstudio.panelglass.feature.browser.PrivateBrowserStores
 import com.smnexstudio.panelglass.feature.browser.block.BlockListRepository
 import com.smnexstudio.panelglass.feature.browser.PrivateWipePending
@@ -73,6 +74,14 @@ class PanelglassApp : Application() {
         // so the store is emptied again here, before anything can read it: the pages of a window that no longer exists
         // are gone by the time the app can show anything.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { privatePatches.clear() }
+        // Both page caches live in a folder named after the pipeline version, so a bump leaves every page written
+        // before it in a folder nothing reads - and nothing would ever delete, because the files in it are named after
+        // a hash of a key that carries the version. The abandoned folders are found by their name and deleted whole
+        // here, on IO, before a page can be written into the new one. They are the app's own cache, never his.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            PatchCache.sweepOldVersions(cacheDir, PatchCache.SHARED_PREFIX, TranslationPipeline.PIPELINE_VERSION)
+            PatchCache.sweepOldVersions(cacheDir, PatchCache.PRIVATE_PREFIX, TranslationPipeline.PIPELINE_VERSION)
+        }
         // The same rule for the rest of a close: if the app died while a parked session was being wiped, the marker
         // is still on disk, and the surfaces it owes are wiped again here before anything can read them. The check is
         // one stat of one file, so it stays on this thread; the wipe is a profile delete, three app-wide clears and a

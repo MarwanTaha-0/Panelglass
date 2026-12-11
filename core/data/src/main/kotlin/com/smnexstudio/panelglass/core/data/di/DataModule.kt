@@ -93,17 +93,4 @@ object DataModule {
     @Provides @Singleton
     fun studioFiles(@ApplicationContext ctx: Context): com.smnexstudio.panelglass.core.data.studio.StudioFiles =
         com.smnexstudio.panelglass.core.data.studio.StudioFiles(java.io.File(ctx.filesDir, "studio"))
-
-    @Provides @Singleton
-    fun patchCache(@ApplicationContext ctx: Context): com.smnexstudio.panelglass.core.data.cache.PatchCache =
-        com.smnexstudio.panelglass.core.data.cache.PatchCache(java.io.File(ctx.cacheDir, "patches"))
-
-    /**
-     * The private window's own patch store, in its own directory: closing the window deletes this directory whole, and
-     * the app empties it again at every start, because a kill never runs the close.
-     */
-    @Provides @Singleton
-    @com.smnexstudio.panelglass.core.data.cache.PrivatePatches
-    fun privatePatchCache(@ApplicationContext ctx: Context): com.smnexstudio.panelglass.core.data.cache.PatchCache =
-        com.smnexstudio.panelglass.core.data.cache.PatchCache(java.io.File(ctx.cacheDir, "patches-private"))
 }

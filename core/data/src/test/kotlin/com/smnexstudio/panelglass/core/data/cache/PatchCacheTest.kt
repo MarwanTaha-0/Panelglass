@@ -68,6 +68,33 @@ class PatchCacheTest {
         assertNull(cache.get(key))
     }
 
+    /** The folder's own name is the only record of which version wrote the pages inside it. */
+    @Test
+    fun theCacheFolderCarriesThePipelineVersion() {
+        assertEquals("patches-v15", PatchCache.folder(dir, PatchCache.SHARED_PREFIX, 15).name)
+        assertEquals("patches-private-v15", PatchCache.folder(dir, PatchCache.PRIVATE_PREFIX, 15).name)
+    }
+
+    /**
+     * A bump abandons the folder the last version wrote into, and nothing inside it says so: its files are named after
+     * a hash of a key that carries the version. The sweep finds the folder by its name and takes it whole, and takes
+     * nothing else with it - not the version in force, and not the other store's folders beside it.
+     */
+    @Test
+    fun aBumpsFolderIsDeletedAndNothingElseIs() {
+        fun mk(name: String) { File(dir, name).mkdirs(); File(File(dir, name), "page.pg").writeBytes(byteArrayOf(1)) }
+        listOf("patches-v14", "patches-v15", "patches-private", "patches-private-v15", "patches", "unrelated").forEach(::mk)
+
+        PatchCache.sweepOldVersions(dir, PatchCache.SHARED_PREFIX, 15)
+        assertEquals(
+            setOf("patches-v15", "patches-private", "patches-private-v15", "unrelated"),
+            dir.listFiles()!!.map { it.name }.toSet(),
+        )
+
+        PatchCache.sweepOldVersions(dir, PatchCache.PRIVATE_PREFIX, 15)
+        assertEquals(setOf("patches-v15", "patches-private-v15", "unrelated"), dir.listFiles()!!.map { it.name }.toSet())
+    }
+
     /** A damaged length field must not size an allocation: the record is dropped and its file deleted. */
     @Test
     fun oversizedLengthIsRefusedAndDeleted() = runTest {
