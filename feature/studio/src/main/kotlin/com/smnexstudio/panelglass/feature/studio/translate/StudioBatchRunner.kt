@@ -923,9 +923,9 @@ class StudioBatchRunner @Inject constructor(
         // A batch that reached its end has nothing left to run: the record exists so a killed run can carry on, and
         // writing one here would leave every restart reading a finished batch no screen offers to continue. What is
         // left is read when the record is written rather than here, so a chapter started in the meantime keeps it.
-        writeRecordSoon {
-            _queue.value?.takeIf { q -> q.items.any { it.status == BatchStatus.QUEUED || it.status == BatchStatus.RUNNING } }
-        }
+        // [BatchQueue.active] is the one answer to "has this batch anything left", and it counts a chapter waiting to be
+        // copied in again as work still to do. This predicate was its own copy of the rule and left that chapter out.
+        writeRecordSoon { _queue.value?.takeIf { it.active } }
     }
 
     /** The pages the chapters after [index] still hold, so the batch's total is known from its first chapter on. */
