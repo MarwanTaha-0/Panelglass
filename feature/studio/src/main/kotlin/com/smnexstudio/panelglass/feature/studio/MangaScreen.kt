@@ -491,8 +491,8 @@ fun MangaScreen(
     // Edits to the series that are not saved yet, kept while the sheet is closed: closing a sheet is a way to look at the
     // page, not a decision to throw away what was typed. Saved or discarded, the draft goes. Chapters edited from this
     // screen keep theirs the same way.
-    val sheetDrafts = remember { mutableStateMapOf<Long, Manga>() }
-    val chapterDrafts = remember { mutableStateMapOf<Long, ChapterDraft>() }
+    val sheetDrafts = remember { SheetDrafts<Manga>() }
+    val chapterDrafts = remember { SheetDrafts<ChapterDraft>() }
     var changingCover by remember { mutableStateOf(false) }
     var choosingSource by remember { mutableStateOf(false) }
     var deletingManga by remember { mutableStateOf(false) }
@@ -642,11 +642,11 @@ fun MangaScreen(
         }
     }
     if (editing) MangaSheet(
-        initial = sheetDrafts[m.id] ?: m, saved = m, title = stringResource(UiR.string.studio_edit_manga),
-        onDraft = { sheetDrafts[m.id] = it },
-        onDiscard = { sheetDrafts.remove(m.id) },
+        initial = sheetDrafts.shown(m.id, m), saved = m, title = stringResource(UiR.string.studio_edit_manga),
+        onDraft = { sheetDrafts.keep(m.id, it) },
+        onDiscard = { sheetDrafts.drop(m.id) },
         onDismiss = { editing = false },
-    ) { edited, _ -> sheetDrafts.remove(m.id); editing = false; vm.save(edited) }
+    ) { edited, _ -> sheetDrafts.drop(m.id); editing = false; vm.save(edited) }
     if (choosingSource) ImportSourceSheet(onPick = { onImport(it, m.id) }, onDismiss = { choosingSource = false })
     coverWriteAsk?.let { series ->
         CoverWriteDialog(
@@ -688,11 +688,11 @@ fun MangaScreen(
     editingChapter?.let { c ->
         ChapterSheet(
             initial = c, mangaLang = m.tgtLang,
-            draft = chapterDrafts[c.id],
-            onDraft = { chapterDrafts[c.id] = it },
-            onDiscard = { chapterDrafts.remove(c.id) },
+            draft = chapterDrafts.shownOrNull(c.id),
+            onDraft = { chapterDrafts.keep(c.id, it) },
+            onDiscard = { chapterDrafts.drop(c.id) },
             onDismiss = { editingChapter = null },
-        ) { chapterDrafts.remove(c.id); editingChapter = null; vm.save(it) }
+        ) { chapterDrafts.drop(c.id); editingChapter = null; vm.save(it) }
     }
     movingChapter?.let { c ->
         ChoiceSheet<Manga?>(

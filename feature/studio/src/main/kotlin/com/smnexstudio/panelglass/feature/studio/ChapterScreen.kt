@@ -215,7 +215,7 @@ fun ChapterScreen(
     val run by vm.run.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf(false) }
     // The chapter's unsaved fields, kept while the sheet is closed; saved or discarded, the draft goes.
-    val chapterDrafts = remember { mutableStateMapOf<Long, ChapterDraft>() }
+    val chapterDrafts = remember { SheetDrafts<ChapterDraft>() }
     var confirmAgain by remember { mutableStateOf(false) }
     val userPaused by vm.userPaused.collectAsStateWithLifecycle()
     // A run goes on in the background with a progress notification: Android 13+ asks for it once, on the first run.
@@ -306,11 +306,11 @@ fun ChapterScreen(
 
     if (editing) ChapterSheet(
         initial = c, mangaLang = manga?.tgtLang ?: com.smnexstudio.panelglass.core.model.Lang.EN,
-        draft = chapterDrafts[c.id],
-        onDraft = { chapterDrafts[c.id] = it },
-        onDiscard = { chapterDrafts.remove(c.id) },
+        draft = chapterDrafts.shownOrNull(c.id),
+        onDraft = { chapterDrafts.keep(c.id, it) },
+        onDiscard = { chapterDrafts.drop(c.id) },
         onDismiss = { editing = false },
-    ) { chapterDrafts.remove(c.id); editing = false; vm.save(it) }
+    ) { chapterDrafts.drop(c.id); editing = false; vm.save(it) }
     if (moving) {
         val names = others.associate { it.id to chapterName(it) }
         ChoiceSheet<Chapter?>(

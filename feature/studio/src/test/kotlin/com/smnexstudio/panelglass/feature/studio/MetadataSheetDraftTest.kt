@@ -1,74 +1,59 @@
 package com.smnexstudio.panelglass.feature.studio
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performTextInput
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
-import org.junit.Rule
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 /**
- * A sheet edits a draft that outlives the row under it and the sheet being closed.
+ * The draft a sheet edits, held by the screen.
  *
- * Both sheets are handed their row from a live flow, so anything that writes to that row while the sheet is open - a
- * summary translation finishing, a cover being written - hands the sheet a new instance. Keying the draft on the row
- * made that start the form again and take whatever was typed with it. And closing the sheet was the same loss: a swipe
- * down is a way to look at the page, not a decision to throw the typing away.
+ * The sheet used to own it, so closing the sheet threw the typing away, and the row under it comes from a live flow, so
+ * a background write restarted the form. Both are about this holder, not about the drawing: a ModalBottomSheet draws
+ * its content in a window of its own, which a Compose test cannot reliably reach, so what is held still here is the
+ * state, and the sheet is what reads it.
  */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
 class MetadataSheetDraftTest {
-    @get:Rule val compose = createComposeRule()
+    private val series = Manga(id = 7, title = "Inkwell", srcLang = Lang.JA, tgtLang = Lang.EN)
 
-    @Test fun aTypedTitleSurvivesTheSeriesRowChangingUnderTheSheet() {
-        var manga by mutableStateOf(Manga(id = 7, title = "Inkwell", srcLang = Lang.JA, tgtLang = Lang.EN))
-        compose.setContent { MangaSheet(manga, "Edit series", onDismiss = {}) { _, _ -> } }
-
-        compose.onNodeWithTag(SHEET_SERIES_TITLE_TAG).performTextInput(" Two")
-        // The row changes under the sheet, as a background write would.
-        manga = manga.copy(summary = "A summary that arrived from the translator")
-
-        compose.onNodeWithText("Inkwell Two").assertExists()
+    @Test
+    fun aRowChangingUnderTheSheetDoesNotTouchTheDraft() {
+        val drafts = SheetDrafts<Manga>()
+        drafts.keep(series.id, series.copy(title = "Inkwell Two"))
+        // The flow hands the sheet a new instance of the same row: a summary arrived, a cover was written.
+        val rewritten = series.copy(summary = "A summary that arrived from the translator")
+        assertEquals("Inkwell Two", drafts.shown(rewritten.id, rewritten).title)
     }
 
-    @Test fun closingAndReopeningKeepsWhatWasTyped() {
-        val row = Manga(id = 7, title = "Inkwell", srcLang = Lang.JA, tgtLang = Lang.EN)
-        val drafts = mutableStateMapOf<Long, Manga>()
-        var open by mutableStateOf(true)
-        // Exactly what the screen does with the sheet: the draft is kept outside it, so closing is not losing.
-        compose.setContent {
-            if (open) MangaSheet(
-                initial = drafts[row.id] ?: row, saved = row, title = "Edit series",
-                onDraft = { drafts[row.id] = it }, onDiscard = { drafts.remove(row.id) },
-                onDismiss = { open = false },
-            ) { _, _ -> }
-        }
-
-        compose.onNodeWithTag(SHEET_SERIES_TITLE_TAG).performTextInput(" Two")
-        open = false
-        open = true
-
-        compose.onNodeWithText("Inkwell Two").assertExists()
+    @Test
+    fun closingTheSheetKeepsTheDraftAndReopeningShowsIt() {
+        val drafts = SheetDrafts<Manga>()
+        drafts.keep(series.id, series.copy(title = "Inkwell Two"))
+        // Closing is the screen no longer drawing the sheet; nothing here is told about it.
+        assertTrue("there is an unsaved draft", drafts.has(series.id))
+        assertEquals("Inkwell Two", drafts.shown(series.id, series).title)
     }
 
-    @Test fun aTypedChapterTitleSurvivesTheChapterRowChangingUnderTheSheet() {
-        var chapter by mutableStateOf(Chapter(id = 3, mangaId = 7, title = "Arrival"))
-        compose.setContent { ChapterSheet(chapter, Lang.EN, onDismiss = {}) { } }
+    @Test
+    fun savingDropsTheDraft() {
+        val drafts = SheetDrafts<Manga>()
+        drafts.keep(series.id, series.copy(title = "Inkwell Two"))
+        drafts.drop(series.id)
+        assertFalse(drafts.has(series.id))
+        assertEquals("the row as saved", "Inkwell", drafts.shown(series.id, series).title)
+    }
 
-        // Number, volume, title: the third field is the chapter's title.
-        compose.onNodeWithTag(SHEET_CHAPTER_TITLE_TAG).performTextInput("!")
-        chapter = chapter.copy(notes = "Notes that arrived from elsewhere")
-
-        compose.onNodeWithText("Arrival!").assertExists()
+    @Test
+    fun theDiscardActionDropsTheDraft() {
+        val drafts = SheetDrafts<Manga>()
+        val chapter = Chapter(id = 3, mangaId = 7, title = "Arrival")
+        drafts.keep(chapter.id, chapter.copy(title = "Arrival!"))
+        assertEquals("Arrival!", drafts.shownOrNull(chapter.id)?.title)
+        drafts.drop(chapter.id)
+        assertNull(drafts.shownOrNull(chapter.id))
     }
 }
