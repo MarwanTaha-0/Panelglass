@@ -14,6 +14,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
@@ -221,7 +222,10 @@ internal fun schemeFor(colors: PanelglassColors, dark: Boolean): ColorScheme {
 @Composable
 fun PanelglassTheme(theme: AppTheme = AppTheme.DEFAULT, content: @Composable () -> Unit) {
     val colors = colorsFor(theme)
-    val scheme = schemeFor(colors, theme.dark)
+    // Kept for as long as the theme and the direction are: these are static composition locals, so a new instance
+    // invalidates the whole tree under them. Building them on every recomposition of the caller - which is every
+    // settings write at the root - recomposed every screen in the app for a value that had not changed.
+    val scheme = remember(colors, theme.dark) { schemeFor(colors, theme.dark) }
 
     // Every line follows the screen's own direction, not the direction of its first strong word. Compose lays a
     // paragraph out by its first strong character, so a line that opens with a Latin name - a model, a folder path, a
@@ -239,8 +243,10 @@ fun PanelglassTheme(theme: AppTheme = AppTheme.DEFAULT, content: @Composable () 
             // The styles carry the direction as well as the local, because a Text handed its own `style` - which is what
             // every line drawn through MaterialTheme.typography does - keeps that style instead of the local one.
             // A right-to-left screen joins its letters: the styles' own spacing would pull them apart.
-            typography = typographyFor(theme).directed(direction).let { if (direction == TextDirection.Rtl) it.unspaced() else it },
-            shapes = shapesFor(theme),
+            typography = remember(theme, direction) {
+                typographyFor(theme).directed(direction).let { if (direction == TextDirection.Rtl) it.unspaced() else it }
+            },
+            shapes = remember(theme) { shapesFor(theme) },
         ) {
             CompositionLocalProvider(
                 LocalTextStyle provides LocalTextStyle.current.copy(textDirection = direction),
