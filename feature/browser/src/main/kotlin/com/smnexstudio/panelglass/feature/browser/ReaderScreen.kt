@@ -348,8 +348,10 @@ fun ReaderScreen(
      * Closing the private window takes its traces with it.
      *
      * The reader itself writes nothing in a private window, but the WebView keeps its own store: cookies for every site
-     * visited, and the app-wide web storage. Wiping on dispose is what makes "it is all gone the moment you close it"
-     * true rather than nearly true. It runs only for a private window, so an ordinary reader never pays for it.
+     * visited, the app-wide web storage, and a cache reached only through an instance. The close lets go of the window's
+     * own WebView before it erases, because the reader is going away and its view model destroys that view: a store left
+     * holding it clears nothing and reports the cache as done. It runs only for a private window, so an ordinary reader
+     * never pays for it.
      */
     // What the Sites window's button shows while this window is the one on screen.
     LaunchedEffect(initialPrivate, ui.progress) { if (initialPrivate) PrivateWindowStatus.report(ui.progress) }
@@ -360,12 +362,16 @@ fun ReaderScreen(
     val wipeClosedWindow: () -> Unit = {
         val store = privateStore
         if (store != null) {
-            CoroutineScope(Dispatchers.IO).launch {
-                // The store knows what it kept: a profile is deleted whole, a shared jar is cleared the way it always
-                // was. An empty set means everything went, and only then is the marker from the open no longer owed.
-                val left = store.erase()
-                if (left.isEmpty()) PrivateWipePending.clear(context)
-            }
+            // The store knows what it kept: a profile is deleted whole, a shared jar is cleared the way it always was.
+            // An empty set means everything went, and only then is the marker from the open no longer owed.
+            closePrivateWindow(
+                store = store,
+                // On this thread, before the erase: the reader is leaving and its view model destroys the WebView as the
+                // screen goes, so the store must not be left pointing at an instance that will answer nothing.
+                releaseWebView = { privateWebView.value = null },
+                scope = CoroutineScope(Dispatchers.IO),
+                forgetMarker = { PrivateWipePending.clear(context) },
+            )
         }
     }
 
