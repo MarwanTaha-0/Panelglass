@@ -365,27 +365,44 @@ class StudioTranslatorTest {
         assertEquals("2 reads, 2 translations, 2 cleans", 6, gate.waits)
     }
 
-    /** A run cut short (the app killed) is recorded and carries on at the next start; an ended one is forgotten. */
-    @Test fun aRunCutShortCarriesOnAtTheNextStart() = runBlocking<Unit> {
+    /** A run cut short (the app killed) is offered when the app opens, and starts only when the user says yes. */
+    @Test fun aRunCutShortIsOfferedAtTheNextOpenAndStartsWhenHeSaysYes() = runBlocking<Unit> {
         val ch = chapter(2)
         val t = backgroundTranslator()
         val s = memorySettings
         s.setStudioRunChapter(ch) // as a killed process leaves it
-        t.resumeInterrupted()
+        assertEquals(ch, t.pendingResume())
+        // Nothing has started: the question is the whole of what opening the app did.
+        assertNull(t.runs.value[ch])
+        assertTrue("nothing is read before he answers", stages.log.isEmpty())
+        t.resumePending()
         withTimeout(10_000) { t.runs.first { it[ch]?.phase == RunPhase.DONE } }
         assertTrue(pages(ch).all { StudioStage.TRANSLATED in it.stages })
         withTimeout(5_000) { while (s.studioRunChapter() != null) delay(10) }
-        // A later onCreate in the same process (a rotation) finds nothing to resume, even with a record left.
-        s.setStudioRunChapter(ch)
+        // The message goes when it is read.
         t.dismiss(ch)
-        t.resumeInterrupted()
         assertNull(t.runs.value[ch])
     }
 
-    @Test fun nothingIsResumedWhenNoRunWasCutShort() = runBlocking<Unit> {
+    /** "Not now" leaves the run exactly where it stopped, and the next open offers it again. */
+    @Test fun aRunCutShortHeLeftForLaterIsOfferedAgain() = runBlocking<Unit> {
+        val ch = chapter(2)
+        val t = backgroundTranslator()
+        val s = memorySettings
+        s.setStudioRunChapter(ch)
+        assertEquals(ch, t.pendingResume())
+        t.dismissPending()
+        assertNull(t.runs.value[ch])
+        assertTrue("nothing is translated after Not now", stages.log.isEmpty())
+        assertEquals("the record stays, so the next open asks again", ch, s.studioRunChapter())
+        // A restart is a new translator: it asks again.
+        assertEquals(ch, backgroundTranslator().pendingResume())
+    }
+
+    @Test fun nothingIsOfferedWhenNoRunWasCutShort() = runBlocking<Unit> {
         val ch = chapter(1)
         val t = backgroundTranslator()
-        t.resumeInterrupted()
+        assertNull(t.pendingResume())
         assertNull(t.runs.value[ch])
     }
 

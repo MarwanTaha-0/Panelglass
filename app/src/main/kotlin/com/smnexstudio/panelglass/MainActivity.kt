@@ -68,7 +68,9 @@ import com.smnexstudio.panelglass.feature.library.LibraryScreen
 import com.smnexstudio.panelglass.feature.settings.SettingsScreen
 import com.smnexstudio.panelglass.feature.studio.ChapterScreen
 import com.smnexstudio.panelglass.feature.studio.translate.BatchResumeDialog
+import com.smnexstudio.panelglass.feature.studio.translate.ChapterResumeDialog
 import com.smnexstudio.panelglass.feature.studio.translate.StudioBatchPromptViewModel
+import com.smnexstudio.panelglass.feature.studio.translate.StudioRunPromptViewModel
 import com.smnexstudio.panelglass.feature.studio.ImportScreen
 import com.smnexstudio.panelglass.feature.studio.MangaScreen
 import com.smnexstudio.panelglass.feature.studio.StudioHomeScreen
@@ -80,7 +82,6 @@ import com.smnexstudio.panelglass.feature.studio.review.ReviewScreen
 import com.smnexstudio.panelglass.feature.studio.source.MihonScreen
 import com.smnexstudio.panelglass.feature.studio.running.OperationsScreen
 import com.smnexstudio.panelglass.feature.studio.translate.StudioRunService
-import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -108,7 +109,6 @@ class MainActivity : ComponentActivity() {
     @Inject @com.smnexstudio.panelglass.core.data.cache.PrivatePatches lateinit var privatePatches: com.smnexstudio.panelglass.core.data.cache.PatchCache
     @Inject lateinit var readerWarmup: ReaderWarmup
     @Inject lateinit var updates: AppUpdates
-    @Inject lateinit var studioTranslator: StudioTranslator
     @Inject lateinit var mangaOcrStore: MangaOcrStore
     @Inject lateinit var lamaStore: LamaStore
     @Inject lateinit var packStore: LanguagePackStore
@@ -186,9 +186,9 @@ class MainActivity : ComponentActivity() {
         startEngine = scriptedExtra(intent) { it.getStringExtra("engine") }
         startExtras = scriptedExtra(intent) { LaunchExtras.of(it) }
         startChapter = chapterOf(intent)
-        // A Studio run the system stopped (the app killed while it worked) carries on from its first unfinished page.
-        // Not gated on savedInstanceState: after a kill, Android restores this activity with its saved state.
-        lifecycleScope.launch { studioTranslator.resumeInterrupted() }
+        // A Studio run the system stopped is not resumed here: it is offered by its own prompt once the app is open
+        // (see StudioRunPromptViewModel), and starts only if the user says so.
+
         // A scripted debug launch (adb extras) drives the screen itself: a system dialog would take its taps.
         // Not only on a fresh start: the first start sets the per-app language (AppLocale.init), which recreates this
         // activity at once and cancelled the first instance's ask before it was made.
@@ -412,6 +412,14 @@ private fun PanelglassMain(
             LaunchedEffect(Unit) { batchPrompt.check() }
             pendingBatch?.let { state ->
                 BatchResumeDialog(state = state, onContinue = batchPrompt::resume, onNotNow = batchPrompt::dismiss)
+            }
+            // A single chapter run the system stopped is offered on the same terms: nothing starts until he says so,
+            // and "not now" leaves it where it stopped so the next open asks again.
+            val runPrompt = hiltViewModel<StudioRunPromptViewModel>()
+            val pendingRun by runPrompt.prompt.collectAsState()
+            LaunchedEffect(Unit) { runPrompt.check() }
+            pendingRun?.let { state ->
+                ChapterResumeDialog(state = state, onContinue = runPrompt::resume, onNotNow = runPrompt::dismiss)
             }
             NavHost(
                 nav, startDestination = Routes.SITES,

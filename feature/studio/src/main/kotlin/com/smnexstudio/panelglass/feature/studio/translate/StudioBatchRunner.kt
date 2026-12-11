@@ -203,6 +203,16 @@ class StudioBatchRunner @Inject constructor(
     }
 
     /**
+     * Whether a batch the system stopped is still waiting for an answer, without holding anything. The chapter prompt
+     * asks this first: a batch's chapter is offered by the batch's own prompt, never twice.
+     */
+    suspend fun waitingForAnswer(): Boolean {
+        if (_queue.value?.active == true || job?.isActive == true) return true
+        val saved = settings.studioBatch() ?: return false
+        return saved.active || saved.items.any { it.status == BatchStatus.CANCELLED }
+    }
+
+    /**
      * Carries on the batch [pendingResume] offered, and only after the user said yes. It starts at the record's first
      * unfinished chapter, whose own run resumes at the first page missing a stage, so no finished page is done twice.
      */

@@ -48,7 +48,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.roundToInt
@@ -159,22 +158,42 @@ class StudioTranslator @Inject constructor(
         set(ChapterRun(chapterId, RunPhase.CANCELLED))
     }
 
-    private val resumeChecked = AtomicBoolean(false)
-
     /** Holds every run before its next page until [resume] (the notification's Pause). */
     val userPaused: StateFlow<Boolean> get() = gate.userPaused
     fun pause() = gate.setUserPaused(true)
     fun resume() = gate.setUserPaused(false)
 
+    /** The chapter a killed process left part-done, held back for the user to decide on; null when there is nothing. */
+    private var pending: Long? = null
+
     /**
-     * Carries on a run the system stopped: the chapter recorded when it started, from its first unfinished page (the
-     * app opened again). Nothing when no run was cut short. Once per process: the activity calls it from every
-     * onCreate (a rotation, a restore after the process was killed), and only a new process can find a run cut short.
+     * The run the system stopped (the app killed while it worked), for the prompt on app open. It only reads: nothing
+     * is started, nothing is written, and the chapter stays exactly where it stopped until [resumePending]. Null when
+     * no run was cut short, when its chapter is gone, or when a run is already going.
+     *
+     * A run the user stopped himself is not offered: cancelling forgets the record (see [start]).
      */
-    suspend fun resumeInterrupted() {
-        if (!resumeChecked.compareAndSet(false, true)) return
-        val id = settings.studioRunChapter() ?: return
-        if (repo.getChapter(id) == null) settings.setStudioRunChapter(null) else start(id)
+    suspend fun pendingResume(): Long? {
+        val id = settings.studioRunChapter() ?: return null
+        if (jobs[id]?.isActive == true) return null
+        if (repo.getChapter(id) == null) {
+            settings.setStudioRunChapter(null)
+            return null
+        }
+        pending = id
+        return id
+    }
+
+    /** Carries on the run [pendingResume] offered, and only after the user said yes. */
+    fun resumePending() {
+        val id = pending ?: return
+        pending = null
+        start(id)
+    }
+
+    /** Not now: the chapter stays where it stopped, and the next open asks again (the record is kept for it). */
+    fun dismissPending() {
+        pending = null
     }
 
     /**
