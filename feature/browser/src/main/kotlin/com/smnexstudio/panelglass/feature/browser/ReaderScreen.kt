@@ -350,31 +350,20 @@ fun ReaderScreen(
     // Leaving has two meanings and only one of them throws the session away, so the X asks instead of guessing.
     if (askingExit) {
         StickerDialog(onDismiss = { askingExit = false }) {
-            Text(
-                stringResource(UiR.string.private_exit_title),
-                fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 17.sp, color = Tokens.Ink,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(UiR.string.private_exit_body),
-                fontFamily = Jakarta, fontSize = 12.5.sp, lineHeight = 17.sp, color = Tokens.InkSoft,
-            )
-            Spacer(Modifier.height(18.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-                TextAction(stringResource(UiR.string.private_exit_close), Tokens.ErrorText) {
+            PrivateExitQuestion(
+                onStepOut = {
+                    askingExit = false
+                    // Stepping out: the page stays reachable from the Sites window and nothing is wiped.
+                    PrivateWindowSession.stepOut(ui.url)
+                    onBack()
+                },
+                onClose = {
                     askingExit = false
                     // Closing completely: the parked page is forgotten, and the window that goes away wipes.
                     PrivateWindowSession.clearParked()
                     onBack()
-                }
-                Spacer(Modifier.width(4.dp))
-                TextAction(stringResource(UiR.string.private_exit_step_out), Tokens.AccentTextOnYellow) {
-                    askingExit = false
-                    // Stepping out: the page stays reachable from the reader and nothing is wiped.
-                    PrivateWindowSession.stepOut(ui.url)
-                    onBack()
-                }
-            }
+                },
+            )
         }
     }
 
