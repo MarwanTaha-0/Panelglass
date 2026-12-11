@@ -40,6 +40,29 @@ class PatchCache(
     private var totalBytes: Long = -1
 
     /**
+     * The newest mtime this store has written, so its LRU order survives a clock that goes backwards.
+     *
+     * The order is the files' mtimes, and the oldest goes first. A phone whose clock is set back - by hand, by a restore,
+     * by a wrong date before the network corrected it - writes every new page with an mtime older than the pages already
+     * on disk, so the page he just read became the first one evicted and the stale pages behind it were kept: the cache
+     * stopped serving the pages it was being filled with, and the disk filled with ones it would never read again.
+     *
+     * So a stamp never goes below the one before it, seeded from the folder on first use (which is what carries the rule
+     * across a restart). It costs nothing when the clock behaves: the stamp is just the clock.
+     */
+    private var stamped: Long = Long.MIN_VALUE
+
+    @Synchronized
+    private fun stamp(): Long {
+        if (stamped == Long.MIN_VALUE) {
+            dir.mkdirs()
+            stamped = dir.listFiles()?.maxOfOrNull { it.lastModified() } ?: 0L
+        }
+        stamped = maxOf(now(), stamped + 1)
+        return stamped
+    }
+
+    /**
      * Bumped by [clear].
      *
      * A page is encoded off the caller's thread and written after the image is done, so a wipe can arrive while that
@@ -97,7 +120,7 @@ class PatchCache(
             }
         }.getOrElse { f.delete(); null }?.also {
             // LRU order is the mtime; touch only after the stream is closed (Windows refuses otherwise).
-            f.setLastModified(now())
+            f.setLastModified(stamp())
         }
     }
 
@@ -122,7 +145,7 @@ class PatchCache(
                 }
             }
             if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
-            f.setLastModified(now())
+            f.setLastModified(stamp())
             totalBytes += f.length() - previous
             evictIfNeeded()
         }

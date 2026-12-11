@@ -109,4 +109,23 @@ class PatchCacheTest {
         assertNull(cache.get(key))
         assertTrue(!file.exists())
     }
+
+    /**
+     * The phone's clock set back after the cache was filled.
+     *
+     * LRU order is the files' mtimes, so every page written after the change looked older than the pages already on
+     * disk: the page he had just read was the first one evicted and the stale ones stayed, which is a cache that stops
+     * serving what it is being filled with. A stamp that never goes below the one before it is what keeps the newest
+     * write the newest, whatever the clock says.
+     */
+    @Test
+    fun aClockSetBackwardsDoesNotMakeTheNewestPageTheOldest() = runTest {
+        var clock = 1_700_000_000_000L
+        // Each look at the clock is a second earlier than the last: a phone whose clock is being put back as the app runs.
+        val cache = PatchCache(dir, maxBytes = 10_000, now = { clock.also { clock -= 1_000 } })
+        val keys = (0 until 7).map { cache.key("img$it", Lang.JA, Lang.EN, EngineId.GOOGLE, 1) }
+        for (k in keys) cache.put(k, page(1, 2_000))
+        assertNull(cache.get(keys[0]), "the page written first is the one that goes")
+        assertNotNull(cache.get(keys[6]), "the page written last was evicted instead")
+    }
 }
