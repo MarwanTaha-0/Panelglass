@@ -100,4 +100,39 @@ class SharedBrowserStoreTest {
         assertEquals("sid=1", Surfaces().store().cookiesFor("https://example.com/chapter/1"))
         assertNull(Surfaces().store(cookieFor = { error("the cookie store is unavailable") }).cookiesFor("https://example.com"))
     }
+
+    /**
+     * The one thing that is new rather than moved: the jar outlives the window, so whatever the app wrote since the last
+     * private close is still in it when the next window opens, and the window's first request would carry it.
+     */
+    @Test
+    fun anOpenClearsTheCookiesBeforeTheWindowLoads() = runBlocking<Unit> {
+        val s = Surfaces()
+        assertEquals(emptySet<WipeSurface>(), s.store().open())
+        assertEquals(listOf(WipeSurface.COOKIES), s.called)
+    }
+
+    /** Only the cookies: web storage and the cache are the close's, and clearing them at every open would empty the
+     * app's own cache for ordinary browsing for no gain. */
+    @Test
+    fun anOpenClearsNothingElse() = runBlocking<Unit> {
+        val s = Surfaces()
+        s.store().open()
+        assertEquals(setOf(WipeSurface.COOKIES), s.called.toSet())
+    }
+
+    @Test
+    fun anOpenThatCannotClearTheCookiesSaysSo() = runBlocking<Unit> {
+        val s = Surfaces()
+        s.throwsOn = WipeSurface.COOKIES
+        assertEquals(setOf(WipeSurface.COOKIES), s.store().open())
+    }
+
+    /** A start after a kill wipes the same six surfaces a close does: on this store they are the app's own. */
+    @Test
+    fun aStartAfterAKillErasesEverySurface() = runBlocking<Unit> {
+        val s = Surfaces()
+        assertEquals(emptySet<WipeSurface>(), s.store().recover())
+        assertEquals(WipeSurface.entries - WipeSurface.PROFILE, s.called)
+    }
 }

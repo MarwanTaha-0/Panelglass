@@ -7,11 +7,12 @@ import android.webkit.WebView
  *
  * The wipe used to be six `runCatching`s in a row: every surface was attempted, and nothing recorded which one threw.
  * "It is all gone" was therefore a claim nobody could check, and a surface that stopped clearing looked exactly like
- * one that cleared. This enum is the list the rest of the code is held to: [PrivateBrowserStore.erase] answers in these
- * terms, and a test walks the whole enum so a seventh surface cannot be added without being erased.
+ * one that cleared. This enum is the list the rest of the code is held to: [PrivateBrowserStore.open] and
+ * [PrivateBrowserStore.erase] answer in these terms, and a test walks the whole enum so a seventh surface cannot be
+ * added without a store that clears it.
  *
  * [PROFILE] is the private window's own browsing store, which only a device that supports WebView profiles can have;
- * a store that shares the app's single jar has no profile of its own to delete and never reports it.
+ * a store that shares the app's single jar has no profile of its own and never reports it.
  */
 enum class WipeSurface {
     /** The window's own browsing profile: cookies, web storage and cache for it alone. */
@@ -43,20 +44,28 @@ enum class WipeSurface {
  * keeps its own store on the phone by itself, and which store that is depends on the device: a phone whose WebView
  * supports profiles can give the private window a store of its own, and one that does not can only share the app's
  * single jar. Those two are not the same promise, so they are not the same code: this interface is the seam, and the
- * two implementations ([SharedBrowserStore] today, the profile-backed one next) are what a close actually does.
+ * two implementations ([SharedBrowserStore], [ProfileBrowserStore]) are what an open and a close actually do.
+ * [PrivateBrowserStores] is the one place that picks between them, and it asks the platform at the moment of the open
+ * rather than trusting anything written down.
  *
  * Everything here is called from the window's own screen or from the close that follows it, so the order of calls is
- * the caller's: [adopt] first, on a WebView that has had nothing else done to it; [cookiesFor] whenever a page image
- * needs the window's cookies; [erase] once, when the window goes away for good.
+ * the caller's, and it is the same order for both stores: [recover] once at app start if a session was left behind, then
+ * [open] before the window's WebView is created, then the WebView, then [adopt] on it before anything else is done to
+ * it, then [cookiesFor] whenever a page image needs the window's cookies, then [erase] once when the window goes away
+ * for good.
+ *
+ * A temporary exit is none of these. Leaving the window for another screen and coming back is the same session, so it
+ * calls nothing here and the caller keeps its record of the open window; the record is what turns a later kill into a
+ * [recover] at the next start.
  */
 interface PrivateBrowserStore {
 
     /**
      * Whether this device can keep a private window's browsing data apart from ordinary browsing.
      *
-     * False means the private window shares the app's one cookie jar and cache, so a close has to clear them for every
-     * site the user has open. That is a different promise to the one the window makes, and the screen above decides
-     * what to do with it; the store only reports the fact.
+     * False means the private window shares the app's one cookie jar and cache, so an open and a close have to clear
+     * them for every site the user has open. That is a different promise to the one the window makes, and the screen
+     * above decides what to say about it; the store only reports the fact.
      */
     val isolated: Boolean
 
@@ -77,6 +86,32 @@ interface PrivateBrowserStore {
      * which is the whole point of the window.
      */
     fun cookiesFor(url: String): String?
+
+    /**
+     * Runs at app start, when the last run may have been killed with a private window open, and answers which surfaces
+     * did not go.
+     *
+     * This is the wipe the user never sees: no window exists yet, so whatever the killed session left is removed before
+     * anything can show it. The caller runs it when its record says a session was left open, and clears that record
+     * only when this returns empty, which is the same rule as [erase].
+     *
+     * What it costs differs by store, and that is why it is its own call rather than an [erase] the caller schedules: on
+     * a shared jar this empties the cookies of ordinary browsing too, and on a profile of the window's own it is free.
+     */
+    suspend fun recover(): Set<WipeSurface>
+
+    /**
+     * Runs before the window opens, and answers which surfaces did not go.
+     *
+     * The window has to start with nothing that ties the page to the user's account, and on a device without profiles
+     * the previous close is not enough on its own: the app's jar is shared with ordinary browsing, so a cookie written
+     * by the app after the last private close is still there for the next private open. Clearing here is what makes
+     * the window's first request an anonymous one. An empty set means the window opened clean; anything in the set did
+     * not clear, and the caller shows the window anyway and keeps its record of the unfinished wipe.
+     *
+     * Runs before the WebView exists, so nothing here may need one.
+     */
+    suspend fun open(): Set<WipeSurface>
 
     /**
      * Erases everything this store kept, and answers which surfaces did not go.

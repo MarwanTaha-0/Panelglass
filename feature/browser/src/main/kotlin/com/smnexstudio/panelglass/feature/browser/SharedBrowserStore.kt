@@ -12,12 +12,20 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * The private window on a device that has one browsing store for the whole app: it shares the app's cookie jar, its web
- * storage and its HTTP cache, and a close clears them for every site, not only for the window.
+ * storage and its HTTP cache, and an open clears the cookies for every site, not only for the window.
  *
- * This is the behaviour the app shipped, moved behind [PrivateBrowserStore] without changing a line of what it does:
- * the same six surfaces, in the same order, with the same two ways of reaching the cache (the live window's WebView when
- * there is one, a throwaway one when the window is already gone). What it adds is the answer the old wipe threw away:
- * which surfaces refused to clear, so the caller can keep its record of the unfinished wipe instead of deleting it.
+ * This is the behaviour the app shipped, moved behind [PrivateBrowserStore] without changing a line of what a close
+ * does: the same six surfaces, in the same order, with the same two ways of reaching the cache (the live window's
+ * WebView when there is one, a throwaway one when the window is already gone). What it adds is the answer the old wipe
+ * threw away: which surfaces refused to clear, so the caller can keep its record of the unfinished wipe instead of
+ * deleting it.
+ *
+ * The open is the one thing that is new rather than moved. On this store the cookie jar outlives the window and belongs
+ * to ordinary browsing too, so whatever the app wrote after the last private close is in it when the next window opens,
+ * and the window's first request would carry it. Clearing cookies at the open is what makes that first request
+ * anonymous. Only cookies: web storage and the cache are cleared by the close, and clearing them at every open would
+ * empty the app's own cache for ordinary browsing as well, for no gain, since a cookie is what ties a request to an
+ * account.
  *
  * Every surface is a parameter rather than a direct call so the sequence can be tested on the JVM: a wipe that loses a
  * line is the bug this class exists to make visible, and the test that walks [WipeSurface] cannot do that against a real
@@ -41,6 +49,23 @@ class SharedBrowserStore(
 
     /** The app's jar's answer, and null rather than an exception: a cookie store that cannot answer is no cookies. */
     override fun cookiesFor(url: String): String? = runCatching { cookieFor(url) }.getOrNull()
+
+    /**
+     * A session the last run was killed in the middle of. On this store a recovery is the same work as a close: the jar,
+     * the web storage, the cache and the form database are the app's own and hold the killed session's traces, and the
+     * cache is reached the same way a close reaches it, with a throwaway WebView because no window is left.
+     *
+     * Called only when the caller's record says a private session was left open, because here it empties what ordinary
+     * browsing uses as well.
+     */
+    override suspend fun recover(): Set<WipeSurface> = erase()
+
+    /** The jar is the one thing that can still hold the user's account when the window opens, so it is the one cleared. */
+    override suspend fun open(): Set<WipeSurface> {
+        val failed = linkedSetOf<WipeSurface>()
+        attempt(WipeSurface.COOKIES, failed, cookies)
+        return failed
+    }
 
     override suspend fun erase(): Set<WipeSurface> {
         val failed = linkedSetOf<WipeSurface>()

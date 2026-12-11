@@ -1,0 +1,134 @@
+package com.smnexstudio.panelglass.feature.browser
+
+import android.content.Context
+import android.webkit.WebView
+import androidx.webkit.ProfileStore
+import androidx.webkit.WebViewCompat
+import com.smnexstudio.panelglass.core.data.cache.PatchCache
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
+
+/**
+ * The private window on a device whose WebView can keep more than one browsing profile: the window gets one of its own,
+ * so its cookies, web storage and cache are its own and a close never touches the sites the user has open elsewhere.
+ *
+ * What this store clears, and why it is not the same list as [SharedBrowserStore]:
+ *
+ * - Cookies and web storage are cleared at the open and again at the close, from the profile's own managers. The close
+ *   is not enough on its own, because a crash or a kill between the two leaves the session in the profile, and the open
+ *   is the only moment that can be sure the window starts empty.
+ * - The cache is cleared at the close through the window's own WebView, which belongs to this profile, so it is this
+ *   profile's cache that goes.
+ * - Form data is *not* cleared here. `WebViewDatabase` is one database for the whole app: emptying it from the private
+ *   window would wipe the user's saved form entries for ordinary browsing, which is exactly the cross-contamination this
+ *   store exists to stop. The profile's own form data goes with the profile itself (see [PROFILE] below).
+ * - The profile itself is deleted at the open, not at the close. The platform refuses `deleteProfile` for a profile this
+ *   process has already loaded (IllegalStateException), and reading the window's cookies loads it, so a delete at the
+ *   close would be refused every time. At the open, in a process that has not loaded it yet, the delete is allowed and
+ *   removes everything the last run left, cache and form data included. A refusal there is the normal case for a second
+ *   window in the same app run, not a failure: the clears below it are what protect that session.
+ *
+ * Every surface is a parameter for the same reason as in [SharedBrowserStore]: a sequence that quietly loses a line is
+ * the bug this seam exists to make visible, and no JVM test can hold a real profile.
+ */
+class ProfileBrowserStore(
+    private val attachProfile: (WebView) -> Unit,
+    private val deleteProfile: suspend () -> Unit,
+    private val cookies: suspend () -> Unit,
+    private val webStorage: suspend () -> Unit,
+    private val cache: suspend () -> Unit,
+    private val history: suspend () -> Unit,
+    private val patches: suspend () -> Unit,
+    private val cookieFor: (String) -> String?,
+) : PrivateBrowserStore {
+
+    /** The whole point of this store: the window's data is not the app's data. */
+    override val isolated: Boolean = true
+
+    override fun adopt(webView: WebView) = attachProfile(webView)
+
+    /** The profile's own jar, which starts empty every session and is never the user's. */
+    override fun cookiesFor(url: String): String? = runCatching { cookieFor(url) }.getOrNull()
+
+    /**
+     * A session the last run was killed in the middle of: the orphan profile is deleted whole, which is the only thing
+     * that also removes the profile's cache and form data with no window to ask, so this is the same work the open does.
+     *
+     * Free to run at every start, unlike the shared store's: the profile is the private window's own, and deleting one
+     * that is not there, or emptying the window's own store, never touches what the user browses with.
+     */
+    override suspend fun recover(): Set<WipeSurface> = open()
+
+    override suspend fun open(): Set<WipeSurface> {
+        val failed = linkedSetOf<WipeSurface>()
+        // A profile the last run left behind, deleted whole while the platform still allows it. Refused when this
+        // process has already loaded it, which is normal for a second window and is not a surface that failed: what is
+        // left of the old session after that is cleared by the three surfaces below.
+        runCatching { deleteProfile() }
+        attempt(WipeSurface.COOKIES, failed, cookies)
+        attempt(WipeSurface.WEB_STORAGE, failed, webStorage)
+        attempt(WipeSurface.PATCHES, failed, patches)
+        return failed
+    }
+
+    override suspend fun erase(): Set<WipeSurface> {
+        val failed = linkedSetOf<WipeSurface>()
+        // The cache and the back/forward list live in the window's WebView, so the caller runs this while that WebView
+        // is still alive; with no WebView both are already gone with it and nothing is reported.
+        attempt(WipeSurface.COOKIES, failed, cookies)
+        attempt(WipeSurface.WEB_STORAGE, failed, webStorage)
+        attempt(WipeSurface.CACHE, failed, cache)
+        attempt(WipeSurface.HISTORY, failed, history)
+        attempt(WipeSurface.PATCHES, failed, patches)
+        return failed
+    }
+
+    /** Same rule as the shared store: one surface failing does not stop the others, and cancellation is not a failure. */
+    private suspend fun attempt(surface: WipeSurface, failed: MutableSet<WipeSurface>, block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failed += surface
+        }
+    }
+
+    companion object {
+        /**
+         * The real store, built from the platform's profile APIs.
+         *
+         * Only valid where `WebViewFeature.MULTI_PROFILE` is supported: [PrivateBrowserStores] checks that at runtime
+         * and hands out this store only when the answer is yes. Every call here throws UnsupportedOperationException
+         * otherwise, so nothing in this file may be reached on a device that has not passed that check.
+         *
+         * The profile is reached through the window's own WebView (`WebViewCompat.getProfile`) rather than created up
+         * front with `getOrCreateProfile`, because a profile created that way can never be deleted in this process:
+         * the delete at the next open is the only thing that removes the profile's cache and form data wholesale.
+         */
+        fun real(
+            context: Context,
+            patches: PatchCache,
+            profileName: String,
+            currentWebView: () -> WebView? = { null },
+        ): ProfileBrowserStore {
+            fun profile() = currentWebView()?.let { WebViewCompat.getProfile(it) }
+            return ProfileBrowserStore(
+                attachProfile = { webView -> WebViewCompat.setProfile(webView, profileName) },
+                deleteProfile = { ProfileStore.getInstance().deleteProfile(profileName) },
+                cookies = {
+                    val jar = profile()?.cookieManager
+                    jar?.removeAllCookies(null)
+                    // Cookies reach disk lazily: without the flush the removal is only in memory.
+                    jar?.flush()
+                },
+                webStorage = { profile()?.webStorage?.deleteAllData() },
+                cache = { withContext(Dispatchers.Main) { currentWebView()?.clearCache(true) } },
+                history = { withContext(Dispatchers.Main) { currentWebView()?.clearHistory() } },
+                patches = { patches.clear() },
+                cookieFor = { url -> profile()?.cookieManager?.getCookie(url) },
+            )
+        }
+    }
+}
