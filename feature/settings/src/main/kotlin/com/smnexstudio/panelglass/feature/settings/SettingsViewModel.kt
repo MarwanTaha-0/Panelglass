@@ -16,6 +16,7 @@ import com.smnexstudio.panelglass.core.data.db.GlossarySummary
 import com.smnexstudio.panelglass.core.data.repo.GlossaryRepository
 import com.smnexstudio.panelglass.core.data.cache.PatchCache
 import androidx.lifecycle.viewModelScope
+import com.smnexstudio.panelglass.core.data.prefs.NavigationAllowList
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.HistoryRepository
 import com.smnexstudio.panelglass.core.data.repo.MangaStorage
@@ -202,6 +203,8 @@ class SettingsViewModel @Inject constructor(
     private val blockLists: BlockListUpdater,
     private val backups: AppBackup,
     private val browsing: BrowsingData,
+    /** The hosts the reader may move to by itself: the row on the Reader page is the way to take them all back. */
+    private val allowedHosts: NavigationAllowList,
 ) : ViewModel() {
     val settings: StateFlow<Settings> = repo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
     val keys: StateFlow<Set<EngineId>> = registry.observeKeys().stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
@@ -450,6 +453,9 @@ class SettingsViewModel @Inject constructor(
     fun setPrivateWindowTint(t: com.smnexstudio.panelglass.core.model.PrivateWindowTint) =
         viewModelScope.launch { repo.setPrivateWindowTint(t) }
     fun clearHistory() = viewModelScope.launch { history.clear() }
+
+    /** Forgets every host the reader may move to by itself, so the bar comes back for all of them. */
+    fun clearAllowedHosts() = viewModelScope.launch { allowedHosts.clear() }
 
     /** What each Studio manga takes on the phone; null until measured (it walks the page files). */
     val studioStorage = MutableStateFlow<List<MangaStorage>?>(null)

@@ -1168,6 +1168,10 @@
     <string name="reader_nav_prompt">Diese Seite möchte dich automatisch zu %1$s weiterleiten.</string>
     <string name="reader_nav_allow_once">Einmal zulassen</string>
     <string name="reader_nav_allow_always">Diese Website immer zulassen</string>
+    <!-- Settings › Reader: the hosts the bar above has been answered "always allow" for, and the way back. -->
+    <string name="set_allowed_hosts">Seiten, die dich weiterleiten dürfen</string>
+    <string name="set_allowed_hosts_note">Du hast in der fragenden Leiste „immer zulassen“ gewählt. Alle vergessen, und jede fragt erneut.</string>
+    <string name="set_allowed_hosts_forget">Alle vergessen</string>
     <string name="studio_delete_refused_title">Löschen nicht möglich</string>
     <string name="studio_delete_refused_body">%1$d Seitenordner konnten nicht in den Papierkorb verschoben werden. Es wurde nichts gelöscht, deine Seiten sind noch da. Versuch es erneut und schaffe zuerst etwas Speicherplatz auf dem Handy, falls es wieder passiert.</string>
     <string name="reason_no_model">Für diese Engine ist kein Modell eingestellt</string>

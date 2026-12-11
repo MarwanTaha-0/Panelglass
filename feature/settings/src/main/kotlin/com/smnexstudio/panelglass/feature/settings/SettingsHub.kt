@@ -179,6 +179,7 @@ private fun settingsIndex(vm: SettingsViewModel): List<SearchHit> {
         hits(SettingsPage.READER, listOf(
             pageTitle(SettingsPage.READER), s(UiR.string.settings_fonts), s(UiR.string.set_page_translate_into), s(UiR.string.block_ads),
             s(UiR.string.set_block_lists), s(UiR.string.settings_history), s(UiR.string.set_cache_title),
+            s(UiR.string.set_allowed_hosts),
         )) +
         hits(SettingsPage.STUDIO, listOf(
             pageTitle(SettingsPage.STUDIO), s(UiR.string.studio_only_charging), s(UiR.string.set_export_folder), s(UiR.string.set_my_fonts),

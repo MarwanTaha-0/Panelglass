@@ -1141,6 +1141,10 @@
     <string name="reader_nav_prompt">此页面想自动带你前往 %1$s。</string>
     <string name="reader_nav_allow_once">仅允许一次</string>
     <string name="reader_nav_allow_always">始终允许此网站</string>
+    <!-- Settings › Reader: the hosts the bar above has been answered "always allow" for, and the way back. -->
+    <string name="set_allowed_hosts">可以自动带你跳转的网站</string>
+    <string name="set_allowed_hosts_note">你在询问栏里选了“始终允许”。全部忘记后，每个网站都会重新询问。</string>
+    <string name="set_allowed_hosts_forget">全部忘记</string>
     <string name="studio_delete_refused_title">未能删除</string>
     <string name="studio_delete_refused_body">无法将 %1$d 个页面文件夹移入回收站，因此没有删除任何内容，页面仍在原处。请重试；如果问题再次出现，请先释放手机存储空间。</string>
     <string name="reason_no_model">这个引擎还没有设置模型</string>

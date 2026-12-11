@@ -1228,6 +1228,10 @@
     <string name="reader_nav_prompt">Эта страница хочет автоматически перейти на %1$s.</string>
     <string name="reader_nav_allow_once">Разрешить один раз</string>
     <string name="reader_nav_allow_always">Всегда разрешать этому сайту</string>
+    <!-- Settings › Reader: the hosts the bar above has been answered "always allow" for, and the way back. -->
+    <string name="set_allowed_hosts">Сайты, которым можно вас перенаправлять</string>
+    <string name="set_allowed_hosts_note">Вы выбрали «всегда разрешать» в панели запроса. Забыть все, и каждый спросит снова.</string>
+    <string name="set_allowed_hosts_forget">Забыть все</string>
     <string name="studio_delete_refused_title">Не удалось удалить</string>
     <string name="studio_delete_refused_body">Не удалось переместить папки страниц (%1$d) в корзину, поэтому ничего не удалено и страницы остались на месте. Попробуйте ещё раз. Если проблема повторится, сначала освободите место на телефоне.</string>
     <string name="reason_no_model">Для этого движка не выбрана модель</string>

@@ -1144,6 +1144,10 @@
     <string name="reader_nav_prompt">Trang này muốn tự chuyển bạn đến %1$s.</string>
     <string name="reader_nav_allow_once">Cho phép một lần</string>
     <string name="reader_nav_allow_always">Luôn cho phép trang web này</string>
+    <!-- Settings › Reader: the hosts the bar above has been answered "always allow" for, and the way back. -->
+    <string name="set_allowed_hosts">Trang web được phép tự chuyển bạn đi</string>
+    <string name="set_allowed_hosts_note">Bạn đã chọn “luôn cho phép” ở thanh hỏi. Quên tất cả thì mỗi trang sẽ hỏi lại.</string>
+    <string name="set_allowed_hosts_forget">Quên tất cả</string>
     <string name="studio_delete_refused_title">Không thể xóa</string>
     <string name="studio_delete_refused_body">Không thể chuyển %1$d thư mục trang vào thùng rác, nên chưa có gì bị xóa và các trang vẫn ở nguyên chỗ cũ. Hãy thử lại; nếu vẫn gặp lỗi, trước tiên hãy giải phóng dung lượng trên điện thoại.</string>
     <string name="reason_no_model">Chưa đặt mô hình nào cho công cụ này</string>

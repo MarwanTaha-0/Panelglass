@@ -1168,6 +1168,10 @@
     <string name="reader_nav_prompt">Questa pagina vuole reindirizzarti automaticamente a %1$s.</string>
     <string name="reader_nav_allow_once">Consenti una volta</string>
     <string name="reader_nav_allow_always">Consenti sempre questo sito</string>
+    <!-- Settings › Reader: the hosts the bar above has been answered "always allow" for, and the way back. -->
+    <string name="set_allowed_hosts">Siti che possono reindirizzarti</string>
+    <string name="set_allowed_hosts_note">Hai risposto «consenti sempre» nella barra che chiede. Dimentica tutti e ognuno chiederà di nuovo.</string>
+    <string name="set_allowed_hosts_forget">Dimentica tutti</string>
     <string name="studio_delete_refused_title">Eliminazione non riuscita</string>
     <string name="studio_delete_refused_body">Non è stato possibile spostare %1$d cartelle di pagine nel cestino, quindi non è stato eliminato nulla e le tue pagine sono ancora al loro posto. Riprova e, se succede ancora, libera prima spazio sul telefono.</string>
     <string name="reason_no_model">Nessun modello è impostato per questo motore</string>

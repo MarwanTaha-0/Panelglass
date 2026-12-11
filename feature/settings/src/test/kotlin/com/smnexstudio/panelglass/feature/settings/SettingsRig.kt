@@ -11,6 +11,7 @@ import com.smnexstudio.panelglass.core.data.cache.PatchCache
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.repo.GlossaryRepository
 import com.smnexstudio.panelglass.core.data.download.SystemDownloads
+import com.smnexstudio.panelglass.core.data.prefs.NavigationAllowList
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.HistoryRepository
 import com.smnexstudio.panelglass.core.data.repo.SfxCacheRepository
@@ -129,6 +130,8 @@ internal class SettingsRig(private val context: Context) {
 
                 override suspend fun bytes(): Long = browsingBytes
             },
+            // The stored answer to the reader's "always allow" bar: the same file the real app reads.
+            NavigationAllowList.onDisk(context),
         ))
     }
 

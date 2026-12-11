@@ -1168,6 +1168,10 @@
     <string name="reader_nav_prompt">Esta página quer redirecionar você automaticamente para %1$s.</string>
     <string name="reader_nav_allow_once">Permitir uma vez</string>
     <string name="reader_nav_allow_always">Sempre permitir este site</string>
+    <!-- Settings › Reader: the hosts the bar above has been answered "always allow" for, and the way back. -->
+    <string name="set_allowed_hosts">Sites que podem redirecionar você</string>
+    <string name="set_allowed_hosts_note">Você respondeu “sempre permitir” na barra que pergunta. Esquecer todos, e cada um volta a perguntar.</string>
+    <string name="set_allowed_hosts_forget">Esquecer todos</string>
     <string name="studio_delete_refused_title">Não foi possível excluir</string>
     <string name="studio_delete_refused_body">Não foi possível mover %1$d pastas de páginas para a lixeira, então nada foi excluído e suas páginas continuam no mesmo lugar. Tente novamente e, se acontecer outra vez, libere espaço no celular primeiro.</string>
     <string name="reason_no_model">Nenhum modelo está definido para este motor</string>

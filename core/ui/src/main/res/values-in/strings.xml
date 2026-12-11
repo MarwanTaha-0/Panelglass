@@ -1142,6 +1142,10 @@
     <string name="reader_nav_prompt">Halaman ini ingin mengarahkanmu ke %1$s secara otomatis.</string>
     <string name="reader_nav_allow_once">Izinkan sekali</string>
     <string name="reader_nav_allow_always">Selalu izinkan situs ini</string>
+    <!-- Settings › Reader: the hosts the bar above has been answered "always allow" for, and the way back. -->
+    <string name="set_allowed_hosts">Situs yang boleh mengarahkanmu</string>
+    <string name="set_allowed_hosts_note">Kamu memilih “selalu izinkan” di bilah yang bertanya. Lupakan semua, dan setiap situs akan bertanya lagi.</string>
+    <string name="set_allowed_hosts_forget">Lupakan semua</string>
     <string name="studio_delete_refused_title">Penghapusan gagal</string>
     <string name="studio_delete_refused_body">%1$d folder halaman tidak dapat dipindahkan ke sampah, jadi tidak ada yang dihapus dan halamanmu tetap seperti semula. Coba lagi, dan jika masih gagal, kosongkan ruang di ponsel terlebih dahulu.</string>
     <string name="reason_no_model">Mesin ini belum punya model</string>

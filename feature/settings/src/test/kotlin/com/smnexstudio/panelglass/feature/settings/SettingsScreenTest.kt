@@ -20,7 +20,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.data.prefs.NavigationAllowList
 import com.smnexstudio.panelglass.core.data.repo.ImportTarget
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.model.Chapter
@@ -346,6 +348,21 @@ class SettingsScreenTest {
         eventually { current().customBaseUrl == CustomProvider.OPENROUTER.baseUrl && current().modelFor(EngineId.CUSTOM) == "test-model" }
         assertEquals(CustomProvider.OPENROUTER.baseUrl, current().customBaseUrl)
         assertEquals("test-model", current().modelFor(EngineId.CUSTOM))
+    }
+
+    /**
+     * Settings › Reader › the allow list: the row is the way back from "always allow" for every host at once. The list is
+     * seeded before the screen is built, in the same file the reader writes.
+     */
+    @Test fun theAllowedHostsRowForgetsEveryHost() {
+        val reader = NavigationAllowList.onDisk(context)
+        reader.allow("comics.example.org")
+        reader.allow("www.ads.example.net")
+        screen()
+        open(UiR.string.nav_sites)
+        compose.onNodeWithText(s(UiR.string.set_allowed_hosts)).performScrollTo()
+        clickableWithText(s(UiR.string.set_allowed_hosts_forget)).tap()
+        eventually { !NavigationAllowList.onDisk(context).allows("comics.example.org") && !NavigationAllowList.onDisk(context).allows("www.ads.example.net") }
     }
 
     @Test fun clearingHistoryEmptiesIt() {

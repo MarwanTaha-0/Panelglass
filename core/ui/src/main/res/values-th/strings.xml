@@ -1141,6 +1141,10 @@
     <string name="reader_nav_prompt">หน้านี้ต้องการพาคุณไปที่ %1$s โดยอัตโนมัติ</string>
     <string name="reader_nav_allow_once">อนุญาตครั้งเดียว</string>
     <string name="reader_nav_allow_always">อนุญาตเว็บไซต์นี้เสมอ</string>
+    <!-- Settings › Reader: the hosts the bar above has been answered "always allow" for, and the way back. -->
+    <string name="set_allowed_hosts">ไซต์ที่พาคุณไปที่อื่นได้</string>
+    <string name="set_allowed_hosts_note">คุณเลือก “อนุญาตเสมอ” ในแถบที่ถาม ลืมทั้งหมดแล้วแต่ละไซต์จะถามอีกครั้ง</string>
+    <string name="set_allowed_hosts_forget">ลืมทั้งหมด</string>
     <string name="studio_delete_refused_title">ลบไม่สำเร็จ</string>
     <string name="studio_delete_refused_body">ย้ายโฟลเดอร์หน้า %1$d โฟลเดอร์ไปถังขยะไม่ได้ จึงไม่มีอะไรถูกลบ และหน้ายังอยู่ที่เดิม ลองอีกครั้ง หากยังเกิดปัญหา ให้เพิ่มพื้นที่ว่างในโทรศัพท์ก่อน</string>
     <string name="reason_no_model">ยังไม่ได้ตั้งโมเดลไว้สำหรับเอนจินนี้</string>

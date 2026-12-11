@@ -1168,6 +1168,10 @@
     <string name="reader_nav_prompt">यह पेज आपको अपने-आप %1$s पर ले जाना चाहता है।</string>
     <string name="reader_nav_allow_once">एक बार अनुमति दें</string>
     <string name="reader_nav_allow_always">इस साइट को हमेशा अनुमति दें</string>
+    <!-- Settings › Reader: the hosts the bar above has been answered "always allow" for, and the way back. -->
+    <string name="set_allowed_hosts">वे साइटें जो आपको रीडायरेक्ट कर सकती हैं</string>
+    <string name="set_allowed_hosts_note">जब पूछने वाली पट्टी आई थी तब आपने «हमेशा अनुमति दें» चुना था। सभी भूलें, और हर एक फिर पूछेगी।</string>
+    <string name="set_allowed_hosts_forget">सभी भूलें</string>
     <string name="studio_delete_refused_title">डिलीट नहीं हुआ</string>
     <string name="studio_delete_refused_body">%1$d पेज फ़ोल्डर ट्रैश में नहीं जा सके, इसलिए कुछ भी डिलीट नहीं हुआ और आपके पेज वहीं हैं। फिर कोशिश करें; अगर समस्या बनी रहे, तो पहले फ़ोन में जगह खाली करें।</string>
     <string name="reason_no_model">इस इंजन के लिए कोई मॉडल सेट नहीं है</string>

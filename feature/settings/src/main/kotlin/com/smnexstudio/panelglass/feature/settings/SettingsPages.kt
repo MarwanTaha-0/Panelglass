@@ -725,6 +725,14 @@ private fun ReaderPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                     LinearProgressIndicator(color = Tokens.Yellow, trackColor = Tokens.Border, modifier = Modifier.fillMaxWidth().padding(top = 10.dp, end = 8.dp))
                 }) else null,
             )
+            CardDivider()
+            // The other half of the same guard: the hosts the bar has already been answered "always allow" for. Until
+            // this row there was no way to see that a host was exempt, or to take the exemption back.
+            ActionRow(
+                stringResource(UiR.string.set_allowed_hosts), stringResource(UiR.string.set_allowed_hosts_note),
+                // Its own word, not the page's plain "Clear": three rows here clear three different things.
+                stringResource(UiR.string.set_allowed_hosts_forget), Tokens.ErrorText, onAction = { vm.clearAllowedHosts() },
+            )
         }
 
         SectionLabel(stringResource(UiR.string.set_history_section))

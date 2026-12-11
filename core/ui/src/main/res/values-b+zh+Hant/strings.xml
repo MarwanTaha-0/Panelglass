@@ -1141,6 +1141,10 @@
     <string name="reader_nav_prompt">此頁面想自動帶你前往 %1$s。</string>
     <string name="reader_nav_allow_once">僅允許一次</string>
     <string name="reader_nav_allow_always">永遠允許此網站</string>
+    <!-- Settings › Reader: the hosts the bar above has been answered "always allow" for, and the way back. -->
+    <string name="set_allowed_hosts">可以自動帶你跳轉的網站</string>
+    <string name="set_allowed_hosts_note">你在詢問列上選了「永遠允許」。全部忘記後，每個網站都會重新詢問。</string>
+    <string name="set_allowed_hosts_forget">全部忘記</string>
     <string name="studio_delete_refused_title">無法刪除</string>
     <string name="studio_delete_refused_body">無法將 %1$d 個頁面資料夾移至垃圾桶，因此沒有刪除任何內容，頁面仍在原處。請再試一次；若問題持續，請先釋出手機儲存空間。</string>
     <string name="reason_no_model">這個引擎還沒有設定模型</string>

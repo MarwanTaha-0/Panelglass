@@ -1030,6 +1030,10 @@
     <string name="reader_nav_prompt">الصفحة دي عايزة تنقلك لوحدها لـ %1$s.</string>
     <string name="reader_nav_allow_once">سماح مرة واحدة</string>
     <string name="reader_nav_allow_always">سماح لهذا الموقع دايمًا</string>
+    <!-- Settings › Reader: the hosts the bar above has been answered "always allow" for, and the way back. -->
+    <string name="set_allowed_hosts">مواقع مسموح لها تنقّلك</string>
+    <string name="set_allowed_hosts_note">قلت «سماح دايمًا» في الشريط اللي بيسأل. انسَ الكل، وكل واحد فيهم هيسأل تاني.</string>
+    <string name="set_allowed_hosts_forget">انسَ الكل</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">الصفحات القادمة متوقفة هنا</string>
     <string name="set_patch_quality_title">جودة الرسم</string>

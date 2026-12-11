@@ -1168,6 +1168,10 @@
     <string name="reader_nav_prompt">Cette page veut vous rediriger automatiquement vers %1$s.</string>
     <string name="reader_nav_allow_once">Autoriser une fois</string>
     <string name="reader_nav_allow_always">Toujours autoriser ce site</string>
+    <!-- Settings › Reader: the hosts the bar above has been answered "always allow" for, and the way back. -->
+    <string name="set_allowed_hosts">Sites autorisés à vous rediriger</string>
+    <string name="set_allowed_hosts_note">Vous avez répondu « toujours autoriser » dans la barre qui demande. Tout oublier, et chacun redemandera.</string>
+    <string name="set_allowed_hosts_forget">Tout oublier</string>
     <string name="studio_delete_refused_title">Suppression impossible</string>
     <string name="studio_delete_refused_body">Impossible de déplacer %1$d dossiers de pages dans la corbeille. Rien n’a été supprimé et vos pages sont toujours là. Réessayez et, si le problème persiste, libérez d’abord de l’espace sur le téléphone.</string>
     <string name="reason_no_model">Aucun modèle n’est choisi pour ce moteur</string>

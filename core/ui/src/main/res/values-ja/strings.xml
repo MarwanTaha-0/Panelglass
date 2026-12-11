@@ -1141,6 +1141,10 @@
     <string name="reader_nav_prompt">このページは自動的に %1$s へ移動しようとしています。</string>
     <string name="reader_nav_allow_once">今回のみ許可</string>
     <string name="reader_nav_allow_always">このサイトを常に許可</string>
+    <!-- Settings › Reader: the hosts the bar above has been answered "always allow" for, and the way back. -->
+    <string name="set_allowed_hosts">自動で移動してよいサイト</string>
+    <string name="set_allowed_hosts_note">確認バーで「常に許可」を選んだサイトです。すべて忘れると、どれももう一度確認します。</string>
+    <string name="set_allowed_hosts_forget">すべて忘れる</string>
     <string name="studio_delete_refused_title">削除できませんでした</string>
     <string name="studio_delete_refused_body">%1$d 個のページフォルダをゴミ箱に移動できなかったため、何も削除されていません。ページは元の場所にあります。もう一度お試しください。繰り返し失敗する場合は、まずスマートフォンの空き容量を増やしてください。</string>
     <string name="reason_no_model">このエンジンにはモデルが設定されていません</string>
