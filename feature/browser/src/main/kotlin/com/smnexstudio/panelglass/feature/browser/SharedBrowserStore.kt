@@ -128,7 +128,9 @@ class SharedBrowserStore(
                 cache = {
                     withContext(Dispatchers.Main) {
                         val live = currentWebView()
-                        if (live != null) live.clearCache(true) else WebView(app).clearCache(true)
+                        // One built for the call and destroyed again, as the parked close already does: the WebView
+                        // this used to build was never destroyed and stayed alive after the window it belonged to.
+                        if (live != null) live.clearCache(true) else clearCacheWithAThrowawayWebView(app)
                     }
                 },
                 history = {
