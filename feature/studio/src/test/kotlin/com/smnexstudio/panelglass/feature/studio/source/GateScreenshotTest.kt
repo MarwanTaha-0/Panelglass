@@ -762,7 +762,9 @@ class GateScreenshotTest {
         val pictures = (1..3).map { WebPicture("https://images.example/$it.jpg", "Picture $it") }
         val thumb = Bitmap.createBitmap(60, 90, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFB9C4D6.toInt()) }
         compose.setContent {
-            PanelglassTheme(AppTheme.DEFAULT) {
+            // LocalizedFrame, not PanelglassTheme: Robolectric's window keeps a left-to-right direction under the Arabic
+            // qualifier, so a frame drawn through the theme alone would place every row from the left.
+            LocalizedFrame(AppTheme.DEFAULT) {
                 Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
                     GateSheetBody(
                         questions = listOf(BatchPreflight.Question.CoverChoice(6)),
