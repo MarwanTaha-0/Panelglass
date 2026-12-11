@@ -49,10 +49,6 @@ subprojects {
             // Every JVM test task runs Robolectric against the copied runtimes and never the network (see above).
             dependsOn(copyRobolectricRuntime)
             systemProperty("robolectric.offline", "true")
-            // A cache hit brings back the JUnit results but not a file a test wrote, and the
-            // pictures the screenshot tasks draw are what CI uploads: declared here so a hit
-            // restores them instead of leaving the job with nothing to upload.
-            outputs.dir(layout.buildDirectory.dir("screenshots"))
             systemProperty("robolectric.dependency.dir", robolectricRuntimeDir.get().asFile.absolutePath)
             extensions.configure<JacocoTaskExtension> {
                 // Robolectric loads the classes under test through its own class loader.
