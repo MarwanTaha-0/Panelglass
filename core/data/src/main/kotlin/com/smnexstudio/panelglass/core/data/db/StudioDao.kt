@@ -36,16 +36,31 @@ data class ChapterSummary(
 interface StudioDao {
     // ---- manga -----------------------------------------------------------------------------------
 
+    /**
+     * The library list: every series with what its card says.
+     *
+     * The three counts come from two grouped passes over the chapters and the pages, not from a subquery per series per
+     * count. The old shape ran three correlated counts for every series - the page count and the reviewed count each
+     * walked every page of that series - so the list cost three passes over the whole page table every time a page
+     * changed, and a page changes after every page a batch translates. One pass over each table answers all of them.
+     * The cover is still a per-series lookup: it is one row by an indexed column, ordered by the chapter's own place.
+     */
     @Query(
         """
         SELECT m.*,
-          (SELECT COUNT(*) FROM studio_chapter c WHERE c.mangaId = m.id) AS chapterCount,
-          (SELECT COUNT(*) FROM studio_page p JOIN studio_chapter c ON p.chapterId = c.id WHERE c.mangaId = m.id) AS pageCount,
-          (SELECT COUNT(*) FROM studio_page p JOIN studio_chapter c ON p.chapterId = c.id
-             WHERE c.mangaId = m.id AND p.stages LIKE '%REVIEWED%') AS reviewedCount,
-          (SELECT p.file FROM studio_page p JOIN studio_chapter c ON p.chapterId = c.id
-             WHERE c.mangaId = m.id ORDER BY c.sortOrder, p.`index` LIMIT 1) AS coverFile
-        FROM studio_manga m ORDER BY m.createdAt DESC, m.id DESC
+          COALESCE(c.chapterCount, 0) AS chapterCount,
+          COALESCE(p.pageCount, 0) AS pageCount,
+          COALESCE(p.reviewedCount, 0) AS reviewedCount,
+          (SELECT pg.file FROM studio_page pg JOIN studio_chapter ch ON pg.chapterId = ch.id
+             WHERE ch.mangaId = m.id ORDER BY ch.sortOrder, pg.`index` LIMIT 1) AS coverFile
+        FROM studio_manga m
+        LEFT JOIN (SELECT c0.mangaId AS mangaId, COUNT(*) AS chapterCount
+                     FROM studio_chapter c0 GROUP BY c0.mangaId) c ON c.mangaId = m.id
+        LEFT JOIN (SELECT ch0.mangaId AS mangaId, COUNT(*) AS pageCount,
+                     SUM(CASE WHEN pg0.stages LIKE '%REVIEWED%' THEN 1 ELSE 0 END) AS reviewedCount
+                     FROM studio_page pg0 JOIN studio_chapter ch0 ON pg0.chapterId = ch0.id
+                     GROUP BY ch0.mangaId) p ON p.mangaId = m.id
+        ORDER BY m.createdAt DESC, m.id DESC
         """,
     )
     fun observeMangas(): Flow<List<MangaSummary>>
