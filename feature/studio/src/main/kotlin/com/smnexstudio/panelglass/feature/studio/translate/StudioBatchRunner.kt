@@ -856,6 +856,9 @@ class StudioBatchRunner @Inject constructor(
     }
 
     private fun finish(q: BatchQueue) {
+        // A batch he put away while its last chapter was finishing stays put away: the drive's own end publishes the
+        // queue once more, and doing that over the null his answer left brought the summary back from the dead.
+        if (_queue.value == null) return
         val done = q.items.indices.fold(q) { acc, i ->
             if (acc.items[i].status == BatchStatus.QUEUED) acc.withStatus(i, BatchStatus.CANCELLED) else acc
         }

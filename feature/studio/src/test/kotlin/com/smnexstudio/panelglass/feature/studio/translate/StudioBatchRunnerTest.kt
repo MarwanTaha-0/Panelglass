@@ -671,14 +671,20 @@ class StudioBatchRunnerTest {
         val good = chapter(1)
         stages.failOn += "p3"
         val runner = runnerFor(translator())
-        runner.start(listOf(broken, good))
+        // A batch always carries where its chapters were copied from, which is where a row's name comes from now: a
+        // chapter the Studio holds under no title of its own used to be named by the id it was filed under.
+        val sources = mapOf(
+            broken to BatchSource(uri = "content://tree/Ch 001", name = "Ch 001", series = "M", format = "FOLDER"),
+            good to BatchSource(uri = "content://tree/Ch 002", name = "Ch 002", series = "M", format = "FOLDER"),
+        )
+        runner.start(listOf(broken, good), sources = sources)
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
         assertEquals(listOf(BatchStatus.FAILED, BatchStatus.DONE), runner.queue.value!!.items.map { it.status })
         val problem = settings.studioProblems().single()
         assertEquals(broken, problem.chapterId)
         assertEquals(ProblemKind.PAGES_FAILED, problem.kind)
         assertEquals(1, problem.pages)
-        assertTrue("the chapter is named for the sheet", problem.chapter.isNotEmpty())
+        assertEquals("the chapter is named for the sheet by its source, not by an id", "Ch 001", problem.chapter)
         assertTrue(translated(good))
     }
 
@@ -754,6 +760,9 @@ class StudioBatchRunnerTest {
         runner.start(listOf(only))
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
 
+        // The status is published before the row is written - the screen shows the chapter's state first - so the test
+        // waits for the row rather than reading the list the moment the queue goes quiet.
+        withTimeout(5_000) { while (settings.studioProblems().isEmpty()) delay(10) }
         val problem = settings.studioProblems().single()
         assertEquals(ProblemKind.PAGES_FAILED, problem.kind)
         assertEquals("the engine's own reason", "Watchdog: translate 50s", problem.detail)
@@ -1079,6 +1088,9 @@ class StudioBatchRunnerTest {
 
         runner.dismissForGood()
         assertNull(runner.queue.value)
+        // The record is cleared on the runner's own coroutine, as every record write is: the test waits for the clear
+        // rather than reading the store in the same breath as the answer.
+        withTimeout(5_000) { while (settings.studioBatch() != null) delay(10) }
         assertNull(settings.studioBatch())
     }
 

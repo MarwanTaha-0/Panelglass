@@ -8,6 +8,7 @@ import com.smnexstudio.panelglass.core.model.BatchSource
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
+import com.smnexstudio.panelglass.feature.studio.importer.ImportRefused
 import com.smnexstudio.panelglass.feature.studio.importer.StudioImporter
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
@@ -70,9 +71,20 @@ class BatchCopy @Inject constructor(
         val sources = HashMap<Long, BatchSource>()
         val copied = try {
             chapters.copy(madeManga = existing == null, chosen = chosen, onProgress = onProgress) { chapter ->
-                val staging = when (chapter.format) {
-                    ChapterFormat.FOLDER -> importer.images(scan.pages(chapter)) { _, _ -> }
-                    else -> importer.archive(chapter.uri) { _, _ -> }
+                val staging = try {
+                    when (chapter.format) {
+                        ChapterFormat.FOLDER -> importer.images(scan.pages(chapter)) { _, _ -> }
+                        else -> importer.archive(chapter.uri) { _, _ -> }
+                    }
+                } catch (e: ImportRefused) {
+                    // The importer refuses a chapter it could stage no page of rather than answering with an empty one, so
+                    // a chapter that holds nothing readable arrives here as an exception. It is the same chapter this
+                    // callback is for: it is handed back, and the batch carries on with the rest.
+                    if (e.reason == ImportRefused.Reason.NO_PAGES) {
+                        onDropped(chapter)
+                        return@copy null
+                    }
+                    throw e
                 }
                 skipped += staging.skipped.size
                 val pages = staging.pages.map { it.page }

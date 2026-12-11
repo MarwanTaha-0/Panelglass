@@ -7,6 +7,7 @@ import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.model.BatchSource
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.Manga
+import com.smnexstudio.panelglass.feature.studio.importer.ImportRefused
 import com.smnexstudio.panelglass.feature.studio.importer.StudioImporter
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -45,9 +46,16 @@ class SourceCopier @Inject constructor(
 ) : ChapterCopier {
     override suspend fun copy(source: BatchSource, mangaId: Long?): Long? {
         val chapter = source.chapter() ?: return null
-        val staging = when (chapter.format) {
-            ChapterFormat.FOLDER -> importer.images(scan.pages(chapter)) { _, _ -> }
-            else -> importer.archive(chapter.uri) { _, _ -> }
+        // A chapter it can stage no page of is refused rather than answered empty: the contract here is a null, so the
+        // batch records that chapter and goes on instead of the whole drive dying on it.
+        val staging = try {
+            when (chapter.format) {
+                ChapterFormat.FOLDER -> importer.images(scan.pages(chapter)) { _, _ -> }
+                else -> importer.archive(chapter.uri) { _, _ -> }
+            }
+        } catch (e: ImportRefused) {
+            if (e.reason == ImportRefused.Reason.NO_PAGES) return null
+            throw e
         }
         val pages = staging.pages.map { it.page }
         if (pages.isEmpty()) return null
