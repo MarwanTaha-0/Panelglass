@@ -164,6 +164,28 @@ class GateScreenshotTest {
         capture("gate-cover")
     }
 
+    /**
+     * The same grid in Arabic: the captions under the tiles are the thing the fold cuts, and where a caption sits is the
+     * one part of this that a different language can move.
+     */
+    @Test
+    @Config(qualifiers = "ar-rEG-ldrtl-w411dp-h914dp-xxhdpi")
+    fun theCoverGridIsDrawnInArabicToo() {
+        val covers = (1..6).map { CoverCandidate(Uri.parse("content://mihon/cover-$it.jpg"), "Chapter $it") }
+        compose.setContent {
+            LocalizedFrame {
+                Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
+                    GateSheetBody(
+                        questions = listOf(BatchPreflight.Question.CoverChoice(6)),
+                        covers = covers,
+                        chosenCover = CoverPick.FromFolder(covers[2].uri),
+                    )
+                }
+            }
+        }
+        capture("gate-cover-ar")
+    }
+
     /** The same question with nothing ringed, which is the state the sheet opens in and a different button. */
     /** The screen when no catalogue answered: the subtitle stays true, and the line under it says what happened. */
     @Test
