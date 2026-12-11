@@ -1,7 +1,6 @@
 package com.smnexstudio.panelglass.feature.library
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.PushPin
@@ -76,7 +74,6 @@ import com.smnexstudio.panelglass.core.ui.themeBackground
 import com.smnexstudio.panelglass.core.ui.numberedString
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.graphics.Color
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -179,7 +176,7 @@ fun LibraryScreen(
                 else -> onOpenPrivate(searchUrl(query))
             }
         }
-        parked?.let { url -> PrivateReturnMarker(url, onClick = { onOpenPrivate(url) }, onClose = onClosePrivate) }
+        parked?.let { url -> PrivateReturnMarker(onClick = { onOpenPrivate(url) }, onClose = onClosePrivate) }
         SearchField(
             value = query, onValueChange = { query = it }, placeholder = stringResource(UiR.string.library_search),
             // A typed address goes to the reader, which is a window of its own and leaves a parked page alone.

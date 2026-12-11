@@ -69,7 +69,10 @@ class LibrarySitesArabicRtlTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private lateinit var rig: SitesRig
 
-    @After fun closeTheDatabase() = rig.db.close()
+    /** Guarded: a setup that failed leaves nothing to close, and the real failure should be the one reported. */
+    @After fun closeTheDatabase() {
+        if (::rig.isInitialized) rig.db.close()
+    }
 
     @Test
     fun aSavedSiteIsLaidOutRightToLeft() {
@@ -100,7 +103,10 @@ class LibrarySitesEnglishRtlTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private lateinit var rig: SitesRig
 
-    @After fun closeTheDatabase() = rig.db.close()
+    /** Guarded: a setup that failed leaves nothing to close, and the real failure should be the one reported. */
+    @After fun closeTheDatabase() {
+        if (::rig.isInitialized) rig.db.close()
+    }
 
     @Test
     fun aSavedSiteIsLaidOutLeftToRight() {

@@ -2,7 +2,6 @@ package com.smnexstudio.panelglass.feature.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,7 +44,7 @@ import com.smnexstudio.panelglass.core.ui.R as UiR
  * only thing standing between a stepped-out session and a wiped one, and it has never been looked at.
  */
 @Composable
-internal fun PrivateReturnMarker(url: String, onClick: () -> Unit, onClose: () -> Unit) {
+internal fun PrivateReturnMarker(onClick: () -> Unit, onClose: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
             .clip(RoundedCornerShape(12.dp)).background(Tokens.Ink)
