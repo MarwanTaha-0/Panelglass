@@ -303,11 +303,11 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
      * delete did not happen, instead of finding half a series in the trash and the rest of it destroyed later.
      */
     private fun refuseDelete(entryId: String, moved: List<String>, failed: List<String>): Nothing {
-        val back = files.restoreFromTrash(entryId, moved)
+        val stuck = files.restoreFromTrash(entryId, moved)
         // The entry is dropped only when everything came back: a folder left inside it is the only copy of that page's
         // art, and deleting the entry would destroy it. A rename back is the same filesystem the move came from, so
         // this is the rare case of a card that went read-only mid-delete, not a full one.
-        if (back == moved.size) files.deleteTrashEntry(entryId)
+        if (stuck.isEmpty()) files.deleteTrashEntry(entryId)
         throw StudioDeleteRefused(failed)
     }
 
