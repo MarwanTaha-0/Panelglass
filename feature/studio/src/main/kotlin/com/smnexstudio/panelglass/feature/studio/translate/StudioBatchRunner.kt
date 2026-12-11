@@ -359,31 +359,29 @@ class StudioBatchRunner @Inject constructor(
     }
 
     /**
-     * Drops every working copy a stored batch does not need on disk right now, and answers how many it dropped: the
-     * chapter it saved but a kill left behind, and every chapter it has not reached yet.
+     * Drops the working copies a stored batch no longer needs on disk right now, and answers how many it dropped: the
+     * chapters already written into the library, and the ones the user stopped.
      *
      * A batch keeps one chapter's pages at a time. The chapter the record is on keeps its copy, because that is where a
-     * resume starts page by page; the rest are copied back in from the tree when the batch reaches them, which is what
-     * keeps a whole series from sitting in app storage. Runs on the Studio's first open, where nothing can be running,
-     * and only reads what the record says: a chapter it does not name is not touched.
+     * resume starts page by page; a chapter that failed part-way keeps its own too, so trying it again carries on from
+     * the page it stopped on instead of paying the engine for every page a second time; and the rest are copied back in
+     * from the tree when the batch reaches them, which is what keeps a whole series from sitting in app storage. Runs on
+     * the Studio's first open, where nothing can be running, and only reads what the record says: a chapter it does not
+     * name is not touched.
      */
     suspend fun sweepWorkingCopies(): Int {
         if (_queue.value?.active == true || job?.isActive == true) return 0
         val saved = settings.studioBatch() ?: return 0
         val onDisk = if (saved.active) saved.items.getOrNull(saved.current)?.chapterId else null
         var removed = 0
-        var next = saved
-        saved.items.forEachIndexed { index, item ->
-            if (item.chapterId == onDisk || repo.getChapter(item.chapterId) == null) return@forEachIndexed
+        saved.items.forEach { item ->
+            if (item.chapterId == onDisk || repo.getChapter(item.chapterId) == null) return@forEach
+            // Only a chapter whose work is over loses its copy: one already in the library, and one the user stopped.
+            // Anything else is work in progress, and dropping it would make the next attempt start from page one.
+            if (item.status != BatchStatus.DONE && item.status != BatchStatus.CANCELLED) return@forEach
             release(item.chapterId)
             removed++
-            // A chapter that was saved stays done: it is in the library, and its copy was only what a kill left behind.
-            // A paused batch is not a batch that was killed, though: the chapters behind the pause have no copy because
-            // the batch has not reached them yet, not because something was lost, so a paused record keeps its statuses
-            // and a waiting chapter goes on reading as waiting instead of as broken.
-            if (item.status != BatchStatus.DONE && !saved.paused) next = next.withStatus(index, BatchStatus.NEEDS_COPY)
         }
-        if (next != saved) settings.setStudioBatch(next)
         return removed
     }
 

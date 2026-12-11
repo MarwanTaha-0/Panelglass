@@ -324,7 +324,7 @@ class StudioBatchRunnerTest {
         assertEquals(1, repo.pageList(only).size)
     }
 
-    @Test fun theStudioKeepsOnlyTheChapterTheBatchIsOn() = runBlocking<Unit> {
+    @Test fun theStudioKeepsTheCopiesItsBatchStillNeeds() = runBlocking<Unit> {
         val saved = chapter(1)
         val onIt = chapter(1)
         val later = chapter(1)
@@ -335,17 +335,17 @@ class StudioBatchRunnerTest {
                 .withStatus(2, BatchStatus.QUEUED),
         )
         val runner = runnerFor(translator())
-        assertEquals("the chapter the batch is on is the only one left", 2, runner.sweepWorkingCopies())
+        assertEquals("only the chapter that is in the library loses its copy", 1, runner.sweepWorkingCopies())
         assertNull("the saved chapter's copy is gone", repo.getChapter(saved))
         assertNotNull("the chapter the batch is on keeps its pages, page by page", repo.getChapter(onIt))
-        assertNull("the chapter it has not reached is copied in when it gets there", repo.getChapter(later))
-        assertEquals(BatchStatus.NEEDS_COPY, settings.studioBatch()!!.items[2].status)
+        assertNotNull("a chapter with work left keeps its pages: the copy is what another attempt carries on from", repo.getChapter(later))
+        assertEquals("and nothing is left marked as needing a copy", BatchStatus.QUEUED, settings.studioBatch()!!.items[2].status)
         assertEquals("and the saved chapter stays done: it is in the library", BatchStatus.DONE, settings.studioBatch()!!.items[0].status)
     }
 
     @Test fun aPausedBatchLeavesItsWaitingChaptersWaiting() = runBlocking<Unit> {
         // A pause is not a kill: the chapters behind it were never copied, so the sweep must not report them as broken
-        // work. What it still does is drop the copies the batch left behind.
+        // work. What it still does is drop the copy of the chapter the pause came after, which is in the library now.
         val saved = chapter(1)
         val onIt = chapter(1)
         val later = chapter(1)
@@ -356,8 +356,9 @@ class StudioBatchRunnerTest {
                 .withStatus(2, BatchStatus.QUEUED),
         )
         val runner = runnerFor(translator())
-        assertEquals("the stray copies still go", 2, runner.sweepWorkingCopies())
+        assertEquals("the copy of the chapter already in the library goes", 1, runner.sweepWorkingCopies())
         assertNotNull("the paused chapter keeps the pages it is resumed from", repo.getChapter(onIt))
+        assertNotNull("and so does one still waiting its turn", repo.getChapter(later))
         assertEquals("and the one behind it is still only waiting", BatchStatus.QUEUED, settings.studioBatch()!!.items[2].status)
         assertTrue("the record is still the paused one", settings.studioBatch()!!.paused)
     }
