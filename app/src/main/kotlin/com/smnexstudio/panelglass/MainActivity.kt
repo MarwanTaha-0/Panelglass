@@ -572,8 +572,8 @@ private fun PanelglassMain(
                 composable(Routes.SITES) {
                     Column(tabPadding) {
                         LibraryScreen(
-                            onOpen = { nav.navigate(Routes.reader(it)) },
-                            onOpenSite = { site -> nav.navigate(Routes.reader(site.url, siteId = site.id)) },
+                            onOpen = { nav.navigate(Routes.reader(it)) { launchSingleTop = true } },
+                            onOpenSite = { site -> nav.navigate(Routes.reader(site.url, siteId = site.id)) { launchSingleTop = true } },
                             onOpenPrivate = { url ->
                                 // The window starts clean before it opens: on a device without profiles the app's jar
                                 // is shared with ordinary browsing, so the clear has to run here, before the page's
@@ -600,7 +600,7 @@ private fun PanelglassMain(
                         )
                     }
                 }
-                composable(Routes.HISTORY) { Column(tabPadding) { HistoryScreen(onOpen = { nav.navigate(Routes.reader(it)) }) } }
+                composable(Routes.HISTORY) { Column(tabPadding) { HistoryScreen(onOpen = { nav.navigate(Routes.reader(it)) { launchSingleTop = true } }) } }
                 composable(Routes.STUDIO) {
                     Column(tabPadding) {
                         StudioHomeScreen(
