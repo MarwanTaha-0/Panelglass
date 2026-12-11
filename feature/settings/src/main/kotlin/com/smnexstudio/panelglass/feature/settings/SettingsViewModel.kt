@@ -279,6 +279,20 @@ class SettingsViewModel @Inject constructor(
     private var backupStop: StopSignal? = null
 
     /**
+     * Which save, read or restore the page's state belongs to.
+     *
+     * The two rows on the page stay tappable while a file is being written or read, so a second one could start before
+     * the first finished: the older one then wrote its result over the newer one's, and its own `finally` cleared the
+     * newer one's stop, which left the Cancel on the running work doing nothing. Only the newest operation answers.
+     */
+    private var backupRun = 0
+
+    /** Writes [state] for operation [run], unless a newer save, read or restore has taken the page over since. */
+    private fun show(run: Int, state: BackupUi) {
+        if (run == backupRun) _backup.value = state
+    }
+
+    /**
      * A fresh stop per operation, swappable in tests the way [SettingsRepository.now] is: a test can hand in a signal it
      * has already asked and read the answer without racing the work.
      */
@@ -294,22 +308,23 @@ class SettingsViewModel @Inject constructor(
     fun saveBackup(target: Uri) {
         val stop = newStop()
         backupStop = stop
+        val run = ++backupRun
         viewModelScope.launch {
-            _backup.value = BackupUi.Working
-            _backup.value = try {
+            show(run, BackupUi.Working)
+            val result = try {
                 val file = backups.create(appVersion)
                 // Asked once the file is built and before the target is opened: a stop here writes nothing at all,
                 // where one landing between two chunks leaves a partial file that has to be deleted again.
                 if (stop.asked()) {
                     discard(target)
-                    _backup.value = BackupUi.Stopped
-                    return@launch
+                    BackupUi.Stopped
+                } else {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(target, "wt")?.use { backups.write(file, it, stop) }
+                            ?: throw java.io.IOException("no stream")
+                    }
+                    BackupUi.Saved(backups.summary(file))
                 }
-                withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(target, "wt")?.use { backups.write(file, it, stop) }
-                        ?: throw java.io.IOException("no stream")
-                }
-                BackupUi.Saved(backups.summary(file))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: BackupStopped) {
@@ -326,8 +341,9 @@ class SettingsViewModel @Inject constructor(
                 discard(target)
                 BackupUi.Failed(BackupFailure.WRITE)
             } finally {
-                backupStop = null
+                if (backupStop === stop) backupStop = null
             }
+            show(run, result)
         }
     }
 
@@ -342,9 +358,10 @@ class SettingsViewModel @Inject constructor(
     fun openBackup(source: Uri) {
         val stop = newStop()
         backupStop = stop
+        val run = ++backupRun
         viewModelScope.launch {
-            _backup.value = BackupUi.Working
-            _backup.value = try {
+            show(run, BackupUi.Working)
+            val result = try {
                 val file = withContext(Dispatchers.IO) {
                     context.contentResolver.openInputStream(source)?.use { backups.read(it) }
                         ?: throw BackupException(BackupProblem.UNREADABLE)
@@ -352,15 +369,16 @@ class SettingsViewModel @Inject constructor(
                 // Asked before the confirm sheet opens: a stop that lands while the file is being read leaves
                 // nothing applied, so the sheet would ask him to approve a restore he has already called off.
                 if (stop.asked()) BackupUi.Stopped else BackupUi.Confirm(file, backups.summary(file))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: BackupException) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: BackupException) {
                 BackupUi.Failed(if (e.problem == BackupProblem.NEWER) BackupFailure.NEWER else BackupFailure.UNREADABLE)
             } catch (_: Exception) {
                 BackupUi.Failed(BackupFailure.UNREADABLE)
             } finally {
-                backupStop = null
+                if (backupStop === stop) backupStop = null
             }
+            show(run, result)
         }
     }
 
@@ -376,13 +394,14 @@ class SettingsViewModel @Inject constructor(
         val pending = _backup.value as? BackupUi.Confirm ?: return@launch
         val stop = newStop()
         backupStop = stop
+        val run = ++backupRun
         try {
             if (stop.asked()) {
-                _backup.value = BackupUi.Stopped
+                show(run, BackupUi.Stopped)
                 return@launch
             }
-            _backup.value = BackupUi.Working
-            _backup.value = try {
+            show(run, BackupUi.Working)
+            val result = try {
                 BackupUi.Restored(backups.restore(pending.file, stop))
             } catch (e: CancellationException) {
                 throw e
@@ -392,8 +411,9 @@ class SettingsViewModel @Inject constructor(
             } catch (_: Exception) {
                 BackupUi.Failed(BackupFailure.RESTORE)
             }
+            show(run, result)
         } finally {
-            backupStop = null
+            if (backupStop === stop) backupStop = null
         }
     }
 
