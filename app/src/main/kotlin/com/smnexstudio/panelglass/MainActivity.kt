@@ -61,6 +61,7 @@ import com.smnexstudio.panelglass.core.ui.PillNavBar
 import com.smnexstudio.panelglass.feature.browser.ReaderScreen
 import com.smnexstudio.panelglass.feature.browser.ReaderWarmup
 import com.smnexstudio.panelglass.feature.library.HistoryScreen
+import com.smnexstudio.panelglass.feature.browser.PrivateBrowserStores
 import com.smnexstudio.panelglass.feature.browser.PrivateWipePending
 import com.smnexstudio.panelglass.feature.library.LibraryScreen
 import com.smnexstudio.panelglass.feature.settings.SettingsScreen
@@ -204,6 +205,9 @@ class MainActivity : ComponentActivity() {
                         // His call: from outside the window the close is immediate and wipes, with no question. The
                         // wipe runs here because the parked window's WebView is already gone, and the marker it leaves
                         // makes a kill mid-close finish the job at the next start.
+                        preparePrivateWindow = {
+                            PrivateBrowserStores.forDevice(this, privatePatches).store.open()
+                        },
                         onCloseParkedPrivate = {
                             PrivateWindowSession.clearParked()
                             PrivateWipePending.closeParked(this) {
@@ -333,7 +337,10 @@ private fun PanelglassMain(
     privateWindowTint: PrivateWindowTint = PrivateWindowTint.DEFAULT,
     /** Closing a parked private session from the Sites window: owned by the activity, which holds the wipe's stores. */
     onCloseParkedPrivate: () -> Unit = {},
+    /** Clearing what a private window must not start with, before it opens. Owned by the activity for the same reason. */
+    preparePrivateWindow: suspend () -> Unit = {},
 ) {
+    val openScope = rememberCoroutineScope()
     val nav = rememberNavController()
     LaunchedEffect(startChapter) {
         startChapter?.let { nav.navigate(Routes.studioChapter(it)) { launchSingleTop = true } }
@@ -414,8 +421,14 @@ private fun PanelglassMain(
                             onOpen = { nav.navigate(Routes.reader(it)) },
                             onOpenSite = { site -> nav.navigate(Routes.reader(site.url, siteId = site.id)) },
                             onOpenPrivate = { url ->
-                                PrivateWindowSession.open(url)
-                                nav.navigate(Routes.privateWindow())
+                                // The window starts clean before it opens: on a device without profiles the app's jar
+                                // is shared with ordinary browsing, so the clear has to run here, before the page's
+                                // first request, and the navigation waits for it.
+                                openScope.launch {
+                                    preparePrivateWindow()
+                                    PrivateWindowSession.open(url)
+                                    nav.navigate(Routes.privateWindow())
+                                }
                             },
                             onClosePrivate = onCloseParkedPrivate,
                         )
