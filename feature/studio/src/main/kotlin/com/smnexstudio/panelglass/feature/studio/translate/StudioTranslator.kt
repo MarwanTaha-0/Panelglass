@@ -267,6 +267,11 @@ class StudioTranslator @Inject constructor(
         // a translated chapter, every page of it paid for. The reader refuses the same pair; the Studio did not, and a
         // chapter's own ComicInfo language is enough to make the pair without anyone choosing it.
         if (cfg.src == cfg.tgt) return Setup.Refused(EngineFailure.Unavailable(s.engineId, SAME_LANGUAGE))
+        // A source language this app does not read from - a series whose own ComicInfo.xml names one, which no screen
+        // asks about. The detector and the recognizer then read a script they were not built for, the engine is told the
+        // page is in a language it is not, and the result is lettered onto every page and written out as a translation,
+        // paid for page after page. Refused before anything is read, the same way the pair above is.
+        if (cfg.src !in Lang.sourceChoices) return Setup.Refused(EngineFailure.Unavailable(s.engineId, UNREADABLE_LANGUAGE))
         return Setup.Ready(fonts = RoleFonts(s.fontDialogue, s.fontCaption, s.fontSfx).takeUnless { it.isAuto }, cfg = cfg)
     }
 
@@ -741,6 +746,9 @@ class StudioTranslator @Inject constructor(
          * (core/ui's FailureText knows this exact sentence), so no screen ever shows the raw string.
          */
         const val SAME_LANGUAGE = "Same source and target language"
+
+        /** A series whose language is not one of [Lang.sourceChoices]: there is no detector or recognizer for it. */
+        const val UNREADABLE_LANGUAGE = "This app cannot read from this chapter's language"
 
         /** Reasons an unexpected failure is reported with; shown under the engine's name. */
         const val STORAGE_FULL = "Storage full"
