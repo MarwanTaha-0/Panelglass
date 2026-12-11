@@ -836,6 +836,11 @@
     <string name="set_storage_manga">मंगा: %1$d</string>
     <string name="set_storage_cache_note">दोबारा पढ़ने पर फिर से बनता है</string>
     <string name="set_storage_delete_note">मंगा हटाने से उसके पेज, अनुवाद और कवर हट जाते हैं। एक्सपोर्ट की गई फ़ाइलें जहाँ सहेजी थीं वहीं रहती हैं।</string>
+    <string name="set_browsing_title">ब्राउज़िंग डेटा</string>
+    <string name="set_browsing_note">आपके पढ़े पेजों के कुकीज़, साइट स्टोरेज, कैश और सहेजे गए फ़ॉर्म</string>
+    <string name="set_browsing_clearing">साफ़ किया जा रहा है…</string>
+    <string name="set_browsing_cleared">साफ़ हो गया</string>
+    <string name="set_browsing_partial">जितना हो सका साफ़ हुआ; बाकी फ़ोन ने रख लिया</string>
     <string name="set_all_languages">सभी %1$d भाषाएँ</string>
     <string name="set_app_language_note">सिर्फ़ ऐप के शब्द बदलते हैं। पेज ‘भाषाएँ और नोट्स’ में चुनी भाषा में अनुवादित होते हैं।</string>
     <string name="set_updates">अपडेट</string>

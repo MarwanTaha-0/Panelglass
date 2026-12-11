@@ -38,7 +38,7 @@ class SharedBrowserStore(
     private val history: suspend () -> Unit,
     private val formData: suspend () -> Unit,
     private val httpAuth: suspend () -> Unit,
-    private val patches: suspend () -> Unit,
+    private val patches: (suspend () -> Unit)?,
     private val cookieFor: (String) -> String?,
 ) : PrivateBrowserStore {
 
@@ -79,7 +79,10 @@ class SharedBrowserStore(
         // App-wide for the same reason as the cookies: this store is the app's own database, and a login a private page
         // answered would otherwise be the one the user's ordinary browsing is served.
         attempt(WipeSurface.HTTP_AUTH, failed, httpAuth)
-        attempt(WipeSurface.PATCHES, failed, patches)
+        // The translated pages only when the caller has a patch store to give. A window always has one; Settings, which
+        // clears this store from the outside, does not, and its row leaves the app's translated pages to the row that
+        // counts them.
+        patches?.let { attempt(WipeSurface.PATCHES, failed, it) }
         return failed
     }
 
@@ -110,14 +113,16 @@ class SharedBrowserStore(
          * to clear and nothing is reported.
          *
          * [patches] is the private patch store: the translated pages of the window, which are the one thing here that
-         * is the app's own rather than the platform's.
+         * is the app's own rather than the platform's. Null when there is none to give - Settings clears the store from
+         * the outside, where the translated pages of ordinary reading are the patch cache and belong to their own row.
          */
         fun real(
             context: Context,
-            patches: PatchCache,
+            patches: PatchCache?,
             currentWebView: () -> WebView? = { null },
         ): SharedBrowserStore {
             val app = context.applicationContext
+            val clearPatches: (suspend () -> Unit)? = patches?.let { cache -> suspend { cache.clear() } }
             return SharedBrowserStore(
                 cookies = {
                     CookieManager.getInstance().removeAllCookies(null)
@@ -140,7 +145,7 @@ class SharedBrowserStore(
                 // a profile of the window's own (when the device has one) is the only way to keep it apart.
                 formData = { WebViewDatabase.getInstance(app).clearFormData() },
                 httpAuth = { clearHttpAuth(app) },
-                patches = { patches.clear() },
+                patches = clearPatches,
                 cookieFor = { url -> CookieManager.getInstance().getCookie(url) },
             )
         }

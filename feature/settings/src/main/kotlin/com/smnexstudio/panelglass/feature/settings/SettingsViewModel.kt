@@ -10,6 +10,7 @@ import com.smnexstudio.panelglass.core.data.backup.BackupProblem
 import com.smnexstudio.panelglass.core.data.backup.BackupSummary
 import com.smnexstudio.panelglass.core.data.block.BlockListOutcome
 import com.smnexstudio.panelglass.core.data.block.BlockListUpdater
+import com.smnexstudio.panelglass.core.data.browser.BrowsingData
 import com.smnexstudio.panelglass.core.data.work.StopSignal
 import com.smnexstudio.panelglass.core.data.db.GlossarySummary
 import com.smnexstudio.panelglass.core.data.repo.GlossaryRepository
@@ -159,6 +160,13 @@ enum class BackupFailure { WRITE, UNREADABLE, NEWER, RESTORE, TOO_LARGE }
  */
 enum class BlockListUpdate { IDLE, RUNNING, DONE, FAILED, STOPPED }
 
+/**
+ * Settings › Storage › Browsing data. [PARTIAL] is the phone keeping a surface the wipe asked it to clear - the cookie
+ * jar while a page is loading is the usual one - and it is told apart from [CLEARED] so the row cannot claim a wipe it
+ * did not get.
+ */
+enum class BrowsingWipe { IDLE, RUNNING, CLEARED, PARTIAL }
+
 /** A cloud Try that has not answered in this long is stopped as "took too long". */
 internal const val TRY_TIMEOUT_MS = 45_000L
 
@@ -187,6 +195,7 @@ class SettingsViewModel @Inject constructor(
     private val glossary: GlossaryRepository,
     private val blockLists: BlockListUpdater,
     private val backups: AppBackup,
+    private val browsing: BrowsingData,
 ) : ViewModel() {
     val settings: StateFlow<Settings> = repo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
     val keys: StateFlow<Set<EngineId>> = registry.observeKeys().stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
@@ -524,6 +533,11 @@ private data class Measured(val studio: Long, val cache: Long, val history: Int,
     private val measured = MutableStateFlow<Measured?>(null)
     private var storageJob: Job? = null
 
+    private val _browsingWipe = MutableStateFlow(BrowsingWipe.IDLE)
+
+    /** What the last browsing-data wipe did; [BrowsingWipe.IDLE] until the row is tapped. */
+    val browsingWipe: StateFlow<BrowsingWipe> = _browsingWipe
+
     /**
      * What Panelglass takes. Models and packs follow their stores as they change (a download finishing or a model
      * deleted on the Models page shows at once); the Studio and the cache are as [loadStorage] last measured them.
@@ -583,6 +597,33 @@ private data class Measured(val studio: Long, val cache: Long, val history: Int,
     /** Drops every cached translated page; the reader makes them again as pages are read. */
     fun clearPageCache() = viewModelScope.launch {
         patchCache.clear()
+        storageJob?.join()
+        loadStorage()
+    }
+
+    /**
+     * Empties what the reader's WebView kept for the pages he read: cookies, site storage, the HTTP cache, saved form
+     * entries and the HTTP auth replies.
+     *
+     * Nothing is cleared here. The wipe is the private window's own, reached through [BrowsingData] (the app's jar in
+     * place of a window's), and this only asks for it and turns its answer into the row's state. The translated pages
+     * cache is deliberately not part of it: that has its own row under this one, it costs an engine call per page to
+     * rebuild, and a tap that said "browsing data" must not spend his quota.
+     */
+    fun clearBrowsingData() = viewModelScope.launch {
+        if (_browsingWipe.value == BrowsingWipe.RUNNING) return@launch
+        _browsingWipe.value = BrowsingWipe.RUNNING
+        // A surface the phone would not clear, or a store that could not be built at all: both are "not everything
+        // went", and neither is a crash on a tap that has already done part of the work.
+        val kept = try {
+            browsing.erase()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            1
+        }
+        _browsingWipe.value = if (kept == 0) BrowsingWipe.CLEARED else BrowsingWipe.PARTIAL
+        // The screen's figure is what the wipe just changed, so it is measured again rather than left as it was.
         storageJob?.join()
         loadStorage()
     }

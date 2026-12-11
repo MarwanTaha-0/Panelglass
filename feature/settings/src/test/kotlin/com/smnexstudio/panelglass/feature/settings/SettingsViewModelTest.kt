@@ -251,4 +251,26 @@ class SettingsViewModelTest {
         assertEquals(st.models + st.packs + st.studio + st.cache, st.total)
         assertEquals(st.packCount * StorageSummary.PACK_BYTES, st.packs)
     }
+
+    /**
+     * Settings › Storage › Browsing data: the row runs the reader's own wipe once, and says it went all the way when the
+     * store reports nothing left behind.
+     */
+    @Test fun clearingBrowsingDataRunsTheWipeAndSaysItCleared() = runBlocking<Unit> {
+        val vm = vm()
+        vm.clearBrowsingData().join()
+        assertEquals(1, rig.browsingWipes)
+        assertEquals(BrowsingWipe.CLEARED, vm.browsingWipe.value)
+    }
+
+    /**
+     * A surface the phone would not clear is not a crash and not a success: the row has to be able to say that some of
+     * it stayed, which is the whole reason the store counts its failures instead of throwing the first one.
+     */
+    @Test fun aWipeThePhoneOnlyPartlyClearedIsNotReportedAsCleared() = runBlocking<Unit> {
+        rig.browsingKept = 1
+        val vm = vm()
+        vm.clearBrowsingData().join()
+        assertEquals(BrowsingWipe.PARTIAL, vm.browsingWipe.value)
+    }
 }

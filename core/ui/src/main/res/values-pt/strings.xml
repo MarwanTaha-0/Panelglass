@@ -836,6 +836,11 @@
     <string name="set_storage_manga">Mangas: %1$d</string>
     <string name="set_storage_cache_note">Refeito quando volta a ler</string>
     <string name="set_storage_delete_note">Eliminar um manga remove as páginas, traduções e capa. Os ficheiros exportados ficam onde os guardou.</string>
+    <string name="set_browsing_title">Dados de navegação</string>
+    <string name="set_browsing_note">Cookies, armazenamento dos sites, cache e formulários salvos das páginas que você lê</string>
+    <string name="set_browsing_clearing">Limpando…</string>
+    <string name="set_browsing_cleared">Limpo</string>
+    <string name="set_browsing_partial">Limpou o que pôde; o telefone manteve o resto</string>
     <string name="set_all_languages">Todos os %1$d idiomas</string>
     <string name="set_app_language_note">Só mudam os textos da app. As páginas são traduzidas para o idioma definido em «Idiomas e notas».</string>
     <string name="set_updates">Atualizações</string>

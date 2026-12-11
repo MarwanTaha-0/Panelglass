@@ -32,14 +32,15 @@ class SharedBrowserStoreTest {
             if (surface == throwsOn) error("$surface refused to clear")
         }
 
-        fun store(cookieFor: (String) -> String? = { "sid=1" }) = SharedBrowserStore(
+        fun store(cookieFor: (String) -> String? = { "sid=1" }, patches: Boolean = true) = SharedBrowserStore(
             cookies = op(WipeSurface.COOKIES),
             webStorage = op(WipeSurface.WEB_STORAGE),
             cache = op(WipeSurface.CACHE),
             history = op(WipeSurface.HISTORY),
             formData = op(WipeSurface.FORM_DATA),
             httpAuth = op(WipeSurface.HTTP_AUTH),
-            patches = op(WipeSurface.PATCHES),
+            // Null is a store with no patch store to give, which is the one Settings builds.
+            patches = if (patches) op(WipeSurface.PATCHES) else null,
             cookieFor = cookieFor,
         )
     }
@@ -90,6 +91,18 @@ class SharedBrowserStoreTest {
         val s = Surfaces(omit = WipeSurface.PATCHES)
         s.store().erase()
         assertNotEquals(sharedSurfaces, s.called.toSet())
+    }
+
+    /**
+     * A store with no patch store, which is the one Settings › Storage builds: every surface the WebView keeps is
+     * cleared, nothing refuses, and the app's translated pages are not touched. Those pages are the patch cache, counted
+     * and cleared by their own row, and taking them in a browsing wipe would cost the reader an engine call per page.
+     */
+    @Test
+    fun aStoreWithNoPatchStoreClearsTheRestAndLeavesTheTranslatedPagesAlone() = runBlocking<Unit> {
+        val s = Surfaces()
+        assertEquals(emptySet<WipeSurface>(), s.store(patches = false).erase())
+        assertEquals(sharedSurfaces - WipeSurface.PATCHES, s.called.toSet())
     }
 
     @Test

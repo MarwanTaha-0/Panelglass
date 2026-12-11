@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.smnexstudio.panelglass.core.data.backup.AppBackup
 import com.smnexstudio.panelglass.core.data.block.BlockListOutcome
 import com.smnexstudio.panelglass.core.data.block.BlockListUpdater
+import com.smnexstudio.panelglass.core.data.browser.BrowsingData
 import com.smnexstudio.panelglass.core.data.work.StopSignal
 import com.smnexstudio.panelglass.core.data.cache.PatchCache
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
@@ -54,6 +55,14 @@ internal class SettingsRig(private val context: Context) {
     /** Settings › Reader › Block lists › Update: answers [blockListsUpdate] and counts the calls. */
     var blockListsUpdate = true
     var blockListUpdates = 0
+
+    /**
+     * Settings › Storage › Browsing data: how many surfaces the wipe says it could not clear, and how often it was asked.
+     * The real one is the reader's WebView store, which no rig can empty; what the row turns into a sentence is the
+     * number, so that is what a fake here answers.
+     */
+    var browsingKept = 0
+    var browsingWipes = 0
 
     /** The stop the last update was handed, so a test can check that Cancel reaches the fetch that is running. */
     var lastStop: StopSignal? = null
@@ -109,6 +118,12 @@ internal class SettingsRig(private val context: Context) {
                 }
             },
             backup,
+            object : BrowsingData {
+                override suspend fun erase(): Int {
+                    browsingWipes++
+                    return browsingKept
+                }
+            },
         ))
     }
 

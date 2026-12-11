@@ -956,6 +956,11 @@
     <string name="set_storage_manga">Manga: %1$d</string>
     <string name="set_storage_cache_note">Rebuilt when you read again</string>
     <string name="set_storage_delete_note">Deleting a manga removes its pages, translations and cover. Exported files stay where you saved them.</string>
+    <string name="set_browsing_title">Browsing data</string>
+    <string name="set_browsing_note">Cookies, site storage, cache and saved forms from the pages you read</string>
+    <string name="set_browsing_clearing">Clearing…</string>
+    <string name="set_browsing_cleared">Cleared</string>
+    <string name="set_browsing_partial">Cleared what it could; the phone kept the rest</string>
     <string name="set_all_languages">All %1$d languages</string>
     <string name="set_app_language_note">Only the app’s own words change. Pages are translated into the language set under Languages &amp; notes.</string>
     <string name="set_updates">Updates</string>

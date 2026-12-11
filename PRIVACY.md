@@ -47,7 +47,9 @@ the page text is not sent anywhere.
 
 - **The sites you open.** The reader is a web browser: the sites you visit see your visit as in any browser, and
   keep their own cookies. The reader uses Android System WebView, which follows your phone's settings (Google Safe
-  Browsing checks, and usage reports only if you allowed them for Android).
+  Browsing checks, and usage reports only if you allowed them for Android). What those sites leave on the phone -
+  cookies, site storage, the cache and saved form entries - is cleared in one tap in **Settings › Storage › Browsing
+  data**.
 - **Block lists.** When ad blocking is on, the app downloads the AdGuard DNS filter, the HaGeZi pop-up ads list and,
   as a fallback, StevenBlack's hosts list, from GitHub.
 - **Downloads you start.** On-device models come from Hugging Face. ML Kit language packs come from Google; the

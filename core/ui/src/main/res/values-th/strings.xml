@@ -820,6 +820,11 @@
     <string name="set_storage_manga">มังงะ: %1$d</string>
     <string name="set_storage_cache_note">สร้างใหม่เมื่ออ่านอีกครั้ง</string>
     <string name="set_storage_delete_note">การลบมังงะจะลบหน้า คำแปล และปก ไฟล์ที่ส่งออกยังอยู่ที่เดิม</string>
+    <string name="set_browsing_title">ข้อมูลการท่องเว็บ</string>
+    <string name="set_browsing_note">คุกกี้ ที่จัดเก็บของเว็บไซต์ แคช และแบบฟอร์มที่บันทึกไว้จากหน้าที่คุณอ่าน</string>
+    <string name="set_browsing_clearing">กำลังล้าง…</string>
+    <string name="set_browsing_cleared">ล้างแล้ว</string>
+    <string name="set_browsing_partial">ล้างเท่าที่ทำได้ ส่วนที่เหลือโทรศัพท์เก็บไว้</string>
     <string name="set_all_languages">ทั้งหมด %1$d ภาษา</string>
     <string name="set_app_language_note">เปลี่ยนเฉพาะข้อความของแอป หน้าเว็บจะแปลเป็นภาษาที่ตั้งไว้ใน ‘ภาษาและบันทึก’</string>
     <string name="set_updates">การอัปเดต</string>

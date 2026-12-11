@@ -9,6 +9,7 @@ workflow publishes the version's section as the GitHub Release notes.
 
 ### Added
 
+- **Browsing data** (Settings › Storage): a row that clears what the reader's WebView kept for the pages you read - cookies, site storage, the HTTP cache, saved form entries and the HTTP auth replies - and says whether all of it went or the phone kept some. It runs the wipe the private window already runs when it closes, over the app's own store; the translated pages cache has its own row and is not touched.
 - **Mihon folder** (Studio): pick your Mihon folder once and see every series it holds and, inside a series, its chapters in reading order with their numbers, titles and page counts, read from `ComicInfo.xml` first and the folder name after it. The folder is remembered between visits, the screen can forget it, and the grant it keeps is read-only, so nothing in your Mihon folder is ever changed.
 
 ### Fixed

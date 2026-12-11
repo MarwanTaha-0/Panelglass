@@ -887,6 +887,33 @@ private fun WaitRule(icon: ImageVector, text: String) {
 
 // ---- storage ---------------------------------------------------------------------------------
 
+/**
+ * Settings › Storage › Browsing data: what the reader's WebView keeps for the pages he reads, and the one row that
+ * empties it.
+ *
+ * The wipe is not new work - [SettingsViewModel.clearBrowsingData] runs the same store the private window's close runs,
+ * over the app's jar - so the row's job is to say what that covers and what came of it. The subtitle names the surfaces
+ * rather than saying "browsing data" twice, because the translated pages cache is the row under this one and the two
+ * are not the same thing: one is what the sites left on the phone, the other is what the app paid an engine to draw.
+ */
+@Composable
+private fun BrowsingRow(vm: SettingsViewModel) {
+    val wipe by vm.browsingWipe.collectAsStateWithLifecycle()
+    ActionRow(
+        stringResource(UiR.string.set_browsing_title),
+        when (wipe) {
+            BrowsingWipe.RUNNING -> stringResource(UiR.string.set_browsing_clearing)
+            BrowsingWipe.CLEARED -> stringResource(UiR.string.set_browsing_cleared)
+            BrowsingWipe.PARTIAL -> stringResource(UiR.string.set_browsing_partial)
+            BrowsingWipe.IDLE -> stringResource(UiR.string.set_browsing_note)
+        },
+        // No action while it runs: a second tap would ask for a wipe that is already going.
+        if (wipe == BrowsingWipe.RUNNING) null else stringResource(UiR.string.action_clear),
+        Tokens.ErrorText,
+        onAction = { vm.clearBrowsingData() },
+    )
+}
+
 @Composable
 private fun StoragePage(
     vm: SettingsViewModel,
@@ -933,6 +960,8 @@ private fun StoragePage(
                 numberedPlural(UiR.plurals.studio_trash_items, trash.size, trash.size),
                 size(trash.sumOf { it.bytes }), onClick = onOpenTrash,
             )
+            CardDivider()
+            BrowsingRow(vm)
             CardDivider()
             CacheRows(vm, st?.cache, st?.sfxCount)
         }

@@ -820,6 +820,11 @@
     <string name="set_storage_manga">マンガ：%1$d</string>
     <string name="set_storage_cache_note">もう一度読むと作り直されます</string>
     <string name="set_storage_delete_note">マンガを削除すると、ページ・翻訳・表紙が消えます。書き出したファイルは保存した場所に残ります。</string>
+    <string name="set_browsing_title">閲覧データ</string>
+    <string name="set_browsing_note">読んだページの Cookie、サイトのストレージ、キャッシュ、保存されたフォーム</string>
+    <string name="set_browsing_clearing">削除中…</string>
+    <string name="set_browsing_cleared">削除しました</string>
+    <string name="set_browsing_partial">消せる分だけ削除しました。残りは端末が保持しています</string>
     <string name="set_all_languages">全 %1$d 言語</string>
     <string name="set_app_language_note">変わるのはアプリの表示だけです。ページは「言語とメモ」で設定した言語に翻訳されます。</string>
     <string name="set_updates">アップデート</string>
