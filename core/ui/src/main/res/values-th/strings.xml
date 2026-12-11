@@ -869,8 +869,8 @@
         <item quantity="other">%d บท</item>
     </plurals>
     <plurals name="mihon_pages">
-        <item quantity="one">%d page</item>
-        <item quantity="other">%d pages</item>
+        <item quantity="one">%d หน้า</item>
+        <item quantity="other">%d หน้า</item>
     </plurals>
     <string name="studio_batch_chapter">บทที่ %1$d จาก %2$d</string>
     <string name="studio_batch_pages">%1$d จาก %2$d หน้า · %3$d%%</string>

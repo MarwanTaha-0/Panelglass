@@ -886,8 +886,8 @@
         <item quantity="other">%d capítulos</item>
     </plurals>
     <plurals name="mihon_pages">
-        <item quantity="one">%d page</item>
-        <item quantity="other">%d pages</item>
+        <item quantity="one">%d página</item>
+        <item quantity="other">%d páginas</item>
     </plurals>
     <string name="studio_batch_chapter">Capítulo %1$d de %2$d</string>
     <string name="studio_batch_pages">%1$d de %2$d páginas · %3$d%%</string>

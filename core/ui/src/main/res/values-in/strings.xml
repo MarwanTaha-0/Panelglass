@@ -869,8 +869,8 @@
         <item quantity="other">%d bab</item>
     </plurals>
     <plurals name="mihon_pages">
-        <item quantity="one">%d page</item>
-        <item quantity="other">%d pages</item>
+        <item quantity="one">%d halaman</item>
+        <item quantity="other">%d halaman</item>
     </plurals>
     <string name="studio_batch_chapter">Bab %1$d dari %2$d</string>
     <string name="studio_batch_pages">%1$d dari %2$d halaman · %3$d%%</string>

@@ -920,8 +920,10 @@
         <item quantity="other">%d главы</item>
     </plurals>
     <plurals name="mihon_pages">
-        <item quantity="one">%d page</item>
-        <item quantity="other">%d pages</item>
+        <item quantity="one">%d страница</item>
+        <item quantity="few">%d страницы</item>
+        <item quantity="many">%d страниц</item>
+        <item quantity="other">%d страницы</item>
     </plurals>
     <string name="studio_batch_chapter">Глава %1$d из %2$d</string>
     <string name="studio_batch_pages">%1$d из %2$d страниц · %3$d%%</string>

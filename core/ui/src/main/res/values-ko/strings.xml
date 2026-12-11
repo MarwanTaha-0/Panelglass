@@ -869,8 +869,8 @@
         <item quantity="other">%d장</item>
     </plurals>
     <plurals name="mihon_pages">
-        <item quantity="one">%d page</item>
-        <item quantity="other">%d pages</item>
+        <item quantity="one">%d쪽</item>
+        <item quantity="other">%d쪽</item>
     </plurals>
     <string name="studio_batch_chapter">%1$d장 / %2$d장</string>
     <string name="studio_batch_pages">%1$d / %2$d쪽 · %3$d%%</string>

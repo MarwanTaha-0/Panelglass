@@ -869,8 +869,8 @@
         <item quantity="other">%d 章</item>
     </plurals>
     <plurals name="mihon_pages">
-        <item quantity="one">%d page</item>
-        <item quantity="other">%d pages</item>
+        <item quantity="one">%d ページ</item>
+        <item quantity="other">%d ページ</item>
     </plurals>
     <string name="studio_batch_chapter">第 %1$d 章 / %2$d</string>
     <string name="studio_batch_pages">%1$d / %2$d ページ · %3$d%%</string>
