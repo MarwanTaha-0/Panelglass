@@ -1051,9 +1051,9 @@
 
     <!-- Studio: the trash (a delete is undone here for fifteen days) -->
     <string name="studio_trash">Tempat sampah</string>
-    <string name="studio_trash_subtitle">Lima belas hari, lalu hilang</string>
+    <string name="studio_trash_subtitle">%1$s, lalu hilang</string>
     <string name="studio_trash_empty">Tempat sampah kosong.</string>
-    <string name="studio_trash_note">Manga, bab, atau halaman yang dihapus menunggu di sini selama lima belas hari. Jika melewati 1 GB, yang paling lama pergi lebih dulu.</string>
+    <string name="studio_trash_note">Manga, bab, atau halaman yang dihapus menunggu di sini selama %1$s. Jika melewati %2$s, yang paling lama pergi lebih dulu.</string>
     <string name="studio_trash_total">%1$s di tempat sampah</string>
     <string name="studio_trash_deleted">Dihapus %1$s</string>
     <string name="studio_trash_restore">Pulihkan</string>

@@ -1077,9 +1077,9 @@
 
     <!-- Studio: the trash (a delete is undone here for fifteen days) -->
     <string name="studio_trash">Papelera</string>
-    <string name="studio_trash_subtitle">Quince días y desaparece</string>
+    <string name="studio_trash_subtitle">%1$s y desaparece</string>
     <string name="studio_trash_empty">La papelera está vacía.</string>
-    <string name="studio_trash_note">Un manga, un capítulo o una página borrados esperan aquí quince días. Cuando la papelera pasa de 1 GB, se van los más antiguos.</string>
+    <string name="studio_trash_note">Un manga, un capítulo o una página borrados esperan aquí %1$s. Cuando la papelera pasa de %2$s, se van los más antiguos.</string>
     <string name="studio_trash_total">%1$s en la papelera</string>
     <string name="studio_trash_deleted">Borrado el %1$s</string>
     <string name="studio_trash_restore">Restaurar</string>

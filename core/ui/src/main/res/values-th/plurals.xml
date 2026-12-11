@@ -12,4 +12,7 @@
     <plurals name="studio_cancel_ask_remove_note">
         <item quantity="other">ย้อนกลับ %d ตอนที่ชุดนี้เขียนไว้ ของเดิมที่อยู่ก่อนแล้วยังอยู่</item>
     </plurals>
+    <plurals name="studio_trash_keep_days">
+        <item quantity="other">%1$d วัน</item>
+    </plurals>
 </resources>

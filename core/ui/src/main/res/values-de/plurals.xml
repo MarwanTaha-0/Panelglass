@@ -16,4 +16,8 @@
         <item quantity="one">Nimmt das %d Kapitel zurück, das dieser Stapel geschrieben hat. Was schon da war, bleibt.</item>
         <item quantity="other">Nimmt die %d Kapitel zurück, die dieser Stapel geschrieben hat. Was schon da war, bleibt.</item>
     </plurals>
+    <plurals name="studio_trash_keep_days">
+        <item quantity="one">%1$d Tag</item>
+        <item quantity="other">%1$d Tage</item>
+    </plurals>
 </resources>

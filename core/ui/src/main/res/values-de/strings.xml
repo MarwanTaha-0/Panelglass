@@ -1077,9 +1077,9 @@
 
     <!-- Studio: the trash (a delete is undone here for fifteen days) -->
     <string name="studio_trash">Papierkorb</string>
-    <string name="studio_trash_subtitle">Fünfzehn Tage, dann weg</string>
+    <string name="studio_trash_subtitle">%1$s, dann weg</string>
     <string name="studio_trash_empty">Der Papierkorb ist leer.</string>
-    <string name="studio_trash_note">Ein gelöschter Manga, ein Kapitel oder eine Seite bleibt fünfzehn Tage hier. Wird der Papierkorb größer als 1 GB, geht das Älteste zuerst.</string>
+    <string name="studio_trash_note">Ein gelöschter Manga, ein Kapitel oder eine Seite bleibt %1$s hier. Wird der Papierkorb größer als %2$s, geht das Älteste zuerst.</string>
     <string name="studio_trash_total">%1$s im Papierkorb</string>
     <string name="studio_trash_deleted">Gelöscht am %1$s</string>
     <string name="studio_trash_restore">Wiederherstellen</string>

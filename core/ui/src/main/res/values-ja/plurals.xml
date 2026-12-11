@@ -12,4 +12,7 @@
     <plurals name="studio_cancel_ask_remove_note">
         <item quantity="other">このバッチが書き込んだ%d話を取り消します。もともとあったものは残ります。</item>
     </plurals>
+    <plurals name="studio_trash_keep_days">
+        <item quantity="other">%1$d 日</item>
+    </plurals>
 </resources>

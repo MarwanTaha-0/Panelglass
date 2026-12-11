@@ -1053,9 +1053,9 @@
 
     <!-- Studio: the trash (a delete is undone here for fifteen days) -->
     <string name="studio_trash">回收站</string>
-    <string name="studio_trash_subtitle">保留 15 天</string>
+    <string name="studio_trash_subtitle">保留 %1$s</string>
     <string name="studio_trash_empty">回收站是空的。</string>
-    <string name="studio_trash_note">删除的漫画、章节或页面会在这里保留 15 天。回收站超过 1 GB 时，最旧的先被清除。</string>
+    <string name="studio_trash_note">删除的漫画、章节或页面会在这里保留 %1$s。回收站超过 %2$s 时，最旧的先被清除。</string>
     <string name="studio_trash_total">回收站占用 %1$s</string>
     <string name="studio_trash_deleted">删除于 %1$s</string>
     <string name="studio_trash_restore">恢复</string>

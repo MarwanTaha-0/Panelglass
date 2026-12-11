@@ -1077,9 +1077,9 @@
 
     <!-- Studio: the trash (a delete is undone here for fifteen days) -->
     <string name="studio_trash">Lixeira</string>
-    <string name="studio_trash_subtitle">Quinze dias e some</string>
+    <string name="studio_trash_subtitle">%1$s e some</string>
     <string name="studio_trash_empty">A lixeira está vazia.</string>
-    <string name="studio_trash_note">Um mangá, capítulo ou página excluídos ficam aqui por quinze dias. Quando passa de 1 GB, os mais antigos saem primeiro.</string>
+    <string name="studio_trash_note">Um mangá, capítulo ou página excluídos ficam aqui por %1$s. Quando passa de %2$s, os mais antigos saem primeiro.</string>
     <string name="studio_trash_total">%1$s na lixeira</string>
     <string name="studio_trash_deleted">Excluído em %1$s</string>
     <string name="studio_trash_restore">Restaurar</string>

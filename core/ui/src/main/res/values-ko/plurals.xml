@@ -12,4 +12,7 @@
     <plurals name="studio_cancel_ask_remove_note">
         <item quantity="other">이 배치가 기록한 %d화를 되돌립니다. 원래 있던 것은 그대로 남습니다.</item>
     </plurals>
+    <plurals name="studio_trash_keep_days">
+        <item quantity="other">%1$d일</item>
+    </plurals>
 </resources>

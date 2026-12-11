@@ -1053,9 +1053,9 @@
 
     <!-- Studio: the trash (a delete is undone here for fifteen days) -->
     <string name="studio_trash">휴지통</string>
-    <string name="studio_trash_subtitle">15일 뒤 사라집니다</string>
+    <string name="studio_trash_subtitle">%1$s 뒤 사라집니다</string>
     <string name="studio_trash_empty">휴지통이 비어 있습니다.</string>
-    <string name="studio_trash_note">삭제한 만화, 챕터, 페이지는 여기서 15일 동안 기다립니다. 1GB를 넘으면 오래된 것부터 지워집니다.</string>
+    <string name="studio_trash_note">삭제한 만화, 챕터, 페이지는 여기서 %1$s 동안 기다립니다. %2$s를 넘으면 오래된 것부터 지워집니다.</string>
     <string name="studio_trash_total">휴지통 %1$s</string>
     <string name="studio_trash_deleted">%1$s에 삭제됨</string>
     <string name="studio_trash_restore">복원</string>

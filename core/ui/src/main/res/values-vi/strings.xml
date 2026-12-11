@@ -1053,9 +1053,9 @@
 
     <!-- Studio: the trash (a delete is undone here for fifteen days) -->
     <string name="studio_trash">Thùng rác</string>
-    <string name="studio_trash_subtitle">Mười lăm ngày rồi mất</string>
+    <string name="studio_trash_subtitle">%1$s rồi mất</string>
     <string name="studio_trash_empty">Thùng rác trống.</string>
-    <string name="studio_trash_note">Manga, chương hoặc trang đã xóa chờ ở đây mười lăm ngày. Khi vượt 1 GB, cái cũ nhất đi trước.</string>
+    <string name="studio_trash_note">Manga, chương hoặc trang đã xóa chờ ở đây %1$s. Khi vượt %2$s, cái cũ nhất đi trước.</string>
     <string name="studio_trash_total">%1$s trong thùng rác</string>
     <string name="studio_trash_deleted">Đã xóa %1$s</string>
     <string name="studio_trash_restore">Khôi phục</string>

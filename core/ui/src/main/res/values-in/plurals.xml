@@ -12,4 +12,7 @@
     <plurals name="studio_cancel_ask_remove_note">
         <item quantity="other">Menarik kembali %d bab yang ditulis batch ini. Yang sudah ada sebelumnya tetap.</item>
     </plurals>
+    <plurals name="studio_trash_keep_days">
+        <item quantity="other">%1$d hari</item>
+    </plurals>
 </resources>

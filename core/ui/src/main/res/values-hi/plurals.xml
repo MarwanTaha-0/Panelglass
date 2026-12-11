@@ -16,4 +16,8 @@
         <item quantity="one">इस बैच ने जो %d अध्याय लिखा था, उसे वापस लेता है। जो पहले से था वह रहता है।</item>
         <item quantity="other">इस बैच ने जो %d अध्याय लिखे थे, उन्हें वापस लेता है। जो पहले से था वह रहता है।</item>
     </plurals>
+    <plurals name="studio_trash_keep_days">
+        <item quantity="one">%1$d दिन</item>
+        <item quantity="other">%1$d दिन</item>
+    </plurals>
 </resources>

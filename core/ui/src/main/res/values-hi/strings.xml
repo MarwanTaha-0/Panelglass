@@ -1077,9 +1077,9 @@
 
     <!-- Studio: the trash (a delete is undone here for fifteen days) -->
     <string name="studio_trash">रीसायकल बिन</string>
-    <string name="studio_trash_subtitle">पंद्रह दिन, फिर गायब</string>
+    <string name="studio_trash_subtitle">%1$s, फिर गायब</string>
     <string name="studio_trash_empty">बिन खाली है।</string>
-    <string name="studio_trash_note">हटाया गया मांगा, अध्याय या पेज यहाँ पंद्रह दिन रहता है। बिन 1 GB से बड़ा होने पर सबसे पुराना पहले जाता है।</string>
+    <string name="studio_trash_note">हटाया गया मांगा, अध्याय या पेज यहाँ %1$s रहता है। बिन %2$s से बड़ा होने पर सबसे पुराना पहले जाता है।</string>
     <string name="studio_trash_total">बिन में %1$s</string>
     <string name="studio_trash_deleted">%1$s को हटाया गया</string>
     <string name="studio_trash_restore">बहाल करें</string>

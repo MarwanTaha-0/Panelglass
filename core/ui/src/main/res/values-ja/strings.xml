@@ -1053,9 +1053,9 @@
 
     <!-- Studio: the trash (a delete is undone here for fifteen days) -->
     <string name="studio_trash">ゴミ箱</string>
-    <string name="studio_trash_subtitle">15 日で消えます</string>
+    <string name="studio_trash_subtitle">%1$sで消えます</string>
     <string name="studio_trash_empty">ゴミ箱は空です。</string>
-    <string name="studio_trash_note">削除したマンガ・章・ページはここに 15 日残ります。1 GB を超えると古いものから消えます。</string>
+    <string name="studio_trash_note">削除したマンガ・章・ページはここに %1$s残ります。%2$s を超えると古いものから消えます。</string>
     <string name="studio_trash_total">ゴミ箱の %1$s</string>
     <string name="studio_trash_deleted">%1$s に削除</string>
     <string name="studio_trash_restore">復元</string>

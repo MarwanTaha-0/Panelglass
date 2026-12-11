@@ -1053,9 +1053,9 @@
 
     <!-- Studio: the trash (a delete is undone here for fifteen days) -->
     <string name="studio_trash">ถังขยะ</string>
-    <string name="studio_trash_subtitle">15 วันแล้วหายไป</string>
+    <string name="studio_trash_subtitle">%1$sแล้วหายไป</string>
     <string name="studio_trash_empty">ถังขยะว่าง</string>
-    <string name="studio_trash_note">มังงะ ตอน หรือหน้าที่ลบไว้จะรออยู่ที่นี่ 15 วัน ถ้าเกิน 1 GB ของเก่าจะออกก่อน</string>
+    <string name="studio_trash_note">มังงะ ตอน หรือหน้าที่ลบไว้จะรออยู่ที่นี่ %1$s ถ้าเกิน %2$s ของเก่าจะออกก่อน</string>
     <string name="studio_trash_total">%1$s ในถังขยะ</string>
     <string name="studio_trash_deleted">ลบเมื่อ %1$s</string>
     <string name="studio_trash_restore">กู้คืน</string>

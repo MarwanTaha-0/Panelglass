@@ -16,4 +16,8 @@
         <item quantity="one">Retira el %d capítulo que escribió este lote. Lo que ya estaba se queda.</item>
         <item quantity="other">Retira los %d capítulos que escribió este lote. Lo que ya estaba se queda.</item>
     </plurals>
+    <plurals name="studio_trash_keep_days">
+        <item quantity="one">%1$d día</item>
+        <item quantity="other">%1$d días</item>
+    </plurals>
 </resources>

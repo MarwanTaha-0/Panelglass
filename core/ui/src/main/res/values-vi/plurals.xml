@@ -12,4 +12,7 @@
     <plurals name="studio_cancel_ask_remove_note">
         <item quantity="other">Lấy lại %d chương mà lô này đã ghi. Những gì có từ trước vẫn giữ nguyên.</item>
     </plurals>
+    <plurals name="studio_trash_keep_days">
+        <item quantity="other">%1$d ngày</item>
+    </plurals>
 </resources>
