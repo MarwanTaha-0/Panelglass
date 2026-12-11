@@ -434,7 +434,10 @@ internal fun BatchSheetBody(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StartingSheet(starting: MihonViewModel.Starting, onCancel: () -> Unit) {
-    StudioSheet(onDismiss = onCancel) { StartingSheetBody(starting = starting, onCancel = onCancel) }
+    // The scrim and the back gesture do nothing here, and the only way out is the Cancel under the words. A copy-in
+    // takes minutes and its cancel takes back the chapters it had already imported, so a tap outside the sheet - or a
+    // back pressed on the way to somewhere else - used to throw away work the user never asked to stop.
+    StudioSheet(onDismiss = {}) { StartingSheetBody(starting = starting, onCancel = onCancel) }
 }
 
 /** The starting sheet's content on its own, so it can be drawn without a sheet around it. */
