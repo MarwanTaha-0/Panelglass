@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.data.cache.CachedPage
 import com.smnexstudio.panelglass.core.data.cache.PatchCache
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.download.SystemDownloads
@@ -212,7 +213,7 @@ class TranslationPipelineTest {
     private fun filesIn(dir: String): List<File> = File(root, dir).walkTopDown().filter { it.isFile }.toList()
 
     /** How many rows the shared sound-effect table holds for the one word on [sfxPage]. */
-    private fun sfxRows(): Int =
+    private suspend fun sfxRows(): Int =
         db.sfxCache().getAll(listOf(SfxCacheEntry.keyOf(TextNorm.sfxKey("ドン"), cfg.src, cfg.tgt))).size
 
     /**
