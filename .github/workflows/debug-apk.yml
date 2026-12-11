@@ -104,20 +104,29 @@ jobs:
     # price is that all three resolve the same Robolectric and Android artefacts at once, which is what Maven Central
     # answers with a 429 - so every fetch below is wrapped in a bounded retry rather than left to fail the job.
     #
-    # Two runners, not one. Thirteen test tasks on one runner share four workers: the JUnit XML of run 350 adds up to
+    # Three runners, not one. Thirteen test tasks on one runner share four workers: the JUnit XML of run 350 adds up to
     # 528s of test time inside a 232s step, so the packing is what sets the job's length, not any one module. Split by
     # that measured time (interface 243s, the rest 284s) each runner has half the work and the job ends sooner. The
     # split is by module and every module runs in exactly one group: the excluded tasks are named, so a module left out
-    # of both lists would simply run in both groups, never in none.
+    # of every list would simply run in every group, never in none.
+    #
+    # `:feature:studio` has a runner of its own. It is the module that kept coming back red on one timing-sensitive test
+    # while the same commits passed on another tree: runs 477, 478 and 479 each failed a different Compose or coroutine
+    # assertion there, and 477 passed on a re-run of the very same commit. Its tests are Compose-on-Robolectric frame
+    # work and 5-10s coroutine waits, and they were sharing four cores with `:feature:library` and `:feature:settings`,
+    # which run the same kind of test. Alone, the contention they were losing to is gone. `org.gradle.parallel` stays on:
+    # one change at a time, so a green run afterwards says which one fixed it.
     strategy:
-      # One group failing must not cancel the other: the verdict is worth more than the wall clock.
+      # One group failing must not cancel the others: the verdict is worth more than the wall clock.
       fail-fast: false
       matrix:
         include:
           - group: interface
-            skip: ":core:data:testDebugUnitTest :core:engine:testDebugUnitTest :core:render:testDebugUnitTest :core:pipeline:testDebugUnitTest :core:ocr:testDebugUnitTest :core:ui:testDebugUnitTest :feature:browser:testDebugUnitTest :app:testDebugUnitTest"
+            skip: ":core:data:testDebugUnitTest :core:engine:testDebugUnitTest :core:render:testDebugUnitTest :core:pipeline:testDebugUnitTest :core:ocr:testDebugUnitTest :core:ui:testDebugUnitTest :feature:browser:testDebugUnitTest :app:testDebugUnitTest :feature:studio:testDebugUnitTest"
           - group: core
             skip: ":feature:studio:testDebugUnitTest :feature:settings:testDebugUnitTest :feature:library:testDebugUnitTest"
+          - group: studio
+            skip: ":core:data:testDebugUnitTest :core:engine:testDebugUnitTest :core:render:testDebugUnitTest :core:pipeline:testDebugUnitTest :core:ocr:testDebugUnitTest :core:ui:testDebugUnitTest :feature:browser:testDebugUnitTest :app:testDebugUnitTest :feature:settings:testDebugUnitTest :feature:library:testDebugUnitTest"
     steps:
       - uses: actions/checkout@v4
 
@@ -176,7 +185,7 @@ jobs:
             -Dorg.gradle.internal.repository.max.retries=10 \
             -Dorg.gradle.internal.repository.initial.backoff=3000 || echo "classpath warm-up skipped"
 
-      # The same retry and backoff ci.yml uses: Maven Central answers 429 when this workflow's three jobs resolve the
+      # The same retry and backoff ci.yml uses: Maven Central answers 429 when this workflow's jobs resolve the
       # same dependencies at once, and a rate limit that clears in a second must not be reported as a failing commit.
       # Gradle's own retries do not cover every case: run 233 lost this job to a 429 on nativeruntime-dist-compat while
       # resolving the hilt aggregate for two modules, with those flags in place. So the run itself is retried, and only
