@@ -186,9 +186,10 @@ jobs:
       - name: Warm the plugin and test classpaths
         run: |
           ./gradlew :feature:studio:compileDebugUnitTestKotlin :feature:browser:compileDebugUnitTestKotlin \
+            :robolectricRuntimeJars \
             --no-configuration-cache -q \
             -Dorg.gradle.internal.repository.max.retries=5 \
-            -Dorg.gradle.internal.repository.initial.backoff=1000 || echo "classpath warm-up skipped"
+            -Dorg.gradle.internal.repository.initial.backoff=2000 || echo "classpath warm-up skipped"
 
       - name: Draw the screens
         run: |
@@ -201,8 +202,11 @@ jobs:
                 -Dorg.gradle.internal.repository.initial.backoff=1000; then
               exit 0
             fi
-            echo "attempt $attempt failed, retrying in 15s"
-            sleep 15
+            # Maven Central answers 429 to this job's download of the Robolectric runtime jar, and a rate limit that
+            # clears in a minute must not be reported as a broken screen: run 262 lost this job three times in a row
+            # with 20s and 14s between attempts.
+            echo "attempt $attempt failed, retrying in 45s"
+            sleep 45
           done
           exit 1
 
