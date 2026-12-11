@@ -112,9 +112,16 @@ class StudioTrash(private val files: StudioFiles) {
      */
     fun loadOrNull(): List<TrashEntry>? {
         val f = indexFile()
-        if (!f.exists()) return emptyList()
+        // No index file is an empty trash only when the trash itself is empty. A delete writes the entry's own directory
+        // before the index line that names it, and a save that could not be written - a full card is exactly when that
+        // happens - leaves that state behind for good. Reading it as "nothing is claimed" is what let one sweep delete
+        // every series waiting in the trash, so a directory with no index to name it is unknown, not empty.
+        if (!f.exists()) return if (hasEntries()) null else emptyList()
         return runCatching { json.decodeFromString<List<TrashEntry>>(f.readText()) }.getOrNull()?.sortedBy { it.deletedAt }
     }
+
+    /** Whether `trash/` holds any entry directory at all, index or no index. */
+    private fun hasEntries(): Boolean = files.trashRoot().listFiles().orEmpty().any { it.isDirectory }
 
     /** The index, or an empty trash when it cannot be read. For display only: never decide a delete from this. */
     fun load(): List<TrashEntry> = loadOrNull().orEmpty()
