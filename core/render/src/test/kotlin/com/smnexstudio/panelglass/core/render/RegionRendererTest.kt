@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.core.render
 
 import android.graphics.Bitmap
 import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.FreeTextMode
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
@@ -15,6 +16,7 @@ import com.smnexstudio.panelglass.core.model.TranslateConfig
 import com.smnexstudio.panelglass.core.ocr.raster.Raster
 import com.smnexstudio.panelglass.core.ocr.raster.RasterPixelSource
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -33,6 +35,20 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class RegionRendererTest {
     private val renderer = RegionRenderer(TextEraser(), PatchEncoder())
+
+    /**
+     * An effect is lettered in the target script's own display face, and a face that does not draw that script is not
+     * used: the effect is left as drawn instead of being erased for a fallback face or a row of empty boxes. Judged by
+     * script, so the same rule covers Arabic, Japanese, Thai and every other non-Latin target.
+     */
+    @Test fun anEffectIsOnlyLetteredWithAFaceThatDrawsTheTargetScript() {
+        fun face(vararg scripts: String) = FontEntry("cat:test", "Test", FontRole.SFX, emptyList(), scripts.toSet())
+        assertFalse("a Latin-only face must not letter an Arabic effect", Fonts.canLetter(face("latin"), Lang.AR))
+        assertFalse("an Arabic face must not letter an English effect", Fonts.canLetter(face("arabic"), Lang.EN))
+        assertTrue("an Arabic face letters an Arabic effect", Fonts.canLetter(face("arabic"), Lang.AR))
+        assertTrue("the phone's sans draws every script", Fonts.canLetter(StudioFonts.system.first(), Lang.AR))
+        assertFalse("nothing to draw with is not permission to erase", Fonts.canLetter(null, Lang.AR))
+    }
     private val cfg = TranslateConfig(Lang.JA, Lang.EN, EngineId.GOOGLE)
     private val w = 600
     private val h = 800

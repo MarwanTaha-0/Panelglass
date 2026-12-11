@@ -10,6 +10,7 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
+import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.FreeTextMode
 import com.smnexstudio.panelglass.core.model.GlyphMask
 import com.smnexstudio.panelglass.core.model.IntRect
@@ -88,7 +89,15 @@ class RegionRenderer @Inject constructor(
         if (text.isEmpty()) return null
         when (region.kind) {
             RegionKind.FREE, RegionKind.IN_SCENE -> if (cfg.freeTextMode == FreeTextMode.OFF) return null
-            RegionKind.SFX -> if (cfg.sfxMode == SfxMode.SKIP) return null
+            RegionKind.SFX -> {
+                if (cfg.sfxMode == SfxMode.SKIP) return null
+                // An effect is lettered in the target script's own display face (Settings › Fonts, sound effects). A face
+                // that does not draw that script would put a fallback face - or empty boxes - where a large drawn word
+                // belongs, and by the time it is drawn the original lettering is already gone: the effect stays as drawn
+                // instead. Judged by script, so it holds for Arabic, Japanese, Thai and every other non-Latin target.
+                val face = StudioFonts.entryFor(fonts.forKind(RegionKind.SFX), cfg.tgt, FontRole.SFX)
+                if (!Fonts.canLetter(face, cfg.tgt)) return null
+            }
             else -> Unit
         }
         val pad = max(8, (region.fontSizePx * 0.4f).toInt())
@@ -188,7 +197,9 @@ class RegionRenderer @Inject constructor(
                     canvas.save(); canvas.rotate(region.angle, local.centerX, local.centerY)
                     drawFitted(canvas, local, text, region, cfg, fonts, outline = outline, onPanel = panel, debug = debug); canvas.restore()
                 }
-                RegionKind.SFX -> drawSfx(canvas, local, text, region, erase?.glyphMask)
+                RegionKind.SFX -> drawSfx(
+                    canvas, local, text, region, erase?.glyphMask, Fonts.sfx(cfg.tgt, fonts.forKind(RegionKind.SFX)),
+                )
             }
             return patchOf(bmp, cropRect, page, cfg)
         } catch (t: Throwable) {
@@ -332,10 +343,10 @@ class RegionRenderer @Inject constructor(
      * Overlay the English effect on the original lettering. Geometry comes from PCA over the glyph
      * mask: rotation from the principal axis, size from the extents, area matched to the original.
      */
-    private fun drawSfx(canvas: Canvas, box: IntRect, text: String, region: TextRegion, mask: GlyphMask?) {
+    private fun drawSfx(canvas: Canvas, box: IntRect, text: String, region: TextRegion, mask: GlyphMask?, face: Typeface) {
         val p = paints.get()!!
         val tp = p.text; val sp = p.stroke
-        tp.typeface = Fonts.sfx(); sp.typeface = tp.typeface
+        tp.typeface = face; sp.typeface = face
         tp.textSkewX = -0.12f; sp.textSkewX = -0.12f
         tp.color = if (Raster.lum(region.fgColor) < 128) Color.BLACK else Color.WHITE
         sp.color = if (tp.color == Color.BLACK) Color.WHITE else Color.BLACK
@@ -466,11 +477,23 @@ class RegionRenderer @Inject constructor(
     }
 }
 
-// drawSfx's own face, so it is reached wherever that is; the Studio letterers effects with StudioFonts.
-/** The reader's sound-effect face; its lettering comes from [StudioFonts] (Settings › Fonts). */
+/**
+ * The reader's sound-effect face, and the one question that decides whether an effect may be lettered at all.
+ *
+ * The face is the target script's own display font (Settings › Fonts, the sound-effect role: Lalezar for Arabic, Dela
+ * Gothic One for Japanese, Kanit Black for Thai, …), the table the Studio letters effects from. It used to be
+ * `sans-serif-black`, a Latin family, which nothing noticed while the reader forced the sound-effect setting to Skip.
+ */
 object Fonts {
-    private val sfx: Typeface by lazy { Typeface.create("sans-serif-black", Typeface.BOLD) }
+    /**
+     * Whether an effect in [tgt] may be lettered with [face]: the face has to draw that script. A fallback face among a
+     * comic's lettering reads as a mistake and an empty box reads worse, so an effect this answers no to is left as
+     * drawn rather than erased for something the face cannot write.
+     */
+    fun canLetter(face: FontEntry?, tgt: Lang): Boolean = face != null && StudioFonts.fits(face, tgt)
 
-    fun sfx(): Typeface = sfx
+    /** The face an effect in [tgt] is lettered with. */
+    fun sfx(tgt: Lang, id: String? = null): Typeface =
+        StudioFonts.typeface(id, tgt, bold = false, italic = false, role = FontRole.SFX)
 }
 

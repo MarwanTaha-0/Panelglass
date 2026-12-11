@@ -104,6 +104,14 @@ object StudioFonts {
         return entries.firstOrNull { it.id == key }
     }
 
+    /**
+     * The entry [typeface] draws with for this (id, target, role): the one asked for when the catalogue has it and it is
+     * not known to be unusable, else the language's default for the role, else the phone's sans. A caller that has to
+     * know what a face can draw (the reader's sound effects) asks here rather than guessing from the id.
+     */
+    fun entryFor(id: String?, tgt: Lang, role: FontRole): FontEntry? =
+        find(id)?.takeIf { it.id !in broken } ?: find(defaultFor(tgt, role)) ?: system.firstOrNull()
+
     /** The catalogue script [tgt] is written in. */
     fun scriptOf(tgt: Lang): String = when (tgt) {
         Lang.VI -> "vietnamese"
@@ -174,7 +182,7 @@ object StudioFonts {
      * platform.
      */
     fun typeface(id: String?, tgt: Lang, bold: Boolean, italic: Boolean, role: FontRole = FontRole.DIALOGUE): Typeface {
-        val entry = find(id)?.takeIf { it.id !in broken } ?: find(defaultFor(tgt, role)) ?: system.first()
+        val entry = entryFor(id, tgt, role) ?: system.first()
         val key = "${entry.id}|$bold|$italic"
         faces[key]?.let { return it }
         val built = runCatching { build(entry, bold, italic) }.getOrNull()
