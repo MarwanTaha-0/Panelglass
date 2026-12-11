@@ -134,6 +134,8 @@ class PageTextTranslation(
         translator.prepare(src, tgt)
         status(PageTextState.Status.TRANSLATING)
         val pad = src in UNSPACED && tgt !in UNSPACED
+        // Arabic is written right to left, and the block the text lands in belongs to the page's own language.
+        val rtl = tgt in RTL
         var first = true
         while (true) {
             val batch = collect()
@@ -148,7 +150,7 @@ class PageTextTranslation(
                 val out = translator.translate(src, tgt, group.map { it.second })
                 val items = JSONArray()
                 group.forEachIndexed { i, (id, _) -> items.put(JSONObject().put("id", id).put("text", out[i])) }
-                eval("window.__pt && __pt.apply($items, $pad)")
+                eval("window.__pt && __pt.apply($items, $pad, $rtl)")
                 if (first) { first = false; onTextChanged() }
             }
         }
@@ -167,6 +169,8 @@ class PageTextTranslation(
         const val BATCH_CHARS = 3_000
         /** Languages written without spaces between words: their inline pieces need one once translated. */
         val UNSPACED = setOf("ja", "zh", "th", "lo", "my", "km")
+        /** Languages written right to left: the block holding the translated text is turned with them. */
+        val RTL = setOf("ar")
         /** Texts written into the page together. */
         const val APPLY_GROUP = 6
         /** How often a translated page is checked for new text (cheap in the page when nothing changed). */

@@ -3,7 +3,8 @@
 //   app → JS : __pt.sample()          {text, lang}: up to 2000 chars of visible text, and <html lang>
 //   app → JS : __pt.collect(max)      [{id, text}]: text not translated yet, on screen first, up to max chars;
 //                                     starts watching the page for new text (infinite scroll, lazy lists)
-//   app → JS : __pt.apply(items, pad) [{id, text}]: writes the translations in (originals kept)
+//   app → JS : __pt.apply(items, pad, rtl) [{id, text}]: writes the translations in (originals kept), turning the
+//                                    block right to left when rtl is true
 //   app → JS : __pt.restore()         puts every original back and stops watching
 (function () {
   if (window.__pt) return;
@@ -87,6 +88,23 @@
     return false;
   }
 
+  // A translation in a right-to-left language needs the block around it to read that way: the page's direction is the
+  // source language's, so Arabic written into an English paragraph was laid out from the left with its punctuation at
+  // the wrong end. The block's own inline style is kept, and put back with the original text.
+  function direction(el) {
+    if (!el || el.__ptDir) return;
+    el.__ptDir = { d: el.style.direction, a: el.style.textAlign };
+    el.style.direction = 'rtl';
+    el.style.textAlign = 'right';
+  }
+
+  function undirection(el) {
+    if (!el || !el.__ptDir) return;
+    el.style.direction = el.__ptDir.d;
+    el.style.textAlign = el.__ptDir.a;
+    delete el.__ptDir;
+  }
+
   function watch() {
     if (observer || !document.body) return;
     observer = new MutationObserver(function () { dirty = true; });
@@ -126,7 +144,7 @@
 
     // pad: the source is written without spaces (Japanese, Chinese, Thai), so a link and the words around it are
     // separate nodes with nothing between them; in the translation they need a space, or they run together.
-    apply: function (items, pad) {
+    apply: function (items, pad, rtl) {
       for (var i = 0; i < items.length; i++) {
         var rec = records[items[i].id];
         if (!rec || !rec.node.isConnected || rec.node.nodeValue !== rec.original) continue;
@@ -140,6 +158,7 @@
         }
         rec.shown = lead + text + trail;
         rec.node.nodeValue = rec.shown;
+        if (rtl) direction(rec.node.parentElement);
       }
     },
 
@@ -148,6 +167,7 @@
       for (var i = 0; i < records.length; i++) {
         var rec = records[i];
         if (rec.shown !== null && rec.node.nodeValue === rec.shown) rec.node.nodeValue = rec.original;
+        undirection(rec.node.parentElement);
         delete rec.node.__ptId;
       }
       records = []; queue = null; dirty = true;
