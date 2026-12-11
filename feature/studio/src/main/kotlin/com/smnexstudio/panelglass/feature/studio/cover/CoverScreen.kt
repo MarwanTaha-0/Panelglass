@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -117,7 +118,14 @@ internal fun CoverScreen(
     // Keyed on the pick as well as on [current]: the crop a kind of picture wants is only known once it resolves.
     var biasY by remember(current, picked?.key) { mutableFloatStateOf(picked?.biasY ?: 0f) }
     // Same reason: a decode that could not start has to start when the pick resolves, or the footer never enables.
-    val bmp by produceState<Bitmap?>(null, current, picked?.key) { value = picked?.preview(PREVIEW_PX) }
+    // A pick whose picture cannot be read has to say so: the footer's action waits for the decode, so without a word
+    // the screen showed a dead button and nothing explaining it.
+    var unreadable by remember(current, picked?.key) { mutableStateOf(false) }
+    val bmp by produceState<Bitmap?>(null, current, picked?.key) {
+        val loaded = runCatching { picked?.preview(PREVIEW_PX) }.getOrNull()
+        unreadable = picked != null && loaded == null
+        value = loaded
+    }
     // The preview keeps a cover's 2 : 3 but takes its size from the height the phone has. A fixed 156dp preview pushed
     // the first row of candidates under the footer on a short screen, and a row cut by the footer is exactly what this
     // screen must not show: one whole row of three has to be visible, with the rest scrolling below it.
@@ -166,10 +174,14 @@ internal fun CoverScreen(
                                 fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink,
                                 maxLines = 2, overflow = TextOverflow.Ellipsis,
                             )
-                            // The drag hint only once there is a picture to drag.
-                            Text(
+                            // The drag hint only once there is a picture to drag: until the decode lands it would promise
+                            // a gesture over an empty box, and a decode that failed is said in its own line.
+                            if (bmp != null) Text(
                                 stringResource(UiR.string.studio_cover_hint), fontFamily = Jakarta, fontSize = 12.sp,
                                 color = Tokens.InkSoft,
+                            ) else if (unreadable) Text(
+                                stringResource(UiR.string.studio_error_unreadable), fontFamily = Jakarta, fontSize = 12.sp,
+                                color = Tokens.Error,
                             )
                         }
                     }
