@@ -26,11 +26,30 @@ class NavigationAllowList(
         persist(stored.toSet())
     }
 
+    /**
+     * Forgets [host]: the next attempt to move the page by itself asks again.
+     *
+     * Both spellings of the same site go, `www.` or not. The bar names the host the page asked with, and the Sites list
+     * names a saved address, whose host drops a leading `www.` (Site.hostOf) - forgetting one spelling while the other
+     * stayed would leave the site allowed under a name no screen shows.
+     */
+    fun forget(host: String?) {
+        if (host.isNullOrEmpty()) return
+        val site = siteOf(host)
+        val before = stored.size
+        stored.removeAll { siteOf(it) == site }
+        // One write per change, and none when the host was not on the list: nothing to say to the file.
+        if (stored.size != before) persist(stored.toSet())
+    }
+
     // Unused in the app: no caller yet. Kept as allow()'s counterpart for a "forget these sites" action.
     fun clear() {
         stored.clear()
         persist(emptySet())
     }
+
+    /** What counts as the same site: case and a leading `www.` are not part of a host's name. */
+    private fun siteOf(host: String): String = host.trim().lowercase().removePrefix("www.")
 
     companion object {
         /** A list that allows nothing and forgets everything: what a window gets before it is wired to one. */
