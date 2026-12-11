@@ -650,7 +650,7 @@ private data class Measured(val studio: Long, val cache: Long, val history: Int,
                         else f.message(context, { it.joinToString() })
                     // The same words every other screen uses: a reason this app knows is said in the UI's language, and
                     // the provider's own sentence is logged rather than shown (see EngineFailure.message).
-                    is EngineFailure.Unavailable -> f.message(context) { it.joinToString() }
+                    is EngineFailure.Unavailable -> f.message(context, { it.joinToString() })
                     else -> context.getString(UiR.string.key_models_error)
                 })
             }
