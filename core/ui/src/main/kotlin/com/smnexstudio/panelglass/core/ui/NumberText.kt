@@ -4,6 +4,7 @@ import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import com.smnexstudio.panelglass.core.model.WesternDigits
 import java.util.Locale
 
 /**
@@ -59,17 +60,7 @@ fun bidiIsolated(text: String): String = "\u2068$text\u2069"
  * Digits in [text] turned Western: the platform's own formatters write the digits of the device's language, so a size
  * read ٣١ م.ب in Arabic while every number the app formats itself read 31. Arabic-Indic and Extended Arabic-Indic both.
  */
-fun westernDigits(text: String): String = buildString(text.length) {
-    for (c in text) {
-        append(
-            when (c) {
-                in '\u0660'..'\u0669' -> '0' + (c - '\u0660')
-                in '\u06F0'..'\u06F9' -> '0' + (c - '\u06F0')
-                else -> c
-            },
-        )
-    }
-}
+fun westernDigits(text: String): String = WesternDigits.of(text)
 
 /** A size for a person to read ([Formatter.formatShortFileSize]), held to Western digits like every other number here. */
 fun westernFileSize(context: android.content.Context, bytes: Long): String =

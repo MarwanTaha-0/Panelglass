@@ -37,15 +37,8 @@ object ReleaseDate {
      * one shape whatever keyboard wrote it, and the export reads it with the same pattern.
      */
     fun normalize(text: String): String = buildString(text.length) {
-        for (c in text) {
-            append(
-                when (c) {
-                    in '\u0660'..'\u0669' -> '0' + (c - '\u0660')
-                    in '\u06F0'..'\u06F9' -> '0' + (c - '\u06F0')
-                    '\u066B', '.' -> '-'
-                    else -> c
-                },
-            )
+        for (c in WesternDigits.of(text)) {
+            append(if (c == '\u066B' || c == '.') '-' else c)
         }
     }
 }
