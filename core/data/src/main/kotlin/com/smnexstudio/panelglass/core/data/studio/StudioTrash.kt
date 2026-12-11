@@ -204,10 +204,20 @@ class StudioTrash(private val files: StudioFiles) {
         return kept to TrashSweep(byAge = byAge, byCap = byCap)
     }
 
-    /** Directories under `trash/` that no entry in [kept] claims: the files of an entry whose index line never landed. */
-    fun orphans(kept: List<TrashEntry>): List<String> {
+    /**
+     * Directories under `trash/` that no entry in [kept] claims: the files of an entry whose index line never landed.
+     *
+     * One written to within the last [GRACE_MS] is left alone. A delete creates the entry's own directory before the
+     * index line that names it, so an unclaimed directory is either a delete that is still running or one that died
+     * there, and the two look the same from here. The grace period is what tells them apart: a delete in flight, or one
+     * that died a moment ago with its files the only copy of those pages, is younger than the hour, so the sweep after
+     * that is the first one allowed to take it.
+     */
+    fun orphans(kept: List<TrashEntry>, now: Long = System.currentTimeMillis()): List<String> {
         val claimed = kept.map { it.id }.toSet()
-        return files.trashRoot().listFiles().orEmpty().filter { it.isDirectory && it.name !in claimed }.map { it.name }
+        return files.trashRoot().listFiles().orEmpty()
+            .filter { it.isDirectory && it.name !in claimed && now - it.lastModified() >= GRACE_MS }
+            .map { it.name }
     }
 
     fun delete(id: String) = files.deleteTrashEntry(id)
@@ -215,5 +225,11 @@ class StudioTrash(private val files: StudioFiles) {
     companion object {
         const val INDEX = "index.json"
         const val ROWS = "rows.json"
+        /**
+         * How long an unclaimed directory under `trash/` is left alone before a sweep may take it. Longer than any
+         * delete takes - the folders are renamed within one file system, and the rows after them are a single write -
+         * and short enough that the leftovers of a killed delete are gone within the hour.
+         */
+        const val GRACE_MS = 60L * 60 * 1000
     }
 }
