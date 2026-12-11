@@ -24,6 +24,21 @@ data class MangaSummary(
     val coverFile: String?,
 )
 
+/**
+ * One chapter's progress, for the Studio's "Continue" strip: how many pages it has, how many are reviewed and how many
+ * carry a translation. Counted for every chapter in one pass, so the strip does not load every chapter's pages to find
+ * the three it shows.
+ */
+data class ChapterProgress(
+    val chapterId: Long,
+    val mangaId: Long,
+    /** The chapter's place in its series, so the strip can keep the order the chapters are listed in. */
+    val chapterSort: Int,
+    val pageCount: Int,
+    val reviewedCount: Int,
+    val translatedCount: Int,
+)
+
 /** A chapter with its progress (`12/20 reviewed`) and first page. */
 data class ChapterSummary(
     @Embedded val chapter: Chapter,
@@ -93,6 +108,25 @@ interface StudioDao {
 
     @Query("SELECT * FROM studio_chapter WHERE mangaId = :mangaId ORDER BY sortOrder, id")
     suspend fun chapters(mangaId: Long): List<Chapter>
+
+    /**
+     * Every chapter's page, reviewed and translated counts, in one pass over the pages.
+     *
+     * The Studio's "Continue" strip needs to know which chapters are half done. It used to ask per chapter, loading
+     * every chapter's pages in turn - thousands of queries on a library where nothing qualifies, repeated after every
+     * page a batch saves. One grouped pass answers all of them; the three chapters it picks are then read for their
+     * pages, which is three queries.
+     */
+    @Query(
+        """
+        SELECT p.chapterId AS chapterId, c.mangaId AS mangaId, c.sortOrder AS chapterSort, COUNT(*) AS pageCount,
+          SUM(CASE WHEN p.stages LIKE '%REVIEWED%' THEN 1 ELSE 0 END) AS reviewedCount,
+          SUM(CASE WHEN p.stages LIKE '%TRANSLATED%' THEN 1 ELSE 0 END) AS translatedCount
+        FROM studio_page p JOIN studio_chapter c ON p.chapterId = c.id
+        GROUP BY p.chapterId, c.mangaId, c.sortOrder
+        """,
+    )
+    suspend fun chapterProgress(): List<ChapterProgress>
 
     @Query("SELECT * FROM studio_chapter WHERE id = :id")
     fun observeChapter(id: Long): Flow<Chapter?>

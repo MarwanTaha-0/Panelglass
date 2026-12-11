@@ -71,7 +71,6 @@ import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.Settings
-import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
 import com.smnexstudio.panelglass.core.ui.AppLocale
 import com.smnexstudio.panelglass.core.ui.IconTile
@@ -183,18 +182,28 @@ class StudioHomeViewModel @Inject constructor(
     /**
      * "Continue reviewing" on wide screens: up to three chapters with something translated and a page not reviewed
      * yet, newest manga first, each with the first such page.
+     *
+     * Which chapters qualify comes from one pass over the pages ([StudioRepository.chapterProgress]). This used to walk
+     * every chapter of every series and load its pages to find out - thousands of queries on a library where nothing is
+     * half done, repeated after every page a batch saved. Only the chapters it actually shows are read for their pages.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     val continueItems: StateFlow<List<ContinueItem>> = repo.mangas.mapLatest { list ->
-        val out = ArrayList<ContinueItem>()
-        for (m in list.sortedByDescending { it.manga.createdAt }) {
-            for (c in repo.chapterList(m.manga.id)) {
-                if (out.size == 3) return@mapLatest out
-                val pages = repo.pageList(c.id)
-                val next = pages.indexOfFirst { !it.reviewed }
-                if (next < 0 || pages.none { StudioStage.TRANSLATED in it.stages }) continue
-                out += ContinueItem(m.manga, c, next, pages.size, pages.count { it.reviewed }, repo.files.file(pages[next].file))
-            }
+        val order = list.sortedByDescending { it.manga.createdAt }
+        val rank = HashMap<Long, Int>(order.size)
+        order.forEachIndexed { i, m -> rank[m.manga.id] = i }
+        val candidates = repo.chapterProgress()
+            .filter { it.translatedCount > 0 && it.reviewedCount < it.pageCount }
+            .sortedWith(compareBy({ rank[it.mangaId] ?: Int.MAX_VALUE }, { it.chapterSort }, { it.chapterId }))
+        val out = ArrayList<ContinueItem>(3)
+        for (progress in candidates) {
+            if (out.size == 3) break
+            val at = rank[progress.mangaId] ?: continue
+            val chapter = repo.getChapter(progress.chapterId) ?: continue
+            val pages = repo.pageList(chapter.id)
+            val next = pages.indexOfFirst { !it.reviewed }
+            if (next < 0) continue
+            out += ContinueItem(order[at].manga, chapter, next, pages.size, pages.count { it.reviewed }, repo.files.file(pages[next].file))
         }
         out
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.core.data.repo
 
 import androidx.room.withTransaction
 import com.smnexstudio.panelglass.core.model.StudioStage
+import com.smnexstudio.panelglass.core.data.db.ChapterProgress
 import com.smnexstudio.panelglass.core.data.db.ChapterSummary
 import com.smnexstudio.panelglass.core.data.db.MangaSummary
 import com.smnexstudio.panelglass.core.data.db.DatabaseGate
@@ -99,6 +100,9 @@ class StudioRepository @Inject constructor(
 
     suspend fun allMangas(): List<Manga> = dao.allMangas()
     suspend fun chapterList(mangaId: Long): List<Chapter> = dao.chapters(mangaId)
+
+    /** Every chapter's page, reviewed and translated counts, counted in one pass (the Studio's "Continue" strip). */
+    suspend fun chapterProgress(): List<ChapterProgress> = dao.chapterProgress()
     suspend fun getManga(id: Long): Manga? = dao.manga(id)
     suspend fun getChapter(id: Long): Chapter? = dao.chapter(id)
 

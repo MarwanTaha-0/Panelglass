@@ -61,6 +61,32 @@ class StudioDaoTest {
     private suspend fun importManga(pages: Int): Long =
         repo.import(ImportTarget.NewManga(Manga(title = "M", srcLang = Lang.JA, tgtLang = Lang.EN), Chapter(mangaId = 0, number = 1f)), List(pages) { newPage("p$it") })
 
+    /** The Studio's "Continue" strip: which chapters are half done, counted for every chapter in one pass. */
+    @Test fun chapterProgressCountsPagesAndStagesForEveryChapterAtOnce() = runBlocking {
+        val ch = importManga(3)
+        var progress = db.studio().chapterProgress().single()
+        assertEquals(ch, progress.chapterId)
+        assertEquals(3, progress.pageCount)
+        assertEquals(0, progress.reviewedCount)
+        assertEquals(0, progress.translatedCount)
+        val pages = db.studio().pages(ch)
+        db.studio().updatePage(pages[0].copy(stages = setOf(StudioStage.TRANSLATED)))
+        db.studio().updatePage(pages[1].copy(stages = setOf(StudioStage.TRANSLATED, StudioStage.REVIEWED)))
+        progress = db.studio().chapterProgress().single()
+        assertEquals(3, progress.pageCount)
+        assertEquals(1, progress.reviewedCount)
+        assertEquals(2, progress.translatedCount)
+        // A second chapter is counted beside the first, in the same pass.
+        val second = db.studio().insertChapterWithPages(
+            Chapter(mangaId = progress.mangaId, number = 2f, sortOrder = 1),
+            listOf("q0", "q1").mapIndexed { i, name -> newPage(name).copy(index = i) },
+        )
+        val both = db.studio().chapterProgress().associateBy { it.chapterId }
+        assertEquals(2, both.size)
+        assertEquals(2, both.getValue(second).pageCount)
+        assertEquals(3, both.getValue(ch).pageCount)
+    }
+
     @Test fun importNumbersPagesAndCountsThem() = runBlocking {
         val ch = importManga(3)
         val pages = db.studio().pages(ch)
