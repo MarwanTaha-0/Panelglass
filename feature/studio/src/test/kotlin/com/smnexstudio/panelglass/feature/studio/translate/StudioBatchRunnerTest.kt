@@ -216,9 +216,12 @@ class StudioBatchRunnerTest {
         runner.start(listOf(second))
         gate.open.complete(Unit)
         withTimeout(20_000) { runner.waiting.first { it.isEmpty() } }
-        withTimeout(20_000) { runner.queue.first { it?.items?.all { item -> item.status == BatchStatus.DONE } == true } }
-        assertTrue(translated(first))
-        assertTrue(translated(second))
+        // Wait for the second chapter itself, not for the queue: the queue reads all-done the moment the first batch
+        // ends, and the batch behind it starts from that same exit, so that wait can be satisfied before the second has
+        // run a page. That is what made this test fail now and then.
+        withTimeout(20_000) { while (!(translated(first) && translated(second))) delay(10) }
+        assertTrue("the first batch's chapter was not translated", translated(first))
+        assertTrue("the batch that was waiting did not run its chapter", translated(second))
     }
 
     /** A cancel ends the running batch, and the one behind it still gets its turn rather than waiting on a dead drive. */
