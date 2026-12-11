@@ -199,7 +199,18 @@ class MainActivity : ComponentActivity() {
                     // A fresh install picks its look first; nothing else is reachable until it does.
                     ThemeChoiceScreen(onPick = { picked -> lifecycleScope.launch { settingsRepo.setAppTheme(picked) } })
                 } else {
-                    PanelglassMain(startUrl, startEngine, startExtras, startChapter, settings.privateWindowTint)
+                    PanelglassMain(
+                        startUrl, startEngine, startExtras, startChapter, settings.privateWindowTint,
+                        // His call: from outside the window the close is immediate and wipes, with no question. The
+                        // wipe runs here because the parked window's WebView is already gone, and the marker it leaves
+                        // makes a kill mid-close finish the job at the next start.
+                        onCloseParkedPrivate = {
+                            PrivateWindowSession.clearParked()
+                            PrivateWipePending.closeParked(this) {
+                                CoroutineScope(Dispatchers.IO).launch { privatePatches.clear() }
+                            }
+                        },
+                    )
                     // A newer release from GitHub, over whatever screen is open (AppUpdates; once a day, never in debug).
                     val update by updates.state.collectAsState()
                     UpdateHost(update, updates)
@@ -320,6 +331,8 @@ private fun PanelglassMain(
     startChapter: Long? = null,
     /** The night the private window is drawn in. Its own setting, so it is passed in rather than read from the theme. */
     privateWindowTint: PrivateWindowTint = PrivateWindowTint.DEFAULT,
+    /** Closing a parked private session from the Sites window: owned by the activity, which holds the wipe's stores. */
+    onCloseParkedPrivate: () -> Unit = {},
 ) {
     val nav = rememberNavController()
     LaunchedEffect(startChapter) {
@@ -404,15 +417,7 @@ private fun PanelglassMain(
                                 PrivateWindowSession.open(url)
                                 nav.navigate(Routes.privateWindow())
                             },
-                            onClosePrivate = {
-                                // His call: from outside the window the close is immediate and wipes, with no
-                                // question. The wipe runs here because the parked window's WebView is already gone;
-                                // the marker it leaves makes a kill mid-close finish the job at the next start.
-                                PrivateWindowSession.clearParked()
-                                PrivateWipePending.closeParked(this) {
-                                    CoroutineScope(Dispatchers.IO).launch { privatePatches.clear() }
-                                }
-                            },
+                            onClosePrivate = onCloseParkedPrivate,
                         )
                     }
                 }
