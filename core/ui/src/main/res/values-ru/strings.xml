@@ -842,6 +842,10 @@
     <string name="set_wait_battery">включена экономия заряда или батарея ниже 15% без зарядки</string>
     <string name="set_wait_network">у облачного движка нет сети</string>
     <string name="set_wait_reader">читалка использует модель на устройстве</string>
+    <string name="set_page_gap">Пауза между страницами</string>
+    <string name="set_page_gap_off">Выкл.</string>
+    <string name="set_page_gap_seconds">%1$d с</string>
+    <string name="set_page_gap_note">Пакет ждёт столько после каждой страницы, чтобы телефон меньше нагревался. Глава, запущенная вами вручную, не останавливается.</string>
     <string name="set_export">Экспорт</string>
     <string name="set_export_folder">Папка по умолчанию</string>
     <string name="set_export_folder_note">Для каждой манги можно выбрать свою</string>

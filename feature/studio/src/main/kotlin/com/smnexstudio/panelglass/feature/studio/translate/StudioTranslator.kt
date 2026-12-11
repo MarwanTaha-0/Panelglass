@@ -38,6 +38,7 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
@@ -108,6 +109,13 @@ class StudioTranslator @Inject constructor(
     internal var gate: RunGate = RunGate.OPEN
     private var host: RunHost = RunHost.NONE
 
+    /**
+     * The wait between two pages of a batch (Settings › Studio), in seconds. A cancellable delay, so a cancel lands
+     * during the pause as it does anywhere else in a run; a test swaps in its own to count the pauses instead of
+     * sitting through them.
+     */
+    internal var pageGap: suspend (Int) -> Unit = { seconds -> delay(seconds * 1000L) }
+
     @Inject fun bindRun(gate: RunGate, host: RunHost) {
         this.gate = gate
         this.host = host
@@ -127,8 +135,11 @@ class StudioTranslator @Inject constructor(
     /**
      * Reads and translates what [chapterId] is missing; [redo] reads and translates every page again (Translate
      * again), by first taking every page's stages off ([run]), so a redo cut short carries on as one.
+     *
+     * [batch] says the run is one chapter of a batch, which is the only kind that takes the pause between pages he set
+     * on Settings › Studio: a chapter he started himself is never held.
      */
-    fun start(chapterId: Long, redo: Boolean = false) {
+    fun start(chapterId: Long, redo: Boolean = false, batch: Boolean = false) {
         if (jobs[chapterId]?.isActive == true) return
         gate.setUserPaused(false)
         set(ChapterRun(chapterId, RunPhase.QUEUED))
@@ -138,7 +149,7 @@ class StudioTranslator @Inject constructor(
             // at the next start. A run that ended any other way, an error included, is forgotten, never retried.
             settings.setStudioRunChapter(chapterId)
             try {
-                one.withLock { run(chapterId, redo) }
+                one.withLock { run(chapterId, redo, batch) }
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
@@ -366,7 +377,7 @@ class StudioTranslator @Inject constructor(
         )
     }
 
-    internal suspend fun run(chapterId: Long, redo: Boolean = false) {
+    internal suspend fun run(chapterId: Long, redo: Boolean = false, batch: Boolean = false) {
         val setup = setup(chapterId)
         val cfg = when (setup) {
             is Setup.Ready -> setup.cfg
@@ -379,9 +390,15 @@ class StudioTranslator @Inject constructor(
         if (redo) repo.clearStages(chapterId, CLEARED_BY_READING)
         val read = !cfg.engineId.readsCrops
         // Before every page: the run waits while something stops it (paused, too hot, the reader using the model…).
-        suspend fun ready(state: ChapterRun) {
+        suspend fun ready(state: ChapterRun, gap: Boolean = true) {
             set(state)
             gate.await(cfg.engineId) { why -> set(state.copy(paused = why)) }
+            // A batch's own breather, after the gate has let it go: between two pages, never before the first (a
+            // chapter started by hand is not held at all, and a batch does not wait before its opening page either).
+            if (gap && batch && state.done > 0) {
+                val seconds = settings.current().studioPageGapSeconds
+                if (seconds > 0) pageGap(seconds)
+            }
         }
 
         // ---- read: detector + OCR, every page first ----------------------------------------------------------
@@ -430,7 +447,8 @@ class StudioTranslator @Inject constructor(
                     val f = e.failure
                     if (f is EngineFailure.Network && f.kind == NetworkKind.UNREACHABLE && dropped < NETWORK_RETRIES) {
                         dropped++
-                        ready(ChapterRun(chapterId, RunPhase.TRANSLATING, done, toTranslate, f, failedPages))
+                        // The same page again, not a new one: the batch's breather belongs between pages.
+                        ready(ChapterRun(chapterId, RunPhase.TRANSLATING, done, toTranslate, f, failedPages), gap = false)
                         continue
                     }
                     repo.updatePage(page.copy(failed = encode(f)))

@@ -250,6 +250,8 @@ class SettingsViewModel @Inject constructor(
     /** Takes effect at Qwen's next call: a model already loaded on the other backend is reloaded then. */
     fun setQwenBackend(v: QwenBackend) = viewModelScope.launch { repo.setQwenBackend(v) }
     fun setStudioOnlyWhileCharging(v: Boolean) = viewModelScope.launch { repo.setStudioOnlyWhileCharging(v) }
+    /** How long a batch waits between two pages; read at the next page, so a change lands without a restart. */
+    fun setStudioPageGapSeconds(v: Int) = viewModelScope.launch { repo.setStudioPageGapSeconds(v) }
     /** Models and language packs over Wi-Fi only; the app keeps the download code in step (`PanelglassApp`). */
     fun setDownloadWifiOnly(v: Boolean) = viewModelScope.launch { repo.setDownloadWifiOnly(v) }
 

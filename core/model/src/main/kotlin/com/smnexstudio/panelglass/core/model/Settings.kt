@@ -113,6 +113,12 @@ data class Settings(
     /** A Studio run on an on-device model waits for the charger (Settings › Models); the reader is not affected. */
     val studioOnlyWhileCharging: Boolean = false,
     /**
+     * Seconds a Studio batch waits between two pages (Settings › Studio): a series run back to back is what heats the
+     * phone, and a pause he can set is cheaper than one the phone forces. 0 is off, and the default, so an update does
+     * not slow a run down for someone who never asked for a breather. A chapter started by hand is never held.
+     */
+    val studioPageGapSeconds: Int = 0,
+    /**
      * Where a Studio manga with no folder of its own is exported (Settings › Studio): a persisted SAF tree URI, or
      * null for `Download/Panelglass`.
      */

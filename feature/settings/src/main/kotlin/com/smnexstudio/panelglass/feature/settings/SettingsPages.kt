@@ -120,6 +120,7 @@ import com.smnexstudio.panelglass.core.ui.R as UiR
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import com.smnexstudio.panelglass.core.data.prefs.READER_PREFETCH_MAX
+import com.smnexstudio.panelglass.core.data.prefs.STUDIO_PAGE_GAP_SECONDS
 
 /** One page of Settings, by [page]; [onBack] is null beside the hub on a wide window. */
 @Composable
@@ -771,6 +772,24 @@ private fun StudioPage(vm: SettingsViewModel, onBack: (() -> Unit)?, onManageFon
                 WaitRule(Icons.Outlined.BatterySaver, stringResource(UiR.string.set_wait_battery))
                 WaitRule(Icons.Outlined.WifiOff, stringResource(UiR.string.set_wait_network))
                 WaitRule(Icons.AutoMirrored.Outlined.MenuBook, stringResource(UiR.string.set_wait_reader))
+            }
+            CardDivider()
+            // The pause he sets himself, beside the ones the phone forces: a batch is the long run, and a breather
+            // between its pages is the cheapest way to keep it from heating the phone in the first place.
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Text(stringResource(UiR.string.set_page_gap), style = MaterialTheme.typography.bodyLarge, color = Tokens.Ink)
+                Spacer(Modifier.height(10.dp))
+                SegmentedChoice(
+                    STUDIO_PAGE_GAP_SECONDS.toList(), s.studioPageGapSeconds,
+                    label = {
+                        if (it == 0) stringResource(UiR.string.set_page_gap_off) else numberedString(UiR.string.set_page_gap_seconds, it)
+                    },
+                    onPick = { vm.setStudioPageGapSeconds(it) },
+                )
+                Text(
+                    stringResource(UiR.string.set_page_gap_note),
+                    style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(top = 10.dp),
+                )
             }
         }
 

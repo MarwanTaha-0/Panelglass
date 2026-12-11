@@ -141,6 +141,25 @@ class StudioTranslatorTest {
         assertEquals(3, t.runs.value.getValue(ch).done)
     }
 
+    /**
+     * A batch waits between its pages when the setting says so, and a chapter started by hand never does: the pause is
+     * the batch's own, it comes after a page rather than before the first, and the clock is swapped here so the test
+     * counts the pauses instead of sitting through them.
+     */
+    @Test fun aBatchWaitsBetweenPagesAndAManualRunDoesNot() = runBlocking {
+        settings.setStudioPageGapSeconds(2)
+        val gaps = mutableListOf<Int>()
+        val t = translator().apply { pageGap = { gaps += it } }
+        // Three pages: two gaps in the read pass, two while translating, two while cleaning, none before a first page.
+        t.run(chapter(3), batch = true)
+        assertEquals(List(6) { 2 }, gaps)
+
+        val manual = mutableListOf<Int>()
+        t.pageGap = { manual += it }
+        t.run(chapter(2))
+        assertTrue("a chapter he started himself is not held", manual.isEmpty())
+    }
+
     @Test fun aStoppedRunResumesFromThePageMissingAStage() = runBlocking {
         val ch = chapter(3)
         stages.failOn["p2"] = EngineFailure.Network(EngineId.GOOGLE)

@@ -183,6 +183,7 @@ private fun settingsIndex(vm: SettingsViewModel): List<SearchHit> {
         )) +
         hits(SettingsPage.STUDIO, listOf(
             pageTitle(SettingsPage.STUDIO), s(UiR.string.studio_only_charging), s(UiR.string.set_export_folder), s(UiR.string.set_my_fonts),
+            s(UiR.string.set_page_gap),
         )) +
         hits(SettingsPage.STORAGE, listOf(pageTitle(SettingsPage.STORAGE), s(UiR.string.settings_studio_storage), s(UiR.string.set_cache_title), s(UiR.string.set_browsing_title))) +
         hits(SettingsPage.APPEARANCE, listOf(pageTitle(SettingsPage.APPEARANCE), s(UiR.string.settings_theme), s(UiR.string.settings_app_language))) +

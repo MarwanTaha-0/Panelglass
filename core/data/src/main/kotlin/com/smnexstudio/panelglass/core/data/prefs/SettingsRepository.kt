@@ -72,6 +72,9 @@ private val DEAD_KEYS = listOf(
 /** Set once the sweep below has run, so a start does not read and rewrite the whole store every time. */
 private val DEAD_KEYS_PURGED = booleanPreferencesKey("deadKeysPurged")
 
+/** The pauses between two pages of a batch that Settings › Studio offers, in seconds; 0 is off. */
+val STUDIO_PAGE_GAP_SECONDS = 0..3
+
 /** The stored words each verdict family writes; a write replaces only its own. */
 private val IDENTITY_VERDICT_WORDS = setOf("pass", "fail", "nofetch")
 private val OFFSCREEN_VERDICT_WORDS = setOf("offscreen-pass", "offscreen-fail")
@@ -135,6 +138,8 @@ class SettingsRepository @Inject constructor(
         val updateCheckedAt = longPreferencesKey("updateCheckedAt")
         val autoUpdateCheck = booleanPreferencesKey("autoUpdateCheck")
         val studioOnlyWhileCharging = booleanPreferencesKey("studioOnlyWhileCharging")
+        /** How long a batch waits between two pages, in seconds; absent until he sets one. */
+        val studioPageGap = intPreferencesKey("studioPageGap")
         val studioExportFolder = stringPreferencesKey("studioExportFolder")
         /** The Mihon library folder (a tree URI with a read-only grant). */
         val mihonTree = stringPreferencesKey("mihonTreeUri")
@@ -200,6 +205,7 @@ class SettingsRepository @Inject constructor(
             translationNotes = p[K.translationNotes] ?: d.translationNotes,
             autoUpdateCheck = p[K.autoUpdateCheck] ?: d.autoUpdateCheck,
             studioOnlyWhileCharging = p[K.studioOnlyWhileCharging] ?: d.studioOnlyWhileCharging,
+            studioPageGapSeconds = (p[K.studioPageGap] ?: d.studioPageGapSeconds).coerceIn(STUDIO_PAGE_GAP_SECONDS),
             studioExportFolder = p[K.studioExportFolder]?.takeIf { it.isNotBlank() },
             mihonTreeUri = p[K.mihonTree]?.takeIf { it.isNotBlank() },
             studioSaveTreeUri = p[K.studioSaveTree]?.takeIf { it.isNotBlank() },
@@ -424,6 +430,9 @@ class SettingsRepository @Inject constructor(
     }
 
     suspend fun setStudioOnlyWhileCharging(v: Boolean) { dataStore.edit { it[K.studioOnlyWhileCharging] = v } }
+
+    /** How long a batch waits between two pages, kept inside what Settings › Studio offers. */
+    suspend fun setStudioPageGapSeconds(v: Int) { dataStore.edit { it[K.studioPageGap] = v.coerceIn(STUDIO_PAGE_GAP_SECONDS) } }
 
     /** The Studio's default export folder (a persisted tree URI); null goes back to `Download/Panelglass`. */
     suspend fun setStudioExportFolder(uri: String?) {

@@ -794,6 +794,10 @@
     <string name="set_wait_battery">バッテリーセーバーがオン、または充電なしで残量が 15% 未満</string>
     <string name="set_wait_network">クラウドエンジンがネットワークに接続できない</string>
     <string name="set_wait_reader">リーダーが端末上のモデルを使用中</string>
+    <string name="set_page_gap">ページ間の待機</string>
+    <string name="set_page_gap_off">オフ</string>
+    <string name="set_page_gap_seconds">%1$d 秒</string>
+    <string name="set_page_gap_note">バッチは各ページの後にこれだけ待ちます。端末が熱くなりにくくなります。自分で開始した章は停止しません。</string>
     <string name="set_export">書き出し</string>
     <string name="set_export_folder">既定のフォルダー</string>
     <string name="set_export_folder_note">マンガごとに選べます</string>

@@ -897,6 +897,10 @@
     <string name="set_wait_battery">يكون موفر البطارية مفعّلًا، أو البطارية أقل من 15% دون شاحن</string>
     <string name="set_wait_network">لا يتوفر اتصال لمحرّك سحابي</string>
     <string name="set_wait_reader">يستخدم القارئ النموذج على الجهاز</string>
+    <string name="set_page_gap">وقفة بين الصفحات</string>
+    <string name="set_page_gap_off">إيقاف</string>
+    <string name="set_page_gap_seconds">%1$d ث</string>
+    <string name="set_page_gap_note">تنتظر الدفعة هذه المدة بعد كل صفحة، فيبقى الهاتف أبرد. الفصل الذي تبدأه بنفسك لا يتوقف أبدًا.</string>
     <string name="set_export">التصدير</string>
     <string name="set_export_folder">المجلد الافتراضي</string>
     <string name="set_save_format_title">صيغة الحفظ</string>

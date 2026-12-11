@@ -810,6 +810,10 @@
     <string name="set_wait_battery">der Energiesparmodus an ist oder der Akku ohne Ladegerät unter 15 % liegt</string>
     <string name="set_wait_network">eine Cloud-Engine kein Netz hat</string>
     <string name="set_wait_reader">der Reader das Modell auf dem Gerät nutzt</string>
+    <string name="set_page_gap">Pause zwischen Seiten</string>
+    <string name="set_page_gap_off">Aus</string>
+    <string name="set_page_gap_seconds">%1$d s</string>
+    <string name="set_page_gap_note">Eine Stapelverarbeitung wartet nach jeder Seite so lange, das hält das Telefon kühler. Ein Kapitel, das du selbst startest, wird nie angehalten.</string>
     <string name="set_export">Export</string>
     <string name="set_export_folder">Standardordner</string>
     <string name="set_export_folder_note">Jeder Manga kann einen eigenen wählen</string>

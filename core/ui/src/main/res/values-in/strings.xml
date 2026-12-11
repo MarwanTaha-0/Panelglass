@@ -794,6 +794,10 @@
     <string name="set_wait_battery">Penghemat Baterai aktif, atau baterai di bawah 15% tanpa pengisi daya</string>
     <string name="set_wait_network">mesin cloud tidak punya jaringan</string>
     <string name="set_wait_reader">pembaca sedang memakai model di perangkat</string>
+    <string name="set_page_gap">Jeda antar halaman</string>
+    <string name="set_page_gap_off">Nonaktif</string>
+    <string name="set_page_gap_seconds">%1$d dtk</string>
+    <string name="set_page_gap_note">Batch menunggu selama ini setelah setiap halaman, sehingga ponsel lebih dingin. Bab yang kamu mulai sendiri tidak pernah ditahan.</string>
     <string name="set_export">Ekspor</string>
     <string name="set_export_folder">Folder bawaan</string>
     <string name="set_export_folder_note">Tiap manga bisa memilih sendiri</string>

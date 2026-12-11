@@ -794,6 +794,10 @@
     <string name="set_wait_battery">절전 모드가 켜져 있거나 충전기 없이 배터리가 15% 미만일 때</string>
     <string name="set_wait_network">클라우드 엔진에 네트워크가 없을 때</string>
     <string name="set_wait_reader">리더가 기기 내 모델을 사용 중일 때</string>
+    <string name="set_page_gap">페이지 사이 일시정지</string>
+    <string name="set_page_gap_off">끔</string>
+    <string name="set_page_gap_seconds">%1$d초</string>
+    <string name="set_page_gap_note">일괄 작업은 각 페이지 후 이만큼 기다려 기기를 더 시원하게 유지합니다. 직접 시작한 장은 멈추지 않습니다.</string>
     <string name="set_export">내보내기</string>
     <string name="set_export_folder">기본 폴더</string>
     <string name="set_export_folder_note">만화마다 따로 고를 수 있습니다</string>

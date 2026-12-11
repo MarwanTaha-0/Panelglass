@@ -810,6 +810,10 @@
     <string name="set_wait_battery">a poupança de bateria está ativa ou a bateria está abaixo de 15% sem carregador</string>
     <string name="set_wait_network">um motor na nuvem não tem rede</string>
     <string name="set_wait_reader">o leitor está a usar o modelo do dispositivo</string>
+    <string name="set_page_gap">Pausa entre páginas</string>
+    <string name="set_page_gap_off">Desativado</string>
+    <string name="set_page_gap_seconds">%1$d s</string>
+    <string name="set_page_gap_note">Um lote espera esse tempo após cada página, o que mantém o telefone mais frio. Um capítulo que inicias nunca é pausado.</string>
     <string name="set_export">Exportação</string>
     <string name="set_export_folder">Pasta predefinida</string>
     <string name="set_export_folder_note">Cada manga pode escolher a sua</string>

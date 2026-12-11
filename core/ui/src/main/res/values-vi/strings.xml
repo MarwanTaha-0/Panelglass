@@ -794,6 +794,10 @@
     <string name="set_wait_battery">Trình tiết kiệm pin đang bật, hoặc pin dưới 15% mà không sạc</string>
     <string name="set_wait_network">công cụ đám mây không có mạng</string>
     <string name="set_wait_reader">trình đọc đang dùng mô hình trên máy</string>
+    <string name="set_page_gap">Tạm dừng giữa các trang</string>
+    <string name="set_page_gap_off">Tắt</string>
+    <string name="set_page_gap_seconds">%1$d giây</string>
+    <string name="set_page_gap_note">Một lô sẽ chờ chừng này sau mỗi trang, giúp máy mát hơn. Chương bạn tự bắt đầu không bao giờ bị giữ lại.</string>
     <string name="set_export">Xuất</string>
     <string name="set_export_folder">Thư mục mặc định</string>
     <string name="set_export_folder_note">Mỗi truyện có thể chọn riêng</string>

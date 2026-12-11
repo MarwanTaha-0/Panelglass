@@ -810,6 +810,10 @@
     <string name="set_wait_battery">l’économiseur de batterie est actif ou la batterie est sous 15 % sans chargeur</string>
     <string name="set_wait_network">un moteur cloud n’a pas de réseau</string>
     <string name="set_wait_reader">le lecteur utilise le modèle de l’appareil</string>
+    <string name="set_page_gap">Pause entre les pages</string>
+    <string name="set_page_gap_off">Désactivé</string>
+    <string name="set_page_gap_seconds">%1$d s</string>
+    <string name="set_page_gap_note">Un lot attend ce temps après chaque page, ce qui garde le téléphone plus frais. Un chapitre que tu lances toi-même n\'est jamais mis en pause.</string>
     <string name="set_export">Export</string>
     <string name="set_export_folder">Dossier par défaut</string>
     <string name="set_export_folder_note">Chaque manga peut choisir le sien</string>

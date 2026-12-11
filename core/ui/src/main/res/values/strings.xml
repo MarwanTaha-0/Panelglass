@@ -929,6 +929,10 @@
     <string name="set_wait_battery">Battery Saver is on, or the battery is below 15% without a charger</string>
     <string name="set_wait_network">a cloud engine has no network</string>
     <string name="set_wait_reader">the reader is using the on-device model</string>
+    <string name="set_page_gap">Pause between pages</string>
+    <string name="set_page_gap_off">Off</string>
+    <string name="set_page_gap_seconds">%1$d s</string>
+    <string name="set_page_gap_note">A batch waits this long after each page, which keeps the phone cooler. A chapter you start yourself is never held.</string>
     <string name="set_export">Export</string>
     <string name="set_export_folder">Default folder</string>
     <string name="set_export_folder_note">Each manga can pick its own</string>

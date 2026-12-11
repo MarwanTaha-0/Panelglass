@@ -138,6 +138,17 @@ class SettingsRepositoryTest {
         assertNull(repo.studioRunChapter())
     }
 
+    /** The pause between two pages of a batch: off until he sets one, and kept inside what Settings offers. */
+    @Test fun thePageGapIsOffUntilSetAndKeptInRange() = runBlocking {
+        assertEquals(0, repo.current().studioPageGapSeconds)
+        repo.setStudioPageGapSeconds(2)
+        assertEquals(2, repo.current().studioPageGapSeconds)
+        repo.setStudioPageGapSeconds(9)
+        assertEquals(3, repo.current().studioPageGapSeconds, "past the last choice the page offers, it reads as that one")
+        repo.setStudioPageGapSeconds(-1)
+        assertEquals(0, repo.current().studioPageGapSeconds, "below the first, it is off rather than a negative wait")
+    }
+
     @Test fun translationNotesAreTrimmedAndCapped() = runBlocking {
         repo.setTranslationNotes("  " + "n".repeat(TranslationNotes.MAX_CHARS + 50) + "  ")
         assertEquals(TranslationNotes.MAX_CHARS, repo.current().translationNotes.length)

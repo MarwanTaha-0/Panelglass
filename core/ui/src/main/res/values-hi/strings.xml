@@ -810,6 +810,10 @@
     <string name="set_wait_battery">बैटरी सेवर चालू हो, या चार्जर के बिना बैटरी 15% से कम हो</string>
     <string name="set_wait_network">क्लाउड इंजन को नेटवर्क न मिले</string>
     <string name="set_wait_reader">रीडर ऑन-डिवाइस मॉडल इस्तेमाल कर रहा हो</string>
+    <string name="set_page_gap">पेजों के बीच रुकें</string>
+    <string name="set_page_gap_off">बंद</string>
+    <string name="set_page_gap_seconds">%1$d सेकंड</string>
+    <string name="set_page_gap_note">बैच हर पेज के बाद इतना रुकता है, जिससे फ़ोन ठंडा रहता है। आपने खुद शुरू किया अध्याय कभी नहीं रुकता।</string>
     <string name="set_export">एक्सपोर्ट</string>
     <string name="set_export_folder">डिफ़ॉल्ट फ़ोल्डर</string>
     <string name="set_export_folder_note">हर मंगा अपना फ़ोल्डर चुन सकता है</string>

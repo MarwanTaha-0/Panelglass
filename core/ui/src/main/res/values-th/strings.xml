@@ -794,6 +794,10 @@
     <string name="set_wait_battery">เปิดโหมดประหยัดแบตเตอรี่ หรือแบตเตอรี่ต่ำกว่า 15% โดยไม่ได้ชาร์จ</string>
     <string name="set_wait_network">เอนจินคลาวด์ไม่มีเครือข่าย</string>
     <string name="set_wait_reader">ตัวอ่านกำลังใช้โมเดลบนเครื่อง</string>
+    <string name="set_page_gap">หยุดระหว่างหน้า</string>
+    <string name="set_page_gap_off">ปิด</string>
+    <string name="set_page_gap_seconds">%1$d วิ</string>
+    <string name="set_page_gap_note">ชุดงานจะรอตามเวลานี้หลังแต่ละหน้า ทำให้เครื่องเย็นขึ้น บทที่คุณเริ่มเองจะไม่ถูกหยุด</string>
     <string name="set_export">ส่งออก</string>
     <string name="set_export_folder">โฟลเดอร์เริ่มต้น</string>
     <string name="set_export_folder_note">มังงะแต่ละเรื่องเลือกเองได้</string>

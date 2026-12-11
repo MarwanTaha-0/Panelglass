@@ -608,7 +608,8 @@ class StudioBatchRunner @Inject constructor(
             q = q.copy(pagesTotal = q.pagesBefore + pages + pagesAfter(q, index))
             write(q)
 
-            translator.start(chapterId)
+            // A batch's chapter, which is the run that takes the pause between pages he set (Settings › Studio).
+            translator.start(chapterId, batch = true)
             // Watch the chapter's run: report its page progress, then take its last state once it is no longer active.
             val end = translator.runs
                 .map { it[chapterId] }
