@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.background
+import com.smnexstudio.panelglass.core.ui.PrivateWindowPalette
 import com.smnexstudio.panelglass.core.ui.NavRail
 import com.smnexstudio.panelglass.core.ui.widthClass
 import android.content.pm.ApplicationInfo
@@ -504,6 +505,8 @@ private fun PanelglassMain(startUrl: String? = null, startEngine: String? = null
                 ) { entry ->
                     val url = entry.arguments?.getString("url").orEmpty()
                     val engine = entry.arguments?.getString("engine").orEmpty()
+                    val privateWindow = entry.arguments?.getString("private") == "true"
+                    PrivateWindowPalette(privateWindow) {
                     ReaderScreen(
                         initialUrl = url,
                         initialEngine = engine.ifBlank { null },
@@ -512,11 +515,12 @@ private fun PanelglassMain(startUrl: String? = null, startEngine: String? = null
                         startNow = entry.arguments?.getString("start") == "true",
                         initialSiteId = entry.arguments?.getString("site")?.toLongOrNull(),
                         initialExternal = entry.arguments?.getString("ext") == "true",
-                        initialPrivate = entry.arguments?.getString("private") == "true",
+                        initialPrivate = privateWindow,
                         onBack = { nav.popBackStack() },
                         onOpenSettings = { nav.navigate(Routes.settings()) },
                         onOpenKeySheet = { engine -> nav.navigate(Routes.settings(engine)) },
                     )
+                    }
                 }
             }
         }

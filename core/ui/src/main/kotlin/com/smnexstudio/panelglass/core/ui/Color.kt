@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -308,6 +309,52 @@ val PaperInkDarkColors = PanelglassColors(
         Color(0xFF232220), Color(0xFF2A2724), Color(0xFF312D29),
     ),
 )
+
+/**
+ * The private window's own palette, and the only place in the app that uses it.
+ *
+ * He asked for the private window to be dark and visibly not the rest of the app, so it does not follow the theme he
+ * picked: it is always this near-black chrome, whatever identity the app is wearing behind it. The reader draws its
+ * chrome as a ground of [PanelglassColors.ink] with [PanelglassColors.bg] type on it, so this palette keeps that
+ * relationship and only moves both ends to night: ink goes to charcoal and bg to the light type that sits on it.
+ * The yellow stays the app's accent, because the window is still Panelglass, just shut.
+ */
+val PrivateWindowColors = PanelglassColors(
+    bg = Color(0xFFE9ECF1),
+    card = Color(0xFF15181D),
+    border = Color(0xFF2B3138),
+    ink = Color(0xFF0B0D10),
+    inkRaised = Color(0xFF1C2027),
+    inkSoft = Color(0xFFA7AEB8),
+    inkFaint = Color(0xFF7C848F),
+    yellow = Color(0xFFFFD24A),
+    yellowDeep = Color(0xFFF0B21F),
+    yellowTint = Color(0xFF23262C),
+    orange = Color(0xFFFF8C42),
+    sky = Color(0xFF1B2A33),
+    skyDeep = Color(0xFF7FC0D6),
+    error = Color(0xFFFF6B6E),
+    tiles = listOf(
+        Color(0xFF23262C), Color(0xFF1B2A33), Color(0xFF2A2230),
+    ),
+)
+
+/**
+ * Puts [PrivateWindowColors] on everything inside while [enabled]. Nothing else in the app sees them: the palette is
+ * scoped to the private window's own subtree, so an ordinary reader is untouched by its existence.
+ */
+@Composable
+fun PrivateWindowPalette(enabled: Boolean, content: @Composable () -> Unit) {
+    if (!enabled) {
+        content()
+        return
+    }
+    CompositionLocalProvider(
+        LocalPanelglassColors provides PrivateWindowColors,
+        // The dark entry, so the components that branch on the theme's lightness draw their night shape here too.
+        LocalAppTheme provides AppTheme.DEFAULT_DARK,
+    ) { content() }
+}
 
 fun colorsFor(theme: AppTheme): PanelglassColors = when (theme.light) {
     AppTheme.PANEL_POP -> if (theme.dark) PanelPopDarkColors else PanelPopColors

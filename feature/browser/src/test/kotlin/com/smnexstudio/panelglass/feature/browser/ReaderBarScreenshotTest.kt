@@ -7,6 +7,7 @@ import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.ui.PanelglassTheme
+import com.smnexstudio.panelglass.core.ui.PrivateWindowPalette
 import com.smnexstudio.panelglass.core.ui.R
 import com.smnexstudio.panelglass.core.ui.Tokens
 import org.junit.Rule
@@ -52,6 +54,32 @@ private fun TheBar(note: String? = null, hiddenWindow: HiddenWindowOffer = Hidde
     }
 }
 
+/**
+ * The same bar inside the private window: the palette that belongs to that window alone, light type on near-black.
+ * The rest of the app never sees these colours, so the frame is what shows the window reads as its own place.
+ */
+@Composable
+private fun ThePrivateBar() {
+    PrivateWindowPalette(enabled = true) {
+        // The reader paints its whole ground with ink, so the frame is filled the same way: the band under the bar is
+        // where the page sits, not a lighter surface of the window.
+        Box(Modifier.fillMaxSize().background(Tokens.Ink)) {
+            ReaderBarActive(
+                working = false,
+                error = null,
+                scanStep = null,
+                scanSteps = 0,
+                patchCount = 3,
+                engineLabel = ENGINE_LABEL,
+                note = null,
+                hiddenWindow = HiddenWindowOffer.NONE,
+                onCancelScan = {},
+                onStop = {},
+            )
+        }
+    }
+}
+
 /** The window is drawn into a bitmap directly: captureToImage waits for a redraw Robolectric never performs. */
 private fun save(name: String, view: View) {
     val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
@@ -80,6 +108,14 @@ class ReaderBarArabicScreenshotTest {
         compose.setContent { TheBar(note = ENGINE_LABEL) }
         compose.waitForIdle()
         save("reader-bar-trusted-ar", compose.activity.window.decorView)
+    }
+
+    /** The private window's own chrome, so the two palettes can be compared in one look. */
+    @Test
+    fun aPrivateWindowDrawsItsOwnDarkChrome() {
+        compose.setContent { ThePrivateBar() }
+        compose.waitForIdle()
+        save("private-bar-ar", compose.activity.window.decorView)
     }
 
     /** The same site where there is nothing to fetch: the line, and the offer to draw the page in a hidden window. */
@@ -165,6 +201,14 @@ class ReaderBarEnglishScreenshotTest {
         compose.setContent { TheBar(note = offHere(), hiddenWindow = HiddenWindowOffer.WORKING) }
         compose.waitForIdle()
         save("reader-bar-working-en", compose.activity.window.decorView)
+    }
+
+    /** The private window's chrome in English, the same state as the Arabic frame. */
+    @Test
+    fun aPrivateWindowDrawsItsOwnDarkChrome() {
+        compose.setContent { ThePrivateBar() }
+        compose.waitForIdle()
+        save("private-bar-en", compose.activity.window.decorView)
     }
 
     /** A proof that failed: the outlined glyph, dimmed and not tappable, saying it is not available here. */
