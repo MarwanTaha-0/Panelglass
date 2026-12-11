@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.feature.studio.translate
 
+import android.util.Log
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.model.BatchProblem
@@ -12,6 +13,7 @@ import com.smnexstudio.panelglass.core.model.BatchStatus
 import com.smnexstudio.panelglass.feature.studio.source.ChapterCopier
 import com.smnexstudio.panelglass.feature.studio.source.ChapterSave
 import com.smnexstudio.panelglass.feature.studio.source.ChapterWriter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -187,6 +189,16 @@ class StudioBatchRunner @Inject constructor(
                     if (from.paused) translator.pause()
                     drive(from)
                 }
+            } catch (e: CancellationException) {
+                // A cancel is the user's, and it has already written the queue it wants: it goes on, not through [stop].
+                throw e
+            } catch (t: Throwable) {
+                // Nothing in [drive] may end a batch by throwing. A driver that died on an unexpected error used to leave
+                // the record saying "running" with no job behind it: the run service kept its notification and its wake
+                // lock up for a batch that was doing nothing, every batch started afterwards waited behind a driver that
+                // would never come, and the resume prompt never appeared because a batch was "still going".
+                Log.w(TAG, "batch stopped by an unexpected error", t)
+                stop(t)
             } finally {
                 // Whatever ended the drive, the batch behind it gets its turn. In a finally so a failure cannot leave a
                 // queued batch waiting on a drive that will never run again.
@@ -559,6 +571,32 @@ class StudioBatchRunner @Inject constructor(
         settings.setStudioProblems(listOf(problem) + known.filterNot(sameChapters))
     }
 
+    /**
+     * Ends a batch whose driver threw: the chapter it was on goes on the problem list, the chapters behind it are marked
+     * as not reached, and nothing is left marked as running.
+     *
+     * Marked cancelled rather than failed so the batch reads as what it is (stopped part-way, with the rest of his series
+     * still his to run): [pendingResume] offers a cancelled batch back, and [carryOn] starts it again from the first
+     * chapter it did not reach.
+     */
+    private suspend fun stop(t: Throwable) {
+        val q = _queue.value ?: return
+        val chapterId = q.items.getOrNull(q.current)?.chapterId
+        val next = q.items.indices.fold(q) { acc, i ->
+            when (acc.items[i].status) {
+                BatchStatus.QUEUED, BatchStatus.RUNNING -> acc.withStatus(i, BatchStatus.CANCELLED)
+                else -> acc
+            }
+        }.copy(paused = false, updatedAt = now())
+        _queue.value = next
+        // The record is what survives a kill, so it is written even though the run is over. A record write that fails
+        // here has nothing left to report to: the queue in memory is already the stopped one.
+        runCatching { settings.setStudioBatch(next) }
+        if (chapterId != null) {
+            runCatching { record(chapterId, ProblemKind.CHAPTER_FAILED, detail = t.javaClass.simpleName.orEmpty()) }
+        }
+    }
+
     /** A save's outcome as the batch records it: written or nothing to write into is done, a failure is a failure. */
     private fun statusOf(save: ChapterSave): BatchStatus = when (save) {
         is ChapterSave.Saved -> BatchStatus.DONE
@@ -602,5 +640,9 @@ class StudioBatchRunner @Inject constructor(
         val next = change(q)
         publish(next)
         scope.launch { settings.setStudioBatch(next) }
+    }
+
+    private companion object {
+        const val TAG = "StudioBatchRunner"
     }
 }
