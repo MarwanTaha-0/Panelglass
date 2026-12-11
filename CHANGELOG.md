@@ -11,6 +11,13 @@ workflow publishes the version's section as the GitHub Release notes.
 
 - **Mihon folder** (Studio): pick your Mihon folder once and see every series it holds and, inside a series, its chapters in reading order with their numbers, titles and page counts, read from `ComicInfo.xml` first and the folder name after it. The folder is remembered between visits, the screen can forget it, and the grant it keeps is read-only, so nothing in your Mihon folder is ever changed.
 
+### Fixed
+
+- **A page image in the reader** is capped at 32 MB and its fetch now gives up after 30 seconds: the address comes from the page itself, so a site - or an ad that swapped itself in - could otherwise stream gigabytes into memory, or drip a byte at a time with no deadline at all.
+- **Opening a Mihon folder** no longer closes the app on an archive that declares more entries than the cap allows: the count is read from the archive's own index, Zip64 included, before that index is built, and an archive that still runs out of memory becomes one chapter with no page count while the rest of the series lists.
+- **Saving a chapter into Mihon's local library** sanitises the series and chapter names it writes, as an export already did: a `ComicInfo` series like "Fate/stay night" makes one folder the next run finds again, instead of a nested path it can never list or a batch that fails.
+- **Choosing a cover** decodes each candidate at the size it is shown at instead of reading the whole picture first, so a very large cover or first page no longer takes the app down while the sheet opens.
+
 ## [0.7.0] - 2026-11-23
 
 ### Added
