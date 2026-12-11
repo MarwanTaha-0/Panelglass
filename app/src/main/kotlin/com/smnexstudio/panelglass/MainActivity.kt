@@ -159,14 +159,26 @@ class MainActivity : ComponentActivity() {
         if (items.isEmpty()) settingsRepo.setFirstDownloadsChosen() else firstDownloads = items
     }
 
-    /** Download pressed: the network choice becomes the setting, and the first-start downloads begin. */
-    private fun startFirstDownloads(wifiOnly: Boolean) = lifecycleScope.launch {
-        firstDownloads = null
-        settingsRepo.setDownloadWifiOnly(wifiOnly)
-        DownloadNetwork.wifiOnly = wifiOnly
-        settingsRepo.setFirstDownloadsChosen()
-        (application as PanelglassApp).startupDownloads()
+    /**
+     * Download pressed: the network choice becomes the setting, and the first-start downloads begin.
+     *
+     * Once. The dialog is taken down by clearing the list it was built from, which the screen only stops drawing after a
+     * recomposition, so a second tap in that gap queued every first-start download twice.
+     */
+    private fun startFirstDownloads(wifiOnly: Boolean) {
+        if (firstDownloadsStarted) return
+        firstDownloadsStarted = true
+        lifecycleScope.launch {
+            firstDownloads = null
+            settingsRepo.setDownloadWifiOnly(wifiOnly)
+            DownloadNetwork.wifiOnly = wifiOnly
+            settingsRepo.setFirstDownloadsChosen()
+            (application as PanelglassApp).startupDownloads()
+        }
     }
+
+    /** Whether the setup's downloads were already asked for, so a second tap on the dialog is not a second download. */
+    private var firstDownloadsStarted = false
 
     /** The dialog is up: kept across a recreation so the recreated activity does not ask a second time. */
     private var askingNotifications = false

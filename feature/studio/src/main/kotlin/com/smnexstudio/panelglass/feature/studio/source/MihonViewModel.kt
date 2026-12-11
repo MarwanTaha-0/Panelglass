@@ -115,6 +115,34 @@ internal class BatchEndWatch(private val side: () -> MihonSide, private val resc
 }
 
 /**
+ * One start at a time on the Mihon screen.
+ *
+ * A start is the questions, the copy-in and the batch. Two of them at once is every chapter copied into the Studio twice,
+ * the whole series translated twice on an engine he pays for, and two drivers handed the same chapters - and it is a tap
+ * away, because the questions read both folders before anything on screen says a start is happening. `starting` cannot
+ * be the guard: it is set inside the run, after the questions have already read the folder. Its own object rather than a
+ * field on the view model so the rule can be tested without standing one up.
+ */
+internal class StartLatch {
+    private var held = false
+
+    /** Whether a start is in flight. */
+    val busy: Boolean get() = held
+
+    /** Takes the latch for a start that is about to run; false when one is already in flight, which is the second tap. */
+    fun take(): Boolean {
+        if (held) return false
+        held = true
+        return true
+    }
+
+    /** Lets the next start in: the batch is with the runner, the questions were cancelled, or the start failed. */
+    fun release() {
+        held = false
+    }
+}
+
+/**
  * The folder a scan reads, given the half of the bar that is picked.
  *
  * It is one line and it is still a function, because the two folder settings look alike enough that swapping them would
@@ -487,6 +515,9 @@ class MihonViewModel @Inject constructor(
 
     private var startingJob: Job? = null
 
+    /** Whether a start is already in flight: the questions, the copy-in and the batch it leads to are one start. */
+    private val startInFlight = StartLatch()
+
     /**
      * The chapter the copy-in is on right now, so a copy-in that throws can name it.
      *
@@ -745,6 +776,12 @@ class MihonViewModel @Inject constructor(
      */
     fun startBatch(series: SourceSeries, indexes: List<Int>) {
         if (indexes.isEmpty()) return
+        // Taken before the questions read anything: tapping Start, backing into chapter selection and tapping it again
+        // inside that window used to copy every chapter in twice and run the whole series twice on the engine.
+        if (!startInFlight.take()) return
+        // The sheet comes up before the questions are answered, so it covers the whole start: reading a series' covers
+        // walks every chapter's folder, and on a big series that takes as long as the copy-in it leads to.
+        starting.value = Starting(series.name, 0, indexes.size)
         launchStart(series) {
             val chosen = indexes.mapNotNull { series.chapters.getOrNull(it) }
             if (chosen.isEmpty()) return@launchStart
@@ -775,6 +812,9 @@ class MihonViewModel @Inject constructor(
                 gateAnswers.value = asked.mapIndexed { index, question ->
                     index to BatchPreflight.recommended(question)
                 }.toMap()
+                // The questions hand the start on rather than ending it: the answer runs the batch and takes the latch
+                // again. Letting go here is what keeps a gate he walks away from from locking the screen.
+                startInFlight.release()
                 return@launchStart
             }
             runBatch(series, chosen, chosenCover.value, coverCrop.value, chosenFolder.value)
@@ -810,6 +850,9 @@ class MihonViewModel @Inject constructor(
         coverChoices.value = emptyList()
         chosenCover.value = null
         chosenFolder.value = null
+        // The answer is the start now, so it takes what the questions let go of: two taps on the sheet are one batch.
+        if (!startInFlight.take()) return
+        starting.value = Starting(series.name, 0, plan.chapters.size)
         launchStart(series) { runBatch(series, plan.chapters, cover, crop, folder, plan.beside, plan.delete, plan.replace) }
     }
 
@@ -919,6 +962,9 @@ class MihonViewModel @Inject constructor(
             } finally {
                 copying = null
                 starting.value = null
+                // The batch is with the runner from here, or the start failed, or he cancelled it: either way the next
+                // one is his to start.
+                startInFlight.release()
             }
         }
     }
