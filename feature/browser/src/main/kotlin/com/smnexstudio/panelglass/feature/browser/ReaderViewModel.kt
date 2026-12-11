@@ -317,6 +317,7 @@ class ReaderViewModel @Inject constructor(
         }
     }
 
+    // Unused in the app: a test's way into the cookie source, so it need not build a view model.
     /** What the image fetcher would be handed for [url]; the test's way in without building a whole view model. */
     internal fun cookieSourceFor(url: String): String? = cookieSource(url)
 
@@ -1535,6 +1536,7 @@ class ReaderViewModel @Inject constructor(
         web = null
     }
 
+    // Unused in the app: Settings formats settings.blockListUpdatedAt itself. Kept as the reader-side accessor.
     suspend fun blockListAge(): Long = settingsRepo.settings.first().blockListUpdatedAt
 
     private companion object {

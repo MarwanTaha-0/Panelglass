@@ -15,6 +15,7 @@ import android.webkit.WebView
  * a store that shares the app's single jar has no profile of its own and never reports it.
  */
 enum class WipeSurface {
+    // Never reported: no store adds it to a failed set. Kept as the name of what the profile delete covers.
     /** The window's own browsing profile: cookies, web storage and cache for it alone. */
     PROFILE,
 

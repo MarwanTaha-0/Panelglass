@@ -49,6 +49,7 @@ class BlockListRepository @Inject constructor(
     val cosmetic: StateFlow<CosmeticRules> = _cosmetic
 
     private val _updatedAt = MutableStateFlow(0L)
+    // Unused in the app: only a test reads it. Kept beside list and cosmetic as what the repository holds.
     val updatedAt: StateFlow<Long> = _updatedAt
 
     private val fetchOkHttp by lazy {

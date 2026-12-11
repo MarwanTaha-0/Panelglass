@@ -34,6 +34,7 @@ class BlockList(hosts: Set<String>, private val allowed: Set<String> = emptySet(
     /** One list made of this and [other]: hosts and exceptions are both unions. */
     operator fun plus(other: BlockList): BlockList = BlockList(hosts + other.hosts, allowed + other.allowed)
 
+    // Unused in the app: only BlockListTest round-trips it. Kept as the format a merged list would be cached in.
     /** Back to AdGuard syntax (`||host^`, `@@||host^`), which [parse] reads: how the merged list is cached. */
     fun write(out: Appendable) {
         for (h in hosts) out.append("||").append(h).append("^\n")

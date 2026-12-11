@@ -54,6 +54,7 @@ class MangaWebViewClient(
     @Volatile var allowedHosts: NavigationAllowList = NavigationAllowList.none()
 
     private val blocked = AtomicInteger(0)
+    // Unused in the app: the screen is fed the throttled count. A test reads this one.
     val blockedCount: Int get() = blocked.get()
 
     private val mainThread = Handler(Looper.getMainLooper())

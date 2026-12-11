@@ -26,6 +26,7 @@ class NavigationAllowList(
         persist(stored.toSet())
     }
 
+    // Unused in the app: no caller yet. Kept as allow()'s counterpart for a "forget these sites" action.
     fun clear() {
         stored.clear()
         persist(emptySet())

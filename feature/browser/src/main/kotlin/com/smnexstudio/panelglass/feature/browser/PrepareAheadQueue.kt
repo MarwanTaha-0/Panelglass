@@ -60,6 +60,7 @@ class PrepareAheadQueue(
         chapter = null
     }
 
+    // Unused in the app: only a test asks. Kept as the queue's own report of what it is working on.
     /** The chapter a run is preparing for, or null when nothing is running. */
     fun preparingFor(): String? = if (job?.isActive == true) chapter else null
 }
