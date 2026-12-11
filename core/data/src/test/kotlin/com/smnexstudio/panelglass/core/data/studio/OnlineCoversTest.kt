@@ -2,6 +2,10 @@ package com.smnexstudio.panelglass.core.data.studio
 
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -239,5 +243,21 @@ class OnlineCoversTest {
         // chain" means and what a stop that only cancelled the current request would fail.
         assertEquals(0, mangaDex.requestCount)
         assertEquals(0, kitsu.requestCount)
+    }
+
+    @Test fun `sixty searches at once keep every answer they were given`() = runBlocking {
+        // The series screen and the batch gate search different names over the same memory. What this pins is that no
+        // answer is lost when they do: every name asked again below is answered from what was kept, not asked again.
+        val searches = 60
+        val spot = 10
+        repeat(searches + spot) { anilist.enqueue(MockResponse().setBody(anilistBody(1, 2, 3))) }
+        val covers = OnlineCovers()
+        val names = (1..searches).map { "Series $it" }
+        val answers = coroutineScope { names.map { n -> async(Dispatchers.IO) { covers.searchHere(n) } }.awaitAll() }
+        assertEquals(searches, answers.count { it.size == 3 })
+        val asked = anilist.requestCount
+        names.take(spot).forEach { covers.searchHere(it) }
+        // A kept answer costs no request; a lost one costs one, which is the whole difference the fix makes.
+        assertEquals(asked, anilist.requestCount)
     }
 }
