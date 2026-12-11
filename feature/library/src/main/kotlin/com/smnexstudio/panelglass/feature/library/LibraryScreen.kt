@@ -459,6 +459,17 @@ fun SiteConfigSheet(
         }
     }
 
-    if (pickSrc) ChoiceSheet(stringResource(UiR.string.lang_source), Lang.sourceChoices, draft.sourceLang ?: defaultSrc, { it.uiName() }, onPick = { draft = draft.copy(sourceLang = it) }, onDismiss = { pickSrc = false })
-    if (pickTgt) ChoiceSheet(stringResource(UiR.string.lang_target), Lang.targetChoices, draft.targetLang ?: defaultTgt, { it.uiName() }, onPick = { draft = draft.copy(targetLang = it) }, onDismiss = { pickTgt = false })
+    // A pick equal to Settings' default is stored as "no override", which is the rule opening a site already follows
+    // ([LibraryViewModel.openWith]). Written as a preference instead, the site would be frozen to today's default - later
+    // changes in Settings would stop reaching it - and this sheet would never say "Default" again for that site.
+    if (pickSrc) ChoiceSheet(
+        stringResource(UiR.string.lang_source), Lang.sourceChoices, draft.sourceLang ?: defaultSrc, { it.uiName() },
+        onPick = { picked -> draft = draft.copy(sourceLang = picked.takeIf { it != defaultSrc }) },
+        onDismiss = { pickSrc = false },
+    )
+    if (pickTgt) ChoiceSheet(
+        stringResource(UiR.string.lang_target), Lang.targetChoices, draft.targetLang ?: defaultTgt, { it.uiName() },
+        onPick = { picked -> draft = draft.copy(targetLang = picked.takeIf { it != defaultTgt }) },
+        onDismiss = { pickTgt = false },
+    )
 }

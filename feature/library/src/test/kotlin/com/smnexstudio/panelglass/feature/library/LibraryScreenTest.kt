@@ -233,6 +233,25 @@ class LibraryScreenTest {
         assertTrue(saved().single().name.contains("Two"))
     }
 
+    /**
+     * The sheet keeps the rule the rest of the app keeps: a pair equal to Settings' default is no override, so the site
+     * goes on following Settings. Stored as a preference it froze the site to the default of that day, and the sheet
+     * could never say "Default" again for that site.
+     */
+    @Test fun theSiteSheetFollowsSettingsAgainWhenTheDefaultPairIsPicked() {
+        runBlocking { sites.add(Site(name = "Inkwell", url = "https://comics.example.org/", sourceLang = Lang.KO)) }
+        library()
+        waitFor("Inkwell")
+        compose.onNodeWithContentDescription(s(UiR.string.cd_site_settings)).tap()
+        waitFor(s(UiR.string.site_pin_to_top))
+        compose.onNodeWithText(s(UiR.string.lang_translate_from)).tap()
+        compose.onNodeWithText(Lang.JA.uiName()).tap()
+        waitFor(s(UiR.string.lang_default, Lang.JA.uiName()))
+        compose.onNodeWithText(s(UiR.string.action_save).uppercase()).tap()
+        eventually { saved().let { it.size == 1 && it[0].sourceLang == null } }
+        assertNull("the pair is Settings', so the site follows Settings", saved().single().sourceLang)
+    }
+
     @Test fun historyListsVisitsAndRemovesOneOrAll() {
         runBlocking {
             history.record("https://comics.example.org/ch/1", "First visit")
