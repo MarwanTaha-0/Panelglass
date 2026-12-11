@@ -175,6 +175,30 @@ class StudioTrashTest {
         assertEquals(4, dao.pagesOfManga(back.id).size)
     }
 
+    /**
+     * A chapter deleted for good leaves no rows and nothing to restore.
+     *
+     * That is the removal a batch uses for the copy it drops once its save folder already holds the chapter: the copy is
+     * a second copy of the library, and keeping it in the trash held a whole chapter - every page, its layers, its
+     * lettering - for fifteen days and counted it against the cap that then removed what he really deleted.
+     */
+    @Test fun aChapterDeletedForGoodLeavesNoRowsAndNothingInTheTrash() = runBlocking {
+        val dao = db.studio()
+        val mangaId = series(chapters = 2, pages = 2)
+        val chapter = dao.chapters(mangaId).first()
+        val pages = dao.pages(chapter.id)
+        val pageIds = pages.map { it.id }
+
+        repo.deleteChapter(chapter, forGood = true)
+
+        assertEquals("the chapter is gone", 1, dao.chapters(mangaId).size)
+        assertTrue("its pages went with it", dao.pages(chapter.id).isEmpty())
+        assertTrue("and its lettering", dao.bubblesOfPages(pageIds).isEmpty())
+        pages.forEach { assertFalse("its art is deleted, not moved", File(files.root, it.dir).exists()) }
+        assertEquals("and the trash holds nothing of it", emptyList<Any>(), repo.trashEntries.value)
+        assertEquals("the chapter behind it closes the gap", listOf(0), dao.chapters(mangaId).map { it.sortOrder })
+    }
+
     @Test fun pagesDeletedFromAChapterComeBackWhenThatChapterIsRestored() = runBlocking {
         val dao = db.studio()
         val mangaId = series(chapters = 1, pages = 3)

@@ -316,6 +316,27 @@ class StudioBatchRunnerTest {
         assertNull("and the series it was alone in goes too", repo.getManga(mangaId))
     }
 
+    /**
+     * A chapter the batch wrote into the save folder is gone for good, not parked in the trash.
+     *
+     * The copy the Studio drops once the library holds the chapter is a second copy of it, not something he deleted:
+     * kept in the trash it held every page and its lettering for fifteen days, counted against the same cap that then
+     * removed the entries he did delete.
+     */
+    @Test fun aChapterWrittenIntoTheLibraryLeavesNothingOfItselfInTheTrash() = runBlocking<Unit> {
+        val only = chapter(2)
+        val dirs = repo.pageList(only).map { it.dir }
+        val saver = KeepingSaver(own = setOf(only))
+        val runner = runnerFor(translator(), saver)
+        runner.start(listOf(only))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+
+        assertNull("the save folder holds the chapter now, so the Studio does not", repo.getChapter(only))
+        dirs.forEach { assertFalse("its art is deleted, not moved into the trash", File(repo.files.root, it).exists()) }
+        assertTrue("and no trash entry holds any of it", repo.trashEntries.value.none { e -> e.dirs.any { it in dirs } })
+        assertEquals("no page of it is counted in the trash", 0, repo.trashEntries.value.sumOf { it.pages })
+    }
+
     @Test fun aChapterFinishedWithNoSaveFolderKeepsItsPages() = runBlocking<Unit> {
         // Nothing was written out, so the pages are the only copy of the work rather than a duplicate of the library.
         val only = chapter(1)
@@ -364,6 +385,42 @@ class StudioBatchRunnerTest {
         assertNotNull("and so does one still waiting its turn", repo.getChapter(later))
         assertEquals("and the one behind it is still only waiting", BatchStatus.QUEUED, settings.studioBatch()!!.items[2].status)
         assertTrue("the record is still the paused one", settings.studioBatch()!!.paused)
+    }
+
+    /**
+     * The sweep that runs on the Studio's first open drops a written chapter for good, and keeps the copy of one the
+     * record cannot say was written.
+     *
+     * The record names the entry a save created only when the save itself created it, so a chapter it names nothing for
+     * may be one that finished with no save folder picked - and then its pages are the only copy of it, which is why
+     * that one still goes through the trash, where he can put it back.
+     */
+    @Test fun theSweepDropsAWrittenChaptersCopyForGoodAndTrashesTheOneItCannotVouchFor() = runBlocking<Unit> {
+        val written = chapter(1)
+        val unknown = chapter(1)
+        val writtenDirs = repo.pageList(written).map { it.dir }
+        val unknownDirs = repo.pageList(unknown).map { it.dir }
+        settings.setStudioBatch(
+            BatchQueue.of(listOf(written, unknown), 1L)
+                .withStatus(0, BatchStatus.DONE)
+                .withWrote(0, "local/M/Ch $written")
+                .withStatus(1, BatchStatus.DONE),
+        )
+        val runner = runnerFor(translator())
+
+        assertEquals("both copies go", 2, runner.sweepWorkingCopies())
+
+        assertNull(repo.getChapter(written))
+        writtenDirs.forEach { assertFalse("the written chapter's art is deleted, not kept", File(repo.files.root, it).exists()) }
+        assertTrue(
+            "and nothing of it waits in the trash",
+            repo.trashEntries.value.none { e -> e.dirs.any { it in writtenDirs } },
+        )
+        assertNull(repo.getChapter(unknown))
+        assertTrue(
+            "the chapter the record cannot vouch for waits in the trash, where he can put it back",
+            repo.trashEntries.value.any { e -> e.dirs.any { it in unknownDirs } },
+        )
     }
 
     /** A copier that answers with a real chapter, so the batch that asks for one has something to run. */

@@ -142,7 +142,7 @@ class StudioRepository @Inject constructor(
         }.sortedByDescending { it.bytes }
     }
 
-    // ---- deleting, which always goes through the trash ---------------------------------------------
+    // ---- deleting, through the trash unless the copy is one the app already holds elsewhere ----------
 
     /**
      * Removes [manga] from the library and puts it in the trash: its rows are saved beside its files, so a restore
@@ -209,7 +209,17 @@ class StudioRepository @Inject constructor(
         settle(index)
     }
 
-    suspend fun deleteChapter(chapter: Chapter) = trashLock.withLock {
+    /**
+     * Removes [chapter] from the library and puts it in the trash: its rows are saved beside its files, so a restore
+     * brings the chapter back with its pages, lettering and edits. Nothing a delete touches is destroyed before the
+     * trash's own limits remove it.
+     *
+     * With [forGood] the chapter goes outright and nothing is kept. That is the copy a batch drops once its save folder
+     * already holds the same chapter: a trashed copy would be a second copy of the library, kept for fifteen days and
+     * taking room from the entries he really deleted, which is the one thing the trash is not for.
+     */
+    suspend fun deleteChapter(chapter: Chapter, forGood: Boolean = false) = trashLock.withLock {
+        if (forGood) return@withLock removeChapterForGood(chapter)
         val now = System.currentTimeMillis()
         val pages = dao.pages(chapter.id)
         val bubbles = if (pages.isEmpty()) emptyList() else dao.bubblesOfPages(pages.map { it.id })
@@ -255,6 +265,25 @@ class StudioRepository @Inject constructor(
             pages = pageCount, dirs = moved,
         )
         settle(index)
+    }
+
+    /**
+     * Removes a chapter outright: its rows in one transaction, then its files, and nothing kept to restore.
+     *
+     * The rows go first: a directory left behind with no row to name it is what [sweepOrphanFiles] takes on the next
+     * Studio open, where art deleted under a row that stayed would be a chapter the app still lists and can never open.
+     * The sound-effect cache entries go with it, as they do for every other delete.
+     */
+    private suspend fun removeChapterForGood(chapter: Chapter) {
+        val pages = dao.pages(chapter.id)
+        val bubbles = if (pages.isEmpty()) emptyList() else dao.bubblesOfPages(pages.map { it.id })
+        dao.manga(chapter.mangaId)?.let { forgetSfx(bubbles, it) }
+        forgetRecordedSfx(listOf(chapter.id))
+        db.withTransaction {
+            dao.deleteChapter(chapter)
+            renumberChapters(chapter.mangaId)
+        }
+        deleteFiles(pages)
     }
 
     /**
@@ -638,7 +667,10 @@ class StudioRepository @Inject constructor(
         return (s.trashDays.coerceAtLeast(1) * TRASH_DAY_MS) to (s.trashCapMb.coerceAtLeast(1) * TRASH_MB)
     }
 
-    // Unused today (no caller): the trash replaced it. Kept as the direct removal a later "delete without a bin" needs.
+    /**
+     * Removes page directories outright, with nothing kept: the files of a chapter whose rows are already gone. Every
+     * other delete here goes through the trash; this is the one that does not, and only a delete for good uses it.
+     */
     private suspend fun deleteFiles(pages: List<StudioPage>) = withContext(Dispatchers.IO) {
         pages.forEach { files.deletePageDir(it.dir) }
     }

@@ -379,7 +379,11 @@ class StudioBatchRunner @Inject constructor(
             // Only a chapter whose work is over loses its copy: one already in the library, and one the user stopped.
             // Anything else is work in progress, and dropping it would make the next attempt start from page one.
             if (item.status != BatchStatus.DONE && item.status != BatchStatus.CANCELLED) return@forEach
-            release(item.chapterId)
+            // The record names the entry a save created only when the save itself created it, and only then is the save
+            // folder known to hold this chapter. A chapter it names no entry for keeps the old path - through the trash,
+            // where it can be put back: it may be one that finished with no save folder picked, and then these pages are
+            // the only copy of it rather than a duplicate of the library.
+            release(item.chapterId, forGood = item.wrote != null)
             removed++
         }
         return removed
@@ -391,10 +395,14 @@ class StudioBatchRunner @Inject constructor(
      * The same shape as [com.smnexstudio.panelglass.feature.studio.source.ChapterImport]'s rollback, so a batch that
      * finished and a batch that was cancelled leave the Studio the same way. Only a chapter this call was handed is
      * touched; the chapters still queued behind it are not.
+     *
+     * [forGood] says the save folder already holds this chapter, so what is being dropped is a second copy of it rather
+     * than the only one: it goes outright instead of into the trash, which used to fill up with a full copy - every page,
+     * its layers, and a rows.json holding every page and bubble row - for every chapter a batch ever finished.
      */
-    private suspend fun release(chapterId: Long) {
+    private suspend fun release(chapterId: Long, forGood: Boolean = false) {
         val chapter = repo.getChapter(chapterId) ?: return
-        repo.deleteChapter(chapter)
+        repo.deleteChapter(chapter, forGood = forGood)
         repo.getManga(chapter.mangaId)?.let { manga ->
             if (repo.chapterList(manga.id).isEmpty()) repo.deleteManga(manga)
         }
@@ -471,7 +479,7 @@ class StudioBatchRunner @Inject constructor(
                 // chapter it has already written out. It goes before the queue says the chapter is done, so "done" is
                 // only ever read once the copy is actually gone. A chapter that finished with no save folder picked
                 // keeps its pages, because there they are the only copy, not a duplicate of anything.
-                if (saved is ChapterSave.Saved) release(chapterId)
+                if (saved is ChapterSave.Saved) release(chapterId, forGood = true)
                 write(q)
                 // A chapter that could not be written is recorded and the batch carries on: the user asked for the rest
                 // of the series, and one chapter he has to deal with should not cost him the others. The record stays
