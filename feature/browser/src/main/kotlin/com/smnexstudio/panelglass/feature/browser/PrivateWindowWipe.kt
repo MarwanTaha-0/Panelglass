@@ -8,7 +8,7 @@ package com.smnexstudio.panelglass.feature.browser
  * every one of those is wiped, and a wipe is exactly the kind of code that quietly loses a line in a later edit. So the
  * five surfaces are named here, wiped in one function, and a test fails if any of them stops being wiped.
  */
-internal interface PrivateWindowStore {
+interface PrivateWindowStore {
     fun clearCookies()
     fun clearWebStorage()
     fun clearCache()
@@ -17,7 +17,7 @@ internal interface PrivateWindowStore {
 }
 
 /** Wipes every surface a private window could have written. One line missing here means something survives the close. */
-internal fun wipePrivateWindow(store: PrivateWindowStore) {
+fun wipePrivateWindow(store: PrivateWindowStore) {
     runCatching { store.clearCookies() }
     runCatching { store.clearWebStorage() }
     runCatching { store.clearCache() }
