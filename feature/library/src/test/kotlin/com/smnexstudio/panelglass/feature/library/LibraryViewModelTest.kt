@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -25,6 +26,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -74,14 +76,42 @@ class LibraryViewModelTest {
     /**
      * Both lists start empty, which is also what an empty library looks like. The screens draw placeholder shapes until
      * the first list arrives, so the view model has to say when that is: nothing read yet, then read for good.
+     *
+     * The database's answers are held still here, because that is the instant the answer was wrong: a flag derived from
+     * the list itself reported "read" the moment the screen subscribed - a state flow replays its placeholder - so the
+     * placeholders never drew and "no sites yet" flashed over a library that was already there.
      */
-    @Test fun theListsSayTheyAreLoadingUntilTheyAreRead() = runBlocking<Unit> {
-        val vm = vm()
-        assertTrue("nothing is read before the screen asks", vm.loadingSites.value)
-        assertTrue("nor the history", vm.loadingHistory.value)
+    @Test fun theListsSayTheyAreLoadingUntilTheDatabaseHasAnswered() = runBlocking<Unit> {
+        val held = HeldQueries()
+        val gated = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).setQueryExecutor(held).build()
+        try {
+            val vm = LibraryViewModel(SiteRepository(gated, NavigationAllowList.onDisk(context)), settings, HistoryRepository(gated))
+            val watching = launch(main) { vm.loadingSites.collect { } }
+            assertTrue("subscribing is not reading: the database has not answered yet", vm.loadingSites.value)
+            assertTrue("nor the history", vm.loadingHistory.value)
 
-        withTimeout(5_000) { vm.loadingSites.first { !it } }
-        withTimeout(5_000) { vm.loadingHistory.first { !it } }
+            held.release()
+            withTimeout(5_000) { vm.loadingSites.first { !it } }
+            withTimeout(5_000) { vm.loadingHistory.first { !it } }
+            watching.cancel()
+            assertFalse("read stays read: a screen coming back draws the list it has", vm.loadingSites.value)
+        } finally {
+            held.release()
+            gated.close()
+        }
+    }
+
+    /** A query executor that holds what it is given until [release]: the moment before the database answers. */
+    private class HeldQueries : java.util.concurrent.Executor {
+        private val held = java.util.concurrent.LinkedBlockingQueue<Runnable>()
+        @Volatile private var open = false
+        override fun execute(command: Runnable) {
+            if (open) command.run() else held.add(command)
+        }
+        fun release() {
+            open = true
+            while (true) (held.poll() ?: break).run()
+        }
     }
 
     @Test fun anHttpAddressIsSavedAsHttpsAndNamedFromItsHost() = runBlocking<Unit> {

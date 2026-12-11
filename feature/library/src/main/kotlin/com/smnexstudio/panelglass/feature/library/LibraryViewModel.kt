@@ -11,8 +11,10 @@ import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.Site
 import com.smnexstudio.panelglass.core.model.WebUrl
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -29,13 +31,29 @@ class LibraryViewModel @Inject constructor(
     val recent: StateFlow<List<HistoryEntry>> = history.recent.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /**
-     * Whether the site list is still being read. Both lists start empty, which is also what an empty library looks like,
-     * so the screens need this to tell "nothing here" from "not read yet".
+     * Whether each list has been read at least once. Both lists start empty, which is also what an empty library looks
+     * like, so the screens need this to tell "nothing here" from "not read yet".
+     *
+     * The flag is set by the read itself, not by the list changing. A state flow hands out its placeholder the moment it
+     * is subscribed to, so "the list emitted" and "the list has arrived" are two different events: derived from the list,
+     * both screens were told their list was read before the database had answered, the placeholders never drew, and
+     * "no sites yet" flashed over a library that was on its way. Once set it stays set, so a screen coming back to a tab
+     * draws the list it already has instead of placeholders over it.
      */
-    val loadingSites: StateFlow<Boolean> = siteList.map { false }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+    private val sitesRead = MutableStateFlow(false)
+    private val historyRead = MutableStateFlow(false)
+
+    val loadingSites: StateFlow<Boolean> = sitesRead.map { !it }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
     /** The same for [recent]. */
-    val loadingHistory: StateFlow<Boolean> = recent.map { false }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+    val loadingHistory: StateFlow<Boolean> = historyRead.map { !it }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    init {
+        // One read each, over as soon as the first list lands: what the screens are waiting for is the database's
+        // answer, not the placeholder the state flow above starts with.
+        viewModelScope.launch { sites.sites.first(); sitesRead.value = true }
+        viewModelScope.launch { history.recent.first(); historyRead.value = true }
+    }
 
     fun add(name: String, url: String, sourceLang: Lang? = null, targetLang: Lang? = null) = viewModelScope.launch {
         // https only: an http address is saved as its https upgrade.
