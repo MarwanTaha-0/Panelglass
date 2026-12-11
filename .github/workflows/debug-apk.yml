@@ -58,7 +58,10 @@ jobs:
         run: |
           set -uo pipefail
           log="$RUNNER_TEMP/assemble-debug.log"
-          for attempt in 1 2 3; do
+          # Six attempts, and the pauses grow to five minutes in total: the plugin portal has answered "not found" for
+          # the KSP marker in runs 261, 263 and 268, each attempt dying in under twenty seconds against an outage that
+          # lasted hours. A re-run costs more than waiting does. The job's own 90-minute timeout still bounds it.
+          for attempt in 1 2 3 4 5 6; do
             if ./gradlew :app:assembleDebug --no-configuration-cache --stacktrace \
                 -Dorg.gradle.internal.repository.max.retries=5 \
                 -Dorg.gradle.internal.repository.initial.backoff=1000 > "$log" 2>&1; then
@@ -66,8 +69,8 @@ jobs:
               exit 0
             fi
             cat "$log"
-            if grep -qE "status code 429|Could not (resolve|download|GET)|was not found in any of the following sources|could not resolve plugin artifact" "$log" && [ "$attempt" -lt 3 ]; then
-              echo "a dependency or plugin could not be fetched; asking again ($attempt of 3) after a pause"
+            if grep -qE "status code 429|Could not (resolve|download|GET)|was not found in any of the following sources|could not resolve plugin artifact" "$log" && [ "$attempt" -lt 6 ]; then
+              echo "a dependency or plugin could not be fetched; asking again ($attempt of 6) after a pause"
               sleep $((attempt * 30))
               continue
             fi
@@ -164,7 +167,8 @@ jobs:
         run: |
           set -uo pipefail
           log="$RUNNER_TEMP/unit-tests.log"
-          for attempt in 1 2 3; do
+          # The same six bounded attempts as the apk job, for the same reason.
+          for attempt in 1 2 3 4 5 6; do
             if ./gradlew testDebugUnitTest :core:model:test ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
                 --no-configuration-cache --stacktrace \
                 -Dorg.gradle.internal.repository.max.retries=5 \
@@ -176,8 +180,8 @@ jobs:
             # A 429 can land at configuration time too: run 235 lost this job to a plugin that "was not found in any of
             # the following sources" while the same plugin had just been fetched by the apk job beside it. Both shapes
             # are a fetch that failed, not a commit that is wrong.
-            if grep -qE "status code 429|Could not (resolve|download|GET)|was not found in any of the following sources|could not resolve plugin artifact" "$log" && [ "$attempt" -lt 3 ]; then
-              echo "a dependency could not be fetched; asking again ($attempt of 3) after a pause"
+            if grep -qE "status code 429|Could not (resolve|download|GET)|was not found in any of the following sources|could not resolve plugin artifact" "$log" && [ "$attempt" -lt 6 ]; then
+              echo "a dependency could not be fetched; asking again ($attempt of 6) after a pause"
               sleep $((attempt * 30))
               continue
             fi
@@ -253,7 +257,9 @@ jobs:
 
       - name: Draw the screens
         run: |
-          for attempt in 1 2 3; do
+          # Six bounded attempts too: a screenshot job that waits out a portal or Maven outage is cheaper than a red
+          # run that costs him another round of waiting for a picture.
+          for attempt in 1 2 3 4 5 6; do
             if ./gradlew :feature:studio:testDebugUnitTest :feature:browser:testDebugUnitTest \
                 ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
                 --tests '*GateScreenshotTest*' \
@@ -266,8 +272,8 @@ jobs:
             # Maven Central answers 429 to this job's download of the Robolectric runtime jar, and a rate limit that
             # clears in a minute must not be reported as a broken screen: run 262 lost this job three times in a row
             # with 20s and 14s between attempts.
-            echo "attempt $attempt failed, retrying in 45s"
-            sleep 45
+            echo "attempt $attempt failed, waiting $((attempt * 30))s before asking again"
+            sleep $((attempt * 30))
           done
           exit 1
 
