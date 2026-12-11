@@ -97,6 +97,25 @@ class PageTextTranslation(
     /** The new page is up: carry the translation over to it, as Chrome does within a site. */
     fun onPageFinished() { if (_state.value.on) restart(restore = false) }
 
+    /**
+     * The reader left the screen.
+     *
+     * The poll below asks the page for new text every few seconds while the translation is on (an infinite list, a
+     * lazy image), and a page behind another app has nobody to show it to: every round is a script evaluation in the
+     * WebView and a wake-up for the phone, for as long as the app stays in the background. It stops here, and
+     * [onVisible] picks it up again.
+     */
+    fun onHidden() {
+        job?.cancel()
+        job = null
+    }
+
+    /** The reader is back: the page is translated again, which is what the poll would have done on its next round. */
+    fun onVisible() {
+        if (job?.isActive == true || !_state.value.on) return
+        restart(restore = false)
+    }
+
     private fun restart(restore: Boolean) {
         job?.cancel()
         job = scope.launch {

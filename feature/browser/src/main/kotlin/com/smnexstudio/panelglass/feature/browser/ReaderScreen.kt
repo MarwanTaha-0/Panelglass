@@ -88,6 +88,9 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
@@ -239,6 +242,22 @@ fun ReaderScreen(
                 vm.selectEngine(eng)
             } catch (_: Exception) {}
         }
+    }
+
+    // "Translate page" keeps asking the page for new text while it is on. Behind another app there is nothing to ask it
+    // for, and each round is a script evaluation plus a wake-up, so the loop stops with the reader and starts again
+    // when it comes back.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> vm.pageText.onHidden()
+                Lifecycle.Event.ON_START -> vm.pageText.onVisible()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(initialSrc, initialTgt, startNow) {
