@@ -1119,7 +1119,4 @@
     <string name="reader_nav_allow_always">永遠允許此網站</string>
     <string name="studio_delete_refused_title">無法刪除</string>
     <string name="studio_delete_refused_body">無法將 %1$d 個頁面資料夾移至垃圾桶，因此沒有刪除任何內容，頁面仍在原處。請再試一次；若問題持續，請先釋出手機儲存空間。</string>
-    <plurals name="studio_cancel_ask_remove_note">
-        <item quantity="other">復原此批次寫入的 %d 個章節。原有內容會保留。</item>
-    </plurals>
 </resources>

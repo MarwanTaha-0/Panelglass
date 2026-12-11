@@ -1117,8 +1117,4 @@
     <string name="reader_nav_allow_always">Selalu izinkan situs ini</string>
     <string name="studio_delete_refused_title">Penghapusan gagal</string>
     <string name="studio_delete_refused_body">%1$d folder halaman tidak dapat dipindahkan ke sampah, jadi tidak ada yang dihapus dan halamanmu tetap seperti semula. Coba lagi, dan jika masih gagal, kosongkan ruang di ponsel terlebih dahulu.</string>
-    <plurals name="studio_cancel_ask_remove_note">
-        <item quantity="one">Batalkan satu bab (%d) yang dibuat oleh batch ini. Konten yang sudah ada tetap utuh.</item>
-        <item quantity="other">Batalkan %d bab yang dibuat oleh batch ini. Konten yang sudah ada tetap utuh.</item>
-    </plurals>
 </resources>

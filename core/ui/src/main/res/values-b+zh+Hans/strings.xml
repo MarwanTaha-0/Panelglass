@@ -1119,7 +1119,4 @@
     <string name="reader_nav_allow_always">始终允许此网站</string>
     <string name="studio_delete_refused_title">未能删除</string>
     <string name="studio_delete_refused_body">无法将 %1$d 个页面文件夹移入回收站，因此没有删除任何内容，页面仍在原处。请重试；如果问题再次出现，请先释放手机存储空间。</string>
-    <plurals name="studio_cancel_ask_remove_note">
-        <item quantity="other">撤销此批次写入的 %d 章内容。原有内容会保留。</item>
-    </plurals>
 </resources>

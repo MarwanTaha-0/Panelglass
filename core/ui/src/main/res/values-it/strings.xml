@@ -1143,8 +1143,4 @@
     <string name="reader_nav_allow_always">Consenti sempre questo sito</string>
     <string name="studio_delete_refused_title">Eliminazione non riuscita</string>
     <string name="studio_delete_refused_body">Non è stato possibile spostare %1$d cartelle di pagine nel cestino, quindi non è stato eliminato nulla e le tue pagine sono ancora al loro posto. Riprova e, se succede ancora, libera prima spazio sul telefono.</string>
-    <plurals name="studio_cancel_ask_remove_note">
-        <item quantity="one">Annulla l’unico capitolo (%d) scritto da questo gruppo. I contenuti già presenti restano invariati.</item>
-        <item quantity="other">Annulla i %d capitoli scritti da questo gruppo. I contenuti già presenti restano invariati.</item>
-    </plurals>
 </resources>

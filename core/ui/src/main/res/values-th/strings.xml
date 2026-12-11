@@ -1119,7 +1119,4 @@
     <string name="reader_nav_allow_always">อนุญาตเว็บไซต์นี้เสมอ</string>
     <string name="studio_delete_refused_title">ลบไม่สำเร็จ</string>
     <string name="studio_delete_refused_body">ย้ายโฟลเดอร์หน้า %1$d โฟลเดอร์ไปถังขยะไม่ได้ จึงไม่มีอะไรถูกลบ และหน้ายังอยู่ที่เดิม ลองอีกครั้ง หากยังเกิดปัญหา ให้เพิ่มพื้นที่ว่างในโทรศัพท์ก่อน</string>
-    <plurals name="studio_cancel_ask_remove_note">
-        <item quantity="other">ย้อนการทำงานของบท %d บทที่ชุดนี้สร้างไว้ ส่วนเนื้อหาที่มีอยู่ก่อนจะยังคงเดิม</item>
-    </plurals>
 </resources>

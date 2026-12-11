@@ -1143,8 +1143,4 @@
     <string name="reader_nav_allow_always">Toujours autoriser ce site</string>
     <string name="studio_delete_refused_title">Suppression impossible</string>
     <string name="studio_delete_refused_body">Impossible de déplacer %1$d dossiers de pages dans la corbeille. Rien n’a été supprimé et vos pages sont toujours là. Réessayez et, si le problème persiste, libérez d’abord de l’espace sur le téléphone.</string>
-    <plurals name="studio_cancel_ask_remove_note">
-        <item quantity="one">Annule le chapitre (%d) écrit par ce lot. Le contenu déjà présent reste inchangé.</item>
-        <item quantity="other">Annule les %d chapitres écrits par ce lot. Le contenu déjà présent reste inchangé.</item>
-    </plurals>
 </resources>

@@ -1119,7 +1119,4 @@
     <string name="reader_nav_allow_always">Luôn cho phép trang web này</string>
     <string name="studio_delete_refused_title">Không thể xóa</string>
     <string name="studio_delete_refused_body">Không thể chuyển %1$d thư mục trang vào thùng rác, nên chưa có gì bị xóa và các trang vẫn ở nguyên chỗ cũ. Hãy thử lại; nếu vẫn gặp lỗi, trước tiên hãy giải phóng dung lượng trên điện thoại.</string>
-    <plurals name="studio_cancel_ask_remove_note">
-        <item quantity="other">Hoàn tác %d chương do lượt chạy này tạo ra. Nội dung đã có từ trước vẫn được giữ nguyên.</item>
-    </plurals>
 </resources>

@@ -1191,10 +1191,4 @@
     <string name="reader_nav_allow_always">Всегда разрешать этому сайту</string>
     <string name="studio_delete_refused_title">Не удалось удалить</string>
     <string name="studio_delete_refused_body">Не удалось переместить папки страниц (%1$d) в корзину, поэтому ничего не удалено и страницы остались на месте. Попробуйте ещё раз. Если проблема повторится, сначала освободите место на телефоне.</string>
-    <plurals name="studio_cancel_ask_remove_note">
-        <item quantity="one">Отменяет эту одну главу (%d), созданную пакетом. Уже существующие данные останутся.</item>
-        <item quantity="few">Отменяет эти %d главы, созданные пакетом. Уже существующие данные останутся.</item>
-        <item quantity="many">Отменяет эти %d глав, созданных пакетом. Уже существующие данные останутся.</item>
-        <item quantity="other">Отменяет эти %d главы, созданные пакетом. Уже существующие данные останутся.</item>
-    </plurals>
 </resources>

@@ -1143,8 +1143,4 @@
     <string name="reader_nav_allow_always">इस साइट को हमेशा अनुमति दें</string>
     <string name="studio_delete_refused_title">डिलीट नहीं हुआ</string>
     <string name="studio_delete_refused_body">%1$d पेज फ़ोल्डर ट्रैश में नहीं जा सके, इसलिए कुछ भी डिलीट नहीं हुआ और आपके पेज वहीं हैं। फिर कोशिश करें; अगर समस्या बनी रहे, तो पहले फ़ोन में जगह खाली करें।</string>
-    <plurals name="studio_cancel_ask_remove_note">
-        <item quantity="one">इस बैच ने जो एक अध्याय (%d) लिखा था, उसे वापस लेता है। पहले से मौजूद चीज़ें वैसी ही रहेंगी।</item>
-        <item quantity="other">इस बैच ने जो %d अध्याय लिखे थे, उन्हें वापस लेता है। पहले से मौजूद चीज़ें वैसी ही रहेंगी।</item>
-    </plurals>
 </resources>
