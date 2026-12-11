@@ -13,6 +13,7 @@ import com.smnexstudio.panelglass.core.engine.local.LocalModel
 import com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore
 import com.smnexstudio.panelglass.core.data.cache.PatchCache
 import com.smnexstudio.panelglass.feature.browser.PrivateBrowserStores
+import com.smnexstudio.panelglass.feature.browser.block.BlockListRepository
 import com.smnexstudio.panelglass.feature.browser.PrivateWipePending
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.model.ModelState
@@ -48,6 +49,7 @@ class PanelglassApp : Application() {
     @Inject lateinit var mangaOcrStore: MangaOcrStore
     @Inject lateinit var lamaStore: LamaStore
     @Inject lateinit var systemDownloads: SystemDownloads
+    @Inject lateinit var blockLists: BlockListRepository
 
     /** The UI language picked in Settings (English by default), before Android 13; [AppLocale]. */
     override fun attachBaseContext(base: Context) = super.attachBaseContext(AppLocale.wrap(base))
@@ -83,6 +85,10 @@ class PanelglassApp : Application() {
             settingsRepo.settings.map { it.pageCacheMb }.distinctUntilChanged()
                 .collect { patchCache.setCap(it * 1024L * 1024L) }
         }
+        // The reader's block lists are parsed here, on the way in, rather than inside the first reader's open: a few
+        // megabytes of text per source into a host set is seconds of work, and the reader paid for it before its first
+        // page. Nothing waits for it; a reader that arrives first asks for the same parse.
+        blockLists.preload()
         followDownloadNetwork()
         startupDownloads()
         // Back on screen: a model busy when the UI was hidden is kept for the reader again (LocalEngines.onHidden).

@@ -67,14 +67,30 @@ class BlockListRepository @Inject constructor(
     /** Loads the cached lists immediately and refreshes in the background when one is stale or missing. */
     fun ensureLoaded() {
         scope.launch {
-            mutex.withLock {
-                if (_list.value.size == 0) {
-                    migrateLegacy()
-                    try { publish() } catch (_: Exception) {}
-                }
-            }
+            preloadNow()
             val at = now()
             if (SOURCES.any { at - cacheOf(it).lastModified() > REFRESH_MS }) refresh()
+        }
+    }
+
+    /**
+     * Parses the cached lists now, once per process, without waiting for them.
+     *
+     * The parse is every source's text - a few megabytes each - read into a host set: seconds of work. It used to
+     * happen inside the first reader's open, on the way to a page; the app asks for it at start instead. A reader that
+     * gets there first asks for the same work and waits for it exactly as it did before.
+     */
+    fun preload() {
+        if (_list.value.size > 0) return
+        scope.launch { preloadNow() }
+    }
+
+    private suspend fun preloadNow() {
+        mutex.withLock {
+            if (_list.value.size == 0) {
+                migrateLegacy()
+                try { publish() } catch (_: Exception) {}
+            }
         }
     }
 
