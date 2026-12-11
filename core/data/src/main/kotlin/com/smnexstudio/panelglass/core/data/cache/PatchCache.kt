@@ -74,7 +74,9 @@ class PatchCache(
         if (!f.isFile) return@withContext null
         runCatching {
             DataInputStream(f.inputStream().buffered()).use { input ->
-                if (input.readInt() != MAGIC) return@withContext null
+                // A header that is not ours is as damaged as a bad length: it is refused here so the catch below drops
+                // the file, instead of leaving it to be read again on every open for the life of the install.
+                require(input.readInt() == MAGIC)
                 val w = input.readInt()
                 val h = input.readInt()
                 val regionCount = input.readInt()
