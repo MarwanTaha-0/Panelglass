@@ -1,11 +1,15 @@
 package com.smnexstudio.panelglass.feature.studio.review
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -408,7 +412,17 @@ private fun ToolOptions(
     val pageColours = remember(pageBubbles) {
         pageBubbles.flatMap { b -> listOfNotNull(b.style.textColor, b.style.outlineColor, b.style.fillColor.takeIf { it ushr 24 != 0 }) }.distinct().take(8)
     }
-    when (tool) {
+    // The panel arrives instead of appearing: one short fade with a slight lift, keyed on the tool alone, so turning a
+    // page or picking another bubble changes nothing on screen and nothing waits for it.
+    AnimatedContent(
+        targetState = tool,
+        transitionSpec = {
+            (fadeIn(tween(TOOL_PANEL_MS)) + slideInVertically(tween(TOOL_PANEL_MS)) { it / 16 }) togetherWith
+                fadeOut(tween(TOOL_PANEL_MS / 2))
+        },
+        label = "toolPanel",
+    ) { open ->
+    when (open) {
         Tool.TEXT -> if (selected != null && selected.kind == com.smnexstudio.panelglass.core.model.RegionKind.SFX) {
             val sfxDrafts by vm.draftSfx.collectAsStateWithLifecycle()
             val remembered by vm.remembered.collectAsStateWithLifecycle()
@@ -441,7 +455,11 @@ private fun ToolOptions(
         }
         Tool.NONE, Tool.ADD -> Unit
     }
+    }
 }
+
+/** How long the open tool's panel takes to arrive: long enough to read as movement, short enough not to wait for. */
+private const val TOOL_PANEL_MS = 200
 
 private fun bubbleInTopHalf(canvas: CanvasState, b: Bubble): Boolean {
     val t = canvas.transform ?: return true
