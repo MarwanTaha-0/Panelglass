@@ -250,10 +250,10 @@ internal fun BrushPanel(
     Spacer(Modifier.height(4.dp))
     OptionGroup(BrushMode.entries, mode, label = { if (it == BrushMode.CLEAN) clean else restore }, onSelect = onMode)
     ValueSlider(stringResource(UiR.string.studio_brush_size), "${(radius * 2).roundToInt()} px", radius, 4f..80f, onChange = onRadius)
-    PanelSwitch(
-        stringResource(UiR.string.studio_smart_fill), stringResource(if (lamaHint) UiR.string.studio_lama_hint else UiR.string.studio_smart_fill_on),
-        checked = !lamaHint, enabled = false, onChange = {},
-    )
+    // A state, not a switch: whether a fill is smart depends on the LaMa model being installed, and there is nothing here
+    // for him to turn on or off. A switch that cannot move reads as a broken control, so it says what it does instead.
+    PanelLabel(stringResource(UiR.string.studio_smart_fill))
+    PanelNote(stringResource(if (lamaHint) UiR.string.studio_lama_hint else UiR.string.studio_smart_fill_on), warn = lamaHint)
     Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(numberedPlural(UiR.plurals.studio_brush_strokes, strokes, strokes), fontFamily = Jakarta, fontSize = 13.sp, color = Tokens.InkSoft, modifier = Modifier.weight(1f))
         if (strokes > 0) TextAction(stringResource(UiR.string.studio_undo_last), onClick = onUndo)

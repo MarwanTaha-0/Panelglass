@@ -158,6 +158,8 @@ internal fun PanelNote(text: String, warn: Boolean = false, modifier: Modifier =
     }
 }
 
+// Unused: the brush panel's smart fill was the only switch, and it says what it does as a note now; kept for the next
+// setting that really is on or off.
 /** A switch with its name and what it does; the whole row is the switch, so TalkBack names it. */
 @Composable
 internal fun PanelSwitch(label: String, note: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
