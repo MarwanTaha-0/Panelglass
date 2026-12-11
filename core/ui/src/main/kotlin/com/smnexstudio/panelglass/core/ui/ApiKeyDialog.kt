@@ -224,7 +224,7 @@ fun ApiKeyDialog(
                             else -> stringResource(R.string.key_models_hint)
                         },
                         fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp,
-                        color = if (modelsError != null) Tokens.Error else Tokens.InkFaint, modifier = Modifier.weight(1f),
+                        color = if (modelsError != null) Tokens.Error else Tokens.MutedText, modifier = Modifier.weight(1f),
                     )
                     TextAction(stringResource(R.string.key_refresh), Tokens.SkyDeep) { onLoadModels(key.trim().ifEmpty { null }) }
                 }
@@ -254,13 +254,13 @@ fun ApiKeyDialog(
             Text(
                 if (provider.isPreset) stringResource(R.string.key_base_url_set_by, provider.displayName)
                 else stringResource(R.string.key_base_url_note),
-                fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp, color = Tokens.InkFaint,
+                fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp, color = Tokens.MutedText,
             )
         }
         Spacer(Modifier.height(10.dp))
         Text(
             stringResource(R.string.key_note, if (wantsBaseUrl && provider.isPreset) provider.displayName else engine.uiName()),
-            fontFamily = Jakarta, fontWeight = FontWeight.W500, fontSize = 11.5.sp, lineHeight = 16.sp, color = Tokens.InkFaint,
+            fontFamily = Jakarta, fontWeight = FontWeight.W500, fontSize = 11.5.sp, lineHeight = 16.sp, color = Tokens.MutedText,
         )
         Spacer(Modifier.height(18.dp))
         val save = {

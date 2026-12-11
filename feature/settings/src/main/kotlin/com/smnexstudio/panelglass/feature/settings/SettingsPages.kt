@@ -391,7 +391,7 @@ private fun LanguagesPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack:
                 // something the reader will not do.
                 Text(
                     stringResource(UiR.string.studio_sfx_studio_only),
-                    style = MaterialTheme.typography.bodySmall, color = Tokens.InkFaint, modifier = Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.bodySmall, color = Tokens.MutedText, modifier = Modifier.padding(top = 4.dp),
                 )
             }
         }

@@ -59,10 +59,19 @@ data class PanelglassColors(
      * be to clear [TEXT_CONTRAST] on both surfaces it can sit on, so no palette has to name a red of its own.
      */
     val danger: Color get() = readableTextOn(error, listOf(card, bg))
+
+    /**
+     * The quiet text: a section header, an unselected tab's name, a line under a field.
+     *
+     * [inkFaint] is the colour those were drawn in, and it is a hairline colour: 2.6:1 on a white card, well under the
+     * 4.5:1 a sentence needs, and under the 3:1 even an icon needs. Walked from the same colour until it clears
+     * [TEXT_CONTRAST] on both surfaces it can land on, so a theme keeps its own temperature instead of gaining a grey.
+     */
+    val mutedText: Color get() = readableTextOn(inkFaint, listOf(card, bg))
 }
 
 /** WCAG 2.1 contrast ratio between two opaque colours. */
-private fun contrastRatio(a: Color, b: Color): Float {
+internal fun contrastRatio(a: Color, b: Color): Float {
     val la = a.relativeLuminance()
     val lb = b.relativeLuminance()
     val lighter = maxOf(la, lb)
@@ -419,6 +428,7 @@ object Tokens {
     val AccentText: Color @Composable get() = LocalPanelglassColors.current.accentText
     val AccentTextOnYellow: Color @Composable get() = LocalPanelglassColors.current.accentTextOnYellow
     val ErrorText: Color @Composable get() = LocalPanelglassColors.current.errorText
+    val MutedText: Color @Composable get() = LocalPanelglassColors.current.mutedText
     val Danger: Color @Composable get() = LocalPanelglassColors.current.danger
     val Tiles: List<Color> @Composable get() = LocalPanelglassColors.current.tiles
 

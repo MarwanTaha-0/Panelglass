@@ -129,7 +129,7 @@ fun LibraryScreen(
                             stringResource(UiR.string.library_subtitle),
                             fontFamily = Jakarta,
                             fontSize = 13.sp,
-                            color = Tokens.InkFaint,
+                            color = Tokens.MutedText,
                             modifier = Modifier.padding(top = 2.dp),
                         )
                     }

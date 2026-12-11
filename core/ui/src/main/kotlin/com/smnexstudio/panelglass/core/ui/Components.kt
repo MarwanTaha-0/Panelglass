@@ -145,7 +145,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, pinned: Boolean = 
             Text(
                 text.uppercase(),
                 style = MaterialTheme.typography.labelMedium,
-                color = Tokens.InkFaint,
+                color = Tokens.MutedText,
                 modifier = modifier.padding(start = inset, top = 18.dp, end = inset, bottom = 8.dp),
             )
         }
@@ -897,12 +897,12 @@ fun PillNavBar(tabs: List<NavTab>, selected: String?, onSelect: (String) -> Unit
                                 Modifier.size(width = 52.dp, height = 28.dp).clip(RoundedCornerShape(14.dp)).background(if (active) Tokens.Yellow else Color.Transparent),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(t.icon, contentDescription = t.label, tint = if (active) Tokens.Ink else Tokens.InkFaint, modifier = Modifier.size(20.dp))
+                                Icon(t.icon, contentDescription = t.label, tint = if (active) Tokens.Ink else Tokens.MutedText, modifier = Modifier.size(20.dp))
                             }
                             Text(
                                 t.label, fontFamily = Jakarta, fontSize = 11.sp,
                                 fontWeight = if (active) FontWeight.W700 else FontWeight.W600,
-                                color = if (active) Tokens.Ink else Tokens.InkFaint,
+                                color = if (active) Tokens.Ink else Tokens.MutedText,
                                 maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(top = 4.dp),
                             )
