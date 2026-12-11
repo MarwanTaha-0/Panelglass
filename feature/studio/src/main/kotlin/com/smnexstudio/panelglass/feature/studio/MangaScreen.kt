@@ -626,7 +626,8 @@ fun MangaScreen(
                 preview = { px -> vm.covers.preview(CoverSource.Web(picture.imageUrl), px) },
             )
         }
-        var picked by remember { mutableStateOf(cover.file?.let { PAGE_KEY + it.absolutePath }) }
+        val startKey = cover.file?.let { PAGE_KEY + it.absolutePath }
+        var picked by remember { mutableStateOf(startKey) }
         var bias by remember { mutableStateOf(0f to -1f) }
         CoverScreen(
             web = webOptions,
@@ -649,7 +650,11 @@ fun MangaScreen(
                     enabled = ready,
                     onClick = {
                         val key = picked
-                        if (key != null) {
+                        // Nothing picked and nothing moved: the cover is already this picture, and saving it again would
+                        // crop it and encode it a second time for no change at all.
+                        if (key == null || (key == startKey && bias == (0f to -1f))) {
+                            changingCover = false
+                        } else {
                             val source = when {
                                 key.startsWith(WEB_KEY) -> CoverSource.Web(key.removePrefix(WEB_KEY))
                                 key.startsWith(PICTURE_KEY) -> CoverSource.Web(key.removePrefix(PICTURE_KEY))
