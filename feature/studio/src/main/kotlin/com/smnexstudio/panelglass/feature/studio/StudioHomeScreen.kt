@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalLayoutDirection
+// Unused today (the counts come from numberedPlural). Kept rather than deleted.
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -119,6 +120,7 @@ data class ContinueItem(val manga: Manga, val chapter: Chapter, val page: Int, v
 data class MangaTile(
     val summary: MangaSummary,
     val cover: File?,
+    /** Whether [cover] is the series' own cover rather than its first page. Written here; read by nothing yet. */
     val custom: Boolean,
     /** How far the batch running on this series has got, 0-1; null when no batch is running on it. */
     val progress: Float? = null,

@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+// Unused today. Kept rather than deleted.
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -200,6 +201,7 @@ class ChapterViewModel @Inject constructor(
     /** A pack download he asked for failed. */
     val packFailed = MutableStateFlow(false)
 
+    // No caller: the review screen reads the same flow from the repository itself. Kept rather than deleted.
     fun bubbles(pageId: Long): Flow<List<Bubble>> = repo.bubbles(pageId)
 }
 
@@ -382,6 +384,7 @@ private fun PageTile(p: StudioPage, file: File, selected: Boolean?, onClick: () 
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.Center) {
             Text((p.index + 1).toString(), fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 12.sp, color = Tokens.InkSoft)
+            // A zero-width spacer: it takes no room and separates nothing. Left in place rather than deleted.
             Spacer(Modifier.width(0.dp))
         }
     }

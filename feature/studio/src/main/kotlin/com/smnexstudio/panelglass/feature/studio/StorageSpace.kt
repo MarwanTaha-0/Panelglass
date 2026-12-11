@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.feature.studio
 import android.os.StatFs
 import android.system.ErrnoException
 import android.system.OsConstants
+// Unused today (westernFileSize names the sizes). Kept rather than deleted.
 import android.text.format.Formatter
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext

@@ -177,7 +177,13 @@ class StudioTranslator @Inject constructor(
         if (repo.getChapter(id) == null) settings.setStudioRunChapter(null) else start(id)
     }
 
-    /** Forgets a finished run's status (the message was read). */
+    /**
+     * Forgets a finished run's status (the message was read).
+     *
+     * No screen calls this today: the chapter screen keeps the last run's message on purpose, so `_runs` holds one
+     * entry per chapter for the life of the process. Kept rather than deleted (the test drives it, and a screen that
+     * wants the message gone will need it).
+     */
     fun dismiss(chapterId: Long) {
         if (_runs.value[chapterId]?.active != true) _runs.update { it - chapterId }
     }
@@ -613,6 +619,8 @@ class StudioTranslator @Inject constructor(
         }
 
         fun encode(f: EngineFailure): String = json.encodeToString(EngineFailure.serializer(), f)
+        // Written on a failed page but never read back: the tile says "failed" and nothing names the reason yet.
+        // Kept so the stored JSON can be read the day the tile says what went wrong.
         fun decode(s: String?): EngineFailure? = s?.let { runCatching { json.decodeFromString(EngineFailure.serializer(), it) }.getOrNull() }
 
         /** A detected region as a bubble: the balloon (else the text box) as a rectangle; no glyph mask is stored. */

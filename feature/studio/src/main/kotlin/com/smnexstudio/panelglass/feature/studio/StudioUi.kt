@@ -200,7 +200,12 @@ internal object Thumbs {
     /** The file's time is part of the key: a cover replaced in place is a new picture. */
     private fun key(file: File, targetPx: Int) = file.path + "@" + targetPx + "@" + file.lastModified()
 
-    /** The whole page (a strip too), about [targetPx] wide and at most ~4 MP, for a page preview. Not cached. */
+    /**
+     * The whole page (a strip too), about [targetPx] wide and at most ~4 MP, for a page preview. Not cached.
+     *
+     * Only [PagePreview] below uses it, and no screen composes that today: the two are kept together rather than
+     * deleted.
+     */
     fun loadWhole(file: File, targetPx: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
@@ -213,7 +218,7 @@ internal object Thumbs {
     }
 }
 
-/** A whole page, fitted into [modifier]'s bounds. */
+/** A whole page, fitted into [modifier]'s bounds. No screen composes it today; kept with [Thumbs.loadWhole]. */
 @Composable
 internal fun PagePreview(file: File, modifier: Modifier = Modifier, targetDp: Int = 360) {
     val px = with(LocalDensity.current) { targetDp.dp.roundToPx() }
