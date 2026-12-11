@@ -369,13 +369,25 @@ fun ChapterScreen(
 }
 
 @Composable
-private fun stageLabel(p: StudioPage): Pair<String, Boolean>? = when {
-    p.failed != null -> stringResource(UiR.string.studio_stage_failed) to true
-    StudioStage.REVIEWED in p.stages -> stringResource(UiR.string.studio_stage_reviewed) to true
-    StudioStage.CLEANED in p.stages -> stringResource(UiR.string.studio_stage_cleaned) to false
-    StudioStage.TRANSLATED in p.stages -> stringResource(UiR.string.studio_stage_translated) to false
-    else -> null
+private fun stageLabel(p: StudioPage): Pair<String, Boolean>? {
+    val failed = p.failed
+    return when {
+        failed != null -> pageFailureLabel(failed) to true
+        StudioStage.REVIEWED in p.stages -> stringResource(UiR.string.studio_stage_reviewed) to true
+        StudioStage.CLEANED in p.stages -> stringResource(UiR.string.studio_stage_cleaned) to false
+        StudioStage.TRANSLATED in p.stages -> stringResource(UiR.string.studio_stage_translated) to false
+        else -> null
+    }
 }
+
+/**
+ * What a failed page says on its tile: the reason that was stored with it, in the UI's language, so a dropped
+ * connection reads differently from an engine that cannot be used. "Failed" alone, when no reason was kept, is the
+ * one case left: a page written before the reason was stored, or a failure the run recorded without one.
+ */
+@Composable
+private fun pageFailureLabel(stored: String): String =
+    StudioTranslator.decode(stored)?.let { failureText(it) } ?: stringResource(UiR.string.studio_stage_failed)
 
 @Composable
 private fun PageTile(p: StudioPage, file: File, selected: Boolean?, onClick: () -> Unit) {
