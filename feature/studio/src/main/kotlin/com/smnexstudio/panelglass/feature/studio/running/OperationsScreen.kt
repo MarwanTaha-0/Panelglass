@@ -212,12 +212,15 @@ class OperationsViewModel @Inject constructor(
 ) : ViewModel() {
 
     /**
-     * The batch the list shows. The runner holds one queue at a time, so this is one row built from it; it stays a
-     * list rather than a single row so that a runner holding more than one batch would need the row built per queue and
-     * not the screen rewritten.
+     * The batch the list shows, and only while there is something left to do in it. The runner holds one queue at a
+     * time, so this is one row built from it; it stays a list rather than a single row so that a runner holding more
+     * than one batch would need the row built per queue and not the screen rewritten.
+     *
+     * A batch that is done leaves here rather than being drawn as waiting: it keeps its queue until the summary is
+     * closed, and a row offering to stop a batch that has already stopped is the one thing this screen must not show.
      */
     val rows: StateFlow<List<OperationsRow>> = runner.queue
-        .map { queue -> queue?.let { listOf(rowOf(it)) }.orEmpty() }
+        .map { queue -> if (queue != null && queue.active) listOf(rowOf(queue)) else emptyList() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private suspend fun rowOf(queue: BatchQueue): OperationsRow {
