@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.core.engine
 
 import com.smnexstudio.panelglass.core.engine.local.LocalModel
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -29,9 +30,19 @@ class ModelPinningTest {
         all.forEach { assertEquals(it, LocalModel.of(it.engineId)) }
     }
 
-    /** A retired model's file is deleted at start; it must never be a file a current model uses. */
-    @Test fun retiredFilesAreNoCurrentModelsFile() {
-        val current = LocalModel.entries.map { it.fileName }.toSet()
-        assertTrue(LocalModel.RETIRED_FILES.none { it in current })
+    /** The start-up sweep deletes every model file this release does not offer, and never one that it does. */
+    @Test fun theSweepKeepsEveryOfferedModelFileAndTakesTheRest() {
+        for (m in LocalModel.entries) {
+            assertFalse(LocalModel.isStaleFile(m.fileName), m.name)
+            assertFalse(LocalModel.isStaleFile(m.fileName + ".part"), m.name)
+        }
+        assertTrue(LocalModel.isStaleFile("qwen2.5-0.5b-instruct-q8.task"))
+        assertTrue(LocalModel.isStaleFile("gemma3-1b-it-int4.litertlm"))
+        assertTrue(LocalModel.isStaleFile("gemma-3-1b-it-int4.litertlm.part"))
+        // Everything else in a models directory stays: the bundled detector, manga-ocr's and LaMa's folders.
+        assertFalse(LocalModel.isStaleFile("detector-v4-s_int8.onnx"))
+        assertFalse(LocalModel.isStaleFile("manga-ocr"))
+        assertFalse(LocalModel.isStaleFile("lama"))
+        assertFalse(LocalModel.isStaleFile("debug-ortbench"))
     }
 }

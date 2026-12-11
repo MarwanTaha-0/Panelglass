@@ -43,8 +43,20 @@ enum class LocalModel(
     companion object {
         fun of(id: EngineId): LocalModel? = entries.firstOrNull { it.engineId == id }
 
-        /** Files of models no longer offered (Qwen 2.5 0.5B, Gemma 3 1B): deleted on start to give the space back. */
-        val RETIRED_FILES = listOf("qwen2.5-0.5b-instruct-q8.task", "gemma3-1b-it-int4.litertlm")
+        /** A model file's name, or the `.part` a download writes beside it before renaming it. */
+        private val MODEL_FILE = Regex(""".+\.(litertlm|task)(\.part)?$""")
+
+        /**
+         * Whether [name] in a models directory belongs to a model this release no longer offers, and is deleted on
+         * start to give the space back.
+         *
+         * Every `.litertlm` and `.task` file is a model (the OCR detector is `.onnx`, manga-ocr and LaMa live in
+         * subdirectories), so anything of those two extensions that is not an [entries] file is dead weight: a model
+         * dropped from the app, or one renamed by a later release. A hand-maintained list of retired names missed
+         * every renamed file, and left up to 2.6 GB on the phone that no screen could reach.
+         */
+        fun isStaleFile(name: String): Boolean =
+            MODEL_FILE.matches(name) && name.removeSuffix(".part") !in entries.map { it.fileName }
     }
 }
 

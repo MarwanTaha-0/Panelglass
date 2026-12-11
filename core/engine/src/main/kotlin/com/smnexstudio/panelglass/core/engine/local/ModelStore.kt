@@ -28,11 +28,11 @@ class ModelStores @Inject constructor(
     val all: Collection<ModelStore> get() = stores.values
 
     init {
-        // Models that are no longer offered: give their space back (up to ~1.1 GB).
+        // Models that are no longer offered, or that a release renamed: give their space back (up to 2.6 GB).
         CoroutineScope(Dispatchers.IO).launch {
             val dirs = listOfNotNull(File(context.filesDir, "models"), downloads.root()?.let { File(it, "models") })
-            for (dir in dirs) for (name in LocalModel.RETIRED_FILES) {
-                File(dir, name).delete(); File(dir, "$name.part").delete()
+            for (dir in dirs) dir.listFiles()?.forEach { file ->
+                if (file.isFile && LocalModel.isStaleFile(file.name)) file.delete()
             }
         }
     }
