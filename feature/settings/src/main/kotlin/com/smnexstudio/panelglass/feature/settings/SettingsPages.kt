@@ -675,6 +675,13 @@ private fun ReaderPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                     style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(top = 8.dp),
                 )
             }
+            CardDivider()
+            // The network half of the same promise: the count above says how much is prepared, this says what it may
+            // spend. Its own row in the same card, because it means nothing while the count is 0.
+            ToggleCardRow(
+                stringResource(UiR.string.set_prefetch_wifi_only), s.prefetchWifiOnly,
+                secondary = stringResource(UiR.string.set_prefetch_wifi_only_note),
+            ) { vm.setPrefetchWifiOnly(it) }
         }
 
         SectionLabel(stringResource(UiR.string.section_browsing))

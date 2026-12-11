@@ -19,6 +19,11 @@ import kotlinx.coroutines.launch
 class PrepareAheadQueue(
     /** Whether this page identity is already translated and stored, in which case there is nothing to do for it. */
     private val cached: (String) -> Boolean,
+    /**
+     * Whether the queue may work now. Asked again for every page, because the connection can change while a chapter is
+     * being read: a run that started on Wi-Fi stops where it is instead of finishing its list on mobile data.
+     */
+    private val allowed: () -> Boolean = { true },
     /** Translates one page identity and stores the result. Called one page at a time, in order. */
     private val translate: suspend (String) -> Unit,
 ) {
@@ -48,6 +53,9 @@ class PrepareAheadQueue(
         job = scope.launch {
             for (identity in work) {
                 ensureActive()
+                // Per page, not once at the start: the phone can drop off Wi-Fi in the middle of a chapter, and the
+                // pages he has not reached yet are the ones that would be paid for out of his mobile data.
+                if (!allowed()) return@launch
                 runCatching { translate(identity) }
             }
         }

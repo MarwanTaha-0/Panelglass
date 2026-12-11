@@ -858,6 +858,8 @@
     <string name="set_prefetch_title">Pages ahead</string>
     <string name="set_prefetch_label">Prepare the pages below</string>
     <string name="set_prefetch_note">Translates the next pages below the one you are reading before you reach them, so a page is ready instead of a spinner. It spends translation calls on pages you may not read. 0 turns it off.</string>
+    <string name="set_prefetch_wifi_only">Wi-Fi only</string>
+    <string name="set_prefetch_wifi_only_note">Prepares the pages below only on Wi-Fi. On mobile data the page you are reading still translates, and only the pages ahead wait. A phone that cannot say which network it is on is treated as Wi-Fi.</string>
     <string name="set_prefetch_less">Fewer pages ahead</string>
     <string name="set_prefetch_more">More pages ahead</string>
     <string name="set_prefetch_value">%1$d</string>

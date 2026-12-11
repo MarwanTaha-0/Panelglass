@@ -104,4 +104,36 @@ class PrepareAheadQueueTest {
         yield()
         assertNull(q.preparingFor())
     }
+
+    /**
+     * The queue on a connection the setting does not allow: nothing is fetched, and nothing is even started. This is the
+     * mobile-data case, and it is the whole reason the queue asks before each page.
+     */
+    @Test fun aQueueThatMayNotRunPreparesNothing() = runBlocking {
+        val seen = mutableListOf<String>()
+        val q = PrepareAheadQueue(cached = { false }, allowed = { false }, translate = { seen += it })
+        q.start(this, "chapter-1", chapter, current = "p1", limit = 4)
+        yield()
+        assertEquals(emptyList<String>(), seen)
+    }
+
+    /**
+     * A chapter that started on Wi-Fi and carried on into mobile data: the page being translated when the connection
+     * changed is finished, and the ones behind it are not started.
+     */
+    @Test fun losingTheConnectionStopsTheRunWhereItIs() = runBlocking {
+        val seen = mutableListOf<String>()
+        var allowed = true
+        val q = PrepareAheadQueue(
+            cached = { false },
+            allowed = { allowed },
+            translate = { identity ->
+                seen += identity
+                allowed = false
+            },
+        )
+        q.start(this, "chapter-1", chapter, current = "p1", limit = 4)
+        yield()
+        assertEquals(listOf("p2"), seen)
+    }
 }

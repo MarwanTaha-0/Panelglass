@@ -1007,6 +1007,8 @@
     <string name="set_prefetch_title">الصفحات القادمة</string>
     <string name="set_prefetch_label">تجهيز الصفحات القادمة</string>
     <string name="set_prefetch_note">يترجم الصفحات القادمة تحت الصفحة التي تقرأها قبل أن تصل إليها، فتجدها جاهزة بدل التحميل. يستهلك ترجمات لصفحات قد لا تقرأها. 0 يوقفه.</string>
+    <string name="set_prefetch_wifi_only">الواي فاي بس</string>
+    <string name="set_prefetch_wifi_only_note">يجهّز الصفحات القادمة على الواي فاي فقط. على بيانات الموبايل الصفحة التي تقرأها تُترجم عادي، والقادمة فقط تنتظر. الجهاز الذي لا يستطيع تحديد نوع الشبكة يُعامل كواي فاي.</string>
     <string name="set_prefetch_less">صفحات أقل</string>
     <string name="set_prefetch_more">صفحات أكثر</string>
     <string name="set_prefetch_value">%1$d</string>

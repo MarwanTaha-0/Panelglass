@@ -414,6 +414,9 @@ class SettingsViewModel @Inject constructor(
     fun setPagePixelBudget(v: Int) = viewModelScope.launch { repo.setPagePixelBudget(v) }
     fun setReaderPrefetch(v: Int) = viewModelScope.launch { repo.setReaderPrefetch(v) }
 
+    /** Prepare-ahead over Wi-Fi only, or on whatever the phone is on. Never touches the page on screen. */
+    fun setPrefetchWifiOnly(v: Boolean) = viewModelScope.launch { repo.setPrefetchWifiOnly(v) }
+
     /** Settings › About: the installed version, and a check for a newer release (shown by the app-wide dialog). */
     val appVersion: String get() = updates.currentVersion
     fun checkForUpdates() = updates.checkNow()

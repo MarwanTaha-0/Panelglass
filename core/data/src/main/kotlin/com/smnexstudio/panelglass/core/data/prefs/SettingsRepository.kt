@@ -80,6 +80,7 @@ class SettingsRepository @Inject constructor(
         val quality = intPreferencesKey("patchQuality")
         val pageBudget = intPreferencesKey("pagePixelBudget")
         val readerPrefetch = intPreferencesKey("readerPrefetch")
+        val prefetchWifiOnly = booleanPreferencesKey("prefetchWifiOnly")
         val prefetchChecks = stringSetPreferencesKey("prefetchChecks")
         val translateOnOpen = booleanPreferencesKey("translateOnOpen")
         val blockListUpdatedAt = longPreferencesKey("blockListUpdatedAt")
@@ -150,6 +151,7 @@ class SettingsRepository @Inject constructor(
             patchQuality = p[K.quality] ?: d.patchQuality,
             pagePixelBudget = (p[K.pageBudget] ?: d.pagePixelBudget).coerceIn(PAGE_BUDGET_MIN, PAGE_BUDGET_MAX),
             readerPrefetch = (p[K.readerPrefetch] ?: d.readerPrefetch).coerceIn(0, READER_PREFETCH_MAX),
+            prefetchWifiOnly = p[K.prefetchWifiOnly] ?: d.prefetchWifiOnly,
             prefetchChecks = p[K.prefetchChecks] ?: d.prefetchChecks,
             translateOnOpen = p[K.translateOnOpen] ?: d.translateOnOpen,
             blockListUpdatedAt = p[K.blockListUpdatedAt] ?: d.blockListUpdatedAt,
@@ -299,6 +301,12 @@ class SettingsRepository @Inject constructor(
 
     /** How many pages the reader prepares ahead; 0 is off, and nothing above 10 is stored. */
     suspend fun setReaderPrefetch(v: Int) { dataStore.edit { it[K.readerPrefetch] = v.coerceIn(0, READER_PREFETCH_MAX) } }
+
+    /**
+     * Whether prepare-ahead may run on a metered connection ([Settings.prefetchWifiOnly]). Off is "always": it runs on
+     * whatever the phone is on, which is what he picked. The page on screen is never affected either way.
+     */
+    suspend fun setPrefetchWifiOnly(v: Boolean) { dataStore.edit { it[K.prefetchWifiOnly] = v } }
 
     /**
      * Records what the prepare-ahead check found for [host] on [engineId] at [scale], replacing any earlier record for

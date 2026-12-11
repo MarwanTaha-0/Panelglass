@@ -370,6 +370,7 @@ class ReaderViewModel @Inject constructor(
 
     private val prepareAhead = PrepareAheadQueue(
         cached = { identity -> preparedPages.contains(identity) },
+        allowed = { prefetchMayRunNow() },
         translate = { identity ->
             val cfg = prepareAheadCfg
             if (cfg != null) {
@@ -383,6 +384,16 @@ class ReaderViewModel @Inject constructor(
     )
 
     /**
+     * Whether prepare-ahead may run on the connection the phone is on now.
+     *
+     * Asked again for every page and before every proof, so a chapter that started on Wi-Fi and carried on into mobile
+     * data stops where it is. A phone that cannot say what it is on answers [PrefetchNetwork.UNKNOWN], which is allowed:
+     * a missing answer must not cost him a feature.
+     */
+    private fun prefetchMayRunNow(): Boolean =
+        prefetchAllowed(settings.value.prefetchWifiOnly, currentPrefetchNetwork(context))
+
+    /**
      * Checks, once per site, engine and zoom, whether this site's pages may be prepared ahead.
      *
      * Until the check agrees, the reader behaves exactly as it does today, so the first page of a site he has never
@@ -393,6 +404,9 @@ class ReaderViewModel @Inject constructor(
         // is the shared record of which sites he reads.
         if (privateWindow) return
         if (prefetchCheckRunning || settings.value.readerPrefetch <= 0) return
+        // The proof is a whole page translated ahead of him: it is prepare-ahead's work, and it waits for the network
+        // the setting allows, exactly like the pages below the screen.
+        if (!prefetchMayRunNow()) return
         val host = runCatching { java.net.URI(_ui.value.url).host.orEmpty() }.getOrDefault("")
         if (host.isBlank()) return
         val identityVerdict = prefetchRecord.verdict(host, cfg.engineId.name, c.scale)
@@ -460,6 +474,7 @@ class ReaderViewModel @Inject constructor(
         if (privateWindow) return
         val limit = settings.value.readerPrefetch
         if (limit <= 0) return
+        if (!prefetchMayRunNow()) return
         val host = runCatching { java.net.URI(_ui.value.url).host.orEmpty() }.getOrDefault("")
         if (host.isBlank()) return
         if (prefetchRecord.verdict(host, cfg.engineId.name, c.scale) != PrefetchVerdict.TRUSTED) return

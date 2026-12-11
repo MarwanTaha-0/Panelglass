@@ -66,6 +66,12 @@ data class Settings(
      */
     val readerPrefetch: Int = 3,
     /**
+     * Whether prepare-ahead may run on a metered connection. Wi-Fi only by default: the pages below the one he is reading
+     * are translated before he asks for them, and spending his mobile data on pages he may never reach is not a cost he
+     * agreed to. It never touches the page on screen, which loads on whatever connection he is on.
+     */
+    val prefetchWifiOnly: Boolean = true,
+    /**
      * One entry per site checked for prepare-ahead: site, engine, zoom and whether it agreed. Empty until a site is
      * checked, which is why a site he has never read never prefetches, and a record made under another engine or zoom
      * is not evidence for this one.
