@@ -499,9 +499,19 @@ class StudioRepository @Inject constructor(
         }
     }
 
-    /** Destroys everything in the trash. */
+    /**
+     * Destroys everything in the trash.
+     *
+     * With an unreadable index nothing is destroyed and the screen is told why. The directories on disk are then the
+     * only copy of what is in the trash, and every one of them looks unclaimed: [deleteTrashEntry] already refuses in
+     * that state, and this is the same refusal for the button that would otherwise take all of them in one go.
+     */
     suspend fun emptyTrash() = trashLock.withLock {
         withContext(Dispatchers.IO) {
+            if (trash.loadOrNull() == null) {
+                _lastSweep.value = TrashSweep(unreadable = true)
+                return@withContext
+            }
             for (e in trash.load()) trash.delete(e.id)
             for (id in trash.orphans(emptyList())) trash.delete(id)
             trash.save(emptyList())

@@ -147,6 +147,9 @@ class StudioTrash(private val files: StudioFiles) {
             }
             true
         } catch (_: Exception) {
+            // The half-written file goes with the failure, as an entry's rows do: a `.tmp` left in the trash's root is
+            // one more thing the next sweep has to look at, and it is never the index.
+            tmp.delete()
             false
         }
     }

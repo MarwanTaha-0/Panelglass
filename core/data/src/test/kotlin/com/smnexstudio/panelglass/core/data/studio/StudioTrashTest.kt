@@ -314,6 +314,27 @@ class StudioTrashTest {
         assertEquals("the damaged index is left as it was", "{ not an index", index.readText())
     }
 
+    /**
+     * "Empty trash" refuses for the same reason the sweep does, and takes nothing with it.
+     *
+     * The button used to read the index through `load()` and then sweep every directory the empty list left unclaimed,
+     * so one unreadable file made it destroy every series waiting to be restored. The directories are the only copy in
+     * that state, so the button stops and says why on the same [StudioRepository.lastSweep] the screen watches.
+     */
+    @Test fun emptyingTheTrashRefusesWhenTheIndexCannotBeRead() = runBlocking {
+        val dao = db.studio()
+        repo.deleteManga(dao.manga(series())!!)
+        val entry = repo.trashEntries.value.single()
+        val dir = files.trashDir(entry.id)
+        File(files.trashRoot(), StudioTrash.INDEX).writeText("{ not an index")
+
+        repo.emptyTrash()
+
+        assertTrue("the screen is told why", repo.lastSweep.value.unreadable)
+        assertTrue("the entry is still on disk", dir.exists())
+        assertEquals("and the trash still lists it", listOf(entry), repo.trashEntries.value)
+    }
+
     /** The index is replaced, never deleted first: a write that cannot land leaves the trash exactly as it was. */
     @Test fun aFailedIndexWriteKeepsTheOldIndexAndSaysSo() {
         val trash = StudioTrash(files)
