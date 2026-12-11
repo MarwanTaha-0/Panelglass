@@ -14,6 +14,9 @@ workflow publishes the version's section as the GitHub Release notes.
 
 ### Fixed
 
+- **A popup the reader refuses** no longer keeps its throwaway window: the probe every `window.open` and `target=_blank` link gets was told to destroy itself through a queue that only runs once a view is attached to a window, which that probe never is, so each popup kept a WebView, the reader's client and its patch bitmaps for the life of the app.
+- **Preparing the next page ahead** gives up after eight seconds when the page never finishes loading, instead of holding a second WebView, a Presentation and a VirtualDisplay until you leave the reader.
+- **A page image in the Studio** is no longer drawn from a tile the tile cache has just recycled on another thread, which closed the app when a zoom or a page change landed while the page was being drawn.
 - **A page image in the reader** is capped at 32 MB and its fetch now gives up after 30 seconds: the address comes from the page itself, so a site - or an ad that swapped itself in - could otherwise stream gigabytes into memory, or drip a byte at a time with no deadline at all.
 - **Opening a Mihon folder** no longer closes the app on an archive that declares more entries than the cap allows: the count is read from the archive's own index, Zip64 included, before that index is built, and an archive that still runs out of memory becomes one chapter with no page count while the rest of the series lists.
 - **Saving a chapter into Mihon's local library** sanitises the series and chapter names it writes, as an export already did: a `ComicInfo` series like "Fate/stay night" makes one folder the next run finds again, instead of a nested path it can never list or a batch that fails.
