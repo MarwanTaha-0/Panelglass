@@ -346,27 +346,45 @@ class StudioExporter @Inject constructor(
     private class PageUnreadable : IOException()
 
     /**
-     * The manga folder's own files, beside its chapters, replaced on every export: `ComicInfo.xml` with the series'
-     * details (status included) and `cover.jpg`, the Studio's cover or, when none was set, the first page of the
-     * manga's first chapter as the export shows it. Readers of local folders (Mihon, Kavita, Komga) take the series
-     * from these. A first page that can't be drawn leaves the folder without a cover rather than failing the export.
+     * The manga folder's own files, beside its chapters: `ComicInfo.xml` with the series' details (status included) and
+     * `cover.jpg`, the Studio's cover or, when none was set, the first page of the manga's first chapter as the export
+     * shows it. Readers of local folders (Mihon, Kavita, Komga) take the series from these.
+     *
+     * Written only where the app can show the folder is its own to write in. Its ComicInfo.xml carries the app's marker,
+     * so that one file answers for the folder the way the chapter manifest answers for a chapter: a folder whose
+     * ComicInfo.xml the app did not write keeps it, and keeps its cover with it. A first page that can't be drawn leaves
+     * the folder without a cover rather than failing the export.
      */
     private suspend fun writeSeriesFiles(
         target: ExportTarget, mangaDir: String, manga: Manga, firstPages: List<StudioPage>, content: ExportContent,
     ) {
-        val info = seriesInfoBytes(manga, content)
-        target.write(mangaDir, ExportNames.COMIC_INFO, "text/xml") { it.write(info) }
-        val set = repo.files.cover(manga.id)
-        val bytes = if (set.isFile && set.length() > 0) {
-            set.readBytes()
-        } else {
-            val first = firstPages.firstOrNull() ?: return
-            val buf = java.io.ByteArrayOutputStream()
-            // Drawn into memory first, so a page that fails leaves no half-written cover behind.
-            if (!composer.write(first, manga.tgtLang, buf, PageQuality.JPEG, content)) return
-            buf.toByteArray()
+        val existingInfo = target.read(mangaDir, ExportNames.COMIC_INFO)?.toString(Charsets.UTF_8)
+        val ours = existingInfo != null && ComicInfoXml.isMarked(existingInfo)
+        if (existingInfo == null || ours) {
+            val info = seriesInfoBytes(manga, content)
+            target.write(mangaDir, ExportNames.COMIC_INFO, "text/xml") { it.write(info) }
         }
-        target.write(mangaDir, ExportNames.COVER, PageQuality.JPEG.mime) { it.write(bytes) }
+        val hasCover = target.list(mangaDir).any { !it.isDir && it.name.equals(ExportNames.COVER, ignoreCase = true) }
+        // A cover the app put there goes when the user picks another one; a cover it never wrote is left alone, and so
+        // is the cover of a folder whose ComicInfo.xml is someone else's.
+        if (!hasCover || ours) {
+            val bytes = coverBytes(manga, firstPages, content) ?: return
+            target.write(mangaDir, ExportNames.COVER, PageQuality.JPEG.mime) { it.write(bytes) }
+        }
+    }
+
+    /**
+     * The cover's bytes: the one chosen in Studio, or the first page drawn as the export shows it; null when neither.
+     *
+     * Drawn into memory first, so a page that fails leaves no half-written cover behind.
+     */
+    private suspend fun coverBytes(manga: Manga, firstPages: List<StudioPage>, content: ExportContent): ByteArray? {
+        val set = repo.files.cover(manga.id)
+        if (set.isFile && set.length() > 0) return set.readBytes()
+        val first = firstPages.firstOrNull() ?: return null
+        val buf = java.io.ByteArrayOutputStream()
+        if (!composer.write(first, manga.tgtLang, buf, PageQuality.JPEG, content)) return null
+        return buf.toByteArray()
     }
 
     /**
