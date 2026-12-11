@@ -239,10 +239,8 @@ jobs:
                     continue ;;
                   # The modules that carry the interface, the resources they draw from, and the files that decide
                   # which Compose and which Kotlin the build compiles.
-                  feature/browser/*|feature/studio/*|core/ui/*|core/render/*|app/src/main/*|*/src/main/res/*|*/res/values*/*|gradle/libs.versions.toml|build.gradle.kts|app/build.gradle.kts)
+                  feature/*|core/ui/*|core/render/*|app/src/main/*|*/res/*|*strings.xml|gradle/libs.versions.toml|build.gradle.kts|app/build.gradle.kts)
                     changed=true; echo "path: $f"; break ;;
-                  *strings.xml)
-                    changed=true; echo "strings: $f"; break ;;
                 esac
                 # Any other file that declares or themes a Composable.
                 if git show "$head:$f" 2>/dev/null | grep -qE '@Composable|Composable\(|MaterialTheme|CompositionLocal|ColorScheme\(|Typography\('; then
