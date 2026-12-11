@@ -71,6 +71,8 @@ class StudioRunService : Service() {
             RunNotifications.build(this, run, titles[run?.chapterId].orEmpty(), translator.userPaused.value, batch.queue.value),
             FOREGROUND_TYPE,
         )
+        // The note that says the run has no service behind it stops being true here.
+        RunNotifications.withdrawRefused(this)
         val chapterId = run?.chapterId
         // A batch's pause belongs to the batch and not only to the translator: it is written into the record, so a
         // process killed while the batch waits comes back paused instead of reading as a batch that was cut short and
@@ -124,6 +126,9 @@ class StudioRunService : Service() {
         if (userPaused || !keepsRunning(run, queue)) {
             releaseWakeLock()
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            // Nothing is running any more, so a note about a run that had to go on without a service is about work
+            // that is over: it is taken down with the progress notification rather than left on the shade for good.
+            RunNotifications.withdrawRefused(this)
             stopSelf()
             return
         }
@@ -307,6 +312,16 @@ internal object RunNotifications {
         // A user who turned notifications off cannot be told this way; the warning in the log is what is left.
         if (!allowed) return
         manager.notify(REFUSED_ID, builder.build())
+    }
+
+    /**
+     * Takes the "no service behind it" note down.
+     *
+     * [refused] is posted when Android turns the service away, and until now nothing ever withdrew it: it stayed on the
+     * shade describing a run that had long finished, with no way to tell it from one that is still going.
+     */
+    fun withdrawRefused(context: Context) {
+        runCatching { context.getSystemService(NotificationManager::class.java)?.cancel(REFUSED_ID) }
     }
 
     private fun action(context: Context, name: String, code: Int): PendingIntent = PendingIntent.getService(
