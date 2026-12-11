@@ -23,6 +23,10 @@ import kotlin.coroutines.cancellation.CancellationException
  * - Form data is *not* cleared here. `WebViewDatabase` is one database for the whole app: emptying it from the private
  *   window would wipe the user's saved form entries for ordinary browsing, which is exactly the cross-contamination this
  *   store exists to stop. The profile's own form data goes with the profile itself (see [PROFILE] below).
+ * - HTTP auth credentials are cleared here, and they are the one app-wide surface this store does clear. The platform
+ *   has no per-profile call for them, and leaving them means the login a private page answered is served to the user's
+ *   own browsing afterwards, which is the promise the window is made of. What goes is the WebView's own remembered
+ *   reply to a 401 for the sites this app visited, not a saved password.
  * - The profile itself is deleted at the open, not at the close. The platform refuses `deleteProfile` for a profile this
  *   process has already loaded (IllegalStateException), and reading the window's cookies loads it, so a delete at the
  *   close would be refused every time. At the open, in a process that has not loaded it yet, the delete is allowed and
@@ -39,6 +43,7 @@ class ProfileBrowserStore(
     private val webStorage: suspend () -> Unit,
     private val cache: suspend () -> Unit,
     private val history: suspend () -> Unit,
+    private val httpAuth: suspend () -> Unit,
     private val patches: suspend () -> Unit,
     private val cookieFor: (String) -> String?,
 ) : PrivateBrowserStore {
@@ -86,6 +91,9 @@ class ProfileBrowserStore(
         attempt(WipeSurface.WEB_STORAGE, failed, webStorage)
         attempt(WipeSurface.CACHE, failed, cache)
         attempt(WipeSurface.HISTORY, failed, history)
+        // The one app-wide surface this store clears: a login the private page answered is not the app's to keep, and
+        // the platform offers no per-profile call to clear it any other way.
+        attempt(WipeSurface.HTTP_AUTH, failed, httpAuth)
         attempt(WipeSurface.PATCHES, failed, patches)
         return failed
     }
@@ -132,6 +140,7 @@ class ProfileBrowserStore(
                 webStorage = { profile()?.webStorage?.deleteAllData() },
                 cache = { withContext(Dispatchers.Main) { currentWebView()?.clearCache(true) } },
                 history = { withContext(Dispatchers.Main) { currentWebView()?.clearHistory() } },
+                httpAuth = { clearHttpAuth(context) },
                 patches = { patches.clear() },
                 cookieFor = { url -> profile()?.cookieManager?.getCookie(url) },
             )

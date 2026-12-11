@@ -15,7 +15,7 @@ import kotlin.coroutines.cancellation.CancellationException
  * storage and its HTTP cache, and an open clears the cookies for every site, not only for the window.
  *
  * This is the behaviour the app shipped, moved behind [PrivateBrowserStore] without changing a line of what a close
- * does: the same six surfaces, in the same order, with the same two ways of reaching the cache (the live window's
+ * does: the same surfaces, in the same order, with the same two ways of reaching the cache (the live window's
  * WebView when there is one, a throwaway one when the window is already gone). What it adds is the answer the old wipe
  * threw away: which surfaces refused to clear, so the caller can keep its record of the unfinished wipe instead of
  * deleting it.
@@ -37,6 +37,7 @@ class SharedBrowserStore(
     private val cache: suspend () -> Unit,
     private val history: suspend () -> Unit,
     private val formData: suspend () -> Unit,
+    private val httpAuth: suspend () -> Unit,
     private val patches: suspend () -> Unit,
     private val cookieFor: (String) -> String?,
 ) : PrivateBrowserStore {
@@ -75,6 +76,9 @@ class SharedBrowserStore(
         attempt(WipeSurface.CACHE, failed, cache)
         attempt(WipeSurface.HISTORY, failed, history)
         attempt(WipeSurface.FORM_DATA, failed, formData)
+        // App-wide for the same reason as the cookies: this store is the app's own database, and a login a private page
+        // answered would otherwise be the one the user's ordinary browsing is served.
+        attempt(WipeSurface.HTTP_AUTH, failed, httpAuth)
         attempt(WipeSurface.PATCHES, failed, patches)
         return failed
     }
@@ -133,6 +137,7 @@ class SharedBrowserStore(
                 // The same database the window's own clearFormData() emptied: it is one store for the app, which is why
                 // a profile of the window's own (when the device has one) is the only way to keep it apart.
                 formData = { WebViewDatabase.getInstance(app).clearFormData() },
+                httpAuth = { clearHttpAuth(app) },
                 patches = { patches.clear() },
                 cookieFor = { url -> CookieManager.getInstance().getCookie(url) },
             )

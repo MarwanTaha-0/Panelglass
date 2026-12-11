@@ -38,6 +38,7 @@ class SharedBrowserStoreTest {
             cache = op(WipeSurface.CACHE),
             history = op(WipeSurface.HISTORY),
             formData = op(WipeSurface.FORM_DATA),
+            httpAuth = op(WipeSurface.HTTP_AUTH),
             patches = op(WipeSurface.PATCHES),
             cookieFor = cookieFor,
         )
@@ -73,6 +74,7 @@ class SharedBrowserStoreTest {
             cache = { },
             history = { },
             formData = { },
+            httpAuth = { },
             patches = { error("the patch store is unavailable") },
             cookieFor = { null },
         )

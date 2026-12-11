@@ -66,6 +66,7 @@ class PrivateWindowSettingsTest {
         webStorage = { },
         cache = { },
         history = { },
+        httpAuth = { },
         patches = { },
         cookieFor = { null },
     )
@@ -76,6 +77,7 @@ class PrivateWindowSettingsTest {
         cache = { },
         history = { },
         formData = { },
+        httpAuth = { },
         patches = { },
         cookieFor = { null },
     )

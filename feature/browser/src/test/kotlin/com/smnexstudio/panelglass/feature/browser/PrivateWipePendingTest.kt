@@ -3,6 +3,12 @@ package com.smnexstudio.panelglass.feature.browser
 import android.app.Application
 import android.webkit.WebViewDatabase
 import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.data.cache.PatchCache
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -10,6 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.File
 
 /**
  * The wipe a close owes, on the surfaces that are only reachable with a Context.
@@ -33,26 +40,52 @@ class PrivateWipePendingTest {
     }
 
     /**
-     * The in-app close wipes through the store seam, which has no Context: HTTP auth credentials are cleared from the
-     * context the pending-wipe object was handed at app start, so closing the window on screen forgets them too.
+     * The in-app close, on the store that actually runs it.
+     *
+     * Closing the window on screen goes through the window's own store (`PrivateBrowserStore.erase`), so that is the path
+     * that has to forget a login a private page answered. HTTP auth lives in one app-wide database with no per-window
+     * call, which is why the store clears it there rather than leaving it to the close.
+     *
+     * `Dispatchers.Main` is replaced with an unconfined test dispatcher because the store reaches the cache on the main
+     * thread, and Robolectric's paused looper would otherwise wait for a thread the test is blocking.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun theStoreTheCloseRunsForgetsHttpAuthCredentials() = runBlocking<Unit> {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        try {
+            val db = WebViewDatabase.getInstance(context)
+            db.setHttpAuthUsernamePassword("read.example", "Manga", "marwan", "secret")
+            val patches = PatchCache(File(context.cacheDir, "private-patches"))
+            val store = SharedBrowserStore.real(context, patches, currentWebView = { null })
+            val left = store.erase()
+            assertFalse("the store reported a surface it did not clear: $left", WipeSurface.HTTP_AUTH in left)
+            assertNull(
+                "a private page's login survived the close the app runs",
+                db.getHttpAuthUsernamePassword("read.example", "Manga"),
+            )
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    /**
+     * A profile window's close deletes the profile and stops there, but the login still goes.
+     *
+     * There is no per-profile HTTP auth store to delete with it, so the app-wide database is the only place the answer
+     * can be taken from, and leaving it would hand a private page's login to the user's own browsing.
      */
     @Test
-    fun closingTheWindowOnScreenForgetsHttpAuthCredentials() {
-        PrivateWipePending.mark(context)
-        val db = WebViewDatabase.getInstance(context)
-        db.setHttpAuthUsernamePassword("read.example", "Manga", "marwan", "secret")
-        wipePrivateWindow(object : PrivateWindowStore {
-            override fun clearCookies() {}
-            override fun clearWebStorage() {}
-            override fun clearCache() {}
-            override fun clearHistory() {}
-            override fun clearFormData() {}
-            override fun clearPatches() {}
-        })
-        assertNull(
-            "a private page's login survived closing the window on screen",
-            db.getHttpAuthUsernamePassword("read.example", "Manga"),
-        )
+    fun closingAProfileWindowStillForgetsHttpAuthCredentials() {
+        var httpAuth = false
+        PrivateWipePending.closeParked(
+            context,
+            isolated = true,
+            deleteProfile = { true },
+            wipeHttpAuth = { httpAuth = true },
+            wipeShared = { error("an isolated close must never run the app-wide wipe") },
+        ) { }
+        assertTrue("the login a private page answered outlived a profile window", httpAuth)
     }
 
     /**

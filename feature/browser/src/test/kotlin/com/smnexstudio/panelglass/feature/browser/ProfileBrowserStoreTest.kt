@@ -48,6 +48,7 @@ class ProfileBrowserStoreTest {
             webStorage = op(WipeSurface.WEB_STORAGE),
             cache = op(WipeSurface.CACHE),
             history = op(WipeSurface.HISTORY),
+            httpAuth = op(WipeSurface.HTTP_AUTH),
             patches = op(WipeSurface.PATCHES),
             cookieFor = cookieFor,
         )
@@ -59,6 +60,7 @@ class ProfileBrowserStoreTest {
         WipeSurface.WEB_STORAGE,
         WipeSurface.CACHE,
         WipeSurface.HISTORY,
+        WipeSurface.HTTP_AUTH,
         WipeSurface.PATCHES,
     )
 
@@ -94,6 +96,10 @@ class ProfileBrowserStoreTest {
      * The two surfaces a close must leave alone. The profile is deleted at the open, not here (the platform refuses a
      * delete once this process has loaded the profile, and reading the window's cookies loads it); form data is one
      * database for the whole app, so emptying it from the private window would wipe the user's own saved entries.
+     *
+     * HTTP auth is not in this list on purpose: it is app-wide too, but there is no per-profile call for it, and a login
+     * a private page answered would otherwise be served to the user's own browsing. See
+     * [ProfileBrowserStore]'s own note.
      */
     @Test
     fun aCloseNeverDeletesTheProfileAndNeverTouchesTheAppsFormData() = runBlocking<Unit> {
@@ -158,6 +164,7 @@ class ProfileBrowserStoreTest {
             cache = { seen += WipeSurface.CACHE },
             history = { seen += WipeSurface.HISTORY },
             formData = { seen += WipeSurface.FORM_DATA },
+            httpAuth = { seen += WipeSurface.HTTP_AUTH },
             patches = { seen += WipeSurface.PATCHES },
             cookieFor = { null },
         ).erase()

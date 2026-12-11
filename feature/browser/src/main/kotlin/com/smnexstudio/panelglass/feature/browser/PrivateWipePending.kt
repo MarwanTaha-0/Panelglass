@@ -24,7 +24,8 @@ import java.io.File
  * its profile, so the profile is deleted whole ([PrivateBrowserStores.deletePrivateProfile]) and the app-wide clears are
  * skipped: `removeAllCookies`, `deleteAllData` and `clearFormData` are one store for the whole app, and running them
  * from a private close would throw away the cookies, site storage and saved form entries of the user's own browsing.
- * That is the cross-contamination the profile exists to stop, and it was happening in the other direction.
+ * The HTTP auth database is cleared either way: no per-profile call exists for it, and a login a private page answered
+ * must not be the answer the app gives the user's own browsing afterwards.
  *
  * A close can be interrupted half way, and the crash that interrupts it is exactly when nobody is watching. So the
  * marker is a file, written before the first wipe and deleted after the last one: a start that finds it runs the whole
@@ -34,18 +35,8 @@ import java.io.File
 object PrivateWipePending {
     private fun marker(context: Context) = File(context.filesDir, MARKER)
 
-    /**
-     * The app context, recorded at every entry point.
-     *
-     * The in-app close wipes through [wipePrivateWindow], which has no Context of its own, and the WebView's HTTP auth
-     * credentials are the one surface that can only be cleared app-wide. Holding the context here is what lets that
-     * path clear them without every caller passing one.
-     */
-    private var app: Context? = null
-
     /** Records that a close has started, before anything is wiped, so a kill cannot skip what comes next. */
     fun mark(context: Context) {
-        app = context.applicationContext
         runCatching { marker(context).createNewFile() }
     }
 
@@ -68,13 +59,14 @@ object PrivateWipePending {
         context: Context,
         isolated: Boolean = false,
         deleteProfile: () -> Boolean = { PrivateBrowserStores.deletePrivateProfile() },
+        wipeHttpAuth: () -> Unit = { clearHttpAuth(context) },
         wipeShared: () -> Unit = { wipeAppWide(context) },
         clearPatches: () -> Unit,
     ) {
         mark(context)
         // The marker only goes when the wipe it stands for actually happened: a profile delete the platform refused
         // leaves the marker on disk, and the next start's settle finishes the job before anything can read the profile.
-        if (wipe(isolated, deleteProfile, wipeShared, clearPatches)) runCatching { marker(context).delete() }
+        if (wipe(isolated, deleteProfile, wipeHttpAuth, wipeShared, clearPatches)) runCatching { marker(context).delete() }
     }
 
     /**
@@ -85,21 +77,12 @@ object PrivateWipePending {
         context: Context,
         isolated: Boolean = false,
         deleteProfile: () -> Boolean = { PrivateBrowserStores.deletePrivateProfile() },
+        wipeHttpAuth: () -> Unit = { clearHttpAuth(context) },
         wipeShared: () -> Unit = { wipeAppWide(context) },
         clearPatches: () -> Unit,
     ) {
-        app = context.applicationContext
         if (!isPending(context)) return
-        if (wipe(isolated, deleteProfile, wipeShared, clearPatches)) runCatching { marker(context).delete() }
-    }
-
-    /**
-     * Forgets the WebView's HTTP auth credentials. The WebView offers no per-window call for them, only this app-wide
-     * one, so it is the one surface a private window's store cannot clear by itself.
-     */
-    fun clearHttpAuthNow() {
-        val context = app ?: return
-        runCatching { WebViewDatabase.getInstance(context).clearHttpAuthUsernamePassword() }
+        if (wipe(isolated, deleteProfile, wipeHttpAuth, wipeShared, clearPatches)) runCatching { marker(context).delete() }
     }
 
     /**
@@ -113,6 +96,7 @@ object PrivateWipePending {
     private fun wipe(
         isolated: Boolean,
         deleteProfile: () -> Boolean,
+        wipeHttpAuth: () -> Unit,
         wipeShared: () -> Unit,
         clearPatches: () -> Unit,
     ): Boolean {
@@ -120,10 +104,14 @@ object PrivateWipePending {
             // The whole of what the window kept is inside its profile, so one delete covers it. Nothing app-wide runs:
             // the user's own cookies, site storage and saved forms are in those same app-wide stores.
             //
+            // HTTP auth is the one exception, and it is the same exception the stores make: the platform has no
+            // per-profile call for it, so the login a private page answered would otherwise outlive the window.
+            //
             // A refused delete is the normal outcome once this process has loaded the profile, and it means the window
             // kept what the last session put there. The store clears those surfaces again at the next open, with the
             // new WebView in hand; the marker is what carries that debt across the two.
             val deleted = runCatching { deleteProfile() }.getOrDefault(false)
+            runCatching { wipeHttpAuth() }
             runCatching { clearPatches() }
             return deleted
         }
@@ -141,7 +129,8 @@ object PrivateWipePending {
         }
         runCatching { WebStorage.getInstance().deleteAllData() }
         runCatching { WebViewDatabase.getInstance(context).clearFormData() }
-        runCatching { WebViewDatabase.getInstance(context).clearHttpAuthUsernamePassword() }
+        // The WebView's HTTP auth database is app-wide too, and a login a private page answered must not outlive it.
+        clearHttpAuth(context)
         // A WebView may only be built on the main thread, so off it the cache clear is posted rather than skipped.
         val clearCache = Runnable { runCatching { WebView(context.applicationContext).clearCache(true) } }
         if (Looper.myLooper() == Looper.getMainLooper()) clearCache.run() else Handler(Looper.getMainLooper()).post(clearCache)

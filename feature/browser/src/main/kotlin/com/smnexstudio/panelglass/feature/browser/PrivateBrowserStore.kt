@@ -34,6 +34,16 @@ enum class WipeSurface {
     /** Saved form entries (WebViewDatabase). */
     FORM_DATA,
 
+    /**
+     * The usernames and passwords the WebView itself kept for an HTTP auth challenge (WebViewDatabase).
+     *
+     * It is the one surface the platform offers no per-window and no per-profile call for, so both stores clear the
+     * app-wide database: a login a private page answered must not be the answer the app gives for the user's own
+     * browsing afterwards. What is cleared is the WebView's own remembered reply to a 401, not a password the user
+     * saved in a manager.
+     */
+    HTTP_AUTH,
+
     /** The translated pages of that window, in the private patch store. */
     PATCHES,
 }

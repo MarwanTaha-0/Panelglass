@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.feature.browser
 
 import android.content.Context
 import android.webkit.WebView
+import android.webkit.WebViewDatabase
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewFeature
 import com.smnexstudio.panelglass.core.data.cache.PatchCache
@@ -95,4 +96,15 @@ object PrivateBrowserStores {
         } else {
             Choice(shared(), needsWebViewUpdate = true)
         }
+}
+
+/**
+ * The WebView's HTTP auth database, cleared the one way the platform allows.
+ *
+ * `WebViewDatabase` has no per-window call and no per-profile one, only this app-wide clear, so it is the single place
+ * both stores and the kill-recovery wipe reach it from. A login a private page answered must not be the answer the app
+ * gives for the user's own browsing afterwards, which is why every private close runs it.
+ */
+internal fun clearHttpAuth(context: Context) {
+    runCatching { WebViewDatabase.getInstance(context.applicationContext).clearHttpAuthUsernamePassword() }
 }
