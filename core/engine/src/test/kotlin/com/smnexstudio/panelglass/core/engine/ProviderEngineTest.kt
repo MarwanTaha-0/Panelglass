@@ -141,6 +141,35 @@ class ProviderEngineTest {
         assertEquals(5, server.requestCount)
     }
 
+    /** A blocked reply is the page's own outcome, not an unusable one: no repair call, and the reason is said. */
+    @Test
+    fun geminiNamesABlockedReplyInsteadOfAskingAgain() = runBlocking {
+        keys.set(EngineId.GEMINI, "g-key")
+        settings.setModel(EngineId.GEMINI, "gemini-3.5-flash-lite")
+        server.enqueue(MockResponse().setBody("""{"candidates":[{"finishReason":"SAFETY","content":{"parts":[]}}]}"""))
+        val engine = GeminiEngine(testSupport(), keys, settings).apply { baseUrl = server.url("/v1beta").toString() }
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+
+        val failure = e.failure as EngineFailure.Unavailable
+        assertTrue(failure.reason.contains("SAFETY"))
+        assertEquals(1, server.requestCount)
+    }
+
+    /** A reply cut at the output cap says so too: asking again would cut it in the same place. */
+    @Test
+    fun geminiNamesAReplyCutAtTheCap() = runBlocking {
+        keys.set(EngineId.GEMINI, "g-key")
+        settings.setModel(EngineId.GEMINI, "gemini-3.5-flash-lite")
+        server.enqueue(MockResponse().setBody("""{"candidates":[{"finishReason":"MAX_TOKENS","content":{"parts":[{"text":"[{\"i\":0,\"text\":\"Hel"}]}}]}"""))
+        val engine = GeminiEngine(testSupport(), keys, settings).apply { baseUrl = server.url("/v1beta").toString() }
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+
+        assertTrue((e.failure as EngineFailure.Unavailable).reason.contains("MAX_TOKENS"))
+        assertEquals(1, server.requestCount)
+    }
+
     @Test
     fun geminiModelListKeepsTextModelsGeminiFirst() = runBlocking {
         keys.set(EngineId.GEMINI, "g-key")

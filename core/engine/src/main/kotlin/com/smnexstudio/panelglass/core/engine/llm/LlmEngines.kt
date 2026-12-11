@@ -88,6 +88,7 @@ class GeminiEngine @Inject constructor(support: HttpEngineSupport, keys: SecureK
                     // Model id and option level only; runCatching because plain JVM tests have no Log.
                     runCatching { android.util.Log.i(TAG, "model $model accepts ${level.name}") }
                 }
+                stopFailure(model, finishReason(resp), maxOutputTokens)?.let { throw EngineException(it) }
                 val text = replyText(resp) ?: throw EngineException(EngineFailure.Malformed(id))
                 health.succeeded(model)
                 return text
@@ -169,6 +170,23 @@ class GeminiEngine @Inject constructor(support: HttpEngineSupport, keys: SecureK
             if (methods != null && "generateContent" !in methods) return@mapNotNull null
             name to (o["displayName"]?.jsonPrimitive?.content ?: name)
         }
+
+    /** The candidate's `finishReason`, or the prompt's `blockReason` when no candidate came back at all. */
+    private fun finishReason(resp: JsonElement): String? =
+        runCatching { resp.jsonObject["candidates"]!!.jsonArray[0].jsonObject["finishReason"]!!.jsonPrimitive.content }.getOrNull()
+            ?: runCatching { resp.jsonObject["promptFeedback"]!!.jsonObject["blockReason"]!!.jsonPrimitive.content }.getOrNull()
+
+    /**
+     * Why a reply is unusable when the model stopped for a reason of its own: cut at the output cap, or blocked by the
+     * safety filter. Said plainly, because the caller would otherwise ask again, get the same cut or blocked reply, and
+     * report "unusable reply" for both.
+     */
+    private fun stopFailure(model: String, reason: String?, cap: Int): EngineFailure? = when (reason) {
+        null, "STOP", "FINISH_REASON_UNSPECIFIED" -> null
+        "MAX_TOKENS" -> EngineFailure.Unavailable(id, "$model stopped at the reply cap of $cap tokens: the page holds more text than one call may write")
+        "SAFETY", "RECITATION", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII" -> EngineFailure.Unavailable(id, "$model blocked this page ($reason)")
+        else -> null
+    }
 
     /** The answer's text parts joined; parts flagged `thought` (a thinking model's reasoning) are not the answer. */
     private fun replyText(resp: JsonElement): String? {
