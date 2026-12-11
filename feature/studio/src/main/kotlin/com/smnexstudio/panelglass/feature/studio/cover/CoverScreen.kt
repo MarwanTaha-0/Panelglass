@@ -238,7 +238,7 @@ internal fun CoverScreen(
     }
 }
 
-/** One row of up to three candidates, in the 2 : 3 shape a cover takes. */
+/** One row of up to three candidates, in the 2 : 3 shape a cover takes; a longer list carries on below it. */
 @Composable
 private fun OptionRow(
     options: List<CoverOption>,
@@ -246,17 +246,24 @@ private fun OptionRow(
     tight: Boolean,
     onPick: (CoverOption) -> Unit,
 ) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = if (tight) 6.dp else 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        options.take(3).forEach { option ->
-            OptionTile(
-                option = option,
-                selected = option.key == current,
-                modifier = Modifier.weight(1f),
-                onPick = { onPick(option) },
-            )
+    // Every candidate gets a tile. The folder hands this screen six pictures (CoverChoices.MOST, "what fits on one row
+    // of thumbnails") and the row used to draw the first three and drop the rest, so half of what the gate found could
+    // not be chosen at all. A tile keeps a third of the width whatever the row holds, which is why a short last row is
+    // padded with empty weights instead of stretching its tiles.
+    options.chunked(3).forEach { row ->
+        Row(
+            Modifier.fillMaxWidth().padding(top = if (tight) 6.dp else 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            row.forEach { option ->
+                OptionTile(
+                    option = option,
+                    selected = option.key == current,
+                    modifier = Modifier.weight(1f),
+                    onPick = { onPick(option) },
+                )
+            }
+            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
