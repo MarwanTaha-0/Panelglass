@@ -85,11 +85,18 @@ class BlockListRepository @Inject constructor(
     /** Whether any source was ever downloaded: until one is, the merge holds no hosts at all. */
     private fun hasCache(): Boolean = SOURCES.any { cacheOf(it).isFile }
 
-    /** Whether the phone is on a metered connection now; a phone that will not say is treated as unmetered. */
-    private fun metered(): Boolean = runCatching {
-        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return@runCatching false
-        cm.activeNetwork != null && cm.isActiveNetworkMetered
-    }.getOrDefault(false)
+    /**
+     * Whether the phone is on a metered connection now; a phone that will not say is treated as unmetered.
+     *
+     * A seam for the same reason [now] is one: a test that is about the refresh has no connection of its own to
+     * describe, and what the platform reports in a test is an artefact of the test runner rather than an answer.
+     */
+    internal var metered: () -> Boolean = {
+        runCatching {
+            val cm = context.getSystemService(ConnectivityManager::class.java) ?: return@runCatching false
+            cm.activeNetwork != null && cm.isActiveNetworkMetered
+        }.getOrDefault(false)
+    }
 
     /**
      * Parses the cached lists now, once per process, without waiting for them.

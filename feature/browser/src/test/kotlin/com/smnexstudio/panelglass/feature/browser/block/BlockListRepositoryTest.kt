@@ -60,7 +60,8 @@ class BlockListRepositoryTest {
             .body(body.toResponseBody("text/plain".toMediaType())).build()
     }.build()
 
-    private fun repo() = BlockListRepository(context, http, settings)
+    /** The repository, on a connection this test describes: unmetered, because the refresh is what these tests are about. */
+    private fun repo() = BlockListRepository(context, http, settings).apply { metered = { false } }
 
     /** A hosts-format list of [n] invented hosts under [domain]. */
     private fun hosts(domain: String, n: Int = 1_200) = (1..n).joinToString("\n") { "0.0.0.0 h$it.$domain" }
