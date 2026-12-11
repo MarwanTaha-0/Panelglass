@@ -125,10 +125,11 @@ fun ImportScreen(
     // Back cancels a read and leaves, because a read that is stopped leaves nothing behind. A save is the opposite: it
     // writes rows for pages that are already on disk, it takes seconds, and leaving in the middle of it is how an
     // import ends up as some of its chapters and not the others. So a save is waited for rather than cancelled.
+    // The press is caught only while a read is going (nothing is written yet) or a save is still inside its patience
+    // window. Past that window the handler is not registered at all, so the press leaves the screen: that is the way out
+    // the slow-save line promises, and it needs no branch of its own here.
     BackHandler(ui is ImportUi.Reading || (ui is ImportUi.Saving && !slow)) {
         if (ui is ImportUi.Reading) { vm.cancelReading(); onBack() }
-        // A save that has run past the patience window is his to abandon: the screen has already said what it costs.
-        else if (slow) { vm.cancelReading(); onBack() }
     }
 
     Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current)) {
