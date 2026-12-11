@@ -913,6 +913,8 @@
     <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
     <string name="reader_hidden_window">Preparar esta página numa janela oculta</string>
     <string name="reader_hidden_window_refused">Este site não pode ser desenhado numa janela oculta</string>
+    <string name="reader_webview_update">Esta janela privada partilha os cookies da própria app, porque o Android System WebView não consegue manter um perfil separado neste telefone. Ao atualizar o WebView, a janela passa a ter o seu.</string>
+    <string name="reader_webview_update_action">Atualizar</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">Preparação desligada aqui</string>
     <string name="set_patch_quality_title">Qualidade do desenho</string>

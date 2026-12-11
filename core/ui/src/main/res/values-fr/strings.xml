@@ -913,6 +913,8 @@
     <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
     <string name="reader_hidden_window">Préparer cette page dans une fenêtre cachée</string>
     <string name="reader_hidden_window_refused">Ce site ne peut pas être dessiné dans une fenêtre cachée</string>
+    <string name="reader_webview_update">Cette fenêtre privée partage les cookies de l\'application, car Android System WebView ne peut pas garder de profil séparé sur ce téléphone. En mettant WebView à jour, la fenêtre aura le sien.</string>
+    <string name="reader_webview_update_action">Mettre à jour</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">Préparation désactivée ici</string>
     <string name="set_patch_quality_title">Qualité du rendu</string>

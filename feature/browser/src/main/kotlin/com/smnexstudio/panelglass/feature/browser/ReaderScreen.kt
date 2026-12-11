@@ -1,6 +1,8 @@
 package com.smnexstudio.panelglass.feature.browser
 
 import android.annotation.SuppressLint
+import android.content.Intent
+import android.net.Uri
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
@@ -241,13 +243,17 @@ fun ReaderScreen(
     // one reports success while clearing nothing. The WebView is made below, so the store is handed a holder that it
     // reads at the moment it needs the view rather than a null captured now.
     val privateWebView = remember { mutableStateOf<WebView?>(null) }
-    val privateStore = remember(initialPrivate) {
+    // The decision itself is kept, not just the store: `needsWebViewUpdate` is what tells this window that the device
+    // cannot give it a profile of its own, and it was being computed and thrown away, so the window kept the weaker
+    // promise without ever saying so.
+    val privateChoice = remember(initialPrivate) {
         if (initialPrivate) {
-            PrivateBrowserStores.forDevice(context, vm.privatePatches, currentWebView = { privateWebView.value }).store
+            PrivateBrowserStores.forDevice(context, vm.privatePatches, currentWebView = { privateWebView.value })
         } else {
             null
         }
     }
+    val privateStore = privateChoice?.store
     // Page images behind a login ask the window's own store, not the app's jar, for as long as this window exists.
     LaunchedEffect(privateStore) { if (initialPrivate) vm.useStoreCookies(privateStore) }
     val webView = remember {
@@ -462,6 +468,14 @@ fun ReaderScreen(
         }
         HorizontalDivider(thickness = 1.dp, color = Tokens.InkRaised)
 
+        // A window that had to fall back to the shared jar says so, once, where it cannot be missed, and offers the
+        // update that would give it a profile of its own. It does not block the window: the fallback is a real one.
+        PrivateWindowWebViewNotice(needsUpdate = privateChoice?.needsWebViewUpdate == true) {
+            runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PrivateBrowserStores.WEBVIEW_PLAY_URI)))
+            }
+        }
+
         // ---- translate bar ("Translate page") -----------------------------------------------
         if (pageText.open) {
             PageTranslateBar(
@@ -581,6 +595,38 @@ fun ReaderScreen(
 }
 
 /** Height of the bottom bar's row in every state (the Start pill's row is the tallest, at about 62 dp). */
+
+/**
+ * The one line a private window says when the device cannot give it a profile of its own.
+ *
+ * The window still opens, on the shared jar, and that is a real fallback, so this is a notice and not a wall: it says
+ * what the window is sharing and offers the update that changes it. Drawn in the top bar's column, under the address,
+ * because a message about the window's own promise belongs on the window.
+ */
+@Composable
+internal fun PrivateWindowWebViewNotice(needsUpdate: Boolean, onUpdate: () -> Unit) {
+    // The decision is the store's, made once per open; this only decides whether the line is drawn.
+    if (needsUpdate) WebViewUpdateNotice(onUpdate)
+}
+
+@Composable
+private fun WebViewUpdateNotice(onUpdate: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(Tokens.InkRaised).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(UiR.string.reader_webview_update),
+            fontFamily = Jakarta,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            color = Tokens.InkSoft,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.size(12.dp))
+        TextAction(stringResource(UiR.string.reader_webview_update_action), Tokens.AccentTextOnYellow, onUpdate)
+    }
+}
 
 /** A thin bar that fills with the page's load progress and fades once the page is in, as in Chrome or Firefox. */
 @Composable

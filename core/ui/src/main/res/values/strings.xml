@@ -856,6 +856,8 @@
     <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
     <string name="reader_hidden_window">Prepare this page in a hidden window</string>
     <string name="reader_hidden_window_refused">This site cannot be drawn in a hidden window</string>
+    <string name="reader_webview_update">This private window shares the cookies of the app itself, because Android System WebView cannot keep a separate profile on this phone. Updating WebView gives the window one of its own.</string>
+    <string name="reader_webview_update_action">Update</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">Prepare-ahead is off here</string>
     <string name="set_megapixels">%1$d MP</string>
