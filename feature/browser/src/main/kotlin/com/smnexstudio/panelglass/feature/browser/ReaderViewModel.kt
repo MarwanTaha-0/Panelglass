@@ -37,6 +37,7 @@ import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.ui.uiName
 import com.smnexstudio.panelglass.feature.browser.block.BlockListRepository
 import com.smnexstudio.panelglass.feature.browser.web.MangaWebViewClient
+import com.smnexstudio.panelglass.feature.browser.web.NavigationAllowList
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import com.smnexstudio.panelglass.core.data.repo.GlossaryRepository
@@ -185,12 +186,20 @@ data class ReaderUiState(
     /** Whether the boxes a page draws are hidden: its own switch, apart from [adBlockEnabled]. */
     val hideAdBoxes: Boolean = true,
     val stripDismissed: Boolean = false,
+    /**
+     * A page trying to move him somewhere else by itself, waiting for his answer: the host it wants, and the URL it
+     * would load. Null when nothing is asking. The bar clears it the moment the page changes or he answers.
+     */
+    val navigationPrompt: NavigationPrompt? = null,
     val site: Site? = null,
     val config: TranslateConfig? = null,
     val canGoBack: Boolean = false,
     /** Page-load progress, 0..100, from the WebView; 100 when nothing is loading. */
     val progress: Int = 100,
 )
+
+/** A script's own cross-site jump, waiting for him: which host it wants, and the page it would load. */
+data class NavigationPrompt(val host: String, val url: String)
 
 @HiltViewModel
 class ReaderViewModel @Inject constructor(
@@ -217,6 +226,9 @@ class ReaderViewModel @Inject constructor(
 
     /** Whether this reader is the private window. Set once, when the screen attaches, and never remembered. */
     private var privateWindow = false
+
+    /** The hosts allowed to move the page by themselves; see the attach for which kind of list this window gets. */
+    private var allowedHosts: NavigationAllowList = NavigationAllowList.none()
 
     private val series = SeriesMemory(
         glossary, viewModelScope,
@@ -1303,9 +1315,13 @@ class ReaderViewModel @Inject constructor(
         pinnedSiteId = siteId
         web?.takeIf { it !== webView }?.destroy()
         web = webView
+        // Ordinary windows remember an allowed host on disk; a private window's list lives in this view model only, so
+        // "allow always" dies with the window and never reaches the phone.
+        allowedHosts = if (privateWindow) NavigationAllowList.none() else NavigationAllowList.onDisk(context)
         client = MangaWebViewClient(context, warmup.bridgeScript, this).also {
             it.blockList = blockLists.list.value
             it.cosmeticRules = blockLists.cosmetic.value
+            it.allowedHosts = allowedHosts
         }
         webView.webViewClient = client
         // The bridge goes in before any page script runs, so a page cannot define `__mt`/`__pt` first and have the
@@ -1487,8 +1503,31 @@ class ReaderViewModel @Inject constructor(
     override fun onProgressUrl(url: String) {
         // A single-page-app chapter change with no page load: the patches of the old chapter are void.
         if (holdPage && PageScanPlan.pageKey(url) != scanPageKey) clearScreenPatches()
-        _ui.update { it.copy(url = url, canGoBack = web?.canGoBack() == true) }
+        // The page moved, so whatever was waiting to move it is moot.
+        _ui.update { it.copy(url = url, canGoBack = web?.canGoBack() == true, navigationPrompt = null) }
     }
+
+    override fun onNavigationNeedsPermission(url: String, host: String) {
+        _ui.update { it.copy(navigationPrompt = NavigationPrompt(host, url)) }
+    }
+
+    /** He said yes once: this URL loads now, and the answer is not remembered. */
+    fun allowNavigationOnce() {
+        val prompt = _ui.value.navigationPrompt ?: return
+        _ui.update { it.copy(navigationPrompt = null) }
+        load(prompt.url)
+    }
+
+    /** He said yes for this host from now on: it goes straight through until the app (or, privately, the window) ends. */
+    fun allowNavigationAlways() {
+        val prompt = _ui.value.navigationPrompt ?: return
+        allowedHosts.allow(prompt.host)
+        _ui.update { it.copy(navigationPrompt = null) }
+        load(prompt.url)
+    }
+
+    /** He closed the bar: the jump stays refused, and the next one asks again. */
+    fun dismissNavigationPrompt() = _ui.update { it.copy(navigationPrompt = null) }
 
     override fun onCleared() {
         localModelUse.reader.value = false

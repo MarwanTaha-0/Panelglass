@@ -503,6 +503,35 @@ fun ReaderScreen(
             HorizontalDivider(thickness = 1.dp, color = Tokens.InkRaised)
         }
 
+        // ---- navigation prompt --------------------------------------------------------------
+        // A page that tries to move him by itself is not refused in silence: the bar names the host, and he answers
+        // once, answers for good, or closes it and keeps the block. Above the blocked strip, never in place of it.
+        ui.navigationPrompt?.let { prompt ->
+            Column(
+                Modifier.fillMaxWidth().background(Tokens.InkRaised).padding(horizontal = 16.dp, vertical = 10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(UiR.string.reader_nav_prompt, prompt.host),
+                        fontFamily = Jakarta,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        color = Tokens.InkSoft,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = { vm.dismissNavigationPrompt() }, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(UiR.string.cd_dismiss), tint = Tokens.InkFaint, modifier = Modifier.size(14.dp))
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    TextAction(stringResource(UiR.string.reader_nav_allow_once), Tokens.AccentTextOnYellow) { vm.allowNavigationOnce() }
+                    Spacer(Modifier.size(16.dp))
+                    TextAction(stringResource(UiR.string.reader_nav_allow_always), Tokens.InkSoft) { vm.allowNavigationAlways() }
+                }
+            }
+            HorizontalDivider(thickness = 1.dp, color = Tokens.InkRaised)
+        }
+
         // ---- blocked-requests strip --------------------------------------------------------
         if (ui.blockedCount > 0 && !ui.stripDismissed) {
             Row(

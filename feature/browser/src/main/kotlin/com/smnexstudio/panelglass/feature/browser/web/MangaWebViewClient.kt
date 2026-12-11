@@ -34,6 +34,11 @@ class MangaWebViewClient(
         fun onPageFinished(url: String, title: String?)
         fun onBlockedCountChanged(count: Int)
         fun onProgressUrl(url: String)
+        /**
+         * The page tried to send him somewhere else by itself, with no tap: the screen asks first, and the host is what
+         * it names. Never called for a sub-frame, for `window.open`, or for a host he already allowed.
+         */
+        fun onNavigationNeedsPermission(url: String, host: String) {}
         /** The page zoom changed (`WebView.scale` units). */
         fun onScaleChanged(scale: Float) {}
     }
@@ -44,6 +49,9 @@ class MangaWebViewClient(
     @Volatile var hideAdBoxes: Boolean = true
     @Volatile var cosmeticRules: CosmeticRules = CosmeticRules.EMPTY
     @Volatile private var pageHost: String = ""
+
+    /** The hosts he has allowed to move the page by themselves: on disk for an ordinary window, in memory for a private one. */
+    @Volatile var allowedHosts: NavigationAllowList = NavigationAllowList.none()
 
     private val blocked = AtomicInteger(0)
     val blockedCount: Int get() = blocked.get()
@@ -80,9 +88,16 @@ class MangaWebViewClient(
         // A known ad host never gets the whole reader, tap or not: pages hang "click anywhere" handlers on the art
         // that send the first tap to an ad network.
         if (crossSite && adBlockEnabled && blockList.blocks(url)) { countBlocked(); return true }
-        // Script-driven cross-site navigation without a tap is a popup or redirect ad. Marwan's call: the ad has to be
-        // stopped here, and the cost he accepted is that a scripted jump he did want - the return leg of a sign-in, a
-        // site that has moved to a new domain - is refused with it.
+        // Script-driven cross-site navigation without a tap is how a popup or redirect ad moves the reader. It is not
+        // refused in silence: the main frame asks him, naming the host, and a host he has allowed goes straight through
+        // from then on. A sub-frame never asks, because a bar per ad iframe would be noise he cannot act on.
+        if (crossSite && !request.hasGesture() && !request.isRedirect && request.isForMainFrame) {
+            val host = Uri.parse(url.toString()).host.orEmpty()
+            if (allowedHosts.allows(host)) return false
+            countBlocked()
+            listener.onNavigationNeedsPermission(url.toString(), host)
+            return true
+        }
         if (crossSite && !request.hasGesture() && !request.isRedirect) { countBlocked(); return true }
         // https only: an http link is followed as its https upgrade (cleartext is off app-wide, so it would only fail).
         // A server redirect down to http is left to fail: upgrading it would loop against that redirect.

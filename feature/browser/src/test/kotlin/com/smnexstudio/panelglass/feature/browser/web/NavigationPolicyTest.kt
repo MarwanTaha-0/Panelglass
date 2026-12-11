@@ -27,11 +27,13 @@ import java.time.Duration
 class NavigationPolicyTest {
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val counts = mutableListOf<Int>()
+    private val prompts = mutableListOf<Pair<String, String>>()
     private val listener = object : MangaWebViewClient.Listener {
         override fun onPageStarted(url: String) = Unit
         override fun onPageFinished(url: String, title: String?) = Unit
         override fun onBlockedCountChanged(count: Int) { counts += count }
         override fun onProgressUrl(url: String) = Unit
+        override fun onNavigationNeedsPermission(url: String, host: String) { prompts += host to url }
     }
     private lateinit var client: MangaWebViewClient
     private lateinit var view: WebView
@@ -130,6 +132,53 @@ class NavigationPolicyTest {
     @Test fun aSiteThatMovedToANewDomainIsRefusedByTheSameRule() {
         assertTrue(navigate(Req("https://read-comics.example.net/series/1", gesture = false)))
         assertEquals("the block is reported to him", 1, client.blockedCount)
+    }
+
+    /**
+     * A script's own cross-site jump is not refused in silence any more: the main frame is stopped and the screen is
+     * told which host wants to move him, so it can ask. The block is still counted.
+     */
+    @Test fun aScriptedCrossSiteJumpAsksBeforeItLoads() {
+        assertTrue("the jump is held until he answers", navigate(Req("https://elsewhere.example.org/landing", gesture = false)))
+        assertEquals(listOf("elsewhere.example.org" to "https://elsewhere.example.org/landing"), prompts)
+        assertEquals("the block is still reported", 1, client.blockedCount)
+    }
+
+    /** Allowing once is a yes for this URL, not for the host: the next jump from the same host asks again. */
+    @Test fun allowingOnceDoesNotRememberTheHost() {
+        navigate(Req("https://elsewhere.example.org/landing", gesture = false))
+        assertTrue(navigate(Req("https://elsewhere.example.org/other", gesture = false)))
+        assertEquals(2, prompts.size)
+        assertEquals("elsewhere.example.org", prompts.last().first)
+    }
+
+    /** A host he allowed for good goes straight through: no bar, and nothing reported as an ad. */
+    @Test fun anAllowedHostLoadsWithoutAsking() {
+        client.allowedHosts.allow("elsewhere.example.org")
+        assertFalse("an allowed host is not held", navigate(Req("https://elsewhere.example.org/landing", gesture = false)))
+        assertTrue("nothing to ask: $prompts", prompts.isEmpty())
+        assertEquals("an allowed navigation is not an ad", 0, client.blockedCount)
+    }
+
+    /**
+     * The private window's list is its own and in memory only. A second private window starts from nothing, so the
+     * host he allowed in the first one asks again: "always" cannot outlive the window it was given in.
+     */
+    @Test fun aSecondPrivateWindowForgetsTheAllowedHost() {
+        val first = NavigationAllowList.none()
+        first.allow("elsewhere.example.org")
+        client.allowedHosts = first
+        assertFalse(navigate(Req("https://elsewhere.example.org/landing", gesture = false)))
+        client.allowedHosts = NavigationAllowList.none()
+        assertTrue("a new window asks again", navigate(Req("https://elsewhere.example.org/landing", gesture = false)))
+        assertEquals(1, prompts.size)
+    }
+
+    /** A sub-frame never raises the bar: an ad iframe would ask on a screen he cannot act on. */
+    @Test fun aSubFrameIsBlockedWithoutAsking() {
+        assertTrue(navigate(Req("https://elsewhere.example.org/landing", main = false, gesture = false)))
+        assertTrue("a sub-frame asked him: $prompts", prompts.isEmpty())
+        assertEquals(1, client.blockedCount)
     }
 
     /** "Click anywhere" handlers send the first tap to an ad network: a blocked host never gets the reader. */

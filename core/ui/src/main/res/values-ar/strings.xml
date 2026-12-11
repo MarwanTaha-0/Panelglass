@@ -1005,6 +1005,9 @@
     <string name="reader_hidden_window_refused">الموقع ده ما ينفعش يتجهز في نافذة مخفية</string>
     <string name="reader_webview_update">النافذة الخاصة دي بتشارك كوكيز التطبيق نفسه، لأن Android System WebView ما يقدرش يحتفظ ببروفايل منفصل على الموبايل ده. لو حدّثت WebView النافذة هيبقى ليها بروفايل لوحدها.</string>
     <string name="reader_webview_update_action">تحديث</string>
+    <string name="reader_nav_prompt">الصفحة دي عايزة تنقلك لوحدها لـ %1$s.</string>
+    <string name="reader_nav_allow_once">سماح مرة واحدة</string>
+    <string name="reader_nav_allow_always">سماح لهذا الموقع دايمًا</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">الصفحات القادمة متوقفة هنا</string>
     <string name="set_patch_quality_title">جودة الرسم</string>
