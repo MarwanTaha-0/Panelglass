@@ -111,6 +111,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -134,6 +135,7 @@ import com.smnexstudio.panelglass.core.ui.numberedPlural
 import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.widthClass
 import com.smnexstudio.panelglass.feature.studio.failureText
+import com.smnexstudio.panelglass.feature.studio.translate.RunNotifications
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -163,6 +165,7 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
     val layer by vm.layer.collectAsStateWithLifecycle()
     val cleaning by vm.cleaning.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
+    val runPaused by vm.runPaused.collectAsStateWithLifecycle()
     val failure by vm.failure.collectAsStateWithLifecycle()
     val draftSource by vm.draftSource.collectAsStateWithLifecycle()
     val draftTranslation by vm.draftTranslation.collectAsStateWithLifecycle()
@@ -273,6 +276,16 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
                 if (cleaning && busy == null) {
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(UiR.string.studio_cleaning), color = Color.White, fontSize = 12.sp)
+                }
+                // An edit made while a run holds the model waits for that run. When the run is paused the wait has a
+                // reason and a way out, so the pill says which one instead of turning slowly with no explanation.
+                val why = runPaused
+                if (busy != null && why != null) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        RunNotifications.pausedText(LocalContext.current, why),
+                        color = Color.White, fontSize = 12.sp, maxLines = 2,
+                    )
                 }
             }
             failure?.let { f ->

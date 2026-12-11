@@ -29,6 +29,7 @@ import com.smnexstudio.panelglass.core.model.StageRules
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.render.StudioRenderer
+import com.smnexstudio.panelglass.feature.studio.translate.PauseReason
 import com.smnexstudio.panelglass.feature.studio.translate.StrokeStore
 import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -122,6 +123,17 @@ class ReviewViewModel @Inject constructor(
 
     val selected = MutableStateFlow<Long?>(null)
     val busy = MutableStateFlow<ReviewBusy?>(null)
+
+    /**
+     * Why a chapter run in progress is waiting, or null when it is not waiting.
+     *
+     * The editor shares one model with a batch, so an edit made while the batch is paused waits on the same lock the
+     * paused page holds. A spinner with no reason reads as a hang; the reason the run gives is the sentence to show.
+     */
+    val runPaused: StateFlow<PauseReason?> = translator.runs
+        .map { runs -> runs.values.firstOrNull { it.active }?.paused }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     /** The last failure of a single-bubble action, until the user sees it. */
     val failure = MutableStateFlow<EngineFailure?>(null)
 
