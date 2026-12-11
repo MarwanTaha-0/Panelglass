@@ -56,19 +56,41 @@ object TileDetection {
      */
     fun mergeBoxes(results: List<TileResult>, pageHeight: Int): List<TextBox> {
         val all = results.flatMap { t -> t.boxes.map { it to cutByTile(it.bbox, t.tile, pageHeight) } }
-        val groups = group(all.map { it.first.bbox }) { a, b -> all[a].first.kind == all[b].first.kind }
+        val groups = group(all.size) { a, b -> all[a].first.kind == all[b].first.kind && sameThing(all[a].first.bbox, all[b].first.bbox) }
         return groups.map { members ->
             val whole = members.filter { !all[it].second }
             if (whole.isNotEmpty()) all[whole.maxBy { all[it].first.bbox.area }].first
-            else {
-                val first = all[members.first()].first
-                first.copy(
-                    bbox = members.map { all[it].first.bbox }.reduce(IntRect::union),
-                    confidence = members.maxOf { all[it].first.confidence },
-                )
-            }
+            else union(all.map { it.first }, members)
         }
     }
+
+    /**
+     * The boxes no tile held whole: every copy of one was cut by the tile that saw it, so no tile read it and the bubble
+     * would be left in the source language. A box taller than the tiles' own step ([TILE_ASPECT] × (1 - [OVERLAP])
+     * widths) is the one case where the tiling loses text; the caller reads these again from the page itself.
+     *
+     * The copies of one tall box do not always overlap by half of the smaller (the top copy and the bottom one meet at
+     * their middle copy only), so they are grouped by touching at all, and a group that a whole copy overlaps is not
+     * reported: that box was read.
+     */
+    fun unreadBoxes(results: List<TileResult>, pageHeight: Int): List<TextBox> {
+        val cut = results.flatMap { t -> t.boxes.filter { cutByTile(it.bbox, t.tile, pageHeight) } }
+        if (cut.isEmpty()) return emptyList()
+        val whole = results.flatMap { t -> t.boxes.filter { !cutByTile(it.bbox, t.tile, pageHeight) } }
+        val groups = group(cut.size) { a, b -> cut[a].kind == cut[b].kind && cut[a].bbox.intersect(cut[b].bbox) != null }
+        return groups
+            .filter { members ->
+                members.none { i -> whole.any { w -> w.kind == cut[i].kind && (w.bbox.intersect(cut[i].bbox)?.area ?: 0) > 0 } }
+            }
+            .map { members -> union(cut, members) }
+    }
+
+    /** One box for [members]: their boxes joined, and the surest of their scores. */
+    private fun union(boxes: List<TextBox>, members: List<Int>): TextBox =
+        boxes[members.first()].copy(
+            bbox = members.map { boxes[it].bbox }.reduce(IntRect::union),
+            confidence = members.maxOf { boxes[it].confidence },
+        )
 
     /**
      * Lines from every tile. A line cut by a tile edge is dropped (the neighbouring tile reads it whole), unless no
@@ -76,7 +98,7 @@ object TileDetection {
      */
     fun mergeLines(results: List<TileResult>, pageHeight: Int): List<TextLine> {
         val all = results.flatMap { t -> t.lines.map { it to cutByTile(it.bbox, t.tile, pageHeight) } }
-        val groups = group(all.map { it.first.bbox }) { _, _ -> true }
+        val groups = group(all.size) { a, b -> sameThing(all[a].first.bbox, all[b].first.bbox) }
         return groups.map { members ->
             val whole = members.filter { !all[it].second }
             val pick = (whole.ifEmpty { members }).maxWith(compareBy({ all[it].first.text.length }, { all[it].first.bbox.area }))
@@ -90,13 +112,11 @@ object TileDetection {
         return i >= minOf(a.area, b.area) * 0.5f
     }
 
-    /** Connected groups of indices under [sameThing] (and [compatible]), in first-seen order. */
-    private fun group(rects: List<IntRect>, compatible: (Int, Int) -> Boolean): List<List<Int>> {
-        val parent = IntArray(rects.size) { it }
+    /** Connected groups of the indices below [size] under [related], in first-seen order. */
+    private fun group(size: Int, related: (Int, Int) -> Boolean): List<List<Int>> {
+        val parent = IntArray(size) { it }
         fun find(x: Int): Int { var r = x; while (parent[r] != r) r = parent[r]; return r }
-        for (i in rects.indices) for (j in i + 1 until rects.size) {
-            if (compatible(i, j) && sameThing(rects[i], rects[j])) parent[find(j)] = find(i)
-        }
-        return rects.indices.groupBy { find(it) }.values.toList()
+        for (i in 0 until size) for (j in i + 1 until size) if (related(i, j)) parent[find(j)] = find(i)
+        return (0 until size).groupBy { find(it) }.values.toList()
     }
 }

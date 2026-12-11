@@ -46,6 +46,22 @@ class TileDetectionTest {
         assertEquals(1, TileDetection.mergeLines(results, 2040).size)
     }
 
+    /** A bubble taller than the tiles' step is cut by every tile, so no tile read it: the page reads it again. */
+    @Test fun aBoxNoTileHeldWholeIsReported() {
+        val tiles = TileDetection.tiles(800, 3000)
+        // y 1000..2500 crosses the bottom edge of the first tiles and the top edge of the later ones.
+        val tall = tiles.map { tile ->
+            TileDetection.TileResult(tile, listOf(box(100, maxOf(1000, tile.top), 300, minOf(2500, tile.bottom))), emptyList())
+        }
+        assertEquals(listOf(IntRect(100, 1000, 300, 2500)), TileDetection.unreadBoxes(tall, 3000).map { it.bbox })
+
+        // One tile holding a copy whole means the box was read: nothing is reported.
+        val oneWhole = tall.mapIndexed { k, r ->
+            if (k == 1) TileDetection.TileResult(r.tile, listOf(box(100, 1000, 300, 2040)), emptyList()) else r
+        }
+        assertTrue(TileDetection.unreadBoxes(oneWhole, 3000).isEmpty())
+    }
+
     @Test fun theCopyATileSawWholeWins() {
         val t1 = IntRect(0, 0, 800, 1200)
         val t2 = IntRect(0, 840, 800, 2040)

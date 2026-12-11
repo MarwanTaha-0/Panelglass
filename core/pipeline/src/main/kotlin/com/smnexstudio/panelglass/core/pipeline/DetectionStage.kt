@@ -58,8 +58,42 @@ class DetectionStage(private val detector: TextDetector) {
         }
         val boxes = TileDetection.mergeBoxes(results, src.height)
         val lines = TileDetection.mergeLines(results, src.height)
-        android.util.Log.d(TAG, "detect tiled: tiles=${results.size} boxes=${boxes.size} lines=${lines.size}")
-        return buildRegions(src, lang, lines, boxes)
+        // A box no tile held whole was never read (a bubble taller than the tiles' step): read it once more, from the box
+        // itself, so the bubble is not left in the source language. A page whose tiles read every box pays nothing.
+        val orphans = readUnreadBoxes(src, lang, results, read, lines)
+        android.util.Log.d(TAG, "detect tiled: tiles=${results.size} boxes=${boxes.size} lines=${lines.size} reread=${orphans.size}")
+        return buildRegions(src, lang, lines + orphans, boxes)
+    }
+
+    /**
+     * Lines for the boxes no tile held whole ([TileDetection.unreadBoxes]), read once more from the page on the box's
+     * own extent. A line the tiles already read is not repeated. [read] false asks the detector for the boxes as unread
+     * lines, so an engine that reads the crops itself gets the crop it would have had from a tile.
+     */
+    private suspend fun readUnreadBoxes(
+        src: PageSource, lang: Lang, results: List<TileDetection.TileResult>, read: Boolean, known: List<TextLine>,
+    ): List<TextLine> {
+        val boxes = TileDetection.unreadBoxes(results, src.height)
+        if (boxes.isEmpty()) return emptyList()
+        val out = ArrayList<TextLine>()
+        for (box in boxes) {
+            coroutineContext.ensureActive()
+            val r = box.bbox.inflate(ORPHAN_PAD).clamp(src.width, src.height)
+            if (r.width < ORPHAN_MIN || r.height < ORPHAN_MIN) continue
+            val crop = Bitmap.createBitmap(src.bitmap, r.left, r.top, r.width, r.height)
+            val found = try {
+                detector.detectPage(crop, lang, { false }, read = read)
+            } finally {
+                if (crop !== src.bitmap) crop.recycle()
+            }
+            for (l in found.lines) {
+                val line = l.copy(bbox = l.bbox.offset(r.left, r.top).clamp(src.width, src.height))
+                if (known.any { TileDetection.sameThing(it.bbox, line.bbox) }) continue
+                if (out.any { TileDetection.sameThing(it.bbox, line.bbox) }) continue
+                out += line
+            }
+        }
+        return out
     }
 
     /**
@@ -216,6 +250,10 @@ class DetectionStage(private val detector: TextDetector) {
         private const val UNREADABLE_MIN_CONFIDENCE = 0.5f
         /** A detector box this close to a viewport edge is assumed cut off. */
         private const val EDGE_PX = 2
+        /** Padding around a box read again on its own, so the detector sees the lettering's edges. */
+        private const val ORPHAN_PAD = 6
+        /** Below this, a box read again is not worth a crop and a detection pass. */
+        private const val ORPHAN_MIN = 8
         private const val TAG = "TranslationPipeline"
     }
 }
