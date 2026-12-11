@@ -322,9 +322,9 @@
     <string name="studio_delete_manga">Delete manga</string>
     <string name="studio_delete_manga_confirm">Delete this manga, its chapters and all their pages? It waits in the trash for %1$s, then it\'s gone.</string>
     <string name="studio_delete_chapter">Delete chapter</string>
-    <string name="studio_delete_chapter_confirm">Delete this chapter and all its pages? It waits in the trash for fifteen days, then it\'s gone.</string>
+    <string name="studio_delete_chapter_confirm">Delete this chapter and all its pages? It waits in the trash for %1$s, then it\'s gone.</string>
     <string name="studio_delete_pages">Delete pages</string>
-    <string name="studio_delete_pages_confirm">Delete the selected pages? It waits in the trash for fifteen days, then it\'s gone.</string>
+    <string name="studio_delete_pages_confirm">Delete the selected pages? It waits in the trash for %1$s, then it\'s gone.</string>
     <string name="studio_select">Select</string>
     <string name="studio_selected_count">Selected: %1$d</string>
     <string name="studio_add_images_row">+ Add more images</string>
@@ -1159,7 +1159,7 @@
     <string name="cover_write_allow">Choose the local folder</string>
     <string name="cover_write_later">Not now</string>
 
-    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <!-- Studio: the trash (a delete is undone here for the days the setting says) -->
     <string name="studio_trash">Trash</string>
     <string name="studio_trash_subtitle">%1$s, then gone</string>
     <string name="studio_trash_empty">Nothing in the trash.</string>
@@ -1178,7 +1178,7 @@
     <string name="studio_trash_restore_chapter_gone">The chapter it came from is gone, so it cannot go back.</string>
     <string name="studio_trash_restore_snapshot_gone">What it was made of is no longer saved, so it cannot go back.</string>
     <string name="studio_trash_restore_files_stuck">Some of its files could not be moved back, so nothing was put back. It is still in the trash.</string>
-    <string name="studio_trash_swept_age">%1$s was removed: fifteen days had passed.</string>
+    <string name="studio_trash_swept_age">%1$s was removed: it had been here %2$s.</string>
     <string name="studio_trash_swept_cap">%1$s was removed: the trash was over %2$s.</string>
     <string name="studio_trash_unreadable">The trash could not be read, so nothing was removed. Your pages are still there.</string>
     <string name="studio_delete_refused_title">The delete did not happen</string>

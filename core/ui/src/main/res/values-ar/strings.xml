@@ -291,9 +291,9 @@
     <string name="studio_delete_manga">حذف المانغا</string>
     <string name="studio_delete_manga_confirm">هل تريد حذف هذه المانغا وفصولها وكل صفحاتها؟ تبقى في السلة %1$s ثم تختفي.</string>
     <string name="studio_delete_chapter">حذف الفصل</string>
-    <string name="studio_delete_chapter_confirm">هل تريد حذف هذا الفصل وكل صفحاته؟ تبقى في السلة 15 يوم ثم تختفي.</string>
+    <string name="studio_delete_chapter_confirm">هل تريد حذف هذا الفصل وكل صفحاته؟ تبقى في السلة %1$s ثم تختفي.</string>
     <string name="studio_delete_pages">حذف الصفحات</string>
-    <string name="studio_delete_pages_confirm">هل تريد حذف الصفحات المحددة؟ تبقى في السلة 15 يوم ثم تختفي.</string>
+    <string name="studio_delete_pages_confirm">هل تريد حذف الصفحات المحددة؟ تبقى في السلة %1$s ثم تختفي.</string>
     <string name="studio_select">تحديد</string>
     <string name="studio_selected_count">المحدد: %1$d</string>
     <string name="studio_add_images_row">+ إضافة المزيد من الصور</string>
@@ -1209,7 +1209,7 @@
     <string name="cover_write_allow">اختيار مجلد local</string>
     <string name="cover_write_later">ليس الآن</string>
 
-    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <!-- Studio: the trash (a delete is undone here for the days the setting says) -->
     <string name="studio_trash">السلة</string>
     <string name="studio_trash_subtitle">%1$s وبعدها تروح</string>
     <string name="studio_trash_empty">مفيش حاجة في السلة.</string>
@@ -1228,7 +1228,7 @@
     <string name="studio_trash_restore_chapter_gone">الفصل اللي كانت فيه اتمسح، فمش هينفع ترجع.</string>
     <string name="studio_trash_restore_snapshot_gone">بياناتها مش محفوظة خلاص، فمش هينفع ترجع.</string>
     <string name="studio_trash_restore_files_stuck">مش قادر أرجع بعض ملفاتها، فمارجعش حاجة. لسه في السلة.</string>
-    <string name="studio_trash_swept_age">%1$s اتمسحت: عدّى عليها 15 يوم.</string>
+    <string name="studio_trash_swept_age">%1$s اتمسحت: عدّى عليها %2$s.</string>
     <string name="studio_trash_swept_cap">%1$s اتمسحت: السلة عدّت %2$s.</string>
     <string name="studio_trash_unreadable">مقدرناش نقرأ السلة، فمافيش حاجة اتشالت. صفحاتك زي ما هي.</string>
     <string name="studio_delete_refused_title">الحذف ماتمّش</string>

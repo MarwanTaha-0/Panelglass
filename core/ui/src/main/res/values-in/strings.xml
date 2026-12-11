@@ -257,9 +257,9 @@
     <string name="studio_delete_manga">Hapus manga</string>
     <string name="studio_delete_manga_confirm">Hapus manga ini beserta bab dan semua halamannya? Item ini menunggu di tempat sampah selama %1$s, lalu hilang.</string>
     <string name="studio_delete_chapter">Hapus bab</string>
-    <string name="studio_delete_chapter_confirm">Hapus bab ini beserta semua halamannya? Item ini menunggu di tempat sampah selama 15 hari, lalu hilang.</string>
+    <string name="studio_delete_chapter_confirm">Hapus bab ini beserta semua halamannya? Item ini menunggu di tempat sampah selama %1$s, lalu hilang.</string>
     <string name="studio_delete_pages">Hapus halaman</string>
-    <string name="studio_delete_pages_confirm">Hapus halaman yang dipilih? Item ini menunggu di tempat sampah selama 15 hari, lalu hilang.</string>
+    <string name="studio_delete_pages_confirm">Hapus halaman yang dipilih? Item ini menunggu di tempat sampah selama %1$s, lalu hilang.</string>
     <string name="studio_select">Pilih</string>
     <string name="studio_selected_count">Dipilih: %1$d</string>
     <string name="studio_add_images_row">+ Tambah gambar lagi</string>
@@ -1049,7 +1049,7 @@
     <string name="cover_write_allow">Pilih folder local</string>
     <string name="cover_write_later">Nanti saja</string>
 
-    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <!-- Studio: the trash (a delete is undone here for the days the setting says) -->
     <string name="studio_trash">Tempat sampah</string>
     <string name="studio_trash_subtitle">%1$s, lalu hilang</string>
     <string name="studio_trash_empty">Tempat sampah kosong.</string>
@@ -1067,7 +1067,7 @@
     <string name="studio_trash_restore_series_gone">Serinya sudah dihapus, jadi tidak bisa kembali.</string>
     <string name="studio_trash_restore_chapter_gone">Bab asalnya sudah dihapus, jadi tidak bisa kembali.</string>
     <string name="studio_trash_restore_snapshot_gone">Datanya tidak lagi tersimpan, jadi tidak bisa kembali.</string>
-    <string name="studio_trash_swept_age">%1$s dihapus: sudah lima belas hari.</string>
+    <string name="studio_trash_swept_age">%1$s dihapus: sudah %2$s.</string>
     <string name="studio_trash_swept_cap">%1$s dihapus: tempat sampah melewati %2$s.</string>
     <string name="studio_trash_unreadable">Tong sampah tidak bisa dibaca, jadi tidak ada yang dihapus. Halamanmu masih ada.</string>
     <plurals name="studio_trash_items">

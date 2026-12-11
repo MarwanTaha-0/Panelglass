@@ -257,9 +257,9 @@
     <string name="studio_delete_manga">ลบมังงะ</string>
     <string name="studio_delete_manga_confirm">ลบมังงะเรื่องนี้ รวมทั้งทุกตอนและทุกหน้าใช่ไหม จะอยู่ในถังขยะ %1$s แล้วหายไป</string>
     <string name="studio_delete_chapter">ลบตอน</string>
-    <string name="studio_delete_chapter_confirm">ลบตอนนี้และทุกหน้าใช่ไหม จะอยู่ในถังขยะ 15 วัน แล้วหายไป</string>
+    <string name="studio_delete_chapter_confirm">ลบตอนนี้และทุกหน้าใช่ไหม จะอยู่ในถังขยะ %1$s แล้วหายไป</string>
     <string name="studio_delete_pages">ลบหน้า</string>
-    <string name="studio_delete_pages_confirm">ลบหน้าที่เลือกใช่ไหม จะอยู่ในถังขยะ 15 วัน แล้วหายไป</string>
+    <string name="studio_delete_pages_confirm">ลบหน้าที่เลือกใช่ไหม จะอยู่ในถังขยะ %1$s แล้วหายไป</string>
     <string name="studio_select">เลือก</string>
     <string name="studio_selected_count">เลือกแล้ว: %1$d</string>
     <string name="studio_add_images_row">+ เพิ่มรูปภาพ</string>
@@ -1051,7 +1051,7 @@
     <string name="cover_write_allow">เลือกโฟลเดอร์ local</string>
     <string name="cover_write_later">ไว้ทีหลัง</string>
 
-    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <!-- Studio: the trash (a delete is undone here for the days the setting says) -->
     <string name="studio_trash">ถังขยะ</string>
     <string name="studio_trash_subtitle">%1$sแล้วหายไป</string>
     <string name="studio_trash_empty">ถังขยะว่าง</string>
@@ -1069,7 +1069,7 @@
     <string name="studio_trash_restore_series_gone">เรื่องต้นทางถูกลบไปแล้ว จึงกู้คืนไม่ได้</string>
     <string name="studio_trash_restore_chapter_gone">ตอนต้นทางถูกลบไปแล้ว จึงกู้คืนไม่ได้</string>
     <string name="studio_trash_restore_snapshot_gone">ข้อมูลเดิมไม่ได้ถูกเก็บไว้แล้ว จึงกู้คืนไม่ได้</string>
-    <string name="studio_trash_swept_age">ลบ %1$s แล้ว: ครบ 15 วัน</string>
+    <string name="studio_trash_swept_age">ลบ %1$s แล้ว: ครบ %2$s</string>
     <string name="studio_trash_swept_cap">ลบ %1$s แล้ว: ถังขยะเกิน %2$s</string>
     <string name="studio_trash_unreadable">อ่านถังขยะไม่ได้ จึงไม่ได้ลบอะไรเลย หน้าของคุณยังอยู่</string>
     <plurals name="studio_trash_items">

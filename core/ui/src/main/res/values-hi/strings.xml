@@ -262,9 +262,9 @@
     <string name="studio_delete_manga">मांगा हटाएँ</string>
     <string name="studio_delete_manga_confirm">यह मांगा, इसके अध्याय और सभी पेज हटाएँ? यह %1$s तक रीसायकल बिन में रहेगा, फिर चला जाएगा।</string>
     <string name="studio_delete_chapter">अध्याय हटाएँ</string>
-    <string name="studio_delete_chapter_confirm">यह अध्याय और इसके सभी पेज हटाएँ? यह पंद्रह दिन रीसायकल बिन में रहेगा, फिर चला जाएगा।</string>
+    <string name="studio_delete_chapter_confirm">यह अध्याय और इसके सभी पेज हटाएँ? यह %1$s रीसायकल बिन में रहेगा, फिर चला जाएगा।</string>
     <string name="studio_delete_pages">पेज हटाएँ</string>
-    <string name="studio_delete_pages_confirm">चुने गए पेज हटाएँ? यह पंद्रह दिन रीसायकल बिन में रहेगा, फिर चला जाएगा।</string>
+    <string name="studio_delete_pages_confirm">चुने गए पेज हटाएँ? यह %1$s रीसायकल बिन में रहेगा, फिर चला जाएगा।</string>
     <string name="studio_select">चुनें</string>
     <string name="studio_selected_count">चुने गए: %1$d</string>
     <string name="studio_add_images_row">+ और इमेज जोड़ें</string>
@@ -1075,7 +1075,7 @@
     <string name="cover_write_allow">local फ़ोल्डर चुनें</string>
     <string name="cover_write_later">अभी नहीं</string>
 
-    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <!-- Studio: the trash (a delete is undone here for the days the setting says) -->
     <string name="studio_trash">रीसायकल बिन</string>
     <string name="studio_trash_subtitle">%1$s, फिर गायब</string>
     <string name="studio_trash_empty">बिन खाली है।</string>
@@ -1093,7 +1093,7 @@
     <string name="studio_trash_restore_series_gone">इसकी सीरीज़ हट गई है, इसलिए यह वापस नहीं आ सकता।</string>
     <string name="studio_trash_restore_chapter_gone">जिस अध्याय से यह आया था वह हट गया है, इसलिए यह वापस नहीं आ सकता।</string>
     <string name="studio_trash_restore_snapshot_gone">इसका डेटा अब सहेजा नहीं गया है, इसलिए यह वापस नहीं आ सकता।</string>
-    <string name="studio_trash_swept_age">%1$s हटाया गया: पंद्रह दिन पूरे हो गए थे।</string>
+    <string name="studio_trash_swept_age">%1$s हटाया गया: %2$s पूरे हो गए थे।</string>
     <string name="studio_trash_swept_cap">%1$s हटाया गया: बिन %2$s से बड़ा था।</string>
     <string name="studio_trash_unreadable">कचरा पढ़ा नहीं जा सका, इसलिए कुछ भी हटाया नहीं गया। आपके पेज अभी भी हैं।</string>
     <plurals name="studio_trash_items">

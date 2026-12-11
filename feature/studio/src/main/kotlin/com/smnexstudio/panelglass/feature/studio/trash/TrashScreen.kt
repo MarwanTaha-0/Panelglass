@@ -83,7 +83,7 @@ fun TrashScreen(onBack: () -> Unit, vm: TrashViewModel = hiltViewModel()) {
             }
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp)) {
-            if (!sweep.isEmpty) item(key = "swept") { SweptCard(sweep, capBytes) }
+            if (!sweep.isEmpty) item(key = "swept") { SweptCard(sweep, capBytes, keepDays) }
             notice?.let { n -> item(key = "notice") { NoticeLine(n) } }
             if (entries.isEmpty()) {
                 item(key = "empty") {
@@ -184,7 +184,7 @@ private fun daysLeft(e: TrashEntry, keepDays: Int): Int {
 
 /** Names what the limits removed and which limit took it, instead of letting it vanish between visits. */
 @Composable
-private fun SweptCard(sweep: TrashSweep, capBytes: Long) {
+private fun SweptCard(sweep: TrashSweep, capBytes: Long, keepDays: Int) {
     val context = LocalContext.current
     TokenCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
         Column(Modifier.fillMaxWidth().padding(14.dp)) {
@@ -199,7 +199,13 @@ private fun SweptCard(sweep: TrashSweep, capBytes: Long) {
                 Spacer(Modifier.height(4.dp))
             }
             sweep.byAge.forEach { e ->
-                Text(numberedString(UiR.string.studio_trash_swept_age, e.title), style = MaterialTheme.typography.bodySmall, color = Tokens.Ink)
+                Text(
+                    numberedString(
+                        UiR.string.studio_trash_swept_age, e.title,
+                        numberedPlural(UiR.plurals.studio_trash_keep_days, keepDays, keepDays),
+                    ),
+                    style = MaterialTheme.typography.bodySmall, color = Tokens.Ink,
+                )
                 Spacer(Modifier.height(4.dp))
             }
             sweep.byCap.forEach { e ->

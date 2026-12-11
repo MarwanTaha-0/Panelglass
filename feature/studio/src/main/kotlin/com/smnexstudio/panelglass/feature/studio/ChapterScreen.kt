@@ -65,6 +65,7 @@ import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Manga
+import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
@@ -75,6 +76,7 @@ import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.DeleteRefusedDialog
 import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.numberedPlural
 import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.themeBackground
 import com.smnexstudio.panelglass.core.ui.widthClass
@@ -101,7 +103,7 @@ class ChapterViewModel @Inject constructor(
     private val repo: StudioRepository,
     private val translator: StudioTranslator,
     private val packs: LanguagePackStore,
-    settingsRepo: SettingsRepository,
+    private val settings: SettingsRepository,
     handle: SavedStateHandle,
 ) : ViewModel() {
     val chapterId: Long = handle.get<String>("id")?.toLongOrNull() ?: 0L
@@ -179,8 +181,12 @@ class ChapterViewModel @Inject constructor(
 
     // ---- translation -----------------------------------------------------------------------------
 
-    val engine: StateFlow<EngineId> = settingsRepo.settings.map { it.engineId }
+    val engine: StateFlow<EngineId> = settings.settings.map { it.engineId }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EngineId.GOOGLE)
+
+    /** How long a deleted page waits in the trash, for the delete dialog: a setting, so no number is written into it. */
+    val trashDays: StateFlow<Int> = settings.settings.map { it.trashDays }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Settings().trashDays)
     val run: StateFlow<ChapterRun?> = translator.runs.map { it[chapterId] }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -227,6 +233,7 @@ fun ChapterScreen(
     val engine by vm.engine.collectAsStateWithLifecycle()
     val run by vm.run.collectAsStateWithLifecycle()
     val packFailed by vm.packFailed.collectAsStateWithLifecycle()
+    val trashDays by vm.trashDays.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf(false) }
     // The chapter's unsaved fields, kept while the sheet is closed; saved or discarded, the draft goes.
     val chapterDrafts = remember { SheetDrafts<ChapterDraft>() }
@@ -350,7 +357,11 @@ fun ChapterScreen(
         stringResource(UiR.string.studio_translate_again), onDismiss = { confirmAgain = false },
     ) { vm.translateAgain() }
     if (deleting) ConfirmDialog(
-        stringResource(UiR.string.studio_delete_pages), stringResource(UiR.string.studio_delete_pages_confirm),
+        stringResource(UiR.string.studio_delete_pages),
+        numberedString(
+            UiR.string.studio_delete_pages_confirm,
+            numberedPlural(UiR.plurals.studio_trash_keep_days, trashDays, trashDays),
+        ),
         stringResource(UiR.string.action_delete), onDismiss = { deleting = false },
     ) { vm.deleteSelected() }
     // A delete the trash refused: the pages are still here, and this is what says so.

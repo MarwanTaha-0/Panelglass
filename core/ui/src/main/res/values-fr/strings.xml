@@ -262,9 +262,9 @@
     <string name="studio_delete_manga">Supprimer le manga</string>
     <string name="studio_delete_manga_confirm">Supprimer ce manga, ses chapitres et toutes leurs pages ? Il reste %1$s dans la corbeille, puis il disparaît.</string>
     <string name="studio_delete_chapter">Supprimer le chapitre</string>
-    <string name="studio_delete_chapter_confirm">Supprimer ce chapitre et toutes ses pages ? Il reste quinze jours dans la corbeille, puis il disparaît.</string>
+    <string name="studio_delete_chapter_confirm">Supprimer ce chapitre et toutes ses pages ? Il reste %1$s dans la corbeille, puis il disparaît.</string>
     <string name="studio_delete_pages">Supprimer les pages</string>
-    <string name="studio_delete_pages_confirm">Supprimer les pages sélectionnées ? Il reste quinze jours dans la corbeille, puis il disparaît.</string>
+    <string name="studio_delete_pages_confirm">Supprimer les pages sélectionnées ? Il reste %1$s dans la corbeille, puis il disparaît.</string>
     <string name="studio_select">Sélectionner</string>
     <string name="studio_selected_count">Sélection : %1$d</string>
     <string name="studio_add_images_row">+ Ajouter des images</string>
@@ -1075,7 +1075,7 @@
     <string name="cover_write_allow">Choisir le dossier local</string>
     <string name="cover_write_later">Pas maintenant</string>
 
-    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <!-- Studio: the trash (a delete is undone here for the days the setting says) -->
     <string name="studio_trash">Corbeille</string>
     <string name="studio_trash_subtitle">%1$s, puis c’est fini</string>
     <string name="studio_trash_empty">La corbeille est vide.</string>
@@ -1093,7 +1093,7 @@
     <string name="studio_trash_restore_series_gone">Sa série a été supprimée, il ne peut donc pas revenir.</string>
     <string name="studio_trash_restore_chapter_gone">Le chapitre d’origine a été supprimé, il ne peut donc pas revenir.</string>
     <string name="studio_trash_restore_snapshot_gone">Ses données ne sont plus conservées, il ne peut donc pas revenir.</string>
-    <string name="studio_trash_swept_age">%1$s a été retiré : quinze jours étaient passés.</string>
+    <string name="studio_trash_swept_age">%1$s a été retiré : %2$s étaient passés.</string>
     <string name="studio_trash_swept_cap">%1$s a été retiré : la corbeille dépassait %2$s.</string>
     <string name="studio_trash_unreadable">La corbeille n\'a pas pu être lue, donc rien n\'a été supprimé. Tes pages sont toujours là.</string>
     <plurals name="studio_trash_items">

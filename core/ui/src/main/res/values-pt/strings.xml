@@ -262,9 +262,9 @@
     <string name="studio_delete_manga">Excluir mangá</string>
     <string name="studio_delete_manga_confirm">Excluir este mangá, seus capítulos e todas as páginas? Fica na lixeira por %1$s e depois some.</string>
     <string name="studio_delete_chapter">Excluir capítulo</string>
-    <string name="studio_delete_chapter_confirm">Excluir este capítulo e todas as suas páginas? Fica na lixeira por quinze dias e depois some.</string>
+    <string name="studio_delete_chapter_confirm">Excluir este capítulo e todas as suas páginas? Fica na lixeira por %1$s e depois some.</string>
     <string name="studio_delete_pages">Excluir páginas</string>
-    <string name="studio_delete_pages_confirm">Excluir as páginas selecionadas? Fica na lixeira por quinze dias e depois some.</string>
+    <string name="studio_delete_pages_confirm">Excluir as páginas selecionadas? Fica na lixeira por %1$s e depois some.</string>
     <string name="studio_select">Selecionar</string>
     <string name="studio_selected_count">Selecionadas: %1$d</string>
     <string name="studio_add_images_row">+ Adicionar mais imagens</string>
@@ -1075,7 +1075,7 @@
     <string name="cover_write_allow">Escolher a pasta local</string>
     <string name="cover_write_later">Agora não</string>
 
-    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <!-- Studio: the trash (a delete is undone here for the days the setting says) -->
     <string name="studio_trash">Lixeira</string>
     <string name="studio_trash_subtitle">%1$s e some</string>
     <string name="studio_trash_empty">A lixeira está vazia.</string>
@@ -1093,7 +1093,7 @@
     <string name="studio_trash_restore_series_gone">A série dele foi excluída, então não pode voltar.</string>
     <string name="studio_trash_restore_chapter_gone">O capítulo de onde veio foi excluído, então não pode voltar.</string>
     <string name="studio_trash_restore_snapshot_gone">Os dados dele não estão mais guardados, então não pode voltar.</string>
-    <string name="studio_trash_swept_age">%1$s foi removido: já tinham passado quinze dias.</string>
+    <string name="studio_trash_swept_age">%1$s foi removido: já tinham passado %2$s.</string>
     <string name="studio_trash_swept_cap">%1$s foi removido: a lixeira passava de %2$s.</string>
     <string name="studio_trash_unreadable">Não foi possível ler o lixo, por isso nada foi removido. As tuas páginas continuam lá.</string>
     <plurals name="studio_trash_items">

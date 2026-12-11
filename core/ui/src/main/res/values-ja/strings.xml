@@ -257,9 +257,9 @@
     <string name="studio_delete_manga">マンガを削除</string>
     <string name="studio_delete_manga_confirm">このマンガと、その章とすべてのページを削除しますか？%1$s間ゴミ箱に残り、その後消えます。</string>
     <string name="studio_delete_chapter">章を削除</string>
-    <string name="studio_delete_chapter_confirm">この章とすべてのページを削除しますか？15 日間ゴミ箱に残り、その後消えます。</string>
+    <string name="studio_delete_chapter_confirm">この章とすべてのページを削除しますか？%1$s間ゴミ箱に残り、その後消えます。</string>
     <string name="studio_delete_pages">ページを削除</string>
-    <string name="studio_delete_pages_confirm">選択したページを削除しますか？15 日間ゴミ箱に残り、その後消えます。</string>
+    <string name="studio_delete_pages_confirm">選択したページを削除しますか？%1$s間ゴミ箱に残り、その後消えます。</string>
     <string name="studio_select">選択</string>
     <string name="studio_selected_count">選択中: %1$d</string>
     <string name="studio_add_images_row">＋ 画像を追加</string>
@@ -1051,7 +1051,7 @@
     <string name="cover_write_allow">localフォルダーを選ぶ</string>
     <string name="cover_write_later">あとで</string>
 
-    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <!-- Studio: the trash (a delete is undone here for the days the setting says) -->
     <string name="studio_trash">ゴミ箱</string>
     <string name="studio_trash_subtitle">%1$sで消えます</string>
     <string name="studio_trash_empty">ゴミ箱は空です。</string>
@@ -1069,7 +1069,7 @@
     <string name="studio_trash_restore_series_gone">元の作品が削除されているため戻せません。</string>
     <string name="studio_trash_restore_chapter_gone">元の章が削除されているため戻せません。</string>
     <string name="studio_trash_restore_snapshot_gone">元のデータが保存されていないため戻せません。</string>
-    <string name="studio_trash_swept_age">%1$s を削除しました。15 日経過していました。</string>
+    <string name="studio_trash_swept_age">%1$s を削除しました。%2$s 経過していました。</string>
     <string name="studio_trash_swept_cap">%1$s を削除しました。ゴミ箱が %2$s を超えていました。</string>
     <string name="studio_trash_unreadable">ゴミ箱を読み取れなかったため、何も削除していません。ページはそのまま残っています。</string>
     <plurals name="studio_trash_items">

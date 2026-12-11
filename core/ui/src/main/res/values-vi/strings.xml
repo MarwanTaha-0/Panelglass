@@ -257,9 +257,9 @@
     <string name="studio_delete_manga">Xóa manga</string>
     <string name="studio_delete_manga_confirm">Xóa manga này cùng các chương và mọi trang? Nó nằm trong thùng rác %1$s rồi biến mất.</string>
     <string name="studio_delete_chapter">Xóa chương</string>
-    <string name="studio_delete_chapter_confirm">Xóa chương này và mọi trang của nó? Nó nằm trong thùng rác mười lăm ngày rồi biến mất.</string>
+    <string name="studio_delete_chapter_confirm">Xóa chương này và mọi trang của nó? Nó nằm trong thùng rác %1$s rồi biến mất.</string>
     <string name="studio_delete_pages">Xóa trang</string>
-    <string name="studio_delete_pages_confirm">Xóa các trang đã chọn? Nó nằm trong thùng rác mười lăm ngày rồi biến mất.</string>
+    <string name="studio_delete_pages_confirm">Xóa các trang đã chọn? Nó nằm trong thùng rác %1$s rồi biến mất.</string>
     <string name="studio_select">Chọn</string>
     <string name="studio_selected_count">Đã chọn: %1$d</string>
     <string name="studio_add_images_row">+ Thêm ảnh</string>
@@ -1051,7 +1051,7 @@
     <string name="cover_write_allow">Chọn thư mục local</string>
     <string name="cover_write_later">Để sau</string>
 
-    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <!-- Studio: the trash (a delete is undone here for the days the setting says) -->
     <string name="studio_trash">Thùng rác</string>
     <string name="studio_trash_subtitle">%1$s rồi mất</string>
     <string name="studio_trash_empty">Thùng rác trống.</string>
@@ -1069,7 +1069,7 @@
     <string name="studio_trash_restore_series_gone">Bộ truyện của nó đã bị xóa nên không thể khôi phục.</string>
     <string name="studio_trash_restore_chapter_gone">Chương gốc của nó đã bị xóa nên không thể khôi phục.</string>
     <string name="studio_trash_restore_snapshot_gone">Dữ liệu của nó không còn được lưu nên không thể khôi phục.</string>
-    <string name="studio_trash_swept_age">Đã gỡ %1$s: đã qua mười lăm ngày.</string>
+    <string name="studio_trash_swept_age">Đã gỡ %1$s: đã qua %2$s.</string>
     <string name="studio_trash_swept_cap">Đã gỡ %1$s: thùng rác vượt %2$s.</string>
     <string name="studio_trash_unreadable">Không đọc được thùng rác nên chưa xoá gì. Các trang của bạn vẫn còn.</string>
     <plurals name="studio_trash_items">

@@ -756,7 +756,11 @@ fun MangaScreen(
     }
     deletingChapter?.let { c ->
         ConfirmDialog(
-            stringResource(UiR.string.studio_delete_chapter), stringResource(UiR.string.studio_delete_chapter_confirm),
+            stringResource(UiR.string.studio_delete_chapter),
+            numberedString(
+                UiR.string.studio_delete_chapter_confirm,
+                numberedPlural(UiR.plurals.studio_trash_keep_days, trashDays, trashDays),
+            ),
             stringResource(UiR.string.action_delete), onDismiss = { deletingChapter = null },
         ) { vm.deleteChapter(c) }
     }

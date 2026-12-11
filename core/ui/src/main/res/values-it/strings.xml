@@ -262,9 +262,9 @@
     <string name="studio_delete_manga">Elimina manga</string>
     <string name="studio_delete_manga_confirm">Eliminare questo manga, i suoi capitoli e tutte le pagine? Resta nel cestino per %1$s, poi sparisce.</string>
     <string name="studio_delete_chapter">Elimina capitolo</string>
-    <string name="studio_delete_chapter_confirm">Eliminare questo capitolo e tutte le sue pagine? Resta nel cestino per quindici giorni, poi sparisce.</string>
+    <string name="studio_delete_chapter_confirm">Eliminare questo capitolo e tutte le sue pagine? Resta nel cestino per %1$s, poi sparisce.</string>
     <string name="studio_delete_pages">Elimina pagine</string>
-    <string name="studio_delete_pages_confirm">Eliminare le pagine selezionate? Resta nel cestino per quindici giorni, poi sparisce.</string>
+    <string name="studio_delete_pages_confirm">Eliminare le pagine selezionate? Resta nel cestino per %1$s, poi sparisce.</string>
     <string name="studio_select">Seleziona</string>
     <string name="studio_selected_count">Selezionate: %1$d</string>
     <string name="studio_add_images_row">+ Aggiungi altre immagini</string>
@@ -1075,7 +1075,7 @@
     <string name="cover_write_allow">Scegli la cartella local</string>
     <string name="cover_write_later">Non ora</string>
 
-    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <!-- Studio: the trash (a delete is undone here for the days the setting says) -->
     <string name="studio_trash">Cestino</string>
     <string name="studio_trash_subtitle">%1$s, poi sparisce</string>
     <string name="studio_trash_empty">Il cestino è vuoto.</string>
@@ -1093,7 +1093,7 @@
     <string name="studio_trash_restore_series_gone">La sua serie non c’è più, quindi non può tornare.</string>
     <string name="studio_trash_restore_chapter_gone">Il capitolo da cui veniva non c’è più, quindi non può tornare.</string>
     <string name="studio_trash_restore_snapshot_gone">I suoi dati non sono più salvati, quindi non può tornare.</string>
-    <string name="studio_trash_swept_age">%1$s è stato rimosso: erano passati quindici giorni.</string>
+    <string name="studio_trash_swept_age">%1$s è stato rimosso: erano passati %2$s.</string>
     <string name="studio_trash_swept_cap">%1$s è stato rimosso: il cestino superava %2$s.</string>
     <string name="studio_trash_unreadable">Non è stato possibile leggere il cestino, quindi non è stato rimosso nulla. Le tue pagine sono ancora lì.</string>
     <plurals name="studio_trash_items">

@@ -262,9 +262,9 @@
     <string name="studio_delete_manga">Manga löschen</string>
     <string name="studio_delete_manga_confirm">Diesen Manga mit allen Kapiteln und Seiten löschen? Es bleibt %1$s im Papierkorb, danach ist es weg.</string>
     <string name="studio_delete_chapter">Kapitel löschen</string>
-    <string name="studio_delete_chapter_confirm">Dieses Kapitel mit allen Seiten löschen? Es bleibt 15 Tage im Papierkorb, danach ist es weg.</string>
+    <string name="studio_delete_chapter_confirm">Dieses Kapitel mit allen Seiten löschen? Es bleibt %1$s im Papierkorb, danach ist es weg.</string>
     <string name="studio_delete_pages">Seiten löschen</string>
-    <string name="studio_delete_pages_confirm">Die ausgewählten Seiten löschen? Es bleibt 15 Tage im Papierkorb, danach ist es weg.</string>
+    <string name="studio_delete_pages_confirm">Die ausgewählten Seiten löschen? Es bleibt %1$s im Papierkorb, danach ist es weg.</string>
     <string name="studio_select">Auswählen</string>
     <string name="studio_selected_count">Ausgewählt: %1$d</string>
     <string name="studio_add_images_row">+ Weitere Bilder hinzufügen</string>
@@ -1075,7 +1075,7 @@
     <string name="cover_write_allow">local-Ordner wählen</string>
     <string name="cover_write_later">Nicht jetzt</string>
 
-    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <!-- Studio: the trash (a delete is undone here for the days the setting says) -->
     <string name="studio_trash">Papierkorb</string>
     <string name="studio_trash_subtitle">%1$s, dann weg</string>
     <string name="studio_trash_empty">Der Papierkorb ist leer.</string>
@@ -1093,7 +1093,7 @@
     <string name="studio_trash_restore_series_gone">Die Reihe dazu ist gelöscht, deshalb kann es nicht zurück.</string>
     <string name="studio_trash_restore_chapter_gone">Das Kapitel, aus dem es kam, ist gelöscht, deshalb kann es nicht zurück.</string>
     <string name="studio_trash_restore_snapshot_gone">Die Daten dazu sind nicht mehr gespeichert, deshalb kann es nicht zurück.</string>
-    <string name="studio_trash_swept_age">%1$s wurde entfernt: fünfzehn Tage waren vorbei.</string>
+    <string name="studio_trash_swept_age">%1$s wurde entfernt: %2$s waren vorbei.</string>
     <string name="studio_trash_swept_cap">%1$s wurde entfernt: der Papierkorb war über %2$s.</string>
     <string name="studio_trash_unreadable">Der Papierkorb konnte nicht gelesen werden, deshalb wurde nichts entfernt. Deine Seiten sind noch da.</string>
     <plurals name="studio_trash_items">

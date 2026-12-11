@@ -257,9 +257,9 @@
     <string name="studio_delete_manga">删除漫画</string>
     <string name="studio_delete_manga_confirm">删除这部漫画及其所有章节和页面？它会先放进回收站 %1$s，然后才消失。</string>
     <string name="studio_delete_chapter">删除章节</string>
-    <string name="studio_delete_chapter_confirm">删除这一章及其所有页面？它会先放进回收站 15 天，然后才消失。</string>
+    <string name="studio_delete_chapter_confirm">删除这一章及其所有页面？它会先放进回收站 %1$s，然后才消失。</string>
     <string name="studio_delete_pages">删除页面</string>
-    <string name="studio_delete_pages_confirm">删除所选页面？它会先放进回收站 15 天，然后才消失。</string>
+    <string name="studio_delete_pages_confirm">删除所选页面？它会先放进回收站 %1$s，然后才消失。</string>
     <string name="studio_select">选择</string>
     <string name="studio_selected_count">已选 %1$d</string>
     <string name="studio_add_images_row">+ 添加更多图片</string>
@@ -1051,7 +1051,7 @@
     <string name="cover_write_allow">选择 local 文件夹</string>
     <string name="cover_write_later">以后再说</string>
 
-    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <!-- Studio: the trash (a delete is undone here for the days the setting says) -->
     <string name="studio_trash">回收站</string>
     <string name="studio_trash_subtitle">保留 %1$s</string>
     <string name="studio_trash_empty">回收站是空的。</string>
@@ -1069,7 +1069,7 @@
     <string name="studio_trash_restore_series_gone">它所属的漫画已被删除，无法恢复。</string>
     <string name="studio_trash_restore_chapter_gone">它原来的章节已被删除，无法恢复。</string>
     <string name="studio_trash_restore_snapshot_gone">它的原始数据已不再保存，无法恢复。</string>
-    <string name="studio_trash_swept_age">已移除 %1$s：已满十五天。</string>
+    <string name="studio_trash_swept_age">已移除 %1$s：已满 %2$s。</string>
     <string name="studio_trash_swept_cap">已移除 %1$s：回收站超过了 %2$s。</string>
     <string name="studio_trash_unreadable">无法读取回收站，因此没有删除任何内容。你的页面还在。</string>
     <plurals name="studio_trash_items">

@@ -272,9 +272,9 @@
     <string name="studio_delete_manga">Удалить мангу</string>
     <string name="studio_delete_manga_confirm">Удалить эту мангу, её главы и все страницы? Оно полежит в корзине %1$s, потом исчезнет.</string>
     <string name="studio_delete_chapter">Удалить главу</string>
-    <string name="studio_delete_chapter_confirm">Удалить эту главу и все её страницы? Оно полежит в корзине пятнадцать дней, потом исчезнет.</string>
+    <string name="studio_delete_chapter_confirm">Удалить эту главу и все её страницы? Оно полежит в корзине %1$s, потом исчезнет.</string>
     <string name="studio_delete_pages">Удалить страницы</string>
-    <string name="studio_delete_pages_confirm">Удалить выбранные страницы? Оно полежит в корзине пятнадцать дней, потом исчезнет.</string>
+    <string name="studio_delete_pages_confirm">Удалить выбранные страницы? Оно полежит в корзине %1$s, потом исчезнет.</string>
     <string name="studio_select">Выбрать</string>
     <string name="studio_selected_count">Выбрано: %1$d</string>
     <string name="studio_add_images_row">+ Добавить изображения</string>
@@ -1123,7 +1123,7 @@
     <string name="cover_write_allow">Выбрать папку local</string>
     <string name="cover_write_later">Не сейчас</string>
 
-    <!-- Studio: the trash (a delete is undone here for fifteen days) -->
+    <!-- Studio: the trash (a delete is undone here for the days the setting says) -->
     <string name="studio_trash">Корзина</string>
     <string name="studio_trash_subtitle">%1$s, потом исчезнет</string>
     <string name="studio_trash_empty">Корзина пуста.</string>
@@ -1141,7 +1141,7 @@
     <string name="studio_trash_restore_series_gone">Её серия удалена, поэтому вернуть нельзя.</string>
     <string name="studio_trash_restore_chapter_gone">Глава, из которой она взята, удалена, поэтому вернуть нельзя.</string>
     <string name="studio_trash_restore_snapshot_gone">Её данные больше не сохранены, поэтому вернуть нельзя.</string>
-    <string name="studio_trash_swept_age">%1$s удалено: прошло пятнадцать дней.</string>
+    <string name="studio_trash_swept_age">%1$s удалено: прошло %2$s.</string>
     <string name="studio_trash_swept_cap">%1$s удалено: корзина превышала %2$s.</string>
     <string name="studio_trash_unreadable">Корзину не удалось прочитать, поэтому ничего не удалено. Твои страницы на месте.</string>
     <plurals name="studio_trash_items">
