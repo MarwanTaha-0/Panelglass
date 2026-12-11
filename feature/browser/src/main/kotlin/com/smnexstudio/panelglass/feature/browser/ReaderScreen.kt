@@ -490,7 +490,7 @@ fun ReaderScreen(
                     if (ui.config != null) DropdownMenuItem(text = { Text(stringResource(UiR.string.reader_series_memory)) }, onClick = { menu = false; seriesSheet = true })
                     // The whole page: the app scrolls it by itself and translates every stop.
                     if (ui.config != null) DropdownMenuItem(text = { Text(stringResource(UiR.string.reader_translate_whole_page)) }, onClick = { menu = false; scope.launch { requestScan() } })
-            if (ui.site == null) DropdownMenuItem(text = { Text(stringResource(UiR.string.reader_add_to_sites)) }, onClick = { menu = false; scope.launch { vm.addCurrentSite() } })
+            if (offersAddToSites(privateWindow = initialPrivate, hasSite = ui.site != null)) DropdownMenuItem(text = { Text(stringResource(UiR.string.reader_add_to_sites)) }, onClick = { menu = false; scope.launch { vm.addCurrentSite() } })
         }
         HorizontalDivider(thickness = 1.dp, color = Tokens.InkRaised)
 
@@ -652,6 +652,15 @@ fun ReaderScreen(
 }
 
 /** Height of the bottom bar's row in every state (the Start pill's row is the tallest, at about 62 dp). */
+
+/**
+ * Whether the reader offers "add to sites".
+ *
+ * A private window has no site list to add to: what it read is not kept, and that includes the address of it, so
+ * [ReaderViewModel.addCurrentSite] answers null and writes nothing. The item was drawn there anyway, because the only
+ * thing it asked was whether this page was already a site, and tapping it did nothing at all and said nothing.
+ */
+internal fun offersAddToSites(privateWindow: Boolean, hasSite: Boolean): Boolean = !privateWindow && !hasSite
 
 /**
  * The one line a private window says when the device cannot give it a profile of its own.
