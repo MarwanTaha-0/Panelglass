@@ -25,6 +25,16 @@ class CallBudgetEstimateTest {
         assertEquals(13 * 300 + 100 * 120, cost.outputTokens)
     }
 
+    /**
+     * The batch sheet counts chapters, and one chapter is [CallBudget.PAGES_PER_CHAPTER] pages. The estimate it shows for
+     * one chapter is therefore this, not a single page's ten bubbles: the unit is the bug this holds.
+     */
+    @Test fun oneChapterIsTwentyPagesOfBubbles() {
+        val oneChapter = CallBudget.estimatePages(CallBudget.PAGES_PER_CHAPTER, readsCrops = true)
+        assertEquals(CallBudget.PAGES_PER_CHAPTER * CallBudget.REGIONS_PER_PAGE, oneChapter.images)
+        assertTrue(oneChapter.images >= 100, "one chapter must not read as one page: ${oneChapter.images} pictures")
+    }
+
     @Test fun aTextEnginePaysForNoPictures() {
         val cost = CallBudget.estimatePages(10, readsCrops = false)
         assertEquals(0, cost.images)

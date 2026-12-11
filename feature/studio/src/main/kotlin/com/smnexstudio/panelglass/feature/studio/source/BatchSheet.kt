@@ -409,10 +409,11 @@ internal fun BatchSheetBody(
             FontField(fonts.sfx, tgt, FontRole.SFX, onClick = { onFontRow(FontRole.SFX) })
         }
         // What the run is likely to cost, before it starts: a paid engine bills per call and per picture, and a
-        // chapter is hundreds of them. The bubble count is an assumption (ten a page), so the line says it is one.
+        // chapter is hundreds of them. [count] is chapters, so it becomes pages first; both numbers are assumptions
+        // (ten bubbles a page, twenty pages a chapter), and the line says the total is an estimate.
         if (count > 0) {
             val estimate = remember(count, settings.engineId) {
-                CallBudget.estimatePages(count, settings.engineId.readsCrops)
+                CallBudget.estimatePages(count * CallBudget.PAGES_PER_CHAPTER, settings.engineId.readsCrops)
             }
             Text(
                 stringResource(

@@ -39,6 +39,12 @@ object CallBudget {
     /** Bubbles a page is assumed to hold before detection has run: an average manhwa page, for the pre-run estimate. */
     const val REGIONS_PER_PAGE = 10
 
+    /**
+     * Pages a chapter is assumed to hold: what a batch's selection counts, so the estimate before a run multiplies by
+     * it. A manhwa chapter is about this long; the real count is only known once its files are read.
+     */
+    const val PAGES_PER_CHAPTER = 20
+
     /** Rough tokens one text item costs, in the prompt and in the reply. */
     const val TOKENS_PER_ITEM = 90
 
