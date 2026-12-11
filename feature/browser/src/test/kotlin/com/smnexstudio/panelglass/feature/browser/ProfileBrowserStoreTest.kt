@@ -62,11 +62,19 @@ class ProfileBrowserStoreTest {
         WipeSurface.PATCHES,
     )
 
-    /** What an open clears, after the leftover profile has been deleted. */
+    /**
+     * What an open clears, after the leftover profile has been deleted.
+     *
+     * The cache and the back/forward list are in that list because the open now runs with the window's own WebView in
+     * hand: the delete above is refused once this process has loaded the profile, and those two are the surfaces that
+     * would otherwise carry the last session into the next window.
+     */
     private val openedSurfaces = listOf(
         WipeSurface.PROFILE,
         WipeSurface.COOKIES,
         WipeSurface.WEB_STORAGE,
+        WipeSurface.CACHE,
+        WipeSurface.HISTORY,
         WipeSurface.PATCHES,
     )
 

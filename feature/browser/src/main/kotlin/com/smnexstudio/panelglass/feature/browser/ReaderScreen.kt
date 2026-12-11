@@ -316,8 +316,19 @@ fun ReaderScreen(
                 if (e.actionMasked == android.view.MotionEvent.ACTION_UP) vm.onGestureEnd()
                 false
             }
-            if (initialPrivate) privateWebView.value = this
-            vm.attach(this, initialUrl, initialSiteId, initialExternal, initialPrivate)
+            if (initialPrivate) {
+                privateWebView.value = this
+                // The profile's own surfaces are only reachable through the window's WebView, and this is the first
+                // moment one exists. So the open runs here, not before the window: delete the profile if the platform
+                // still allows it, then clear what the last session left inside it, and only then let the page load.
+                // Attaching first would load the page into a profile that still holds the previous session.
+                scope.launch {
+                    privateStore?.open()
+                    vm.attach(this@apply, initialUrl, initialSiteId, initialExternal, initialPrivate)
+                }
+            } else {
+                vm.attach(this, initialUrl, initialSiteId, initialExternal, initialPrivate)
+            }
         }
     }
     // Off screen (Settings on top) the page keeps loading but its timers and media stop; the view model destroys it

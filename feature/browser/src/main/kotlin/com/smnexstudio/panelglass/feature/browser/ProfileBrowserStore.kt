@@ -68,6 +68,12 @@ class ProfileBrowserStore(
         runCatching { deleteProfile() }
         attempt(WipeSurface.COOKIES, failed, cookies)
         attempt(WipeSurface.WEB_STORAGE, failed, webStorage)
+        // The cache and the back/forward list are inside the WebView, so these two do nothing when the open happens
+        // without one (the parked-close path) and do the real work when the window's own view is already here. That
+        // second case is the one that matters: the delete above is refused once this process has loaded the profile,
+        // and without these two the next window would open with the previous session's cache and history.
+        attempt(WipeSurface.CACHE, failed, cache)
+        attempt(WipeSurface.HISTORY, failed, history)
         attempt(WipeSurface.PATCHES, failed, patches)
         return failed
     }

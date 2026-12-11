@@ -72,8 +72,9 @@ object PrivateWipePending {
         clearPatches: () -> Unit,
     ) {
         mark(context)
-        wipe(isolated, deleteProfile, wipeShared, clearPatches)
-        runCatching { marker(context).delete() }
+        // The marker only goes when the wipe it stands for actually happened: a profile delete the platform refused
+        // leaves the marker on disk, and the next start's settle finishes the job before anything can read the profile.
+        if (wipe(isolated, deleteProfile, wipeShared, clearPatches)) runCatching { marker(context).delete() }
     }
 
     /**
@@ -89,8 +90,7 @@ object PrivateWipePending {
     ) {
         app = context.applicationContext
         if (!isPending(context)) return
-        wipe(isolated, deleteProfile, wipeShared, clearPatches)
-        runCatching { marker(context).delete() }
+        if (wipe(isolated, deleteProfile, wipeShared, clearPatches)) runCatching { marker(context).delete() }
     }
 
     /**
@@ -115,16 +115,21 @@ object PrivateWipePending {
         deleteProfile: () -> Boolean,
         wipeShared: () -> Unit,
         clearPatches: () -> Unit,
-    ) {
+    ): Boolean {
         if (isolated) {
             // The whole of what the window kept is inside its profile, so one delete covers it. Nothing app-wide runs:
             // the user's own cookies, site storage and saved forms are in those same app-wide stores.
-            runCatching { deleteProfile() }
+            //
+            // A refused delete is the normal outcome once this process has loaded the profile, and it means the window
+            // kept what the last session put there. The store clears those surfaces again at the next open, with the
+            // new WebView in hand; the marker is what carries that debt across the two.
+            val deleted = runCatching { deleteProfile() }.getOrDefault(false)
             runCatching { clearPatches() }
-            return
+            return deleted
         }
         wipeShared()
         runCatching { clearPatches() }
+        return true
     }
 
     /** Every surface the app shares with a window that has no profile of its own. */

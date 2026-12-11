@@ -85,6 +85,27 @@ class PrivateWipePendingTest {
         assertFalse("the marker outlived a close that finished", PrivateWipePending.isPending(context))
     }
 
+    /**
+     * A profile delete the platform refused is not a finished close.
+     *
+     * The refusal is the normal outcome once this process has loaded the profile, and it means the profile still holds
+     * what the last session put there. Clearing the marker over it would tell the next start that nothing is owed, and
+     * the next private window would open on the previous session's cookies.
+     */
+    @Test
+    fun aRefusedProfileDeleteLeavesTheMarkerForTheNextStart() {
+        PrivateWipePending.closeParked(
+            context,
+            isolated = true,
+            deleteProfile = { false },
+            wipeShared = { error("an isolated close must never run the app-wide wipe") },
+        ) { }
+        assertTrue(
+            "the marker was cleared although the window's profile was still on disk",
+            PrivateWipePending.isPending(context),
+        )
+    }
+
     @Test
     fun theMarkerIsGoneOnceTheWipeFinished() {
         PrivateWipePending.closeParked(context) { }
