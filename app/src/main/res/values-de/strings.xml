@@ -3,4 +3,8 @@
     <string name="first_run_theme_title">Wähle ein Aussehen</string>
     <string name="first_run_theme_note">Vier Designs, jedes in einer hellen und einer dunklen Fassung. Du kannst das jederzeit in den Einstellungen ändern.</string>
     <string name="app_name">Panelglass</string>
+    <string name="db_opening">Deine Bibliothek wird geöffnet…</string>
+    <string name="db_blocked_title">Panelglass kann deine Bibliothek nicht öffnen</string>
+    <string name="db_blocked_newer">Die Bibliothek auf diesem Telefon wurde von einer neueren Version von Panelglass geschrieben, und diese hier kann sie nicht lesen. Installiere diese neuere Version. Installiere die App nicht neu und lösche ihre Daten nicht: Was auf diesem Telefon liegt, ist die einzige Kopie deiner Serien, Seiten und Letterings, und nichts davon wurde gelöscht.</string>
+    <string name="db_blocked_unreadable">Diese Version kann die Bibliotheksdatei auf diesem Telefon nicht lesen. Nichts wurde gelöscht, und nichts wird gelöscht: Kein Import, Export oder Löschen läuft, solange das so ist. Lass die App installiert, denn ihre Daten sind die Bibliothek, und melde das.</string>
 </resources>

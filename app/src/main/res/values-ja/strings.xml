@@ -3,4 +3,8 @@
     <string name="first_run_theme_title">見た目を選ぶ</string>
     <string name="first_run_theme_note">4つのデザイン、それぞれにライトとダークがあります。設定でいつでも変更できます。</string>
     <string name="app_name">Panelglass</string>
+    <string name="db_opening">ライブラリを開いています…</string>
+    <string name="db_blocked_title">Panelglass はライブラリを開けません</string>
+    <string name="db_blocked_newer">この端末のライブラリは、より新しいバージョンの Panelglass が書き込んだもので、このバージョンでは読めません。その新しいバージョンをインストールしてください。このアプリを再インストールしたり、データを消去したりしないでください。この端末にあるものが、シリーズ・ページ・レタリングの唯一のコピーで、何も削除されていません。</string>
+    <string name="db_blocked_unreadable">このビルドは、この端末のライブラリファイルを読めません。何も削除されておらず、これからも削除されません。この状態の間は、インポート・エクスポート・削除は一切実行されません。アプリのデータがライブラリそのものなので、アプリは入れたままにして、このことを報告してください。</string>
 </resources>

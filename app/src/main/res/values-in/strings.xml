@@ -3,4 +3,8 @@
     <string name="first_run_theme_title">Pilih tampilan</string>
     <string name="first_run_theme_note">Empat desain, masing-masing versi terang dan gelap. Kamu bisa mengubahnya di Pengaturan kapan saja.</string>
     <string name="app_name">Panelglass</string>
+    <string name="db_opening">Membuka pustaka Anda…</string>
+    <string name="db_blocked_title">Panelglass tidak bisa membuka pustaka Anda</string>
+    <string name="db_blocked_newer">Pustaka di ponsel ini ditulis oleh Panelglass versi yang lebih baru, dan versi ini tidak bisa membacanya. Pasang versi yang lebih baru itu. Jangan pasang ulang aplikasi ini dan jangan hapus datanya: yang ada di ponsel ini adalah satu-satunya salinan seri, halaman, dan lettering Anda, dan tidak ada yang terhapus.</string>
+    <string name="db_blocked_unreadable">Build ini tidak bisa membaca berkas pustaka di ponsel ini. Tidak ada yang terhapus, dan tidak akan ada: selama keadaannya begini, tidak ada impor, ekspor, atau penghapusan yang berjalan. Biarkan aplikasi tetap terpasang, karena datanya adalah pustaka itu sendiri, dan laporkan hal ini.</string>
 </resources>

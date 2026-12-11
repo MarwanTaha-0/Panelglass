@@ -3,4 +3,8 @@
     <string name="first_run_theme_title">화면 스타일 선택</string>
     <string name="first_run_theme_note">네 가지 디자인, 각각 밝은 버전과 어두운 버전이 있습니다. 설정에서 언제든 바꿀 수 있습니다.</string>
     <string name="app_name">Panelglass</string>
+    <string name="db_opening">라이브러리를 여는 중…</string>
+    <string name="db_blocked_title">Panelglass가 라이브러리를 열 수 없습니다</string>
+    <string name="db_blocked_newer">이 기기의 라이브러리는 더 새로운 버전의 Panelglass가 기록한 것이라 이 버전에서는 읽을 수 없습니다. 그 새로운 버전을 설치하세요. 이 앱을 다시 설치하거나 데이터를 지우지 마세요. 이 기기에 있는 것이 시리즈와 페이지, 레터링의 유일한 사본이며, 아무것도 삭제되지 않았습니다.</string>
+    <string name="db_blocked_unreadable">이 빌드는 이 기기의 라이브러리 파일을 읽을 수 없습니다. 아무것도 삭제되지 않았고 앞으로도 삭제되지 않습니다. 이 상태에서는 가져오기, 내보내기, 삭제가 실행되지 않습니다. 앱의 데이터가 곧 라이브러리이므로 앱은 설치된 채로 두고 이 문제를 알려 주세요.</string>
 </resources>

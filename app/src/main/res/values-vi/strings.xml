@@ -3,4 +3,8 @@
     <string name="first_run_theme_title">Chọn giao diện</string>
     <string name="first_run_theme_note">Bốn thiết kế, mỗi loại có bản sáng và bản tối. Bạn có thể đổi trong Cài đặt bất cứ lúc nào.</string>
     <string name="app_name">Panelglass</string>
+    <string name="db_opening">Đang mở thư viện của bạn…</string>
+    <string name="db_blocked_title">Panelglass không mở được thư viện của bạn</string>
+    <string name="db_blocked_newer">Thư viện trên điện thoại này do một phiên bản Panelglass mới hơn ghi, và bản này không đọc được. Hãy cài bản mới hơn đó. Đừng cài lại ứng dụng này và đừng xóa dữ liệu của nó: những gì trên điện thoại này là bản duy nhất của bộ truyện, các trang và phần chữ của bạn, và chưa có gì bị xóa.</string>
+    <string name="db_blocked_unreadable">Bản này không đọc được tệp thư viện trên điện thoại. Chưa có gì bị xóa và sẽ không có gì bị xóa: chừng nào còn như vậy, không có lần nhập, xuất hay xóa nào chạy. Hãy để ứng dụng được cài, vì dữ liệu của nó chính là thư viện, và hãy báo lại việc này.</string>
 </resources>

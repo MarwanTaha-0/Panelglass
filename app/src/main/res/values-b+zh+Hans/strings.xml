@@ -3,4 +3,8 @@
     <string name="first_run_theme_title">选择外观</string>
     <string name="first_run_theme_note">四种设计，每种都有浅色和深色版本。你可以随时在设置里更改。</string>
     <string name="app_name">Panelglass</string>
+    <string name="db_opening">正在打开你的书库…</string>
+    <string name="db_blocked_title">Panelglass 打不开你的书库</string>
+    <string name="db_blocked_newer">这台手机上的书库是由更新版本的 Panelglass 写入的，这个版本读不了。请安装那个更新的版本。不要重新安装这个应用，也不要清除它的数据：这台手机上的内容是你的系列、页面和嵌字的唯一副本，而且没有任何内容被删除。</string>
+    <string name="db_blocked_unreadable">这个版本读不了这台手机上的书库文件。没有任何内容被删除，也不会被删除：在这种情况下，导入、导出和删除都不会运行。请让应用保持安装，因为它的数据就是书库，并反馈这个问题。</string>
 </resources>
