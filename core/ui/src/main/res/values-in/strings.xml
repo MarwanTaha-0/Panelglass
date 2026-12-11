@@ -1110,4 +1110,5 @@
     <string name="set_sfx_cache_title">Terjemahan efek suara</string>
     <string name="set_sfx_cache_note">Terjemahan selama sebulan dan lima ribu yang terbaru</string>
     <string name="set_sfx_cache_count">%1$d tersimpan</string>
+    <string name="cd_site_settings">Setelan situs</string>
 </resources>

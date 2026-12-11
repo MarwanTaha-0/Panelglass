@@ -1136,4 +1136,5 @@
     <string name="set_sfx_cache_title">ध्वनि प्रभावों के अनुवाद</string>
     <string name="set_sfx_cache_note">एक महीने के अनुवाद और सबसे नए पाँच हज़ार</string>
     <string name="set_sfx_cache_count">%1$d सहेजे गए</string>
+    <string name="cd_site_settings">साइट की सेटिंग</string>
 </resources>

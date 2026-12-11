@@ -1136,4 +1136,5 @@
     <string name="set_sfx_cache_title">Traductions des effets sonores</string>
     <string name="set_sfx_cache_note">Un mois de traductions et les cinq mille plus récentes</string>
     <string name="set_sfx_cache_count">%1$d conservées</string>
+    <string name="cd_site_settings">Paramètres du site</string>
 </resources>

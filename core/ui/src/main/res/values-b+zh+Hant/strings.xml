@@ -1112,4 +1112,5 @@
     <string name="set_sfx_cache_title">音效翻譯</string>
     <string name="set_sfx_cache_note">保留一個月，以及最新的五千筆</string>
     <string name="set_sfx_cache_count">已保留 %1$d 筆</string>
+    <string name="cd_site_settings">網站設定</string>
 </resources>

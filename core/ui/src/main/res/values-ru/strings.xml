@@ -1184,4 +1184,5 @@
     <string name="set_sfx_cache_title">Переводы звуковых эффектов</string>
     <string name="set_sfx_cache_note">Переводы за месяц и пять тысяч последних</string>
     <string name="set_sfx_cache_count">Сохранено: %1$d</string>
+    <string name="cd_site_settings">Настройки сайта</string>
 </resources>
