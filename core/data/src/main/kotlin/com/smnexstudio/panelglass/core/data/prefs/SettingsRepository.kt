@@ -454,10 +454,13 @@ class SettingsRepository @Inject constructor(
      */
     suspend fun forgetPrefetchVerdicts(host: String) {
         if (host.isBlank()) return
-        val prefix = "$host|"
+        // A record's host is the one the page was served from, and a saved site's host drops a leading `www.`: the reader
+        // writes `www.one.example` and the site says `one.example`. Matching only the site's own spelling left the answers
+        // behind for every site saved with `www.`, which is most of them, so the two spellings are one site here.
+        val site = NavigationAllowList.siteOf(host)
         dataStore.edit { p ->
             val checks = p[K.prefetchChecks] ?: return@edit
-            val kept = checks.filterNot { it.startsWith(prefix) }.toSet()
+            val kept = checks.filterNot { NavigationAllowList.siteOf(it.substringBefore('|')) == site }.toSet()
             if (kept.size == checks.size) return@edit
             if (kept.isEmpty()) p.remove(K.prefetchChecks) else p[K.prefetchChecks] = kept
         }

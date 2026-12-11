@@ -84,6 +84,25 @@ class SiteRepositoryDeleteTest {
         assertEquals("and the other site's answers are untouched", 1, left.count { it.startsWith("two.example|") })
     }
 
+    /**
+     * The record is filed under the host the page was served from, and a saved site's host drops a leading `www.`: the
+     * reader writes `www.one.example` and the site says `one.example`. A delete that matched only the site's own spelling
+     * left the answers behind for every site saved with `www.`.
+     */
+    @Test fun theSitesVerdictsGoEvenWhenTheReaderFiledThemUnderWww() = runBlocking {
+        val one = site("https://www.one.example/series/")
+        assertEquals("one.example", one.host)
+        // What the reader writes: java.net.URI(url).host of the page he is on.
+        settings.setPrefetchVerdict("www.one.example", EngineId.GOOGLE.name, 1f, agrees = true)
+
+        repo.delete(one)
+
+        assertTrue(
+            "the verdict filed under the page's own host is left behind",
+            settings.settings.first().prefetchChecks.none { it.startsWith("www.one.example|") },
+        )
+    }
+
     /** A host another saved site still covers keeps its answers: the reader can still reach those pages. */
     @Test fun aHostAnotherSavedSiteStillCoversKeepsItsVerdicts() = runBlocking {
         val one = site("https://one.example/series/")
