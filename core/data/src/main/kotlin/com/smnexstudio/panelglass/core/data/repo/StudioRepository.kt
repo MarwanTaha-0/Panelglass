@@ -236,6 +236,7 @@ class StudioRepository @Inject constructor(
             // again, so rows left behind could only ever be read by a series that no longer exists.
             db.glossary().deleteSeries(GlossaryEntry.studioKey(manga.id))
         }
+        forgetProblems(chapters.map { it.id }, series = manga.title)
         val cover = files.moveCoverToTrash(id, manga.id)
         // What the entry takes on the phone, measured from the entry's own directory once everything is in it: its page
         // folders, its cover, and the rows.json that describes them. The page files alone left the rows out, and a
@@ -307,6 +308,7 @@ class StudioRepository @Inject constructor(
             dao.deleteChapter(chapter)
             renumberChapters(chapter.mangaId)
         }
+        forgetProblems(listOf(chapter.id))
         // The entry's own directory, rows and all: what it takes on the phone, not the page files alone.
         index += TrashEntry(
             id = id, kind = TrashKind.CHAPTER, title = dao.manga(chapter.mangaId)?.title.orEmpty(),
@@ -332,6 +334,7 @@ class StudioRepository @Inject constructor(
             dao.deleteChapter(chapter)
             renumberChapters(chapter.mangaId)
         }
+        forgetProblems(listOf(chapter.id))
         deleteFiles(pages)
     }
 
@@ -343,6 +346,25 @@ class StudioRepository @Inject constructor(
      * translation of a deleted chapter for ever, and it is a cache, so the cost of a wrong removal is one more
      * translation later, never anything the user wrote.
      */
+    /**
+     * Forgets the problem rows that still name what has just been deleted.
+     *
+     * The list is the only place a chapter that never reached the Studio is named, so a row left behind after its
+     * chapter or its series is gone is an offer to retry work nothing can open, shown for ever on a screen with no way
+     * to clear it. A chapter delete names its own id; a series delete names the series by the name its rows were
+     * written with, because a row about a chapter that never came in has no id to match.
+     */
+    private suspend fun forgetProblems(chapterIds: Collection<Long>, series: String? = null) {
+        val settings = settings ?: return
+        val problems = settings.studioProblems()
+        if (problems.isEmpty()) return
+        val kept = problems.filterNot { p ->
+            p.chapterId in chapterIds || p.chapterIds.any { it in chapterIds } ||
+                (series != null && p.series.equals(series, ignoreCase = true))
+        }
+        if (kept.size != problems.size) settings.setStudioProblems(kept)
+    }
+
     /**
      * Forgets the cache rows these chapters wrote down for themselves, by their own record rather than by guessing their
      * keys from the text they hold now.

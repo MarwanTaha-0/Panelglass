@@ -9,10 +9,12 @@ import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.ImportTarget
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.data.repo.TrashRestore
+import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
+import com.smnexstudio.panelglass.core.model.ProblemKind
 import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.StudioPage
@@ -81,6 +83,46 @@ class StudioTrashTest {
             )
         }
         return mangaId
+    }
+
+    /**
+     * A problem row is an offer to retry a chapter, and the only place a chapter that never reached the Studio is
+     * named. Once the chapter is gone the offer is about nothing, so the row goes with it - and a row about another
+     * chapter of the same series, or about one that never came in, stays.
+     */
+    @Test fun theProblemRowsThatNamedADeletedChapterGoWithIt() = runBlocking<Unit> {
+        val dao = db.studio()
+        val mangaId = series(chapters = 2)
+        val chapters = dao.chapters(mangaId)
+        settings.setStudioProblems(
+            listOf(
+                BatchProblem(chapters[0].id, "Ch 1", "M", ProblemKind.PAGES_FAILED),
+                BatchProblem(chapters[1].id, "Ch 2", "M", ProblemKind.CHAPTER_FAILED),
+                BatchProblem(0L, "Ch 9", "M", ProblemKind.CHAPTER_COPY_FAILED),
+            ),
+        )
+
+        repo.deleteChapter(chapters[0])
+
+        assertEquals(listOf(chapters[1].id, 0L), settings.studioProblems().map { it.chapterId })
+    }
+
+    /** Deleting the series takes every row that names it, including the ones about chapters that never came in. */
+    @Test fun theProblemRowsThatNamedADeletedSeriesGoWithIt() = runBlocking<Unit> {
+        val dao = db.studio()
+        val mangaId = series(chapters = 2)
+        val chapters = dao.chapters(mangaId)
+        settings.setStudioProblems(
+            listOf(
+                BatchProblem(chapters[0].id, "Ch 1", "M", ProblemKind.PAGES_FAILED),
+                BatchProblem(0L, "Ch 9", "M", ProblemKind.CHAPTER_COPY_FAILED),
+                BatchProblem(999L, "Other", "Another series", ProblemKind.PAGES_FAILED),
+            ),
+        )
+
+        repo.deleteManga(dao.manga(mangaId)!!)
+
+        assertEquals(listOf(999L), settings.studioProblems().map { it.chapterId })
     }
 
     @Test fun aDeletedSeriesWaitsInTheTrashWithItsPagesAndItsLettering() = runBlocking {
