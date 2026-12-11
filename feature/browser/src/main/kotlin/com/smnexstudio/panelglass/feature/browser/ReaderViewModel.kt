@@ -1563,7 +1563,12 @@ class ReaderViewModel @Inject constructor(
         val host = Site.hostOf(url)
         val existing = sites.forUrl(url)
         if (existing != null) return existing
-        val site = Site(name = host.substringBefore('.').replaceFirstChar { it.uppercase() }, url = "https://$host", adBlockEnabled = settings.value.adBlockDefault)
+        // Read, not taken from [settings]'s placeholder: the answer is written into the site list, so a site added in
+        // the reader's first moments would keep a default that was never the user's.
+        val site = Site(
+            name = host.substringBefore('.').replaceFirstChar { it.uppercase() }, url = "https://$host",
+            adBlockEnabled = settingsRepo.current().adBlockDefault,
+        )
         val id = sites.add(site)
         return site.copy(id = id).also { s -> _ui.update { it.copy(site = s) } }
     }

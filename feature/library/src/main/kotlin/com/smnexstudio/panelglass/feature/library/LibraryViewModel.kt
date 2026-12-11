@@ -21,7 +21,7 @@ import javax.inject.Inject
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
     private val sites: SiteRepository,
-    settingsRepo: SettingsRepository,
+    private val settingsRepo: SettingsRepository,
     private val history: HistoryRepository,
 ) : ViewModel() {
     val siteList: StateFlow<List<Site>> = sites.sites.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -41,7 +41,14 @@ class LibraryViewModel @Inject constructor(
         // https only: an http address is saved as its https upgrade.
         val normalised = WebUrl.https(url) ?: return@launch
         val display = name.trim().ifEmpty { Site.hostOf(normalised).substringBefore('.').replaceFirstChar { it.uppercase() } }
-        sites.add(Site(name = display, url = normalised, sourceLang = sourceLang, targetLang = targetLang, adBlockEnabled = settings.value.adBlockDefault))
+        // Read, not taken from [settings]'s placeholder: this answer is written into the database with the site, so a
+        // site added in the first moments after the app opens would keep a default that was never the user's.
+        sites.add(
+            Site(
+                name = display, url = normalised, sourceLang = sourceLang, targetLang = targetLang,
+                adBlockEnabled = settingsRepo.current().adBlockDefault,
+            ),
+        )
     }
 
     /**

@@ -211,7 +211,7 @@ class MainActivity : ComponentActivity() {
             val look by settingsRepo.settings
                 .map { RootLook(it.appTheme, it.themeChosen, it.privateWindowTint) }
                 .distinctUntilChanged()
-                .collectAsState(initial = Settings().let { RootLook(it.appTheme, it.themeChosen, it.privateWindowTint) })
+                .collectAsState(initial = Settings().let { RootLook(it.appTheme, null, it.privateWindowTint) })
             // The bars' icons follow the theme the app was given, not the phone's night mode: enableEdgeToEdge() reads
             // the system setting, so a dark theme on a phone in light mode drew dark icons on the dark ground.
             LaunchedEffect(look.appTheme) {
@@ -227,19 +227,18 @@ class MainActivity : ComponentActivity() {
                 // be read gets its own screen and nothing else, because every screen behind this one can write.
                 val libraryState by databaseHealth.state.collectAsState()
                 val update by updates.state.collectAsState()
-                when (val library = libraryState) {
+                when (rootScreen(libraryState, look.themeChosen)) {
                     // The check is a read and one open, so this is normally a frame; a long migration is the one case
                     // it is visible, and a line of text is better than a screen that looks stuck. UNKNOWN keeps the same
                     // line rather than the blocked screen: it means the version could not be read this moment, which the
                     // open itself recovers, so a message saying the library cannot be read would be wrong about a file
                     // that is about to open.
-                    null, DatabaseGate.State.UNKNOWN -> Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                        Text(stringResource(R.string.db_opening), color = Tokens.InkSoft, modifier = Modifier.padding(20.dp))
-                    }
-                    DatabaseGate.State.OK -> if (!look.themeChosen) {
+                    RootScreen.OPENING -> Opening()
+                    RootScreen.THEME_CHOICE -> {
                         // A fresh install picks its look first; nothing else is reachable until it does.
                         ThemeChoiceScreen(onPick = { picked -> lifecycleScope.launch { settingsRepo.setAppTheme(picked) } })
-                    } else {
+                    }
+                    RootScreen.LIBRARY -> {
                         PanelglassMain(
                             startUrl, startEngine, startExtras, startChapter, look.privateWindowTint,
                             // His call: from outside the window the close is immediate and wipes, with no question. The
@@ -269,10 +268,10 @@ class MainActivity : ComponentActivity() {
                     // The three states that are known to be wrong for this build, named one by one so the list is the
                     // compiler's to check and not a reader's to trust: a state added later has to be given a screen
                     // here rather than silently inheriting this one.
-                    DatabaseGate.State.NEWER, DatabaseGate.State.NO_PATH, DatabaseGate.State.FAILED -> {
+                    RootScreen.BLOCKED -> {
                         // Nothing is imported, exported or deleted until the file can be read, and the update offer is
                         // the way out when a newer build wrote it.
-                        DatabaseBlockedScreen(library)
+                        DatabaseBlockedScreen(libraryState!!)
                         UpdateHost(update, updates)
                     }
                 }
@@ -318,7 +317,47 @@ private const val ASKING_NOTIFICATIONS = "askingNotifications"
  * What the activity's own composition reads out of [Settings]: the theme the app is drawn in, whether that look was
  * picked yet, and the private window's tint. Held as one value so a write to any other setting is not a change here.
  */
-private data class RootLook(val appTheme: AppTheme, val themeChosen: Boolean, val privateWindowTint: PrivateWindowTint)
+private data class RootLook(
+    val appTheme: AppTheme,
+    /** Null until the settings have been read: "not read yet" is not the same answer as "not chosen". See [rootScreen]. */
+    val themeChosen: Boolean?,
+    val privateWindowTint: PrivateWindowTint,
+)
+
+/** What the root draws, once the two answers it has to wait for are known. */
+internal enum class RootScreen { OPENING, THEME_CHOICE, LIBRARY, BLOCKED }
+
+/**
+ * The screen the activity shows, from the two answers it waits for: whether the library can be read, and whether a look
+ * has been picked yet.
+ *
+ * Both arrive asynchronously and either can be first, so "not picked yet" is only a fact once the settings have been
+ * read: [themeChosen] is null until then, and the root keeps its opening line. A user who picked a look months ago must
+ * never be shown the first-run picker because the two reads crossed - tapping it would write over the look he chose.
+ *
+ * The library's answer is not one question either. [DatabaseGate.State.UNKNOWN] means the version could not be read at
+ * this moment, which the writable open itself recovers, so it is the same opening line rather than the blocked screen:
+ * a message saying the library cannot be read would be wrong about a file that is about to open.
+ */
+internal fun rootScreen(library: DatabaseGate.State?, themeChosen: Boolean?): RootScreen = when {
+    library == null -> RootScreen.OPENING
+    library == DatabaseGate.State.UNKNOWN -> RootScreen.OPENING
+    library != DatabaseGate.State.OK -> RootScreen.BLOCKED
+    themeChosen == null -> RootScreen.OPENING
+    !themeChosen -> RootScreen.THEME_CHOICE
+    else -> RootScreen.LIBRARY
+}
+
+/**
+ * The root's opening line: the library is being opened, or the look has not been read yet. One line of text is better
+ * than a screen that looks stuck, and better than a screen drawn from an answer that has not arrived.
+ */
+@Composable
+private fun Opening() {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Text(stringResource(R.string.db_opening), color = Tokens.InkSoft, modifier = Modifier.padding(20.dp))
+    }
+}
 
 internal object Routes {
     const val SITES = "sites"
