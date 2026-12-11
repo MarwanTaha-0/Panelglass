@@ -113,3 +113,14 @@ class TranslateRequest(
         return TranslateRequest(subset, src, tgt, glossary, priorContext, null, emptyList(), readImages.filterKeys { it in ids }, notes)
     }
 }
+
+/**
+ * The part of the patch-cache key that says how a page is drawn, so a setting that changes the picture is not served
+ * from the entry drawn under the old one. The sound-effect mode, the free-text mode and the patch quality all change
+ * what a patch holds, and none of them was in the key: changing one and reopening a page showed the old rendering
+ * until `TranslationPipeline.PIPELINE_VERSION` happened to be bumped.
+ */
+object RenderKey {
+    fun of(cfg: TranslateConfig): String =
+        cfg.sfxMode.name + "/" + cfg.freeTextMode.name + "/" + cfg.patchQuality
+}

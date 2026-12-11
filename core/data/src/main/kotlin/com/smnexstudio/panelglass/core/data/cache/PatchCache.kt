@@ -55,10 +55,16 @@ class PatchCache(
     /**
      * [font]: the lettering font id (null is Auto), so a page is drawn again after the font changes. [series]: a
      * digest of the glossary and notes the engine was given ("" when there were none, which keeps older keys), so
-     * an edit to them translates the page again.
+     * an edit to them translates the page again. [render]: how the page is drawn (the sound-effect mode, the free-text
+     * mode, the patch quality: [com.smnexstudio.panelglass.core.model.RenderKey]), so a page is drawn again after one
+     * of those changes. Entries written before this part existed miss once and are drawn again.
      */
-    fun key(imageHash: String, src: Lang, tgt: Lang, engine: EngineId, pipelineVersion: Int, font: String? = null, series: String = ""): String =
-        "$imageHash|${src.code}|${tgt.code}|${engine.name}|v$pipelineVersion|${font ?: "auto"}" + (if (series.isEmpty()) "" else "|$series")
+    fun key(
+        imageHash: String, src: Lang, tgt: Lang, engine: EngineId, pipelineVersion: Int,
+        font: String? = null, series: String = "", render: String = "",
+    ): String =
+        "$imageHash|${src.code}|${tgt.code}|${engine.name}|v$pipelineVersion|${font ?: "auto"}" +
+            (if (series.isEmpty()) "" else "|$series") + (if (render.isEmpty()) "" else "|r:$render")
 
     suspend fun get(key: String): CachedPage? = withContext(Dispatchers.IO) {
         val f = fileFor(key)

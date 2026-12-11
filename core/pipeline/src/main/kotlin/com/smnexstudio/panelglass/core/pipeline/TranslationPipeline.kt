@@ -21,6 +21,7 @@ import com.smnexstudio.panelglass.core.model.Patch
 import com.smnexstudio.panelglass.core.model.RoleFonts
 import com.smnexstudio.panelglass.core.model.ReadState
 import com.smnexstudio.panelglass.core.model.RegionKind
+import com.smnexstudio.panelglass.core.model.RenderKey
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.model.SkipReason
 import com.smnexstudio.panelglass.core.model.TextRegion
@@ -196,7 +197,9 @@ class TranslationPipeline @Inject constructor(
         // was: [PatchCache.key] reads null as Auto, and a page that names no font must keep saying Auto rather than the
         // word "null", or every entry written before the per-type choice would be orphaned and the cache never hit again.
         val fontKey = if (fonts == null) cfg.fontId else fontKeyOf(cfg.fontId, fonts)
-        val cacheKey = patchCache.key(hash, cfg.src, cfg.tgt, cfg.engineId, PIPELINE_VERSION, fontKey, SeriesResolver.digest(cfg))
+        // The render flags are part of the key: a page drawn with sound effects replaced is not the page drawn with
+        // them kept, and changing that setting must not serve the old picture.
+        val cacheKey = patchCache.key(hash, cfg.src, cfg.tgt, cfg.engineId, PIPELINE_VERSION, fontKey, SeriesResolver.digest(cfg), RenderKey.of(cfg))
         // A private window reads the normal cache too - a page cached in an ordinary window leaks nothing back - and
         // then its own store, so going back inside one private session costs no engine call. A normal window never
         // reads the private store: those pages belong to a window that may be gone.
