@@ -36,6 +36,7 @@ import com.smnexstudio.panelglass.core.model.ImageSource
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Patch
+import com.smnexstudio.panelglass.core.model.RenderKey
 import com.smnexstudio.panelglass.core.model.SfxCacheEntry
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.model.SkipReason
@@ -221,7 +222,13 @@ class TranslationPipelineTest {
      * sleep, with room for a machine busy running every module's tests.
      */
     private suspend fun awaitCached(bmp: Bitmap) = withTimeout(30_000) {
-        val key = cache.key(TranslationPipeline.nativeHash(bmp), cfg.src, cfg.tgt, cfg.engineId, TranslationPipeline.PIPELINE_VERSION, cfg.fontId, "")
+        // The key the pipeline itself writes under. The font, the glossary digest and how the page is drawn all
+        // take part, so a key built from fewer parts never matches, and the wait below times out instead of failing
+        // on the thing it was meant to assert.
+        val key = cache.key(
+            TranslationPipeline.nativeHash(bmp), cfg.src, cfg.tgt, cfg.engineId, TranslationPipeline.PIPELINE_VERSION,
+            cfg.fontId, SeriesResolver.digest(cfg), RenderKey.of(cfg),
+        )
         while (cache.get(key) == null) delay(20)
     }
 
