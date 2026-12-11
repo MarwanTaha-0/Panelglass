@@ -17,7 +17,8 @@
   var observer = null;
 
   function skipped(el) {
-    for (; el && el !== document.body; el = el.parentElement) {
+    // The whole chain, <html> and <body> included: a page can mark "do not translate" on either of them.
+    for (; el; el = el.parentElement) {
       if (SKIP[el.tagName.toUpperCase()] || el.isContentEditable) return true;
       if (el.getAttribute('translate') === 'no' || el.classList.contains('notranslate')) return true;
     }
