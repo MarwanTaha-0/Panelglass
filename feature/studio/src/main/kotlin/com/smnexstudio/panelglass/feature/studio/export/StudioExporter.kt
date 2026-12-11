@@ -454,6 +454,11 @@ class StudioExporter @Inject constructor(
                     val name = if (holdsForeign && foreign == ForeignChoice.SUBFOLDER) freeFolderName(target, mangaDir, named) else named
                     set(state.copy(chapter = ci, page = 0, pages = pages.size, where = "$label/$mangaName/$name"))
                     val dir = target.folder(mangaDir, name)
+                    // What a write killed part-way left beside the pages: a part is never a page, and this export is
+                    // about to write the same names again, so nothing else would ever clear it.
+                    target.list(dir)
+                        .filter { !it.isDir && it.name.endsWith(ExportNames.PART) && ExportNames.isPageFile(it.name.removeSuffix(ExportNames.PART)) }
+                        .forEach(target::delete)
                     // A list, not a set: the manifest lists the pages in the order they were written.
                     val files = pages.indices.map { ExportNames.pageFile(it, pages.size, quality.extension) }
                     // Only what the manifest names is the app's: a replace is the user handing the folder over, and is

@@ -50,8 +50,11 @@ interface ExportTarget {
      *
      * A file that is already there is replaced, never truncated. Opening it for writing was the one thing a destination
      * could not make safe: the user's own chapter lost every byte of itself the moment the write began, so a failure - a
-     * full card, a cancel, a process killed - left him with a shorter file than the one he had. The new bytes go to a
-     * `<name>.part` beside it instead, and the name is taken in one step once they are all written.
+     * full card, a cancel, a process killed - left him with a shorter file than the one he had.
+     *
+     * Every write goes through a `<name>.part` beside it and takes the name in one step once the bytes are all there, so
+     * a file that is new appears whole or not at all, and a file that is there is replaced whole or not at all. What a
+     * killed write leaves is a part, which is nothing a reader or the user can mistake for a page.
      */
     suspend fun write(dir: String, name: String, mime: String, body: suspend (OutputStream) -> Unit)
 
@@ -182,9 +185,10 @@ class SystemExportTargets @Inject constructor(@ApplicationContext private val co
 
         override suspend fun write(dir: String, name: String, mime: String, body: suspend (OutputStream) -> Unit) {
             val existing = find(dir, name)?.takeIf { !it.isDir }
-            // A file that is already there is not the one written: the bytes go to a `<name>.part` row, and the file they
-            // replace is taken away only once they are all written and the new one is visible.
-            val part = if (existing == null) name else "$name${ExportNames.PART}"
+            // The bytes go to a `<name>.part` row and never to the name itself: a file that is there is replaced only
+            // once the new one is whole, and a new one is visible only once it is whole. A kill in the middle of a write
+            // leaves a part, which the next write of that name clears, rather than half a page nothing can tell from one.
+            val part = "$name${ExportNames.PART}"
             find(dir, part)?.takeIf { !it.isDir }?.let { runCatching { resolver.delete(Uri.parse(it.id), null, null) } }
             val uri = resolver.insert(collection, ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, part)
@@ -203,12 +207,10 @@ class SystemExportTargets @Inject constructor(@ApplicationContext private val co
             // invisible to every app, and this call is the only thing that would ever show it again: an export that
             // found that row and cleared nothing kept it hidden for good, and every export after it found it the same.
             resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-            if (existing != null) {
-                // The complete file is visible under the part's name before the one it replaces goes, and then takes the
-                // name in a single update: at no point does the destination hold half a file, or nothing at all.
-                runCatching { resolver.delete(Uri.parse(existing.id), null, null) }
-                resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, name) }, null, null)
-            }
+            // The complete file is visible under the part's name before the one it replaces goes, and then takes the
+            // name in a single update: at no point does the destination hold half a file, or nothing at all.
+            if (existing != null) runCatching { resolver.delete(Uri.parse(existing.id), null, null) }
+            resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, name) }, null, null)
         }
 
         override fun read(dir: String, name: String): ByteArray? =
@@ -264,17 +266,17 @@ class SystemExportTargets @Inject constructor(@ApplicationContext private val co
 
         override suspend fun write(dir: String, name: String, mime: String, body: suspend (OutputStream) -> Unit) {
             val existing = find(dir, name)?.takeIf { !it.isDir }
-            // A file that is already there is never opened for writing: "wt" truncated it before a single new byte had
-            // arrived. The bytes go to a `<name>.part` document beside it, which then takes the name in one rename.
-            if (existing != null) {
-                val part = writePart(dir, "$name${ExportNames.PART}", mime, body)
-                if (part != null) {
-                    if (renameOver(part, dir, name)) return
-                    // The complete file is still there, under the part's name: the write did not land, and saying so is
-                    // the only honest answer - the caller's body has already run and cannot run again.
-                    throw IOException("file not renamed")
-                }
+            // Every write goes through a `<name>.part` document, which takes the name in one rename once the bytes are
+            // all there: a file that is there is never opened, and a new one is never visible half written.
+            val part = writePart(dir, "$name${ExportNames.PART}", mime, body)
+            if (part != null) {
+                if (renameOver(part, dir, name)) return
+                // The complete file is still there, under the part's name: the write did not land, and saying so is the
+                // only honest answer - the caller's body has already run and cannot run again.
+                throw IOException("file not renamed")
             }
+            // A provider that cannot rename gives no way to put a complete file under a name in one step, so the file is
+            // written under its own name instead. Every provider the app meets on a phone's own storage can rename.
             val doc = existing?.let { uri(it.id) }
                 ?: DocumentsContract.createDocument(resolver, uri(dir), mime, name)
                 ?: throw IOException("file not created")

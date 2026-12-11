@@ -177,12 +177,13 @@ class LocalSave(private val target: ExportTarget) {
      *
      * Pages are named by how many there are (`001.png` … `020.png`), so a chapter that comes back shorter leaves the
      * tail of the last write behind, and every image in the folder is a page to Mihon. Nothing else in the folder is
-     * ever removed: a name that is not one of this tool's own page files is left exactly where it is.
+     * ever removed: a name that is not one of this tool's own page files is left exactly where it is. A part left by a
+     * killed write goes with them - it is this tool's own name, and it is not a page.
      */
     private fun dropStalePages(dir: String, names: List<String>) {
         val keep = names.toSet()
         runCatching { target.list(dir) }.getOrDefault(emptyList())
-            .filter { !it.isDir && it.name !in keep && ExportNames.isPageFile(it.name) }
+            .filter { !it.isDir && it.name !in keep && (ExportNames.isPageFile(it.name) || ExportNames.isPageFile(it.name.removeSuffix(ExportNames.PART))) }
             .forEach { stale -> runCatching { target.delete(stale) } }
     }
 
