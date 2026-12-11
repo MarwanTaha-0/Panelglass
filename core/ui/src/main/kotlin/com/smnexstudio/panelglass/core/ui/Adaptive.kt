@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -69,7 +70,7 @@ fun NavRail(tabs: List<NavTab>, selected: String?, onSelect: (String) -> Unit, m
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Image(painterResource(R.drawable.ic_panelglass_logo), contentDescription = "Panelglass", modifier = Modifier.size(44.dp))
+            Image(painterResource(R.drawable.ic_panelglass_logo), contentDescription = stringResource(R.string.cd_logo), modifier = Modifier.size(44.dp))
             Spacer(Modifier.height(4.dp))
             for (t in tabs) {
                 val on = t.key == selected
