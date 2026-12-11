@@ -1,6 +1,11 @@
 package com.smnexstudio.panelglass.core.data.studio
 
 import kotlinx.coroutines.test.runTest
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.mockwebserver.MockResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -259,5 +264,23 @@ class OnlineCoversTest {
         names.take(spot).forEach { covers.searchHere(it) }
         // A kept answer costs no request; a lost one costs one, which is the whole difference the fix makes.
         assertEquals(asked, anilist.requestCount)
+    }
+
+    @Test fun `a cover answer that lands on plain http, or is far too large, is refused`() {
+        fun answer(url: String, body: ByteArray, code: Int = 200) = Response.Builder()
+            .request(Request.Builder().url(url).build())
+            .protocol(Protocol.HTTP_1_1)
+            .code(code)
+            .message("OK")
+            .body(body.toResponseBody("image/jpeg".toMediaType()))
+            .build()
+
+        val covers = OnlineCovers()
+        // The address that replied is the one that matters: the check before the call was on the address that was sent.
+        assertNull(covers.coverBytes(answer("http://example.invalid/a.jpg", ByteArray(16))))
+        assertEquals(16, covers.coverBytes(answer("https://example.invalid/a.jpg", ByteArray(16)))?.size)
+        // Reading it first and refusing it afterwards would already be the memory the refusal was meant to save.
+        assertNull(covers.coverBytes(answer("https://example.invalid/big.jpg", ByteArray(12 * 1024 * 1024 + 1))))
+        assertNull(covers.coverBytes(answer("https://example.invalid/gone.jpg", ByteArray(16), code = 404)))
     }
 }

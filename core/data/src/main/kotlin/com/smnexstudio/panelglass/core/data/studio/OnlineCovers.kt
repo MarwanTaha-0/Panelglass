@@ -13,6 +13,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.text.Normalizer
@@ -400,10 +401,26 @@ class OnlineCovers @Inject constructor() {
         runCatching {
             val url = imageUrl.toHttpUrlOrNull() ?: return@runCatching null
             if (url.scheme != "https") return@runCatching null
-            http.newCall(Request.Builder().url(url).build()).execute().use { r ->
-                if (!r.isSuccessful) null else r.body?.bytes()
-            }
+            http.newCall(Request.Builder().url(url).build()).execute().use { r -> coverBytes(r) }
         }.getOrNull()
+    }
+
+    /**
+     * The picture in an answer, or null when it is not the picture the app asked for.
+     *
+     * Two refusals, both about an address a search result chose rather than the user. The https check before the call
+     * is on the URL that was sent, and a redirect is answered from somewhere else - OkHttp follows it, so the address
+     * that actually replied has to be the one checked. And a picture larger than [MAX_COVER_BYTES] is not a cover: the
+     * declared length is refused before a byte is read, and the bytes are measured again in case it was a lie.
+     */
+    internal fun coverBytes(response: Response): ByteArray? {
+        if (!response.isSuccessful) return null
+        if (!response.request.url.isHttps) return null
+        val body = response.body ?: return null
+        val declared = body.contentLength()
+        if (declared > MAX_COVER_BYTES) return null
+        val bytes = body.bytes()
+        return if (bytes.size > MAX_COVER_BYTES) null else bytes
     }
 
     companion object {
@@ -416,6 +433,9 @@ class OnlineCovers @Inject constructor() {
         private const val MANGA_DEX = "https://api.mangadex.org/manga"
         private const val KITSU = "https://kitsu.io/api/edge/manga"
         private const val OPENVERSE = "https://api.openverse.org/v1/images/"
+
+        /** Larger than any cover: a real one is under two megabytes, and this is only here to refuse the rest. */
+        private const val MAX_COVER_BYTES = 12L * 1024 * 1024
         private val JSON = "application/json; charset=utf-8".toMediaType()
     }
 }
