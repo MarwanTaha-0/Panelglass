@@ -157,6 +157,7 @@ private object NoStages : StudioStages {
         regions: List<TextRegion>,
         cfg: TranslateConfig,
         prior: List<ContextPair>,
+        chapterId: Long?,
     ): TranslationPipeline.StudioTranslation = error("not used")
 
     override suspend fun read(bitmap: Bitmap, rect: IntRect, cfg: TranslateConfig, kind: RegionKind): TextRegion = error("not used")

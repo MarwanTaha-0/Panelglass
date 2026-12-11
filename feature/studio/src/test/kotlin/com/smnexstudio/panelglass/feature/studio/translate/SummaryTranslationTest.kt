@@ -90,6 +90,7 @@ class SummaryTranslationTest {
             regions: List<com.smnexstudio.panelglass.core.model.TextRegion>,
             cfg: com.smnexstudio.panelglass.core.model.TranslateConfig,
             prior: List<com.smnexstudio.panelglass.core.model.ContextPair>,
+            chapterId: Long?,
         ) = error("a summary has no page to translate")
         override suspend fun read(
             bitmap: android.graphics.Bitmap,
