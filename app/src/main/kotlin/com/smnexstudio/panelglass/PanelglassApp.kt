@@ -94,10 +94,16 @@ class PanelglassApp : Application() {
                 if (privateChoice.store.isolated) privateChoice.store.recover()
             }
         }
-        // The page cache cap follows Settings › Storage: applied at every start, and the moment he moves it.
+        // The page cache cap follows Settings › Storage: applied at every start, and the moment he moves it. Both
+        // stores follow the one number. A private window's pages are the same cache in a folder of their own, and
+        // only the shared one was told the size he set: the private store kept the 75 MB it is built with, so a
+        // window could fill three times the cache he allowed and nothing on the screen said so.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             settingsRepo.settings.map { it.pageCacheMb }.distinctUntilChanged()
-                .collect { patchCache.setCap(it * 1024L * 1024L) }
+                .collect { mb ->
+                    patchCache.setCap(mb * 1024L * 1024L)
+                    privatePatches.setCap(mb * 1024L * 1024L)
+                }
         }
         // The reader's block lists are parsed here, on the way in, rather than inside the first reader's open: a few
         // megabytes of text per source into a host set is seconds of work, and the reader paid for it before its first
