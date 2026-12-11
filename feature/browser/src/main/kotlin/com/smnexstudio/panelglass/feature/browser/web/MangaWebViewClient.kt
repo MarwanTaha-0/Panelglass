@@ -169,7 +169,9 @@ class MangaWebViewClient(
 
     override fun onPageFinished(view: WebView, url: String) {
         view.evaluateJavascript(bridgeScript, null)
-        view.evaluateJavascript("window.__mt && __mt.start();", null)
+        // The overlay pass follows the boxes switch: off means this page keeps the layers it drew, which is what turning
+        // the switch off is for. The switch is read here on every page, and the reader reloads when he changes it.
+        view.evaluateJavascript("window.__mt && __mt.start($hideAdBoxes);", null)
         listener.onPageFinished(url, view.title)
     }
 

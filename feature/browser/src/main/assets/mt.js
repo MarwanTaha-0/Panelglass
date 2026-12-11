@@ -165,7 +165,11 @@
 
   // Read-only and frozen: a page script cannot replace the bridge or its methods to feed the app its own answers.
   Object.defineProperty(window, '__mt', { writable: false, configurable: false, enumerable: false, value: Object.freeze({
-    start: function () {
+    // The overlay pass, and nothing else: [hideLayers] is the switch that says whether this page's own layers may be
+    // hidden at all. Off, the page keeps every layer it drew, which is the point of turning the switch off when a site
+    // breaks - it used to keep hiding them, and the only way to stop it was to turn ad blocking off entirely.
+    start: function (hideLayers) {
+      if (hideLayers === false) return;
       if (started) return; started = true;
       hideOverlays();
       watchOverlays();
