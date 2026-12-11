@@ -164,33 +164,7 @@ fun LibraryScreen(
                 else -> onOpenPrivate(searchUrl(query))
             }
         }
-        // The way back into a session he stepped out of, on the page he left. Visible rather than buried in a menu,
-        // because a session he cannot find again is one he will close by accident or leave open for good.
-        parkedPrivate?.let { url ->
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                    .clip(RoundedCornerShape(12.dp)).background(Tokens.Ink)
-                    .clickable { onOpenPrivate(url) }.padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    Icons.Outlined.PictureInPictureAlt, contentDescription = null,
-                    tint = Tokens.Yellow, modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.size(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        stringResource(UiR.string.private_return_marker),
-                        fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 13.sp, color = Tokens.Bg,
-                    )
-                    Text(
-                        runCatching { java.net.URI(url).host.orEmpty() }.getOrDefault("").ifBlank { url },
-                        fontFamily = Jakarta, fontSize = 11.sp, color = Tokens.InkFaint, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
+        parkedPrivate?.let { url -> PrivateReturnMarker(url) { onOpenPrivate(url) } }
         SearchField(
             value = query, onValueChange = { query = it }, placeholder = stringResource(UiR.string.library_search),
             onGo = { if (looksLikeUrl(query)) onOpen(query) else openTyped() },
