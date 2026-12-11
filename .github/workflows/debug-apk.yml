@@ -108,6 +108,38 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Robolectric's three runtime jars are a few hundred megabytes together and every run used to fetch all three
+      # again: the Gradle home cache in this workflow is read-only (run 266's log says "Gradle User Home cache not
+      # found. Will initialize empty."), so nothing resolved in one run survives to the next, and Maven Central answers
+      # 429 to a runner that asks again within the hour. That 429 is what lost the screenshots job in runs 262 and 266
+      # while 264, 265 and 267 drew fine either side of them. So the directory build.gradle.kts copies them into is
+      # cached under the exact versions the build asks for, and on a hit the copy task is excluded rather than
+      # re-resolved: the jars are already where Robolectric looks. A version bump changes the key and fetches once more.
+      - name: Key the runtime cache on the versions the build asks for
+        id: robolectric-versions
+        run: echo "key=$(grep -oE '[0-9]+-robolectric-[0-9]+-i7' build.gradle.kts | paste -sd- -)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the Robolectric runtime jars
+        id: robolectric-cache
+        uses: actions/cache@v4
+        with:
+          path: build/robolectric-runtime
+          key: robolectric-runtime-${{ steps.robolectric-versions.outputs.key }}
+
+      # A hit only counts if every jar the build asks for is really there: a copy that failed part way can leave two of
+      # the three behind, and excluding the task on a hit would then hand Robolectric an offline directory with a jar
+      # missing. Anything short of all three falls through to the normal fetch.
+      - name: Trust the cache only if all three jars are on disk
+        if: steps.robolectric-cache.outputs.cache-hit == 'true'
+        run: |
+          for v in $(grep -oE '[0-9]+-robolectric-[0-9]+-i7' build.gradle.kts); do
+            if [ ! -s "build/robolectric-runtime/android-all-instrumented-$v.jar" ]; then
+              echo "the cache is missing $v, so it is fetched again"
+              exit 0
+            fi
+          done
+          echo "PANELGLASS_ROBOLECTRIC_ARGS=-x :robolectricRuntimeJars" >> "$GITHUB_ENV"
+
       # Gradle's own resolution of the test classpaths is warmed here, with the same bounded patience the tests job
       # uses: run 220 lost the whole screenshots job to a 429 on nativeruntime-dist-compat. A failure here is not a
       # failure of the commit, because the draw step resolves it again.
@@ -133,7 +165,8 @@ jobs:
           set -uo pipefail
           log="$RUNNER_TEMP/unit-tests.log"
           for attempt in 1 2 3; do
-            if ./gradlew testDebugUnitTest :core:model:test --no-configuration-cache --stacktrace \
+            if ./gradlew testDebugUnitTest :core:model:test ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
+                --no-configuration-cache --stacktrace \
                 -Dorg.gradle.internal.repository.max.retries=5 \
                 -Dorg.gradle.internal.repository.initial.backoff=1000 > "$log" 2>&1; then
               cat "$log"
@@ -179,6 +212,33 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # The same jar cache the tests job has, for the same reason: this job's draw step is the one that kept losing
+      # runs 262 and 266 to the 429 on the runtime jar.
+      - name: Key the runtime cache on the versions the build asks for
+        id: robolectric-versions
+        run: echo "key=$(grep -oE '[0-9]+-robolectric-[0-9]+-i7' build.gradle.kts | paste -sd- -)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the Robolectric runtime jars
+        id: robolectric-cache
+        uses: actions/cache@v4
+        with:
+          path: build/robolectric-runtime
+          key: robolectric-runtime-${{ steps.robolectric-versions.outputs.key }}
+
+      # A hit only counts if every jar the build asks for is really there: a copy that failed part way can leave two of
+      # the three behind, and excluding the task on a hit would then hand Robolectric an offline directory with a jar
+      # missing. Anything short of all three falls through to the normal fetch.
+      - name: Trust the cache only if all three jars are on disk
+        if: steps.robolectric-cache.outputs.cache-hit == 'true'
+        run: |
+          for v in $(grep -oE '[0-9]+-robolectric-[0-9]+-i7' build.gradle.kts); do
+            if [ ! -s "build/robolectric-runtime/android-all-instrumented-$v.jar" ]; then
+              echo "the cache is missing $v, so it is fetched again"
+              exit 0
+            fi
+          done
+          echo "PANELGLASS_ROBOLECTRIC_ARGS=-x :robolectricRuntimeJars" >> "$GITHUB_ENV"
+
       # The same warm-up the tests job has, for the same reason and one more: this job starts with a cold Gradle home, so
       # it resolves the build's own plugins from the plugin portal on every run. Run 261 lost this job three times in a
       # row to "Plugin [id: 'com.google.devtools.ksp'] was not found in any of the following sources" while the apk and
@@ -186,7 +246,7 @@ jobs:
       - name: Warm the plugin and test classpaths
         run: |
           ./gradlew :feature:studio:compileDebugUnitTestKotlin :feature:browser:compileDebugUnitTestKotlin \
-            :robolectricRuntimeJars \
+            :robolectricRuntimeJars ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
             --no-configuration-cache -q \
             -Dorg.gradle.internal.repository.max.retries=5 \
             -Dorg.gradle.internal.repository.initial.backoff=2000 || echo "classpath warm-up skipped"
@@ -195,6 +255,7 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             if ./gradlew :feature:studio:testDebugUnitTest :feature:browser:testDebugUnitTest \
+                ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
                 --tests '*GateScreenshotTest*' \
                 --tests 'com.smnexstudio.panelglass.feature.browser.ReaderBar*ScreenshotTest' \
                 --no-configuration-cache --stacktrace \
