@@ -101,6 +101,15 @@ class StudioBatchRunner @Inject constructor(
 
     /** Serializes the writes of the waiting list, so the record ends at the last list rather than at the last writer. */
     private val waitingWrites = Mutex()
+
+    /**
+     * Serializes every write of the batch record, so the record ends at the newest queue rather than at the last writer.
+     *
+     * Some writes wait for the record and some are fired from a launched coroutine, and a fired one could land after a
+     * write that came later with an older queue: the record a killed process comes back to was then one the app had
+     * already moved past.
+     */
+    private val recordWrites = Mutex()
     private var waitingRestored = false
 
     /**
@@ -244,7 +253,7 @@ class StudioBatchRunner @Inject constructor(
                     val saved = if (resume) settings.studioBatch() else null
                     val from = saved?.takeIf { it.active } ?: queue
                     _queue.value = from
-                    settings.setStudioBatch(from)
+                    writeRecord { _queue.value }
                     if (from.paused) translator.pause()
                     drive(from)
                 }
@@ -466,7 +475,7 @@ class StudioBatchRunner @Inject constructor(
             // the chapters are gone, and so a slow or failing record write cannot leave chapters removed on disk and
             // still listed as this batch's own.
             if (removeSaved) removeWritten()
-            settings.setStudioBatch(_queue.value)
+            writeRecord { _queue.value }
         }
     }
 
@@ -493,7 +502,7 @@ class StudioBatchRunner @Inject constructor(
         }
         if (next != queue) {
             _queue.value = next.copy(updatedAt = now())
-            settings.setStudioBatch(_queue.value)
+            writeRecord { _queue.value }
         }
     }
 
@@ -571,7 +580,7 @@ class StudioBatchRunner @Inject constructor(
     fun dismissForGood() {
         if (_queue.value?.active == true) return
         _queue.value = null
-        scope.launch { settings.setStudioBatch(null) }
+        writeRecordSoon { _queue.value }
     }
 
     /**
@@ -859,7 +868,7 @@ class StudioBatchRunner @Inject constructor(
         _queue.value = next
         // The record is what survives a kill, so it is written even though the run is over. A record write that fails
         // here has nothing left to report to: the queue in memory is already the stopped one.
-        runCatching { settings.setStudioBatch(next) }
+        runCatching { writeRecord { _queue.value } }
         if (chapterId != null) {
             // The exception's own name is a code, not a reason: the row says what the app can say about it, and the
             // log keeps the rest.
@@ -884,11 +893,11 @@ class StudioBatchRunner @Inject constructor(
         }
         _queue.value = done.copy(paused = false, updatedAt = now())
         // A batch that reached its end has nothing left to run: the record exists so a killed run can carry on, and
-        // writing one here would leave every restart reading a finished batch no screen offers to continue.
-        val left = _queue.value?.items.orEmpty().any {
-            it.status == BatchStatus.QUEUED || it.status == BatchStatus.RUNNING
+        // writing one here would leave every restart reading a finished batch no screen offers to continue. What is
+        // left is read when the record is written rather than here, so a chapter started in the meantime keeps it.
+        writeRecordSoon {
+            _queue.value?.takeIf { q -> q.items.any { it.status == BatchStatus.QUEUED || it.status == BatchStatus.RUNNING } }
         }
-        scope.launch { settings.setStudioBatch(if (left) _queue.value else null) }
     }
 
     /** The pages the chapters after [index] still hold, so the batch's total is known from its first chapter on. */
@@ -908,7 +917,7 @@ class StudioBatchRunner @Inject constructor(
     /** Writes [q] to the record and to the flow: the record is what survives a process kill, the flow is the UI. */
     private suspend fun write(q: BatchQueue) {
         publish(q)
-        settings.setStudioBatch(q)
+        writeRecord { _queue.value }
     }
 
     private fun publish(q: BatchQueue) { _queue.value = q }
@@ -917,7 +926,21 @@ class StudioBatchRunner @Inject constructor(
         val q = _queue.value ?: return
         val next = change(q)
         publish(next)
-        scope.launch { settings.setStudioBatch(next) }
+        writeRecordSoon { _queue.value }
+    }
+
+    /**
+     * Writes the batch record while the lock is held, so every write of it goes through one path in the order it was
+     * asked for. [value] is asked for at that moment rather than captured by the caller: the queue the caller published
+     * may have been replaced by a newer one since, and the record is what a killed process comes back to.
+     */
+    private suspend fun writeRecord(value: () -> BatchQueue?) {
+        recordWrites.withLock { settings.setStudioBatch(value()) }
+    }
+
+    /** [writeRecord] for the callers that cannot wait for it; it still lands in order, behind whatever is writing now. */
+    private fun writeRecordSoon(value: () -> BatchQueue?) {
+        scope.launch { writeRecord(value) }
     }
 
     private companion object {
