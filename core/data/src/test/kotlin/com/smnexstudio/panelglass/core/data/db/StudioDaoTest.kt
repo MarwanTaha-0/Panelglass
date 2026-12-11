@@ -245,6 +245,40 @@ class StudioDaoTest {
     }
 
     /**
+     * A JSON column damaged by a kill in the middle of a write does not make the page unopenable.
+     *
+     * The styles, the polygon, the detector's region and a page's stage list are JSON on disk. A row whose column was
+     * cut in half used to make the query that loads the page throw, every time: the page could not be opened at all, not
+     * even to delete the bubble that was broken. Each of them reads as its empty value instead, so the page opens and
+     * the one damaged bubble is the only thing wrong with it.
+     */
+    @Test fun aDamagedJsonColumnReadsAsItsEmptyValueAndThePageStillOpens() = runBlocking {
+        val ch = importManga(1)
+        val page = db.studio().pages(ch)[0]
+        val bubble = Bubble(
+            pageId = page.id, order = 0, kind = RegionKind.SFX,
+            polygon = listOf(Pt(1f, 2f), Pt(3f, 4f), Pt(5f, 6f)),
+            sourceText = "ドン", translatedText = "BOOM",
+            style = BubbleStyle(fontId = "cat:bangers", bold = true),
+            region = TextRegion(bbox = IntRect(1, 2, 3, 4), kind = RegionKind.SFX, text = "ドン"),
+        )
+        db.studio().insertBubbles(listOf(bubble))
+
+        // Every JSON column of the page and of its bubble, cut where a half-written file would cut it.
+        val raw = db.openHelper.writableDatabase
+        raw.execSQL("UPDATE studio_page SET stages = 'DETECTED,TRANSL', failed = '{\"type\":' WHERE id = ${page.id}")
+        raw.execSQL("UPDATE studio_bubble SET polygon = '{\"x\":', style = 'nope', region = '[1,2' WHERE pageId = ${page.id}")
+
+        val reopened = db.studio().pages(ch).single()
+        assertEquals("an unknown stage name is dropped, the one that is a stage stays", setOf(StudioStage.DETECTED), reopened.stages)
+        assertEquals("the damaged failure text is still readable as text", "{\"type\":", reopened.failed)
+        val damaged = db.studio().bubbles(page.id).single()
+        assertTrue("a polygon that cannot be read is an empty shape", damaged.polygon.isEmpty())
+        assertEquals("and a style that cannot be read is the default one", BubbleStyle(), damaged.style)
+        assertNull("a region that cannot be read is no region", damaged.region)
+    }
+
+    /**
      * A save that outlives the page it was typed on still finds its row. The review screen saves a keystroke a moment
      * after it is typed, and by then the page on screen may be another one; the bubble's own id is what it looks up.
      */
