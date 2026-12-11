@@ -488,6 +488,7 @@
     <string name="studio_font_refused_not_font">ไม่ใช่ไฟล์แบบอักษร</string>
     <string name="studio_font_refused_unusable">โทรศัพท์นี้ใช้วาดไม่ได้</string>
     <string name="studio_font_refused_duplicate">เพิ่มไว้แล้ว</string>
+    <string name="studio_fonts_import_stopped">หยุดแล้ว ฟอนต์ที่เพิ่มไปแล้วยังอยู่</string>
     <plurals name="studio_font_delete_used">
         <item quantity="other">มี %1$d บอลลูนที่ใช้แบบอักษรนี้ จะใช้ %2$s แทน</item>
     </plurals>

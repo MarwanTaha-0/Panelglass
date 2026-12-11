@@ -538,6 +538,7 @@
     <string name="studio_font_refused_not_font">ليس ملف خط</string>
     <string name="studio_font_refused_unusable">لا يستطيع هذا الهاتف الرسم به</string>
     <string name="studio_font_refused_duplicate">مضاف مسبقًا</string>
+    <string name="studio_fonts_import_stopped">وقفت؛ الخطوط اللي اتضافت خلاص محفوظة</string>
     <plurals name="studio_font_delete_used">
         <item quantity="zero">لا توجد فقاعات تستخدم هذا الخط.</item>
         <item quantity="one">فقاعة واحدة تستخدم هذا الخط، وستُكتب بخط %2$s بدلًا منه.</item>

@@ -518,6 +518,7 @@
     <string name="studio_font_refused_not_font">не файл шрифта</string>
     <string name="studio_font_refused_unusable">этот телефон не может им рисовать</string>
     <string name="studio_font_refused_duplicate">уже добавлен</string>
+    <string name="studio_fonts_import_stopped">Остановлено; уже добавленные шрифты остаются</string>
     <plurals name="studio_font_delete_used">
         <item quantity="one">%1$d реплика использует этот шрифт. Она будет набрана шрифтом %2$s.</item>
         <item quantity="few">%1$d реплики используют этот шрифт. Они будут набраны шрифтом %2$s.</item>

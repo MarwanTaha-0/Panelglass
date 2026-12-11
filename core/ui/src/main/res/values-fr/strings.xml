@@ -498,6 +498,7 @@
     <string name="studio_font_refused_not_font">pas un fichier de police</string>
     <string name="studio_font_refused_unusable">ce téléphone ne peut pas l\'afficher</string>
     <string name="studio_font_refused_duplicate">déjà ajoutée</string>
+    <string name="studio_fonts_import_stopped">Arrêté ; les polices déjà ajoutées sont conservées</string>
     <plurals name="studio_font_delete_used">
         <item quantity="one">%1$d bulle utilise cette police. Elle sera lettrée avec %2$s.</item>
         <item quantity="other">%1$d bulles utilisent cette police. Elles seront lettrées avec %2$s.</item>

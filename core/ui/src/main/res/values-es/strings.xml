@@ -498,6 +498,7 @@
     <string name="studio_font_refused_not_font">no es un archivo de fuente</string>
     <string name="studio_font_refused_unusable">este teléfono no puede dibujar con ella</string>
     <string name="studio_font_refused_duplicate">ya añadida</string>
+    <string name="studio_fonts_import_stopped">Detenido; se quedan las fuentes ya añadidas</string>
     <plurals name="studio_font_delete_used">
         <item quantity="one">%1$d globo usa esta fuente. Se rotulará con %2$s.</item>
         <item quantity="other">%1$d globos usan esta fuente. Se rotularán con %2$s.</item>

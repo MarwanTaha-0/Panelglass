@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import com.smnexstudio.panelglass.core.data.repo.UserFontRepository
 import com.smnexstudio.panelglass.core.model.FontRole
+import com.smnexstudio.panelglass.core.data.work.StopSignal
 import com.smnexstudio.panelglass.core.model.UserFont
 import com.smnexstudio.panelglass.core.render.FontEntry
 import com.smnexstudio.panelglass.core.render.FontNameTable
@@ -30,8 +31,16 @@ import javax.inject.Singleton
 /** Why a picked file was not added. */
 enum class FontRefusal { TOO_LARGE, NOT_A_FONT, UNUSABLE, ALREADY_ADDED, NO_SPACE }
 
-/** What one pick did: the fonts added or extended, and each refused file with its reason. */
-data class FontImportResult(val added: List<UserFont>, val refused: List<Pair<String, FontRefusal>>)
+/**
+ * What one pick did: the fonts added or extended, each refused file with its reason, and whether [stopped] cut it
+ * short. A stop is not a failure - every font in [added] is complete and stays - so the screen says stopped rather
+ * than leaving him to guess why some of his files were never looked at.
+ */
+data class FontImportResult(
+    val added: List<UserFont>,
+    val refused: List<Pair<String, FontRefusal>>,
+    val stopped: Boolean = false,
+)
 
 /**
  * The user's own fonts (docs/STUDIO_PLAN.md › My fonts). A picked file is copied into `filesDir/fonts/user/<sha256>.<ext>`
@@ -68,7 +77,14 @@ class UserFontStore @Inject constructor(
         withContext(Dispatchers.IO) { font.files.values.forEach { File(dir, it).delete() } }
     }
 
-    suspend fun import(uris: List<Uri>): FontImportResult = lock.withLock {
+    /**
+     * Adds the picked files, stopping between them when [stop] is asked for.
+     *
+     * Between them and not inside one: a file is staged, checked, renamed and saved as one unit, so a stop at the seam
+     * leaves only fonts that are complete. A file already added stays added, which is why the result says how far it
+     * got rather than pretending nothing happened.
+     */
+    suspend fun import(uris: List<Uri>, stop: StopSignal = StopSignal()): FontImportResult = lock.withLock {
         withContext(Dispatchers.IO) {
             dir.mkdirs()
             val existing = repo.all().toMutableList()
@@ -76,6 +92,7 @@ class UserFontStore @Inject constructor(
             val added = LinkedHashMap<String, UserFont>()
             val refused = ArrayList<Pair<String, FontRefusal>>()
             for (uri in uris) {
+                if (stop.asked()) return@withContext FontImportResult(added.values.toList(), refused, stopped = true)
                 val name = displayName(uri) ?: uri.lastPathSegment ?: "?"
                 val staged = try {
                     context.contentResolver.openInputStream(uri)?.use { stage(it) } ?: Staged.Refused(FontRefusal.NOT_A_FONT)

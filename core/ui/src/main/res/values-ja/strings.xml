@@ -488,6 +488,7 @@
     <string name="studio_font_refused_not_font">フォントファイルではありません</string>
     <string name="studio_font_refused_unusable">この端末では描画できません</string>
     <string name="studio_font_refused_duplicate">追加済みです</string>
+    <string name="studio_fonts_import_stopped">停止しました。追加済みのフォントは残ります</string>
     <plurals name="studio_font_delete_used">
         <item quantity="other">%1$d 個の吹き出しがこのフォントを使っています。代わりに %2$s で写植されます。</item>
     </plurals>

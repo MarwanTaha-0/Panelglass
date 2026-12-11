@@ -498,6 +498,7 @@
     <string name="studio_font_refused_not_font">keine Schriftdatei</string>
     <string name="studio_font_refused_unusable">dieses Telefon kann damit nicht zeichnen</string>
     <string name="studio_font_refused_duplicate">bereits hinzugefügt</string>
+    <string name="studio_fonts_import_stopped">Gestoppt; die bisher hinzugefügten Schriften bleiben</string>
     <plurals name="studio_font_delete_used">
         <item quantity="one">%1$d Sprechblase verwendet diese Schrift. Sie wird stattdessen mit %2$s beschriftet.</item>
         <item quantity="other">%1$d Sprechblasen verwenden diese Schrift. Sie werden stattdessen mit %2$s beschriftet.</item>

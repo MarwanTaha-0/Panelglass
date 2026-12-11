@@ -488,6 +488,7 @@
     <string name="studio_font_refused_not_font">글꼴 파일이 아님</string>
     <string name="studio_font_refused_unusable">이 기기에서 그릴 수 없음</string>
     <string name="studio_font_refused_duplicate">이미 추가됨</string>
+    <string name="studio_fonts_import_stopped">멈췄습니다. 지금까지 추가된 글꼴은 남습니다</string>
     <plurals name="studio_font_delete_used">
         <item quantity="other">말풍선 %1$d개가 이 글꼴을 씁니다. 대신 %2$s(으)로 식자됩니다.</item>
     </plurals>

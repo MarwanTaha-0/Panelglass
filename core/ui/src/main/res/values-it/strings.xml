@@ -498,6 +498,7 @@
     <string name="studio_font_refused_not_font">non è un file di carattere</string>
     <string name="studio_font_refused_unusable">questo telefono non riesce a usarlo</string>
     <string name="studio_font_refused_duplicate">già aggiunto</string>
+    <string name="studio_fonts_import_stopped">Interrotto; i caratteri già aggiunti restano</string>
     <plurals name="studio_font_delete_used">
         <item quantity="one">%1$d nuvoletta usa questo carattere. Verrà scritta con %2$s.</item>
         <item quantity="other">%1$d nuvolette usano questo carattere. Verranno scritte con %2$s.</item>

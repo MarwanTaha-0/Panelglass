@@ -488,6 +488,7 @@
     <string name="studio_font_refused_not_font">不是字体文件</string>
     <string name="studio_font_refused_unusable">此设备无法使用它绘制</string>
     <string name="studio_font_refused_duplicate">已添加</string>
+    <string name="studio_fonts_import_stopped">已停止；已添加的字体保留</string>
     <plurals name="studio_font_delete_used">
         <item quantity="other">有 %1$d 个气泡使用此字体，之后将改用 %2$s 嵌字。</item>
     </plurals>

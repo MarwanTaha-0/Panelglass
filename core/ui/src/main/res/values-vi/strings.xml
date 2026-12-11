@@ -488,6 +488,7 @@
     <string name="studio_font_refused_not_font">không phải tệp phông</string>
     <string name="studio_font_refused_unusable">điện thoại này không vẽ được bằng phông này</string>
     <string name="studio_font_refused_duplicate">đã thêm rồi</string>
+    <string name="studio_fonts_import_stopped">Đã dừng; các phông đã thêm vẫn được giữ</string>
     <plurals name="studio_font_delete_used">
         <item quantity="other">%1$d bóng thoại đang dùng phông này. Chữ sẽ chuyển sang %2$s.</item>
     </plurals>

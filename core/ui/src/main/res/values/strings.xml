@@ -536,6 +536,7 @@
     <string name="studio_font_refused_not_font">not a font file</string>
     <string name="studio_font_refused_unusable">this phone cannot draw with it</string>
     <string name="studio_font_refused_duplicate">already added</string>
+    <string name="studio_fonts_import_stopped">Stopped; the fonts added so far are kept</string>
     <plurals name="studio_font_delete_used">
         <item quantity="one">%1$d bubble uses this font. It will be lettered with %2$s instead.</item>
         <item quantity="other">%1$d bubbles use this font. They will be lettered with %2$s instead.</item>

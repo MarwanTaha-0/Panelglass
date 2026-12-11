@@ -488,6 +488,7 @@
     <string name="studio_font_refused_not_font">bukan file font</string>
     <string name="studio_font_refused_unusable">ponsel ini tidak bisa menggambar dengannya</string>
     <string name="studio_font_refused_duplicate">sudah ditambahkan</string>
+    <string name="studio_fonts_import_stopped">Dihentikan; font yang sudah ditambahkan tetap ada</string>
     <plurals name="studio_font_delete_used">
         <item quantity="other">%1$d balon memakai font ini. Teksnya akan memakai %2$s.</item>
     </plurals>

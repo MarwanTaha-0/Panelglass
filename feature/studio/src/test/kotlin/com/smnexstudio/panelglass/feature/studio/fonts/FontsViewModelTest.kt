@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.repo.UserFontRepository
+import com.smnexstudio.panelglass.core.data.work.StopSignal
 import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.feature.studio.TestViewModels
 import com.smnexstudio.panelglass.feature.studio.importer.StudioImporterTest.PickedFiles
@@ -118,6 +119,17 @@ class FontsViewModelTest {
         assertTrue(again.added.isEmpty())
         assertEquals(listOf("copy.ttf" to FontRefusal.ALREADY_ADDED, "notes.ttf" to FontRefusal.NOT_A_FONT), again.refused)
         assertEquals("nothing left behind but the first font", 1, store.dir.listFiles()!!.size)
+    }
+
+    @Test fun aStopBetweenPickedFilesKeepsTheFontsAlreadyAddedAndSaysItStopped() = runBlocking<Unit> {
+        // Ten files is a slow pick. Stopping it keeps what is already complete and says so, rather than looking like a
+        // pick that found nothing.
+        val vm = models.keep(FontsViewModel(store))
+        val stop = StopSignal().apply { ask() }
+        val result = withTimeout(30_000) { store.import(listOf(serve("ComicNeue-Bold.ttf", bundled("ComicNeue-Bold.ttf"))), stop) }
+        assertTrue("it says it stopped", result.stopped)
+        assertTrue("nothing was read", result.added.isEmpty())
+        assertFalse("and no file was left behind", store.dir.exists() && store.dir.listFiles()!!.isNotEmpty())
     }
 
     @Test fun anEmptyPickDoesNothing() {

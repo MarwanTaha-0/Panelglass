@@ -42,6 +42,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.smnexstudio.panelglass.core.data.work.StopSignal
 import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.UserFont
@@ -81,17 +82,26 @@ class FontsViewModel @Inject constructor(private val store: UserFontStore) : Vie
     val importing = MutableStateFlow(false)
     val result = MutableStateFlow<FontImportResult?>(null)
 
+    /** The import under way and the stop the screen's Cancel asks; both null when nothing is running. */
+    private var importStop: StopSignal? = null
+
     fun import(uris: List<Uri>) {
         if (uris.isEmpty()) return
+        val stop = StopSignal()
+        importStop = stop
         viewModelScope.launch {
             importing.value = true
             try {
-                result.value = store.import(uris)
+                result.value = store.import(uris, stop)
             } finally {
                 importing.value = false
+                importStop = null
             }
         }
     }
+
+    /** Stops between two picked files: the ones already added are complete and stay. */
+    fun cancelImport() { importStop?.ask() }
 
     suspend fun usage(f: UserFont): Int = store.usage(f.id)
     fun rename(f: UserFont, name: String) = viewModelScope.launch { store.rename(f, name) }
@@ -122,8 +132,12 @@ fun FontsScreen(onBack: () -> Unit, vm: FontsViewModel = hiltViewModel()) {
 
     Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current)) {
         StudioTopBar(stringResource(UiR.string.studio_my_fonts), onBack, subtitle = stringResource(UiR.string.studio_fonts_subtitle)) {
-            if (importing) CircularProgressIndicator(Modifier.padding(end = 12.dp).width(22.dp).height(22.dp), color = Tokens.Ink, strokeWidth = 2.dp)
-            else PrimaryPill(
+            if (importing) {
+                CircularProgressIndicator(Modifier.padding(end = 12.dp).width(22.dp).height(22.dp), color = Tokens.Ink, strokeWidth = 2.dp)
+                // Beside the spinner rather than in place of it: a pick of ten files takes a while, and until now the
+                // only thing he could do was wait for all of them.
+                TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onClick = { vm.cancelImport() })
+            } else PrimaryPill(
                 "+ " + stringResource(UiR.string.studio_add_font_short).uppercase(), letterSpaced = true,
                 onClick = { pick.launch(UserFontStore.MIME_TYPES) }, modifier = Modifier.padding(end = 8.dp),
             )
@@ -204,6 +218,10 @@ fun FontsScreen(onBack: () -> Unit, vm: FontsViewModel = hiltViewModel()) {
 @Composable
 private fun ImportSummary(r: FontImportResult, modifier: Modifier) {
     Column(modifier) {
+        if (r.stopped) Text(
+            stringResource(UiR.string.studio_fonts_import_stopped),
+            style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft,
+        )
         if (r.added.isNotEmpty()) Text(
             numberedPlural(UiR.plurals.studio_fonts_added, r.added.size, r.added.size),
             style = MaterialTheme.typography.bodyMedium, color = Tokens.Ink,

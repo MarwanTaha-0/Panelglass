@@ -498,6 +498,7 @@
     <string name="studio_font_refused_not_font">फ़ॉन्ट फ़ाइल नहीं है</string>
     <string name="studio_font_refused_unusable">यह फ़ोन इससे नहीं लिख सकता</string>
     <string name="studio_font_refused_duplicate">पहले से जोड़ा गया</string>
+    <string name="studio_fonts_import_stopped">रोक दिया; अब तक जोड़े गए फ़ॉन्ट रहेंगे</string>
     <plurals name="studio_font_delete_used">
         <item quantity="one">%1$d बबल इस फ़ॉन्ट का इस्तेमाल करता है। उसकी लेटरिंग %2$s से होगी।</item>
         <item quantity="other">%1$d बबल इस फ़ॉन्ट का इस्तेमाल करते हैं। उनकी लेटरिंग %2$s से होगी।</item>

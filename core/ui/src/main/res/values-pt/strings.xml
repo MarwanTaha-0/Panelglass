@@ -498,6 +498,7 @@
     <string name="studio_font_refused_not_font">não é um arquivo de fonte</string>
     <string name="studio_font_refused_unusable">este telefone não consegue desenhar com ela</string>
     <string name="studio_font_refused_duplicate">já adicionada</string>
+    <string name="studio_fonts_import_stopped">Interrompido; as fontes já adicionadas ficam</string>
     <plurals name="studio_font_delete_used">
         <item quantity="one">%1$d balão usa esta fonte. Ele será letreirado com %2$s.</item>
         <item quantity="other">%1$d balões usam esta fonte. Eles serão letreirados com %2$s.</item>
