@@ -251,6 +251,8 @@
     <string name="studio_reviewed">%1$d/%2$d revisionate</string>
     <string name="studio_chapters_section">Capitoli</string>
     <string name="studio_reorder_hint">Tieni premuto e trascina per cambiare l’ordine.</string>
+    <string name="studio_move_up">Sposta su</string>
+    <string name="studio_move_down">Sposta giù</string>
     <string name="studio_chapter_label">Capitolo %1$s</string>
     <string name="studio_chapter_untitled">Capitolo senza titolo</string>
     <string name="studio_volume_label">Volume %1$d</string>

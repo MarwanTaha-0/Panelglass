@@ -251,6 +251,8 @@
     <string name="studio_reviewed">%1$d/%2$d geprüft</string>
     <string name="studio_chapters_section">Kapitel</string>
     <string name="studio_reorder_hint">Gedrückt halten und ziehen, um die Reihenfolge zu ändern.</string>
+    <string name="studio_move_up">Nach oben</string>
+    <string name="studio_move_down">Nach unten</string>
     <string name="studio_chapter_label">Kapitel %1$s</string>
     <string name="studio_chapter_untitled">Kapitel ohne Titel</string>
     <string name="studio_volume_label">Band %1$d</string>

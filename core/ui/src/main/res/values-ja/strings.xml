@@ -246,6 +246,8 @@
     <string name="studio_reviewed">%1$d/%2$d 確認済み</string>
     <string name="studio_chapters_section">章</string>
     <string name="studio_reorder_hint">長押ししてドラッグすると順番を変えられます。</string>
+    <string name="studio_move_up">上へ移動</string>
+    <string name="studio_move_down">下へ移動</string>
     <string name="studio_chapter_label">第%1$s話</string>
     <string name="studio_chapter_untitled">無題の章</string>
     <string name="studio_volume_label">第%1$d巻</string>

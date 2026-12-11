@@ -251,6 +251,8 @@
     <string name="studio_reviewed">%1$d/%2$d जाँचे गए</string>
     <string name="studio_chapters_section">अध्याय</string>
     <string name="studio_reorder_hint">क्रम बदलने के लिए दबाकर रखें और खींचें।</string>
+    <string name="studio_move_up">ऊपर ले जाएँ</string>
+    <string name="studio_move_down">नीचे ले जाएँ</string>
     <string name="studio_chapter_label">अध्याय %1$s</string>
     <string name="studio_chapter_untitled">बिना शीर्षक का अध्याय</string>
     <string name="studio_volume_label">खंड %1$d</string>

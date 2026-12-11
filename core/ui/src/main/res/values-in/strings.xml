@@ -246,6 +246,8 @@
     <string name="studio_reviewed">%1$d/%2$d ditinjau</string>
     <string name="studio_chapters_section">Bab</string>
     <string name="studio_reorder_hint">Tahan lalu seret untuk mengubah urutan.</string>
+    <string name="studio_move_up">Pindahkan ke atas</string>
+    <string name="studio_move_down">Pindahkan ke bawah</string>
     <string name="studio_chapter_label">Bab %1$s</string>
     <string name="studio_chapter_untitled">Bab tanpa judul</string>
     <string name="studio_volume_label">Volume %1$d</string>

@@ -246,6 +246,8 @@
     <string name="studio_reviewed">Đã duyệt %1$d/%2$d</string>
     <string name="studio_chapters_section">Chương</string>
     <string name="studio_reorder_hint">Nhấn giữ và kéo để đổi thứ tự.</string>
+    <string name="studio_move_up">Di chuyển lên</string>
+    <string name="studio_move_down">Di chuyển xuống</string>
     <string name="studio_chapter_label">Chương %1$s</string>
     <string name="studio_chapter_untitled">Chương chưa đặt tên</string>
     <string name="studio_volume_label">Tập %1$d</string>

@@ -261,6 +261,8 @@
     <string name="studio_reviewed">Проверено %1$d/%2$d</string>
     <string name="studio_chapters_section">Главы</string>
     <string name="studio_reorder_hint">Удерживайте и перетащите, чтобы изменить порядок.</string>
+    <string name="studio_move_up">Переместить вверх</string>
+    <string name="studio_move_down">Переместить вниз</string>
     <string name="studio_chapter_label">Глава %1$s</string>
     <string name="studio_chapter_untitled">Глава без названия</string>
     <string name="studio_volume_label">Том %1$d</string>

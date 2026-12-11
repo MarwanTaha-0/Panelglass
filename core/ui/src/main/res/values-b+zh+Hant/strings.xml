@@ -246,6 +246,8 @@
     <string name="studio_reviewed">已校對 %1$d/%2$d</string>
     <string name="studio_chapters_section">章節</string>
     <string name="studio_reorder_hint">長按並拖曳可調整順序。</string>
+    <string name="studio_move_up">上移</string>
+    <string name="studio_move_down">下移</string>
     <string name="studio_chapter_label">第 %1$s 話</string>
     <string name="studio_chapter_untitled">未命名章節</string>
     <string name="studio_volume_label">第 %1$d 集</string>
