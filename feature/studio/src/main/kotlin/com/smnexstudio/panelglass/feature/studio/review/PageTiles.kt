@@ -134,9 +134,20 @@ class PageTiles private constructor(
     companion object {
         /** The base the page is drawn from until the zoom needs more: ~8 MP (32 MB) at most. */
         const val BASE_PIXELS = 8_000_000L
+        /** The same base on a phone that gets [BUDGET_SMALL]: ~4 MP (16 MB), which is the editor's biggest allocation. */
+        const val BASE_PIXELS_SMALL = 4_000_000L
         const val BUDGET = 24L * 1024 * 1024
         /** Phones under 4 GB of RAM (docs/STUDIO_PLAN.md › Features by device RAM). */
         const val BUDGET_SMALL = 12L * 1024 * 1024
+
+        /**
+         * How many pixels the page is held at, from the room its tiles get.
+         *
+         * The base is the larger of the two allocations - 8 MP is 32 MB against a 24 MB tile budget - so a small phone
+         * that only halved the tiles still held three full-size pages at once (the original, the clean layer and the
+         * rendered one) and was the first thing the low-memory killer took. The base follows the same answer now.
+         */
+        fun basePixelsFor(budget: Long): Long = if (budget <= BUDGET_SMALL) BASE_PIXELS_SMALL else BASE_PIXELS
 
         fun budgetFor(context: Context): Long {
             val mi = ActivityManager.MemoryInfo()
@@ -154,13 +165,14 @@ class PageTiles private constructor(
             return PageTiles(null, pageW, pageH, base, sample, 0)
         }
 
-        /** Opens [file]: bounds, then the base at the smallest power-of-two sample that fits [BASE_PIXELS]. */
+        /** Opens [file]: bounds, then the base at the smallest power-of-two sample that fits [basePixelsFor]. */
         fun open(file: File, budget: Long): PageTiles? {
             val b = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.path, b)
             if (b.outWidth <= 0 || b.outHeight <= 0) return null
+            val basePixels = basePixelsFor(budget)
             var sample = 1
-            while (b.outWidth.toLong() / sample * (b.outHeight.toLong() / sample) > BASE_PIXELS) sample *= 2
+            while (b.outWidth.toLong() / sample * (b.outHeight.toLong() / sample) > basePixels) sample *= 2
             val base = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
             return PageTiles(file, b.outWidth, b.outHeight, base, sample, budget)
         }

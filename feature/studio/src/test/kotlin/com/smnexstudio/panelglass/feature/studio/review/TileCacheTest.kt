@@ -50,6 +50,12 @@ class TileCacheTest {
         assertEquals(24L * 1024 * 1024, PageTiles.BUDGET)
     }
 
+    /** The base is the bigger allocation, so it follows the phone too: half the pixels where the tiles are halved. */
+    @Test fun theBaseShrinksWithTheTilesOnASmallPhone() {
+        assertEquals(8_000_000L, PageTiles.basePixelsFor(PageTiles.BUDGET))
+        assertEquals(4_000_000L, PageTiles.basePixelsFor(PageTiles.BUDGET_SMALL))
+    }
+
     @Test fun clearingForAPageChangeFreesEverything() {
         val freed = mutableListOf<Int>()
         val lru = TileLru<Int, Int>(budget = 100, sizeOf = { 10L }, onEvict = { freed += it })
