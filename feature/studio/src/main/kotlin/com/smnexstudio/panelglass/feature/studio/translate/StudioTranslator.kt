@@ -8,6 +8,7 @@ import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import android.graphics.Bitmap
 import android.util.Log
 import java.io.File
+import java.io.IOException
 import com.smnexstudio.panelglass.core.engine.EngineResolution
 import com.smnexstudio.panelglass.core.engine.EngineResolver
 import com.smnexstudio.panelglass.core.model.Bubble
@@ -377,11 +378,25 @@ class StudioTranslator @Inject constructor(
             done++
         }
         // ---- clean: every read page whose clean layer is missing or out of date -------------------------------
-        for ((i, page) in toClean.withIndex()) {
-            ready(ChapterRun(chapterId, RunPhase.CLEANING, i, toClean.size, last, failedPages))
-            cleanOff(page) // already off the main thread, at the run's low priority
+        try {
+            for ((i, page) in toClean.withIndex()) {
+                ready(ChapterRun(chapterId, RunPhase.CLEANING, i, toClean.size, last, failedPages))
+                val why = cleanOff(page) // already off the main thread, at the run's low priority
+                if (why != null) {
+                    val failure = EngineFailure.Unavailable(cfg.engineId, why)
+                    repo.getPage(page.id)?.let { repo.updatePage(it.copy(failed = encode(failure))) }
+                    if (stopsTheRun(failure)) {
+                        set(ChapterRun(chapterId, RunPhase.FAILED, done, toTranslate, failure, failedPages + 1))
+                        return
+                    }
+                    failedPages++
+                    last = failure
+                }
+            }
+        } finally {
+            // Whatever ended the pass, the inpainter it loaded is let go: a stop part-way must not keep it in memory.
+            if (toClean.isNotEmpty()) stages.cleaningDone()
         }
-        if (toClean.isNotEmpty()) stages.cleaningDone()
         set(ChapterRun(chapterId, if (failedPages > 0) RunPhase.FAILED else RunPhase.DONE, done, toTranslate, last, failedPages))
     }
 
@@ -401,10 +416,17 @@ class StudioTranslator @Inject constructor(
      */
     // Decoding, LaMa and the PNG write take seconds (tens on an emulator): never on the caller's thread, which for the
     // editor's re-clean is the main thread (an ANR while LaMa ran).
-    private suspend fun cleanNow(page: StudioPage): Boolean = withContext(Dispatchers.Default) { cleanOff(page) }
+    private suspend fun cleanNow(page: StudioPage): Boolean = withContext(Dispatchers.Default) { cleanOff(page) == null }
 
-    private suspend fun cleanOff(page: StudioPage): Boolean {
-        val loaded = loader.load(repo.files.file(page.file), settings.current().pagePixelBudget) ?: return false
+    /**
+     * Builds the clean layer and marks the page [StudioStage.CLEANED]; null when it worked, or the reason it did not.
+     *
+     * The layer is written through a `.part` file, and the page is only marked cleaned once the layer really replaced
+     * the old one: a page that says CLEANED with no layer behind it is never rebuilt (the export only cleans a page
+     * that is missing the stage), so a silent failure here comes out later as an export of untranslated pages.
+     */
+    private suspend fun cleanOff(page: StudioPage): String? {
+        val loaded = loader.load(repo.files.file(page.file), settings.current().pagePixelBudget) ?: return UNREADABLE_PAGE
         try {
             // Speech balloons still shaped as their detected box take the balloon's own outline first: fill, border,
             // cleaning and text then all follow the bubble, not the rectangle around it.
@@ -414,21 +436,36 @@ class StudioTranslator @Inject constructor(
                 else b.copy(polygon = b.polygon.map { Pt(it.x * loaded.scale, it.y * loaded.scale) }, region = b.region?.let { RegionScale.scale(it, loaded.scale) })
             }
             val strokes = StrokeStore.scaled(StrokeStore.read(repo.files.file(StudioFiles.layer(page.file, StudioFiles.STROKES))), loaded.scale)
-            val clean = stages.clean(loaded.bitmap, bubbles, strokes)
+            val clean = try {
+                stages.clean(loaded.bitmap, bubbles, strokes)
+            } catch (e: OutOfMemoryError) {
+                return OUT_OF_MEMORY
+            }
             try {
                 val target = repo.files.file(StudioFiles.layer(page.file, StudioFiles.CLEAN))
                 val tmp = File(target.path + ".part")
-                tmp.outputStream().buffered().use { clean.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                if (!tmp.renameTo(target)) { target.delete(); tmp.renameTo(target) }
+                try {
+                    tmp.outputStream().buffered().use { clean.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                } catch (e: IOException) {
+                    tmp.delete()
+                    return if (StorageSpace.isFull(e)) STORAGE_FULL else CLEAN_WRITE_FAILED
+                }
+                if (!tmp.renameTo(target)) {
+                    target.delete()
+                    if (!tmp.renameTo(target)) {
+                        tmp.delete()
+                        return CLEAN_WRITE_FAILED
+                    }
+                }
             } finally {
                 clean.recycle()
             }
         } finally {
             loaded.bitmap.recycle()
         }
-        val latest = repo.getPage(page.id) ?: return true
+        val latest = repo.getPage(page.id) ?: return null
         repo.updatePage(latest.copy(stages = latest.stages + StudioStage.CLEANED))
-        return true
+        return null
     }
 
     /**
@@ -519,6 +556,7 @@ class StudioTranslator @Inject constructor(
         const val STORAGE_FULL = "Storage full"
         const val OUT_OF_MEMORY = "Out of memory"
         const val UNKNOWN_ERROR = "Unexpected error"
+        const val CLEAN_WRITE_FAILED = "The clean layer could not be written"
 
         private const val TAG = "StudioTranslator"
 
