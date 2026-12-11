@@ -211,7 +211,11 @@ private fun Review(vm: ImportViewModel, saving: Boolean) {
     var pickTgt by remember { mutableStateOf(false) }
 
     val grid = rememberLazyGridState()
-    val reorder = rememberGridReorder(grid, movable = { it is String && it.startsWith("pages/") && !saving }, onMove = vm::move, onDrop = {})
+    // A drag may take a page and nothing else: the grid's one other item is the destination form, keyed "dest". The
+    // keys here are the staged pages' own file paths, the same strings vm.move matches on, so the test is "not the
+    // form": the old "pages/" prefix never matched a path, and the grid could not be reordered at all while the hint
+    // above it told him to hold a page and drag.
+    val reorder = rememberGridReorder(grid, movable = { it is String && it != "dest" && !saving }, onMove = vm::move, onDrop = {})
 
     // Where the pages go and the chapter's number: above the pages on a phone, in a column beside them on a wide screen.
     val wide = widthClass().wide
