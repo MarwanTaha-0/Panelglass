@@ -187,7 +187,11 @@ class ReviewViewModel @Inject constructor(
 
     val strokes = MutableStateFlow<List<BrushStroke>>(emptyList())
 
-    private class Edit(val undo: suspend () -> Unit, val redo: suspend () -> Unit)
+    /**
+     * One step of the page's history. [mergeKey] ties changes of one kind made in a row together (a slider dragged with
+     * "every bubble" on), so they undo as the single gesture they were.
+     */
+    private class Edit(val undo: suspend () -> Unit, val redo: suspend () -> Unit, val mergeKey: Any? = null)
     private val undoStack = ArrayDeque<Edit>()
     private val redoStack = ArrayDeque<Edit>()
     val canUndo = MutableStateFlow(false)
@@ -571,6 +575,7 @@ class ReviewViewModel @Inject constructor(
         record(Edit(
             undo = { was.forEach { b -> current(b.id)?.let { repo.updateBubble(it.copy(style = b.style)) } } },
             redo = { after.forEach { b -> current(b.id)?.let { repo.updateBubble(it.copy(style = b.style)) } } },
+            mergeKey = STYLE_FOR_ALL,
         ))
     }
 
@@ -590,15 +595,26 @@ class ReviewViewModel @Inject constructor(
     private suspend fun putStrokes(list: List<BrushStroke>) {
         val file = page.value?.file ?: return
         strokes.value = list
-        withContext(Dispatchers.IO) { StrokeStore.write(repo.files.file(StudioFiles.layer(file, StudioFiles.STROKES)), list) }
-        invalidateClean()
+        val written = withContext(Dispatchers.IO) {
+            StrokeStore.write(repo.files.file(StudioFiles.layer(file, StudioFiles.STROKES)), list)
+        }
+        // A stroke the disk refused stays on the page for this session: the clean layer is not rebuilt from a strokes
+        // file that is behind what he painted, which would have painted the stroke back out of the page it sits on.
+        if (written) invalidateClean()
     }
 
     // ---- undo / redo ---------------------------------------------------------------------------
 
     private fun record(e: Edit) {
-        undoStack.addLast(e)
-        while (undoStack.size > UNDO_LIMIT) undoStack.removeFirst()
+        val last = undoStack.lastOrNull()
+        if (e.mergeKey != null && last?.mergeKey == e.mergeKey) {
+            // The same change again: the step keeps the state it started from and takes the newest one to redo.
+            undoStack.removeLast()
+            undoStack.addLast(Edit(last.undo, e.redo, e.mergeKey))
+        } else {
+            undoStack.addLast(e)
+            while (undoStack.size > UNDO_LIMIT) undoStack.removeFirst()
+        }
         redoStack.clear()
         flags()
     }
@@ -707,6 +723,8 @@ class ReviewViewModel @Inject constructor(
         /** A pause after a reshape or a stroke before the clean layer is rebuilt (more edits may follow). */
         const val CLEAN_DEBOUNCE_MS = 800L
         const val UNDO_LIMIT = 100
+        /** Ties the "every bubble" style changes made in a row into one undo step (see [Edit.mergeKey]). */
+        internal val STYLE_FOR_ALL = Any()
         /** A box smaller than this (page pixels) is a slip of the finger, not a bubble. */
         const val MIN_BOX = 12
     }

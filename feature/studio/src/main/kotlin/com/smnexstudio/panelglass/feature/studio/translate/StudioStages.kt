@@ -141,19 +141,30 @@ object StrokeStore {
         runCatching { if (file.isFile) json.decodeFromString(PageStrokes.serializer(), file.readText()).strokes else emptyList() }
             .getOrDefault(emptyList())
 
-    fun write(file: File, strokes: List<BrushStroke>) {
-        if (strokes.isEmpty()) { file.delete(); return }
-        // One temp name per write: two strokes added in a row are each saved on their own coroutine, and a name they
-        // shared let the second writer fill the file the first was about to rename away.
-        val tmp = File(file.path + "." + UUID.randomUUID() + ".part")
-        tmp.writeText(json.encodeToString(PageStrokes.serializer(), PageStrokes(strokes)))
-        // The rename replaces the file that is already there, so the good strokes file is never deleted first: the last
-        // save wins with a whole document, and a save that cannot land leaves the previous one in place.
-        if (!tmp.renameTo(file)) {
-            runCatching { Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING) }
+    /**
+     * Writes [strokes], or clears the file when there are none. False when it could not be written (a full disk): the
+     * caller keeps what it has on screen instead of the app going down with an uncaught IOException in a coroutine.
+     */
+    fun write(file: File, strokes: List<BrushStroke>): Boolean = runCatching {
+        if (strokes.isEmpty()) {
+            file.delete()
+        } else {
+            // One temp name per write: two strokes added in a row are each saved on their own coroutine, and a name they
+            // shared let the second writer fill the file the first was about to rename away.
+            val tmp = File(file.path + "." + UUID.randomUUID() + ".part")
+            try {
+                tmp.writeText(json.encodeToString(PageStrokes.serializer(), PageStrokes(strokes)))
+                // The rename replaces the file that is already there, so the good strokes file is never deleted first:
+                // the last save wins with a whole document, and a save that cannot land leaves the previous one in place.
+                if (!tmp.renameTo(file)) {
+                    Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                }
+            } finally {
+                tmp.delete()
+            }
         }
-        tmp.delete()
-    }
+        true
+    }.getOrDefault(false)
 
     /** Strokes in another pixel space ([f] × page pixels). */
     fun scaled(strokes: List<BrushStroke>, f: Float): List<BrushStroke> =
