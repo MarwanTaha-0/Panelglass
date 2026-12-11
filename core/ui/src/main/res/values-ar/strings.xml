@@ -1204,4 +1204,5 @@
     <string name="cd_private_opening">بيفتح نافذة التصفح الخاص</string>
     <string name="cd_private_open">نافذة التصفح الخاص مفتوحة</string>
     <string name="cd_private_loading">نافذة التصفح الخاص مفتوحة، بيحمّل الصفحة</string>
+    <string name="cd_private_close">اقفل نافذة التصفح الخاص</string>
 </resources>

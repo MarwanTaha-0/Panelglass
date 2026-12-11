@@ -1152,4 +1152,5 @@
     <string name="cd_private_opening">Открываем приватное окно</string>
     <string name="cd_private_open">Приватное окно открыто</string>
     <string name="cd_private_loading">Приватное окно открыто, страница загружается</string>
+    <string name="cd_private_close">Закрыть приватное окно</string>
 </resources>

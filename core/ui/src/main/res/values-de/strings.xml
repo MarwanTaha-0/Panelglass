@@ -1104,4 +1104,5 @@
     <string name="cd_private_opening">Privates Fenster wird geöffnet</string>
     <string name="cd_private_open">Privates Fenster ist offen</string>
     <string name="cd_private_loading">Privates Fenster ist offen, Seite wird geladen</string>
+    <string name="cd_private_close">Privates Fenster schließen</string>
 </resources>

@@ -1138,4 +1138,5 @@
     <string name="cd_private_opening">Opening the private window</string>
     <string name="cd_private_open">Private window open</string>
     <string name="cd_private_loading">Private window open, loading the page</string>
+    <string name="cd_private_close">Close the private window</string>
 </resources>

@@ -1078,4 +1078,5 @@
     <string name="cd_private_opening">Membuka jendela privat</string>
     <string name="cd_private_open">Jendela privat terbuka</string>
     <string name="cd_private_loading">Jendela privat terbuka, memuat halaman</string>
+    <string name="cd_private_close">Tutup jendela privat</string>
 </resources>

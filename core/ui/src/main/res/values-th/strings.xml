@@ -1080,4 +1080,5 @@
     <string name="cd_private_opening">กำลังเปิดหน้าต่างส่วนตัว</string>
     <string name="cd_private_open">หน้าต่างส่วนตัวเปิดอยู่</string>
     <string name="cd_private_loading">หน้าต่างส่วนตัวเปิดอยู่ กำลังโหลดหน้า</string>
+    <string name="cd_private_close">ปิดหน้าต่างส่วนตัว</string>
 </resources>

@@ -226,14 +226,19 @@ fun ReaderScreen(
         if (initialPrivate) PrivateWindowStatus.opened()
         onDispose {
             if (initialPrivate) PrivateWindowStatus.closed()
-            if (initialPrivate) runCatching {
-                CookieManager.getInstance().removeAllCookies(null)
-                CookieManager.getInstance().flush()
-                WebStorage.getInstance().deleteAllData()
-                webView.clearCache(true)
-                webView.clearHistory()
-                webView.clearFormData()
-            }
+            if (initialPrivate) wipePrivateWindow(
+                object : PrivateWindowStore {
+                    override fun clearCookies() {
+                        CookieManager.getInstance().removeAllCookies(null)
+                        // Cookies are written to disk lazily: without the flush the removal is only in memory.
+                        CookieManager.getInstance().flush()
+                    }
+                    override fun clearWebStorage() = WebStorage.getInstance().deleteAllData()
+                    override fun clearCache() = webView.clearCache(true)
+                    override fun clearHistory() = webView.clearHistory()
+                    override fun clearFormData() = webView.clearFormData()
+                },
+            )
         }
     }
 
@@ -284,7 +289,15 @@ fun ReaderScreen(
         // was painted before it, which left this bar black while the bottom bar, painted later, showed.
         Column(Modifier.fillMaxWidth().zIndex(1f).background(Tokens.Ink).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(UiR.string.cd_back), tint = Tokens.Bg) }
+            // The way out, and in a private window it is the only one that needs no explaining: closing is the promise,
+            // so it is drawn as a close, in the accent, where the back arrow sits in an ordinary reader.
+            if (initialPrivate) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(UiR.string.cd_private_close), tint = Tokens.Yellow)
+                }
+            } else {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(UiR.string.cd_back), tint = Tokens.Bg) }
+            }
             Row(
                 Modifier.weight(1f).height(36.dp)
                     .background(Tokens.InkRaised, RoundedCornerShape(18.dp))
