@@ -417,10 +417,11 @@ class StudioRepository @Inject constructor(
 
     /** Deletes page directories left by an import that never finished (the app was killed mid-way). */
     suspend fun sweepOrphanFiles(): Int {
-        // Nothing is swept while the library cannot be read. The rows are the only record of which directories are the
-        // user's, so without them every one of them looks like a killed import's leftover, and this is the call that
-        // turned a version mistake into deleted art.
-        if (health != null && (health.state.value ?: health.fileState) != DatabaseGate.State.OK) return 0
+        // Nothing is swept unless the library is known to be open. The rows are the only record of which directories
+        // are the user's, so without them every one of them looks like a killed import's leftover, and this is the call
+        // that turned a version mistake into deleted art. A state that has not been settled yet (null, while the start's
+        // check runs) is not "open" either: the sweep waits, and the Studio screen is not reachable until it has.
+        if (health != null && health.state.value != DatabaseGate.State.OK) return 0
         val known = dao.allPageFiles().map { it.substringBeforeLast('/') }.toSet()
         return withContext(Dispatchers.IO) { files.sweepOrphans(known) }
     }

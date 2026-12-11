@@ -10,8 +10,12 @@ import java.io.File
  * build could not read, and it emptied the library: every series, chapter, page and its lettering, on the first launch
  * after a version mistake. `exportSchema = false` means Room has no schema on disk to compare against, and the
  * migrations are only proven by the tests that replay them, so a file this build cannot read is a real possibility
- * rather than a theoretical one. When it happens the app says so and stops: no open, no import, no export, no delete,
- * and the file is left exactly as it was for the build that can read it.
+ * rather than a theoretical one. When it is known that this build cannot read the file, the app says so and stops: no
+ * import, no export, no delete, and the file is left exactly as it was for the build that can read it.
+ *
+ * The version is asked of SQLite ([DatabaseFile.userVersionOf]) and not read out of page one, because this database
+ * runs in WAL mode: the version a migration just wrote can sit in the `-wal` file while the header still shows the old
+ * number, and a decision taken on the header would then be about a version the app is not on.
  */
 object DatabaseGate {
 
@@ -28,8 +32,15 @@ object DatabaseGate {
         /** A version this build has no migration from (anything before 3), so opening it would mean losing it. */
         NO_PATH,
 
-        /** Present, and not a database this app recognises. */
-        UNREADABLE,
+        /**
+         * The version could not be read at this moment: a journal a killed process left behind, a lock, a file the
+         * platform refused to open read-only.
+         *
+         * Not a reason to hold still. The case this happens in is one the app's own writable open recovers, and with no
+         * destructive fallback a file that is really unreadable fails that open and lands on [FAILED]. Blocking here
+         * instead would lock a recoverable library out of the app for good, since the recovery is the open itself.
+         */
+        UNKNOWN,
 
         /** The path looked right and the open still failed, so a migration this build carries did not run. */
         FAILED,
@@ -37,15 +48,18 @@ object DatabaseGate {
 
     fun fileIn(context: Context): File = context.getDatabasePath(NAME)
 
-    fun stateOf(file: File): State = stateOfVersion(DatabaseFile.versionOf(file))
+    fun stateOf(file: File): State = stateOfVersion(DatabaseFile.userVersionOf(file))
 
     fun stateOfVersion(version: Int?): State = when {
-        version == null -> State.UNREADABLE
+        version == null -> State.UNKNOWN
         version == 0 -> State.OK
         version > DbSchema.VERSION -> State.NEWER
         hasPathFrom(version) -> State.OK
         else -> State.NO_PATH
     }
+
+    /** Whether the library may be opened at all: only the states that are known to be wrong keep it shut. */
+    fun mayOpen(state: State): Boolean = state == State.OK || state == State.UNKNOWN
 
     /**
      * Whether [PanelglassDb.MIGRATIONS] carries a file from [version] to the schema this build writes.

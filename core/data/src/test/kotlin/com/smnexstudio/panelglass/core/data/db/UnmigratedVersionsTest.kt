@@ -49,7 +49,7 @@ class UnmigratedVersionsTest {
     /** The file is still the one that was written: same version, same rows, nothing rebuilt over it. */
     private fun assertFileUntouched(version: Int) {
         val file = context.getDatabasePath(name)
-        assertEquals("the file's version was changed", version, DatabaseFile.versionOf(file))
+        assertEquals("the file's version was changed", version, DatabaseFile.userVersionOf(file))
         val raw = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY)
         try {
             raw.rawQuery("SELECT value FROM legacy_thing", null).use { c ->

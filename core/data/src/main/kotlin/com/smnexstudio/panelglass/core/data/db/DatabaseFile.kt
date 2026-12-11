@@ -1,49 +1,37 @@
 package com.smnexstudio.panelglass.core.data.db
 
+import android.database.sqlite.SQLiteDatabase
 import java.io.File
 
 /**
- * What the database file says about itself, read from its header without opening it.
+ * The schema version the database file on this phone is on, asked of SQLite rather than read out of the file's bytes.
  *
- * The schema version SQLite keeps for a file is four bytes in page one, and reading them is the only way to ask the
- * question before Room has touched anything: an open runs the migrations, and a version this build cannot migrate is
- * exactly the case where nothing may be run at all. A plain header read locks nothing, creates no journal and writes
- * nothing, so it is safe on a file that is about to be refused.
+ * The four bytes in page one are the obvious place to look, and they are the wrong place: this app's database runs in
+ * WAL mode (Room's default on every API this app supports), and in WAL a committed change lives in the `-wal` file
+ * until a checkpoint folds it back into the database. The version a migration just wrote can therefore be in the log
+ * while page one still says the old number, so a header read can be a whole version out of date in either direction.
+ * `PRAGMA user_version` goes through the same recovery and log-replay path every other read uses, so it answers with
+ * the version the app would actually see.
+ *
+ * The open is read-only, so nothing here writes, migrates or checkpoints anything. A file that cannot be read at this
+ * moment answers null, and [DatabaseGate] treats that as "not a reason to hold still" rather than as damage: the one
+ * case it happens in is a journal a killed process left behind, and the app's own writable open is what recovers it.
  */
 object DatabaseFile {
 
-    /** Every SQLite file starts with these sixteen bytes. */
-    private const val MAGIC = "SQLite format 3\u0000"
-
-    /** Where the schema version sits in page one: 4 bytes, big-endian. */
-    private const val VERSION_OFFSET = 60
-
-    /** Enough of the header to hold the version. */
-    private const val HEADER_BYTES = 64
-
     /**
-     * The schema version the file was written with, 0 for a file that is not there yet or is empty, and null for a file
-     * that is there and is not a database this app can read.
+     * The version the file is on, 0 for a file that is not there yet or is empty, and null when it could not be read.
      */
-    fun versionOf(file: File): Int? {
+    fun userVersionOf(file: File): Int? {
         if (!file.isFile) return 0
         if (file.length() == 0L) return 0
-        val header = ByteArray(HEADER_BYTES)
-        val read = runCatching {
-            file.inputStream().use { input ->
-                var at = 0
-                while (at < header.size) {
-                    val n = input.read(header, at, header.size - at)
-                    if (n <= 0) break
-                    at += n
-                }
-                at
+        return runCatching {
+            val db = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY)
+            try {
+                db.rawQuery("PRAGMA user_version", null).use { c -> if (c.moveToFirst()) c.getInt(0) else null }
+            } finally {
+                db.close()
             }
-        }.getOrNull() ?: return null
-        if (read < HEADER_BYTES) return null
-        if (String(header, 0, MAGIC.length, Charsets.ISO_8859_1) != MAGIC) return null
-        var version = 0
-        for (i in 0 until 4) version = (version shl 8) or (header[VERSION_OFFSET + i].toInt() and 0xFF)
-        return version
+        }.getOrNull()
     }
 }

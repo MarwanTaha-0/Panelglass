@@ -14,10 +14,11 @@ import javax.inject.Singleton
  * The library's state as the screens see it: null while the check is still running, and the reason the app is holding
  * still once it is not [DatabaseGate.State.OK].
  *
- * Two questions are answered here and nowhere else. [DatabaseGate] reads the file's version, which settles the two
- * cases the file itself knows about (a newer build wrote it, or one with no migration from it). Then the database is
- * opened once, on a worker, because a migration can fail for a reason no header can predict: the open is the only way
- * to find out, and finding out here means a screen can say it instead of the first screen that reads a row crashing.
+ * Two questions are answered here and nowhere else. [DatabaseGate] asks SQLite what version the file is on, which
+ * settles the two cases that are known before an open (a newer build wrote it, or one with no migration from it). Then
+ * the database is opened once, on a worker, because a migration can fail for a reason no version number can predict:
+ * the open is the only way to find out, and finding out here means a screen can say it instead of the first screen that
+ * reads a row crashing. The state is never left on [DatabaseGate.State.UNKNOWN]: that one goes to the open.
  *
  * Nothing is written while the answer is not OK: [com.smnexstudio.panelglass.core.data.di.DataModule.db] builds an
  * in-memory database in that case, so every query the app makes is answered by an empty one that dies with the process.
@@ -39,7 +40,9 @@ class DatabaseHealth @Inject constructor(
     suspend fun probe() = withContext(Dispatchers.IO) {
         if (_state.value != null) return@withContext
         val known = fileState
-        _state.value = if (known != DatabaseGate.State.OK) {
+        // UNKNOWN is not an answer: it means the version could not be read this moment, and the open is what recovers
+        // the case that causes it (a journal a killed process left). So the open runs, and it is the thing that decides.
+        _state.value = if (!DatabaseGate.mayOpen(known)) {
             known
         } else {
             runCatching {

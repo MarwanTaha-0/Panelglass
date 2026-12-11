@@ -35,9 +35,9 @@ object DataModule {
      * disk beside them, so `sweepOrphanFiles` deleted the pictures too once the rows were gone.
      *
      * The reasons it was there are real: `exportSchema = false` leaves Room no schema on disk to compare against, so a
-     * migration can only be proven by the tests that replay it ([com.smnexstudio.panelglass.core.data.db.DatabaseGate]
-     * and the `Migration*Test`s), and a header cannot promise a migration's SQL will run. So the case is handled where
-     * it belongs instead: [DatabaseGate] reads the file's version before Room touches it, and
+     * migration can only be proven by the tests that replay it (the `Migration*Test`s), and a version number cannot
+     * promise a migration's SQL will run. So the case is handled where
+     * it belongs instead: [DatabaseGate] asks SQLite what version the file is on before Room touches it, and
      * [com.smnexstudio.panelglass.core.data.db.DatabaseHealth] opens it
      * once and records the outcome. Until that answer is OK the app gets an in-memory database - every query answered
      * by an empty one that dies with the process - and the screens say what is wrong. The file on the phone is never
@@ -46,7 +46,7 @@ object DataModule {
     @Provides @Singleton
     fun db(@ApplicationContext ctx: Context): PanelglassDb {
         val file = DatabaseGate.fileIn(ctx)
-        if (DatabaseGate.stateOf(file) != DatabaseGate.State.OK) {
+        if (!DatabaseGate.mayOpen(DatabaseGate.stateOf(file))) {
             // Nothing of the user's is read or written while the real file cannot be read: an in-memory schema answers
             // every query so the app can start far enough to explain itself, and it is gone when the process is.
             return Room.inMemoryDatabaseBuilder(ctx, PanelglassDb::class.java).build()

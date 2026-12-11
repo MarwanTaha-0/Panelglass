@@ -266,6 +266,7 @@ class MainActivity : ComponentActivity() {
                     else -> {
                         // The file on this phone cannot be read by this build. Nothing is imported, exported or deleted
                         // until it can be, and the update offer is the way out when a newer build wrote the file.
+                        // (DatabaseGate.State.UNKNOWN never lands here: the start's probe always opens in that case.)
                         DatabaseBlockedScreen(library)
                         UpdateHost(update, updates)
                     }
