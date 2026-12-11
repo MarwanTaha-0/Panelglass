@@ -419,12 +419,13 @@ class MangaViewModel @Inject constructor(
     fun save(c: Chapter) = viewModelScope.launch { repo.updateChapter(c) }
 
     /**
-     * How many page folders a refused delete could not move into the trash, or null when the last one went through.
+     * The delete the trash refused, or null when the last one went through.
      *
-     * The library is untouched when this is set - the repository puts back whatever it had already moved - so the
-     * screen's only job is to say so and leave the series where it is.
+     * The library is untouched when this is set - the repository puts back whatever it had already moved, and refuses
+     * before moving anything when the trash's own index cannot be read - so the screen's only job is to say so and
+     * leave the series where it is.
      */
-    val deleteRefused = MutableStateFlow<Int?>(null)
+    val deleteRefused = MutableStateFlow<StudioDeleteRefused?>(null)
 
     fun dismissDeleteRefused() { deleteRefused.value = null }
 
@@ -433,7 +434,7 @@ class MangaViewModel @Inject constructor(
         block()
         true
     } catch (e: StudioDeleteRefused) {
-        deleteRefused.value = e.dirs.size
+        deleteRefused.value = e
         false
     }
 
@@ -704,8 +705,8 @@ fun MangaScreen(
         stringResource(UiR.string.action_delete), onDismiss = { deletingManga = false },
     ) { vm.deleteManga(onBack) }
     // A delete the trash refused: nothing was deleted, and the dialog is the only thing that says so.
-    vm.deleteRefused.collectAsStateWithLifecycle().value?.let { folders ->
-        DeleteRefusedDialog(folders, onDismiss = vm::dismissDeleteRefused)
+    vm.deleteRefused.collectAsStateWithLifecycle().value?.let { refused ->
+        DeleteRefusedDialog(refused.dirs.size, refused.unreadable, onDismiss = vm::dismissDeleteRefused)
     }
     menuFor?.let { c ->
         val labels = mapOf(

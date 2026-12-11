@@ -447,15 +447,15 @@ class SettingsViewModel @Inject constructor(
             studio.deleteManga(m)
         } catch (e: StudioDeleteRefused) {
             // Nothing was deleted: the series stays in the list, and the dialog says what the phone refused to move.
-            deleteRefused.value = e.dirs.size
+            deleteRefused.value = e
             return@launch
         }
         storageJob?.join() // a measurement started before the delete would show the manga again
         loadStorage()
     }
 
-    /** How many page folders a refused delete could not move into the trash, or null when the last one went through. */
-    val deleteRefused = MutableStateFlow<Int?>(null)
+    /** The delete the trash refused, or null when the last one went through. */
+    val deleteRefused = MutableStateFlow<StudioDeleteRefused?>(null)
 
     fun dismissDeleteRefused() { deleteRefused.value = null }
 

@@ -213,8 +213,8 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
         DeleteMangaDialog(m, s.trashDays, onDismiss = { sheets.deleting = null }) { vm.deleteStudioManga(m.manga); sheets.deleting = null }
     }
     // A delete the trash refused: the series is still here, and this is the only thing that says so.
-    vm.deleteRefused.collectAsStateWithLifecycle().value?.let { folders ->
-        DeleteRefusedDialog(folders, onDismiss = vm::dismissDeleteRefused)
+    vm.deleteRefused.collectAsStateWithLifecycle().value?.let { refused ->
+        DeleteRefusedDialog(refused.dirs.size, refused.unreadable, onDismiss = vm::dismissDeleteRefused)
     }
     if (sheets.packs) PacksSheet(
         packs, onDownload = { vm.downloadPack(it) }, onDelete = { vm.deletePack(it) }, onCancel = { vm.cancelPacks() },

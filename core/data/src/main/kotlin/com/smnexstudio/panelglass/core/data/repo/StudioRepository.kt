@@ -179,7 +179,9 @@ class StudioRepository @Inject constructor(
             },
         )
         var pageCount = pages.size
-        val index = trash.load().toMutableList()
+        // An index that cannot be read refuses the delete here, before a folder moves: the list written back at the end
+        // is built from this read, and an empty one would drop every older entry's line.
+        val index = trash.loadOrNull()?.toMutableList() ?: refuseUnreadable()
         // The files go into the trash before a single row is deleted, and a move that failed stops the delete here: a
         // row that is gone is a series the user cannot get back, and a page whose art stayed behind is destroyed by the
         // next sweep of orphans.
@@ -253,7 +255,9 @@ class StudioRepository @Inject constructor(
             chapters = listOf(TrashedChapter(chapter, pages.map { p -> TrashedPage(p, bubblesOf[p.id].orEmpty()) })),
         )
         var pageCount = pages.size
-        val index = trash.load().toMutableList()
+        // Unreadable is a refusal, as in [deleteManga]: nothing has moved yet, and the index this delete would write
+        // back is the one it just failed to read.
+        val index = trash.loadOrNull()?.toMutableList() ?: refuseUnreadable()
         // The files first, as in [deleteManga]: nothing is deleted until the trash really holds what it says it does.
         val moved = ArrayList<String>()
         fun moveIn(rels: List<String>) {
@@ -360,6 +364,9 @@ class StudioRepository @Inject constructor(
                 TrashedChapter(c, pagesOf[c.id].orEmpty().map { p -> TrashedPage(p, bubblesOf[p.id].orEmpty()) })
             },
         )
+        // Read before the move, as in [deleteManga]: an unreadable index refuses the delete while there is still
+        // nothing to put back.
+        val index = trash.loadOrNull()?.toMutableList() ?: refuseUnreadable()
         // The files first, as in [deleteManga]: a page whose art could not move keeps its row, so nothing is lost.
         val step = files.moveToTrash(id, pages.map { it.dir })
         if (!step.complete) refuseDelete(id, step.moved, step.failed)
@@ -374,7 +381,6 @@ class StudioRepository @Inject constructor(
             pages.map { it.chapterId }.distinct().forEach { renumberPages(it) }
         }
         val first = chapters.first()
-        val index = trash.load().toMutableList()
         // The entry's own directory, rows and all: what it takes on the phone, not the page files alone.
         index += TrashEntry(
             id = id, kind = TrashKind.PAGES, title = dao.manga(first.mangaId)?.title.orEmpty(),
@@ -398,6 +404,16 @@ class StudioRepository @Inject constructor(
         if (stuck.isEmpty()) files.deleteTrashEntry(entryId)
         throw StudioDeleteRefused(failed)
     }
+
+    /**
+     * Refuses a delete because the trash's index cannot be read, before a single folder has moved.
+     *
+     * The index names every entry in the trash, and each of the three deletes writes back the list it read. Reading a
+     * damaged index as an empty trash and writing that back drops every older entry's line, and the sweep that follows
+     * takes their folders for the leftovers of a killed delete: one delete would destroy everything waiting in the
+     * trash. [deleteTrashEntry] and [emptyTrash] already refuse in this state, and this is that refusal for the deletes.
+     */
+    private fun refuseUnreadable(): Nothing = throw StudioDeleteRefused(emptyList(), unreadable = true)
 
     /** Chapter order as the user dragged it: [orderedIds] are the manga's chapter ids, first to last. */
     suspend fun reorderChapters(mangaId: Long, orderedIds: List<Long>) = db.withTransaction {
@@ -705,10 +721,15 @@ class StudioRepository @Inject constructor(
 }
 
 /**
- * A delete whose page folders could not all be moved into the trash.
+ * A delete that did not happen: its page folders could not all be moved into the trash, or the trash's index could not
+ * be read ([unreadable]).
  *
- * Nothing was deleted: the rows are where they were and whatever had already moved was put back. The screen says so,
- * because finishing a delete with the files left behind is a series the app destroys on its next sweep of orphans.
+ * Nothing was deleted either way: the rows are where they were, whatever had already moved was put back, and the
+ * unreadable case refuses before a folder moves. The screen says so, because finishing a delete with the files left
+ * behind is a series the app destroys on its next sweep of orphans.
  */
-class StudioDeleteRefused(val dirs: List<String>) :
-    Exception("${dirs.size} page folders could not be moved into the trash")
+class StudioDeleteRefused(val dirs: List<String>, val unreadable: Boolean = false) :
+    Exception(
+        if (unreadable) "the trash index could not be read"
+        else "${dirs.size} page folders could not be moved into the trash",
+    )

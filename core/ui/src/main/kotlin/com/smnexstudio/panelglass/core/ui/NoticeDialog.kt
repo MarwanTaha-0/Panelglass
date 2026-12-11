@@ -28,11 +28,14 @@ fun NoticeDialog(title: String, body: String, dismissLabel: String, onDismiss: (
 
 /** [NoticeDialog] with the words a refused delete uses, so no screen has to write them again. */
 @Composable
-fun DeleteRefusedDialog(folders: Int, onDismiss: () -> Unit) = NoticeDialog(
+fun DeleteRefusedDialog(folders: Int, unreadable: Boolean = false, onDismiss: () -> Unit) = NoticeDialog(
     // This file is in core:ui, where the strings are the module's own R: the UiR alias is how the other modules name
     // them, and inside this one it does not exist.
     title = stringResource(R.string.studio_delete_refused_title),
-    body = numberedString(R.string.studio_delete_refused_body, folders),
+    // A delete refused because the trash could not be read moved nothing and has no folders to name, so it says that
+    // instead - in the words the trash screen already uses for the same state.
+    body = if (unreadable) stringResource(R.string.studio_trash_unreadable)
+    else numberedString(R.string.studio_delete_refused_body, folders),
     dismissLabel = stringResource(R.string.action_close),
     onDismiss = onDismiss,
 )

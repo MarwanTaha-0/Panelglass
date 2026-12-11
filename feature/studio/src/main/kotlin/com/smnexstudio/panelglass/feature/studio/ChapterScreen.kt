@@ -158,12 +158,12 @@ class ChapterViewModel @Inject constructor(
             repo.deletePages(selected.value.orEmpty())
             selected.value = null
         } catch (e: StudioDeleteRefused) {
-            deleteRefused.value = e.dirs.size
+            deleteRefused.value = e
         }
     }
 
-    /** How many page folders a refused delete could not move, or null: the screen says so and nothing was deleted. */
-    val deleteRefused = MutableStateFlow<Int?>(null)
+    /** The delete the trash refused, or null: the screen says so and nothing was deleted. */
+    val deleteRefused = MutableStateFlow<StudioDeleteRefused?>(null)
 
     fun dismissDeleteRefused() { deleteRefused.value = null }
 
@@ -365,7 +365,9 @@ fun ChapterScreen(
         stringResource(UiR.string.action_delete), onDismiss = { deleting = false },
     ) { vm.deleteSelected() }
     // A delete the trash refused: the pages are still here, and this is what says so.
-    deleteRefused?.let { folders -> DeleteRefusedDialog(folders, onDismiss = vm::dismissDeleteRefused) }
+    deleteRefused?.let { refused ->
+        DeleteRefusedDialog(refused.dirs.size, refused.unreadable, onDismiss = vm::dismissDeleteRefused)
+    }
 }
 
 @Composable
