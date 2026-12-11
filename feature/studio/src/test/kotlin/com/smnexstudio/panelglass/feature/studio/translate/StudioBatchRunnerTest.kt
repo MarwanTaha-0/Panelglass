@@ -9,7 +9,9 @@ import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.ImportTarget
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.data.repo.TrashRestore
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
+import com.smnexstudio.panelglass.core.data.studio.TrashKind
 import com.smnexstudio.panelglass.core.engine.EngineResolution
 import com.smnexstudio.panelglass.core.engine.EngineResolver
 import com.smnexstudio.panelglass.core.engine.TranslationEngine
@@ -399,7 +401,7 @@ class StudioBatchRunnerTest {
         val written = chapter(1)
         val unknown = chapter(1)
         val writtenDirs = repo.pageList(written).map { it.dir }
-        val unknownDirs = repo.pageList(unknown).map { it.dir }
+        val unknownManga = repo.getChapter(unknown)!!.mangaId
         settings.setStudioBatch(
             BatchQueue.of(listOf(written, unknown), 1L)
                 .withStatus(0, BatchStatus.DONE)
@@ -417,9 +419,15 @@ class StudioBatchRunnerTest {
             repo.trashEntries.value.none { e -> e.dirs.any { it in writtenDirs } },
         )
         assertNull(repo.getChapter(unknown))
-        assertTrue(
-            "the chapter the record cannot vouch for waits in the trash, where he can put it back",
-            repo.trashEntries.value.any { e -> e.dirs.any { it in unknownDirs } },
+        // It waits under its series' entry, not an entry of its own: the sweep deletes the chapter and then the series
+        // it was the last chapter of, and a chapter entry whose series is gone is folded into the series' own, so the
+        // trash never lists one that could not be put back. What the test is owed is that it can be put back at all.
+        val held = repo.trashEntries.value.single { it.kind == TrashKind.MANGA && it.pages > 0 }
+        assertEquals("the trash still holds it", TrashRestore.DONE, repo.restoreTrashEntry(held.id))
+        assertEquals(
+            "the chapter the record cannot vouch for comes back with its pages",
+            1,
+            repo.pageList(repo.chapterList(unknownManga).single().id).size,
         )
     }
 
