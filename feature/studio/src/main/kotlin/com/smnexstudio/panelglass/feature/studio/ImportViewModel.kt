@@ -89,6 +89,14 @@ class ImportViewModel @Inject constructor(
 
     private var job: Job? = null
     private var saved = false
+    /**
+     * The page directories whose rows are already in the database.
+     *
+     * An import of several chapters is several writes, and one that stops between them (a back press, a cancelled
+     * scope, a write that failed) still has the earlier chapters in the library. Their files are those chapters' pages
+     * now, so a discard that followed it would leave rows pointing at nothing. Only what was never written is deleted.
+     */
+    private val committed = java.util.Collections.synchronizedSet(HashSet<String>())
 
     fun file(p: StagedPage): File = repo.files.file(p.page.file)
 
@@ -157,6 +165,7 @@ class ImportViewModel @Inject constructor(
                 else -> ImportTarget.NewManga(newManga.value.normalized(), draft.applyTo(Chapter(mangaId = 0)))
             }
             val id = repo.import(target, list.map { it.page })
+            committed += list.map { it.page.dir }
             saved = true
             ui.value = ImportUi.Done(id)
         }
@@ -211,6 +220,7 @@ class ImportViewModel @Inject constructor(
             val id = if (manga == null) {
                 repo.import(ImportTarget.NewManga(newOne, ch), pagesOf).also { manga = repo.getChapter(it)?.mangaId }
             } else repo.import(ImportTarget.NewChapter(manga!!, ch), pagesOf)
+            committed += pagesOf.map { it.dir }
             if (first == null) first = id
         }
         return first
@@ -261,7 +271,7 @@ class ImportViewModel @Inject constructor(
     override fun onCleared() {
         job?.cancel()
         if (!saved) {
-            val left = pages.value
+            val left = pages.value.filterNot { it.page.dir in committed }
             if (left.isNotEmpty()) thread(name = "studio-discard") { importer.discard(left) }
         }
     }
