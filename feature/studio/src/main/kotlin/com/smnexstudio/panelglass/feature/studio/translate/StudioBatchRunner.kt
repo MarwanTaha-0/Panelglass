@@ -469,12 +469,13 @@ class StudioBatchRunner @Inject constructor(
                 else -> q
             }
         }
-        _queue.value = stopped.copy(paused = false, updatedAt = now())
+        val stoppedQueue = stopped.copy(paused = false, updatedAt = now())
+        _queue.value = stoppedQueue
         scope.launch {
             // The removal runs before the record is written, so the record that is kept is the one that is true once
             // the chapters are gone, and so a slow or failing record write cannot leave chapters removed on disk and
             // still listed as this batch's own.
-            if (removeSaved) removeWritten()
+            if (removeSaved) removeWritten(stoppedQueue)
             writeRecord { _queue.value }
         }
     }
@@ -485,10 +486,9 @@ class StudioBatchRunner @Inject constructor(
      * A chapter whose removal fails keeps its status and its entry: it is still in the library, and saying otherwise
      * would leave the user looking for something that is there. Nothing is removed that the batch did not create.
      */
-    private suspend fun removeWritten() {
-        val queue = _queue.value ?: return
-        var next = queue
-        queue.items.forEachIndexed { index, item ->
+    private suspend fun removeWritten(stopped: BatchQueue) {
+        var next = stopped
+        stopped.items.forEachIndexed { index, item ->
             val wrote = item.wrote ?: return@forEachIndexed
             if (saver.remove(wrote)) {
                 // A chapter taken back after it was saved has no working copy left to run, and one taken back before
@@ -500,7 +500,11 @@ class StudioBatchRunner @Inject constructor(
                 next = next.withWrote(index, null).withStatus(index, BatchStatus.CANCELLED)
             }
         }
-        if (next != queue) {
+        // Only while this batch is still the one the app is on. A batch that was waiting its turn starts the moment this
+        // one is cancelled, and publishing the stopped queue over it put the cancelled batch's record back as the live
+        // one - the batch that had just begun lost its queue, and the removal it was asked for was read off the wrong
+        // queue in the first place, so nothing was removed either. The removal itself is the user's answer and still runs.
+        if (next != stopped && _queue.value?.startedAt == stopped.startedAt) {
             _queue.value = next.copy(updatedAt = now())
             writeRecord { _queue.value }
         }
