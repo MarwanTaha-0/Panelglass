@@ -1151,4 +1151,7 @@
     <string name="studio_run_resume_title">Ada bab yang berhenti di tengah</string>
     <string name="studio_trash_restore_files_stuck">Sebagian filenya tidak bisa dikembalikan, jadi tidak ada yang dipulihkan. Masih ada di tempat sampah.</string>
     <string name="studio_import_saving_slow">Masih menyimpan. Anda boleh keluar, tetapi impor ini bisa tertinggal belum selesai.</string>
+    <string name="download_https_only">Hanya unduhan aman (HTTPS) yang diizinkan</string>
+    <string name="download_cancelled">Unduhan dibatalkan</string>
+    <string name="download_move_failed">File tidak bisa dipindahkan ke tempatnya</string>
 </resources>

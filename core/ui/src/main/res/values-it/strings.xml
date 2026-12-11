@@ -1177,4 +1177,7 @@
     <string name="studio_run_resume_title">Un capitolo si è fermato a metà</string>
     <string name="studio_trash_restore_files_stuck">Alcuni dei suoi file non sono stati rimessi a posto, quindi non è stato ripristinato nulla. È ancora nel cestino.</string>
     <string name="studio_import_saving_slow">Sto ancora salvando. Puoi uscire, ma questa importazione potrebbe restare incompleta.</string>
+    <string name="download_https_only">Sono consentiti solo download sicuri (HTTPS)</string>
+    <string name="download_cancelled">Il download è stato annullato</string>
+    <string name="download_move_failed">Non è stato possibile spostare il file al suo posto</string>
 </resources>

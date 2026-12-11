@@ -1177,4 +1177,7 @@
     <string name="studio_run_resume_title">Un chapitre s’est arrêté en cours de route</string>
     <string name="studio_trash_restore_files_stuck">Certains de ses fichiers n’ont pas pu être remis en place, donc rien n’a été restauré. Il est toujours dans la corbeille.</string>
     <string name="studio_import_saving_slow">Enregistrement en cours. Tu peux partir, mais cet import risque de rester inachevé.</string>
+    <string name="download_https_only">Seuls les téléchargements sécurisés (HTTPS) sont autorisés</string>
+    <string name="download_cancelled">Le téléchargement a été annulé</string>
+    <string name="download_move_failed">Le fichier n’a pas pu être déplacé à sa place</string>
 </resources>

@@ -1153,4 +1153,7 @@
     <string name="studio_run_resume_title">มีตอนที่หยุดกลางทาง</string>
     <string name="studio_trash_restore_files_stuck">ย้ายไฟล์บางส่วนกลับไม่ได้ จึงไม่ได้คืนอะไรเลย ยังอยู่ในถังขยะ</string>
     <string name="studio_import_saving_slow">ยังบันทึกอยู่ ออกได้ แต่การนำเข้านี้อาจค้างไว้ไม่เสร็จ</string>
+    <string name="download_https_only">อนุญาตเฉพาะการดาวน์โหลดที่ปลอดภัย (HTTPS)</string>
+    <string name="download_cancelled">ยกเลิกการดาวน์โหลดแล้ว</string>
+    <string name="download_move_failed">ย้ายไฟล์ไปยังที่ของมันไม่ได้</string>
 </resources>

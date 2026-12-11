@@ -1153,4 +1153,7 @@
     <string name="studio_run_resume_title">チャプターが途中で止まりました</string>
     <string name="studio_trash_restore_files_stuck">一部のファイルを元に戻せなかったため、何も復元されていません。まだゴミ箱にあります。</string>
     <string name="studio_import_saving_slow">まだ保存しています。閉じてもかまいませんが、この取り込みは終わらないままになることがあります。</string>
+    <string name="download_https_only">安全な（HTTPS）ダウンロードのみ許可されています</string>
+    <string name="download_cancelled">ダウンロードは中止されました</string>
+    <string name="download_move_failed">ファイルを所定の場所に移せませんでした</string>
 </resources>

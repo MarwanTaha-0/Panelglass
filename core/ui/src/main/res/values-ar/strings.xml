@@ -1281,4 +1281,7 @@
     <string name="studio_export_format_cbz">CBZ</string>
     <string name="studio_export_format_zip">ZIP</string>
     <string name="studio_import_saving_slow">لسه بيحفظ. تقدر تخرج، بس الاستيراد ده ممكن يفضل ناقص.</string>
+    <string name="download_https_only">لا يُسمح إلا بالتنزيل الآمن (HTTPS)</string>
+    <string name="download_cancelled">اتلغى التنزيل</string>
+    <string name="download_move_failed">تعذّر نقل الملف إلى مكانه</string>
 </resources>

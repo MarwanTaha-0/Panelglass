@@ -1177,4 +1177,7 @@
     <string name="studio_run_resume_title">Un capítulo se quedó a medias</string>
     <string name="studio_trash_restore_files_stuck">No se pudieron devolver algunos de sus archivos, así que no se restauró nada. Sigue en la papelera.</string>
     <string name="studio_import_saving_slow">Todavía guardando. Puedes salir, pero esta importación puede quedarse sin terminar.</string>
+    <string name="download_https_only">Solo se permiten descargas seguras (HTTPS)</string>
+    <string name="download_cancelled">La descarga se canceló</string>
+    <string name="download_move_failed">No se pudo mover el archivo a su sitio</string>
 </resources>

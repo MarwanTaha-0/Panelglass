@@ -1177,4 +1177,7 @@
     <string name="studio_run_resume_title">एक अध्याय बीच में रुक गया</string>
     <string name="studio_trash_restore_files_stuck">इसकी कुछ फ़ाइलें वापस नहीं ले जाई जा सकीं, इसलिए कुछ भी बहाल नहीं हुआ। यह अब भी रीसायकल बिन में है।</string>
     <string name="studio_import_saving_slow">अभी भी सेव हो रहा है। आप बाहर जा सकते हैं, पर यह इम्पोर्ट अधूरा रह सकता है।</string>
+    <string name="download_https_only">सिर्फ़ सुरक्षित (HTTPS) डाउनलोड की अनुमति है</string>
+    <string name="download_cancelled">डाउनलोड रद्द हो गया</string>
+    <string name="download_move_failed">फ़ाइल को उसकी जगह नहीं ले जाया जा सका</string>
 </resources>

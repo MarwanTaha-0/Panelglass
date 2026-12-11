@@ -1213,4 +1213,7 @@
     <string name="private_exit_step_out">Leave for now</string>
     <string name="private_exit_close">Close completely</string>
     <string name="private_return_marker">Back to the private window</string>
+    <string name="download_https_only">Only secure (HTTPS) downloads are allowed</string>
+    <string name="download_cancelled">The download was cancelled</string>
+    <string name="download_move_failed">The file could not be moved into place</string>
 </resources>

@@ -1153,4 +1153,7 @@
     <string name="studio_run_resume_title">Một chương đã dừng giữa chừng</string>
     <string name="studio_trash_restore_files_stuck">Không chuyển lại được một số tệp của nó, nên chưa khôi phục gì cả. Nó vẫn ở trong thùng rác.</string>
     <string name="studio_import_saving_slow">Vẫn đang lưu. Bạn có thể rời đi, nhưng lần nhập này có thể còn dang dở.</string>
+    <string name="download_https_only">Chỉ cho phép tải xuống bảo mật (HTTPS)</string>
+    <string name="download_cancelled">Bản tải xuống đã bị hủy</string>
+    <string name="download_move_failed">Không chuyển được tệp vào chỗ của nó</string>
 </resources>

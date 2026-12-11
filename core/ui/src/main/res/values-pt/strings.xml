@@ -1177,4 +1177,7 @@
     <string name="studio_run_resume_title">Um capítulo parou no meio</string>
     <string name="studio_trash_restore_files_stuck">Alguns dos arquivos dele não puderam voltar para o lugar, então nada foi restaurado. Ele continua na lixeira.</string>
     <string name="studio_import_saving_slow">Ainda salvando. Você pode sair, mas esta importação pode ficar sem terminar.</string>
+    <string name="download_https_only">Só são permitidos downloads seguros (HTTPS)</string>
+    <string name="download_cancelled">O download foi cancelado</string>
+    <string name="download_move_failed">Não foi possível mover o arquivo para o lugar</string>
 </resources>

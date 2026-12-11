@@ -1153,4 +1153,7 @@
     <string name="studio_run_resume_title">有一个章节中途停下了</string>
     <string name="studio_trash_restore_files_stuck">它的部分文件没能移回原处，所以什么都没有还原。它还在回收站里。</string>
     <string name="studio_import_saving_slow">还在保存。你可以离开，但这次导入可能会停在那里没做完。</string>
+    <string name="download_https_only">只允许安全（HTTPS）下载</string>
+    <string name="download_cancelled">下载已取消</string>
+    <string name="download_move_failed">文件没能移到目标位置</string>
 </resources>

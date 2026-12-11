@@ -294,6 +294,12 @@ internal fun downloadText(text: String): String = when (text) {
     "Connection failed; tap Retry" -> stringResource(UiR.string.download_connection_failed)
     "Download incomplete; tap Retry" -> stringResource(UiR.string.download_incomplete)
     "Download failed" -> stringResource(UiR.string.download_failed)
+    // The download layer's own exceptions: its messages reach a model row the same way its status notes do.
+    "Only HTTPS downloads are allowed" -> stringResource(UiR.string.download_https_only)
+    "Download was cancelled" -> stringResource(UiR.string.download_cancelled)
+    "Could not move the file into place" -> stringResource(UiR.string.download_move_failed)
+    "Incomplete file" -> stringResource(UiR.string.download_incomplete)
+    "No download" -> stringResource(UiR.string.download_failed)
     else -> text
 }
 

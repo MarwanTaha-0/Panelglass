@@ -1225,4 +1225,7 @@
     <string name="studio_run_resume_title">Глава остановилась на середине</string>
     <string name="studio_trash_restore_files_stuck">Часть её файлов не удалось вернуть на место, поэтому ничего не восстановлено. Она всё ещё в корзине.</string>
     <string name="studio_import_saving_slow">Ещё сохраняю. Вы можете уйти, но импорт может остаться незаконченным.</string>
+    <string name="download_https_only">Разрешены только защищённые загрузки (HTTPS)</string>
+    <string name="download_cancelled">Загрузка была отменена</string>
+    <string name="download_move_failed">Не удалось переместить файл на место</string>
 </resources>

@@ -1177,4 +1177,7 @@
     <string name="studio_run_resume_title">Ein Kapitel ist mittendrin stehen geblieben</string>
     <string name="studio_trash_restore_files_stuck">Einige seiner Dateien konnten nicht zurückverschoben werden, deshalb wurde nichts zurückgelegt. Es liegt noch im Papierkorb.</string>
     <string name="studio_import_saving_slow">Speichert noch. Du kannst gehen, aber dieser Import bleibt dann vielleicht unfertig.</string>
+    <string name="download_https_only">Nur sichere Downloads (HTTPS) sind erlaubt</string>
+    <string name="download_cancelled">Der Download wurde abgebrochen</string>
+    <string name="download_move_failed">Die Datei konnte nicht an ihren Platz verschoben werden</string>
 </resources>
