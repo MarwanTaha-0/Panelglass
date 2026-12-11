@@ -306,7 +306,18 @@ class LocalLlmEngine(
         val fresh = withContext(Dispatchers.Default) {
             siblings().filter { it !== this@LocalLlmEngine }.forEach { it.release() }
             next = plan
-            runnerFactory()
+            // A load that fails (a file the runtime cannot map, a phone without the room) reaches the caller typed,
+            // which is what [TranslationEngine.translate] promises: a raw runtime exception is a crash the UI can only
+            // show as "something went wrong".
+            try {
+                runnerFactory()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: EngineException) {
+                throw e
+            } catch (e: Exception) {
+                throw EngineException(EngineFailure.Unavailable(id, "On-device model could not load: ${e::class.simpleName}"), e)
+            }
         }
         runner = fresh
         loaded = plan

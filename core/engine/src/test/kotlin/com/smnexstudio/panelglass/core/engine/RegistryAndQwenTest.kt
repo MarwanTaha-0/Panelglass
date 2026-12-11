@@ -197,6 +197,14 @@ class RegistryAndQwenTest {
         assertTrue(e?.failure is EngineFailure.ModelMissing)
     }
 
+    /** A runtime that dies while loading is a typed failure too, not an exception the caller has to catch blindly. */
+    @Test
+    fun aLoadThatFailsIsATypedFailure() = runBlocking {
+        qwen.runnerFactory = { throw IllegalStateException("no room for the model") }
+        val e = try { qwen.translate(TranslateRequest(items(1), Lang.JA, Lang.EN)); null } catch (e: EngineException) { e }
+        assertTrue("got ${e?.failure}", e?.failure is EngineFailure.Unavailable)
+    }
+
     @Test
     fun largeRequestsAreChunked() = runBlocking {
         val n = LocalLlmEngine.CHUNK * 2 + 3

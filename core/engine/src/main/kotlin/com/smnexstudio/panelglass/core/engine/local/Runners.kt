@@ -94,15 +94,19 @@ class LiteRtLmRunner(
             for (name in order) {
                 val started = System.currentTimeMillis()
                 val where = if (name == BackendPlans.GPU) Backend.GPU() else Backend.CPU(cpuThreads)
-                val e = Engine(EngineConfig(modelPath = modelPath, backend = where, maxNumTokens = maxTokens, cacheDir = cache))
+                // The constructor fails as readily as initialize does (a file the runtime cannot map, a phone without
+                // the room for it), and it used to sit outside the try: that failure ended the whole attempt list
+                // instead of moving on to the next backend.
+                var created: Engine? = null
                 try {
-                    e.initialize()
-                    loaded = e; used = name
+                    created = Engine(EngineConfig(modelPath = modelPath, backend = where, maxNumTokens = maxTokens, cacheDir = cache))
+                    created.initialize()
+                    loaded = created; used = name
                     android.util.Log.i(TAG, "LiteRT-LM loaded on $name in ${System.currentTimeMillis() - started} ms")
                     break
                 } catch (t: Exception) {
                     android.util.Log.w(TAG, "LiteRT-LM $name backend failed: ${t::class.simpleName}")
-                    runCatching { e.close() }
+                    runCatching { created?.close() }
                 }
             }
             if (loaded != null) break
