@@ -111,9 +111,14 @@ class RunGateTest {
     @Test fun theReaderLeavingWakesAnOnDeviceRun() = runBlocking {
         use.reader.value = true
         gate.pollMs = 60_000 // only the reader's change can end this wait in time
-        val waiting = async(Dispatchers.Default) { gate.await(qwen) {} }
-        delay(100)
+        val seen = mutableListOf<PauseReason?>()
+        val waiting = async(Dispatchers.Default) { gate.await(qwen) { synchronized(seen) { seen += it } } }
+        // Wait for the gate to say it is held by the reader, so the flip below is what wakes it. A fixed delay let the
+        // wait start after the flip, see an idle reader and return at once, passing without a wake ever happening.
+        withTimeout(5_000) { while (synchronized(seen) { seen.isEmpty() }) delay(10) }
+        assertEquals(listOf(PauseReason.READER), synchronized(seen) { seen.toList() })
         use.reader.value = false
         withTimeout(5_000) { waiting.await() }
+        assertEquals(listOf(PauseReason.READER, null), synchronized(seen) { seen.toList() })
     }
 }
