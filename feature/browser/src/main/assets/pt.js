@@ -109,6 +109,8 @@
         var rec = records[items[i].id];
         if (!rec || !rec.node.isConnected || rec.node.nodeValue !== rec.original) continue;
         var text = items[i].text;
+        // Nothing came back: keep the original rather than blanking the text on the page.
+        if (typeof text !== 'string' || text === '') { rec.shown = rec.original; continue; }
         var lead = rec.original.match(/^\s*/)[0], trail = rec.original.match(/\s*$/)[0];
         if (pad) {
           if (!lead && inlineNeighbour(rec.node, 'previousSibling') && /^[\w(“"'«]/.test(text)) lead = ' ';
