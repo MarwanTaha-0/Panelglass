@@ -153,6 +153,30 @@ class AppBackupTest {
         assertEquals(2, summary.series)
     }
 
+    @Test fun theStudiosRememberedEffectsStayOutOfTheFileAndOutOfARestore() = runBlocking {
+        val old = phone()
+        old.db.glossary().upsert(GlossaryEntry(seriesKey = GlossaryEntry.studioKey(7), source = "ドン", target = "بوم"))
+        old.db.seriesNotes().put(SeriesNotes(GlossaryEntry.studioKey(7), "An effect the Studio remembers."))
+        old.db.glossary().upsert(GlossaryEntry(seriesKey = "one.example/series", source = "ミナ", target = "Mina"))
+
+        val file = old.backup.create("1.2.3")
+        assertEquals(listOf("one.example/series"), file.glossary.map { it.seriesKey })
+        assertTrue("a Studio note is not a series the user saved", file.seriesNotes.isEmpty())
+
+        // A file written by a version that did keep them restores nothing under that key: on another install the id
+        // would name a manga the user never wrote those effects for.
+        val older = file.copy(
+            glossary = file.glossary + BackupTerm(GlossaryEntry.studioKey(9), "ドン", "دون"),
+            seriesNotes = listOf(BackupNotes(GlossaryEntry.studioKey(9), "Not this phone's series.")),
+        )
+        val new = phone()
+        new.backup.restore(older)
+
+        assertTrue(new.db.glossary().forSeries(GlossaryEntry.studioKey(9)).isEmpty())
+        assertTrue(new.db.seriesNotes().all().none { it.seriesKey == GlossaryEntry.studioKey(9) })
+        assertEquals(1, new.db.glossary().forSeries("one.example/series").size)
+    }
+
     @Test fun translationNotesAreReplacedOnlyWhenTheFileHasThem() = runBlocking {
         val p = phone()
         p.settings.setTranslationNotes("Mine.")

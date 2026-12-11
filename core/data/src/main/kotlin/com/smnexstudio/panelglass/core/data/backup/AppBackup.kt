@@ -100,17 +100,28 @@ class AppBackup @Inject constructor(
     /** The clock of [create]; swapped in tests. */
     internal var now: () -> Long = System::currentTimeMillis
 
-    /** Everything a backup holds, as it is now. Refused when the result is larger than this version can read back. */
+    /**
+     * Everything a backup holds, as it is now. Refused when the result is larger than this version can read back.
+     *
+     * The Studio's remembered effects are left out. Their scope is a manga id that only this phone's Studio knows, and
+     * the app deletes a finished batch's series ([com.smnexstudio.panelglass.core.data.repo.StudioRepository.deleteManga]),
+     * so a key in the file would be memory for a series the app no longer has. Restored on another install it is worse
+     * than useless: the id belongs to whatever manga that install numbered the same way, and the effects would be
+     * handed to it as its own.
+     */
     suspend fun create(appVersion: String): BackupFile = BackupFile(
         createdAt = now(),
         appVersion = appVersion,
         sites = db.sites().all().sortedBy { it.sortOrder }.map { s ->
             BackupSite(s.name, s.url, s.pinned, s.sortOrder, s.sourceLang?.name, s.targetLang?.name, s.engineId?.name, s.adBlockEnabled, s.hideAdBoxes, s.autoTranslate)
         },
-        glossary = db.glossary().all().map { BackupTerm(it.seriesKey, it.source, it.target, it.pronoun?.name) },
-        seriesNotes = db.seriesNotes().all().map { BackupNotes(it.seriesKey, it.notes) },
+        glossary = db.glossary().all().filterNot { it.seriesKey.isStudioKey() }.map { BackupTerm(it.seriesKey, it.source, it.target, it.pronoun?.name) },
+        seriesNotes = db.seriesNotes().all().filterNot { it.seriesKey.isStudioKey() }.map { BackupNotes(it.seriesKey, it.notes) },
         translationNotes = settings.current().translationNotes,
     ).also { encoded(it) }
+
+    /** Whether [this] is a scope the Studio files a series' remembered effects under, rather than one a site does. */
+    private fun String.isStudioKey() = startsWith(GlossaryEntry.STUDIO_PREFIX)
 
     /**
      * Writes [backup] to [out] a chunk at a time, so a stop lands between two chunks and never inside one. A stop
@@ -159,7 +170,8 @@ class AppBackup @Inject constructor(
      * is updated (it keeps its place in the list), others are added at the end; every address goes through
      * [WebUrl.https] and one that cannot be https is skipped. A term of the same series and source is updated, others
      * added; a series' notes are replaced by the backup's. The translation notes are replaced when the file has them.
-     * Every text is cut to the limit the app keeps on save.
+     * Every text is cut to the limit the app keeps on save. The Studio's remembered effects are skipped: their key is
+     * another install's manga id, which here would name a series the user never wrote them for.
      *
      * [stop] is asked inside the transaction, between its steps: the whole restore is one transaction, so a stop rolls
      * it back and leaves the phone with none of the file's rows, which is what "stopped" has to mean.
@@ -200,6 +212,7 @@ class AppBackup @Inject constructor(
 
             val glossary = db.glossary().all().associateBy { it.seriesKey to it.source }.toMutableMap()
             for (t in backup.glossary) {
+                if (t.seriesKey.trim().isStudioKey()) continue
                 val entry = GlossaryEntry(
                     seriesKey = t.seriesKey.trim().take(MAX_NAME_CHARS), source = t.source, target = t.target,
                     pronoun = enumOrNull<Pronoun>(t.pronoun),
@@ -214,6 +227,7 @@ class AppBackup @Inject constructor(
             if (stop?.asked() == true) throw BackupStopped()
 
             for (n in backup.seriesNotes) {
+                if (n.seriesKey.trim().isStudioKey()) continue
                 val key = n.seriesKey.trim().take(MAX_NAME_CHARS)
                 val text = n.notes.trim().take(TranslationNotes.MAX_CHARS)
                 if (key.isEmpty() || text.isEmpty()) continue
