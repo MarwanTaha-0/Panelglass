@@ -2,11 +2,11 @@ package com.smnexstudio.panelglass.feature.browser
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,6 +30,7 @@ import com.smnexstudio.panelglass.core.ui.R as UiR
  * Closing, which destroys the session, is drawn in the error colour; stepping out, which keeps it, carries the accent.
  * A thumb reaching for the last thing it read should not land on the one that wipes.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PrivateExitQuestion(onStepOut: () -> Unit, onClose: () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
@@ -43,9 +44,16 @@ internal fun PrivateExitQuestion(onStepOut: () -> Unit, onClose: () -> Unit) {
             fontFamily = Jakarta, fontSize = 12.5.sp, lineHeight = 17.sp, color = Tokens.InkSoft,
         )
         Spacer(Modifier.height(18.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+        // Two answers that must both be readable, so they wrap rather than compete for one line. In a plain Row the
+        // second one was measured into whatever the first left, which at 320 dp with a large font (or in Arabic, where
+        // the same words are longer) is nothing: the answer that keeps the session was drawn at zero width, and the only
+        // button left to tap was the one that throws it away.
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
             TextAction(stringResource(UiR.string.private_exit_close), Tokens.ErrorText, onClick = onClose)
-            Spacer(Modifier.width(4.dp))
             TextAction(stringResource(UiR.string.private_exit_step_out), Tokens.AccentTextOnYellow, onClick = onStepOut)
         }
     }
