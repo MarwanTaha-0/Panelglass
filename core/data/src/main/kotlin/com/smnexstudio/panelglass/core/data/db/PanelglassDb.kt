@@ -12,6 +12,7 @@ import com.smnexstudio.panelglass.core.model.HistoryEntry
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.SeriesNotes
 import com.smnexstudio.panelglass.core.model.SfxCacheEntry
+import com.smnexstudio.panelglass.core.model.SfxKeyChapter
 import com.smnexstudio.panelglass.core.model.Site
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.UserFont
@@ -24,12 +25,12 @@ import com.smnexstudio.panelglass.core.model.UserFont
  */
 object DbSchema {
     /** Bump this with the annotation; everything that needs the number reads it here. */
-    const val VERSION = 7
+    const val VERSION = 8
 }
 
 @Database(
     entities = [
-        Site::class, SfxCacheEntry::class, GlossaryEntry::class, HistoryEntry::class,
+        Site::class, SfxCacheEntry::class, SfxKeyChapter::class, GlossaryEntry::class, HistoryEntry::class,
         Manga::class, Chapter::class, StudioPage::class, Bubble::class, UserFont::class, SeriesNotes::class,
     ],
     version = DbSchema.VERSION,
@@ -39,6 +40,7 @@ object DbSchema {
 abstract class PanelglassDb : RoomDatabase() {
     abstract fun sites(): SiteDao
     abstract fun sfxCache(): SfxCacheDao
+    abstract fun sfxKeyChapter(): SfxKeyChapterDao
     abstract fun glossary(): GlossaryDao
     abstract fun seriesNotes(): SeriesNotesDao
     abstract fun history(): HistoryDao
@@ -47,7 +49,8 @@ abstract class PanelglassDb : RoomDatabase() {
 
     companion object {
         /** Every migration, in order. A version without a path here is rebuilt empty (`fallbackToDestructiveMigration`). */
-        val MIGRATIONS: Array<Migration> get() = arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+        val MIGRATIONS: Array<Migration> get() =
+            arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
     }
 }
 
@@ -99,5 +102,21 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
 val MIGRATION_6_7 = object : Migration(6, 7) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `sfx_cache` ADD COLUMN `at` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+/**
+ * 7 -> 8: a chapter's sound-effect keys are written down as they are cached, so deleting the chapter can take them.
+ *
+ * The cache's key is content, not a chapter, so the row cannot be found again from a chapter that is going: the text may
+ * have been edited since the translation, and what the engine read need never have been saved. The table is the record
+ * of what that chapter put there. No foreign key on purpose - a row left behind by a crash mid-delete costs one cache
+ * entry, while a cascade here would mean a delete of the chapter could take the cache row of another chapter that holds
+ * the same text.
+ */
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `sfx_key_chapter` (`key` TEXT NOT NULL, `chapterId` INTEGER NOT NULL, PRIMARY KEY(`key`, `chapterId`))")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_sfx_key_chapter_chapterId` ON `sfx_key_chapter` (`chapterId`)")
     }
 }

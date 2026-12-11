@@ -129,6 +129,7 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
         // The series' sound-effect translations go with it: they are the cache's, and a cache of a series nobody has any
         // more is exactly the kind of thing that piles up unseen.
         forgetSfx(bubbles, manga)
+        forgetRecordedSfx(chapters.map { it.id })
         var pageCount = pages.size
         val index = trash.load().toMutableList()
         // A chapter or a page deleted from this series earlier joins the series' own entry, so the trash never lists a
@@ -163,6 +164,7 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
             chapters = listOf(TrashedChapter(chapter, pages.map { p -> TrashedPage(p, bubbles.filter { it.pageId == p.id }) })),
         )
         dao.manga(chapter.mangaId)?.let { forgetSfx(bubbles, it) }
+        forgetRecordedSfx(listOf(chapter.id))
         var bytes = pages.sumOf { files.pageBytes(it.dir) }
         var pageCount = pages.size
         val index = trash.load().toMutableList()
@@ -200,6 +202,20 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
      * translation of a deleted chapter for ever, and it is a cache, so the cost of a wrong removal is one more
      * translation later, never anything the user wrote.
      */
+    /**
+     * Forgets the cache rows these chapters wrote down for themselves, by their own record rather than by guessing their
+     * keys from the text they hold now.
+     *
+     * Both go together in [deleteChapter] and friends: [forgetSfx] catches what a bubble still says, and this catches
+     * what was translated before the text changed.
+     */
+    private suspend fun forgetRecordedSfx(chapterIds: Collection<Long>) {
+        if (chapterIds.isEmpty()) return
+        val keys = chapterIds.flatMap { db.sfxKeyChapter().keysOf(it) }.distinct()
+        if (keys.isNotEmpty()) db.sfxCache().deleteKeys(keys)
+        db.sfxKeyChapter().deleteChapters(chapterIds.toList())
+    }
+
     private suspend fun forgetSfx(bubbles: List<Bubble>, manga: Manga) {
         val texts = bubbles.mapNotNull { it.sourceText.takeIf { t -> t.isNotBlank() } }.distinct()
         if (texts.isEmpty()) return
@@ -217,6 +233,7 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
         val chapters = pages.map { it.chapterId }.distinct().mapNotNull { dao.chapter(it) }
         if (chapters.isEmpty()) return@withLock
         dao.manga(chapters.first().mangaId)?.let { forgetSfx(bubbles, it) }
+        forgetRecordedSfx(chapters.map { it.id })
         val id = newTrashId()
         val snapshot = TrashSnapshot(
             chapters = chapters.map { c ->

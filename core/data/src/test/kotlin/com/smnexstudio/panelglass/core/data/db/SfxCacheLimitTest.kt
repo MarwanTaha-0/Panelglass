@@ -75,6 +75,61 @@ class SfxCacheLimitTest {
         assertEquals(5000, sfx.count())
     }
 
+    /**
+     * A row the cap throws away takes its chapter's record with it.
+     *
+     * The record says what the cache holds for a chapter; once the row is gone the record would be a line nobody can act
+     * on, and a table that grows every time the cap is reached.
+     */
+    @Test fun aTrimmedRowTakesItsRecordWithIt() = runBlocking<Unit> {
+        clock = now - day
+        val doomed = "t0|JA|EN"
+        sfx.store(mapOf(doomed to "قديم"))
+        sfx.record(chapterId = 1, keys = listOf(doomed))
+        assertEquals(listOf(doomed), db.sfxKeyChapter().keysOf(1))
+
+        // Five thousand newer rows: the cap keeps the newest, so the row written a day earlier is the one that goes.
+        clock = now
+        sfx.store((1..5000).associate { "t$it|JA|EN" to "x$it" })
+
+        assertEquals(5000, sfx.count())
+        assertTrue("the record went with the row", db.sfxKeyChapter().keysOf(1).isEmpty())
+    }
+
+    /** A phone left alone for a month holds expired rows until the next write; they are neither served nor counted. */
+    @Test fun aRowOlderThanAMonthIsNotServedAndNotCounted() = runBlocking<Unit> {
+        sfx.store(mapOf("old|JA|EN" to "قديم"))
+        assertEquals(1, sfx.count())
+
+        clock = now + 31 * day
+
+        assertTrue(sfx.lookup(listOf("old|JA|EN")).isEmpty())
+        assertEquals(0, sfx.count())
+    }
+
+    /**
+     * A chapter takes the keys it recorded with it, even when nothing it holds now would produce them.
+     *
+     * This chapter has no bubbles at all, so nothing in it can be read back into a key: the only thing that ties the
+     * cache row to it is the record written when the translation was made.
+     */
+    @Test fun aDeletedChapterTakesTheKeysItRecorded() = runBlocking<Unit> {
+        val mangaId = repo.createManga(Manga(title = "M", srcLang = Lang.JA, tgtLang = Lang.EN))
+        val (rel, dir) = files.newPageDir()
+        File(dir, "original.png").writeText("art")
+        val page = StudioPage(chapterId = 0, index = 0, file = "$rel/original.png", width = 10, height = 20)
+        val chapterId = repo.import(ImportTarget.NewChapter(mangaId, Chapter(mangaId = 0, number = 1f)), listOf(page))
+        val key = SfxCacheEntry.keyOf(TextNorm.sfxKey("ドン"), Lang.JA, Lang.EN)
+        sfx.store(mapOf(key to "بوم"))
+        sfx.record(chapterId, listOf(key))
+        assertEquals(1, sfx.count())
+
+        repo.deleteChapter(db.studio().chapter(chapterId)!!)
+
+        assertEquals(0, sfx.count())
+        assertTrue("the record goes with the chapter", db.sfxKeyChapter().keysOf(chapterId).isEmpty())
+    }
+
     /** A deleted chapter takes its own sound effects: they are the cache's, and nothing else will ever ask for them. */
     @Test fun aDeletedChapterTakesItsSoundEffectsWithIt() = runBlocking<Unit> {
         val mangaId = repo.createManga(Manga(title = "M", srcLang = Lang.JA, tgtLang = Lang.EN))

@@ -50,6 +50,11 @@ class TranslateJob(
      * one (the reader's viewport, a Studio page), and nothing else is coming to join it.
      */
     val immediate: Boolean = false,
+    /**
+     * The Studio chapter this page belongs to, when there is one: the keys this call writes to the sound-effect cache are
+     * recorded against it, so deleting the chapter can take them. The reader has no chapter and leaves it null.
+     */
+    val chapterId: Long? = null,
 )
 
 /** A region's translation, and what the engine read when the region was [TextRegion.unread]. */
@@ -155,6 +160,9 @@ class BatchingTranslator @Inject constructor(
             store[SfxCacheEntry.keyOf(TextNorm.sfxKey(read), cfg.src, cfg.tgt)] = r.text
         }
         sfxCache.store(store)
+        // The key is known here and nowhere else: it is the text the engine read, which may be edited afterwards and may
+        // never have been saved anywhere. A chapter that is deleted later asks for its record, not for its text.
+        job.chapterId?.let { sfxCache.record(it, store.keys) }
         return out.toList()
     }
 

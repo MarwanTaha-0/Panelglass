@@ -449,7 +449,9 @@ class StudioTranslatorTest {
             return TextRegion(bbox = rect, kind = kind, text = "boxed", lines = listOf(TextLine(rect, "boxed")), container = rect)
         }
 
-        override suspend fun translate(bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, prior: List<ContextPair>): TranslationPipeline.StudioTranslation {
+        override suspend fun translate(
+            bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, prior: List<ContextPair>, chapterId: Long?,
+        ): TranslationPipeline.StudioTranslation {
             val n = name(bitmap)
             log += "translate $n"
             priors += prior

@@ -350,6 +350,8 @@ class TranslationPipeline @Inject constructor(
     private suspend fun translateGroups(
         regions: MutableList<TextRegion>, crops: Map<Int, Bitmap>, cfg: TranslateConfig, priorContext: List<ContextPair>,
         started: Long, onStage: (Stage) -> Unit, timeoutMs: Long = stageTimeoutMs,
+        /** The Studio chapter this page belongs to: what the cache is asked to forget when that chapter goes. */
+        chapterId: Long? = null,
         onGroup: suspend (group: List<Int>, translated: Array<String?>) -> Unit,
     ): GroupsOutcome {
         val groups = if (cfg.engineId.isLocalLlm && regions.size > LOCAL_GROUP)
@@ -360,7 +362,7 @@ class TranslationPipeline @Inject constructor(
         for (group in groups) {
             val groupCrops = group.withIndex().mapNotNull { (k, idx) -> crops[idx]?.let { k to it } }.toMap()
             val job = TranslateJob(
-                "", cfg, group.map { regions[it] }, groupCrops, context, immediate = true,
+                "", cfg, group.map { regions[it] }, groupCrops, context, immediate = true, chapterId = chapterId,
             )
             // The stage flips, and the clock starts, only once this image holds a permit and the warm-up is over:
             // an image still queued has spent nothing, so Stop and engine changes may still cancel it.
@@ -414,6 +416,8 @@ class TranslationPipeline @Inject constructor(
      */
     suspend fun translateRegions(
         bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, priorContext: List<ContextPair> = emptyList(),
+        /** The chapter this page belongs to, so the sound-effect keys this page caches are recorded against it. */
+        chapterId: Long? = null,
     ): StudioTranslation = withContext(Dispatchers.Default) {
         if (regions.isEmpty()) return@withContext StudioTranslation(emptyList(), emptyList(), priorContext)
         val src = PageSource.of(bitmap)
@@ -427,7 +431,10 @@ class TranslationPipeline @Inject constructor(
             val started = System.currentTimeMillis()
             // A Studio run is a batch nobody watches page by page: a slow on-device model (the CPU on a small phone) may
             // take minutes for a group, which is still progress. The reader keeps its tight cap.
-            val out = translateGroups(work, crops, series.resolve(cfg), priorContext, started, onStage = {}, timeoutMs = STUDIO_TIMEOUT_MS) { _, _ -> }
+            val out = translateGroups(
+                work, crops, series.resolve(cfg), priorContext, started, onStage = {}, timeoutMs = STUDIO_TIMEOUT_MS,
+                onGroup = { _, _ -> }, chapterId = chapterId,
+            )
             // Durations only (no text).
             android.util.Log.i(TAG, "studio ${cfg.engineId.name}: translate=${out.translateMs}ms regions=${work.size} groups=${out.groups}")
             StudioTranslation(work, out.translated.toList(), out.context)

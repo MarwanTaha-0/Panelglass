@@ -1,10 +1,12 @@
 package com.smnexstudio.panelglass.core.data.repo
 
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
+import com.smnexstudio.panelglass.core.data.db.SFX_KEEP_MS
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.HistoryEntry
 import com.smnexstudio.panelglass.core.model.SeriesNotes
 import com.smnexstudio.panelglass.core.model.SfxCacheEntry
+import com.smnexstudio.panelglass.core.model.SfxKeyChapter
 import com.smnexstudio.panelglass.core.model.Site
 import com.smnexstudio.panelglass.core.model.TranslationNotes
 import kotlinx.coroutines.flow.Flow
@@ -36,7 +38,8 @@ class SfxCacheRepository @Inject constructor(private val db: PanelglassDb) {
     internal var now: () -> Long = System::currentTimeMillis
 
     suspend fun lookup(keys: Collection<String>): Map<String, String> =
-        if (keys.isEmpty()) emptyMap() else db.sfxCache().getAll(keys.toList()).associate { it.key to it.translated }
+        if (keys.isEmpty()) emptyMap()
+        else db.sfxCache().getAllSince(keys.toList(), now() - SFX_KEEP_MS).associate { it.key to it.translated }
 
     /**
      * Writes [entries] with the time they were cached, and applies the cache's limits in the same transaction: a row older
@@ -54,8 +57,20 @@ class SfxCacheRepository @Inject constructor(private val db: PanelglassDb) {
         if (keys.isNotEmpty()) db.sfxCache().deleteKeys(keys.toList())
     }
 
-    /** How many rows the cache holds: what Settings shows. */
-    suspend fun count(): Int = db.sfxCache().count()
+    /**
+     * Writes down that [chapterId] put these keys in the cache.
+     *
+     * The cache's key is the text plus the two languages, so nothing can find these rows again once the chapter is
+     * going: the text may be edited after the translation, and what the engine read need never have been saved. This is
+     * the only record of what the chapter is responsible for, and it is written when the translation is made.
+     */
+    suspend fun record(chapterId: Long, keys: Collection<String>) {
+        if (keys.isEmpty()) return
+        db.sfxKeyChapter().put(keys.map { SfxKeyChapter(it, chapterId) })
+    }
+
+    /** How many rows the cache holds inside its month: what Settings shows, never a number the cache would not serve. */
+    suspend fun count(): Int = db.sfxCache().countSince(now() - SFX_KEEP_MS)
 
     suspend fun clear() = db.sfxCache().clear()
 }

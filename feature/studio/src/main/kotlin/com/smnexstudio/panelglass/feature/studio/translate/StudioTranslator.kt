@@ -237,7 +237,10 @@ class StudioTranslator @Inject constructor(
         val loaded = loader.load(repo.files.file(page.file), cfg.pagePixelBudget)
             ?: return@withLock EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)
         try {
-            val out = stages.translate(loaded.bitmap, listOf(RegionScale.scale(regionOf(bubble), loaded.scale)), cfg, contextOf(all.takeWhile { it.id != bubbleId }))
+            val out = stages.translate(
+                loaded.bitmap, listOf(RegionScale.scale(regionOf(bubble), loaded.scale)), cfg,
+                contextOf(all.takeWhile { it.id != bubbleId }), chapterId = page.chapterId,
+            )
             repo.saveTranslation(page, listOf(applied(bubble, out, 0, loaded.scale)))
             null
         } catch (e: EngineException) {
@@ -274,7 +277,10 @@ class StudioTranslator @Inject constructor(
             val saved = bubble.copy(id = id)
             val failure = try {
                 val prior = contextOf(repo.bubbleList(pageId).filter { !it.ignored && it.id != id })
-                val out = stages.translate(loaded.bitmap, listOf(RegionScale.scale(regionOf(saved), loaded.scale)), cfg, prior)
+                val out = stages.translate(
+                    loaded.bitmap, listOf(RegionScale.scale(regionOf(saved), loaded.scale)), cfg, prior,
+                    chapterId = page.chapterId,
+                )
                 repo.saveTranslation(repo.getPage(pageId) ?: page, listOf(applied(saved, out, 0, loaded.scale)))
                 null
             } catch (e: EngineException) {
@@ -464,7 +470,7 @@ class StudioTranslator @Inject constructor(
             ?: throw EngineException(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE))
         val out = try {
             val regions = bubbles.map { RegionScale.scale(regionOf(it), loaded.scale) }
-            stages.translate(loaded.bitmap, regions, cfg, prior)
+            stages.translate(loaded.bitmap, regions, cfg, prior, chapterId = page.chapterId)
         } finally {
             loaded.bitmap.recycle()
         }

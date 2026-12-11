@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.model
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import kotlinx.serialization.Serializable
 
@@ -97,6 +98,16 @@ data class SfxCacheEntry(
         fun keyOf(normalized: String, src: Lang, tgt: Lang) = "$normalized|${src.code}|${tgt.code}"
     }
 }
+
+/**
+ * One sound-effect translation the cache holds for one chapter, written down when it is made.
+ *
+ * The cache's key is the text plus the two languages, so it cannot be worked out again from a chapter that is about to
+ * be deleted: the bubble's text may have been edited since, and the text the engine read need never have been saved
+ * anywhere. The key is recorded here as it is written, and the row goes with the chapter.
+ */
+@Entity(tableName = "sfx_key_chapter", primaryKeys = ["key", "chapterId"], indices = [Index("chapterId")])
+data class SfxKeyChapter(val key: String, val chapterId: Long)
 
 /**
  * A name or term always rendered the same way in one series. A character's entry may carry the [pronoun] the source

@@ -723,7 +723,7 @@ class StudioBatchRunnerTest {
         }
 
         override suspend fun translate(
-            bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, prior: List<ContextPair>,
+            bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, prior: List<ContextPair>, chapterId: Long?,
         ): TranslationPipeline.StudioTranslation {
             val n = name(bitmap)
             log += "translate $n"

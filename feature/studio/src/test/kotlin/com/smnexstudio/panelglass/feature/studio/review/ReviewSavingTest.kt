@@ -225,7 +225,9 @@ class ReviewSavingTest {
 
     private object NoStages : StudioStages {
         override suspend fun detect(bitmap: Bitmap, cfg: TranslateConfig): List<TextRegion> = error("not used")
-        override suspend fun translate(bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, prior: List<ContextPair>): TranslationPipeline.StudioTranslation = error("not used")
+        override suspend fun translate(
+            bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, prior: List<ContextPair>, chapterId: Long?,
+        ): TranslationPipeline.StudioTranslation = error("not used")
         override suspend fun read(bitmap: Bitmap, rect: IntRect, cfg: TranslateConfig, kind: RegionKind): TextRegion = error("not used")
         override fun clean(bitmap: Bitmap, bubbles: List<Bubble>, strokes: List<BrushStroke>): Bitmap = bitmap.copy(Bitmap.Config.ARGB_8888, false)
     }

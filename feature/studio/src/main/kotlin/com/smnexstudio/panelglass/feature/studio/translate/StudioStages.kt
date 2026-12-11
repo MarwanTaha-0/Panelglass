@@ -33,8 +33,16 @@ interface StudioStages {
     /** Detects and reads a page (regions in reading order, page pixels). */
     suspend fun detect(bitmap: Bitmap, cfg: TranslateConfig): List<TextRegion>
 
-    /** Translates a page's regions; throws [com.smnexstudio.panelglass.core.model.EngineException] on an engine failure. */
-    suspend fun translate(bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, prior: List<ContextPair>): TranslationPipeline.StudioTranslation
+    /**
+     * Translates a page's regions; throws [com.smnexstudio.panelglass.core.model.EngineException] on an engine failure.
+     *
+     * [chapterId] is the chapter the page belongs to: the sound-effect translations this call caches are recorded
+     * against it, so deleting the chapter can take them. Null records nothing.
+     */
+    suspend fun translate(
+        bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, prior: List<ContextPair>,
+        chapterId: Long? = null,
+    ): TranslationPipeline.StudioTranslation
 
     /** Reads the text inside [rect] (bitmap pixels) as one region of [kind]. */
     suspend fun read(bitmap: Bitmap, rect: IntRect, cfg: TranslateConfig, kind: RegionKind): TextRegion
@@ -70,8 +78,9 @@ class PipelineStages @Inject constructor(
     override suspend fun read(bitmap: Bitmap, rect: IntRect, cfg: TranslateConfig, kind: RegionKind) =
         pipeline.readStudioRegion(bitmap, rect, cfg, kind)
     override suspend fun detect(bitmap: Bitmap, cfg: TranslateConfig) = pipeline.detectStudioPage(bitmap, cfg)
-    override suspend fun translate(bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, prior: List<ContextPair>) =
-        pipeline.translateRegions(bitmap, regions, cfg, prior)
+    override suspend fun translate(
+        bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, prior: List<ContextPair>, chapterId: Long?,
+    ) = pipeline.translateRegions(bitmap, regions, cfg, prior, chapterId = chapterId)
 }
 
 /** A page decoded for analysis, and how much it was shrunk to fit the pixel budget ([scale] ≤ 1). */

@@ -11,6 +11,7 @@ import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.HistoryEntry
 import com.smnexstudio.panelglass.core.model.SeriesNotes
 import com.smnexstudio.panelglass.core.model.SfxCacheEntry
+import com.smnexstudio.panelglass.core.model.SfxKeyChapter
 import com.smnexstudio.panelglass.core.model.Site
 import kotlinx.coroutines.flow.Flow
 
@@ -49,6 +50,17 @@ interface SfxCacheDao {
     @Query("SELECT * FROM sfx_cache WHERE `key` IN (:keys)")
     suspend fun getAll(keys: List<String>): List<SfxCacheEntry>
 
+    /**
+     * The rows of [keys] that are still inside the cache's month.
+     *
+     * The age limit is applied when the cache is written, so a phone that is not used for a month still holds rows that
+     * expired in the meantime: serving them would hand back a translation the cache says it no longer keeps, and the
+     * count on Settings would disagree with the limit. The cut-off is passed in, so the cache's own clock is the one
+     * that decides.
+     */
+    @Query("SELECT * FROM sfx_cache WHERE `key` IN (:keys) AND `at` >= :cutoff")
+    suspend fun getAllSince(keys: List<String>, cutoff: Long): List<SfxCacheEntry>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putAll(entries: List<SfxCacheEntry>)
 
@@ -68,6 +80,10 @@ interface SfxCacheDao {
     @Query("SELECT COUNT(*) FROM sfx_cache")
     suspend fun count(): Int
 
+    /** How many of them are inside the month: what Settings shows, so the number and the limit agree. */
+    @Query("SELECT COUNT(*) FROM sfx_cache WHERE `at` >= :cutoff")
+    suspend fun countSince(cutoff: Long): Int
+
     /**
      * Writes [entries] and applies both limits in the same transaction, so the cache cannot grow past them and there is
      * no sweep to remember: a month of rows, and the newest [SFX_LIMIT] of those.
@@ -77,10 +93,36 @@ interface SfxCacheDao {
         putAll(entries)
         deleteOlderThan(now - SFX_KEEP_MS)
         trim()
+        // A row that just went took its chapter's record with it: the record is about what the cache holds, and a key
+        // nobody caches any more would otherwise sit in the table for ever, growing it one trim at a time.
+        deleteOrphanRecords()
     }
+
+    /** Drops the chapter records of keys the cache no longer holds. Runs inside [put]'s transaction, with the trim. */
+    @Query("DELETE FROM sfx_key_chapter WHERE `key` NOT IN (SELECT `key` FROM sfx_cache)")
+    suspend fun deleteOrphanRecords()
 
     @Query("DELETE FROM sfx_cache")
     suspend fun clear()
+}
+
+/**
+ * The keys one chapter put in the sound-effect cache, as they were written.
+ *
+ * The cache's own key is content, not a chapter, so a chapter that is being deleted cannot work its keys out again: the
+ * bubble's text may have been edited, and what the engine read need never have been saved. This table is that record.
+ */
+@Dao
+interface SfxKeyChapterDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun put(rows: List<SfxKeyChapter>)
+
+    /** The keys one chapter recorded, when that chapter goes. */
+    @Query("SELECT `key` FROM sfx_key_chapter WHERE chapterId = :chapterId")
+    suspend fun keysOf(chapterId: Long): List<String>
+
+    @Query("DELETE FROM sfx_key_chapter WHERE chapterId IN (:chapterIds)")
+    suspend fun deleteChapters(chapterIds: List<Long>)
 }
 
 @Dao
