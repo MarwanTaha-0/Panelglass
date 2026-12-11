@@ -150,7 +150,10 @@ class BatchingTranslator @Inject constructor(
         val mine = pending.map { it.second }.distinct()
         enqueue(cfg.engineId, mine, job.immediate)
         try {
-            for ((i, p) in pending) out[i] = p.result.await()
+            // A blank answer is no translation, not the source: lettered, the original went back onto the page in the
+            // target's font, and it was fed back as the next group's continuity context. Left null, the region stays
+            // as drawn. (A region the engine read and found nothing legible in is blank for the same reason.)
+            for ((i, p) in pending) out[i] = p.result.await().takeIf { it.text.isNotBlank() }
         } catch (e: CancellationException) {
             withdraw(cfg.engineId, mine)
             throw e
@@ -257,7 +260,8 @@ class BatchingTranslator @Inject constructor(
                 val result = engine.translate(req).associateBy { it.i }
                 batch.forEachIndexed { idx, p ->
                     val got = result[idx]
-                    p.result.complete(Reading(got?.text?.takeIf { it.isNotBlank() } ?: p.item.text, got?.source))
+                    // Exactly what the engine wrote: an empty answer stays empty and the caller drops it.
+                    p.result.complete(Reading(got?.text.orEmpty(), got?.source))
                 }
                 return
             } catch (e: CancellationException) {

@@ -97,6 +97,11 @@ class BatchingTranslatorTest {
         override suspend fun complete(prompt: ChatPrompt): String = throw IllegalStateException("runtime died")
     }
 
+    /** A model that answers nothing at all: the shape of "no translation for this bubble". */
+    private class BlankRunner : LlmRunner {
+        override suspend fun complete(chat: ChatPrompt): String = ""
+    }
+
     @Test
     fun onDeviceModelGetsOneImagePerCall() = runBlocking {
         val runner = EchoRunner()
@@ -195,5 +200,12 @@ class BatchingTranslatorTest {
             assertTrue(system.contains("{i, source, text} for items with \"read\": true"))
             assertTrue(!system.contains("no extra keys"))
         } finally { server.shutdown() }
+    }
+
+    /** An item the engine answered with an empty string came back as the source and was lettered as if translated. */
+    @Test
+    fun anEmptyAnswerLeavesTheBubbleAsDrawnInsteadOfTheSource() = runBlocking {
+        qwen.runnerFactory = { BlankRunner() }
+        assertEquals(listOf<String?>(null), translator.translate(job("A", "甲")))
     }
 }

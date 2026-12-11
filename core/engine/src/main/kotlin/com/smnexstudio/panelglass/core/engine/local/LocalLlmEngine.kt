@@ -211,7 +211,9 @@ class LocalLlmEngine(
         val text = run(r, LocalPrompt.plain(item, req)) { t -> t.isNotBlank() && t.trimStart().contains('\n') || t.length > cap }
             .trim().lines().firstOrNull { it.isNotBlank() }?.trim()
             ?.let { LocalPrompt.withoutStrayScript(LocalPrompt.withoutSource(it, item.text, req.tgt), req.tgt) } ?: ""
-        return text.ifEmpty { item.text }
+        // Nothing usable came back: an empty answer leaves the bubble as drawn. Returning the source here lettered the
+        // original into the bubble in the target's font, and passed it on as continuity context.
+        return text
     }
 
     private suspend fun run(r: LlmRunner, prompt: ChatPrompt, done: (String) -> Boolean): String = withContext(Dispatchers.Default) {
