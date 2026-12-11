@@ -1,5 +1,7 @@
 package com.smnexstudio.panelglass.feature.settings
 
+import com.smnexstudio.panelglass.core.ui.numberedString
+import com.smnexstudio.panelglass.core.ui.numberedPlural
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -60,7 +62,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.ui.uiName
@@ -266,11 +267,11 @@ internal tailrec fun Context.findActivity(): Activity? = when (this) {
 internal fun blockListAge(updatedAt: Long): String {
     if (updatedAt <= 0) return stringResource(UiR.string.blocklist_none)
     val h = ((System.currentTimeMillis() - updatedAt) / 3_600_000).toInt()
-    return if (h < 1) stringResource(UiR.string.blocklist_now) else pluralStringResource(UiR.plurals.blocklist_hours, h, h)
+    return if (h < 1) stringResource(UiR.string.blocklist_now) else numberedPlural(UiR.plurals.blocklist_hours, h, h)
 }
 
 @Composable
-internal fun mb(bytes: Long): String = stringResource(UiR.string.size_mb, Math.round(bytes / 1048576.0).toInt())
+internal fun mb(bytes: Long): String = numberedString(UiR.string.size_mb, Math.round(bytes / 1048576.0).toInt())
 
 /** Joins a subtitle with an optional note, " · " between them. */
 private fun withNote(text: String, note: String?) = if (note == null) text else "$text · $note"
@@ -476,7 +477,7 @@ internal fun StudioStorage(list: List<MangaStorage>?, onDelete: (MangaStorage) -
                     if (i > 0) CardDivider()
                     ActionRow(
                         m.manga.title,
-                        pluralStringResource(UiR.plurals.studio_chapters, m.chapters, m.chapters) + " · " +
+                        numberedPlural(UiR.plurals.studio_chapters, m.chapters, m.chapters) + " · " +
                             westernFileSize(context, m.bytes),
                         stringResource(UiR.string.action_delete), Tokens.ErrorText, onAction = { onDelete(m) },
                     )
@@ -496,8 +497,8 @@ internal fun DeleteMangaDialog(m: MangaStorage, onDismiss: () -> Unit, onConfirm
         Text(
             stringResource(
                 UiR.string.settings_studio_delete_message,
-                pluralStringResource(UiR.plurals.studio_chapters, m.chapters, m.chapters),
-                pluralStringResource(UiR.plurals.studio_pages, m.pages, m.pages),
+                numberedPlural(UiR.plurals.studio_chapters, m.chapters, m.chapters),
+                numberedPlural(UiR.plurals.studio_pages, m.pages, m.pages),
                 westernFileSize(context, m.bytes),
             ),
             style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft,
