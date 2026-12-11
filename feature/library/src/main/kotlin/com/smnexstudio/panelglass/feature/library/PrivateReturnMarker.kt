@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -35,11 +37,15 @@ import com.smnexstudio.panelglass.core.ui.R as UiR
  * screen for anyone glancing at the phone: the bar says what it does, and the window it opens is where the page is
  * named.
  *
+ * The X on the right is the one close that does not ask. From outside the window there is nothing on screen to come
+ * back to, so a question would only stand between him and the wipe he asked for; the reader's own X is the one that
+ * asks, because there a mistap costs a page.
+ *
  * Pulled out of the screen so it can be drawn on its own in a frame, the way the exit question was: this row is the
  * only thing standing between a stepped-out session and a wiped one, and it has never been looked at.
  */
 @Composable
-internal fun PrivateReturnMarker(url: String, onClick: () -> Unit) {
+internal fun PrivateReturnMarker(url: String, onClick: () -> Unit, onClose: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
             .clip(RoundedCornerShape(12.dp)).background(Tokens.Ink)
@@ -54,11 +60,13 @@ internal fun PrivateReturnMarker(url: String, onClick: () -> Unit) {
             tint = Tokens.Yellow, modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.size(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                stringResource(UiR.string.private_return_marker),
-                fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 13.sp, color = Tokens.Bg,
-            )
+        Text(
+            stringResource(UiR.string.private_return_marker),
+            fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 13.sp, color = Tokens.Bg,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) {
+            Icon(Icons.Outlined.Close, contentDescription = stringResource(UiR.string.cd_private_close), tint = Tokens.Yellow, modifier = Modifier.size(18.dp))
         }
     }
 }

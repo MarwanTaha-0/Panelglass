@@ -83,6 +83,8 @@ fun LibraryScreen(
     onOpenSite: (Site) -> Unit,
     /** The private window, opened from the field or its button: it keeps nothing and is dark on purpose. */
     onOpenPrivate: (url: String) -> Unit = {},
+    /** Closing a parked session from here wipes it at once, with no question: the caller owns the wipe. */
+    onClosePrivate: () -> Unit = {},
     vm: LibraryViewModel = hiltViewModel(),
 ) {
     val sites by vm.siteList.collectAsStateWithLifecycle()
@@ -169,7 +171,7 @@ fun LibraryScreen(
         // over a page he is still holding. A fresh window starts once the parked one is closed.
         val parked = parkedPrivate
         val onEntryTap = { if (parked != null) onOpenPrivate(parked) else openTyped() }
-        parked?.let { url -> PrivateReturnMarker(url) { onOpenPrivate(url) } }
+        parked?.let { url -> PrivateReturnMarker(url, onClick = { onOpenPrivate(url) }, onClose = onClosePrivate) }
         SearchField(
             value = query, onValueChange = { query = it }, placeholder = stringResource(UiR.string.library_search),
             onGo = { if (looksLikeUrl(query)) onOpen(query) else openTyped() },

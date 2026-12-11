@@ -12,6 +12,7 @@ import com.smnexstudio.panelglass.core.engine.local.ModelStores
 import com.smnexstudio.panelglass.core.engine.local.LocalModel
 import com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore
 import com.smnexstudio.panelglass.core.data.cache.PatchCache
+import com.smnexstudio.panelglass.feature.browser.PrivateWipePending
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.model.ModelState
 import kotlinx.coroutines.CoroutineScope
@@ -63,6 +64,9 @@ class PanelglassApp : Application() {
         // so the store is emptied again here, before anything can read it: the pages of a window that no longer exists
         // are gone by the time the app can show anything.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { privatePatches.clear() }
+        // The same rule for the rest of a close: if the app died while a parked session was being wiped, the marker
+        // is still on disk, and the surfaces it owes are wiped again here before anything can read them.
+        PrivateWipePending.settle(this) { CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { privatePatches.clear() } }
         // The page cache cap follows Settings › Storage: applied at every start, and the moment he moves it.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             settingsRepo.settings.map { it.pageCacheMb }.distinctUntilChanged()

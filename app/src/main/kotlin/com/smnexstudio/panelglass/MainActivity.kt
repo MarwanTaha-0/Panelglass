@@ -61,6 +61,7 @@ import com.smnexstudio.panelglass.core.ui.PillNavBar
 import com.smnexstudio.panelglass.feature.browser.ReaderScreen
 import com.smnexstudio.panelglass.feature.browser.ReaderWarmup
 import com.smnexstudio.panelglass.feature.library.HistoryScreen
+import com.smnexstudio.panelglass.feature.browser.PrivateWipePending
 import com.smnexstudio.panelglass.feature.library.LibraryScreen
 import com.smnexstudio.panelglass.feature.settings.SettingsScreen
 import com.smnexstudio.panelglass.feature.studio.ChapterScreen
@@ -94,12 +95,15 @@ import com.smnexstudio.panelglass.core.data.update.AppUpdates
 import com.smnexstudio.panelglass.core.model.PrivateWindowTint
 import com.smnexstudio.panelglass.core.model.Settings
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var settingsRepo: SettingsRepository
+    @Inject @com.smnexstudio.panelglass.core.data.cache.PrivatePatches lateinit var privatePatches: com.smnexstudio.panelglass.core.data.cache.PatchCache
     @Inject lateinit var readerWarmup: ReaderWarmup
     @Inject lateinit var updates: AppUpdates
     @Inject lateinit var studioTranslator: StudioTranslator
@@ -399,6 +403,15 @@ private fun PanelglassMain(
                             onOpenPrivate = { url ->
                                 PrivateWindowSession.open(url)
                                 nav.navigate(Routes.privateWindow())
+                            },
+                            onClosePrivate = {
+                                // His call: from outside the window the close is immediate and wipes, with no
+                                // question. The wipe runs here because the parked window's WebView is already gone;
+                                // the marker it leaves makes a kill mid-close finish the job at the next start.
+                                PrivateWindowSession.clearParked()
+                                PrivateWipePending.closeParked(this) {
+                                    CoroutineScope(Dispatchers.IO).launch { privatePatches.clear() }
+                                }
                             },
                         )
                     }

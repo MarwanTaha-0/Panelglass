@@ -63,6 +63,7 @@ class LibraryScreenTest {
     private lateinit var history: HistoryRepository
     private lateinit var settings: SettingsRepository
     private val opened = mutableListOf<String>()
+    private var closedPrivate = 0
 
     @Before fun setUp() {
         // The parked page lives in a process-wide object, so a test that parks one must not leak it into the next.
@@ -94,7 +95,7 @@ class LibraryScreenTest {
         compose.setContent {
             LibraryScreen(
                 onOpen = { opened += "url $it" }, onOpenSite = { opened += "site ${it.url}" },
-                onOpenPrivate = { opened += "private $it" }, vm = vm,
+                onOpenPrivate = { opened += "private $it" }, onClosePrivate = { closedPrivate++ }, vm = vm,
             )
         }
         return vm
@@ -252,5 +253,13 @@ class LibraryScreenTest {
         compose.onNode(hasSetTextAction()).performTextInput("https://other.example")
         compose.onNodeWithContentDescription(s(UiR.string.cd_private_closed)).tap()
         assertEquals(listOf("private https://other.example"), opened)
+    }
+
+    @Test fun theCloseOnTheMarkerRowClosesTheParkedSessionWithoutOpeningAnything() {
+        PrivateWindowSession.stepOut("https://parked.example/ch/9")
+        library()
+        compose.onNodeWithContentDescription(s(UiR.string.cd_private_close)).tap()
+        assertEquals(1, closedPrivate)
+        assertTrue("closing must not open a page", opened.isEmpty())
     }
 }

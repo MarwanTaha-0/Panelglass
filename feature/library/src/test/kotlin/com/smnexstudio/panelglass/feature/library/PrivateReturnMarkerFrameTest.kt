@@ -46,7 +46,7 @@ private fun TheMarker() {
     CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         PanelglassTheme(AppTheme.DEFAULT) {
             Column(Modifier.fillMaxSize().themeBackground(AppTheme.DEFAULT)) {
-                PrivateReturnMarker("https://mangadex.org/chapter/6f2a1c") {}
+                PrivateReturnMarker("https://mangadex.org/chapter/6f2a1c", onClick = {}, onClose = {})
                 SearchField(
                     value = "", onValueChange = {}, placeholder = stringResource(UiR.string.library_search), onGo = {},
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
