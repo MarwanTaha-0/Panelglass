@@ -19,16 +19,20 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.text.font.FontWeight
 import com.smnexstudio.panelglass.feature.studio.ConfirmDialogBody
+import com.smnexstudio.panelglass.feature.studio.LocalizedFrame
 import com.smnexstudio.panelglass.core.ui.NavTab
 import com.smnexstudio.panelglass.core.ui.PillNavBar
 import com.smnexstudio.panelglass.core.ui.headingFont
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -72,6 +76,7 @@ import com.smnexstudio.panelglass.core.ui.PanelglassTheme
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.themeBackground
 import org.junit.Rule
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -594,7 +599,7 @@ class GateScreenshotTest {
     @Config(qualifiers = "ar-rEG-ldrtl-w411dp-h914dp-xxhdpi")
     fun everyRowShowsTheAnswerItWillTakeRightToLeft() {
         compose.setContent {
-            PanelglassTheme(AppTheme.DEFAULT) {
+            LocalizedFrame {
                 Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2))) {
                     GateSheetBody(questions = answered, answers = answersFor(answered))
                 }
@@ -633,7 +638,7 @@ class GateScreenshotTest {
     @Config(qualifiers = "ar-rEG-ldrtl-w411dp-h914dp-xxhdpi")
     fun theDeleteAnswerAsksByTheFoldersOwnNameRightToLeft() {
         compose.setContent {
-            PanelglassTheme(AppTheme.DEFAULT) {
+            LocalizedFrame {
                 Box(Modifier.fillMaxWidth().background(Color(0xFFF7F6F2)).padding(20.dp)) {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(20.dp)) {
                         ConfirmDialogBody(
@@ -660,6 +665,27 @@ class GateScreenshotTest {
         }.onFailure { e ->
             File(dir, "$name-failure.txt").writeText(e.stackTraceToString())
         }
+    }
+
+    /**
+     * The gate's Arabic frames, drawn the way the phone draws them.
+     *
+     * The theme alone is not enough here: Robolectric's window keeps a left-to-right direction even when the resources
+     * are Arabic, so a capture taken through [PanelglassTheme] laid the chips and the dialog's buttons out the English
+     * way and proved nothing about the Arabic screen. [LocalizedFrame] reads the direction from the frame's own locale.
+     */
+    @Test
+    @Config(qualifiers = "ar-rEG-ldrtl-w411dp-h914dp-xxhdpi")
+    fun theArabicFramesAreDrawnInARightToLeftLayout() {
+        var seen = ""
+        compose.setContent {
+            LocalizedFrame {
+                seen = LocalLayoutDirection.current.toString()
+                Text("probe")
+            }
+        }
+        compose.waitForIdle()
+        assertEquals("an Arabic frame must be laid out right to left", "Rtl", seen)
     }
 
     private fun capture(name: String) {
