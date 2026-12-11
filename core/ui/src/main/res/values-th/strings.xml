@@ -775,6 +775,7 @@
     <string name="set_notes_reset">รีเซ็ตเป็นค่าเริ่มต้น</string>
     <string name="set_glossary_title">อภิธานศัพท์และสรรพนาม</string>
     <string name="set_glossary_summary">แยกตามซีรีส์ · ซีรีส์: %1$d, คำ: %2$d</string>
+    <string name="set_glossary_cut">แต่ละหน้าส่งคำศัพท์ไปเพียง %1$d จาก %2$d คำ</string>
     <string name="set_sfx_replace_note">ลบเสียงประกอบแต่ละอันแล้ววาดใหม่ในภาษาปลายทาง</string>
     <string name="set_on_phone">บนโทรศัพท์นี้</string>
     <string name="set_used_free">ใช้ไป %1$s · ว่าง %2$s</string>

@@ -80,6 +80,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.widthIn
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
 import com.smnexstudio.panelglass.core.data.export.ExportFolders
+import com.smnexstudio.panelglass.core.engine.PromptParts
 import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.CustomProvider
 import com.smnexstudio.panelglass.core.model.EngineId
@@ -373,6 +374,17 @@ private fun LanguagesPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack:
             ActionRow(
                 stringResource(UiR.string.set_glossary_title),
                 numberedString(UiR.string.set_glossary_summary, glossary.series, glossary.terms), action = null,
+                // What the engines are told is capped, and the cap was silent: a glossary of 120 terms went with a page
+                // as 80 and nothing said so. The numbers are the whole point, so they are the sentence.
+                below = if (glossary.terms > PromptParts.MAX_TERMS) {
+                    {
+                        Text(
+                            numberedString(UiR.string.set_glossary_cut, PromptParts.MAX_TERMS, glossary.terms),
+                            style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                    }
+                } else null,
             )
         }
         PageNote(stringResource(UiR.string.settings_notes_note))

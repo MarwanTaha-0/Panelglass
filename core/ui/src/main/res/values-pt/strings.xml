@@ -791,6 +791,7 @@
     <string name="set_notes_reset">Repor predefinição</string>
     <string name="set_glossary_title">Glossário e pronomes</string>
     <string name="set_glossary_summary">Por série · séries: %1$d, termos: %2$d</string>
+    <string name="set_glossary_cut">Só %1$d de %2$d termos acompanham cada página.</string>
     <string name="set_sfx_replace_note">Cada efeito sonoro é apagado e desenhado de novo no idioma de destino.</string>
     <string name="set_on_phone">Neste telemóvel</string>
     <string name="set_used_free">%1$s utilizados · %2$s livres</string>

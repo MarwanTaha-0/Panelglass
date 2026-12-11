@@ -775,6 +775,7 @@
     <string name="set_notes_reset">Kembalikan ke bawaan</string>
     <string name="set_glossary_title">Glosarium &amp; kata ganti</string>
     <string name="set_glossary_summary">Per seri · seri: %1$d, istilah: %2$d</string>
+    <string name="set_glossary_cut">Hanya %1$d dari %2$d istilah yang ikut di setiap halaman.</string>
     <string name="set_sfx_replace_note">Setiap efek suara dihapus lalu digambar ulang dalam bahasa tujuan.</string>
     <string name="set_on_phone">Di ponsel ini</string>
     <string name="set_used_free">%1$s terpakai · %2$s kosong</string>

@@ -775,6 +775,7 @@
     <string name="set_notes_reset">恢复默认</string>
     <string name="set_glossary_title">术语表与代词</string>
     <string name="set_glossary_summary">按系列保存 · 系列：%1$d，术语：%2$d</string>
+    <string name="set_glossary_cut">每页只发送 %1$d 个术语（共 %2$d 个）。</string>
     <string name="set_sfx_replace_note">每个音效都会被擦除，并用目标语言重新绘制。</string>
     <string name="set_on_phone">在本机</string>
     <string name="set_used_free">已用 %1$s · 可用 %2$s</string>

@@ -791,6 +791,7 @@
     <string name="set_notes_reset">डिफ़ॉल्ट पर लौटाएँ</string>
     <string name="set_glossary_title">शब्दावली और सर्वनाम</string>
     <string name="set_glossary_summary">हर सीरीज़ के लिए अलग · सीरीज़: %1$d, शब्द: %2$d</string>
+    <string name="set_glossary_cut">हर पेज के साथ %2$d में से सिर्फ़ %1$d शब्द जाते हैं।</string>
     <string name="set_sfx_replace_note">हर साउंड इफ़ेक्ट मिटाकर लक्ष्य भाषा में फिर से बनाया जाता है।</string>
     <string name="set_on_phone">इस फ़ोन पर</string>
     <string name="set_used_free">%1$s उपयोग में · %2$s खाली</string>

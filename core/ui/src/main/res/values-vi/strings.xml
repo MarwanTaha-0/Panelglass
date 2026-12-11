@@ -775,6 +775,7 @@
     <string name="set_notes_reset">Đặt lại mặc định</string>
     <string name="set_glossary_title">Bảng thuật ngữ &amp; đại từ</string>
     <string name="set_glossary_summary">Theo từng bộ · bộ: %1$d, thuật ngữ: %2$d</string>
+    <string name="set_glossary_cut">Mỗi trang chỉ gửi kèm %1$d trong %2$d thuật ngữ.</string>
     <string name="set_sfx_replace_note">Mỗi hiệu ứng âm thanh được xóa và vẽ lại bằng ngôn ngữ đích.</string>
     <string name="set_on_phone">Trên điện thoại này</string>
     <string name="set_used_free">Đã dùng %1$s · trống %2$s</string>

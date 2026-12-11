@@ -861,6 +861,7 @@
     <string name="set_notes_reset">Reset to default</string>
     <string name="set_glossary_title">Glossary &amp; pronouns</string>
     <string name="set_glossary_summary">Kept per series · series: %1$d, terms: %2$d</string>
+    <string name="set_glossary_cut">Only %1$d of %2$d terms are sent with a page.</string>
     <string name="set_sfx_replace_note">Each sound effect is erased and drawn again in the target language.</string>
 
     <string name="set_context_title">Translation context</string>

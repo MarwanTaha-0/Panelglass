@@ -823,6 +823,7 @@
     <string name="set_notes_reset">Сбросить</string>
     <string name="set_glossary_title">Глоссарий и местоимения</string>
     <string name="set_glossary_summary">Для каждой серии · серий: %1$d, терминов: %2$d</string>
+    <string name="set_glossary_cut">С каждой страницей идут только %1$d из %2$d терминов.</string>
     <string name="set_sfx_replace_note">Каждый звуковой эффект стирается и рисуется заново на целевом языке.</string>
     <string name="set_on_phone">На этом телефоне</string>
     <string name="set_used_free">Занято %1$s · свободно %2$s</string>

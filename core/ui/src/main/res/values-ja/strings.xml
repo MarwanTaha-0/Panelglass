@@ -775,6 +775,7 @@
     <string name="set_notes_reset">初期設定に戻す</string>
     <string name="set_glossary_title">用語集と代名詞</string>
     <string name="set_glossary_summary">シリーズごとに保存・シリーズ：%1$d、用語：%2$d</string>
+    <string name="set_glossary_cut">各ページに付いていくのは %2$d 語のうち %1$d 語までです。</string>
     <string name="set_sfx_replace_note">効果音をそれぞれ消して、翻訳先の言語で描き直します。</string>
     <string name="set_on_phone">この端末</string>
     <string name="set_used_free">%1$s 使用中・空き %2$s</string>
