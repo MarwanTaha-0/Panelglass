@@ -80,11 +80,10 @@ class MangaWebViewClient(
         // A known ad host never gets the whole reader, tap or not: pages hang "click anywhere" handlers on the art
         // that send the first tap to an ad network.
         if (crossSite && adBlockEnabled && blockList.blocks(url)) { countBlocked(); return true }
-        // Everything else is a navigation and is left to load. A page that signs him in and sends him back, a site that
-        // has moved to a new domain and a pop-under replace the page in exactly the same way: no tap of their own and no
-        // server redirect to tell them apart, so the destination host is the only thing that can be judged, and only the
-        // lists can judge it (above). Refusing the rest killed the return leg of a sign-in and every site that moved,
-        // and told him an ad had been blocked when in fact his page had not opened at all.
+        // Script-driven cross-site navigation without a tap is a popup or redirect ad. Marwan's call: the ad has to be
+        // stopped here, and the cost he accepted is that a scripted jump he did want - the return leg of a sign-in, a
+        // site that has moved to a new domain - is refused with it.
+        if (crossSite && !request.hasGesture() && !request.isRedirect) { countBlocked(); return true }
         // https only: an http link is followed as its https upgrade (cleartext is off app-wide, so it would only fail).
         // A server redirect down to http is left to fail: upgrading it would loop against that redirect.
         if (scheme == "http" && !request.isRedirect) { WebUrl.https(url.toString())?.let { view.loadUrl(it) }; return true }

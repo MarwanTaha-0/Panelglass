@@ -107,30 +107,29 @@ class NavigationPolicyTest {
      * A main-frame navigation is the reader going somewhere, not an ad: a script's own cross-site jump, a tapped link and
      * a server redirect all load, and none of them is counted as something that was blocked.
      */
-    @Test fun aCrossSiteNavigationIsANavigationAndNotAnAd() {
-        assertFalse("a script's own cross-site jump", navigate(Req("https://elsewhere.example.org/landing", gesture = false)))
+    @Test fun aCrossSiteNavigationWithoutATapIsBlockedAsAnAd() {
+        assertTrue("a script's own cross-site jump", navigate(Req("https://elsewhere.example.org/landing", gesture = false)))
+        assertEquals("the block is reported to him", 1, client.blockedCount)
         assertFalse("a tapped link to another site", navigate(Req("https://elsewhere.example.org/landing", gesture = true)))
         assertFalse("a server redirect", navigate(Req("https://elsewhere.example.org/landing", gesture = false, redirect = true)))
-        assertEquals("nothing was reported to him as an ad", 0, client.blockedCount)
     }
 
     /**
      * The return leg of a sign-in: the provider sends him back with a script of its own, which has no tap and is no server
      * redirect. It used to be refused as a pop-up, so the sign-in never finished and the strip claimed an ad was blocked.
      */
-    @Test fun theReturnLegOfASignInLoadsAndIsNotCountedAsAnAd() {
+    @Test fun theReturnLegOfASignInIsRefusedByTheSameRule() {
         navigate(Req("https://accounts.example.org/o/oauth2/auth?client_id=reader", gesture = true))
         client.onPageStarted(view, "https://accounts.example.org/o/oauth2/auth?client_id=reader", null)
         counts.clear()
-        assertFalse(navigate(Req("https://read.comics.example.com/callback?code=1", gesture = false)))
-        assertEquals(0, client.blockedCount)
-        assertTrue("the screen was told something was blocked: $counts", counts.isEmpty())
+        assertTrue(navigate(Req("https://read.comics.example.com/callback?code=1", gesture = false)))
+        assertEquals("the block is reported to him", 1, client.blockedCount)
     }
 
     /** A site that moved to a new domain sends him there by itself, with no tap of his own. */
-    @Test fun aSiteThatMovedToANewDomainLoads() {
-        assertFalse(navigate(Req("https://read-comics.example.net/series/1", gesture = false)))
-        assertEquals(0, client.blockedCount)
+    @Test fun aSiteThatMovedToANewDomainIsRefusedByTheSameRule() {
+        assertTrue(navigate(Req("https://read-comics.example.net/series/1", gesture = false)))
+        assertEquals("the block is reported to him", 1, client.blockedCount)
     }
 
     /** "Click anywhere" handlers send the first tap to an ad network: a blocked host never gets the reader. */
