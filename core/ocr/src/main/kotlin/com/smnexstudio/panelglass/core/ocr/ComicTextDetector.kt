@@ -66,7 +66,12 @@ class ComicTextDetector @Inject constructor(
 
     /** ORT opens models by path, so the asset is copied once into app storage and pinned by size. */
     private fun extractedModel(): File? {
-        val target = File(File(context.filesDir, "models"), MODEL_ASSET)
+        val dir = File(context.filesDir, "models")
+        val target = File(dir, MODEL_ASSET)
+        // A detector an earlier release copied under another name is never opened again: 11 MB that no screen can
+        // reach, beside the one in use. Removed here, where the directory is about to be written anyway.
+        dir.listFiles { f -> f.isFile && f.name.startsWith(DETECTOR_PREFIX) && f.name.endsWith(DETECTOR_SUFFIX) && f.name != MODEL_ASSET }
+            ?.forEach { it.delete() }
         if (target.isFile && target.length() == MODEL_BYTES) return target
         return runCatching {
             target.parentFile?.mkdirs()
@@ -263,6 +268,9 @@ class ComicTextDetector @Inject constructor(
         private const val TAG = "ComicTextDetector"
         const val MODEL_ASSET = "detector-v4-s_int8.onnx"
         const val MODEL_BYTES = 11_120_765L
+        /** Every release's copy of the detector in `files/models` is named this way; only [MODEL_ASSET] is opened. */
+        private const val DETECTOR_PREFIX = "detector-"
+        private const val DETECTOR_SUFFIX = ".onnx"
         private const val INPUT = 640
         private const val IMAGES = "images"
         private const val SIZES = "orig_target_sizes"
