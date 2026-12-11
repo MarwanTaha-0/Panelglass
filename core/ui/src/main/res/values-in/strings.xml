@@ -1079,4 +1079,10 @@
     <string name="cd_private_open">Jendela privat terbuka</string>
     <string name="cd_private_loading">Jendela privat terbuka, memuat halaman</string>
     <string name="cd_private_close">Tutup jendela privat</string>
+    <string name="set_private_tint">Jendela privat</string>
+    <string name="set_private_tint_note">Jendela privat memakai warnanya sendiri dan tidak mengikuti tema. Pilih malam tempat Anda ingin membaca.</string>
+    <string name="private_tint_night">Hampir hitam</string>
+    <string name="private_tint_navy">Biru dongker</string>
+    <string name="private_tint_purple">Ungu tua</string>
+    <string name="private_tint_teal">Hijau toska tua</string>
 </resources>

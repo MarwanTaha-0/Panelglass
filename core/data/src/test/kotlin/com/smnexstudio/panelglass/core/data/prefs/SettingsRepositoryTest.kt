@@ -9,6 +9,7 @@ import com.smnexstudio.panelglass.core.data.MemoryDataStore
 import com.smnexstudio.panelglass.core.model.BubbleFont
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.PrivateWindowTint
 import com.smnexstudio.panelglass.core.model.QwenBackend
 import com.smnexstudio.panelglass.core.model.SaveFormat
 import com.smnexstudio.panelglass.core.model.Settings
@@ -40,6 +41,15 @@ class SettingsRepositoryTest {
         assertEquals("en", repo.pageTranslateTarget())
         assertEquals(EngineId.GOOGLE, repo.current().engineId)
         assertTrue(repo.current().autoUpdateCheck)
+    }
+
+    /** The private window's night is a stored choice: it survives a restart, and a value we no longer know opens the default. */
+    @Test fun thePrivateWindowNightIsStoredAndComesBack() = runBlocking {
+        assertEquals(PrivateWindowTint.NAVY, repo.current().privateWindowTint, "the navy is the default")
+        repo.setPrivateWindowTint(PrivateWindowTint.TEAL)
+        assertEquals(PrivateWindowTint.TEAL, repo.current().privateWindowTint)
+        raw("privateWindowTint", "a-night-that-is-gone")
+        assertEquals(PrivateWindowTint.NAVY, repo.current().privateWindowTint, "an unknown id opens the default rather than crashing")
     }
 
     /** Qwen 2.5 0.5B and Gemma 3 1B were removed on 2026-09-25: a saved choice reads as the default engine. */

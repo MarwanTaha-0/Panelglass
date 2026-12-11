@@ -1081,4 +1081,10 @@
     <string name="cd_private_open">Cửa sổ riêng tư đang mở</string>
     <string name="cd_private_loading">Cửa sổ riêng tư đang mở, đang tải trang</string>
     <string name="cd_private_close">Đóng cửa sổ riêng tư</string>
+    <string name="set_private_tint">Cửa sổ riêng tư</string>
+    <string name="set_private_tint_note">Cửa sổ riêng tư giữ màu riêng và không theo giao diện. Chọn sắc đêm bạn muốn đọc.</string>
+    <string name="private_tint_night">Gần đen</string>
+    <string name="private_tint_navy">Xanh navy đậm</string>
+    <string name="private_tint_purple">Tím đậm</string>
+    <string name="private_tint_teal">Xanh mòng két đậm</string>
 </resources>

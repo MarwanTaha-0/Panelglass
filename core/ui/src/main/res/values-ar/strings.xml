@@ -1205,4 +1205,10 @@
     <string name="cd_private_open">نافذة التصفح الخاص مفتوحة</string>
     <string name="cd_private_loading">نافذة التصفح الخاص مفتوحة، بيحمّل الصفحة</string>
     <string name="cd_private_close">اقفل نافذة التصفح الخاص</string>
+    <string name="set_private_tint">النافذة الخاصة</string>
+    <string name="set_private_tint_note">النافذة الخاصة بتحتفظ بألوانها ومش بتتبع ثيم التطبيق. اختار الليلة اللي تحب تقرا فيها.</string>
+    <string name="private_tint_night">شبه أسود</string>
+    <string name="private_tint_navy">كحلي غامق</string>
+    <string name="private_tint_purple">بنفسجي غامق</string>
+    <string name="private_tint_teal">أخضر مزرق غامق</string>
 </resources>

@@ -507,7 +507,7 @@ private fun PanelglassMain(startUrl: String? = null, startEngine: String? = null
                     val url = entry.arguments?.getString("url").orEmpty()
                     val engine = entry.arguments?.getString("engine").orEmpty()
                     val privateWindow = entry.arguments?.getString("private") == "true"
-                    PrivateWindowPalette(privateWindow) {
+                    PrivateWindowPalette(privateWindow, settings.privateWindowTint) {
                     ReaderScreen(
                         initialUrl = url,
                         initialEngine = engine.ifBlank { null },

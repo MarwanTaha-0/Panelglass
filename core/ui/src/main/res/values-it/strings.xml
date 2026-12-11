@@ -1105,4 +1105,10 @@
     <string name="cd_private_open">Finestra privata aperta</string>
     <string name="cd_private_loading">Finestra privata aperta, caricamento della pagina</string>
     <string name="cd_private_close">Chiudi la finestra privata</string>
+    <string name="set_private_tint">Finestra privata</string>
+    <string name="set_private_tint_note">La finestra privata mantiene i suoi colori e non segue il tema. Scegli la notte in cui vuoi leggere.</string>
+    <string name="private_tint_night">Quasi nero</string>
+    <string name="private_tint_navy">Blu navy profondo</string>
+    <string name="private_tint_purple">Viola profondo</string>
+    <string name="private_tint_teal">Verde petrolio profondo</string>
 </resources>

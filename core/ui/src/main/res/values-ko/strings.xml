@@ -1081,4 +1081,10 @@
     <string name="cd_private_open">비공개 창이 열려 있음</string>
     <string name="cd_private_loading">비공개 창이 열려 있음, 페이지 불러오는 중</string>
     <string name="cd_private_close">비공개 창 닫기</string>
+    <string name="set_private_tint">프라이빗 창</string>
+    <string name="set_private_tint_note">프라이빗 창은 자체 색을 쓰며 테마를 따르지 않습니다. 읽고 싶은 밤의 색을 고르세요.</string>
+    <string name="private_tint_night">거의 검정</string>
+    <string name="private_tint_navy">딥 네이비</string>
+    <string name="private_tint_purple">딥 퍼플</string>
+    <string name="private_tint_teal">딥 틸</string>
 </resources>

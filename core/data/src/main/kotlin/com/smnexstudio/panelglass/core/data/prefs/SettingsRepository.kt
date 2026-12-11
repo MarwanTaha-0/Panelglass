@@ -13,6 +13,7 @@ import com.smnexstudio.panelglass.core.model.prefetchEntry
 import com.smnexstudio.panelglass.core.model.prefetchScaleKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.smnexstudio.panelglass.core.model.AppTheme
+import com.smnexstudio.panelglass.core.model.PrivateWindowTint
 import com.smnexstudio.panelglass.core.model.BubbleFont
 import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.StudioCovers
@@ -83,6 +84,7 @@ class SettingsRepository @Inject constructor(
         val contextMode = stringPreferencesKey("contextMode")
         val theme = stringPreferencesKey("appTheme")
         val themeChosen = booleanPreferencesKey("themeChosen")
+        val privateTint = stringPreferencesKey("privateWindowTint")
         val pageTarget = stringPreferencesKey("pageTranslateTarget")
         val studioExportFormat = stringPreferencesKey("studioExportFormat")
         val studioExportQuality = stringPreferencesKey("studioExportQuality")
@@ -149,6 +151,7 @@ class SettingsRepository @Inject constructor(
             translateOnOpen = p[K.translateOnOpen] ?: d.translateOnOpen,
             blockListUpdatedAt = p[K.blockListUpdatedAt] ?: d.blockListUpdatedAt,
             appTheme = p[K.theme]?.let { AppTheme.fromId(it) } ?: d.appTheme,
+            privateWindowTint = p[K.privateTint]?.let { PrivateWindowTint.fromId(it) } ?: d.privateWindowTint,
             // A theme stored before the first-run question existed is a choice already made: an update must not ask
             // someone who has been using Paper & Ink for months.
             themeChosen = p[K.themeChosen] ?: (p[K.theme] != null),
@@ -238,6 +241,8 @@ class SettingsRepository @Inject constructor(
             it[K.themeChosen] = true
         }
     }
+    /** Stores the night the private window is drawn in; it is a colour of its own, not a theme. */
+    suspend fun setPrivateWindowTint(v: PrivateWindowTint) { dataStore.edit { it[K.privateTint] = v.id } }
     suspend fun setQwenBackend(v: QwenBackend) { dataStore.edit { it[K.qwenBackend] = v.name } }
     /** When GitHub was last asked for a newer release (the daily check). */
     suspend fun updateCheckedAt(): Long = dataStore.data.first()[K.updateCheckedAt] ?: 0L

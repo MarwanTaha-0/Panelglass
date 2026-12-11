@@ -1081,4 +1081,10 @@
     <string name="cd_private_open">隐私窗口已打开</string>
     <string name="cd_private_loading">隐私窗口已打开，正在加载页面</string>
     <string name="cd_private_close">关闭隐私窗口</string>
+    <string name="set_private_tint">隐私窗口</string>
+    <string name="set_private_tint_note">隐私窗口保留自己的颜色，不跟随主题。选择你想在其中阅读的夜色。</string>
+    <string name="private_tint_night">近黑</string>
+    <string name="private_tint_navy">深海军蓝</string>
+    <string name="private_tint_purple">深紫</string>
+    <string name="private_tint_teal">深青</string>
 </resources>

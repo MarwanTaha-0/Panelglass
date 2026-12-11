@@ -1105,4 +1105,10 @@
     <string name="cd_private_open">Janela privada aberta</string>
     <string name="cd_private_loading">Janela privada aberta, a carregar a página</string>
     <string name="cd_private_close">Fechar a janela privada</string>
+    <string name="set_private_tint">Janela privada</string>
+    <string name="set_private_tint_note">A janela privada mantém as suas cores e não segue o tema. Escolha a noite em que quer ler.</string>
+    <string name="private_tint_night">Quase preto</string>
+    <string name="private_tint_navy">Azul-marinho profundo</string>
+    <string name="private_tint_purple">Roxo profundo</string>
+    <string name="private_tint_teal">Verde-azulado profundo</string>
 </resources>

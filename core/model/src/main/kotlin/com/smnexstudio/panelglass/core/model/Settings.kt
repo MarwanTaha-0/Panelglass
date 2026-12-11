@@ -63,6 +63,11 @@ data class Settings(
     val blockListUpdatedAt: Long = 0L,
     val appTheme: AppTheme = AppTheme.DEFAULT,
     /**
+     * The night the private window is drawn in. Separate from [appTheme] on purpose: the private window must not follow
+     * the app's identity, but it no longer has to be one fixed night either, so its colour is its own setting.
+     */
+    val privateWindowTint: PrivateWindowTint = PrivateWindowTint.DEFAULT,
+    /**
      * Whether the theme has ever been chosen. False only until the first choice: the first run asks for one of the
      * eight, and any later change comes from Settings, so a fresh install cannot silently keep Default.
      */

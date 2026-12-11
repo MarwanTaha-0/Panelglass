@@ -1105,4 +1105,10 @@
     <string name="cd_private_open">निजी विंडो खुली है</string>
     <string name="cd_private_loading">निजी विंडो खुली है, पेज लोड हो रहा है</string>
     <string name="cd_private_close">निजी विंडो बंद करें</string>
+    <string name="set_private_tint">निजी विंडो</string>
+    <string name="set_private_tint_note">निजी विंडो अपने रंग रखती है और थीम का पालन नहीं करती। जिस रात में पढ़ना चाहें, उसे चुनें।</string>
+    <string name="private_tint_night">लगभग काला</string>
+    <string name="private_tint_navy">गहरा नीवी</string>
+    <string name="private_tint_purple">गहरा बैंगनी</string>
+    <string name="private_tint_teal">गहरा टील</string>
 </resources>

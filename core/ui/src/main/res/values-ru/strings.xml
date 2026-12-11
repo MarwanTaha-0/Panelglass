@@ -1153,4 +1153,10 @@
     <string name="cd_private_open">Приватное окно открыто</string>
     <string name="cd_private_loading">Приватное окно открыто, страница загружается</string>
     <string name="cd_private_close">Закрыть приватное окно</string>
+    <string name="set_private_tint">Приватное окно</string>
+    <string name="set_private_tint_note">Приватное окно сохраняет свои цвета и не следует теме. Выберите ночь, в которой хотите читать.</string>
+    <string name="private_tint_night">Почти чёрный</string>
+    <string name="private_tint_navy">Глубокий тёмно-синий</string>
+    <string name="private_tint_purple">Глубокий фиолетовый</string>
+    <string name="private_tint_teal">Глубокий бирюзовый</string>
 </resources>

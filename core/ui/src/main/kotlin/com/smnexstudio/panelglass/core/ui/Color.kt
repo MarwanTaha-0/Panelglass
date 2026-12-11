@@ -6,6 +6,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.smnexstudio.panelglass.core.model.AppTheme
+import com.smnexstudio.panelglass.core.model.PrivateWindowTint
 
 /** Full semantic color tokens for each theme. */
 data class PanelglassColors(
@@ -314,12 +315,14 @@ val PaperInkDarkColors = PanelglassColors(
  * The private window's own palette, and the only place in the app that uses it.
  *
  * He asked for the private window to be dark and visibly not the rest of the app, so it does not follow the theme he
- * picked: it is always this near-black chrome, whatever identity the app is wearing behind it. The reader draws its
- * chrome as a ground of [PanelglassColors.ink] with [PanelglassColors.bg] type on it, so this palette keeps that
- * relationship and only moves both ends to night: ink goes to charcoal and bg to the light type that sits on it.
- * The yellow stays the app's accent, because the window is still Panelglass, just shut.
+ * picked: it is always a night, whatever identity the app is wearing behind it. Which night is now his to choose
+ * ([com.smnexstudio.panelglass.core.model.PrivateWindowTint]), because the near-black he was shown turned out to be one
+ * answer to a question that deserved four. The reader draws its chrome as a ground of [PanelglassColors.ink] with
+ * [PanelglassColors.bg] type on it, so this palette keeps that relationship and only moves both ends to night: ink goes
+ * to the chosen ground and bg stays the light type that sits on it. The yellow stays the app's accent, because the
+ * window is still Panelglass, just shut.
  */
-val PrivateWindowColors = PanelglassColors(
+private val PrivateWindowBase = PanelglassColors(
     bg = Color(0xFFE9ECF1),
     card = Color(0xFF15181D),
     border = Color(0xFF2B3138),
@@ -339,18 +342,48 @@ val PrivateWindowColors = PanelglassColors(
     ),
 )
 
+/** [t] of the way from [a] to [b]: how a shade is walked off the ground it sits on instead of being set by hand. */
+private fun blend(a: Color, b: Color, t: Float): Color = Color(
+    red = a.red + (b.red - a.red) * t,
+    green = a.green + (b.green - a.green) * t,
+    blue = a.blue + (b.blue - a.blue) * t,
+)
+
 /**
- * Puts [PrivateWindowColors] on everything inside while [enabled]. Nothing else in the app sees them: the palette is
- * scoped to the private window's own subtree, so an ordinary reader is untouched by its existence.
+ * The private window's palette for [tint].
+ *
+ * Only the ground moves with the choice. The shades above it are walked from that ground by fixed amounts rather than
+ * written out four times: four hand-tuned tables would be four places to keep in step, and the one nobody looks at is
+ * the one that ends up with a card the same colour as its ground. The type, the accent and the error stay as they are,
+ * so the four nights differ in exactly one thing, which is the thing he is choosing.
+ */
+fun privateWindowColors(tint: PrivateWindowTint): PanelglassColors {
+    val ground = Color(tint.argb)
+    return PrivateWindowBase.copy(
+        ink = ground,
+        card = blend(ground, Color.White, 0.05f),
+        inkRaised = blend(ground, Color.White, 0.07f),
+        sky = blend(ground, Color.White, 0.06f),
+        border = blend(ground, Color.White, 0.13f),
+    )
+}
+
+/**
+ * Puts the private window's palette on everything inside while [enabled]. Nothing else in the app sees it: the palette
+ * is scoped to the private window's own subtree, so an ordinary reader is untouched by its existence.
  */
 @Composable
-fun PrivateWindowPalette(enabled: Boolean, content: @Composable () -> Unit) {
+fun PrivateWindowPalette(
+    enabled: Boolean,
+    tint: PrivateWindowTint = PrivateWindowTint.DEFAULT,
+    content: @Composable () -> Unit,
+) {
     if (!enabled) {
         content()
         return
     }
     CompositionLocalProvider(
-        LocalPanelglassColors provides PrivateWindowColors,
+        LocalPanelglassColors provides privateWindowColors(tint),
         // The dark entry, so the components that branch on the theme's lightness draw their night shape here too.
         LocalAppTheme provides AppTheme.DEFAULT_DARK,
     ) { content() }

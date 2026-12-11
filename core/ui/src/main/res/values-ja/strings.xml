@@ -1081,4 +1081,10 @@
     <string name="cd_private_open">プライベートウィンドウは開いています</string>
     <string name="cd_private_loading">プライベートウィンドウは開いています。ページを読み込み中</string>
     <string name="cd_private_close">プライベートウィンドウを閉じる</string>
+    <string name="set_private_tint">プライベートウィンドウ</string>
+    <string name="set_private_tint_note">プライベートウィンドウは独自の色を使い、テーマには従いません。読みたい夜の色を選んでください。</string>
+    <string name="private_tint_night">ほぼ黒</string>
+    <string name="private_tint_navy">ディープネイビー</string>
+    <string name="private_tint_purple">ディープパープル</string>
+    <string name="private_tint_teal">ディープティール</string>
 </resources>

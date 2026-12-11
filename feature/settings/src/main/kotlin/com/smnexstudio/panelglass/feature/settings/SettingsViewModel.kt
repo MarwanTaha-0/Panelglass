@@ -387,6 +387,9 @@ class SettingsViewModel @Inject constructor(
     val fontFavourites: StateFlow<List<String>> = repo.fontFavourites.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     fun toggleFontFavourite(id: String) = viewModelScope.launch { repo.toggleFontFavourite(id) }
     fun setTheme(t: com.smnexstudio.panelglass.core.model.AppTheme) = viewModelScope.launch { repo.setAppTheme(t) }
+    /** The night the private window is drawn in; its own colour, not a theme. */
+    fun setPrivateWindowTint(t: com.smnexstudio.panelglass.core.model.PrivateWindowTint) =
+        viewModelScope.launch { repo.setPrivateWindowTint(t) }
     fun clearHistory() = viewModelScope.launch { history.clear() }
 
     /** What each Studio manga takes on the phone; null until measured (it walks the page files). */

@@ -1081,4 +1081,10 @@
     <string name="cd_private_open">隱私視窗已開啟</string>
     <string name="cd_private_loading">隱私視窗已開啟，正在載入頁面</string>
     <string name="cd_private_close">關閉隱私視窗</string>
+    <string name="set_private_tint">私密視窗</string>
+    <string name="set_private_tint_note">私密視窗保有自己的顏色，不跟隨主題。選擇你想在其中閱讀的夜色。</string>
+    <string name="private_tint_night">近黑</string>
+    <string name="private_tint_navy">深海軍藍</string>
+    <string name="private_tint_purple">深紫</string>
+    <string name="private_tint_teal">深青</string>
 </resources>

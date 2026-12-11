@@ -1139,4 +1139,10 @@
     <string name="cd_private_open">Private window open</string>
     <string name="cd_private_loading">Private window open, loading the page</string>
     <string name="cd_private_close">Close the private window</string>
+    <string name="set_private_tint">Private window</string>
+    <string name="set_private_tint_note">The private window keeps its own colours and does not follow the theme. Pick the night you want to read in.</string>
+    <string name="private_tint_night">Near-black</string>
+    <string name="private_tint_navy">Deep navy</string>
+    <string name="private_tint_purple">Deep purple</string>
+    <string name="private_tint_teal">Deep teal</string>
 </resources>

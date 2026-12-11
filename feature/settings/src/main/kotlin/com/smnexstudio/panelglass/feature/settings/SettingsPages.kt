@@ -91,6 +91,7 @@ import com.smnexstudio.panelglass.core.ui.ActionRow
 import com.smnexstudio.panelglass.core.ui.AppLocale
 import com.smnexstudio.panelglass.core.ui.CardDivider
 import com.smnexstudio.panelglass.core.ui.CheckDisc
+import com.smnexstudio.panelglass.core.ui.PrivateTintChoice
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
@@ -870,6 +871,14 @@ private fun AppearancePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack
     SettingsPageFrame(pageTitle(SettingsPage.APPEARANCE), onBack) {
         SectionLabel(stringResource(UiR.string.settings_theme))
         ThemeGrid(selectedTheme = s.appTheme, onSelect = { vm.setTheme(it) }, modifier = Modifier.padding(horizontal = 16.dp))
+
+        SectionLabel(stringResource(UiR.string.set_private_tint))
+        PrivateTintChoice(
+            selected = s.privateWindowTint,
+            onSelect = { vm.setPrivateWindowTint(it) },
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        PageNote(stringResource(UiR.string.set_private_tint_note))
 
         SectionLabel(stringResource(UiR.string.settings_app_language))
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
