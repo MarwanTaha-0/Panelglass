@@ -536,7 +536,7 @@ fun MangaScreen(
     val pages = chapters.sumOf { it.pageCount }
     val reviewed = chapters.sumOf { it.reviewedCount }
 
-    Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current)) {
+    Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current).hiddenBehindSheet(changingCover)) {
         StudioTopBar("", onBack) {
             IconButton(onClick = { deletingManga = true }) {
                 Icon(Icons.Outlined.Delete, contentDescription = stringResource(UiR.string.studio_delete_manga), tint = Tokens.InkSoft)

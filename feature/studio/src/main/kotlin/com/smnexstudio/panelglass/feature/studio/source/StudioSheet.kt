@@ -19,6 +19,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -44,6 +48,7 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /**
  * The share of the space a sheet may take before its content starts scrolling inside it.
@@ -71,9 +76,19 @@ internal fun sheetCap(): Dp = (LocalConfiguration.current.screenHeightDp * SHEET
 @Composable
 internal fun StudioSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     BackHandler(onBack = onDismiss)
+    // The scrim is a full-screen target, so it has to say what it does: unnamed it was a button with no name at all, and
+    // the one control that closes the sheet was the one thing a reader could not identify.
+    val dismiss = stringResource(UiR.string.cd_dismiss)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val cap = maxHeight * SHEET_MAX
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f)).clickable(onClick = onDismiss))
+        Box(
+            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f))
+                .semantics {
+                    contentDescription = dismiss
+                    role = Role.Button
+                }
+                .clickable(onClick = onDismiss),
+        )
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))

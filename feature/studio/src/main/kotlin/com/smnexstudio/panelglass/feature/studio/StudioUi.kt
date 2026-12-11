@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.feature.studio
 
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.semantics
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -389,6 +390,16 @@ internal fun Modifier.reorderable(state: GridReorder): Modifier = pointerInput(s
         }
     }
 }
+
+/**
+ * Marks the screen under a sheet as covered while the sheet is open.
+ *
+ * A sheet is drawn inside its host rather than in a window of its own, so the host's controls stay in the semantics tree
+ * beside it and a swipe past the sheet's last row lands on the bar and the screen the sheet is hiding. The host marks its
+ * own content with this while its sheet is up, and the sheet is the only thing left to read.
+ */
+internal fun Modifier.hiddenBehindSheet(open: Boolean): Modifier =
+    if (open) semantics { invisibleToUser() } else this
 
 /** Moves the element with key [from] to where [to] is, keeping the rest in order. */
 internal fun <T> List<T>.moved(from: Int, to: Int): List<T> {

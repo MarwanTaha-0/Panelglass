@@ -74,6 +74,7 @@ import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.fonts.FontChoices
 import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.feature.studio.hiddenBehindSheet
 import com.smnexstudio.panelglass.core.ui.themeBackground
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -150,9 +151,15 @@ fun MihonScreen(
     BackHandler(enabled = open != null && !batching) { vm.close() }
     LaunchedEffect(progress != null) { if (progress != null) showProgress = true }
 
+    // Any of this screen's own sheets. The sheets are drawn inside this screen rather than in windows of their own, so
+    // while one is up the content it covers leaves the semantics tree and a swipe cannot land on a control behind it.
+    val sheetUp = (progress != null && showProgress) || starting != null || gate.isNotEmpty() || folderChoice != null ||
+        (batching && open != null) || (problemsOpen && problems.isNotEmpty())
+
     Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current)) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
+            Modifier.fillMaxWidth().hiddenBehindSheet(sheetUp)
+                .padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = { if (open != null) vm.close() else onBack() }) {
@@ -176,7 +183,10 @@ fun MihonScreen(
         val state = ui
         // The two folders, one tap apart: the library a batch reads and the folder it writes into. It stays on screen
         // when one of them is missing, because a bar that disappears with its folder hides the way to pick it again.
-        FolderBar(side = side, sourceName = sourceName, saveName = saveName, onSide = vm::showSide)
+        FolderBar(
+            side = side, sourceName = sourceName, saveName = saveName, onSide = vm::showSide,
+            modifier = Modifier.hiddenBehindSheet(sheetUp),
+        )
         if (folder != null && state !is MihonUi.NeedsFolder) {
             FolderRow(
                 folder = folder.orEmpty(),
@@ -185,21 +195,24 @@ fun MihonScreen(
                 // Forgetting the save folder is the same act as forgetting the source one, and it belongs where the
                 // folder is named; the source side keeps the pair it always had.
                 onForget = if (side == MihonSide.SAVE) ({ vm.forgetSave() }) else vm::forget,
+                modifier = Modifier.hiddenBehindSheet(sheetUp),
             )
         }
 
-        when (state) {
-            MihonUi.Loading -> Note(stringResource(UiR.string.mihon_scanning))
-            // A scan of a big folder runs for minutes: it says so and it can be stopped.
-            MihonUi.Scanning -> ScanNote(onCancel = vm::cancelScan)
-            is MihonUi.NeedsFolder -> NeedsFolder(
-                lost = state.lost,
-                save = side == MihonSide.SAVE,
-                onPick = pickShown,
-            )
-            MihonUi.Empty -> Note(stringResource(UiR.string.mihon_empty))
-            is MihonUi.Library -> SeriesList(state.series, onOpen = vm::open)
-            is MihonUi.Chapters -> ChapterList(state.series)
+        Box(Modifier.hiddenBehindSheet(sheetUp)) {
+            when (state) {
+                MihonUi.Loading -> Note(stringResource(UiR.string.mihon_scanning))
+                // A scan of a big folder runs for minutes: it says so and it can be stopped.
+                MihonUi.Scanning -> ScanNote(onCancel = vm::cancelScan)
+                is MihonUi.NeedsFolder -> NeedsFolder(
+                    lost = state.lost,
+                    save = side == MihonSide.SAVE,
+                    onPick = pickShown,
+                )
+                MihonUi.Empty -> Note(stringResource(UiR.string.mihon_empty))
+                is MihonUi.Library -> SeriesList(state.series, onOpen = vm::open)
+                is MihonUi.Chapters -> ChapterList(state.series)
+            }
         }
 
         // A batch runs for minutes: where it is, and the two answers to it, are always one tap away. The sheet can be
@@ -355,10 +368,13 @@ internal fun MihonTile(onClick: () -> Unit) {
  * the bar. It is drawn even when one of the two has not been picked yet: the way to pick it is the segment itself.
  */
 @Composable
-internal fun FolderBar(side: MihonSide, sourceName: String?, saveName: String?, onSide: (MihonSide) -> Unit) {
+internal fun FolderBar(
+    side: MihonSide, sourceName: String?, saveName: String?, onSide: (MihonSide) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val shape = RoundedCornerShape(50)
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
             .clip(shape).border(1.dp, Tokens.Border, shape).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -401,8 +417,11 @@ private fun FolderSegment(label: String, name: String?, picked: Boolean, modifie
 }
 
 @Composable
-private fun FolderRow(folder: String, note: String, onChange: () -> Unit, onForget: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+private fun FolderRow(
+    folder: String, note: String, onChange: () -> Unit, onForget: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(folder, fontSize = 14.sp, fontWeight = FontWeight.W700, color = Tokens.Ink, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             TextAction(stringResource(UiR.string.mihon_change), onClick = onChange)
