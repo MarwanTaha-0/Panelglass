@@ -81,11 +81,8 @@ class SystemDownloads @Inject constructor(@ApplicationContext private val contex
     /** Whether [key] was queued for Wi-Fi only (the setting then; a queued download keeps its networks). */
     fun queuedWifiOnly(key: String): Boolean = ids.getBoolean(key + WIFI, false)
 
-    /** The phone is on a metered network (mobile data) or none, so a Wi-Fi-only download cannot run. */
-    private fun offWifi(): Boolean {
-        val cm = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return false
-        return cm.activeNetwork == null || cm.isActiveNetworkMetered
-    }
+    /** The phone is on a metered network (mobile data) or on none, so a Wi-Fi-only download cannot run. */
+    private fun offWifi(): Boolean = !DownloadNetwork.online || DownloadNetwork.metered
 
     override fun cancel(key: String) {
         val id = ids.getLong(key, -1L)
