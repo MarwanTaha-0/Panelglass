@@ -94,6 +94,8 @@ import com.smnexstudio.panelglass.feature.studio.cover.PAGE_KEY
 import com.smnexstudio.panelglass.feature.studio.cover.PICTURE_KEY
 import com.smnexstudio.panelglass.feature.studio.cover.WEB_KEY
 import com.smnexstudio.panelglass.feature.studio.cover.WebState
+import com.smnexstudio.panelglass.feature.studio.translate.PauseReason
+import com.smnexstudio.panelglass.feature.studio.translate.pauseText
 
 /** How much of the screen the sheet takes: three quarters, and what does not fit scrolls inside it. */
 
@@ -545,6 +547,14 @@ internal fun BatchProgressSheetBody(
             if (progress.paused) {
                 Text(
                     stringResource(UiR.string.studio_progress_paused_note), fontSize = 12.sp, color = Tokens.MutedText,
+                    modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                )
+            }
+            // Why it is not moving, when the phone is what stopped it. The notification has always said this; the sheet
+            // said nothing, so a batch held by heat looked like one that was simply slow.
+            progress.pausedBy?.takeIf { it != PauseReason.USER }?.let { why ->
+                Text(
+                    pauseText(why), fontSize = 12.sp, color = Tokens.MutedText,
                     modifier = Modifier.padding(start = 4.dp, top = 2.dp),
                 )
             }

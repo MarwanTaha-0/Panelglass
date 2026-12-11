@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.ui.PanelglassTheme
+import com.smnexstudio.panelglass.feature.studio.translate.PauseReason
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,6 +54,26 @@ class BatchProgressSheetTest {
         sheet(leftOut = 0)
         val wouldSay = context.resources.getQuantityString(UiR.plurals.studio_progress_left_out, 0, 0)
         compose.onNodeWithText(wouldSay).assertDoesNotExist()
+    }
+
+    /**
+     * A batch the phone is holding says why, in the words the notification already uses.
+     *
+     * The sheet said nothing at all, so a batch stopped by heat read as one that was simply slow.
+     */
+    @Test
+    fun aBatchThePhoneIsHoldingSaysWhy() {
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                BatchProgressSheetBody(
+                    MihonViewModel.Progress(
+                        position = 3, size = 12, pagesDone = 41, pagesTotal = 186,
+                        paused = false, running = true, canCarryOn = false, pausedBy = PauseReason.HOT,
+                    ),
+                )
+            }
+        }
+        compose.onNodeWithText(context.getString(UiR.string.studio_paused_hot)).assertExists()
     }
 
     /**

@@ -43,6 +43,19 @@ class RunNotificationsTest {
         for (r in PauseReason.entries) assertTrue(r.name, RunNotifications.pausedText(context, r).isNotBlank())
     }
 
+    /**
+     * The sheet and the notification say the same thing about a pause, because they read the same words.
+     *
+     * They did not: the notification said the phone was too hot, the sheet said nothing, and the Running tab called the
+     * same batch "Working". One function names the sentence now, and this pins the notification to it.
+     */
+    @Test fun theWordsForAPauseComeFromOnePlace() {
+        for (r in PauseReason.entries) {
+            val expected = if (r == PauseReason.BATTERY_LOW) s(pauseTextRes(r), RunRules.LOW_BATTERY) else s(pauseTextRes(r))
+            assertEquals(r.name, expected, RunNotifications.pausedText(context, r))
+        }
+    }
+
     @Test fun aWorkingRunOffersPauseAndCancelWithItsProgress() {
         val n = RunNotifications.build(context, ChapterRun(1, RunPhase.TRANSLATING, 6, 20), "Stardust · Chapter 12")
         assertEquals("Stardust · Chapter 12", n.extras.getCharSequence(Notification.EXTRA_TITLE).toString())

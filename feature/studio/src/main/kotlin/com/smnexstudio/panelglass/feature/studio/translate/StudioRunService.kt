@@ -241,14 +241,10 @@ internal object RunNotifications {
         batch.etaSeconds(now)?.let { add(context.getString(UiR.string.studio_batch_left, DateUtils.formatElapsedTime(it))) }
     }.joinToString(" · ").let(::westernDigits)
 
-    fun pausedText(context: Context, reason: PauseReason): String = when (reason) {
-        PauseReason.USER -> context.getString(UiR.string.studio_paused)
-        PauseReason.HOT -> context.getString(UiR.string.studio_paused_hot)
-        PauseReason.CHARGER -> context.getString(UiR.string.studio_paused_charger)
-        PauseReason.BATTERY_SAVER -> context.getString(UiR.string.studio_paused_saver)
-        PauseReason.BATTERY_LOW -> context.getString(UiR.string.studio_paused_battery, RunRules.LOW_BATTERY)
-        PauseReason.OFFLINE -> context.getString(UiR.string.studio_paused_offline)
-        PauseReason.READER -> context.getString(UiR.string.studio_paused_reader)
+    /** The line under the title for a run that waits, from the one place the words for a pause live. */
+    fun pausedText(context: Context, reason: PauseReason): String {
+        val id = pauseTextRes(reason)
+        return if (reason == PauseReason.BATTERY_LOW) context.getString(id, RunRules.LOW_BATTERY) else context.getString(id)
     }
 
     fun build(

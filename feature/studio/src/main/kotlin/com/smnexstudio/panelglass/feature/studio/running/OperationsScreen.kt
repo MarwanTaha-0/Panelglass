@@ -49,7 +49,11 @@ import com.smnexstudio.panelglass.core.ui.themeBackground
 import com.smnexstudio.panelglass.core.ui.numberedPlural
 import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.R as UiR
+import com.smnexstudio.panelglass.feature.studio.translate.ChapterRun
+import com.smnexstudio.panelglass.feature.studio.translate.PauseReason
 import com.smnexstudio.panelglass.feature.studio.translate.StudioBatchRunner
+import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
+import com.smnexstudio.panelglass.feature.studio.translate.pauseText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -83,6 +87,12 @@ data class OperationsRow(
      * queue in memory describes it. Its Resume carries on the record, and its Cancel drops it.
      */
     val stored: Boolean = false,
+    /**
+     * Why the phone is holding this batch, when it is: heat, a low battery, the charger, the network, the reader using the
+     * on-device model. Null when it is moving, and when he is the one who paused it - a pause of his own is his to end,
+     * and one the phone asked for ends when the phone is ready.
+     */
+    val pausedBy: PauseReason? = null,
 )
 
 /**
@@ -201,6 +211,12 @@ private fun OperationsCard(
                 numberedString(UiR.string.running_pages, row.pagesDone, row.pagesTotal),
             fontFamily = Jakarta, fontSize = 12.5.sp, color = Tokens.InkSoft,
         )
+        // Why it is paused, when the phone is what stopped it. The row said "Working" for a batch the gate was holding,
+        // while the notification beside it said the phone was too hot: one of the two was lying about the same batch.
+        row.pausedBy?.takeIf { it != PauseReason.USER }?.let { why ->
+            Spacer(Modifier.height(2.dp))
+            Text(pauseText(why), fontFamily = Jakarta, fontSize = 12.sp, color = Tokens.InkSoft)
+        }
         Spacer(Modifier.height(8.dp))
         // The bar is six dp of colour: without a range on it, the only thing that says how far a batch has come is the
         // line above, and a reader stepping through the card cannot hear the shape of it.
@@ -224,10 +240,15 @@ private fun OperationsCard(
                 OperationsState.PAUSED -> {
                     // A stored row is the record of a batch the process died under: its Resume carries the record on and
                     // its Cancel drops it, and neither is the running batch's own pause or stop.
-                    RowChip(
-                        stringResource(UiR.string.studio_progress_resume), filled = true,
-                        onClick = { if (row.stored) onResumeStored() else onResume() },
-                    )
+                    //
+                    // A pause the phone asked for is not his to end either: the gate lets it go when the phone is ready,
+                    // so the only control it leaves is the way out.
+                    if (row.pausedBy == null) {
+                        RowChip(
+                            stringResource(UiR.string.studio_progress_resume), filled = true,
+                            onClick = { if (row.stored) onResumeStored() else onResume() },
+                        )
+                    }
                     RowChip(
                         stringResource(UiR.string.studio_progress_cancel), filled = false,
                         onClick = { if (row.stored) onDismissStored() else onStop() },
@@ -270,6 +291,7 @@ class OperationsViewModel @Inject constructor(
     private val runner: StudioBatchRunner,
     private val repo: StudioRepository,
     private val settings: SettingsRepository,
+    private val translator: StudioTranslator,
 ) : ViewModel() {
 
     /**
@@ -282,27 +304,33 @@ class OperationsViewModel @Inject constructor(
      * A batch that is done leaves here rather than being drawn as waiting: it keeps its queue until the summary is
      * closed, and a row offering to stop a batch that has already stopped is the one thing this screen must not show.
      */
-    val rows: StateFlow<List<OperationsRow>> = combine(runner.queue, runner.waiting, settings.studioBatchFlow) { queue, waiting, saved ->
+    val rows: StateFlow<List<OperationsRow>> =
+        combine(runner.queue, runner.waiting, settings.studioBatchFlow, translator.runs) { queue, waiting, saved, runs ->
         buildList<OperationsRow> {
-            queue?.takeIf { it.active }?.let { add(rowOf(it, working = true)) }
-            waiting.forEach { add(rowOf(it, working = false)) }
+            queue?.takeIf { it.active }?.let { add(rowOf(it, working = true, runs = runs)) }
+            waiting.forEach { add(rowOf(it, working = false, runs = runs)) }
             // A batch the process died under is in the record and nowhere else: no queue in memory, no driver, and this
             // tab used to draw an empty list for it while the batch sat there half done. The record is read-only here;
             // the row says what can be done with it.
             if (isEmpty() && saved?.active == true) {
-                add(rowOf(saved, working = false).copy(state = OperationsState.PAUSED, stored = true))
+                add(rowOf(saved, working = false, runs = runs).copy(state = OperationsState.PAUSED, stored = true))
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private suspend fun rowOf(queue: BatchQueue, working: Boolean): OperationsRow {
+    private suspend fun rowOf(queue: BatchQueue, working: Boolean, runs: Map<Long, ChapterRun>): OperationsRow {
         val item = queue.items.getOrNull(queue.current)
         val chapter = item?.chapterId?.let { repo.getChapter(it) }
         val title = chapter?.let { repo.getManga(it.mangaId)?.title }.orEmpty()
+        // Why the run it is on is waiting, when the phone is what is holding it. The translator is the one that knows:
+        // the batch's own record only carries the pause he gave it.
+        val pausedBy = if (working) item?.chapterId?.let { id -> runs[id]?.paused } else null
         val state = when {
             // A batch that is not the one being driven is waiting its turn, whatever its own record says.
             !working -> OperationsState.WAITING
             queue.paused -> OperationsState.PAUSED
+            // A batch the gate is holding is not working, whatever its items still say.
+            pausedBy != null -> OperationsState.PAUSED
             queue.items.any { it.status == BatchStatus.RUNNING } -> OperationsState.RUNNING
             else -> OperationsState.WAITING
         }
@@ -316,6 +344,7 @@ class OperationsViewModel @Inject constructor(
             state = state,
             startedAt = queue.startedAt,
             queued = !working,
+            pausedBy = pausedBy,
         )
     }
 

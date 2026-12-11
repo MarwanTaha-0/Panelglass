@@ -26,7 +26,9 @@ import com.smnexstudio.panelglass.core.render.StudioFonts
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.feature.studio.importer.StudioImporter
+import com.smnexstudio.panelglass.feature.studio.translate.PauseReason
 import com.smnexstudio.panelglass.feature.studio.translate.StudioBatchRunner
+import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import com.smnexstudio.panelglass.core.data.source.SourceFolders
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -134,6 +136,7 @@ class MihonViewModel @Inject constructor(
     private val repo: StudioRepository,
     private val importer: StudioImporter,
     private val runner: StudioBatchRunner,
+    private val translator: StudioTranslator,
     private val saveDestination: SaveDestination,
     private val chapters: ChapterImport,
     private val covers: CoverChoices,
@@ -206,12 +209,17 @@ class MihonViewModel @Inject constructor(
          * answer that puts them in a folder.
          */
         val notSaved: List<Long> = emptyList(),
+        /**
+         * Why the run is waiting, when it is the phone that stopped it rather than him: heat, a low battery, the charger,
+         * the network, the reader using the on-device model. Null while it is moving, and while he is the one who paused.
+         */
+        val pausedBy: PauseReason? = null,
     )
 
     /** Files the copy-in left out of the batch that is running; 0 until a copy-in skips something. */
     private val leftOut = MutableStateFlow(0)
 
-    val progress: StateFlow<Progress?> = combine(runner.queue, leftOut) { q, skipped ->
+    val progress: StateFlow<Progress?> = combine(runner.queue, leftOut, translator.runs) { q, skipped, runs ->
         q?.let {
             Progress(
                 position = it.position,
@@ -226,6 +234,9 @@ class MihonViewModel @Inject constructor(
                 unfinished = it.items.count { item -> item.status != BatchStatus.DONE },
                 notSaved = it.items.filter { item -> item.status == BatchStatus.DONE && !item.written }
                     .map { item -> item.chapterId },
+                // The gate's own reason, read from the run it is holding: the sheet says what the notification says,
+                // rather than looking like a batch that is simply working.
+                pausedBy = it.items.getOrNull(it.current)?.chapterId?.let { id -> runs[id]?.paused },
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

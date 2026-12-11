@@ -7,6 +7,8 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.PowerManager
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.engine.local.LocalModelUse
 import com.smnexstudio.panelglass.core.model.EngineId
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /** Why a Studio run is waiting between pages. */
 enum class PauseReason {
@@ -36,6 +39,29 @@ enum class PauseReason {
     OFFLINE,
     /** The reader is translating the screen with the on-device model the run needs. */
     READER,
+}
+
+/**
+ * The words for one pause, in one place for every surface that shows it.
+ *
+ * The notification has always said why a run waits; the progress sheet said nothing, and the Running tab called a batch
+ * the phone had held "Working". One sentence for one pause, so the three cannot disagree about what the batch is doing.
+ */
+internal fun pauseTextRes(reason: PauseReason): Int = when (reason) {
+    PauseReason.USER -> UiR.string.studio_paused
+    PauseReason.HOT -> UiR.string.studio_paused_hot
+    PauseReason.CHARGER -> UiR.string.studio_paused_charger
+    PauseReason.BATTERY_SAVER -> UiR.string.studio_paused_saver
+    PauseReason.BATTERY_LOW -> UiR.string.studio_paused_battery
+    PauseReason.OFFLINE -> UiR.string.studio_paused_offline
+    PauseReason.READER -> UiR.string.studio_paused_reader
+}
+
+/** [pauseTextRes] as a string, in a composition: the battery line names the level the run waits for. */
+@Composable
+internal fun pauseText(reason: PauseReason): String {
+    val id = pauseTextRes(reason)
+    return if (reason == PauseReason.BATTERY_LOW) stringResource(id, RunRules.LOW_BATTERY) else stringResource(id)
 }
 
 /** What the phone is like right now, as far as a run cares. */
