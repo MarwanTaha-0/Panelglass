@@ -20,6 +20,7 @@ import com.smnexstudio.panelglass.core.ocr.LamaStore
 import com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore
 import com.smnexstudio.panelglass.core.data.download.DownloadNetwork
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -196,6 +197,15 @@ class MainActivity : ComponentActivity() {
         if (startEngine == null && startExtras?.any != true) lifecycleScope.launch { askNotificationsOnce() }
         setContent {
             val settings by settingsRepo.settings.collectAsState(initial = Settings())
+            // The bars' icons follow the theme the app was given, not the phone's night mode: enableEdgeToEdge() reads
+            // the system setting, so a dark theme on a phone in light mode drew dark icons on the dark ground.
+            LaunchedEffect(settings.appTheme) {
+                val light = !settings.appTheme.dark
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = light
+                    isAppearanceLightNavigationBars = light
+                }
+            }
             PanelglassTheme(theme = settings.appTheme) {
                 if (!settings.themeChosen) {
                     // A fresh install picks its look first; nothing else is reachable until it does.
