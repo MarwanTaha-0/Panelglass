@@ -6,6 +6,7 @@ import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
 import com.smnexstudio.panelglass.core.engine.llm.GeminiEngine
 import com.smnexstudio.panelglass.core.engine.llm.OpenRouterEngine
 import com.smnexstudio.panelglass.core.engine.local.LocalEngines
+import com.smnexstudio.panelglass.core.engine.local.LocalModel
 import com.smnexstudio.panelglass.core.engine.mt.DeepLEngine
 import com.smnexstudio.panelglass.core.engine.mt.GoogleTranslateEngine
 import com.smnexstudio.panelglass.core.model.EngineException
@@ -61,6 +62,12 @@ class EngineRegistry @Inject constructor(
         // rather than switch to another provider behind the user's back.
         if (!id.offered) return EngineResolution.Failed(EngineFailure.Unavailable(id, "Not offered yet; pick Gemini, Google Translate or an on-device model"))
         if (id.needsKey && keys.get(id) == null) return EngineResolution.Failed(EngineFailure.MissingKey(id))
+        // An on-device model the phone cannot hold: refused here, with the memory it asks for, rather than started and
+        // left to run out of memory on the first page. The picker hides these, but a restored backup can still name one.
+        val local = LocalModel.of(id)
+        if (local != null && !locals.fits(local)) {
+            return EngineResolution.Failed(EngineFailure.Unavailable(id, "Needs ${local.minRamGb} GB of RAM"))
+        }
         if (id.hasModel && settings.current().modelFor(id).isBlank()) {
             return EngineResolution.Failed(EngineFailure.Unavailable(id, "No model configured"))
         }

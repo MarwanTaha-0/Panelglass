@@ -57,6 +57,13 @@ class LocalEngines @Inject constructor(@ApplicationContext private val context: 
     operator fun get(model: LocalModel): LocalLlmEngine = all.first { it.model == model }
 
     /**
+     * Whether this phone has the memory [model] asks for. A model bigger than the phone is not offered in Settings,
+     * but one can still be the selected engine - a backup made on a bigger phone restores the choice - so the answer is
+     * asked for before a run too, not only when the list is drawn.
+     */
+    fun fits(model: LocalModel): Boolean = DeviceMemory.meets(context, model.minRamGb)
+
+    /**
      * Settings › Models › Qwen runs on, read at each load. Method-injected (Hilt calls it after construction) so the
      * unit tests can build the engines without a DataStore; without it every model may use the GPU.
      */

@@ -54,6 +54,9 @@ private val HTTP_CODE = Regex("""^HTTP (\d{3})""")
 /** `No model named "gemini-9" for this key; try gemini-2.5-flash`. */
 private val MODEL_NOT_NAMED = Regex("^No model named \"([^\"]+)\"")
 
+/** `Needs 8 GB of RAM`: an on-device model this phone is too small for, named by the memory it asks for. */
+private val NEEDS_RAM = Regex("""^Needs (\d+) GB of RAM$""")
+
 /** `gemini-2.5-flash stopped at the reply cap of 8192 tokens (MAX_TOKENS): …`: the page holds more text than one call. */
 private val REPLY_CAP = Regex("^(.+?) stopped at the reply cap of (\\d+) tokens")
 
@@ -68,6 +71,7 @@ private fun knownReason(context: Context, reason: String): String? {
     if (reason.isEmpty()) return null
     HTTP_CODE.find(reason)?.let { return westernDigits(context.getString(R.string.reason_http, it.groupValues[1].toInt())) }
     MODEL_NOT_NAMED.find(reason)?.let { return context.getString(R.string.reason_model_not_named, it.groupValues[1]) }
+    NEEDS_RAM.find(reason)?.let { return context.getString(R.string.model_needs_ram, it.groupValues[1].toInt()) }
     REPLY_CAP.find(reason)?.let { return westernDigits(context.getString(R.string.reason_reply_cap, it.groupValues[1], it.groupValues[2].toInt())) }
     BLOCKED_PAGE.find(reason)?.let { return context.getString(R.string.reason_blocked, it.groupValues[1], it.groupValues[2]) }
     return when {

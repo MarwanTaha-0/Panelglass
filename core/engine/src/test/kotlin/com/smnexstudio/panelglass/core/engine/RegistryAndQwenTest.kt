@@ -276,13 +276,40 @@ class RegistryAndQwenTest {
         override fun close() { closed++ }
     }
 
+    /** The phone's own memory, as the platform reports it: what [DeviceMemory] and the engine list read. */
+    private fun ram(gib: Double) {
+        val am = context.getSystemService(ActivityManager::class.java)
+        shadowOf(am).setMemoryInfo(ActivityManager.MemoryInfo().apply { totalMem = (gib * (1L shl 30)).toLong() })
+    }
+
     @Test
     fun everyOnDeviceModelResolvesWithoutAKey() = runBlocking {
+        ram(8.0) // Gemma 4 asks for an 8 GB phone; this is one, so both models are usable here.
         for (id in listOf(EngineId.QWEN15_LOCAL, EngineId.GEMMA4_LOCAL)) {
             val r = registry().resolve(id)
             assertTrue("$id", r is EngineResolution.Ready && r.engine.id == id)
             assertTrue(id.isLocalLlm)
         }
+    }
+
+    /**
+     * A model this phone cannot hold is refused where the choice is read, and the reason names the memory it asks for:
+     * the run never starts, instead of failing on the first page with the phone out of memory. The picker hides these
+     * models, but a backup made on a bigger phone restores the choice, and that is the case this covers.
+     */
+    @Test
+    fun aModelTooBigForThePhoneIsRefusedRatherThanStarted() = runBlocking {
+        ram(3.6)
+        val tooBig = registry().resolve(EngineId.GEMMA4_LOCAL)
+        assertTrue(
+            "expected a refusal, got $tooBig",
+            tooBig is EngineResolution.Failed && (tooBig.failure as? EngineFailure.Unavailable)?.reason == "Needs 8 GB of RAM",
+        )
+        // The smaller model asks for no minimum, so the same phone keeps it.
+        assertTrue(registry().resolve(EngineId.QWEN15_LOCAL) is EngineResolution.Ready)
+        // The phone with the memory the model asks for gets it.
+        ram(8.0)
+        assertTrue(registry().resolve(EngineId.GEMMA4_LOCAL) is EngineResolution.Ready)
     }
 
     @Test
@@ -334,8 +361,6 @@ class RegistryAndQwenTest {
     /** Automatic takes the CPU below a 6 GB phone (≥ 5 GiB reported); an explicit choice wins whatever the RAM. */
     @Test
     fun automaticRunsQwenOnTheCpuBelowSixGb() {
-        val am = context.getSystemService(ActivityManager::class.java)
-        fun ram(gib: Double) = shadowOf(am).setMemoryInfo(ActivityManager.MemoryInfo().apply { totalMem = (gib * (1L shl 30)).toLong() })
         ram(3.6)
         assertTrue(DeviceMemory.qwenOnCpu(context, QwenBackend.AUTO))
         assertTrue(!DeviceMemory.qwenOnCpu(context, QwenBackend.GPU))
