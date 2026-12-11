@@ -192,6 +192,24 @@ class StudioDaoTest {
         assertEquals(bubble.copy(id = id), db.studio().bubbles(page.id).single())
     }
 
+    /**
+     * A save that outlives the page it was typed on still finds its row. The review screen saves a keystroke a moment
+     * after it is typed, and by then the page on screen may be another one; the bubble's own id is what it looks up.
+     */
+    @Test fun bubbleIsFoundByIdWhateverPageIsOnScreen() = runBlocking {
+        val ch = importManga(2)
+        val first = db.studio().pages(ch)[0]
+        val second = db.studio().pages(ch)[1]
+        val bubble = Bubble(
+            pageId = first.id, order = 0, kind = RegionKind.ENCLOSED,
+            polygon = listOf(Pt(0f, 0f), Pt(1f, 0f), Pt(1f, 1f)),
+        )
+        val id = db.studio().insertBubbles(listOf(bubble)).single()
+        db.studio().insertBubbles(listOf(bubble.copy(pageId = second.id, order = 0)))
+        assertEquals(bubble.copy(id = id), repo.bubble(id))
+        assertNull(repo.bubble(id + 5000))
+    }
+
     @Test fun pathsOutsideTheRootAreRefused() {
         val refused = runCatching { files.file("../../databases/panelglass.db") }.isFailure
         assertTrue(refused)

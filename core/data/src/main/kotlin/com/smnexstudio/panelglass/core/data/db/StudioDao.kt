@@ -151,6 +151,10 @@ interface StudioDao {
     @Query("SELECT * FROM studio_bubble WHERE pageId = :pageId ORDER BY `order`, id")
     suspend fun bubbles(pageId: Long): List<Bubble>
 
+    /** One bubble by its own id, whatever page it is on: a save that outlived its page still finds its row. */
+    @Query("SELECT * FROM studio_bubble WHERE id = :id")
+    suspend fun bubble(id: Long): Bubble?
+
     /** Every bubble of [ids], in page order: what a delete saves so a restore brings the lettering back with the page. */
     @Query("SELECT * FROM studio_bubble WHERE pageId IN (:ids) ORDER BY pageId, `order`, id")
     suspend fun bubblesOfPages(ids: List<Long>): List<Bubble>

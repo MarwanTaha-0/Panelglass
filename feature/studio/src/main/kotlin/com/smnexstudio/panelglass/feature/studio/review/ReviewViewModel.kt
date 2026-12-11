@@ -325,11 +325,16 @@ class ReviewViewModel @Inject constructor(
         scheduleSave(id)
     }
 
+    /**
+     * Saves [id] after a pause in the typing, on the page the typing happened on: taken here, because by the time the
+     * save runs the page on screen may be another one, and a page id read then is the wrong page's.
+     */
     private fun scheduleSave(id: Long) {
+        val on = page.value?.id
         saves[id]?.cancel()
         saves[id] = viewModelScope.launch {
             delay(SAVE_DELAY_MS)
-            save(id)
+            save(id, on = on)
         }
     }
 
@@ -355,8 +360,11 @@ class ReviewViewModel @Inject constructor(
     private suspend fun bubbleOn(id: Long, on: Long?): Bubble? {
         val pageNow = page.value?.id
         if (on == null || on == pageNow) bubbles.value.firstOrNull { it.id == id }?.let { return it }
-        val pid = on ?: pageNow ?: return null
-        return repo.bubbleList(pid).firstOrNull { it.id == id }
+        // The page it was typed on is not the page on screen: read that page's rows, and if they no longer hold the
+        // bubble, ask for it by its own id. A save that cannot find its row drops what was typed without a word, and the
+        // id is the one thing about the bubble that no page turn can change.
+        on?.let { pid -> repo.bubbleList(pid).firstOrNull { it.id == id } }?.let { return it }
+        return repo.bubble(id)
     }
 
     /** Puts [b]'s texts back (undo / redo of a text edit), dropping any draft that would hide them. */

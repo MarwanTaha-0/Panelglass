@@ -296,6 +296,9 @@ class StudioRepository @Inject constructor(private val db: PanelglassDb, val fil
     suspend fun getPage(id: Long): StudioPage? = dao.page(id)
     fun bubbles(pageId: Long): Flow<List<Bubble>> = dao.observeBubbles(pageId)
     suspend fun bubbleList(pageId: Long): List<Bubble> = dao.bubbles(pageId)
+
+    /** One bubble by its own id: what a save uses when the page it was typed on is no longer the page on screen. */
+    suspend fun bubble(id: Long): Bubble? = dao.bubble(id)
     suspend fun updatePage(page: StudioPage) = dao.updatePage(page)
 
     /**
