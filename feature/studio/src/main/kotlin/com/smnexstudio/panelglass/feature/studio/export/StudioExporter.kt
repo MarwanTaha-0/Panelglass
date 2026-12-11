@@ -353,7 +353,8 @@ class StudioExporter @Inject constructor(
      * Written only where the app can show the folder is its own to write in. Its ComicInfo.xml carries the app's marker,
      * so that one file answers for the folder the way the chapter manifest answers for a chapter: a folder whose
      * ComicInfo.xml the app did not write keeps it, and keeps its cover with it. A first page that can't be drawn leaves
-     * the folder without a cover rather than failing the export.
+     * the folder without a cover rather than failing the export. A cover the app wrote carries a marker of its own, so a
+     * picture the user put there is never the one an export replaces.
      */
     private suspend fun writeSeriesFiles(
         target: ExportTarget, mangaDir: String, manga: Manga, firstPages: List<StudioPage>, content: ExportContent,
@@ -365,11 +366,16 @@ class StudioExporter @Inject constructor(
             target.write(mangaDir, ExportNames.COMIC_INFO, "text/xml") { it.write(info) }
         }
         val hasCover = target.list(mangaDir).any { !it.isDir && it.name.equals(ExportNames.COVER, ignoreCase = true) }
-        // A cover the app put there goes when the user picks another one; a cover it never wrote is left alone, and so
-        // is the cover of a folder whose ComicInfo.xml is someone else's.
-        if (!hasCover || ours) {
+        // A cover the app put there goes when the user picks another one; a cover it never wrote is left alone. The
+        // marker beside it is what tells the two apart. The folder's ComicInfo.xml answers for the folder and not for a
+        // picture somebody dropped into it, and an export that read it as an answer for the cover replaced a cover the
+        // user chose himself every time it ran.
+        val coverOurs = target.find(mangaDir, ExportNames.COVER_MARK) != null
+        if (!hasCover || coverOurs) {
             val bytes = coverBytes(manga, firstPages, content) ?: return
             target.write(mangaDir, ExportNames.COVER, PageQuality.JPEG.mime) { it.write(bytes) }
+            // Left beside the picture it wrote, so the next export knows this cover is its own to replace.
+            target.write(mangaDir, ExportNames.COVER_MARK, "text/plain") { it.write(ByteArray(0)) }
         }
     }
 

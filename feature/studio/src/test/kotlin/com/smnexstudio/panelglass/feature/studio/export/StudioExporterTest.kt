@@ -124,7 +124,7 @@ class StudioExporterTest {
         val e = exporter()
         e.export(m, listOf(ch), null, ExportFormat.CBZ)
         val dir = File(downloads, "Stardust")
-        assertEquals(listOf("Ch 012 - Bread.cbz", "ComicInfo.xml", "cover.jpg"), dir.list()!!.sorted())
+        assertEquals(listOf(ExportNames.COVER_MARK, "Ch 012 - Bread.cbz", "ComicInfo.xml", "cover.jpg"), dir.list()!!.sorted())
         // No cover was set: the first page, as the export shows it.
         assertEquals("page:a1:EN", File(dir, "cover.jpg").readText())
         val series = ComicInfo.parse(File(dir, "ComicInfo.xml").readText())
@@ -139,6 +139,17 @@ class StudioExporterTest {
             assertEquals("", ComicInfo.parse(z.getInputStream(z.getEntry("ComicInfo.xml")).readBytes().decodeToString()).publishingStatus)
         }
         assertEquals(ExportPhase.DONE, e.run.value!!.phase)
+    }
+
+    @Test fun aCoverTheUserPutInTheFolderIsNotReplaced() = runBlocking {
+        val (m, ch) = manga(1)
+        repo.files.cover(m).apply { parentFile!!.mkdirs(); writeText("studio-cover") }
+        // A cover somebody put in the manga folder himself, before the app ever wrote there.
+        File(downloads, "Stardust").mkdirs()
+        File(downloads, "Stardust/cover.jpg").writeText("his own cover")
+        val e = exporter()
+        e.export(m, listOf(ch), null, ExportFormat.IMAGES)
+        assertEquals("his own cover", File(downloads, "Stardust/cover.jpg").readText())
     }
 
     @Test fun theStudiosCoverIsExportedAndAChangedOneReplacesIt() = runBlocking {

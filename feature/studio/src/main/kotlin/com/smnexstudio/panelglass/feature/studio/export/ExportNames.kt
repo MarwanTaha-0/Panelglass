@@ -25,6 +25,13 @@ object ExportNames {
      * series. Without it Mihon showed none.
      */
     const val COVER = "cover.jpg"
+    /**
+     * Left beside a `cover.jpg` this app wrote, so the next export knows the picture is its own to replace.
+     *
+     * Without it the folder's ComicInfo.xml was read as an answer for the cover as well, and a `cover.jpg` the user put
+     * in the folder himself was replaced on every export.
+     */
+    const val COVER_MARK = ".panelglass-cover"
     /** Ends a clean export's chapter name, so it never replaces the translated export beside it. */
     const val CLEAN_SUFFIX = " (Clean)"
     /**
