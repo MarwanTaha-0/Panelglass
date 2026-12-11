@@ -65,8 +65,6 @@
     <string name="history_title">Riwayat</string>
     <string name="history_empty">Halaman yang Anda baca akan muncul di sini.</string>
 
-    <string name="reader_adblock_on">Pemblokir iklan aktif</string>
-    <string name="reader_adblock_off">Pemblokir iklan nonaktif</string>
     <string name="reader_reload">Muat ulang</string>
     <string name="reader_adblock_turn_off">Nonaktifkan pemblokir iklan di sini</string>
     <string name="reader_adblock_turn_on">Aktifkan pemblokir iklan di sini</string>

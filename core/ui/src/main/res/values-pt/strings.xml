@@ -65,8 +65,6 @@
     <string name="history_title">Histórico</string>
     <string name="history_empty">As páginas que você ler aparecerão aqui.</string>
 
-    <string name="reader_adblock_on">Bloqueio de anúncios ativado</string>
-    <string name="reader_adblock_off">Bloqueio de anúncios desativado</string>
     <string name="reader_reload">Recarregar</string>
     <string name="reader_adblock_turn_off">Desativar o bloqueio de anúncios aqui</string>
     <string name="reader_adblock_turn_on">Ativar o bloqueio de anúncios aqui</string>

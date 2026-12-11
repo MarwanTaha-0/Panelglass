@@ -65,8 +65,6 @@
     <string name="history_title">記錄</string>
     <string name="history_empty">你讀過的頁面會顯示在這裡。</string>
 
-    <string name="reader_adblock_on">廣告封鎖已開啟</string>
-    <string name="reader_adblock_off">廣告封鎖已關閉</string>
     <string name="reader_reload">重新載入</string>
     <string name="reader_adblock_turn_off">在此網站關閉廣告封鎖</string>
     <string name="reader_adblock_turn_on">在此網站開啟廣告封鎖</string>

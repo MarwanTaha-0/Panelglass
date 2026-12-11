@@ -65,8 +65,6 @@
     <string name="history_title">Historique</string>
     <string name="history_empty">Les pages que vous lisez apparaissent ici.</string>
 
-    <string name="reader_adblock_on">Blocage des pubs activé</string>
-    <string name="reader_adblock_off">Blocage des pubs désactivé</string>
     <string name="reader_reload">Recharger</string>
     <string name="reader_adblock_turn_off">Désactiver le blocage des pubs ici</string>
     <string name="reader_adblock_turn_on">Activer le blocage des pubs ici</string>

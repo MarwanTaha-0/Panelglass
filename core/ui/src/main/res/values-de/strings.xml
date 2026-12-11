@@ -65,8 +65,6 @@
     <string name="history_title">Verlauf</string>
     <string name="history_empty">Gelesene Seiten erscheinen hier.</string>
 
-    <string name="reader_adblock_on">Werbeblocker an</string>
-    <string name="reader_adblock_off">Werbeblocker aus</string>
     <string name="reader_reload">Neu laden</string>
     <string name="reader_adblock_turn_off">Werbeblocker hier ausschalten</string>
     <string name="reader_adblock_turn_on">Werbeblocker hier einschalten</string>

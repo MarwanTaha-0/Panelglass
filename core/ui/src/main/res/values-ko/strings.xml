@@ -65,8 +65,6 @@
     <string name="history_title">기록</string>
     <string name="history_empty">읽은 페이지가 여기에 표시됩니다.</string>
 
-    <string name="reader_adblock_on">광고 차단 켜짐</string>
-    <string name="reader_adblock_off">광고 차단 꺼짐</string>
     <string name="reader_reload">새로고침</string>
     <string name="reader_adblock_turn_off">이 사이트에서 광고 차단 끄기</string>
     <string name="reader_adblock_turn_on">이 사이트에서 광고 차단 켜기</string>

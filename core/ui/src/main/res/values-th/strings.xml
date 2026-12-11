@@ -65,8 +65,6 @@
     <string name="history_title">ประวัติ</string>
     <string name="history_empty">หน้าที่คุณอ่านจะแสดงที่นี่</string>
 
-    <string name="reader_adblock_on">เปิดการบล็อกโฆษณาอยู่</string>
-    <string name="reader_adblock_off">ปิดการบล็อกโฆษณาอยู่</string>
     <string name="reader_reload">โหลดซ้ำ</string>
     <string name="reader_adblock_turn_off">ปิดการบล็อกโฆษณาในเว็บนี้</string>
     <string name="reader_adblock_turn_on">เปิดการบล็อกโฆษณาในเว็บนี้</string>

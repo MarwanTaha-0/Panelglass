@@ -81,8 +81,6 @@
     <string name="history_empty">Pages you read appear here.</string>
 
     <!-- Reader -->
-    <string name="reader_adblock_on">Ad blocking on</string>
-    <string name="reader_adblock_off">Ad blocking off</string>
     <string name="reader_reload">Reload</string>
     <string name="reader_adblock_turn_off">Turn off ad blocking here</string>
     <string name="reader_adblock_turn_on">Turn on ad blocking here</string>

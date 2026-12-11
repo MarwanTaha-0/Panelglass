@@ -65,8 +65,6 @@
     <string name="history_title">Cronologia</string>
     <string name="history_empty">Le pagine che leggi appariranno qui.</string>
 
-    <string name="reader_adblock_on">Blocco pubblicità attivo</string>
-    <string name="reader_adblock_off">Blocco pubblicità disattivato</string>
     <string name="reader_reload">Ricarica</string>
     <string name="reader_adblock_turn_off">Disattiva il blocco pubblicità qui</string>
     <string name="reader_adblock_turn_on">Attiva il blocco pubblicità qui</string>

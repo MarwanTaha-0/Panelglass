@@ -65,8 +65,6 @@
     <string name="history_title">Lịch sử</string>
     <string name="history_empty">Các trang bạn đã đọc sẽ hiển thị ở đây.</string>
 
-    <string name="reader_adblock_on">Đang bật chặn quảng cáo</string>
-    <string name="reader_adblock_off">Đang tắt chặn quảng cáo</string>
     <string name="reader_reload">Tải lại</string>
     <string name="reader_adblock_turn_off">Tắt chặn quảng cáo tại đây</string>
     <string name="reader_adblock_turn_on">Bật chặn quảng cáo tại đây</string>

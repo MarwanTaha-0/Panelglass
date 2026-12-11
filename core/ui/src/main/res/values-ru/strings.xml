@@ -65,8 +65,6 @@
     <string name="history_title">История</string>
     <string name="history_empty">Здесь появятся прочитанные страницы.</string>
 
-    <string name="reader_adblock_on">Блокировка рекламы включена</string>
-    <string name="reader_adblock_off">Блокировка рекламы выключена</string>
     <string name="reader_reload">Перезагрузить</string>
     <string name="reader_adblock_turn_off">Выключить блокировку рекламы здесь</string>
     <string name="reader_adblock_turn_on">Включить блокировку рекламы здесь</string>
