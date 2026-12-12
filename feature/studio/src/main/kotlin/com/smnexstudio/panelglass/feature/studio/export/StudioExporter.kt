@@ -104,7 +104,8 @@ enum class ExportError {
     /**
      * A batch is working through one of the chapters: it translates, writes and then drops that chapter's working copy
      * as it goes, so an export reading the same chapter at the same time fails part-way on a page it cannot read and
-     * leaves a half-written chapter in the destination to answer about afterwards. Nothing was written.
+     * leaves a half-written chapter in the destination to answer about afterwards. The chapters written before this
+     * one are in the destination and stay there: the export stops before the chapter it would have touched next.
      */
     BATCH_RUNNING,
     /** The phone ran out of memory drawing the page: the same wall on a small phone that a full disk is on a full one. */
