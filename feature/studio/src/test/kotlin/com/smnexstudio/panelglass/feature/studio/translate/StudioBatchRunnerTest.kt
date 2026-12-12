@@ -65,6 +65,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.concurrent.atomic.AtomicBoolean
 import java.io.File
 
 /** A batch of chapters: the order it works in, where it comes back after a kill, and its pause and cancel. */
@@ -1361,6 +1362,114 @@ class StudioBatchRunnerTest {
         val problems = settings.studioProblems()
         assertTrue("the chapter it could not copy is named", problems.any { it.kind == ProblemKind.CHAPTER_COPY_FAILED })
         assertTrue("and the rest of the batch is one entry that names it", problems.any { it.kind == ProblemKind.RUN_STOPPED })
+    }
+
+    /**
+     * A cancel pressed for the batch that just ended does not stop the batch behind it.
+     *
+     * The press names the batch it was drawn for, and cancel() checks that name - but it then stops "the driver", which
+     * is read from the field a second time. The drive that ends hands the room to the batch behind it by installing a
+     * new driver in that field, so a press that lands in the window between the check and the stop kills the batch he
+     * did not press about, and it never runs.
+     */
+    @Test fun aPressDrawnForTheBatchThatJustEndedDoesNotStopTheOneBehindIt() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        val gate = TwoGates()
+        val translator = translator().also { it.gate = gate }
+        val runner = runnerFor(translator)
+        runner.start(listOf(first))
+        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+        val ended = runner.queue.value!!.startedAt
+
+        runner.start(listOf(second))
+        withTimeout(10_000) { runner.waiting.first { list -> list.any { q -> q.items.any { it.chapterId == second } } } }
+
+        // The press lands in the window between the check and the stop. The first drive is let go there, so by the time
+        // the press stops something the batch behind it holds the room and its own driver is in the field - and the
+        // batch behind it is held by the second gate, so whether it runs afterwards is the whole question.
+        val heldAgain = CompletableDeferred<Unit>()
+        gate.next = heldAgain
+        runner.beforeCancelStops = {
+            gate.open.complete(Unit)
+            // Held until the batch behind it is the one on screen and its own chapter is paused on the second door, so
+            // the drive that ends has handed over completely - including the driver it installed - before the press
+            // goes on to stop one. Waiting on anything shorter only catches the race on a slow machine.
+            runBlocking {
+                withTimeout(15_000) {
+                    translator.runs.first { it[second]?.paused == PauseReason.USER && runner.queue.value?.items?.getOrNull(0)?.chapterId == second }
+                }
+            }
+            Thread.sleep(100)
+        }
+        runner.cancel(ended, removeSaved = false)
+
+        assertEquals("the batch behind it is still the one on screen", second, runner.queue.value?.items?.getOrNull(0)?.chapterId)
+        heldAgain.complete(Unit)
+        withTimeout(20_000) { while (!translated(second)) delay(10) }
+        assertTrue("the batch he did not press about still runs to the end", translated(second))
+    }
+
+    /**
+     * Two starts that overlap keep both batches waiting.
+     *
+     * Each start adds its batch by reading the waiting list and then writing it back, so a start held between the two
+     * writes its list over the batch the other one just added: one of two batches he asked for is gone from the queue,
+     * the waiting list and the record, with nothing to resume it from.
+     */
+    @Test fun twoStartsThatOverlapKeepBothBatchesWaiting() = runBlocking<Unit> {
+        val running = chapter(1)
+        val a = chapter(1)
+        val b = chapter(1)
+        val gate = HoldingGate()
+        val runner = runnerFor(translator().also { it.gate = gate })
+        runner.start(listOf(running))
+        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+
+        val held = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val once = AtomicBoolean(false)
+        runner.beforeWaitingAdd = {
+            if (once.compareAndSet(false, true)) {
+                held.complete(Unit)
+                runBlocking { release.await() }
+            }
+        }
+        val firstStart = Thread { runner.start(listOf(a)) }
+        firstStart.start()
+        withTimeout(10_000) { held.await() }
+
+        // The second start runs its whole waiting write while the first is held between reading the list and writing it.
+        runner.start(listOf(b))
+        assertEquals("the batch the second start added is waiting", setOf(b), waitingChapters(runner))
+
+        release.complete(Unit)
+        firstStart.join(10_000)
+        assertEquals("and the first start did not write over it", setOf(a, b), waitingChapters(runner))
+        gate.open.complete(Unit)
+    }
+
+    private fun waitingChapters(runner: StudioBatchRunner): Set<Long> =
+        runner.waiting.value.flatMap { batch -> batch.items.map { it.chapterId } }.toSet()
+
+    /**
+     * A gate with two doors: the one the batch in progress is held on, and the one the batch behind it is held on.
+     *
+     * One door is not enough to ask what a cancel did to the batch behind it - both batches would run as soon as it was
+     * opened, and the test could not tell a batch that was stopped from one that had already finished.
+     */
+    private class TwoGates : RunGate {
+        val open = CompletableDeferred<Unit>()
+        var next: CompletableDeferred<Unit> = CompletableDeferred()
+        override val userPaused = MutableStateFlow(false)
+        override fun setUserPaused(paused: Boolean) { userPaused.value = paused }
+        override suspend fun await(engine: EngineId, paused: suspend (PauseReason?) -> Unit) {
+            val door = if (open.isCompleted) next else open
+            if (door.isCompleted) return
+            paused(PauseReason.USER)
+            door.await()
+            paused(null)
+        }
     }
 }
 

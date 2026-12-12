@@ -108,6 +108,18 @@ class StudioBatchRunner @Inject constructor(
      */
     internal var beforeClaim: (() -> Unit)? = null
 
+    /**
+     * Runs between [cancel]'s read of the queue and the driver it stops, so a test can end the drive in that window
+     * instead of hoping to catch it. Nothing in the app sets it.
+     */
+    internal var beforeCancelStops: (() -> Unit)? = null
+
+    /**
+     * Runs just before [start] adds a batch to the waiting list, so a test can hold one start there while another
+     * finishes. Nothing in the app sets it.
+     */
+    internal var beforeWaitingAdd: (() -> Unit)? = null
+
     /** Serializes the writes of the waiting list, so the record ends at the last list rather than at the last writer. */
     private val waitingWrites = Mutex()
 
@@ -183,7 +195,11 @@ class StudioBatchRunner @Inject constructor(
         // find the room empty, the second replacing the first. [updateAndGet] decides on the value it is replacing and is
         // retried if another writer got there first, so only one of them claims the empty queue and the other waits.
         if (_queue.updateAndGet { cur -> if (cur?.active != true && job?.isActive != true) queue else cur } !== queue) {
-            setWaiting(_waiting.value + queue)
+            // The list is read here and written by [setWaiting] a moment later, which is the window two overlapping
+            // starts lose a batch in; the hook sits between the two so a test can hold one start there.
+            val waiting = _waiting.value + queue
+            beforeWaitingAdd?.invoke()
+            setWaiting(waiting)
             return
         }
         launchDrive(queue, resume = false)
@@ -527,6 +543,7 @@ class StudioBatchRunner @Inject constructor(
         _cancelAsked.value = false
         // Another batch holds the room: the one he pressed for has ended, and this press is not about this one.
         if (queue.startedAt != startedAt) return
+        beforeCancelStops?.invoke()
         job?.cancel()
         // The chapter in progress is stopped when there is one; the record below and the removal after it still happen
         // when there is not, because a cancel that leaves the record saying otherwise is worse than a no-op stop.
