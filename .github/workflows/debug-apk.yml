@@ -149,6 +149,27 @@ jobs:
           done
           echo "the warm-up could not resolve everything; the jobs below will try for themselves"
 
+      # The compile above resolves what a test needs to build. The unit-test RUNTIME classpath is a second graph, and it
+      # is the one that carries Robolectric's nativeruntime jar: Hilt's aggregation step resolves it first, so a 429 on
+      # that jar came back as "hiltAggregateDepsDebugUnitTest failed" before a single screen was drawn. Asking for it here
+      # puts it in the cache the jobs below read.
+      - name: Resolve the unit-test runtime classpaths too
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew \
+                :feature:studio:hiltAggregateDepsDebugUnitTest :feature:browser:hiltAggregateDepsDebugUnitTest \
+                :feature:settings:hiltAggregateDepsDebugUnitTest :app:hiltAggregateDepsDebugUnitTest \
+                --no-configuration-cache -q \
+                -Dorg.gradle.internal.repository.max.retries=10 \
+                -Dorg.gradle.internal.repository.initial.backoff=3000; then
+              echo "the unit-test runtime classpaths are resolved and cached"
+              exit 0
+            fi
+            echo "runtime warm-up attempt $attempt could not resolve everything, waiting $((attempt * 20))s"
+            sleep $((attempt * 20))
+          done
+          echo "the runtime warm-up could not resolve everything; the jobs below will try for themselves"
+
   tests:
     # Named by its group alone. The default name is the whole matrix row, which lists every module the group excludes
     # and so reads as though the job ran them - a job list that says ":feature:studio" where it no longer runs it.
@@ -458,25 +479,42 @@ jobs:
           # The gate screen only, as it was before: drawing every *ScreenshotTest on every push cost nine minutes a run,
           # and the rest of the screens are drawn nightly instead (screenshots-nightly.yml), which is where a picture
           # that only matters once a day belongs.
+          log="$(mktemp)"
+          # Offline when the nativeruntime jar is already in the cache: a jar on disk should never be fetched again, and
+          # asking for it is what earns the 429 in the first place.
+          offline=""
+          if find ~/.gradle/caches/modules-2/files-2.1/org.robolectric/nativeruntime-dist-compat -name '*.jar' 2>/dev/null | grep -q .; then
+            offline="--offline"
+            echo "the nativeruntime jar is cached: drawing offline"
+          fi
           for attempt in 1 2 3 4 5 6; do
             drew=1
             ./gradlew :feature:studio:testDebugUnitTest \
                 ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
                 --tests '*GateScreenshotTest*' \
+                $offline \
                 --no-configuration-cache --stacktrace \
                 -Dorg.gradle.internal.repository.max.retries=10 \
-                -Dorg.gradle.internal.repository.initial.backoff=3000 || drew=0
+                -Dorg.gradle.internal.repository.initial.backoff=3000 > "$log" 2>&1 || drew=0
             if [ "$drew" = 1 ]; then
               ./gradlew :feature:browser:testDebugUnitTest \
                   ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
                   --tests 'com.smnexstudio.panelglass.feature.browser.ReaderBar*ScreenshotTest' \
                   --tests '*ScreenOverlayLayerScreenshotTest' \
+                  $offline \
                   --no-configuration-cache --stacktrace \
                   -Dorg.gradle.internal.repository.max.retries=10 \
-                  -Dorg.gradle.internal.repository.initial.backoff=3000 || drew=0
+                  -Dorg.gradle.internal.repository.initial.backoff=3000 > "$log" 2>&1 || drew=0
             fi
             if [ "$drew" = 1 ]; then
+              cat "$log"
               exit 0
+            fi
+            cat "$log"
+            # The tests job's rule, here too: a fetch that failed is retried, a screen that failed is reported. Retrying
+            # a real red six times costs nine minutes and hides the verdict.
+            if ! grep -qE "status code 429|Could not (resolve|download|GET)|was not found in any of the following sources|could not resolve plugin artifact" "$log"; then
+              exit 1
             fi
             # Maven Central answers 429 to this job's download of the Robolectric runtime jar, and a rate limit that
             # clears in a minute must not be reported as a broken screen: run 262 lost this job three times in a row
