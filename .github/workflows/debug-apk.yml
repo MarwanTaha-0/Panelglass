@@ -203,8 +203,22 @@ jobs:
           excluded=""
           for t in $SKIP; do excluded="$excluded -x $t"; done
           echo "this group runs:$excluded (everything else)"
-          # The same six bounded attempts as the apk job, for the same reason.
-          for attempt in 1 2 3 4 5 6; do
+          # A fetch that fails is retried, with a horizon long enough to outlast a rate limit rather than one sized for a
+          # blip. Run 486 measured the old loop: six attempts, all 429 on the same jar, at 30/60/90/120/150 s apart, the
+          # whole thing over in 8 minutes 55 seconds while the limit was still there. The match was fine; the horizon was
+          # not. So: up to eight attempts, pauses that double to a five-minute ceiling, and up to 30 s of jitter.
+          #
+          # The jitter is the part that matters here. The matrix jobs start together and resolve the same artifacts at
+          # the same instant, which is what earns the 429 in the first place; jobs that back off in lockstep keep
+          # colliding, and jobs that do not, do not.
+          #
+          # The budget is the guard on the whole thing: the loop stops itself once the next wait would take it past 20
+          # minutes of retrying, so a real outage ends in a clean failure with a sentence saying why, instead of the job
+          # being killed mid-sleep at its own 90-minute timeout. None of this costs anything when a fetch works.
+          budget=1200
+          started=$SECONDS
+          attempt=1
+          while : ; do
             if ./gradlew testDebugUnitTest :core:model:test ${PANELGLASS_ROBOLECTRIC_ARGS:-} $excluded \
                 --no-configuration-cache --stacktrace \
                 -Dorg.gradle.internal.repository.max.retries=10 \
@@ -216,12 +230,23 @@ jobs:
             # A 429 can land at configuration time too: run 235 lost this job to a plugin that "was not found in any of
             # the following sources" while the same plugin had just been fetched by the apk job beside it. Both shapes
             # are a fetch that failed, not a commit that is wrong.
-            if grep -qE "status code 429|Could not (resolve|download|GET)|was not found in any of the following sources|could not resolve plugin artifact" "$log" && [ "$attempt" -lt 6 ]; then
-              echo "a dependency could not be fetched; asking again ($attempt of 6) after a pause"
-              sleep $((attempt * 30))
-              continue
+            if ! grep -qE "status code 429|Could not (resolve|download|GET)|was not found in any of the following sources|could not resolve plugin artifact" "$log"; then
+              exit 1
             fi
-            exit 1
+            if [ "$attempt" -ge 8 ]; then
+              echo "gave up after $attempt attempts: the fetch kept failing"
+              exit 1
+            fi
+            pause=$(( 30 * (1 << (attempt - 1)) ))
+            [ "$pause" -gt 300 ] && pause=300
+            jitter=$(( RANDOM % 31 ))
+            if [ $(( SECONDS - started + pause + jitter )) -gt "$budget" ]; then
+              echo "gave up after $attempt attempts: $(( SECONDS - started ))s of the ${budget}s retry budget spent, and the next wait would run past it"
+              exit 1
+            fi
+            echo "a dependency could not be fetched; asking again (attempt $attempt of 8) after $((pause + jitter))s"
+            sleep $(( pause + jitter ))
+            attempt=$(( attempt + 1 ))
           done
 
       - name: Upload the test results
