@@ -22,7 +22,9 @@ import java.io.File
  * own, cleared by a different row - is not: counting it would make this row claim space it never frees.
  */
 @RunWith(RobolectricTestRunner::class)
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class WebBrowsingDataTest {
+    private val main = UnconfinedTestDispatcher()
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     /**
@@ -37,13 +39,23 @@ class WebBrowsingDataTest {
     fun clearingBrowsingDataAlsoRemovesThePrivateWindowsProfile() = runBlocking<Unit> {
         // The store reaches the cache on the main thread, and Robolectric's paused looper would wait for a thread this
         // test is blocking.
-        Dispatchers.setMain(UnconfinedTestDispatcher())
+        Dispatchers.setMain(main)
         try {
             var deleted = false
             val data = WebBrowsingData(context).apply { deletePrivateProfile = { deleted = true; true } }
             assertEquals("a wipe that removed everything reported a surface it did not clear", 0, data.erase())
             assertTrue("the private window's profile outlived a browsing-data wipe", deleted)
         } finally {
+            // A continuation already queued on the test dispatcher has to run before Main is swapped back: otherwise it
+            // dispatches into a dispatcher that is being replaced and fails with "Dispatchers.Main is used concurrently with
+            // setting it", which is how run 651 failed two tests in the export view-model class. Repeated, with a pause
+            // between, because a query still running on its own thread hands its result to Main after the first drain.
+            // A mitigation with a stated limit, not a proof.
+            repeat(3) {
+                main.scheduler.runCurrent()
+                main.scheduler.advanceUntilIdle()
+                Thread.sleep(20)
+            }
             Dispatchers.resetMain()
         }
     }

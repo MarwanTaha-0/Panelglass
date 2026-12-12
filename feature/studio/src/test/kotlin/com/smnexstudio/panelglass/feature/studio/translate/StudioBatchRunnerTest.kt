@@ -911,7 +911,14 @@ class StudioBatchRunnerTest {
             assertEquals("forgetting the source does not forget the destination", "Save library", vm.saveName.value)
             assertNull(settings.current().mihonTreeUri)
         } finally {
-            main.scheduler.runCurrent()
+            // A continuation already queued on the test dispatcher has to run before Main is swapped back:
+            // otherwise it dispatches into a dispatcher being replaced and fails with "Dispatchers.Main is used
+            // concurrently with setting it" (run 651). Repeated with a pause between, and without advancing
+            // virtual time: advancing here would run work this test deliberately left pending.
+            repeat(3) {
+                main.scheduler.runCurrent()
+                Thread.sleep(20)
+            }
             Dispatchers.resetMain()
         }
     }
@@ -953,7 +960,14 @@ class StudioBatchRunnerTest {
             assertFalse("the cancelled A cover must not be written into B's run", File(save, "local/${a.name} trans/cover.jpg").exists())
         } finally {
             mihonModels.clear()
-            main.scheduler.runCurrent()
+            // A continuation already queued on the test dispatcher has to run before Main is swapped back:
+            // otherwise it dispatches into a dispatcher being replaced and fails with "Dispatchers.Main is used
+            // concurrently with setting it" (run 651). Repeated with a pause between, and without advancing
+            // virtual time: advancing here would run work this test deliberately left pending.
+            repeat(3) {
+                main.scheduler.runCurrent()
+                Thread.sleep(20)
+            }
             Dispatchers.resetMain()
         }
     }
@@ -977,7 +991,14 @@ class StudioBatchRunnerTest {
             assertTrue("the unresolved A problem stays in the list", settings.studioProblems().any { it.sameAs(failed) })
         } finally {
             mihonModels.clear()
-            main.scheduler.runCurrent()
+            // A continuation already queued on the test dispatcher has to run before Main is swapped back:
+            // otherwise it dispatches into a dispatcher being replaced and fails with "Dispatchers.Main is used
+            // concurrently with setting it" (run 651). Repeated with a pause between, and without advancing
+            // virtual time: advancing here would run work this test deliberately left pending.
+            repeat(3) {
+                main.scheduler.runCurrent()
+                Thread.sleep(20)
+            }
             Dispatchers.resetMain()
         }
     }

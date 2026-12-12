@@ -197,10 +197,6 @@ object BatchPreflight {
      * other answer is about where or how the run writes, which the runner is given separately, so this stays the one
      * place that says what runs.
      */
-    /** A Start control is actionable only if the exact answers leave a chapter to run. */
-    fun canStart(questions: List<Question>, answers: Map<Int, Option?>, chosen: List<SourceChapter>): Boolean =
-        !Result(questions).blocking && plan(questions, questions.indices.map { answers[it] }, chosen).chapters.isNotEmpty()
-
     fun plan(questions: List<Question>, answers: List<Option?>, chosen: List<SourceChapter>): Plan {
         var run = chosen
         var cap: Int? = null

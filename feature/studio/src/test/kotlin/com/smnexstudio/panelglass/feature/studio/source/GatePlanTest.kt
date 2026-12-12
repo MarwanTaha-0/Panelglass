@@ -2,8 +2,6 @@ package com.smnexstudio.panelglass.feature.studio.source
 
 import android.net.Uri
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -29,13 +27,6 @@ class GatePlanTest {
         chapter("Ch 003", 3f),
         chapter("Ch 004", 4f),
     )
-
-    @Test fun startingRequiresAtLeastOneChapterAfterAnswersAreApplied() {
-        val one = chapters.take(1)
-        val names = listOf(BatchPreflight.Question.ChapterTooLong(one.single().name, 512))
-        assertFalse(BatchPreflight.canStart(names, mapOf(0 to BatchPreflight.Option.Skip(one.single().name)), one))
-        assertTrue(BatchPreflight.canStart(names, mapOf(0 to BatchPreflight.Option.Skip(one.single().name)), chapters))
-    }
 
     @Test
     fun aSkippedChapterIsLeftOutAndTheRestRun() {

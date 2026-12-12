@@ -85,9 +85,6 @@ import com.smnexstudio.panelglass.core.ui.bidiIsolated
 internal fun showMihonProgressSheet(hasProgress: Boolean, open: Boolean, cancelAsked: Boolean): Boolean =
     hasProgress && (open || cancelAsked)
 
-/** Do not mount the picker and snapshot its default ticks before the library lookup has answered. */
-internal fun canOpenMihonBatchPicker(translated: Set<Int>?): Boolean = translated != null
-
 /**
  * The Mihon folder: pick it once, then see the series it holds and, inside a series, its chapters in the order they
  * are read. Read-only throughout — the screen names the folder, rescans it, and can forget it, and the grant it holds
@@ -162,9 +159,8 @@ fun MihonScreen(
     // Any of this screen's own sheets. The sheets are drawn inside this screen rather than in windows of their own, so
     // while one is up the content it covers leaves the semantics tree and a swipe cannot land on a control behind it.
     val progressSheetUp = showMihonProgressSheet(progress != null, showProgress, cancelAsk)
-    val canChooseChapters = canOpenMihonBatchPicker(batchTranslated)
     val sheetUp = progressSheetUp || starting != null || gate.isNotEmpty() || folderChoice != null ||
-        (batching && open != null && canChooseChapters) || (problemsOpen && problems.isNotEmpty())
+        (batching && open != null) || (problemsOpen && problems.isNotEmpty())
 
     // The problems sheet is drawn only while it holds a row, so the last Skip (or a retry that takes the last row) leaves
     // the sheet gone and the flag that opened it still set: the next problem that arrived would open the sheet by itself,
@@ -186,7 +182,7 @@ fun MihonScreen(
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
-            if (open != null && canChooseChapters) {
+            if (open != null) {
                 TextAction(stringResource(UiR.string.studio_batch_chapters), onClick = { batching = true })
                 Spacer(Modifier.width(8.dp))
             }
@@ -295,7 +291,6 @@ fun MihonScreen(
         if (gate.isNotEmpty() || folderChoice != null) {
             GateSheet(
                 questions = gate,
-                canStart = vm.gateHasChapters(gate, gateAnswers),
                 onChoice = vm::confirmGate,
                 answers = gateAnswers,
                 onAnswer = vm::answerGate,
@@ -333,7 +328,7 @@ fun MihonScreen(
             )
         }
 
-        if (batching && open != null && canChooseChapters) {
+        if (batching && open != null) {
             BatchSheet(
                 series = open,
                 settings = settings,
@@ -341,7 +336,7 @@ fun MihonScreen(
                 // each page's language.
                 tgt = settings.defaultTargetLang,
                 fonts = RoleFonts(settings.fontDialogue, settings.fontCaption, settings.fontSfx),
-                translated = batchTranslated.orEmpty(),
+                translated = batchTranslated,
                 fontChoices = FontChoices(fontFavourites, null, vm::toggleFontFavourite, onManage = onOpenFonts),
                 onSetFont = vm::setFontFor,
                 onSetSfx = vm::setSfxMode,
