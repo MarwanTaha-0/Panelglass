@@ -1,13 +1,13 @@
 package com.smnexstudio.panelglass.feature.browser
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Color
 import android.webkit.ValueCallback
 import android.webkit.WebView
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.EngineTarget
+import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,8 +39,7 @@ import org.robolectric.annotation.GraphicsMode
  *
  * The bound is 24 MB: the figure the app already gives the patches it keeps for prepared pages
  * ([PreparedPages.BUDGET_BYTES]). A scan holds one page's bubbles, and one page may not cost four times what the store
- * for several prepared pages costs. `ReaderViewModel.PAGE_PATCH_BUDGET_BYTES` is 96 MB, and this test fails on it: a
- * strip page long enough for every stop the scan is allowed leaves roughly 96 MB of patch bitmaps retained.
+ * for several prepared pages costs. A 96 MB cap fails this test because the scan produces and holds more than 24 MB of real cropped patches.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -71,7 +70,7 @@ class ReaderScanBudgetTest {
         page.layout(0, 0, VIEWPORT_W, VIEWPORT_H)
         val vm = rig.vm()
         runBlocking {
-            rig.settings.setLanguages(Lang.JA, Lang.AR)
+            rig.settings.setLanguages(Lang.JA, Lang.EN)
             // The rig's scripted on-device model, so every bubble is translated without a network or ML Kit.
             rig.settings.setEngine(EngineTarget.BROWSING, EngineId.QWEN15_LOCAL)
         }
@@ -79,20 +78,23 @@ class ReaderScanBudgetTest {
         pump { vm.ui.value.config != null }
 
         var stops = 0
+        val made = mutableListOf<Long>()
+        fun recordLatest() {
+            val previous = stops - 1
+            vm.screen.value.patches.lastOrNull { it.anchor?.key == "https://comics.example/scan/$previous.png" }
+                ?.let { made += it.image.width.toLong() * it.image.height * 4L }
+        }
         // One viewport snapshot per stop, as the reader's own capture is: the page scrolled to where the scan put it.
         val capture: suspend () -> ViewportCapture? = {
             val y = page.scrollY
-            stops++
-            // A different shade at every stop: the pipeline caches by pixels, and every stop here is new art.
-            val bmp = Bitmap.createBitmap(VIEWPORT_W, VIEWPORT_H, Bitmap.Config.ARGB_8888)
-            bmp.eraseColor(Color.rgb(y % 251, 90, 140))
-            // The page's image, covering the viewport: the pipeline translates what the capture says is on the page, and a
-            // capture that names no image gives it nothing to translate - which is why the model was never asked, with the
-            // detector running 120 times over pixels nobody had claimed.
+            if (stops > 0) recordLatest()
+            val stop = stops++
+            // Distinct pixels defeat the viewport cache, while the balloon and text match TranslationPipelineTest.
             ViewportCapture(
-                bitmap = bmp, scrollX = 0, scrollY = y, scale = 1f,
+                bitmap = readerBubblePage(VIEWPORT_W, VIEWPORT_H, Color.rgb(stop, 90, 140)),
+                scrollX = 0, scrollY = y, scale = 1f,
                 images = listOf(IntRect(0, 0, VIEWPORT_W, VIEWPORT_H)),
-                imageKeys = listOf("https://comics.example/scan/$y.png"),
+                imageKeys = listOf("https://comics.example/scan/$stop.png"),
             )
         }
 
@@ -100,6 +102,7 @@ class ReaderScanBudgetTest {
         pump { stops > 0 }
         pump { vm.screen.value.scan == null }
 
+        recordLatest()
         val patches = vm.screen.value.patches
         assertEquals(
             "the scan stopped early: the page is long enough for every stop it is allowed",
@@ -113,24 +116,25 @@ class ReaderScanBudgetTest {
         assertTrue(
             "the scan never reached the pipeline: ${rig.detector.calls} detection(s), ${rig.runner.calls} model call(s)," +
                 " ${stops} stop(s); model name for QWEN15_LOCAL=\"$model\" (blank=${model.isBlank()})," +
-                " resolve=$resolved",
+                " resolve=$resolved; capture=${VIEWPORT_W}x$VIEWPORT_H (min 96 each axis)," +
+                " unique background per stop, image ROI covers the centered text box," +
+                " no overlay at the box or overlap with earlier patches, BUBBLE + TEXT_BUBBLE clear the scroll edges," +
+                " nonblank multi-letter text has area >= 16, white balloon avoids SFX skip/cache, " +
+                " active engine=${vm.ui.value.config?.engineId}, regions=${vm.screen.value.regions}," +
+                " failure=${vm.screen.value.failure}, error=${vm.screen.value.error}",
             rig.detector.calls > 0 && rig.runner.calls > 0,
         )
         assertTrue("the scan lettered nothing: ${patches.size} patches kept", patches.isNotEmpty())
-        // The bound has to have done something: with ninety-six megabytes every stop's patch is kept, so the kept count
-        // equals the stop count and this fails there. Three 7.9 MB patches fit under twenty-four megabytes and a fourth
-        // does not, so a scan of more stops than that keeps fewer patches than it lettered.
+        // Check the real crop pixels. The renderer does not produce one full-viewport bitmap per stop.
+        assertEquals("one patch was drawn at each stop before eviction", stops, made.size)
+        val generated = made.sum()
+        assertTrue("the scan generated only $generated bytes, so it never exercised eviction", generated > BOUND_BYTES)
         assertTrue(
-            "the scan kept one patch per stop (${patches.size} of $stops), so nothing was evicted and the bound was not" +
-                " applied",
-            patches.size < stops,
+            "the scan kept every patch (${patches.size} of ${made.size}), so the bound was not applied",
+            patches.size < made.size,
         )
 
-        // The reader's own accounting, the one PAGE_PATCH_BUDGET_BYTES is spent in: a patch bitmap is ARGB_8888.
         val held = patches.sumOf { p -> p.image.width.toLong() * p.image.height * 4L }
-        // No more than the bound, not exactly it: eviction drops whole patch bitmaps, and at 1080 × 1920 one is 7.9 MB,
-        // so three fit under twenty-four megabytes and a fourth does not - the kept set lands under the bound, never on
-        // it. Asking for equality would be asking the reader to keep a fraction of a bitmap.
         assertTrue(
             "bytes of patch bitmaps the held page kept after $stops stops (${patches.size} patches, " +
                 "${held / (1024 * 1024)} MB) are over the ${BOUND_BYTES / (1024 * 1024)} MB bound",

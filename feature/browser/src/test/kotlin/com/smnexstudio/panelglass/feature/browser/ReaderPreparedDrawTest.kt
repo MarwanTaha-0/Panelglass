@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.feature.browser
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
@@ -17,7 +18,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
@@ -70,6 +71,7 @@ class ReaderPreparedDrawTest {
         // into pixels: the screen has nothing to draw from it.
         preparePage(vm, PAGE_KEY, listOf(Patch(10f, 10f, 50f, 20f, byteArrayOf(0, 0, 0))))
 
+        rig.detector.text = "" // The fallback reads this viewport but cannot draw a replacement.
         val captures = AtomicInteger()
         val bitmap = Bitmap.createBitmap(400, 800, Bitmap.Config.ARGB_8888)
         vm.startScreen {
@@ -80,17 +82,19 @@ class ReaderPreparedDrawTest {
                 imageKeys = listOf(PAGE_KEY),
             )
         }
-        await("the viewport to be captured") { captures.get() > 0 }
-        settle(vm)
+        await("the viewport translation to finish") { captures.get() > 0 && !vm.screen.value.working }
 
         // The status disc's tick is exactly this state: nothing working and nothing failed. It may not be shown over a
         // page nothing was drawn on, which is a page left in the source language.
         val shown = vm.screen.value
-        assertFalse(
-            "the reader reported a clean translation of a page it drew nothing on: " +
-                "${shown.patches.size} patch(es) drawn, working=${shown.working}, error=${shown.error}",
-            shown.patches.isEmpty() && !shown.working && shown.error == null,
+        assertEquals("the fallback really ran", 1, rig.detector.calls)
+        assertEquals("the fallback did not draw a replacement", 0, shown.patches.size)
+        assertEquals(
+            "the reader lost the corrupt prepared patch error after reading the empty fallback",
+            EngineFailure.Unavailable(EngineId.QWEN15_LOCAL, "A prepared patch could not be decoded"),
+            shown.failure,
         )
+        assertNotNull("the reader would show a clean tick", shown.error)
     }
 
     /**
@@ -118,8 +122,7 @@ class ReaderPreparedDrawTest {
                 imageKeys = listOf(PAGE_KEY),
             )
         }
-        await("the viewport to be captured") { captures.get() > 0 }
-        settle(vm)
+        await("the viewport translation to finish") { captures.get() > 0 && !vm.screen.value.working }
 
         assertEquals(
             "the prepared page was read again: ${rig.detector.calls} detection(s) for a page already translated",
@@ -146,17 +149,6 @@ class ReaderPreparedDrawTest {
         val field = ReaderViewModel::class.java.getDeclaredField("preparedPatches")
         field.isAccessible = true
         (field.get(vm) as PreparedPages).put(key, patches)
-    }
-
-    /**
-     * Waits for the viewport's translation to stop working, so the assertion reads a settled state.
-     *
-     * Not a failure if it never settles: a reader that is still working is not showing the tick, which is all the
-     * assertion asks of it.
-     */
-    private fun settle(vm: ReaderViewModel, timeoutMs: Long = 5_000) {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline && vm.screen.value.working) Thread.sleep(10)
     }
 
     /** Waits for [condition], running what the test dispatcher has queued, and fails the test rather than hanging. */

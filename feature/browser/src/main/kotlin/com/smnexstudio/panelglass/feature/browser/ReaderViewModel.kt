@@ -939,7 +939,8 @@ class ReaderViewModel @Inject constructor(
         // this capture already read: the walk the settle used to make for this is the one that is gone.
         reanchor(captureLayout(c))
         // Everything on screen was translated ahead of him: draw what the queue kept, and pay for nothing.
-        if (drawPrepared(c)) {
+        val prepared = drawPrepared(c, cfg.engineId)
+        if (prepared.complete) {
             c.bitmap.recycle()
             _screen.update { it.copy(working = false, error = null, failure = null) }
             // The prepared page covers the whole viewport, so nothing is waiting at its edge to be read later.
@@ -959,6 +960,7 @@ class ReaderViewModel @Inject constructor(
         val roi = RegionOfInterest(include = c.images, exclude = c.overlays + disc, done = done)
         val bypass = bypassCacheOnce; bypassCacheOnce = false
         var failure: EngineFailure? = null
+        var decodedPatch = false
         try {
             val result = pipeline.translate(
                 ImageSource.Native(c.bitmap), cfg, imageId = "screen", roi = roi, bypassCache = bypass,
@@ -972,6 +974,7 @@ class ReaderViewModel @Inject constructor(
             ) { patch ->
                 // onPatch runs on the pipeline's worker: decode here, never in composition.
                 val img = decodePatch(patch) ?: return@translate
+                decodedPatch = true
                 val vx = (patch.xPct / 100f * w).toInt(); val vy = (patch.yPct / 100f * h).toInt()
                 val pw = (patch.wPct / 100f * w).toInt().coerceAtLeast(1); val ph = (patch.hPct / 100f * h).toInt().coerceAtLeast(1)
                 val sp = ScreenPatch(
@@ -995,7 +998,13 @@ class ReaderViewModel @Inject constructor(
                 onSuccess = { page ->
                     deferred = page.deferred.map { IntRect(c.scrollX + it.left, c.scrollY + it.top, c.scrollX + it.right, c.scrollY + it.bottom) }
                     deferredScale = c.scale
-                    _screen.update { it.copy(working = false, regions = it.regions + page.regionCount) }
+                    // A corrupt prepared patch can be recovered by drawing the viewport again. If the fallback
+                    // drew nothing, keep the decode error instead of showing a clean tick for this capture.
+                    failure = prepared.failure.takeUnless { decodedPatch }
+                    _screen.update {
+                        it.copy(working = false, regions = it.regions + page.regionCount,
+                            error = failure?.let(::screenError), failure = failure)
+                    }
                     if (followUps) {
                         if (followUpWanted(c.pending, c.unpatched)) recaptureWhenLoaded(c)
                         else if (page.regionCount == 0 && c.imageKeys.any { it.startsWith("canvas#") }) retryEmptyCanvas(c)
@@ -1021,6 +1030,8 @@ class ReaderViewModel @Inject constructor(
     /** Where the page's images were when [c] was taken: the re-anchor's input, without a second walk of the document. */
     private fun captureLayout(c: ViewportCapture) = ImageLayout(c.images, c.imageKeys, c.scrollX, c.scrollY, c.scale)
 
+    private data class PreparedDraw(val complete: Boolean, val failure: EngineFailure? = null)
+
     /**
      * Draws what prepare-ahead already translated for the images on screen, and says whether they covered all of them.
      *
@@ -1028,13 +1039,13 @@ class ReaderViewModel @Inject constructor(
      * at any zoom), and one whose centre sits under a floating control of the page's own is left out. True means every
      * image on screen was prepared: the pipeline then has nothing left to read, which is the point of the whole queue.
      */
-    private suspend fun drawPrepared(c: ViewportCapture): Boolean = withContext(Dispatchers.Default) {
+    private suspend fun drawPrepared(c: ViewportCapture, engineId: EngineId): PreparedDraw = withContext(Dispatchers.Default) {
         val keys = c.imageKeys
         val onScreen = keys.indices.filter { keys[it].isNotBlank() }
-        if (onScreen.isEmpty()) return@withContext false
+        if (onScreen.isEmpty()) return@withContext PreparedDraw(complete = false)
         // One image nobody prepared is enough: the viewport still has to be read, and what is drawn here is skipped
         // there by the already-patched areas the pipeline is given.
-        val prepared = onScreen.map { preparedPatches.get(keys[it]) ?: return@withContext false }
+        val prepared = onScreen.map { preparedPatches.get(keys[it]) ?: return@withContext PreparedDraw(complete = false) }
         val added = ArrayList<ScreenPatch>()
         // A patch whose bytes no decoder can turn into pixels draws nothing. Counting it as drawn would tell the caller
         // the page was prepared and leave the reader with no patches, no work in flight and no error - a page in the
@@ -1073,18 +1084,10 @@ class ReaderViewModel @Inject constructor(
             "ScreenSession",
             "prepared page drawn: ${added.size} patch(es) over ${onScreen.size} image(s), $undecodable undecodable",
         )
-        // A patch that should have drawn and could not is said out loud. Returning false alone left the page reading as
-        // a clean translation - no patches, nothing working, no error - which is a page in the source language wearing
-        // the tick that says it is done. The pipeline still runs below, because it may letter the page another way.
-        if (undecodable > 0) {
-            val id = _ui.value.config?.engineId
-            val f = id?.let { EngineFailure.Unavailable(it, "A prepared patch could not be decoded") }
-            _screen.update { it.copy(error = screenError(f), failure = f) }
-        }
-        // Nothing to draw is not a failure: PreparedPages keeps an empty list on purpose for a page translated whole
-        // with no bubbles, and treating that as "not prepared" made every splash and action page pay a detection pass,
-        // an OCR pass and a cache write again each time he scrolled onto it.
-        undecodable == 0
+        // An empty list is an answer (a prepared page with nothing to letter). An undecodable patch is not,
+        // and the caller keeps its error until a fallback actually produces pixels.
+        if (undecodable == 0) PreparedDraw(complete = true)
+        else PreparedDraw(complete = false, failure = EngineFailure.Unavailable(engineId, "A prepared patch could not be decoded"))
     }
 
     /**

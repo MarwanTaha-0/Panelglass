@@ -2,6 +2,9 @@ package com.smnexstudio.panelglass.feature.browser
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -41,6 +44,9 @@ import com.smnexstudio.panelglass.core.engine.mt.PackManager
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.TextLine
+import com.smnexstudio.panelglass.core.ocr.BoxKind
+import com.smnexstudio.panelglass.core.ocr.PageDetection
+import com.smnexstudio.panelglass.core.ocr.TextBox
 import com.smnexstudio.panelglass.core.ocr.TextDetector
 import com.smnexstudio.panelglass.core.pipeline.StageGates
 import com.smnexstudio.panelglass.core.pipeline.TranslationPipeline
@@ -210,23 +216,20 @@ internal class ReaderRig(private val context: Context) {
         DeviceMemory.setTotalBytesForTest(null)
     }
 
-    /**
-     * One line of text over the middle of whatever page it is given, at the width the renderer expects.
-     *
-     * A test that cares where the text is replaces [text]; one that cares about the read uses [calls].
-     */
-    /**
-     * One line of Japanese over the middle of whatever page it is given.
-     *
-     * Japanese, not Latin: the rig's tests translate JA to AR, and a pipeline that finds Latin text in a Japanese page
-     * has a reason to leave it alone - so a Latin line here proved the reader never asked the model, which is what the
-     * scan budget test reported as "120 detections, 0 model calls".
-     */
-    internal class OneLineDetector(var text: String = "テスト") : TextDetector {
-        var calls = 0
-        override suspend fun detect(bitmap: Bitmap, lang: Lang): List<TextLine> {
+    /** The line and both boxes from TranslationPipelineTest, scaled together with the fixture art. */
+    internal class OneLineDetector(var text: String = "kou otsu hei") : TextDetector {
+        @Volatile var calls = 0
+        override suspend fun detect(bitmap: Bitmap, lang: Lang): List<TextLine> =
+            error("the pipeline asks for whole pages")
+
+        override suspend fun detectPage(bitmap: Bitmap, lang: Lang): PageDetection {
             calls++
-            return listOf(TextLine(IntRect(bitmap.width / 4, bitmap.height / 4, bitmap.width * 3 / 4, bitmap.height / 2), text))
+            val box = fixtureRect(balloon, bitmap.width, bitmap.height)
+            val line = fixtureRect(textBox, bitmap.width, bitmap.height)
+            return PageDetection(
+                lines = listOf(TextLine(line, text)),
+                boxes = listOf(TextBox(box, BoxKind.BUBBLE, 0.9f), TextBox(line, BoxKind.TEXT_BUBBLE, 0.9f)),
+            )
         }
         override suspend fun warmUp(lang: Lang) = Unit
         override fun close() = Unit
@@ -234,7 +237,7 @@ internal class ReaderRig(private val context: Context) {
 
     /** Answers every numbered line with `n: T:<text>`: what the batching translator expects back. */
     internal class EchoRunner : LlmRunner {
-        var calls = 0
+        @Volatile var calls = 0
         private val item = Regex("(?m)^(\\d+): (?:\\(SFX\\) )?(.*)$")
         override suspend fun complete(prompt: ChatPrompt): String {
             if (prompt.user == WARM_UP) return "OK"
@@ -255,3 +258,24 @@ internal class ReaderRig(private val context: Context) {
         override fun decrypt(blob: String) = blob.reversed()
     }
 }
+
+// The real pipeline test's grey page, white balloon, and dark lettering, in its 800 × 1200 coordinates.
+private val balloon = IntRect(200, 380, 600, 720)
+private val textBox = IntRect(262, 492, 534, 602)
+
+private fun fixtureRect(rect: IntRect, w: Int, h: Int) = IntRect(
+    (rect.left * w / 800f).toInt(), (rect.top * h / 1200f).toInt(),
+    (rect.right * w / 800f).toInt(), (rect.bottom * h / 1200f).toInt(),
+)
+
+internal fun readerBubblePage(w: Int, h: Int, background: Int = Color.rgb(170, 170, 170)): Bitmap =
+    Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
+        eraseColor(background)
+        val canvas = Canvas(this)
+        canvas.scale(w / 800f, h / 1200f)
+        canvas.drawOval(200f, 380f, 600f, 720f, Paint().apply { color = Color.WHITE; isAntiAlias = true })
+        val ink = Paint().apply { color = Color.BLACK }
+        for (row in 0 until 3) for (k in 0 until 8) {
+            canvas.drawRect(270f + k * 32, 500f + row * 34, 292f + k * 32, 524f + row * 34, ink)
+        }
+    }

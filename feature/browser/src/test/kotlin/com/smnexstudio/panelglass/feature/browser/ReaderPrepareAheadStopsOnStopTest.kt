@@ -2,9 +2,7 @@ package com.smnexstudio.panelglass.feature.browser
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
 import android.webkit.ValueCallback
 import android.webkit.WebView
 import androidx.test.core.app.ApplicationProvider
@@ -126,7 +124,10 @@ class ReaderPrepareAheadStopsOnStopTest {
 
         // The reader on the page, looking at the first image: the same viewport capture the screen hands it.
         vm.startScreen { capture(pages[0]) }
-        pumpUntil("the page on screen to be translated") { rig.runner.calls >= 1 && rig.detector.calls >= 1 }
+        pumpUntil("the page on screen to be translated (fresh 600×900 capture, in-image boxed line away from the " +
+            "scroll edges and status disc, nonblank letters in a white balloon, QWEN15_LOCAL ready)") {
+            rig.runner.calls >= 1 && rig.detector.calls >= 1 && vm.screen.value.patches.isNotEmpty()
+        }
         pumpUntil("prepare-ahead to prepare the page below the one on screen") { rig.runner.calls >= 2 }
         pumpUntil("prepare-ahead to ask the site for the page after that") { secondPageAsked.count == 0L }
 
@@ -155,7 +156,7 @@ class ReaderPrepareAheadStopsOnStopTest {
 
     /** The screen's snapshot of the viewport: one page image filling it, and the address that image has on the page. */
     private fun capture(identity: String) = ViewportCapture(
-        bitmap = page(600, 900),
+        bitmap = readerBubblePage(600, 900),
         scrollX = 0,
         scrollY = 0,
         scale = 1f,
@@ -163,22 +164,14 @@ class ReaderPrepareAheadStopsOnStopTest {
         imageKeys = listOf(identity),
     )
 
-    /** A grey page with one white balloon on it: what a page image is, for the detector the rig scripts. */
-    private fun page(w: Int, h: Int): Bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
-        eraseColor(Color.rgb(170, 170, 170))
-        Canvas(this).drawOval(
-            w * 0.25f, h * 0.4f, w * 0.75f, h * 0.6f,
-            Paint().apply { color = Color.WHITE; isAntiAlias = true },
-        )
-    }
-
     private var png: ByteArray? = null
 
     /** The bytes the site serves for every page image: the same page, encoded once. */
     private fun pagePng(): ByteArray {
         png?.let { return it }
         val out = ByteArrayOutputStream()
-        page(600, 900).compress(Bitmap.CompressFormat.PNG, 100, out)
+        val page = readerBubblePage(600, 900, Color.rgb(160, 160, 160))
+        try { page.compress(Bitmap.CompressFormat.PNG, 100, out) } finally { page.recycle() }
         return out.toByteArray().also { png = it }
     }
 
