@@ -51,6 +51,19 @@ class PrefetchCheckTest {
         assertEquals("compared", result.reason)
     }
 
+    /**
+     * Leaving the reader cancels the check. That is not the site failing it: a cancel reported as a disagreement was
+     * filed as a permanent "never prepare ahead here", for a comparison that never ran.
+     */
+    @Test fun aCancelledCheckIsNotADisagreement() = runBlocking {
+        val check = PrefetchCheck(
+            fetch = { true },
+            translateWhole = { throw kotlinx.coroutines.CancellationException("the reader was left") },
+        )
+        val thrown = runCatching { check.run("plain.example", page, viewport) }.exceptionOrNull()
+        assertTrue("a cancel was reported as a verdict: $thrown", thrown is kotlinx.coroutines.CancellationException)
+    }
+
     @Test fun oneDifferentWordInTenFailsTheSite() = runBlocking {
         val check = PrefetchCheck(
             fetch = { true },

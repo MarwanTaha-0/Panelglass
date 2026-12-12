@@ -1,5 +1,7 @@
 package com.smnexstudio.panelglass.feature.browser
 
+import kotlinx.coroutines.CancellationException
+
 /**
  * What one prepare-ahead check found, and the line it writes.
  *
@@ -31,10 +33,26 @@ class PrefetchCheck(
         if (pageImageUrl(identity) == null) {
             return PrefetchCheckResult(host, identity, agrees = false, agreement = 0f, reason = "no-image")
         }
-        if (!runCatching { fetch(identity) }.getOrDefault(false)) {
+        // A cancellation is not a disagreement. The check runs while he reads, so leaving the reader or closing the
+        // window cancels it; reported as a failed fetch or a failed translation, it wrote a permanent "this site never
+        // prepares ahead" for a comparison that never ran.
+        val fetched = try {
+            fetch(identity)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
+        }
+        if (!fetched) {
             return PrefetchCheckResult(host, identity, agrees = false, agreement = 0f, reason = "fetch-failed")
         }
-        val lines = runCatching { translateWhole(identity) }.getOrElse { return PrefetchCheckResult(host, identity, false, 0f, "translate-failed") }
+        val lines = try {
+            translateWhole(identity)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return PrefetchCheckResult(host, identity, false, 0f, "translate-failed")
+        }
         val whole = lines.joinToString(" ")
         if (whole.isBlank()) {
             return PrefetchCheckResult(host, identity, agrees = false, agreement = 0f, reason = "no-text")

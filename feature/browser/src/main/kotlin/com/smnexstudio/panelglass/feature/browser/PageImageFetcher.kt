@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
@@ -50,8 +51,14 @@ class PageImageFetcher(
     suspend fun fetch(identity: String): Bitmap? {
         val url = pageImageUrl(identity) ?: return null
         return withContext(Dispatchers.IO) {
-            runCatching { get(url) }.getOrElse {
-                Log.i(PREFETCH_LOG_TAG, "prefetch image failed=${it.javaClass.simpleName}")
+            // A cancellation is the reader being left, not a page that could not be fetched: reported as a failed fetch
+            // it became evidence against the site, and a site is filed on that evidence.
+            try {
+                get(url)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.i(PREFETCH_LOG_TAG, "prefetch image failed=${e.javaClass.simpleName}")
                 null
             }
         }
