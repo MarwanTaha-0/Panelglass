@@ -105,10 +105,57 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  warm:
+    # One job resolves the dependency graph before the matrix and the screenshots job ask for it.
+    #
+    # All four of them used to resolve the same artefacts at the same moment, and Maven Central answers that with a 429:
+    # it cost the nativeruntime jar twice and, on the run that closed push 1, the junit-jupiter pom in
+    # :core:model:compileTestKotlin - a job that never reached a test. Retrying each of them pushes the same three jobs
+    # at the same artefacts again; resolving once, with the cache written, is what stops the asking.
+    #
+    # A warm-up that cannot resolve is not a verdict on the commit: the jobs below run anyway and their own tell-apart
+    # reports a fetch failure as a fetch failure.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # cache-read-only is false here on purpose: this is the job that writes the cache the others read.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Resolve every test classpath once
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew \
+                :core:model:compileTestKotlin :core:data:compileDebugUnitTestKotlin \
+                :core:ocr:compileDebugUnitTestKotlin :core:pipeline:compileDebugUnitTestKotlin \
+                :feature:studio:compileDebugUnitTestKotlin :feature:browser:compileDebugUnitTestKotlin \
+                :feature:settings:compileDebugUnitTestKotlin :app:compileDebugUnitTestKotlin \
+                --no-configuration-cache -q \
+                -Dorg.gradle.internal.repository.max.retries=10 \
+                -Dorg.gradle.internal.repository.initial.backoff=3000; then
+              echo "the dependency graph is resolved and cached"
+              exit 0
+            fi
+            echo "warm-up attempt $attempt could not resolve everything, waiting $((attempt * 20))s"
+            sleep $((attempt * 20))
+          done
+          echo "the warm-up could not resolve everything; the jobs below will try for themselves"
+
   tests:
     # Named by its group alone. The default name is the whole matrix row, which lists every module the group excludes
     # and so reads as though the job ran them - a job list that says ":feature:studio" where it no longer runs it.
     name: tests (${{ matrix.group }})
+    needs: warm
+    # always(): a warm-up that could not resolve must not turn into a skipped verdict on the commit.
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 90
     # Side by side with the other two, not behind them: he wants the whole verdict in the time of the slowest job. The
@@ -158,7 +205,16 @@ jobs:
       # re-resolved: the jars are already where Robolectric looks. A version bump changes the key and fetches once more.
       - name: Key the runtime cache on the versions the build asks for
         id: robolectric-versions
-        run: echo "key=$(grep -oE '[0-9]+-robolectric-[0-9]+-i7' build.gradle.kts | paste -sd- -)" >> "$GITHUB_OUTPUT"
+        run: |
+          # An empty match used to be the same key for every build, so one run's jars would be trusted by every later
+          # run whatever versions it asks for. A key that names nothing caches nothing that can be trusted: it gets a
+          # unique name instead, so it always misses and the jars are fetched as they should be.
+          key=$(grep -oE '[0-9]+-robolectric-[0-9]+-i7' build.gradle.kts | paste -sd- -)
+          if [ -z "$key" ]; then
+            echo "no Robolectric versions found in build.gradle.kts: this run caches nothing it can reuse"
+            key="unkeyed-$(date +%s)-$GITHUB_RUN_ID"
+          fi
+          echo "key=$key" >> "$GITHUB_OUTPUT"
 
       - name: Cache the Robolectric runtime jars
         id: robolectric-cache
@@ -272,6 +328,8 @@ jobs:
   # machine that writes the code cannot build this module. Its own job so a render that the graphics stack refuses is
   # noticed here rather than by failing the tests.
   screenshots:
+    needs: warm
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -337,7 +395,16 @@ jobs:
       - name: Key the runtime cache on the versions the build asks for
         id: robolectric-versions
         if: steps.ui.outputs.changed == 'true'
-        run: echo "key=$(grep -oE '[0-9]+-robolectric-[0-9]+-i7' build.gradle.kts | paste -sd- -)" >> "$GITHUB_OUTPUT"
+        run: |
+          # An empty match used to be the same key for every build, so one run's jars would be trusted by every later
+          # run whatever versions it asks for. A key that names nothing caches nothing that can be trusted: it gets a
+          # unique name instead, so it always misses and the jars are fetched as they should be.
+          key=$(grep -oE '[0-9]+-robolectric-[0-9]+-i7' build.gradle.kts | paste -sd- -)
+          if [ -z "$key" ]; then
+            echo "no Robolectric versions found in build.gradle.kts: this run caches nothing it can reuse"
+            key="unkeyed-$(date +%s)-$GITHUB_RUN_ID"
+          fi
+          echo "key=$key" >> "$GITHUB_OUTPUT"
 
       - name: Cache the Robolectric runtime jars
         id: robolectric-cache
@@ -388,7 +455,7 @@ jobs:
             drew=1
             ./gradlew :feature:studio:testDebugUnitTest \
                 ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
-                --tests '*GateScreenshotTest*' \
+                --tests '*ScreenshotTest*' \
                 --no-configuration-cache --stacktrace \
                 -Dorg.gradle.internal.repository.max.retries=10 \
                 -Dorg.gradle.internal.repository.initial.backoff=3000 || drew=0
@@ -442,7 +509,29 @@ jobs:
       # next attempt. The retry has never dispatched anything because of this, not because of the head guard.
       - uses: actions/checkout@v4
 
+      # A rate limit or an artefact that could not be fetched is worth another attempt; a test that failed, or a
+      # compiler, will fail again, and dispatching for it spends a whole run reproducing a known red. The tests job
+      # already greps its own log for this; the retry job is where it was missing, and it dispatched on a deterministic
+      # failure on 561, then again on the run whose studio module died on a junit-jupiter 429 in :core:model.
+      - name: Is this a fetch failure or a failing commit?
+        id: kind
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          log=$(gh run view "$RUN" --repo "$REPO" --log-failed 2>/dev/null || true)
+          if printf '%s' "$log" | grep -qE 'status code 429|Could not resolve|Could not GET|Could not HEAD|Read timed out|Connection reset|502 Bad Gateway|503 Service Unavailable|504 Gateway Timeout|not found in any of the following sources'; then
+            echo "fetch=yes" >> "$GITHUB_OUTPUT"
+            echo "this run lost a fetch, not a commit: another attempt is worth it"
+          else
+            echo "fetch=no" >> "$GITHUB_OUTPUT"
+            echo "nothing in the failed logs looks like a fetch failure: the verdict stands and nothing is dispatched"
+          fi
+
       - name: Ask for another attempt, while this commit is still the branch head
+        if: steps.kind.outputs.fetch == 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
