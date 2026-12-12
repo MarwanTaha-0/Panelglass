@@ -1,0 +1,239 @@
+package com.smnexstudio.panelglass.feature.browser
+
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewModelScope
+import androidx.room.Room
+import com.smnexstudio.panelglass.core.data.cache.PatchCache
+import com.smnexstudio.panelglass.core.data.db.PanelglassDb
+import com.smnexstudio.panelglass.core.data.download.SystemDownloads
+import com.smnexstudio.panelglass.core.data.prefs.NavigationAllowList
+import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.data.repo.GlossaryRepository
+import com.smnexstudio.panelglass.core.data.repo.HistoryRepository
+import com.smnexstudio.panelglass.core.data.repo.SfxCacheRepository
+import com.smnexstudio.panelglass.core.data.repo.SiteRepository
+import com.smnexstudio.panelglass.core.data.secure.BlobCrypto
+import com.smnexstudio.panelglass.core.data.secure.SecureKeyStore
+import com.smnexstudio.panelglass.core.engine.BatchingTranslator
+import com.smnexstudio.panelglass.core.engine.EngineRegistry
+import com.smnexstudio.panelglass.core.engine.SfxDictionary
+import com.smnexstudio.panelglass.core.engine.http.HttpEngineSupport
+import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
+import com.smnexstudio.panelglass.core.engine.llm.GeminiEngine
+import com.smnexstudio.panelglass.core.engine.llm.OpenRouterEngine
+import com.smnexstudio.panelglass.core.engine.local.ChatPrompt
+import com.smnexstudio.panelglass.core.engine.local.LlmRunner
+import com.smnexstudio.panelglass.core.engine.local.LocalEngines
+import com.smnexstudio.panelglass.core.engine.local.LocalModel
+import com.smnexstudio.panelglass.core.engine.local.LocalModelUse
+import com.smnexstudio.panelglass.core.engine.local.ModelStores
+import com.smnexstudio.panelglass.core.engine.mt.DeepLEngine
+import com.smnexstudio.panelglass.core.engine.mt.GoogleTranslateEngine
+import com.smnexstudio.panelglass.core.engine.mt.LanguageDetector
+import com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore
+import com.smnexstudio.panelglass.core.engine.mt.PageTranslator
+import com.smnexstudio.panelglass.core.engine.mt.PackManager
+import com.smnexstudio.panelglass.core.model.IntRect
+import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.TextLine
+import com.smnexstudio.panelglass.core.ocr.TextDetector
+import com.smnexstudio.panelglass.core.pipeline.StageGates
+import com.smnexstudio.panelglass.core.pipeline.TranslationPipeline
+import com.smnexstudio.panelglass.core.render.PatchEncoder
+import com.smnexstudio.panelglass.core.render.RegionRenderer
+import com.smnexstudio.panelglass.core.render.TextEraser
+import com.smnexstudio.panelglass.feature.browser.block.BlockListRepository
+import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import java.io.File
+import java.io.IOException
+import javax.inject.Provider
+
+/**
+ * The reader's view model, built by hand for a test to construct, drive and assert on.
+ *
+ * [ReaderViewModel] takes thirteen collaborators and nothing in this module ever constructed it, so this is the one
+ * place that knows how they fit together. It is test-only: nothing in `main` refers to it.
+ *
+ * Real, because they are final classes and cheap to build: the repositories over one in-memory Room database
+ * ([db]), the translation pipeline with its real stages ([pipeline]), the engine registry with every engine
+ * ([registry]), the patch caches on a temporary directory ([patches], [privatePatches]).
+ *
+ * Scripted, because the real one needs a phone, ML Kit or the network: HTTP ([attempted] records every host and every
+ * request fails at once), the on-device model ([runner] answers `n: T:<text>`), page-text translation and detection
+ * ([pageTranslator] has no ML Kit clients), language packs (nothing downloads) and the page detector ([detector], one
+ * line over the middle of whatever it is given).
+ *
+ * A test:
+ *
+ * ```
+ * @Before fun setUp() { Dispatchers.setMain(main); rig = ReaderRig(context) }   // main = UnconfinedTestDispatcher()
+ * @After  fun tearDown() { rig.close(); main.scheduler.runCurrent(); main.scheduler.advanceUntilIdle(); Dispatchers.resetMain() }
+ *
+ * val vm = rig.vm()                              // built and kept, so close() ends its scope before the db closes
+ * rig.settings.setDefaultPair(Lang.JA, Lang.AR)  // seed state through the real repositories, as the app would
+ * rig.sites.add(Site(host = "comics.example", ...))
+ * vm.attach(activity, "https://comics.example/series", ...)   // or drive whichever call the test is about
+ * assertEquals(37, vm.ui.value.progress)
+ * ```
+ *
+ * The order in @After is the one `LibraryViewModelTest` uses and it is load-bearing: a view model's collectors are
+ * still subscribed to the database, and one landing on Main after `resetMain()` throws "Dispatchers.Main is used
+ * concurrently with setting it". A test that renders real text also needs `@GraphicsMode(GraphicsMode.Mode.NATIVE)`
+ * on its class, as `TranslationPipelineTest` has; nothing in construction needs it.
+ */
+internal class ReaderRig(private val context: Context) {
+
+    /** Every directory this rig writes: the caches, and nothing of the app's own. */
+    val root = File(context.filesDir, "reader-rig").apply { deleteRecursively(); mkdirs() }
+
+    /** The one database behind [sites], [history] and [glossary]; in memory, so a test starts and ends with it empty. */
+    val db: PanelglassDb = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
+
+    val settings = SettingsRepository(MemoryDataStore())
+    val sites = SiteRepository(db, NavigationAllowList.onDisk(context), settings)
+    val history = HistoryRepository(db)
+    val glossary = GlossaryRepository(db)
+
+    /** Where the reader's patches are cached; [privatePatches] is the private window's own store. */
+    val patches = PatchCache(File(root, "patches"))
+    val privatePatches = PatchCache(File(root, "patches-private"))
+
+    /** The reader's claim on the on-device model: true while a local-model screen translation is running. */
+    val localModelUse = LocalModelUse()
+
+    /** Every host a request was made to. Nothing here reaches the internet, so this is what a test can assert on. */
+    val attempted = mutableListOf<String>()
+
+    /** The engines the reader resolves against; [locals] is exposed so a test can swap in its own runner per model. */
+    val locals = LocalEngines(context, ModelStores(context, SystemDownloads(context)))
+    val registry: EngineRegistry
+
+    /** The reader's "Translate page": no ML Kit client is made, and detection finds nothing unless a test says so. */
+    val pageTranslator = PageTranslator().apply {
+        translatorFactory = { _, _ -> throw IOException("offline") }
+        detector = LanguageDetector { null }
+    }
+
+    /** ML Kit's packs: what is on the phone is English and Japanese, and a download always fails. */
+    val packs = LanguagePackStore().apply { manager = NoPacks }
+
+    /** The page detector the pipeline calls: one line of [detector]'s [OneLineDetector.text] over the middle of a page. */
+    val detector = OneLineDetector()
+
+    val blockLists: BlockListRepository
+    val pipeline: TranslationPipeline
+    val warmup: ReaderWarmup
+
+    /** What the on-device model answers; [calls] counts translations, not the model's warm-up. */
+    val runner = EchoRunner()
+
+    init {
+        val http = HttpEngineSupport(offline(), Json { ignoreUnknownKeys = true })
+        val keys = SecureKeyStore(MemoryDataStore(), Plain)
+        registry = EngineRegistry(
+            locals,
+            GeminiEngine(http, keys, settings),
+            CustomOpenAiEngine(http, keys, settings),
+            DeepLEngine(http, keys),
+            GoogleTranslateEngine(),
+            OpenRouterEngine(http, keys, settings),
+            keys,
+            settings,
+        )
+        blockLists = BlockListRepository(context, offline(), settings)
+        pipeline = TranslationPipeline(
+            context, detector, RegionRenderer(TextEraser(), PatchEncoder()),
+            BatchingTranslator(registry, SfxDictionary(context), SfxCacheRepository(db)),
+            patches, privatePatches, glossary, registry, StageGates(),
+        )
+        warmup = ReaderWarmup(
+            context,
+            object : Provider<TranslationPipeline> { override fun get() = pipeline },
+            object : Provider<SiteRepository> { override fun get() = sites },
+            object : Provider<HistoryRepository> { override fun get() = history },
+            object : Provider<BlockListRepository> { override fun get() = blockLists },
+        )
+        locals[LocalModel.QWEN15].runnerFactory = { runner }
+    }
+
+    /** An HTTP client that refuses everything at once, remembering the host it was asked for. */
+    private fun offline() = OkHttpClient.Builder().addInterceptor { chain ->
+        synchronized(attempted) { attempted += chain.request().url.host }
+        throw IOException("offline")
+    }.build()
+
+    private val store = ViewModelStore()
+    private var n = 0
+
+    /**
+     * The reader, constructed once and kept in a store so [close] can end its scope.
+     *
+     * The view model starts collecting in its constructor (the block lists, the glossary, the on-device-model claim),
+     * so it must outlive nothing: `close()` clears it before the database goes.
+     */
+    fun vm(): ReaderViewModel {
+        val built = ReaderViewModel(
+            context, pipeline, sites, settings, blockLists, history, registry, pageTranslator, packs, warmup,
+            glossary, localModelUse, privatePatches,
+        )
+        val factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <V : ViewModel> create(modelClass: Class<V>): V = built as V
+        }
+        val vm = ViewModelProvider(store, factory)["reader" + n++, ReaderViewModel::class.java]
+        // The scope is created here, while the view model is alive: after clear() it is cancelled, and asking a cleared
+        // view model for it would build a second one that nobody cancels.
+        vm.viewModelScope
+        return vm
+    }
+
+    /** Clears the view models first: their scopes must not outlive the database. */
+    fun close() {
+        store.clear()
+        db.close()
+        root.deleteRecursively()
+    }
+
+    /**
+     * One line of text over the middle of whatever page it is given, at the width the renderer expects.
+     *
+     * A test that cares where the text is replaces [text]; one that cares about the read uses [calls].
+     */
+    internal class OneLineDetector(var text: String = "hello") : TextDetector {
+        var calls = 0
+        override suspend fun detect(bitmap: Bitmap, lang: Lang): List<TextLine> {
+            calls++
+            return listOf(TextLine(IntRect(bitmap.width / 4, bitmap.height / 4, bitmap.width * 3 / 4, bitmap.height / 2), text))
+        }
+        override suspend fun warmUp(lang: Lang) = Unit
+        override fun close() = Unit
+    }
+
+    /** Answers every numbered line with `n: T:<text>`: what the batching translator expects back. */
+    internal class EchoRunner : LlmRunner {
+        var calls = 0
+        private val item = Regex("(?m)^(\\d+): (?:\\(SFX\\) )?(.*)$")
+        override suspend fun complete(prompt: ChatPrompt): String {
+            if (prompt.user == WARM_UP) return "OK"
+            calls++
+            return item.findAll(prompt.user).joinToString("\n") { m -> "${m.groupValues[1]}: T:${m.groupValues[2]}" }
+        }
+        private companion object { const val WARM_UP = "OK" }
+    }
+
+    private object NoPacks : PackManager {
+        override suspend fun downloaded() = setOf("en", "ja")
+        override suspend fun download(tag: String) = throw IOException("offline")
+        override suspend fun delete(tag: String) = Unit
+    }
+
+    private object Plain : BlobCrypto {
+        override fun encrypt(plain: String) = plain.reversed()
+        override fun decrypt(blob: String) = blob.reversed()
+    }
+}
