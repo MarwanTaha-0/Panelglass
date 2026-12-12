@@ -119,6 +119,16 @@ class StudioTrash(private val files: StudioFiles) {
         return runCatching { json.decodeFromString<List<TrashEntry>>(f.readText()) }.getOrNull()?.sortedBy { it.deletedAt }
     }
 
+    /**
+     * Whether the index file is there at all.
+     *
+     * A file that is there and cannot be read is a trash whose lines were written and lost, and nothing may guess at
+     * them. No file at all is a different state: the directories are the only copy, and their own rows say what they
+     * are, so they can be healed back into an index. A caller that only knows "the index did not read" cannot tell the
+     * two apart, and this is how it tells.
+     */
+    fun hasIndex(): Boolean = indexFile().exists()
+
     /** Whether `trash/` holds any entry directory at all, index or no index. */
     private fun hasEntries(): Boolean = files.trashRoot().listFiles().orEmpty().any { it.isDirectory }
 
@@ -216,8 +226,11 @@ class StudioTrash(private val files: StudioFiles) {
      * A directory holding its rows is not one of them, however: it is an entry to put back into the index, and
      * [recoverable] is what names those. Only a directory with nothing left to read goes.
      */
-    fun orphans(kept: List<TrashEntry>, now: Long = System.currentTimeMillis()): List<String> =
-        unclaimed(kept, now).filter { !File(files.trashDir(it), ROWS).isFile }
+    fun orphans(
+        kept: List<TrashEntry>,
+        now: Long = System.currentTimeMillis(),
+        graceMs: Long = GRACE_MS,
+    ): List<String> = unclaimed(kept, now, graceMs).filter { !File(files.trashDir(it), ROWS).isFile }
 
     /**
      * Unclaimed directories that hold their rows: entries whose index line never landed.
@@ -227,14 +240,26 @@ class StudioTrash(private val files: StudioFiles) {
      * one thing that says it is one. Its rows are the only description of what it holds, which is why the sweep puts it
      * back into the index instead of taking it as the leftover of a delete that died.
      */
-    fun recoverable(kept: List<TrashEntry>, now: Long = System.currentTimeMillis()): List<String> =
-        unclaimed(kept, now).filter { File(files.trashDir(it), ROWS).isFile }
+    fun recoverable(
+        kept: List<TrashEntry>,
+        now: Long = System.currentTimeMillis(),
+        graceMs: Long = GRACE_MS,
+    ): List<String> = unclaimed(kept, now, graceMs).filter { File(files.trashDir(it), ROWS).isFile }
 
-    /** Every directory under `trash/` that [kept] does not name and that is old enough for a sweep to judge. */
-    fun unclaimed(kept: List<TrashEntry>, now: Long = System.currentTimeMillis()): List<String> {
+    /**
+     * Every directory under `trash/` that [kept] does not name and that is old enough for the caller to judge.
+     *
+     * [graceMs] is the caller's rule, not this one's: a sweep waits the hour, and the button that destroys the trash
+     * waits for nothing, because a directory it skipped would be an "Empty trash" that left the trash not empty.
+     */
+    fun unclaimed(
+        kept: List<TrashEntry>,
+        now: Long = System.currentTimeMillis(),
+        graceMs: Long = GRACE_MS,
+    ): List<String> {
         val claimed = kept.map { it.id }.toSet()
         return files.trashRoot().listFiles().orEmpty()
-            .filter { it.isDirectory && it.name !in claimed && now - it.lastModified() >= GRACE_MS }
+            .filter { it.isDirectory && it.name !in claimed && now - it.lastModified() >= graceMs }
             .map { it.name }
     }
 

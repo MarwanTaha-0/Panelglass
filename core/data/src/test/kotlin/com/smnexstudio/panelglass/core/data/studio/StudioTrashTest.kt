@@ -399,6 +399,26 @@ class StudioTrashTest {
     }
 
     /**
+     * "Empty trash" leaves nothing behind, including the directory of a delete whose index line never landed.
+     *
+     * That directory is younger than the hour a sweep waits, because a delete in flight looks the same as one that
+     * died there. The button is not a sweep: it destroys the trash, and a directory it skipped by age would be an
+     * "Empty trash" that answered with a trash still holding something.
+     */
+    @Test fun emptyingTheTrashTakesWhatTheIndexNeverNamed() = runBlocking {
+        val dao = db.studio()
+        repo.deleteManga(dao.manga(series("A"))!!)
+        val stray = files.trashDir("never-named")
+        File(stray, "pages/p1").mkdirs()
+        File(stray, "pages/p1/original.png").writeText("art")
+        File(stray, StudioTrash.ROWS).writeText("{}")
+
+        repo.emptyTrash()
+
+        assertFalse("the button destroys the trash, named by the index or not", stray.exists())
+    }
+
+    /**
      * A damaged index is not an empty trash. Every directory under `trash/` used to look like the leftover of a delete
      * whose index line never landed, so one unreadable file deleted every series waiting to be restored.
      */

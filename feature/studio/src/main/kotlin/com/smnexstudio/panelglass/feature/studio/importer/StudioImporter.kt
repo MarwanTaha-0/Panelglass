@@ -105,7 +105,10 @@ class StudioImporter @Inject constructor(
         // The pages are mostly kept byte for byte: about the archive's own size.
         ensureSpace(size(uri) ?: 0L)
         val ctx = coroutineContext
-        val scratch = StudioCaches.dir(context, StudioCaches.IMPORT).apply { deleteRecursively(); mkdirs() } // a killed import's leftovers
+        // One folder per import, under the shared one: two archives picked together are two imports, and a folder they
+        // both cleared at the start and both deleted at the end had each one take the other's unpacking away mid-read.
+        // The shared folder is still what a start sweeps, so a killed import's leftovers still go (see StudioCaches).
+        val scratch = File(StudioCaches.dir(context, StudioCaches.IMPORT), "import-${System.nanoTime()}").apply { mkdirs() }
         try {
             val folderInfo = LinkedHashMap<String, ComicInfo>()
             val info = withChannel(uri, scratch) { channel ->

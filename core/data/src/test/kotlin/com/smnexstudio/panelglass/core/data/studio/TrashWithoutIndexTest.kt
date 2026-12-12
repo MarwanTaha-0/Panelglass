@@ -5,8 +5,10 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.model.Manga
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -49,19 +51,32 @@ class TrashWithoutIndexTest {
         val dir = files.trashDir(id)
         File(dir, "pages/p1").mkdirs()
         File(dir, "pages/p1/original.png").writeText("art")
-        File(dir, StudioTrash.ROWS).writeText("{}")
+        StudioTrash(files).writeSnapshot(id, TrashSnapshot(manga = Manga(title = "A")))
         return dir
     }
 
-    @Test fun aTrashWithoutAnIndexIsNotAnEmptyTrash() = runBlocking {
+    /**
+     * No index file at all is healed, not refused.
+     *
+     * The directories are the only copy of those pages, and their own rows say what they are, so the sweep puts them
+     * back into an index instead of leaving a trash that refuses every sweep, every empty and every delete for good.
+     * A file that is there and unreadable is still a refusal, which [StudioTrashTest] pins.
+     */
+    @Test fun aTrashWithoutAnIndexHealsInsteadOfBeingDestroyed() = runBlocking {
         val dir = orphanedEntry("abc")
         assertFalse("the test needs no index file", File(files.trashRoot(), StudioTrash.INDEX).exists())
 
-        val sweep = repo.sweepTrash()
+        // Old enough for a sweep to judge it: the grace period is the sweep's own rule, not a licence to leave the
+        // entry unclaimed, and the entry is healed whatever its age because its rows are complete.
+        val sweep = repo.sweepTrash(now = System.currentTimeMillis() + 2 * StudioTrash.GRACE_MS)
 
-        assertTrue("a trash that could not be read must say so", sweep.unreadable)
-        assertTrue("the entry's files were deleted", File(dir, "pages/p1/original.png").exists())
-        assertTrue("the entry's rows were deleted", File(dir, StudioTrash.ROWS).exists())
+        assertFalse("a trash that can be healed is not an unreadable one", sweep.unreadable)
+        assertTrue("the entry's files are still there", File(dir, "pages/p1/original.png").exists())
+        assertTrue("the entry's rows are still there", File(dir, StudioTrash.ROWS).exists())
+        val index = File(files.trashRoot(), StudioTrash.INDEX)
+        assertTrue("the entry is named again", index.isFile)
+        assertTrue("and the index names it", index.readText().contains("abc"))
+        assertEquals("and the trash lists it", listOf("abc"), repo.trashEntries.value.map { it.id })
     }
 
     @Test fun aTrashThatIsReallyEmptyStillSweeps() = runBlocking {

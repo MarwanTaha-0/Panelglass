@@ -186,7 +186,7 @@ class StudioRepository @Inject constructor(
         var pageCount = pages.size
         // An index that cannot be read refuses the delete here, before a folder moves: the list written back at the end
         // is built from this read, and an empty one would drop every older entry's line.
-        val index = trash.loadOrNull()?.toMutableList() ?: refuseUnreadable()
+        val index = trashIndexForWrite()
         // The files go into the trash before a single row is deleted, and a move that failed stops the delete here: a
         // row that is gone is a series the user cannot get back, and a page whose art stayed behind is destroyed by the
         // next sweep of orphans.
@@ -286,7 +286,7 @@ class StudioRepository @Inject constructor(
         var pageCount = pages.size
         // Unreadable is a refusal, as in [deleteManga]: nothing has moved yet, and the index this delete would write
         // back is the one it just failed to read.
-        val index = trash.loadOrNull()?.toMutableList() ?: refuseUnreadable()
+        val index = trashIndexForWrite()
         // The files first, as in [deleteManga]: nothing is deleted until the trash really holds what it says it does.
         val moved = ArrayList<String>()
         fun moveIn(rels: List<String>) {
@@ -418,7 +418,7 @@ class StudioRepository @Inject constructor(
         )
         // Read before the move, as in [deleteManga]: an unreadable index refuses the delete while there is still
         // nothing to put back.
-        val index = trash.loadOrNull()?.toMutableList() ?: refuseUnreadable()
+        val index = trashIndexForWrite()
         // The files first, as in [deleteManga]: a page whose art could not move keeps its row, so nothing is lost.
         val step = files.moveToTrash(id, pages.map { it.dir })
         if (!step.complete) refuseDelete(id, step.moved, step.failed)
@@ -466,6 +466,28 @@ class StudioRepository @Inject constructor(
      * trash. [deleteTrashEntry] and [emptyTrash] already refuse in this state, and this is that refusal for the deletes.
      */
     private fun refuseUnreadable(): Nothing = throw StudioDeleteRefused(emptyList(), unreadable = true)
+
+    /**
+     * The index a delete writes back to, healing a trash whose index file is gone.
+     *
+     * A file that is there and cannot be read is a refusal, as it always was: its lines were written and lost, and
+     * guessing at them would drop the entries it named. No file at all is the state a delete leaves behind when its
+     * index write failed - a full card is exactly when that happens - and it used to refuse every delete, every empty
+     * and every sweep for good, with the directories as the only copy of those pages and nothing left to name them
+     * again. Their own rows name them, so they go back into the index here and the delete carries on.
+     */
+    private suspend fun trashIndexForWrite(): MutableList<TrashEntry> {
+        trash.loadOrNull()?.let { return it.toMutableList() }
+        if (trash.hasIndex()) refuseUnreadable()
+        return trash.recoverable(emptyList(), graceMs = 0)
+            // Rows that describe nothing - a directory a kill left before its snapshot was written - are not an entry,
+            // and listing one would be a trash row he cannot restore.
+            .mapNotNull { id ->
+                trash.readSnapshot(id)?.takeIf { it.manga != null || it.chapters.isNotEmpty() }?.let { trashEntryOf(id, it) }
+            }
+            .sortedBy { it.deletedAt }
+            .toMutableList()
+    }
 
     /** Chapter order as the user dragged it: [orderedIds] are the manga's chapter ids, first to last. */
     suspend fun reorderChapters(mangaId: Long, orderedIds: List<Long>) = db.withTransaction {
@@ -591,13 +613,19 @@ class StudioRepository @Inject constructor(
             // sweep says why - to its caller, and to whoever is watching [lastSweep], which is how the trash screen
             // hears it. Answering only the caller left the one thing the sweep had to say unsaid on the screen.
             val index = trash.loadOrNull()
-            if (index == null) return@withContext TrashSweep(unreadable = true).also { _lastSweep.value = it }
+            // The index file is there and cannot be read: its lines were written and lost, and every directory would
+            // look unclaimed. Nothing is touched, and the screen is told why.
+            if (index == null && trash.hasIndex()) return@withContext TrashSweep(unreadable = true).also { _lastSweep.value = it }
+            // No index file at all: the trash is its directories. They are healed into the index below rather than read
+            // as "nothing is claimed" - which is what once let one sweep delete every series waiting here - and a trash
+            // left in that state by a delete whose line never landed stops being stuck forever.
             // A directory that holds its rows is an entry whose index line never landed, and it goes back into the index
             // before the limits are applied: a delete that could not write its line is not a delete that was undone, and
             // the sweep that took its directory would take the only copy of those pages.
-            val adopted = trash.recoverable(index, now).mapNotNull { id -> trash.readSnapshot(id)?.let { trashEntryOf(id, it) } }
+            val known = index.orEmpty()
+            val adopted = trash.recoverable(known, now).mapNotNull { id -> trash.readSnapshot(id)?.let { trashEntryOf(id, it) } }
             val (keepMs, capBytes) = trashLimits()
-            val (kept, sweep) = trash.sweep((index + adopted).sortedBy { it.deletedAt }, now, keepMs, capBytes)
+            val (kept, sweep) = trash.sweep((known + adopted).sortedBy { it.deletedAt }, now, keepMs, capBytes)
             for (e in sweep.removed) trash.delete(e.id)
             // The index that lists what is kept lands before a single orphan goes: if it could not be written, the
             // entries it would have named are still only described by their directories, and deleting those would
@@ -655,14 +683,19 @@ class StudioRepository @Inject constructor(
      */
     suspend fun emptyTrash() = trashLock.withLock {
         withContext(Dispatchers.IO) {
-            if (trash.loadOrNull() == null) {
+            val index = trash.loadOrNull()
+            // A file that is there and unreadable is still a refusal: the directories are the only copy of what its
+            // lines named. No file at all is not that state, and the button below destroys the directories anyway.
+            if (index == null && trash.hasIndex()) {
                 _lastSweep.value = TrashSweep(unreadable = true)
                 return@withContext
             }
-            for (e in trash.load()) trash.delete(e.id)
+            for (e in index.orEmpty()) trash.delete(e.id)
             // Every directory, claimed by the index or not: this is the button that destroys the trash, so what a lost
-            // index line left behind goes with it rather than being adopted back into a trash he just emptied.
-            for (id in trash.unclaimed(emptyList())) trash.delete(id)
+            // index line left behind goes with it rather than being adopted back into a trash he just emptied. It waits
+            // for no grace period: a directory the sweep's hour would leave behind is an "Empty trash" that emptied
+            // nothing, and the one thing this button must never do is answer with a trash that still holds something.
+            for (id in trash.unclaimed(emptyList(), graceMs = 0)) trash.delete(id)
             trash.save(emptyList())
             _trashEntries.value = emptyList()
         }
