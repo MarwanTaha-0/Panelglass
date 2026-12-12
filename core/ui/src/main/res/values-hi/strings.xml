@@ -559,6 +559,8 @@
     <string name="studio_cover_web">वेब से खोज परिणाम</string>
     <string name="studio_cover_pages">इसके पेजों से</string>
     <string name="studio_cover_none_found">%1$s के नाम से कुछ नहीं मिला। ये फ़ोल्डर के अपने पेज हैं।</string>
+    <string name="studio_remove_cover_title">कस्टम कवर हटाएँ?</string>
+    <string name="studio_remove_cover_message">कस्टम कवर मिट जाएगा। पहला पेज कवर की जगह दिखेगा।</string>
     <string name="studio_cover_none">बिना कवर</string>
     <string name="studio_cover_web_loading">कवर खोजे जा रहे हैं…</string>
     <string name="studio_cover_web_failed">AniList, MangaDex और इमेज खोज तक नहीं पहुँच सके</string>

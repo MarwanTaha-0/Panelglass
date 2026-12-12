@@ -547,6 +547,8 @@
     <string name="studio_cover_web">Kết quả tìm kiếm từ web</string>
     <string name="studio_cover_pages">Từ trang truyện</string>
     <string name="studio_cover_none_found">Không tìm thấy gì với %1$s. Đây là các trang trong thư mục.</string>
+    <string name="studio_remove_cover_title">Xóa bìa tùy chỉnh?</string>
+    <string name="studio_remove_cover_message">Bìa tùy chỉnh sẽ bị xóa. Trang đầu tiên sẽ được dùng làm bìa.</string>
     <string name="studio_cover_none">Không bìa</string>
     <string name="studio_cover_web_loading">Đang tìm bìa…</string>
     <string name="studio_cover_web_failed">Không kết nối được AniList, MangaDex hay tìm kiếm hình ảnh</string>

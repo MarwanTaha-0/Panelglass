@@ -621,6 +621,8 @@
     <string name="studio_cover_web">نتائج البحث من الإنترنت</string>
     <string name="studio_cover_pages">من صفحاتها</string>
     <string name="studio_cover_none_found">لم يُعثر على شيء باسم %1$s. هذه صفحات المجلد نفسه.</string>
+    <string name="studio_remove_cover_title">تمسح الغلاف المخصص؟</string>
+    <string name="studio_remove_cover_message">الغلاف المخصص هيتمسح، وأول صفحة هتظهر مكانه.</string>
     <string name="studio_cover_none">من غير غلاف</string>
     <string name="studio_cover_web_loading">بيدور على أغلفة…</string>
     <string name="studio_cover_web_failed">مقدرناش نوصل لـ AniList ولا MangaDex ولا بحث الصور</string>

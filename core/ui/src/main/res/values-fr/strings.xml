@@ -559,6 +559,8 @@
     <string name="studio_cover_web">Résultats de recherche du web</string>
     <string name="studio_cover_pages">Depuis ses pages</string>
     <string name="studio_cover_none_found">Rien trouvé sous %1$s. Voici les pages du dossier.</string>
+    <string name="studio_remove_cover_title">Supprimer la couverture personnalisée ?</string>
+    <string name="studio_remove_cover_message">La couverture personnalisée sera supprimée. La première page servira de couverture.</string>
     <string name="studio_cover_none">Sans couverture</string>
     <string name="studio_cover_web_loading">Recherche de couvertures…</string>
     <string name="studio_cover_web_failed">AniList, MangaDex et la recherche d\'images injoignables</string>

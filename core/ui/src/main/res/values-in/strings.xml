@@ -547,6 +547,8 @@
     <string name="studio_cover_web">Hasil pencarian dari web</string>
     <string name="studio_cover_pages">Dari halamannya</string>
     <string name="studio_cover_none_found">Tidak ada yang ditemukan dengan nama %1$s. Ini halaman dari folder.</string>
+    <string name="studio_remove_cover_title">Hapus sampul kustom?</string>
+    <string name="studio_remove_cover_message">Sampul kustom akan dihapus. Halaman pertama akan dipakai sebagai sampul.</string>
     <string name="studio_cover_none">Tanpa sampul</string>
     <string name="studio_cover_web_loading">Mencari sampul…</string>
     <string name="studio_cover_web_failed">Tidak bisa menghubungi AniList, MangaDex, atau pencarian gambar</string>

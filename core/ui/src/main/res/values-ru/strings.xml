@@ -583,6 +583,8 @@
     <string name="studio_cover_web">Результаты поиска в сети</string>
     <string name="studio_cover_pages">Со страниц</string>
     <string name="studio_cover_none_found">По запросу «%1$s» ничего не найдено. Это страницы из папки.</string>
+    <string name="studio_remove_cover_title">Удалить выбранную обложку?</string>
+    <string name="studio_remove_cover_message">Выбранная обложка будет удалена. Вместо неё будет показана первая страница.</string>
     <string name="studio_cover_none">Без обложки</string>
     <string name="studio_cover_web_loading">Ищу обложки…</string>
     <string name="studio_cover_web_failed">AniList, MangaDex и поиск по картинкам недоступны</string>

@@ -628,6 +628,8 @@
     <string name="studio_cover_web">Search results from the web</string>
     <string name="studio_cover_pages">From its pages</string>
     <string name="studio_cover_none_found">Nothing found under %1$s. These are the folder&#8217;s own pages.</string>
+    <string name="studio_remove_cover_title">Remove the custom cover?</string>
+    <string name="studio_remove_cover_message">The custom cover will be deleted. The first page will be used as the cover.</string>
     <string name="studio_cover_none">No cover</string>
     <string name="studio_cover_web_loading">Looking for covers…</string>
     <string name="studio_cover_web_failed">Could not reach AniList, MangaDex or the image search</string>

@@ -559,6 +559,8 @@
     <string name="studio_cover_web">Resultados de búsqueda de la web</string>
     <string name="studio_cover_pages">De sus páginas</string>
     <string name="studio_cover_none_found">No se encontró nada con %1$s. Estas son las páginas de la carpeta.</string>
+    <string name="studio_remove_cover_title">¿Quitar la portada personalizada?</string>
+    <string name="studio_remove_cover_message">Se borrará la portada personalizada. Se usará la primera página como portada.</string>
     <string name="studio_cover_none">Sin portada</string>
     <string name="studio_cover_web_loading">Buscando portadas…</string>
     <string name="studio_cover_web_failed">No se pudo conectar con AniList, MangaDex ni la búsqueda de imágenes</string>

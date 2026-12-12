@@ -547,6 +547,8 @@
     <string name="studio_cover_web">웹 검색 결과</string>
     <string name="studio_cover_pages">작품 페이지에서</string>
     <string name="studio_cover_none_found">%1$s(으)로는 찾지 못했습니다. 아래는 폴더에 있는 페이지입니다.</string>
+    <string name="studio_remove_cover_title">사용자 지정 표지를 삭제할까요?</string>
+    <string name="studio_remove_cover_message">사용자 지정 표지가 삭제됩니다. 첫 페이지를 표지로 사용합니다.</string>
     <string name="studio_cover_none">표지 없음</string>
     <string name="studio_cover_web_loading">표지를 찾는 중…</string>
     <string name="studio_cover_web_failed">AniList, MangaDex, 이미지 검색에 연결할 수 없음</string>

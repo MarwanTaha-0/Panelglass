@@ -457,6 +457,15 @@ class MangaViewModel @Inject constructor(
     fun moveChapter(c: Chapter, to: Manga) = viewModelScope.launch { repo.moveChapter(c.id, to.id) }
 }
 
+@Composable
+internal fun RemoveSeriesCoverDialog(onDismiss: () -> Unit, onRemove: () -> Unit) {
+    ConfirmDialog(
+        stringResource(UiR.string.studio_remove_cover_title),
+        stringResource(UiR.string.studio_remove_cover_message),
+        stringResource(UiR.string.action_delete), onDismiss, onRemove,
+    )
+}
+
 /**
  * The one ask for writing in the library: the cover he picked goes into the series folder so Mihon shows it too, and
  * the answer is his to give at the picker. No "don't ask again": a folder that keeps its read-only grant simply asks
@@ -519,6 +528,7 @@ fun MangaScreen(
     val sheetDrafts = remember { SheetDrafts<Manga>() }
     val chapterDrafts = remember { SheetDrafts<ChapterDraft>() }
     var changingCover by remember { mutableStateOf(false) }
+    var removingCover by remember { mutableStateOf(false) }
     var choosingSource by remember { mutableStateOf(false) }
     var deletingManga by remember { mutableStateOf(false) }
     val trashDays by vm.trashDays.collectAsStateWithLifecycle()
@@ -669,7 +679,11 @@ fun MangaScreen(
             onDismiss = { changingCover = false; vm.cancelCoverSearch() },
         ) { ready ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextAction(stringResource(UiR.string.studio_cover_none)) { changingCover = false; vm.autoCover() }
+                TextAction(stringResource(UiR.string.studio_cover_none)) {
+                    changingCover = false
+                    vm.cancelCoverSearch()
+                    if (cover.custom) removingCover = true else vm.autoCover()
+                }
                 Spacer(Modifier.weight(1f))
                 PrimaryPill(
                     stringResource(UiR.string.action_save).uppercase(), letterSpaced = true,
@@ -708,6 +722,10 @@ fun MangaScreen(
             onNotNow = vm::skipCoverWrite,
         )
     }
+    if (removingCover) RemoveSeriesCoverDialog(
+        onDismiss = { removingCover = false },
+        onRemove = vm::autoCover,
+    )
     if (deletingManga) ConfirmDialog(
         stringResource(UiR.string.studio_delete_manga),
         numberedString(UiR.string.studio_delete_manga_confirm, numberedPlural(UiR.plurals.studio_trash_keep_days, trashDays, trashDays)),

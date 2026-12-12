@@ -1,4 +1,1 @@
-feature:studio com.smnexstudio.panelglass.feature.studio.review.ReviewPanelsTest
-feature:studio com.smnexstudio.panelglass.feature.studio.ImportBackTest
-feature:studio com.smnexstudio.panelglass.feature.studio.ChapterMoveOptionsTest
-feature:library com.smnexstudio.panelglass.feature.library.LibraryScreenTest
+feature:studio com.smnexstudio.panelglass.feature.studio.RemoveSeriesCoverDialogTest
