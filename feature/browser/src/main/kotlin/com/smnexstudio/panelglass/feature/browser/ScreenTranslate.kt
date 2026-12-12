@@ -77,8 +77,9 @@ suspend fun captureViewport(webView: WebView, patched: List<IntRect> = emptyList
         }
         if (pending > 0) android.util.Log.d("ScreenCapture", "capturing with $pending image(s) still loading")
         // The pixels were taken after the wait, so the rects that name them are read again: an image that finished
-        // loading, or a page that moved while it did, must not be described by the map from before it.
-        map = viewportMap(webView, webView.scale) ?: map
+        // loading, or a page that moved while it did, must not be described by the map from before it. A re-read that
+        // fails fails the capture: the map from before the wait is the stale one this is here to avoid.
+        map = viewportMap(webView, webView.scale) ?: return null
     }
     val scrollX = webView.scrollX; val scrollY = webView.scrollY; val scale = webView.scale
     val images = map.images; val overlays = map.overlays

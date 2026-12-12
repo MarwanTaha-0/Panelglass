@@ -70,9 +70,10 @@ class DetectionStage(private val detector: TextDetector) {
         // A box no tile held whole was never read (a bubble taller than the tiles' step): read it once more, from the box
         // itself, so the bubble is not left in the source language. A page whose tiles read every box pays nothing.
         val orphans = readUnreadBoxes(src, lang, results, read, lines)
-        // The page's own verdict, once: nothing on it could be read, and there was something to read. A page that is
-        // blank - no box, no band that failed - is still a page with nothing on it and is not this.
-        if (lines.isEmpty() && orphans.isEmpty() && (boxes.isNotEmpty() || unreadableBands > 0)) {
+        // The page's own verdict, once: a band threw and nothing on the page could be read. A box is not evidence that
+        // there was text - the detector fires on a cover, a spread, a title page, and the recogniser disagreeing is not
+        // an exception - so a page of art is a page with nothing to translate, not an unreadable one.
+        if (lines.isEmpty() && orphans.isEmpty() && unreadableBands > 0) {
             throw UnreadableCrops("no band of this page could be read")
         }
         android.util.Log.d(TAG, "detect tiled: tiles=${results.size} boxes=${boxes.size} lines=${lines.size} reread=${orphans.size}")

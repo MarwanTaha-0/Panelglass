@@ -88,6 +88,35 @@ class UnreadableBandsTest {
         }
     }
 
+    /**
+     * A page of art is not an unreadable page. The detector fires on a cover, a spread or a title illustration and the
+     * recogniser reads every one of those crops back empty without throwing, which is the recogniser disagreeing, not a
+     * failure: there is nothing on the page to translate and it is exported as drawn.
+     */
+    @Test
+    fun aPageOfArtIsNotAnUnreadableOne() = runBlocking<Unit> {
+        val page = strip()
+        var asked = 0
+        val art = object : TextDetector {
+            override suspend fun detect(bitmap: Bitmap, lang: Lang): List<TextLine> = emptyList()
+            override suspend fun warmUp(lang: Lang) = Unit
+            override fun close() = Unit
+            override suspend fun detectPage(
+                bitmap: Bitmap, lang: Lang, skipRead: (TextBox) -> Boolean, read: Boolean,
+            ): PageDetection {
+                asked++
+                val w = bitmap.width
+                val h = bitmap.height
+                return PageDetection(emptyList(), listOf(TextBox(IntRect(w / 4, h / 3, w / 2, h / 2), BoxKind.BUBBLE, 0.9f)))
+            }
+        }
+        val regions = DetectionStage(art).detectTiled(PageSource.of(page), Lang.JA, read = true)
+
+        assertTrue("every band was asked", asked > 1)
+        assertTrue("a box is not text: nothing to translate, nothing lettered", regions.isEmpty())
+        page.recycle()
+    }
+
     /** A page with nothing on it is still a page: no box, no failed band, nothing to report. */
     @Test
     fun aBlankPageIsNotAnUnreadableOne() = runBlocking<Unit> {
