@@ -437,6 +437,7 @@
     <string name="studio_export_error_folder">该文件夹已无法使用，请重新选择。</string>
     <string name="studio_export_error_write">无法写入文件。请检查可用空间后重试。</string>
     <string name="studio_export_error_page">有页面无法读取。</string>
+    <string name="studio_export_batch_running">这些章节在一个正在运行的批次里。请等它完成或停止它，然后再导出。</string>
     <string name="studio_export_folder_refused">Panelglass 无法保留对该文件夹的访问权限，请选择其他文件夹。</string>
     <plurals name="studio_export_unreviewed">
         <item quantity="other">有 %d 页尚未标记为已校对，将按原样导出。</item>

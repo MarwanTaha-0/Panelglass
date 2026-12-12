@@ -437,6 +437,7 @@
     <string name="studio_export_error_folder">このフォルダは使えなくなりました。もう一度選んでください。</string>
     <string name="studio_export_error_write">ファイルを書き込めませんでした。空き容量を確認してもう一度お試しください。</string>
     <string name="studio_export_error_page">読み込めないページがあります。</string>
+    <string name="studio_export_batch_running">この章は実行中のバッチに入っています。終わるのを待つか停止してから、書き出してください。</string>
     <string name="studio_export_folder_refused">このフォルダへのアクセスを保持できません。別のフォルダを選んでください。</string>
     <plurals name="studio_export_unreviewed">
         <item quantity="other">%d ページがまだ確認済みになっていません。このまま書き出されます。</item>

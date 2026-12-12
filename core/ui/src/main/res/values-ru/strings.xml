@@ -461,6 +461,7 @@
     <string name="studio_export_error_folder">Эта папка больше недоступна. Выберите её снова.</string>
     <string name="studio_export_error_write">Не удалось записать файл. Проверьте свободное место и повторите попытку.</string>
     <string name="studio_export_error_page">Не удалось прочитать страницу.</string>
+    <string name="studio_export_batch_running">Эти главы внутри пакета, который выполняется. Дождитесь его окончания или остановите его, а затем экспортируйте.</string>
     <string name="studio_export_folder_refused">Panelglass не может сохранить доступ к этой папке. Выберите другую.</string>
     <plurals name="studio_export_unreviewed">
         <item quantity="one">%d страница ещё не отмечена как проверенная. Она будет экспортирована как есть.</item>

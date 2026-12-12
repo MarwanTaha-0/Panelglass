@@ -437,6 +437,7 @@
     <string name="studio_export_error_folder">Folder ini tidak bisa digunakan lagi. Pilih lagi.</string>
     <string name="studio_export_error_write">Sebuah file tidak dapat ditulis. Periksa ruang kosong lalu coba lagi.</string>
     <string name="studio_export_error_page">Sebuah halaman tidak dapat dibaca.</string>
+    <string name="studio_export_batch_running">Chapter ini ada di dalam batch yang sedang berjalan. Biarkan selesai atau hentikan, lalu ekspor.</string>
     <string name="studio_export_folder_refused">Panelglass tidak dapat mempertahankan akses ke folder itu. Pilih folder lain.</string>
     <plurals name="studio_export_unreviewed">
         <item quantity="other">%d halaman belum ditandai sudah ditinjau. Halaman itu akan diekspor apa adanya.</item>

@@ -445,6 +445,7 @@
     <string name="studio_export_error_folder">यह फ़ोल्डर अब इस्तेमाल नहीं हो सकता। इसे फिर से चुनें।</string>
     <string name="studio_export_error_write">एक फ़ाइल लिखी नहीं जा सकी। खाली जगह जाँचें और फिर कोशिश करें।</string>
     <string name="studio_export_error_page">एक पेज पढ़ा नहीं जा सका।</string>
+    <string name="studio_export_batch_running">ये चैप्टर एक चल रहे बैच के अंदर हैं। उसे पूरा होने दें या रोक दें, फिर निर्यात करें।</string>
     <string name="studio_export_folder_refused">Panelglass उस फ़ोल्डर की पहुँच नहीं रख सकता। कोई दूसरा फ़ोल्डर चुनें।</string>
     <plurals name="studio_export_unreviewed">
         <item quantity="one">%d पेज अभी समीक्षित नहीं है। यह जैसा है वैसा ही निर्यात होगा।</item>

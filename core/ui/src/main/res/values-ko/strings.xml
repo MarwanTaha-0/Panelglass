@@ -437,6 +437,7 @@
     <string name="studio_export_error_folder">이 폴더를 더 이상 사용할 수 없습니다. 다시 선택하세요.</string>
     <string name="studio_export_error_write">파일을 쓸 수 없습니다. 여유 공간을 확인하고 다시 시도하세요.</string>
     <string name="studio_export_error_page">페이지를 읽을 수 없습니다.</string>
+    <string name="studio_export_batch_running">이 장들은 실행 중인 배치에 들어 있습니다. 그 배치가 끝나기를 기다리거나 중지한 뒤 내보내세요.</string>
     <string name="studio_export_folder_refused">이 폴더에 대한 접근 권한을 유지할 수 없습니다. 다른 폴더를 선택하세요.</string>
     <plurals name="studio_export_unreviewed">
         <item quantity="other">아직 검토 완료로 표시되지 않은 페이지가 %d개 있습니다. 지금 상태로 내보냅니다.</item>

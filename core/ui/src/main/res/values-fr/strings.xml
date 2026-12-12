@@ -445,6 +445,7 @@
     <string name="studio_export_error_folder">Ce dossier n\'est plus utilisable. Choisissez-le à nouveau.</string>
     <string name="studio_export_error_write">Un fichier n\'a pas pu être écrit. Vérifiez l\'espace libre et réessayez.</string>
     <string name="studio_export_error_page">Une page n\'a pas pu être lue.</string>
+    <string name="studio_export_batch_running">Ces chapitres sont dans un lot en cours d\'exécution. Laissez-le finir ou arrêtez-le, puis exportez.</string>
     <string name="studio_export_folder_refused">Panelglass ne peut pas conserver l\'accès à ce dossier. Choisissez-en un autre.</string>
     <plurals name="studio_export_unreviewed">
         <item quantity="one">%d page n\'est pas encore marquée comme relue. Elle sera exportée telle quelle.</item>

@@ -509,6 +509,7 @@
     <string name="studio_export_error_folder">The folder can no longer be used. Choose it again.</string>
     <string name="studio_export_error_write">A file could not be written. Check the free space and try again.</string>
     <string name="studio_export_error_page">A page could not be read.</string>
+    <string name="studio_export_batch_running">These chapters are inside a batch that is running. Wait for it to finish or stop it, then export.</string>
     <string name="studio_export_blocked_title">This folder has files Panelglass did not write</string>
     <string name="studio_export_blocked_body">Nothing was written. Choose where to put this export:</string>
     <string name="studio_export_blocked_subfolder">Export to a new folder</string>

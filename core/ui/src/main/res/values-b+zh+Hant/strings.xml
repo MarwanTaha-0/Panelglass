@@ -437,6 +437,7 @@
     <string name="studio_export_error_folder">此資料夾已無法使用，請重新選擇。</string>
     <string name="studio_export_error_write">無法寫入檔案。請檢查可用空間後再試一次。</string>
     <string name="studio_export_error_page">有頁面無法讀取。</string>
+    <string name="studio_export_batch_running">這些章節在一個正在執行的批次裡。請等它完成或停止它，然後再匯出。</string>
     <string name="studio_export_folder_refused">Panelglass 無法保留此資料夾的存取權，請選擇其他資料夾。</string>
     <plurals name="studio_export_unreviewed">
         <item quantity="other">有 %d 頁尚未標記為已校對，將按原樣匯出。</item>

@@ -910,9 +910,9 @@ private fun ColumnScope.Finished(vm: ExportViewModel, run: ExportRun, onDone: ()
                         ExportError.FOLDER_GONE -> stringResource(UiR.string.studio_export_error_folder)
                         ExportError.PAGE_UNREADABLE -> stringResource(UiR.string.studio_export_error_page)
                         ExportError.NO_SPACE -> if (run.needBytes > 0) noSpaceText(run.needBytes, run.freeBytes) else stringResource(UiR.string.studio_storage_full)
-                        // The same words the start of a batch gives: these chapters belong to a batch that is running,
-                        // and the way past it is to let that batch finish or stop it, not to export them underneath it.
-                        ExportError.BATCH_RUNNING -> stringResource(UiR.string.studio_batch_already_queued)
+                        // An export refused because a batch is working through these chapters: this sentence names the
+                        // batch, the way past it (let it finish or stop it) and the export that comes after.
+                        ExportError.BATCH_RUNNING -> stringResource(UiR.string.studio_export_batch_running)
                         ExportError.OUT_OF_MEMORY -> stringResource(UiR.string.reason_out_of_memory)
                         else -> stringResource(UiR.string.studio_export_error_write)
                     },

@@ -445,6 +445,7 @@
     <string name="studio_export_error_folder">A pasta não pode mais ser usada. Escolha-a de novo.</string>
     <string name="studio_export_error_write">Não foi possível gravar um arquivo. Verifique o espaço livre e tente de novo.</string>
     <string name="studio_export_error_page">Não foi possível ler uma página.</string>
+    <string name="studio_export_batch_running">Estes capítulos estão dentro de um lote em execução. Deixa-o terminar ou para-o, e depois exporta.</string>
     <string name="studio_export_folder_refused">O Panelglass não consegue manter o acesso a essa pasta. Escolha outra.</string>
     <plurals name="studio_export_unreviewed">
         <item quantity="one">%d página ainda não foi marcada como revisada. Ela será exportada como está.</item>

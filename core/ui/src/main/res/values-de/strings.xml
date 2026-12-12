@@ -445,6 +445,7 @@
     <string name="studio_export_error_folder">Der Ordner kann nicht mehr verwendet werden. Wähle ihn erneut.</string>
     <string name="studio_export_error_write">Eine Datei konnte nicht geschrieben werden. Prüfe den freien Speicher und versuche es erneut.</string>
     <string name="studio_export_error_page">Eine Seite konnte nicht gelesen werden.</string>
+    <string name="studio_export_batch_running">Diese Kapitel stecken in einem Lauf, der gerade läuft. Lass ihn fertig werden oder stoppe ihn, dann exportiere.</string>
     <string name="studio_export_folder_refused">Panelglass kann den Zugriff auf diesen Ordner nicht behalten. Wähle einen anderen.</string>
     <plurals name="studio_export_unreviewed">
         <item quantity="one">%d Seite ist noch nicht als geprüft markiert. Sie wird so exportiert, wie sie ist.</item>

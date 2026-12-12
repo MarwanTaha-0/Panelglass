@@ -445,6 +445,7 @@
     <string name="studio_export_error_folder">La cartella non è più utilizzabile. Sceglila di nuovo.</string>
     <string name="studio_export_error_write">Impossibile scrivere un file. Controlla lo spazio libero e riprova.</string>
     <string name="studio_export_error_page">Impossibile leggere una pagina.</string>
+    <string name="studio_export_batch_running">Questi capitoli sono dentro un lotto in esecuzione. Lascialo finire o fermalo, poi esporta.</string>
     <string name="studio_export_folder_refused">Panelglass non può mantenere l\'accesso a quella cartella. Scegline un\'altra.</string>
     <plurals name="studio_export_unreviewed">
         <item quantity="one">%d pagina non è ancora segnata come rivista. Verrà esportata così com\'è.</item>

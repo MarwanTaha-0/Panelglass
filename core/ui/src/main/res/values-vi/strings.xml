@@ -437,6 +437,7 @@
     <string name="studio_export_error_folder">Không thể dùng thư mục này nữa. Hãy chọn lại.</string>
     <string name="studio_export_error_write">Không thể ghi một tệp. Hãy kiểm tra dung lượng trống rồi thử lại.</string>
     <string name="studio_export_error_page">Không thể đọc một trang.</string>
+    <string name="studio_export_batch_running">Các chương này nằm trong một lô đang chạy. Hãy đợi lô đó xong hoặc dừng nó, rồi xuất.</string>
     <string name="studio_export_folder_refused">Panelglass không thể giữ quyền truy cập thư mục đó. Hãy chọn thư mục khác.</string>
     <plurals name="studio_export_unreviewed">
         <item quantity="other">%d trang chưa được đánh dấu đã duyệt. Các trang sẽ được xuất nguyên trạng.</item>

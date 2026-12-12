@@ -437,6 +437,7 @@
     <string name="studio_export_error_folder">ใช้โฟลเดอร์นี้ไม่ได้อีกต่อไป โปรดเลือกอีกครั้ง</string>
     <string name="studio_export_error_write">เขียนไฟล์ไม่ได้ ตรวจสอบพื้นที่ว่างแล้วลองอีกครั้ง</string>
     <string name="studio_export_error_page">อ่านหน้าไม่ได้</string>
+    <string name="studio_export_batch_running">ตอนเหล่านี้อยู่ในชุดที่กำลังทำงานอยู่ ปล่อยให้ชุดนั้นเสร็จหรือหยุดมัน แล้วค่อยส่งออก</string>
     <string name="studio_export_folder_refused">Panelglass เก็บสิทธิ์เข้าถึงโฟลเดอร์นั้นไว้ไม่ได้ โปรดเลือกโฟลเดอร์อื่น</string>
     <plurals name="studio_export_unreviewed">
         <item quantity="other">มี %d หน้าที่ยังไม่ได้ทำเครื่องหมายว่าตรวจแล้ว จะส่งออกตามสภาพปัจจุบัน</item>
