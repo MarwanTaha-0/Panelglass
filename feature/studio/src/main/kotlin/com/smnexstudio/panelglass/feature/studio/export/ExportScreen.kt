@@ -888,6 +888,7 @@ private fun ColumnScope.Finished(vm: ExportViewModel, run: ExportRun, onDone: ()
                         // The same words the start of a batch gives: these chapters belong to a batch that is running,
                         // and the way past it is to let that batch finish or stop it, not to export them underneath it.
                         ExportError.BATCH_RUNNING -> stringResource(UiR.string.studio_batch_already_queued)
+                        ExportError.OUT_OF_MEMORY -> stringResource(UiR.string.reason_out_of_memory)
                         else -> stringResource(UiR.string.studio_export_error_write)
                     },
                     style = MaterialTheme.typography.bodyMedium, color = Tokens.ErrorText,

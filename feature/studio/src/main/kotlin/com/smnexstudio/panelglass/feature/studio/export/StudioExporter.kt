@@ -106,6 +106,8 @@ enum class ExportError {
      * leaves a half-written chapter in the destination to answer about afterwards. Nothing was written.
      */
     BATCH_RUNNING,
+    /** The phone ran out of memory drawing the page: the same wall on a small phone that a full disk is on a full one. */
+    OUT_OF_MEMORY,
 }
 
 /**
@@ -571,6 +573,16 @@ class StudioExporter @Inject constructor(
         } catch (_: IllegalArgumentException) {
             // A provider reports a document that vanished (the folder deleted meanwhile) this way.
             set(state.copy(phase = ExportPhase.FAILED, error = ExportError.FOLDER_GONE))
+        } catch (_: OutOfMemoryError) {
+            // A 40 MP page on a phone with little memory: the bitmap the composer needs does not fit, and an Error is what
+            // nothing above this catches. Left uncaught it took the app down from a coroutine on its own thread and left
+            // the run saying "running" with nothing behind it, and the next export could not start. The page is what could
+            // not be drawn, and the folder is untouched: the run ends and says so.
+            set(state.copy(phase = ExportPhase.FAILED, error = ExportError.OUT_OF_MEMORY))
+        } catch (_: Throwable) {
+            // The same for anything else a provider or a decoder throws that is not an exception this method knows: a
+            // failed export is a sentence on the screen, never the app closing.
+            set(state.copy(phase = ExportPhase.FAILED, error = ExportError.WRITE_FAILED))
         }
     }
 }
