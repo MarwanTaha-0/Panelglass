@@ -1,0 +1,138 @@
+package com.smnexstudio.panelglass.feature.browser
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.smnexstudio.panelglass.core.model.AppTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * The patch layer drawn for real, at a scroll offset that is not zero and a zoom that is not one, and inspected as
+ * pixels rather than trusted.
+ *
+ * The layer draws each patch where it sits on the page and lets a graphicsLayer translation put it under the viewport,
+ * so a fling moves the layer instead of redrawing every patch. That only works if the layer does not clip its own
+ * content to the node's bounds: a patch at a page offset lies outside the node, and if the platform clipped there the
+ * layer would come out empty or half drawn. This frame is what shows it: two solid patches, one wholly inside the
+ * viewport and one cut by its top edge, and the assertions are on the rendered pixels - where each patch landed, how
+ * much of it was drawn, and that nothing was drawn where nothing belongs.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+class ScreenOverlayLayerScreenshotTest {
+
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    /** A patch is 200x160 CSS px; at [ZOOM] it covers 400x320 screen px. */
+    private val patchWidth = 200f
+    private val patchHeight = 160f
+    private val zoom = 2f
+    /** Page pixels at that zoom. Not zero, which is the point: the layer has to be moved by exactly this. */
+    private val scrollX = 100
+    private val scrollY = 400
+
+    private fun patch(colour: Int, left: Float, top: Float): ScreenPatch {
+        val bitmap = Bitmap.createBitmap(patchWidth.toInt(), patchHeight.toInt(), Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(colour)
+        return ScreenPatch(bitmap.asImageBitmap(), left, top, patchWidth, patchHeight)
+    }
+
+    private fun render(state: ScreenSession): Bitmap {
+        compose.setContent {
+            ReaderLocalizedFrame(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxSize().background(Color.White)) {
+                    ScreenOverlayLayer(state, scroll = Pair(scrollX, scrollY), zoom = zoom)
+                }
+            }
+        }
+        compose.waitForIdle()
+        // The content view, not the decor: its origin is the origin the layer was laid out in, so the sample points
+        // below are the same pixels the patches were drawn into.
+        val view = compose.activity.findViewById<View>(android.R.id.content)
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        save("screen-overlay-two-patches", view)
+        return bitmap
+    }
+
+    /**
+     * Patch A sits at page 50,250 and so at view 0,100 (page px 100,500 minus the scroll); patch B at page 300,180, so
+     * at view 500,-40: its top 40 px are above the viewport and the rest must still be drawn.
+     */
+    @Test
+    fun aPatchIsDrawnWhereItsPageRectSaysUnderAScrollAndAZoom() {
+        val red = 0xFFFF0000.toInt()
+        val green = 0xFF00FF00.toInt()
+        val bitmap = render(
+            ScreenSession(
+                active = true,
+                patches = listOf(patch(red, left = 50f, top = 250f), patch(green, left = 300f, top = 180f)),
+            ),
+        )
+        // Inside patch A, a hundred pixels from every edge: its colour, where its page rect puts it.
+        assertEquals("patch A is not where its page rect says", red, bitmap.getPixel(200, 250))
+        // Inside the part of patch B that is on screen.
+        assertEquals("patch B is not where its page rect says", green, bitmap.getPixel(700, 150))
+        // Below patch B's bottom edge (view y 280): the page shows through, so nothing was shifted down.
+        assertEquals("something was drawn below patch B", WHITE, bitmap.getPixel(700, 350))
+        // The top-left corner holds neither patch.
+        assertEquals("something was drawn in the empty corner", WHITE, bitmap.getPixel(5, 5))
+    }
+
+    @Test
+    fun theWholeOfAPatchInsideTheViewportIsDrawn() {
+        val red = 0xFFFF0000.toInt()
+        val bitmap = render(ScreenSession(active = true, patches = listOf(patch(red, left = 50f, top = 250f))))
+        // 400x320 screen px of it are inside the viewport; a layer that clipped to its node would show far fewer, and
+        // one that drew it in the wrong place would show them somewhere else (the two points above would miss).
+        val drawn = count(bitmap) { it == red }
+        assertTrue("only $drawn of 128000 patch pixels were drawn", drawn >= 120_000)
+        assertTrue("$drawn pixels is more than the patch covers", drawn <= 130_000)
+    }
+
+    @Test
+    fun thePartOfAPatchAboveTheViewportIsNotDrawn() {
+        val green = 0xFF00FF00.toInt()
+        // Patch B alone: 40 of its 320 screen px are above the viewport, so 400x280 of it can be drawn, not 400x320.
+        val bitmap = render(ScreenSession(active = true, patches = listOf(patch(green, left = 300f, top = 180f))))
+        val drawn = count(bitmap) { it == green }
+        assertTrue("$drawn pixels drawn; the part above the viewport was not cut away", drawn in 100_000..120_000)
+    }
+
+    private fun count(bitmap: Bitmap, test: (Int) -> Boolean): Int {
+        var n = 0
+        for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) if (test(bitmap.getPixel(x, y))) n++
+        return n
+    }
+
+    /** The frame is drawn into a bitmap directly: captureToImage waits for a redraw Robolectric never performs. */
+    private fun save(name: String, view: View) {
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        File("build/screenshots").apply { mkdirs() }.resolve("$name.png").outputStream()
+            .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private companion object {
+        /** The frame's own background, under the patches: white, so "nothing here" is a colour the test knows. */
+        const val WHITE = -0x1
+    }
+}
