@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -154,6 +155,34 @@ class SettingsScreenTest {
         compose.onNode(hasSetTextAction()).performTextReplacement(s(UiR.string.qwen_backend).take(6))
         eventually { shown(s(UiR.string.qwen_backend)) }
         compose.onNodeWithText(s(UiR.string.qwen_backend)).tap()
+        eventually { shown(s(UiR.string.set_models_translation)) }
+    }
+
+    @Test fun keyboardGoOpensTheOnlySettingsResult() {
+        screen()
+        val row = s(UiR.string.qwen_backend)
+        val field = compose.onNode(hasSetTextAction())
+        field.performTextReplacement(row)
+        eventually { shown(row) }
+        field.performImeAction()
+        eventually { shown(s(UiR.string.set_models_translation)) }
+    }
+
+    @Test fun cpuThreadsSearchResultIsShownOnlyWhenTheRowIsAvailable() {
+        screen()
+        val row = s(UiR.string.set_cpu_threads)
+        // A partial query, so the search box's own text is not the row's label: typing the whole label made the box
+        // itself match "the row's text", and the check could no longer tell the result from the field it was typed in.
+        val query = row.take(6)
+        compose.onNode(hasSetTextAction()).performTextReplacement(query)
+        eventually { shown(s(UiR.string.set_search_none, bidiIsolated(query))) }
+        assertFalse("the row is offered while the CPU backend cannot be chosen", shown(row))
+        runBlocking {
+            rig.settings.setReaderEngine(EngineId.QWEN15_LOCAL)
+            rig.settings.setQwenBackend(QwenBackend.CPU)
+        }
+        eventually { shown(row) }
+        compose.onNodeWithText(row).tap()
         eventually { shown(s(UiR.string.set_models_translation)) }
     }
 

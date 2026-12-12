@@ -559,6 +559,11 @@ private fun NotesEditor(saved: String, vm: SettingsViewModel) {
 
 // ---- models & downloads ----------------------------------------------------------------------
 
+internal fun showsCpuThreads(settings: Settings, qwenAutoOnCpu: Boolean): Boolean =
+    listOf(settings.readerEngineId, settings.batchEngineId).any {
+        it.isLocalLlm && settings.qwenBackend.runsOnCpu(it == EngineId.QWEN15_LOCAL && qwenAutoOnCpu)
+    }
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ModelsPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: (() -> Unit)?) {
@@ -626,8 +631,7 @@ private fun ModelsPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
             // Only while an on-device model is one of the two engines translating, and only where the CPU is the backend
             // it runs on: a count the choice makes irrelevant is a control that does nothing. Either choice counts, the
             // reader's and the batch's: a run on Qwen needs the count just as a page read with it does.
-            val local = listOf(s.readerEngineId, s.batchEngineId).filter { it.isLocalLlm }
-            if (local.any { s.qwenBackend.runsOnCpu(it == EngineId.QWEN15_LOCAL && vm.qwenAutoOnCpu) }) {
+            if (showsCpuThreads(s, vm.qwenAutoOnCpu)) {
                 CardDivider()
                 CpuThreadsRow(s.localCpuThreads, vm)
             }
