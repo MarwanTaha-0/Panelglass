@@ -257,7 +257,11 @@ class MainActivity : ComponentActivity() {
                     // line rather than the blocked screen: it means the version could not be read this moment, which the
                     // open itself recovers, so a message saying the library cannot be read would be wrong about a file
                     // that is about to open.
-                    RootScreen.OPENING -> Opening()
+                    // Nothing is drawn until the look has been read. [PanelglassTheme] is the light default until
+                    // the settings answer, so a frame here is light paper at a user whose look is dark, and the line
+                    // stays on it for as long as that read takes. The window's own background (the splash) is what
+                    // shows instead, which is the one the phone's own mode already chose.
+                    RootScreen.OPENING -> if (look.themeChosen != null) Opening()
                     RootScreen.THEME_CHOICE -> {
                         // A fresh install picks its look first; nothing else is reachable until it does.
                         ThemeChoiceScreen(onPick = { picked -> lifecycleScope.launch { settingsRepo.setAppTheme(picked) } })
