@@ -1,2 +1,1 @@
-feature:studio com.smnexstudio.panelglass.feature.studio.review.ReviewSavingTest
-feature:studio com.smnexstudio.panelglass.feature.studio.review.StatusBarScreenshotTest
+feature:settings com.smnexstudio.panelglass.feature.settings.SettingsScreenTest
