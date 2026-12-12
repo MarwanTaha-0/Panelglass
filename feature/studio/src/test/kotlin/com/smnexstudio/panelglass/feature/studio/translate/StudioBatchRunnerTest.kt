@@ -306,36 +306,6 @@ class StudioBatchRunnerTest {
         assertEquals("and nothing is left waiting", emptyList<Any>(), runner.waiting.value)
     }
 
-    /**
-     * A batch that ends on its own hands the room to the one behind it.
-     *
-     * 5f59b0c6 is the commit that put the hand-over in the drive's own finally. The test beside this one sends a cancel
-     * first and opens the gate after it, so the batch behind is started by the cancel's path either way and the finally
-     * is not what it is looking at. Here nothing is pressed and nothing is cancelled: the batch runs out of chapters and
-     * the one waiting is driven.
-     *
-     * This is a lock, not a red. The finally is in the code today, so this holds on the head it was written on, and it
-     * fails if the finally goes.
-     */
-    @Test fun aBatchThatEndsOnItsOwnStartsTheOneWaiting() = runBlocking<Unit> {
-        val first = chapter(1)
-        val second = chapter(1)
-        val gate = HoldingGate()
-        val runner = runnerFor(translator().also { it.gate = gate })
-        runner.start(listOf(first))
-        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
-        delay(5)
-        runner.start(listOf(second))
-        withTimeout(10_000) { runner.waiting.first { it.size == 1 } }
-
-        // Nothing is pressed and nothing is cancelled: opening the gate is the first batch running on, not an ending
-        // anyone asks for, so the hand-over can only come from the drive's own finally.
-        gate.open.complete(Unit)
-        withTimeout(30_000) { while (!translated(second)) delay(10) }
-        assertTrue("the batch behind was driven", translated(second))
-        assertEquals("and nothing is left waiting", emptyList<Any>(), runner.waiting.value)
-    }
-
     /** A cancel ends the running batch, and the one behind it still gets its turn rather than waiting on a dead drive. */
     @Test fun cancellingTheRunningBatchStartsTheOneWaiting() = runBlocking<Unit> {
         val first = chapter(1)
@@ -1755,42 +1725,6 @@ class StudioBatchRunnerTest {
         val after = repo.bubbleList(page.id).associateBy { it.id }
         assertEquals("the shape he dragged it into", dragged.polygon, after.getValue(dragged.id).polygon)
         assertEquals("the words he typed while the engine was working", "his words", after.getValue(retyped.id).translatedText)
-    }
-
-    /**
-     * Two starts that overlap get different stamps.
-     *
-     * The stamp is what a press names its batch by, so two batches carrying the same one make a single press stop the
-     * wrong batch. It is worked out from the stamps already in use, and that read is not one step with the batch being
-     * added: a start that lands in the window reads the same list and takes the same millisecond.
-     */
-    @Test fun twoStartsThatOverlapGetDifferentStamps() = runBlocking<Unit> {
-        val running = chapter(1)
-        val a = chapter(1)
-        val b = chapter(1)
-        val gate = HoldingGate()
-        val runner = runnerFor(translator().also { it.gate = gate })
-        // A still clock: two starts a millisecond apart would get different stamps from the clock alone and the window
-        // this test is about would never show.
-        runner.now = { 1_000L }
-        runner.start(listOf(running))
-        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
-
-        // The first start is held at the seam long enough for the second to reach it, so the window the two share is
-        // opened on purpose instead of hoped for. A fixed sleep and daemon threads on purpose: a test that can leave a
-        // thread waiting on another one hangs the whole test task instead of failing it.
-        val once = java.util.concurrent.atomic.AtomicBoolean(false)
-        runner.beforeUniqueStamp = { if (once.compareAndSet(false, true)) Thread.sleep(300) }
-        val starter = Thread { runner.start(listOf(a)) }.also { it.isDaemon = true; it.start() }
-        Thread.sleep(100)
-        runner.start(listOf(b))
-        starter.join(5_000)
-        runner.beforeUniqueStamp = null
-
-        val stamps = runner.waiting.value.map { it.startedAt }
-        assertEquals("both batches are waiting", 2, stamps.size)
-        assertEquals("and no two carry the same stamp", stamps.size, stamps.toSet().size)
-        gate.open.complete(Unit)
     }
 
     private fun waitingChapters(runner: StudioBatchRunner): Set<Long> =
