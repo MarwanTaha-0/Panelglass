@@ -54,7 +54,13 @@ enum class WidthClass {
 @Composable
 fun widthClass(): WidthClass = WidthClass.of(LocalConfiguration.current.screenWidthDp)
 
-/** Whether the window is short (a laptop in landscape, a phone on its side): large layouts keep their bars slim. */
+/**
+ * Whether the window is short (a laptop in landscape, a phone on its side).
+ *
+ * Nothing calls it. The slim bars it was written for are not built, and the measurement is kept rather than deleted so
+ * the answer is here when they are: whether a bar should slim down is a layout decision, not a cleanup, so this is
+ * neither wired up nor removed.
+ */
 @Composable
 fun isShortWindow(): Boolean = LocalConfiguration.current.screenHeightDp < 600
 
