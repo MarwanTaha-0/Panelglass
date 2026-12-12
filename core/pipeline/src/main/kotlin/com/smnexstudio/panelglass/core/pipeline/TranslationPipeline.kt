@@ -320,7 +320,18 @@ class TranslationPipeline @Inject constructor(
                 // The generation this page was prepared under: a wipe that lands before the write does drops it, so a
                 // private page can never come back to disk after the window closed.
                 val preparedAt = store.generation()
-                if (!bypassCache) writesInFlight += cacheWrites.launch { runCatching { store.put(cacheKey, page, preparedAt) } }
+                if (!bypassCache) {
+                    // Pruned when the write lands. A reading session translates hundreds of pages; the list is what
+                    // awaitCacheWrites() joins, so it only needs the writes still running, and keeping a finished Job
+                    // for every page of the session grows it without limit.
+                    val job = cacheWrites.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+                        try { runCatching { store.put(cacheKey, page, preparedAt) } } finally {
+                            writesInFlight.remove(coroutineContext[Job])
+                        }
+                    }
+                    writesInFlight += job
+                    job.start()
+                }
                 onStage(Stage.DONE)
                 // Durations only (no text, no URLs): where a slow page spent its time.
                 android.util.Log.i(
