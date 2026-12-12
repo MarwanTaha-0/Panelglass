@@ -16,6 +16,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -127,8 +128,17 @@ class SystemSourceTree @Inject constructor(@ApplicationContext private val conte
                     val names = ArrayList<String>()
                     // A scan killed mid-archive left its unpacking here, and the per-entry delete it would have run
                     // never did: this archive starts from an empty folder rather than on top of that.
-                    val info = ArchiveReader(ImportLimits(), scratch.apply { deleteRecursively(); mkdirs() })
-                        .read(channel, onImage = { name, _ -> names += name })
+                    //
+                    // One folder per call, and not the shared one cleared in place: the Mihon screen scanning a folder
+                    // while a batch scans the same one deleted the other's unpacked inner archives under it, and the
+                    // chapter came back with no page count - or with the wrong one - for no reason the user could see.
+                    val work = File(scratch, "scan-" + System.nanoTime())
+                    val info = try {
+                        work.mkdirs()
+                        ArchiveReader(ImportLimits(), work).read(channel, onImage = { name, _ -> names += name })
+                    } finally {
+                        work.deleteRecursively()
+                    }
                     SourceArchive(names, info)
                 }
             }
