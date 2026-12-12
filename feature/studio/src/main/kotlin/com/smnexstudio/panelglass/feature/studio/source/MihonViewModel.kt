@@ -248,6 +248,11 @@ class MihonViewModel @Inject constructor(
          * the network, the reader using the on-device model. Null while it is moving, and while he is the one who paused.
          */
         val pausedBy: PauseReason? = null,
+        /**
+         * The stamp of the batch this state was drawn from: what a press on the sheet is about, so the cancel it
+         * answers stops that batch and not whichever one is running by the time the answer lands.
+         */
+        val startedAt: Long = 0,
     )
 
     /** Files the copy-in left out of the batch that is running; 0 until a copy-in skips something. */
@@ -273,6 +278,7 @@ class MihonViewModel @Inject constructor(
                 // The gate's own reason, read from the run it is holding: the sheet says what the notification says,
                 // rather than looking like a batch that is simply working.
                 pausedBy = it.items.getOrNull(it.current)?.chapterId?.let { id -> runs[id]?.paused },
+                startedAt = it.startedAt,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -294,8 +300,11 @@ class MihonViewModel @Inject constructor(
     /**
      * Stops the batch after the page it is on; the chapters already done stay, and the rest can be carried on later.
      * With [removeSaved] it first takes back the chapters this batch wrote, and only those.
+     *
+     * [startedAt] is the batch the sheet was drawn from. A batch that has ended since is not stopped by this, and
+     * neither is the one behind it.
      */
-    fun cancelBatch(removeSaved: Boolean = false) = runner.cancel(removeSaved)
+    fun cancelBatch(startedAt: Long, removeSaved: Boolean = false) = runner.cancel(startedAt, removeSaved)
 
     /** Holds the batch between pages, and lets it go again. */
     fun pauseBatch() = runner.pause()

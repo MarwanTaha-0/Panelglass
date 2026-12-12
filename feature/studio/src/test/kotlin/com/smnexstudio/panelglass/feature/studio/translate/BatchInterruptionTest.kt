@@ -96,6 +96,17 @@ class BatchInterruptionTest {
 
     private fun translator() = StudioTranslator(repo, stages, Loader, resolver, settings)
 
+    /**
+     * The cancel a row or a sheet gives: the batch that was on screen when the press was made, by its stamp.
+     *
+     * A press names the batch it was drawn for and stops that one and nothing else, so a test pressing cancel on the
+     * batch in front of it passes the stamp of that batch.
+     */
+    private fun StudioBatchRunner.cancelNow(removeSaved: Boolean = false) {
+        val stamp = queue.value?.startedAt ?: return
+        cancel(stamp, removeSaved)
+    }
+
     /** A chapter of [n] pages named p1..pn, each with two bubbles. */
     private suspend fun chapter(n: Int): Long {
         val pages = (1..n).map { i ->
@@ -190,7 +201,7 @@ class BatchInterruptionTest {
         runner.start(listOf(only))
         withTimeout(20_000) { saver.entered.first { it } }
 
-        runner.cancel()
+        runner.cancelNow()
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
         saver.release.complete(Unit)
 
@@ -215,7 +226,7 @@ class BatchInterruptionTest {
         val runner = runnerFor(translator(), saver)
         runner.start(listOf(first))
         withTimeout(20_000) { saver.entered.first { it } }
-        runner.cancel()
+        runner.cancelNow()
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
 
         runner.start(listOf(second))
@@ -295,7 +306,7 @@ class BatchInterruptionTest {
         runner.pause()
         withTimeout(5_000) { while (runner.queue.value?.paused != true) delay(10) }
 
-        runner.cancel()
+        runner.cancelNow()
         withTimeout(10_000) { runner.queue.first { it != null && !it.active } }
         gate.open.complete(Unit)
 
@@ -328,11 +339,49 @@ class BatchInterruptionTest {
         withTimeout(5_000) { while (runner.waiting.value.isEmpty()) delay(10) }
         assertEquals("the paused batch is still the one on screen", listOf(first), runner.queue.value!!.items.map { it.chapterId })
 
-        runner.cancel()
+        runner.cancelNow()
         withTimeout(10_000) { runner.queue.first { q -> q?.items?.any { it.chapterId == second } == true } }
         gate.open.complete(Unit)
         withTimeout(20_000) { while (!translated(second)) delay(10) }
         assertTrue("the batch that waited ran its chapter", translated(second))
+    }
+
+    /**
+     * A press for a batch that has stopped leaves the one behind it alone.
+     *
+     * He presses Cancel as the last chapter finishes, the press stops that batch, and the batch behind it takes the room
+     * and starts on its first page. A second press for the same batch - the sheet answered twice, the notification's
+     * Cancel and the sheet's answer, a tap that arrived late - lands now, while the batch behind is going. It names the
+     * batch it was drawn for, so it stops that one, which is already over, and not the one that has just begun.
+     */
+    @Test fun aPressForABatchThatHasStoppedDoesNotStopTheOneBehindIt() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        val gate = HoldingGate()
+        val runner = runnerFor(translator().also { it.gate = gate })
+        runner.start(listOf(first))
+        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+        val ended = runner.queue.value!!.startedAt
+        runner.start(listOf(second))
+        withTimeout(5_000) { runner.waiting.first { it.isNotEmpty() } }
+
+        // The press he made, for the batch it was drawn for: that batch stops and the one behind it takes the room.
+        runner.cancel(ended)
+        withTimeout(10_000) {
+            runner.queue.first { q ->
+                q?.items?.getOrNull(0)?.status == BatchStatus.RUNNING && q.items.first().chapterId == second
+            }
+        }
+
+        // The press again, for the batch that has stopped, while the one behind it is on a page.
+        runner.cancel(ended)
+
+        val queue = runner.queue.value!!
+        assertEquals("the batch behind it is the one still there", second, queue.items.single().chapterId)
+        assertTrue("and it was not stopped by a press about another batch", queue.active)
+        gate.open.complete(Unit)
+        withTimeout(20_000) { runner.queue.first { it?.items?.single()?.status == BatchStatus.DONE } }
+        assertTrue("and it ran its chapter to the end", translated(second))
     }
 
     /**

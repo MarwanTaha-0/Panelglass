@@ -507,17 +507,26 @@ class StudioBatchRunner @Inject constructor(
     }
 
     /**
-     * Stops the batch: the chapter in progress is cancelled at its next suspension point, the rest are not started.
+     * Stops the batch the press was drawn for, which is [startedAt]: the chapter in progress is cancelled at its next
+     * suspension point, the rest are not started.
+     *
+     * The stamp is the whole of it. A press and the batch it was about can come apart - he presses Cancel as the last
+     * chapter finishes, and the batch behind it has taken the room by the time the press lands - and a cancel that
+     * acted on whatever is current would stop the batch he did not press about. A press whose batch is gone does
+     * nothing, because there is nothing left for it to stop.
      *
      * With [removeSaved] set it also takes the batch's own writing back out of the library, and only that: each chapter
      * remembers the entry its save created, so a chapter that was already in the library, one that was never saved and
      * one whose record is missing are all left exactly where they are. A chapter taken back goes back in the queue, so
      * carrying on redoes it instead of skipping something that is no longer on disk.
      */
-    fun cancel(removeSaved: Boolean = false) {
+    fun cancel(startedAt: Long, removeSaved: Boolean = false) {
         val queue = _queue.value ?: return
-        // The question is answered by the call itself: whichever sheet asked it comes down with the batch.
+        // The question is answered by the call itself: whichever sheet asked it comes down with the batch, whether or
+        // not there is anything left for the answer to stop.
         _cancelAsked.value = false
+        // Another batch holds the room: the one he pressed for has ended, and this press is not about this one.
+        if (queue.startedAt != startedAt) return
         job?.cancel()
         // The chapter in progress is stopped when there is one; the record below and the removal after it still happen
         // when there is not, because a cancel that leaves the record saying otherwise is worse than a no-op stop.

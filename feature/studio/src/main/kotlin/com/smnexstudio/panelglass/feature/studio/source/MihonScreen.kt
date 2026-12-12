@@ -232,8 +232,8 @@ fun MihonScreen(
                 if (cancelAsk) {
                     CancelAskSheet(
                         saved = shown.saved,
-                        onStop = { vm.cancelBatch(false) },
-                        onStopAndRemove = { vm.cancelBatch(true) },
+                        onStop = { vm.cancelBatch(shown.startedAt, false) },
+                        onStopAndRemove = { vm.cancelBatch(shown.startedAt, true) },
                         onKeep = vm::keepRunning,
                     )
                 } else if (dismissAsk) {

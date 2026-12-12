@@ -133,7 +133,7 @@ internal fun OperationsList(
     rows: List<OperationsRow>,
     onPause: () -> Unit,
     onResume: () -> Unit,
-    onStop: () -> Unit,
+    onStop: (Long) -> Unit,
     onOpenSeries: (Long) -> Unit = {},
     /** Stops one batch that is waiting its turn, named by the stamp it was created with. */
     onCancelWaiting: (Long) -> Unit = {},
@@ -177,7 +177,7 @@ private fun OperationsCard(
     row: OperationsRow,
     onPause: () -> Unit,
     onResume: () -> Unit,
-    onStop: () -> Unit,
+    onStop: (Long) -> Unit,
     onOpenSeries: (Long) -> Unit,
     onCancelWaiting: (Long) -> Unit,
     onResumeStored: () -> Unit,
@@ -244,7 +244,7 @@ private fun OperationsCard(
             when (row.state) {
                 OperationsState.RUNNING -> {
                     RowChip(stringResource(UiR.string.studio_progress_pause), filled = true, onClick = onPause)
-                    RowChip(stringResource(UiR.string.studio_progress_cancel), filled = false, onClick = onStop)
+                    RowChip(stringResource(UiR.string.studio_progress_cancel), filled = false, onClick = { onStop(row.startedAt) })
                 }
                 OperationsState.PAUSED -> {
                     // A stored row is the record of a batch the process died under: its Resume carries the record on and
@@ -260,7 +260,7 @@ private fun OperationsCard(
                     }
                     RowChip(
                         stringResource(UiR.string.studio_progress_cancel), filled = false,
-                        onClick = { if (row.stored) onDismissStored() else onStop() },
+                        onClick = { if (row.stored) onDismissStored() else onStop(row.startedAt) },
                     )
                 }
                 // Nothing to pause or carry on, but the quiet way out stays: a batch he queued by mistake must not sit
@@ -269,7 +269,7 @@ private fun OperationsCard(
                 // and leaves the running one alone, and the running batch between two chapters, whose cancel stops it.
                 OperationsState.WAITING -> RowChip(
                     stringResource(UiR.string.studio_progress_cancel), filled = false,
-                    onClick = { if (row.queued) onCancelWaiting(row.startedAt) else onStop() },
+                    onClick = { if (row.queued) onCancelWaiting(row.startedAt) else onStop(row.startedAt) },
                 )
             }
         }
@@ -363,7 +363,8 @@ class OperationsViewModel @Inject constructor(
 
     fun resume() = runner.resume()
 
-    fun stop() = runner.cancel()
+    /** The cancel on a row: the batch that row was drawn for, by the stamp it was drawn with. */
+    fun stop(startedAt: Long) = runner.cancel(startedAt)
 
     /** The cancel on a waiting row: that batch goes, the one that is running is untouched. */
     fun cancelWaiting(startedAt: Long) = runner.cancelWaiting(startedAt)

@@ -104,6 +104,17 @@ class StudioBatchRunnerTest {
         copier: ChapterCopier = ChapterCopier.None,
     ) = StudioBatchRunner(translator, repo, settings, saver, copier).also { runners += it }
 
+    /**
+     * The cancel a row or a sheet gives: the batch that was on screen when the press was made, by its stamp.
+     *
+     * A press names the batch it was drawn for and stops that one and nothing else, so a test pressing cancel on the
+     * batch in front of it passes the stamp of that batch.
+     */
+    private fun StudioBatchRunner.cancelNow(removeSaved: Boolean = false) {
+        val stamp = queue.value?.startedAt ?: return
+        cancel(stamp, removeSaved)
+    }
+
     private fun translator() = StudioTranslator(repo, stages, BatchLoader, resolver, settings)
 
     /** A chapter of [n] pages named p1..pn, each with two bubbles. */
@@ -294,7 +305,7 @@ class StudioBatchRunnerTest {
         // batch behind was on screen because it had been started when the first one ended, not because a cancel had
         // given it the room. Which of the two happened was decided by whichever thread got there first, so the test
         // passed or failed on the machine's load rather than on the runner's behaviour.
-        runner.cancel()
+        runner.cancelNow()
         withTimeout(20_000) { runner.queue.first { it?.items?.any { item -> item.chapterId == second } == true } }
         // The gate is opened once the batch behind it is the one on screen, so its page can be read and translated.
         gate.open.complete(Unit)
@@ -607,7 +618,7 @@ class StudioBatchRunnerTest {
         stages.hold = gate
         runner.start(listOf(first, second))
         withTimeout(20_000) { stages.held.first { it } }
-        runner.cancel()
+        runner.cancelNow()
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
         stages.hold = null
         gate.complete(Unit)
@@ -681,7 +692,7 @@ class StudioBatchRunnerTest {
             listOf("local/M/Ch $first", null, "local/M/Ch $third"),
             runner.queue.value!!.items.map { it.wrote },
         )
-        runner.cancel(removeSaved = true)
+        runner.cancelNow(removeSaved = true)
         // The removal runs off the cancel's own coroutine: wait for the queue to say the taken-back chapters are his to
         // run again, which is the last thing that pass does, rather than for the library, which it changes on the way.
         withTimeout(10_000) {
@@ -711,7 +722,7 @@ class StudioBatchRunnerTest {
         val runner = runnerFor(translator(), saver)
         runner.start(listOf(only))
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
-        runner.cancel(removeSaved = true)
+        runner.cancelNow(removeSaved = true)
         // The removal runs on the cancel's own coroutine; with nothing recorded it has nothing to do, so the check is
         // that the library is untouched after it has had the same moment the test above gives it.
         delay(500)
@@ -829,7 +840,7 @@ class StudioBatchRunnerTest {
         withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
 
         runner.askCancel()
-        runner.cancel()
+        runner.cancelNow()
 
         assertFalse("the question goes with the answer", runner.cancelAsked.value)
         assertFalse("and the batch is stopped", runner.queue.value!!.active)
@@ -997,7 +1008,7 @@ class StudioBatchRunnerTest {
         runner.pause()
         withTimeout(5_000) { while (settings.studioBatch()?.paused != true) delay(10) }
         assertTrue(settings.studioBatch()!!.paused)
-        runner.cancel()
+        runner.cancelNow()
         gate.open.complete(Unit)
     }
 
@@ -1026,7 +1037,7 @@ class StudioBatchRunnerTest {
             "a pause pressed on a page in flight is not wiped by that page's own progress",
             runner.queue.value!!.paused,
         )
-        runner.cancel()
+        runner.cancelNow()
     }
 
     /**
@@ -1062,7 +1073,7 @@ class StudioBatchRunnerTest {
         val runner = runnerFor(translator)
         runner.start(listOf(first, second))
         withTimeout(10_000) { translator.runs.first { it[first]?.paused == PauseReason.USER } }
-        runner.cancel()
+        runner.cancelNow()
         withTimeout(5_000) { runner.queue.first { it != null && !it.active } }
         assertEquals(listOf(BatchStatus.CANCELLED, BatchStatus.CANCELLED), runner.queue.value!!.items.map { it.status })
         assertFalse("nothing of the second chapter was started", repo.pageList(second).any { it.stages.isNotEmpty() })
@@ -1263,7 +1274,7 @@ class StudioBatchRunnerTest {
         val runner = runnerFor(translator().also { it.gate = gate })
         runner.start(listOf(first, second))
         withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
-        runner.cancel()
+        runner.cancelNow()
         gate.open.complete(Unit)
         withTimeout(10_000) { runner.queue.first { it != null && !it.active } }
 
