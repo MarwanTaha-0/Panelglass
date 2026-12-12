@@ -158,7 +158,11 @@ class MangaWebViewClient(
         blocked.set(0)
         blockedUpdates.showNow(0)
         listener.onPageStarted(url)
-        view.evaluateJavascript(COSMETIC_CSS, null)
+        // The built-in sheet hides ad iframes and overlay containers, which is what the boxes switch is about, so it
+        // follows the switch exactly like the lists' own rules below it. Injected unconditionally, turning the switch off
+        // left the page's layers hidden anyway - the one thing the switch exists to stop - and the only way to get them
+        // back was turning request blocking off as well.
+        if (hideAdBoxes) view.evaluateJavascript(COSMETIC_CSS, null)
         view.evaluateJavascript(bridgeScript, null)
         // The lists' own element-hiding rules, last so a page is never left without the bridge if this is slow. Its own
         // switch: off sends nothing at all, and request blocking is untouched either way.

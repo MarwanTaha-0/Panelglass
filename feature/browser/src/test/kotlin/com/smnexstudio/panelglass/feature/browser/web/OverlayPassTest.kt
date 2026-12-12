@@ -57,4 +57,38 @@ class OverlayPassTest {
         )
         assertFalse(shadowOf(page).lastEvaluatedJavascript.contains("__mt.start(true)"))
     }
+
+    /**
+     * The app's own built-in sheet, which hides ad iframes and overlay containers, is the boxes switch's too.
+     *
+     * It was injected on every page start whatever the switch said: the overlay pass was put behind the switch and this
+     * was left in front of it, so turning the switch off still hid the page's layers and the switch only did half its
+     * job.
+     */
+    @Test fun theBuiltInSheetFollowsTheSwitchToo() {
+        val off = Recording(app)
+        client.hideAdBoxes = false
+        client.onPageStarted(off, "https://read.example/series/1/chapter-2", null)
+        assertFalse(
+            "the switch was off and the page's own layers were still hidden: ${off.scripts}",
+            off.scripts.any { it.contains("__mt_css") },
+        )
+
+        val on = Recording(app)
+        client.hideAdBoxes = true
+        client.onPageStarted(on, "https://read.example/series/1/chapter-2", null)
+        assertTrue(
+            "the switch was on and the built-in sheet never reached the page: ${on.scripts}",
+            on.scripts.any { it.contains("__mt_css") },
+        )
+    }
+
+    /** Every script this page was handed, in order: the shadow keeps only the last one. */
+    private class Recording(context: android.content.Context) : WebView(context) {
+        val scripts = mutableListOf<String>()
+        override fun evaluateJavascript(script: String, callback: android.webkit.ValueCallback<String>?) {
+            scripts += script
+            super.evaluateJavascript(script, callback)
+        }
+    }
 }
