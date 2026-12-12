@@ -254,12 +254,16 @@ class ReviewSavingTest {
         val vm = vm(chapter(1))
         val b = bubbleOf(vm)
         suspend fun settled(bold: Boolean) = withTimeout(10_000) { while (stored(b).style.bold != bold) delay(10) }
-        vm.setStyleForAll { it.copy(bold = true) }; settled(true)
-        vm.setStyleForAll { it.copy(bold = false) }; settled(false)
-        vm.setStyleForAll { it.copy(bold = true) }; settled(true)
+        // The write is a job the view model launches, and this class runs the main dispatcher on virtual time: the test
+        // waits for the work it asked for and for the write to land, instead of polling the database on the hope that the
+        // coroutine writing it has had a turn. Each of these used to be fire-and-poll, which held for months and then
+        // stopped holding once the module got busier - the same test failed three runs in a row (479, 480, 481) on three
+        // different trees, and the poll was reading a row the write had not reached.
+        vm.setStyleForAll { it.copy(bold = true) }.join(); scheduler.runCurrent(); settled(true)
+        vm.setStyleForAll { it.copy(bold = false) }.join(); scheduler.runCurrent(); settled(false)
+        vm.setStyleForAll { it.copy(bold = true) }.join(); scheduler.runCurrent(); settled(true)
         assertTrue("the three ticks are on the page", stored(b).style.bold)
-        vm.undo()
-        settled(false)
+        vm.undo().join(); scheduler.runCurrent(); settled(false)
         assertTrue("one undo takes the whole drag back", !stored(b).style.bold)
         assertTrue("and it was the only step", !vm.canUndo.value)
     }
