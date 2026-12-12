@@ -9,10 +9,12 @@ import com.smnexstudio.panelglass.core.model.TextLine
 import com.smnexstudio.panelglass.core.model.TextRegion
 import com.smnexstudio.panelglass.core.ocr.Inpainter
 import com.smnexstudio.panelglass.core.ocr.raster.Raster
-import org.junit.jupiter.api.Assertions.assertArrayEquals
-import org.junit.jupiter.api.Test
+import org.junit.Assert.assertArrayEquals
+import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import kotlin.random.Random
 
 /**
@@ -23,6 +25,8 @@ import kotlin.random.Random
  * see memory; that claim rests on the code dropping the copy, not on this test.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PageCleanerBitmapTest {
 
     private val cleaner = PageCleaner(TextEraser(), Inpainter.NONE)
@@ -59,8 +63,8 @@ class PageCleanerBitmapTest {
         val out = IntArray(300 * 300)
         fromBitmap.getPixels(out, 0, 300, 0, 0, 300, 300)
 
-        assertArrayEquals(cleaner.clean(original, listOf(bubble), emptyList()).argb, out, "the same page either way")
+        assertArrayEquals("the same page either way", cleaner.clean(original, listOf(bubble), emptyList()).argb, out)
         // The page handed in is still the page: the cleaner works on its own pixels, not the caller's.
-        assertArrayEquals(page().argb, original.argb, "the original raster is not changed")
+        assertArrayEquals("the original raster is not changed", page().argb, original.argb)
     }
 }
