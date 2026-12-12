@@ -60,6 +60,9 @@ dependencies {
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
+    // The reader rig builds the pipeline's real renderer (RegionRenderer, TextEraser, PatchEncoder); core:pipeline
+    // keeps core:render to itself, so the test source set asks for it directly.
+    testImplementation(project(":core:render"))
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
