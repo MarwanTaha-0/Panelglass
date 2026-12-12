@@ -350,6 +350,15 @@ class ExportViewModel @Inject constructor(
     /** The third answer: keep the files, and go back to pick another destination. */
     fun dismissForeign() = exporter.dismiss()
 
+    /** Returning to the destination step keeps the chapter, format and content choices. */
+    val chooseAnotherDestination = MutableStateFlow(false)
+
+    fun changeBlockedDestination() {
+        chooseAnotherDestination.value = true
+        toConfirm()
+        exporter.dismiss()
+    }
+
     /** Back to the chapter list for another export. */
     fun again() {
         exporter.dismiss()
@@ -424,7 +433,7 @@ private fun Blocked(vm: ExportViewModel, r: ExportRun, onBack: () -> Unit) {
         )
         Spacer(Modifier.height(6.dp))
         TextAction(stringResource(UiR.string.studio_export_blocked_replace), Tokens.InkSoft) { vm.chooseForeign(ForeignChoice.REPLACE) }
-        TextAction(stringResource(UiR.string.studio_export_blocked_cancel), Tokens.InkSoft) { vm.dismissForeign(); onBack() }
+        TextAction(stringResource(UiR.string.studio_export_blocked_cancel), Tokens.InkSoft, vm::changeBlockedDestination)
     }
 }
 
@@ -643,7 +652,7 @@ private fun ConfirmStep(vm: ExportViewModel) {
     val format by vm.format.collectAsStateWithLifecycle()
     val quality by vm.quality.collectAsStateWithLifecycle()
     val content by vm.content.collectAsStateWithLifecycle()
-    var choosingDestination by remember { mutableStateOf(false) }
+    val choosingDestination by vm.chooseAnotherDestination.collectAsStateWithLifecycle()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { vm.picked(it) }
 
     StickerDialog(onDismiss = vm::close) {
@@ -661,7 +670,7 @@ private fun ConfirmStep(vm: ExportViewModel) {
                         Text(folder, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         p?.freeBytes?.let { Text(stringResource(UiR.string.studio_export_free, bytes(it)), fontFamily = Jakarta, fontSize = 12.sp, color = Tokens.InkSoft) }
                     }
-                    TextAction(stringResource(UiR.string.studio_export_change), onClick = { choosingDestination = true })
+                    TextAction(stringResource(UiR.string.studio_export_change), onClick = { vm.chooseAnotherDestination.value = true })
                 }
                 if (p != null) Box(Modifier.fillMaxWidth().background(Tokens.Ink.copy(alpha = 0.03f)).padding(horizontal = 12.dp, vertical = 10.dp)) {
                     Text(tree(p), fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 19.sp, color = Tokens.Ink)
@@ -729,7 +738,7 @@ private fun ConfirmStep(vm: ExportViewModel) {
                         .onFailure { vm.noPicker.value = true }
                 }
             },
-            onDismiss = { choosingDestination = false },
+            onDismiss = { vm.chooseAnotherDestination.value = false },
         )
     }
 }
@@ -878,7 +887,8 @@ private fun ColumnScope.Finished(vm: ExportViewModel, run: ExportRun, onDone: ()
     val noApp by vm.noFolderApp.collectAsStateWithLifecycle()
     BackHandler(onBack = onDone)
     val ok = run.phase == ExportPhase.DONE
-    val where = plan?.let { "$folder/${it.mangaFolder}" } ?: run.where
+    val plannedSeriesFolder = plan?.let { "$folder/${it.mangaFolder}" }
+    val where = if (ok && run.where.isNotBlank()) run.where else plannedSeriesFolder ?: run.where
 
     StudioTopBar(stringResource(UiR.string.studio_export), onDone)
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -157,6 +157,7 @@ class ExportScreenTest {
         compose.onNodeWithText(s(UiR.string.studio_export).uppercase()).tap()
         eventually { shown(p(UiR.plurals.studio_export_done_title, 1)) }
         assertTrue(File(rig.downloads, "Stardust/Ch 001.zip").isFile)
+        assertTrue("completion names the actual chapter archive, not only its series folder", shown("Stardust/Ch 001.zip"))
         compose.onNodeWithText(s(UiR.string.studio_done)).tap()
         assertEquals(1, backs)
     }
@@ -196,6 +197,29 @@ class ExportScreenTest {
         compose.onNodeWithText(s(UiR.string.studio_export_format_cbz)).tap()
         next().tap()
         eventually { shown(p(UiR.plurals.studio_export_overwrite, 1)) }
+    }
+
+    @Test fun choosingAnotherFolderFromABlockedExportKeepsTheSelection() {
+        val (m, ids) = runBlocking { rig.manga(true) }
+        val vm = rig.vm(m)
+        compose.setContent { ExportScreen(onBack = { backs++ }, vm = vm) }
+        eventually { shown(s(UiR.string.studio_export_which)) }
+        val existing = File(rig.downloads, "Stardust/Ch 001/001.png").apply {
+            parentFile!!.mkdirs()
+            writeText("foreign page")
+        }
+        toFormat()
+        compose.onNodeWithText(s(UiR.string.studio_export_images)).tap()
+        next().tap()
+        eventually { shown(s(UiR.string.studio_export_save_to)) && vm.plan.value != null }
+        compose.onNodeWithText(s(UiR.string.studio_export).uppercase()).tap()
+        eventually { shown(s(UiR.string.studio_export_blocked_title)) }
+        compose.onNodeWithText(s(UiR.string.studio_export_blocked_cancel)).tap()
+        eventually { shown(s(UiR.string.studio_export_change_folder)) }
+        assertEquals(0, backs)
+        assertEquals(setOf(ids.single()), vm.selected.value)
+        assertEquals(ExportFormat.IMAGES, vm.format.value)
+        assertEquals("foreign page", existing.readText())
     }
 
     @Test fun selectAllTicksEveryChapterWithPages() {
