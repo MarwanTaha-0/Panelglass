@@ -146,7 +146,7 @@ class StudioImporter @Inject constructor(
         return RandomAccessFile(File(scratch, "picked.bin"), "r").use { raf -> block(raf.channel) }
     }
 
-    suspend fun pdf(uri: Uri, progress: (done: Int, total: Int) -> Unit): Staging = staging { staged, _ ->
+    suspend fun pdf(uri: Uri, progress: (done: Int, total: Int) -> Unit): Staging = staging { staged, skipped ->
         val name = displayName(uri)
         val pfd = try {
             context.contentResolver.openFileDescriptor(uri, "r")
@@ -170,12 +170,12 @@ class StudioImporter @Inject constructor(
                     val result = r.openPage(i).use { page ->
                         stager.stageRendered(label) { out -> renderPdfPage(page, out) }
                     }
-                    collect(result, staged, mutableListOf())
+                    collect(result, staged, skipped)
                     progress(i + 1, r.pageCount)
                 }
             }
         }
-        Staging(staged.toList(), sourceName = name?.substringBeforeLast('.'))
+        Staging(staged.toList(), skipped.toList(), sourceName = name?.substringBeforeLast('.'))
     }
 
     fun discard(pages: Collection<StagedPage>) = stager.discard(pages)
