@@ -883,7 +883,9 @@ class StudioBatchRunner @Inject constructor(
         // same thing. A stop that left other chapters behind is a separate thing waiting for him, and one entry per kind
         // would erase the earlier one the moment a second series stopped, which is the failure this record exists to
         // prevent.
-        val sameChapters = { other: BatchProblem -> other.kind == kind && other.chapterIds.any(chapterIds::contains) }
+        // The same set of chapters, not merely one chapter in common: matching on any overlap erased the row about
+        // chapters 5-7 when a later stop named 6-9, and the earlier row was the only place those chapters were named.
+        val sameChapters = { other: BatchProblem -> other.kind == kind && other.chapterIds.toSet() == chapterIds.toSet() }
         settings.addProblem(problem, sameChapters)
     }
 

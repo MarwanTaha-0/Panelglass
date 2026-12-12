@@ -181,7 +181,7 @@ class ArchiveReader(private val limits: ImportLimits, private val scratch: File)
                     onComicInfo(pageName(prefix, name).substringBeforeLast('/', ""), parsed)
                 }
                 Kind.RAR -> onSkip(prefix + name, SkipReason.UNSUPPORTED_FORMAT)
-                Kind.ARCHIVE -> if (depth > 0) onSkip(prefix + name, SkipReason.NESTED_ARCHIVE) else nested(name, open)
+                Kind.ARCHIVE -> if (depth > 0) onSkip(prefix + name, SkipReason.NESTED_ARCHIVE) else nested(name, prefix, open)
                 Kind.PAGE -> {
                     if (size > limits.maxFileBytes) throw ImportRefused(ImportRefused.Reason.TOO_LARGE)
                     if (++pages > limits.maxPages) throw ImportRefused(ImportRefused.Reason.TOO_MANY_PAGES)
@@ -194,7 +194,7 @@ class ArchiveReader(private val limits: ImportLimits, private val scratch: File)
          * An archive inside the archive, unpacked into [scratch] within what is left of the total cap (its own entries
          * count again as they are read), then read with its name, less the extension, as the folder of its pages.
          */
-        private fun nested(name: String, open: () -> InputStream) {
+        private fun nested(name: String, prefix: String, open: () -> InputStream) {
             val left = limits.maxTotalBytes - total.n
             scratch.mkdirs()
             val tmp = File.createTempFile("nested", ".bin", scratch)
@@ -213,7 +213,9 @@ class ArchiveReader(private val limits: ImportLimits, private val scratch: File)
                             ImportRefused.Reason.UNSUPPORTED_COMPRESSION -> SkipReason.UNSUPPORTED_COMPRESSION
                             else -> SkipReason.UNREADABLE
                         }
-                        onSkip(name, reason)
+                        // With the prefix every other skip row carries: a row that does not say which archive the
+                        // chapter came from is a row he cannot go and look at.
+                        onSkip(prefix + name, reason)
                     }
                 }
             } finally {
