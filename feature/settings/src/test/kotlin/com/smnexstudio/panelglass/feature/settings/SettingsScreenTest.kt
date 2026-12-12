@@ -130,7 +130,11 @@ class SettingsScreenTest {
 
     @Test fun searchFindsARowAndOpensItsPage() {
         screen()
+        // The field is waited for rather than taken on the next line: onNode throws when the screen has not settled on
+        // one text field yet, which is what this test died on - IllegalArgumentException with no node to type into.
+        eventually { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 1 }
         compose.onNode(hasSetTextAction()).performTextReplacement(s(UiR.string.qwen_backend).take(6))
+        eventually { shown(s(UiR.string.qwen_backend)) }
         compose.onNodeWithText(s(UiR.string.qwen_backend)).tap()
         eventually { shown(s(UiR.string.set_models_translation)) }
     }
