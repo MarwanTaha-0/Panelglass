@@ -28,6 +28,7 @@ import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.StageRules
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
+import com.smnexstudio.panelglass.core.model.TranslationOwner
 import com.smnexstudio.panelglass.core.render.StudioRenderer
 import com.smnexstudio.panelglass.feature.studio.translate.PauseReason
 import com.smnexstudio.panelglass.feature.studio.translate.StrokeStore
@@ -367,7 +368,11 @@ class ReviewViewModel @Inject constructor(
         val src = draftSource.value[id] ?: b.sourceText
         val tr = draftTranslation.value[id] ?: b.translatedText
         if (src == b.sourceText && tr == b.translatedText) return
-        val after = b.copy(sourceText = src, translatedText = tr)
+        val after = b.copy(
+            sourceText = src, translatedText = tr,
+            sourceFromCrop = b.sourceFromCrop && src == b.sourceText,
+            translationOwner = if (tr != b.translatedText) TranslationOwner.EDITED else b.translationOwner,
+        )
         repo.updateBubble(after)
         if (record) record(Edit(undo = { putTexts(b) }, redo = { putTexts(after) }))
     }
@@ -390,7 +395,9 @@ class ReviewViewModel @Inject constructor(
     private suspend fun putTexts(b: Bubble) {
         draftSource.update { it - b.id }
         draftTranslation.update { it - b.id }
-        current(b.id)?.let { repo.updateBubble(it.copy(sourceText = b.sourceText, translatedText = b.translatedText)) }
+        repo.bubble(b.id)?.let {
+            repo.updateBubble(it.copy(sourceText = b.sourceText, translatedText = b.translatedText, translationOwner = b.translationOwner, sourceFromCrop = b.sourceFromCrop))
+        }
     }
 
     /**
@@ -478,10 +485,9 @@ class ReviewViewModel @Inject constructor(
         draftTranslation.update { it - id }
         if (selected.value == id) selected.value = next?.id
         invalidateClean()
-        var restored = b
         record(Edit(
-            undo = { restored = restored.copy(id = repo.addBubble(restored)); selected.value = restored.id; invalidateClean() },
-            redo = { current(restored.id)?.let { repo.deleteBubble(it) }; if (selected.value == restored.id) selected.value = null; invalidateClean() },
+            undo = { repo.restoreBubble(b); selected.value = b.id; invalidateClean() },
+            redo = { repo.bubble(b.id)?.let { repo.deleteBubble(it) }; if (selected.value == b.id) selected.value = null; invalidateClean() },
         ))
     }
 
@@ -694,10 +700,10 @@ class ReviewViewModel @Inject constructor(
             if (id != null) {
                 selected.value = id
                 invalidateClean()
-                var added = repo.bubbleList(p.id).firstOrNull { it.id == id } ?: return@launch
+                val added = repo.bubble(id) ?: return@launch
                 record(Edit(
-                    undo = { current(added.id)?.let { repo.deleteBubble(it) }; if (selected.value == added.id) selected.value = null; invalidateClean() },
-                    redo = { added = added.copy(id = repo.addBubble(added)); selected.value = added.id; invalidateClean() },
+                    undo = { repo.bubble(added.id)?.let { repo.deleteBubble(it) }; if (selected.value == added.id) selected.value = null; invalidateClean() },
+                    redo = { repo.restoreBubble(added); selected.value = added.id; invalidateClean() },
                 ))
             }
         } finally {

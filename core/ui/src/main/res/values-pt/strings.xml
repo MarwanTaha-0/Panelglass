@@ -334,7 +334,7 @@
     <string name="studio_translate">Traduzir</string>
     <string name="studio_translate_continue">Continuar</string>
     <string name="studio_translate_again">Traduzir novamente</string>
-    <string name="studio_translate_again_confirm">Ler e traduzir todas as páginas de novo? O texto que você editou neste capítulo será substituído.</string>
+    <string name="studio_translate_again_confirm">Retraduzir apenas os balões que você não editou? Os balões editados e suas marcas não mudam. As páginas revisadas continuam marcadas.</string>
     <string name="studio_reading_progress">Lendo páginas… %1$d de %2$d</string>
     <string name="studio_translating_progress">Traduzindo… página %1$d de %2$d</string>
     <string name="studio_waiting">Aguardando outro capítulo terminar…</string>
@@ -976,7 +976,10 @@
     <string name="studio_gate_start_batch">Iniciar o lote</string>
     <string name="studio_gate_start_answers_note">Os capítulos deixados de fora acima não correm. Nada do que já está na pasta muda, exceto o que escolheu acima.</string>
     <string name="studio_retranslate_chapter">Traduzir este capítulo de novo</string>
-    <string name="studio_retranslate_chapter_confirm">Este capítulo é traduzido outra vez a partir das suas próprias páginas. O que está traduzido agora é substituído.</string>
+    <string name="studio_retranslate_chapter_confirm">Retraduzir apenas os balões que você não editou? Os balões editados e suas marcas não mudam. As páginas revisadas continuam marcadas.</string>
+    <string name="studio_retranslate_legacy_explain">Este capítulo foi traduzido antes de o app registrar as edições. Mantenha o texto e preencha só os balões vazios, ou substitua as traduções antigas. As edições feitas desde a atualização são mantidas nas duas opções.</string>
+    <string name="studio_retranslate_legacy_keep">Manter o texto e preencher os balões vazios</string>
+    <string name="studio_retranslate_legacy_replace">Substituir as traduções antigas</string>
     <string name="studio_gate_unreadable">%1$s não pode ser lido como %2$s</string>
     <string name="studio_format_folder">uma pasta</string>
     <string name="studio_gate_series_ambiguous">Mais de uma pasta corresponde a esta série: %1$s</string>

@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.core.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -38,6 +39,14 @@ data class Manga(
     val createdAt: Long = 0,
 )
 
+/** Only a migrated chapter with unclassified translations needs a choice. */
+@Serializable
+enum class LegacyTranslations { NONE, ASK, KEEP, REPLACE }
+
+/** Chapter re-translation can refresh AUTO text, never known or user-protected text. */
+@Serializable
+enum class TranslationOwner { AUTO, EDITED, LEGACY, KEPT }
+
 @Serializable
 @Entity(
     tableName = "studio_chapter",
@@ -58,6 +67,7 @@ data class Chapter(
     val notes: String = "",
     val sortOrder: Int = 0,
     val createdAt: Long = 0,
+    @ColumnInfo(defaultValue = "'NONE'") val legacyTranslations: LegacyTranslations = LegacyTranslations.NONE,
 ) {
     /** The printed number (`12`, `12.5`), or null when the chapter has none. */
     val numberLabel: String? get() = number?.let(::formatNumber)
@@ -197,6 +207,9 @@ data class Bubble(
     val sfx: SfxEdit? = null,
     /** A false detection the user dismissed: kept so a re-detect does not bring it back, never drawn. */
     val ignored: Boolean = false,
+    @ColumnInfo(defaultValue = "'AUTO'") val translationOwner: TranslationOwner = TranslationOwner.AUTO,
+    /** True if the engine read the crop rather than local OCR. Cleared by an OCR or a manual source edit. */
+    @ColumnInfo(defaultValue = "0") val sourceFromCrop: Boolean = false,
 )
 
 /** What a brush stroke does to the clean layer: removes what is under it, or brings the original back. */

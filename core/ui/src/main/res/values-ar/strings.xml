@@ -371,7 +371,7 @@
     <string name="studio_translate">ترجمة</string>
     <string name="studio_translate_continue">متابعة</string>
     <string name="studio_translate_again">إعادة الترجمة</string>
-    <string name="studio_translate_again_confirm">هل تريد قراءة كل الصفحات وترجمتها من جديد؟ سيتم استبدال النص الذي عدّلته في هذا الفصل.</string>
+    <string name="studio_translate_again_confirm">نعيد ترجمة الفقاعات اللي ما عدّلتهاش بس؟ الفقاعات اللي عدّلتها هتفضل زي ما هي ومتعلّمة كمعدّلة، والصفحات اللي راجعتها هتفضل متراجعة.</string>
     <string name="studio_reading_progress">جارٍ قراءة الصفحات… %1$d من %2$d</string>
     <string name="studio_translating_progress">جارٍ الترجمة… الصفحة %1$d من %2$d</string>
     <string name="studio_waiting">في انتظار انتهاء فصل آخر…</string>
@@ -1090,7 +1090,10 @@
     <string name="studio_gate_start_batch">ابدأ الدفعة</string>
     <string name="studio_gate_start_answers_note">الفصول اللي سايبها فوق مش هتشتغل. ومفيش حاجة موجودة في المجلد هتتغيّر غير اللي اخترته فوق.</string>
     <string name="studio_retranslate_chapter">ترجم الفصل ده تاني</string>
-    <string name="studio_retranslate_chapter_confirm">الفصل هيتترجم تاني من صفحاته الأصلية. اللي متترجم فيه دلوقتي هيتغيّر.</string>
+    <string name="studio_retranslate_chapter_confirm">نعيد ترجمة الفقاعات اللي ما عدّلتهاش بس؟ الفقاعات اللي عدّلتها هتفضل زي ما هي ومتعلّمة كمعدّلة، والصفحات اللي راجعتها هتفضل متراجعة.</string>
+    <string name="studio_retranslate_legacy_explain">الفصل ده اترجم قبل ما التطبيق يسجّل تعديلاتك. خليك على النص الموجود وترجم الفقاعات الفاضية بس، أو استبدل الترجمات القديمة. أي تعديل عملته بعد التحديث هيفضل زي ما هو في الحالتين.</string>
+    <string name="studio_retranslate_legacy_keep">خلي النص القديم واملأ الفاضي</string>
+    <string name="studio_retranslate_legacy_replace">استبدل الترجمات القديمة</string>
     <string name="studio_gate_unreadable">لا يمكن قراءة %1$s بصفته %2$s</string>
     <string name="studio_format_folder">مجلد</string>
     <string name="studio_gate_series_ambiguous">أكثر من مجلد يطابق هذه السلسلة: %1$s</string>

@@ -20,6 +20,7 @@ import com.smnexstudio.panelglass.core.data.studio.TrashedPage
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
+import com.smnexstudio.panelglass.core.model.LegacyTranslations
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.SfxCacheEntry
@@ -110,7 +111,19 @@ class StudioRepository @Inject constructor(
         dao.insertManga(manga.copy(createdAt = manga.createdAt.takeIf { it > 0 } ?: System.currentTimeMillis()))
 
     suspend fun updateManga(manga: Manga) = dao.updateManga(manga)
-    suspend fun updateChapter(chapter: Chapter) = dao.updateChapter(chapter)
+    suspend fun updateChapter(chapter: Chapter) = db.withTransaction {
+        // A chapter sheet can be saving an old snapshot since before the re-translate choice.
+        val current = dao.chapter(chapter.id) ?: return@withTransaction
+        dao.updateChapter(chapter.copy(legacyTranslations = current.legacyTranslations))
+    }
+
+    /** The choice and the protected rows change together, before any engine or page work. */
+    suspend fun chooseLegacyTranslations(chapterId: Long, choice: LegacyTranslations) = db.withTransaction {
+        require(choice == LegacyTranslations.KEEP || choice == LegacyTranslations.REPLACE)
+        if (dao.chapter(chapterId)?.legacyTranslations != LegacyTranslations.ASK) return@withTransaction
+        dao.settleLegacyBubbles(chapterId, keep = choice == LegacyTranslations.KEEP)
+        dao.chooseLegacyTranslations(chapterId, choice)
+    }
 
     /** Saves imported pages (their files are already in place) as [target] says; returns the chapter they are in. */
     suspend fun import(target: ImportTarget, pages: List<StudioPage>): Long {
@@ -543,6 +556,11 @@ class StudioRepository @Inject constructor(
     }
     suspend fun updateBubble(bubble: Bubble) = dao.updateBubble(bubble)
     suspend fun addBubble(bubble: Bubble): Long = dao.insertBubbles(listOf(bubble.copy(id = 0))).single()
+    /** Undo/redo restores the same editor identity. An ordinary add still allocates a fresh key. */
+    suspend fun restoreBubble(bubble: Bubble) {
+        require(bubble.id > 0)
+        dao.insertBubbles(listOf(bubble))
+    }
     suspend fun deleteBubble(bubble: Bubble) = dao.deleteBubble(bubble)
 
     /**
@@ -561,6 +579,22 @@ class StudioRepository @Inject constructor(
         bubbles.forEach { dao.updateBubble(it) }
         dao.updatePage(page)
     }
+
+    /** Compare and write in the same transaction: a hand edit made while the engine was open always wins. */
+    suspend fun saveChapterTranslationStep(pageId: Long, stage: StudioStage, changes: List<Pair<Bubble, Bubble>>): List<Bubble> =
+        db.withTransaction {
+            val page = dao.page(pageId) ?: return@withTransaction emptyList()
+            val current = dao.bubbles(pageId).associateByTo(linkedMapOf()) { it.id }
+            for ((before, after) in changes) {
+                if (current[before.id] == before) {
+                    dao.updateBubble(after)
+                    current[after.id] = after
+                }
+            }
+            val stages = if (stage == StudioStage.TRANSLATED) page.stages + StudioStage.TRANSLATED + StudioStage.READ else page.stages + stage
+            dao.updatePage(page.copy(stages = stages, failed = null))
+            current.values.toList()
+        }
 
     /** Deletes page directories left by an import that never finished (the app was killed mid-way). */
     suspend fun sweepOrphanFiles(): Int {

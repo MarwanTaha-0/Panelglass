@@ -62,6 +62,7 @@ import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioDeleteRefused
 import com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore
 import com.smnexstudio.panelglass.core.model.Bubble
+import com.smnexstudio.panelglass.core.model.LegacyTranslations
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Manga
@@ -195,7 +196,7 @@ class ChapterViewModel @Inject constructor(
     fun translate() = translator.start(chapterId)
     fun pause() = translator.pause()
     fun resume() = translator.resume()
-    fun translateAgain() = translator.start(chapterId, redo = true)
+    fun translateAgain(choice: LegacyTranslations?) = translator.start(chapterId, redo = true, legacyChoice = choice)
     fun cancel() = translator.cancel(chapterId)
 
     /** The missing Google Translate packs, then the run again (it picks up where it stopped). */
@@ -358,10 +359,14 @@ fun ChapterScreen(
             onPick = { to -> to?.let(vm::moveSelected) }, onDismiss = { moving = false },
         )
     }
-    if (confirmAgain) ConfirmDialog(
-        stringResource(UiR.string.studio_translate_again), stringResource(UiR.string.studio_translate_again_confirm),
-        stringResource(UiR.string.studio_translate_again), onDismiss = { confirmAgain = false },
-    ) { vm.translateAgain() }
+    if (confirmAgain) ChapterRetranslateDialog(
+        title = stringResource(UiR.string.studio_translate_again),
+        message = stringResource(UiR.string.studio_translate_again_confirm),
+        confirm = stringResource(UiR.string.studio_translate_again),
+        chapter = c,
+        onDismiss = { confirmAgain = false },
+        onConfirm = vm::translateAgain,
+    )
     if (deleting) ConfirmDialog(
         stringResource(UiR.string.studio_delete_pages),
         numberedString(

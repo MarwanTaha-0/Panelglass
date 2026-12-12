@@ -334,7 +334,7 @@
     <string name="studio_translate">Traduci</string>
     <string name="studio_translate_continue">Continua</string>
     <string name="studio_translate_again">Traduci di nuovo</string>
-    <string name="studio_translate_again_confirm">Rileggere e ritradurre tutte le pagine? Il testo che hai modificato in questo capitolo verrà sostituito.</string>
+    <string name="studio_translate_again_confirm">Ritradurre solo i fumetti che non hai modificato? Quelli modificati restano invariati e contrassegnati. Le pagine già riviste restano tali.</string>
     <string name="studio_reading_progress">Lettura delle pagine… %1$d di %2$d</string>
     <string name="studio_translating_progress">Traduzione… pagina %1$d di %2$d</string>
     <string name="studio_waiting">In attesa che finisca un altro capitolo…</string>
@@ -976,7 +976,10 @@
     <string name="studio_gate_start_batch">Avvia il lotto</string>
     <string name="studio_gate_start_answers_note">I capitoli lasciati fuori qui sopra non partono. Nella cartella non cambia niente, tranne quello che hai scelto qui sopra.</string>
     <string name="studio_retranslate_chapter">Ritraduci questo capitolo</string>
-    <string name="studio_retranslate_chapter_confirm">Questo capitolo viene tradotto di nuovo dalle sue pagine. Ciò che è tradotto ora viene sostituito.</string>
+    <string name="studio_retranslate_chapter_confirm">Ritradurre solo i fumetti che non hai modificato? Quelli modificati restano invariati e contrassegnati. Le pagine già riviste restano tali.</string>
+    <string name="studio_retranslate_legacy_explain">Il capitolo è stato tradotto prima che venissero registrate le modifiche. Mantieni il testo e riempi solo i fumetti vuoti, oppure sostituisci le vecchie traduzioni. In entrambi i casi, le modifiche fatte dopo l’aggiornamento saranno conservate.</string>
+    <string name="studio_retranslate_legacy_keep">Mantieni il testo e riempi i fumetti vuoti</string>
+    <string name="studio_retranslate_legacy_replace">Sostituisci le vecchie traduzioni</string>
     <string name="studio_gate_unreadable">%1$s non è leggibile come %2$s</string>
     <string name="studio_format_folder">una cartella</string>
     <string name="studio_gate_series_ambiguous">Più di una cartella corrisponde a questa serie: %1$s</string>

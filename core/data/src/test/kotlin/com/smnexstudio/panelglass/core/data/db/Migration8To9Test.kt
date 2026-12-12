@@ -4,7 +4,12 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.model.Bubble
+import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
+import com.smnexstudio.panelglass.core.model.LegacyTranslations
+import com.smnexstudio.panelglass.core.model.RegionKind
+import com.smnexstudio.panelglass.core.model.TranslationOwner
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -80,6 +85,39 @@ class Migration8To9Test {
             val rows = db.glossary().forSeries("studio/8")
             assertEquals(1, rows.size)
             assertEquals("دون", rows.single().target)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun version9KeepsTheTextAndOnlyAsksAboutChaptersWithLegacyTranslations() = runBlocking<Unit> {
+        // Build the last shipped schema itself, not an in-memory v10 fixture. Opening it validates Room's schema too.
+        SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use { sql ->
+            sql.execSQL("DELETE FROM glossary WHERE id = 1")
+            sql.execSQL("CREATE UNIQUE INDEX index_glossary_seriesKey_source ON glossary (seriesKey, source)")
+            sql.execSQL("""INSERT INTO studio_manga VALUES (1, 'series', '', '', '', '', '[]', 'UNKNOWN', 'JA', 'EN', NULL, 0)""")
+            for (id in 1..2) {
+                sql.execSQL("INSERT INTO studio_chapter VALUES ($id, 1, NULL, NULL, '', NULL, '', '', 0, 0)")
+                sql.execSQL("""INSERT INTO studio_page VALUES ($id, $id, 0, 'page.png', 100, 100, 'TRANSLATED,REVIEWED', NULL)""")
+            }
+            sql.execSQL("""INSERT INTO studio_bubble VALUES (1, 1, 0, 'ENCLOSED', '[]', 'source', 'existing text', '{}', NULL, NULL, 0)""")
+            sql.execSQL("""INSERT INTO studio_bubble VALUES (2, 2, 0, 'ENCLOSED', '[]', 'source', '', '{}', NULL, NULL, 0)""")
+            sql.version = 9
+        }
+        val db = open()
+        try {
+            val dao = db.studio()
+            assertEquals(LegacyTranslations.ASK, dao.chapter(1)?.legacyTranslations)
+            assertEquals(LegacyTranslations.NONE, dao.chapter(2)?.legacyTranslations)
+            assertTrue(dao.page(1)?.reviewed == true)
+            val existing = requireNotNull(dao.bubble(1))
+            assertEquals("existing text", existing.translatedText)
+            assertEquals(TranslationOwner.LEGACY, existing.translationOwner)
+            assertEquals(TranslationOwner.AUTO, dao.bubble(2)?.translationOwner)
+            val newChapter = dao.insertChapter(Chapter(mangaId = 1))
+            val newBubble = dao.insertBubbles(listOf(Bubble(pageId = 1, order = 1, kind = RegionKind.ENCLOSED, polygon = emptyList()))).single()
+            assertEquals(LegacyTranslations.NONE, dao.chapter(newChapter)?.legacyTranslations)
+            assertEquals(TranslationOwner.AUTO, dao.bubble(newBubble)?.translationOwner)
         } finally {
             db.close()
         }

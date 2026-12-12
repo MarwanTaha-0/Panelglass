@@ -327,7 +327,7 @@
     <string name="studio_translate">翻譯</string>
     <string name="studio_translate_continue">繼續</string>
     <string name="studio_translate_again">重新翻譯</string>
-    <string name="studio_translate_again_confirm">重新辨識並翻譯每一頁？你在本章編輯過的文字將被取代。</string>
+    <string name="studio_translate_again_confirm">只重新翻譯未編輯的氣泡？已編輯的氣泡和編輯標記不變，已審閱的頁面仍保持已審閱。</string>
     <string name="studio_reading_progress">正在讀取頁面… %1$d/%2$d</string>
     <string name="studio_translating_progress">正在翻譯… 第 %1$d/%2$d 頁</string>
     <string name="studio_waiting">正在等待其他章節完成…</string>
@@ -958,7 +958,10 @@
     <string name="studio_gate_start_batch">開始批次</string>
     <string name="studio_gate_start_answers_note">上面留空的章節不會執行。資料夾裡已有的內容不會有任何變動，只有你在上面選擇的部分會變。</string>
     <string name="studio_retranslate_chapter">重新翻譯這一話</string>
-    <string name="studio_retranslate_chapter_confirm">這一話會用它自己的頁面重新翻譯。現在已翻譯的內容會被取代。</string>
+    <string name="studio_retranslate_chapter_confirm">只重新翻譯未編輯的氣泡？已編輯的氣泡和編輯標記不變，已審閱的頁面仍保持已審閱。</string>
+    <string name="studio_retranslate_legacy_explain">這一話是在開始記錄編輯前翻譯的。可保留已有文字並只翻譯空白氣泡，也可替換舊譯文。無論選哪項，更新後做的編輯都會保留。</string>
+    <string name="studio_retranslate_legacy_keep">保留舊文字，僅填補空白</string>
+    <string name="studio_retranslate_legacy_replace">替換舊譯文</string>
     <string name="studio_gate_unreadable">%1$s 無法以 %2$s 讀取</string>
     <string name="studio_format_folder">資料夾</string>
     <string name="studio_gate_series_ambiguous">這個系列對應多個資料夾：%1$s</string>

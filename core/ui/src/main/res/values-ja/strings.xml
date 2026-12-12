@@ -327,7 +327,7 @@
     <string name="studio_translate">翻訳</string>
     <string name="studio_translate_continue">続ける</string>
     <string name="studio_translate_again">もう一度翻訳</string>
-    <string name="studio_translate_again_confirm">すべてのページを読み取り直して翻訳し直しますか？この章で編集したテキストは置き換えられます。</string>
+    <string name="studio_translate_again_confirm">未編集の吹き出しだけを再翻訳しますか？編集済みの吹き出しと印はそのままです。確認済みのページもそのままです。</string>
     <string name="studio_reading_progress">ページを読み取り中… %1$d / %2$d</string>
     <string name="studio_translating_progress">翻訳中… %1$d / %2$d ページ</string>
     <string name="studio_waiting">ほかの章が終わるのを待っています…</string>
@@ -958,7 +958,10 @@
     <string name="studio_gate_start_batch">バッチを開始</string>
     <string name="studio_gate_start_answers_note">上で外した章は実行されません。フォルダにあるものは、上で選んだもの以外は変わりません。</string>
     <string name="studio_retranslate_chapter">このチャプターを翻訳し直す</string>
-    <string name="studio_retranslate_chapter_confirm">このチャプターは元のページからもう一度翻訳されます。いま翻訳されている内容は置き換わります。</string>
+    <string name="studio_retranslate_chapter_confirm">未編集の吹き出しだけを再翻訳しますか？編集済みの吹き出しと印はそのままです。確認済みのページもそのままです。</string>
+    <string name="studio_retranslate_legacy_explain">この章は編集の記録を始める前に翻訳されました。既存の文章を残して空の吹き出しだけを翻訳するか、古い訳を置き換えてください。更新後の編集はどちらを選んでも残ります。</string>
+    <string name="studio_retranslate_legacy_keep">古い文章を残して空欄だけ埋める</string>
+    <string name="studio_retranslate_legacy_replace">古い訳を置き換える</string>
     <string name="studio_gate_unreadable">%1$s を %2$s として読み取れません</string>
     <string name="studio_format_folder">フォルダー</string>
     <string name="studio_gate_series_ambiguous">このシリーズには複数のフォルダが一致します: %1$s</string>

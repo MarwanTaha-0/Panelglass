@@ -32,6 +32,7 @@ import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.StudioPage
+import com.smnexstudio.panelglass.core.model.TranslationOwner
 import com.smnexstudio.panelglass.core.model.TextRegion
 import com.smnexstudio.panelglass.core.model.TranslateConfig
 import com.smnexstudio.panelglass.core.ocr.LamaInpainter
@@ -189,6 +190,7 @@ class ReviewSavingTest {
         scheduler.advanceTimeBy(ReviewViewModel.SAVE_DELAY_MS); scheduler.runCurrent()
         withTimeout(10_000) { vm.canUndo.first { it } }
         storedBecomes(first, "hand edit")
+        assertEquals(TranslationOwner.EDITED, stored(first).translationOwner)
 
         vm.deleteBubble(first.id).join()
         withTimeout(10_000) { vm.bubbles.first { it.map { b -> b.id } == listOf(untouched) } }
@@ -199,6 +201,7 @@ class ReviewSavingTest {
         vm.undo().join()
         assertEquals("the earlier edit still targets the restored bubble", "old 1",
             repo.bubbleList(page.id).single { it.order == first.order }.translatedText)
+        assertEquals("undo restores the previous edit mark too", TranslationOwner.AUTO, stored(first).translationOwner)
         assertEquals("no edit went to the other bubble", "unchanged", repo.bubble(untouched)?.translatedText)
     }
 
@@ -211,14 +214,16 @@ class ReviewSavingTest {
         val added = withTimeout(10_000) { vm.bubbles.first { it.size == 2 } }.single { it.id != first.id }
         vm.editTranslation(added.id, "hand edit on the added bubble")
         scheduler.advanceTimeBy(ReviewViewModel.SAVE_DELAY_MS); scheduler.runCurrent()
-        storedBecomes(added, "hand edit on the added bubble")
+        // Wait for the editor's own row, not only the Room write. Undo first flushes typing; a stale flow row
+        // could otherwise snapshot the same typing twice and the second undo would remove the duplicate step.
+        withTimeout(10_000) { vm.bubbles.first { rows -> rows.any { it.id == added.id && it.translatedText == "hand edit on the added bubble" } } }
 
         vm.undo().join()
         assertEquals("undo first removed the text edit", "", stored(added).translatedText)
         vm.undo().join()
-        withTimeout(10_000) { vm.bubbles.first { it.size == 1 } }
+        assertEquals("undo then removed the added bubble", listOf(first.id), repo.bubbleList(first.pageId).map { it.id })
         vm.redo().join()
-        withTimeout(10_000) { vm.bubbles.first { it.size == 2 } }
+        assertEquals("redo first restored the added bubble", 2, repo.bubbleList(first.pageId).size)
         vm.redo().join()
         assertEquals("redo of the edit finds the re-added bubble", "hand edit on the added bubble",
             repo.bubbleList(first.pageId).single { it.id != first.id }.translatedText)

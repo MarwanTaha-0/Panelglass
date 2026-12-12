@@ -10,6 +10,7 @@ import androidx.room.Transaction
 import androidx.room.Update
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.Chapter
+import com.smnexstudio.panelglass.core.model.LegacyTranslations
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.UserFont
@@ -139,6 +140,15 @@ interface StudioDao {
 
     @Insert suspend fun insertChapter(chapter: Chapter): Long
     @Update suspend fun updateChapter(chapter: Chapter)
+
+    @Query("UPDATE studio_chapter SET legacyTranslations = :choice WHERE id = :chapterId AND legacyTranslations = 'ASK'")
+    suspend fun chooseLegacyTranslations(chapterId: Long, choice: LegacyTranslations)
+
+    @Query("""
+        UPDATE studio_bubble SET translationOwner = CASE WHEN :keep AND translatedText <> '' THEN 'KEPT' ELSE 'AUTO' END
+        WHERE translationOwner = 'LEGACY' AND pageId IN (SELECT id FROM studio_page WHERE chapterId = :chapterId)
+    """)
+    suspend fun settleLegacyBubbles(chapterId: Long, keep: Boolean)
     @Update suspend fun updateChapters(chapters: List<Chapter>)
     @Delete suspend fun deleteChapter(chapter: Chapter)
 

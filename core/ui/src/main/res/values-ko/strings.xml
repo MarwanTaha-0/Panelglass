@@ -327,7 +327,7 @@
     <string name="studio_translate">번역</string>
     <string name="studio_translate_continue">계속</string>
     <string name="studio_translate_again">다시 번역</string>
-    <string name="studio_translate_again_confirm">모든 페이지를 다시 읽고 번역할까요? 이 챕터에서 편집한 텍스트는 바뀝니다.</string>
+    <string name="studio_translate_again_confirm">편집하지 않은 말풍선만 다시 번역할까요? 편집한 말풍선과 편집 표시는 그대로 유지됩니다. 검토를 마친 페이지도 그대로 유지됩니다.</string>
     <string name="studio_reading_progress">페이지 읽는 중… %1$d/%2$d</string>
     <string name="studio_translating_progress">번역 중… %1$d/%2$d페이지</string>
     <string name="studio_waiting">다른 챕터가 끝나기를 기다리는 중…</string>
@@ -958,7 +958,10 @@
     <string name="studio_gate_start_batch">배치 시작</string>
     <string name="studio_gate_start_answers_note">위에서 뺀 장은 실행되지 않습니다. 폴더에 이미 있는 것은 위에서 고른 것 말고는 바뀌지 않습니다.</string>
     <string name="studio_retranslate_chapter">이 챕터 다시 번역</string>
-    <string name="studio_retranslate_chapter_confirm">이 챕터는 원본 페이지에서 다시 번역됩니다. 지금 번역된 내용은 바뀝니다.</string>
+    <string name="studio_retranslate_chapter_confirm">편집하지 않은 말풍선만 다시 번역할까요? 편집한 말풍선과 편집 표시는 그대로 유지됩니다. 검토를 마친 페이지도 그대로 유지됩니다.</string>
+    <string name="studio_retranslate_legacy_explain">이 챕터는 편집을 기록하기 전에 번역되었습니다. 기존 텍스트를 두고 빈 말풍선만 번역하거나, 이전 번역을 바꿀 수 있습니다. 업데이트 이후의 편집은 어느 쪽을 골라도 유지됩니다.</string>
+    <string name="studio_retranslate_legacy_keep">기존 텍스트 유지 및 빈 말풍선 채우기</string>
+    <string name="studio_retranslate_legacy_replace">이전 번역 바꾸기</string>
     <string name="studio_gate_unreadable">%1$s을(를) %2$s(으)로 읽을 수 없습니다</string>
     <string name="studio_format_folder">폴더</string>
     <string name="studio_gate_series_ambiguous">이 시리즈에 폴더가 둘 이상 맞습니다: %1$s</string>

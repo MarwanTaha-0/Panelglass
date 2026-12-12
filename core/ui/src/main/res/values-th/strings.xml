@@ -327,7 +327,7 @@
     <string name="studio_translate">แปล</string>
     <string name="studio_translate_continue">ทำต่อ</string>
     <string name="studio_translate_again">แปลใหม่</string>
-    <string name="studio_translate_again_confirm">อ่านและแปลทุกหน้าใหม่ใช่ไหม ข้อความที่คุณแก้ไขในตอนนี้จะถูกแทนที่</string>
+    <string name="studio_translate_again_confirm">แปลใหม่เฉพาะช่องคำพูดที่ไม่ได้แก้ไขใช่ไหม ช่องที่แก้ไขและเครื่องหมายจะคงเดิม หน้าที่ตรวจแล้วจะยังคงสถานะเดิม</string>
     <string name="studio_reading_progress">กำลังอ่านหน้า… %1$d จาก %2$d</string>
     <string name="studio_translating_progress">กำลังแปล… หน้า %1$d จาก %2$d</string>
     <string name="studio_waiting">กำลังรอให้ตอนอื่นเสร็จ…</string>
@@ -958,7 +958,10 @@
     <string name="studio_gate_start_batch">เริ่มชุดนี้</string>
     <string name="studio_gate_start_answers_note">ตอนที่เว้นไว้ข้างบนจะไม่ทำงาน ไม่มีอะไรในโฟลเดอร์เปลี่ยน ยกเว้นสิ่งที่คุณเลือกไว้ข้างบน</string>
     <string name="studio_retranslate_chapter">แปลตอนนี้ใหม่</string>
-    <string name="studio_retranslate_chapter_confirm">ตอนนี้จะถูกแปลใหม่จากหน้าต้นฉบับ สิ่งที่แปลไว้ตอนนี้จะถูกแทนที่</string>
+    <string name="studio_retranslate_chapter_confirm">แปลใหม่เฉพาะช่องคำพูดที่ไม่ได้แก้ไขใช่ไหม ช่องที่แก้ไขและเครื่องหมายจะคงเดิม หน้าที่ตรวจแล้วจะยังคงสถานะเดิม</string>
+    <string name="studio_retranslate_legacy_explain">บทนี้ถูกแปลก่อนที่แอปจะบันทึกการแก้ไข เก็บข้อความเดิมไว้แล้วแปลเฉพาะช่องว่าง หรือแทนที่คำแปลเก่า ไม่ว่าจะเลือกแบบไหน การแก้ไขหลังอัปเดตจะยังอยู่</string>
+    <string name="studio_retranslate_legacy_keep">เก็บข้อความเดิมและเติมช่องว่าง</string>
+    <string name="studio_retranslate_legacy_replace">แทนที่คำแปลเก่า</string>
     <string name="studio_gate_unreadable">อ่าน %1$s เป็น %2$s ไม่ได้</string>
     <string name="studio_format_folder">โฟลเดอร์</string>
     <string name="studio_gate_series_ambiguous">ซีรีส์นี้ตรงกับหลายโฟลเดอร์: %1$s</string>

@@ -32,6 +32,8 @@ import com.smnexstudio.panelglass.core.render.SfxRenderer
 import com.smnexstudio.panelglass.feature.studio.StorageSpace
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
+import com.smnexstudio.panelglass.core.model.LegacyTranslations
+import com.smnexstudio.panelglass.core.model.TranslationOwner
 import com.smnexstudio.panelglass.core.model.TextRegion
 import com.smnexstudio.panelglass.core.model.TranslateRequest
 import com.smnexstudio.panelglass.core.model.TranslateConfig
@@ -151,7 +153,7 @@ class StudioTranslator @Inject constructor(
      * [batch] says the run is one chapter of a batch, which is the only kind that takes the pause between pages he set
      * on Settings › Studio: a chapter he started himself is never held.
      */
-    fun start(chapterId: Long, redo: Boolean = false, batch: Boolean = false) {
+    fun start(chapterId: Long, redo: Boolean = false, batch: Boolean = false, legacyChoice: LegacyTranslations? = null) {
         if (jobs[chapterId]?.isActive == true) return
         // A chapter he starts by hand is never held by a pause left over from an earlier run. A batch's pause is the
         // batch's, not this run's: clearing it here dropped a pause he set at the moment one chapter ended, and the
@@ -167,7 +169,7 @@ class StudioTranslator @Inject constructor(
                     // record, so a kill during this chapter offered nothing to carry on. A run the system stopped (the
                     // app killed, which skips `finally`) is the one that leaves it behind.
                     settings.setStudioRunChapter(chapterId)
-                    run(chapterId, redo, batch)
+                    run(chapterId, redo, batch, legacyChoice)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -412,20 +414,30 @@ class StudioTranslator @Inject constructor(
             translatedText = out.translations.getOrNull(i).orEmpty(),
             sourceText = if (readNow) region?.text.orEmpty() else b.sourceText,
             region = if (readNow) region?.copy(mask = null) ?: b.region else b.region,
+            sourceFromCrop = readNow || b.sourceFromCrop,
         )
     }
 
-    internal suspend fun run(chapterId: Long, redo: Boolean = false, batch: Boolean = false) {
+    internal suspend fun run(
+        chapterId: Long, redo: Boolean = false, batch: Boolean = false, legacyChoice: LegacyTranslations? = null,
+    ) {
+        if (redo && repo.getChapter(chapterId)?.legacyTranslations == LegacyTranslations.ASK) {
+            if (legacyChoice == null) {
+                // The UI normally collects this before queuing. Never run a destructive refresh without it.
+                set(ChapterRun(chapterId, RunPhase.CANCELLED))
+                return
+            }
+            repo.chooseLegacyTranslations(chapterId, legacyChoice)
+        }
         val setup = setup(chapterId)
         val cfg = when (setup) {
             is Setup.Ready -> setup.cfg
             is Setup.Refused -> { set(ChapterRun(chapterId, RunPhase.FAILED, failure = setup.failure)); return }
             null -> return
         }
-        // Translate again: every page loses its stages before anything is done (an engine that cannot be used has
-        // already stopped the run, so nothing is cleared for nothing). From here a redo is an ordinary run: each page
-        // missing a stage is done again, and a redo cut short (killed, cancelled) is finished by the next one.
-        if (redo) repo.clearStages(chapterId, CLEARED_BY_READING)
+        // Re-translate only the words. The existing regions, clean layer and review are still the user's work;
+        // clearing this one stage also lets an ordinary run finish any pages left by an interrupted re-translate.
+        if (redo) repo.clearStages(chapterId, setOf(StudioStage.TRANSLATED))
         val read = !cfg.engineId.readsCrops
         // The pages this run has worked, and how long they took with the waiting taken out. A page is timed from the
         // moment the gate lets it through to the moment its work is done, so a pause before it, the breather after the
@@ -469,7 +481,10 @@ class StudioTranslator @Inject constructor(
         val placeOf = chapterPages.withIndex().associate { (i, page) -> page.id to i }
         for ((i, page) in toRead.withIndex()) {
             ready(ChapterRun(chapterId, RunPhase.READING, i, toRead.size), at = placeOf.getValue(page.id))
-            pageWork { readPage(page, cfg, read) }
+            pageWork {
+                if (StudioStage.DETECTED in page.stages) readExistingRegions(page, cfg)
+                else readPage(page, cfg, read)
+            }
         }
 
         // ---- translate: in page order, each page carrying the end of the one before --------------------------
@@ -712,42 +727,62 @@ class StudioTranslator @Inject constructor(
         repo.saveDetection(latest.copy(stages = stagesNow, failed = null), bubblesOf(page.id, regions, SfxRenderer.modeOf(cfg.sfxMode)))
     }
 
-    /** Translates one page's bubbles and saves them; returns the page's last lines, the next page's context. */
+    private suspend fun ocrRegion(bubble: Bubble, loaded: LoadedPage, cfg: TranslateConfig): Bubble {
+        val region = requireNotNull(bubble.region)
+        val rect = RegionScale.rect(region.bbox, loaded.scale)
+        val ocr = RegionScale.scale(stages.read(loaded.bitmap, rect, cfg, bubble.kind), 1f / loaded.scale)
+        return bubble.copy(
+            sourceText = ocr.text,
+            sourceFromCrop = false,
+            // Keep the detected geometry, colour and container. Only the reading came from the OCR crop.
+            region = region.copy(text = ocr.text, state = ocr.state, lines = ocr.lines),
+        )
+    }
+
+    /** For a text engine, OCR the existing regions instead of detecting new bubbles and losing their identity. */
+    private suspend fun readExistingRegions(page: StudioPage, cfg: TranslateConfig) {
+        val sources = repo.bubbleList(page.id).filter { bubble ->
+            !bubble.ignored && bubble.translationOwner == TranslationOwner.AUTO &&
+                bubble.region?.let { !it.unreadable && (it.unread || it.text == bubble.sourceText) } == true
+        }
+        val refreshed = if (sources.isEmpty()) emptyList() else {
+            val loaded = loadPage(repo.files.file(page.file), cfg.pagePixelBudget)
+            if (loaded == null) {
+                repo.getPage(page.id)?.let { repo.updatePage(it.copy(failed = encode(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)))) }
+                return
+            }
+            try {
+                sources.map { bubble -> bubble to ocrRegion(bubble, loaded, cfg) }
+            } finally {
+                loaded.bitmap.recycle()
+            }
+        }
+        repo.saveChapterTranslationStep(page.id, StudioStage.READ, refreshed)
+    }
+
+    /** Translates one page's automatic text; the saved rows, in page order, supply continuity to the next page. */
     private suspend fun translatePage(page: StudioPage, cfg: TranslateConfig, prior: List<ContextPair>): List<ContextPair> {
-        val bubbles = repo.bubbleList(page.id).filter { !it.ignored }
-        // The row is read again: [page] came from the list the pass started with, and this page's own row is what a
-        // review, a re-clean or a delete wrote while the pages before it were being translated.
-        val latest = repo.getPage(page.id) ?: return prior
-        val done = latest.stages + StudioStage.TRANSLATED + StudioStage.READ - StudioStage.REVIEWED
+        val bubbles = repo.bubbleList(page.id).filter { !it.ignored && it.translationOwner == TranslationOwner.AUTO }
         if (bubbles.isEmpty()) {
-            repo.updatePage(latest.copy(stages = done, failed = null))
-            return prior
+            val saved = repo.saveChapterTranslationStep(page.id, StudioStage.TRANSLATED, emptyList())
+            return contextOf(saved).ifEmpty { prior }
         }
         val loaded = loadPage(repo.files.file(page.file), cfg.pagePixelBudget)
             ?: throw EngineException(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE))
-        val out = try {
-            val regions = bubbles.map { RegionScale.scale(regionOf(it), loaded.scale) }
-            stages.translate(loaded.bitmap, regions, cfg, prior, chapterId = page.chapterId)
+        val updated = try {
+            val input = bubbles.map { bubble ->
+                if (!cfg.engineId.readsCrops && bubble.region?.let { it.unread || bubble.sourceFromCrop } == true) {
+                    ocrRegion(bubble, loaded, cfg)
+                } else bubble
+            }
+            val regions = input.map { RegionScale.scale(regionOf(it), loaded.scale) }
+            val out = stages.translate(loaded.bitmap, regions, cfg, prior, chapterId = page.chapterId)
+            input.mapIndexed { i, bubble -> bubbles[i] to applied(bubble, out, i, loaded.scale) }
         } finally {
             loaded.bitmap.recycle()
         }
-        val updated = bubbles.mapIndexed { i, b -> applied(b, out, i, loaded.scale) }
-        // His edits win. [bubbles] were read before the engine call and the write-back is built from those copies, so a
-        // bubble he retyped while the call was open would be put back to the engine's text - his sentence gone from
-        // disk, not only from the screen. A row whose text changed under the run is written back as it is now; the rest
-        // take the engine's.
-        val now = repo.bubbleList(page.id).associateBy { it.id }
-        val merged = updated.map { u ->
-            val was = bubbles.firstOrNull { it.id == u.id }
-            val row = now[u.id]
-            // The words, the polygon and the region are all his: a bubble he dragged or reshaped under the run is
-            // written back as it is now, not as it was when the page was read.
-            val changed = was != null && row != null &&
-                (row.translatedText != was.translatedText || row.polygon != was.polygon || row.region != was.region)
-            if (changed) row!! else u
-        }
-        repo.saveTranslation(latest.copy(stages = done, failed = null), merged)
-        return out.contextPairs
+        val saved = repo.saveChapterTranslationStep(page.id, StudioStage.TRANSLATED, updated)
+        return contextOf(saved).ifEmpty { prior }
     }
 
     /**
@@ -901,7 +936,8 @@ class StudioTranslator @Inject constructor(
          */
         fun regionOf(b: Bubble): TextRegion {
             val r = b.region
-            if (r != null) return if (r.unread) r else r.copy(text = b.sourceText)
+            if (r != null) return if (r.unread && b.sourceText.isBlank()) r else r.copy(text = b.sourceText)
+                .let { if (it.unread) it.copy(state = com.smnexstudio.panelglass.core.model.ReadState.READ) else it }
             val xs = b.polygon.map { it.x }
             val ys = b.polygon.map { it.y }
             val box = IntRect(xs.min().roundToInt(), ys.min().roundToInt(), xs.max().roundToInt(), ys.max().roundToInt())

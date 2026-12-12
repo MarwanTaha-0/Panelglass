@@ -334,7 +334,7 @@
     <string name="studio_translate">अनुवाद करें</string>
     <string name="studio_translate_continue">जारी रखें</string>
     <string name="studio_translate_again">फिर से अनुवाद करें</string>
-    <string name="studio_translate_again_confirm">हर पेज को फिर से पढ़कर अनुवाद करें? इस अध्याय में आपके बदले गए टेक्स्ट की जगह नया आ जाएगा।</string>
+    <string name="studio_translate_again_confirm">सिर्फ़ उन बुलबुलों का फिर से अनुवाद करें जिन्हें आपने नहीं बदला? बदले हुए बुलबुले और उनके निशान वैसे ही रहेंगे। समीक्षा किए गए पेजों की स्थिति नहीं बदलेगी।</string>
     <string name="studio_reading_progress">पेज पढ़े जा रहे हैं… %2$d में से %1$d</string>
     <string name="studio_translating_progress">अनुवाद हो रहा है… %2$d में से पेज %1$d</string>
     <string name="studio_waiting">किसी दूसरे अध्याय के पूरा होने का इंतज़ार…</string>
@@ -976,7 +976,10 @@
     <string name="studio_gate_start_batch">बैच शुरू करें</string>
     <string name="studio_gate_start_answers_note">ऊपर छोड़े गए चैप्टर नहीं चलेंगे। फ़ोल्डर में पहले से जो है वह नहीं बदलेगा, सिर्फ़ वह बदलेगा जो आपने ऊपर चुना है।</string>
     <string name="studio_retranslate_chapter">इस अध्याय का अनुवाद फिर से करें</string>
-    <string name="studio_retranslate_chapter_confirm">यह अध्याय अपने ही पेजों से फिर से अनुवादित होगा। अभी जो अनुवादित है वह बदल दिया जाएगा।</string>
+    <string name="studio_retranslate_chapter_confirm">सिर्फ़ उन बुलबुलों का फिर से अनुवाद करें जिन्हें आपने नहीं बदला? बदले हुए बुलबुले और उनके निशान वैसे ही रहेंगे। समीक्षा किए गए पेजों की स्थिति नहीं बदलेगी।</string>
+    <string name="studio_retranslate_legacy_explain">इस अध्याय का अनुवाद तब हुआ था जब ऐप बदलाव दर्ज नहीं करता था। मौजूदा टेक्स्ट रखकर केवल खाली बुलबुले भरें, या पुराने अनुवाद बदलें। अपडेट के बाद किए गए बदलाव दोनों स्थितियों में बने रहेंगे।</string>
+    <string name="studio_retranslate_legacy_keep">पुराना टेक्स्ट रखें और खाली बुलबुले भरें</string>
+    <string name="studio_retranslate_legacy_replace">पुराने अनुवाद बदलें</string>
     <string name="studio_gate_unreadable">%1$s को %2$s के रूप में नहीं पढ़ा जा सकता</string>
     <string name="studio_format_folder">फ़ोल्डर</string>
     <string name="studio_gate_series_ambiguous">यह सीरीज़ एक से ज़्यादा फ़ोल्डर से मिलती है: %1$s</string>

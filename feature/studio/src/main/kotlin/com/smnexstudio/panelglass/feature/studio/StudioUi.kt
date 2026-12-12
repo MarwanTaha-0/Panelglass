@@ -72,6 +72,7 @@ import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.headingFont
+import com.smnexstudio.panelglass.core.model.LegacyTranslations
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.StickerDialog
 import com.smnexstudio.panelglass.core.ui.TextAction
@@ -121,6 +122,29 @@ internal fun StudioField(
             cursorColor = Tokens.Ink, focusedLabelColor = Tokens.InkSoft, unfocusedLabelColor = Tokens.MutedText,
         ),
     )
+}
+
+/** Both chapter menus use the same one-time choice for text created before authorship was tracked. */
+@Composable
+internal fun ChapterRetranslateDialog(
+    title: String, message: String, confirm: String, chapter: Chapter,
+    onDismiss: () -> Unit, onConfirm: (LegacyTranslations?) -> Unit,
+) {
+    if (chapter.legacyTranslations != LegacyTranslations.ASK) {
+        ConfirmDialog(title, message, confirm, onDismiss) { onConfirm(null) }
+        return
+    }
+    StickerDialog(onDismiss) {
+        Text(title, fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
+        Spacer(Modifier.height(10.dp))
+        Text(stringResource(UiR.string.studio_retranslate_legacy_explain), style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft)
+        Spacer(Modifier.height(16.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End, modifier = Modifier.fillMaxWidth()) {
+            PrimaryPill(stringResource(UiR.string.studio_retranslate_legacy_keep), onClick = { onConfirm(LegacyTranslations.KEEP); onDismiss() })
+            TextAction(stringResource(UiR.string.studio_retranslate_legacy_replace), Tokens.Ink, onClick = { onConfirm(LegacyTranslations.REPLACE); onDismiss() })
+            TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onDismiss)
+        }
+    }
 }
 
 /** A yes/no question before something that cannot be undone. */

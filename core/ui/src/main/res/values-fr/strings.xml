@@ -334,7 +334,7 @@
     <string name="studio_translate">Traduire</string>
     <string name="studio_translate_continue">Continuer</string>
     <string name="studio_translate_again">Traduire à nouveau</string>
-    <string name="studio_translate_again_confirm">Relire et retraduire toutes les pages ? Le texte que vous avez modifié dans ce chapitre sera remplacé.</string>
+    <string name="studio_translate_again_confirm">Retraduire uniquement les bulles non modifiées ? Les bulles modifiées et leur marque restent intactes. Les pages relues restent marquées comme relues.</string>
     <string name="studio_reading_progress">Lecture des pages… %1$d sur %2$d</string>
     <string name="studio_translating_progress">Traduction… page %1$d sur %2$d</string>
     <string name="studio_waiting">En attente de la fin d’un autre chapitre…</string>
@@ -976,7 +976,10 @@
     <string name="studio_gate_start_batch">Lancer le lot</string>
     <string name="studio_gate_start_answers_note">Les chapitres laissés de côté ci-dessus ne sont pas traités. Rien de ce qui est déjà dans le dossier ne change, sauf ce que vous avez choisi ci-dessus.</string>
     <string name="studio_retranslate_chapter">Retraduire ce chapitre</string>
-    <string name="studio_retranslate_chapter_confirm">Ce chapitre est retraduit à partir de ses propres pages. Ce qui y est traduit maintenant est remplacé.</string>
+    <string name="studio_retranslate_chapter_confirm">Retraduire uniquement les bulles non modifiées ? Les bulles modifiées et leur marque restent intactes. Les pages relues restent marquées comme relues.</string>
+    <string name="studio_retranslate_legacy_explain">Ce chapitre a été traduit avant le suivi des modifications. Gardez le texte existant et remplissez seulement les bulles vides, ou remplacez les anciennes traductions. Les modifications faites depuis la mise à jour sont conservées dans les deux cas.</string>
+    <string name="studio_retranslate_legacy_keep">Garder le texte et remplir les bulles vides</string>
+    <string name="studio_retranslate_legacy_replace">Remplacer les anciennes traductions</string>
     <string name="studio_gate_unreadable">%1$s n\'est pas lisible comme %2$s</string>
     <string name="studio_format_folder">un dossier</string>
     <string name="studio_gate_series_ambiguous">Plusieurs dossiers correspondent à cette série : %1$s</string>

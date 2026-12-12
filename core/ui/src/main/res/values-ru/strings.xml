@@ -348,7 +348,7 @@
     <string name="studio_translate">Перевести</string>
     <string name="studio_translate_continue">Продолжить</string>
     <string name="studio_translate_again">Перевести заново</string>
-    <string name="studio_translate_again_confirm">Заново распознать и перевести все страницы? Текст, который вы изменили в этой главе, будет заменён.</string>
+    <string name="studio_translate_again_confirm">Заново перевести только те реплики, которые вы не правили? Исправленные реплики и их отметки не изменятся. Проверенные страницы останутся проверенными.</string>
     <string name="studio_reading_progress">Чтение страниц… %1$d из %2$d</string>
     <string name="studio_translating_progress">Перевод… страница %1$d из %2$d</string>
     <string name="studio_waiting">Ожидание завершения другой главы…</string>
@@ -1014,7 +1014,10 @@
     <string name="studio_gate_start_batch">Запустить пакет</string>
     <string name="studio_gate_start_answers_note">Главы, пропущенные выше, не запустятся. В папке ничего не изменится, кроме того, что вы выбрали выше.</string>
     <string name="studio_retranslate_chapter">Перевести эту главу заново</string>
-    <string name="studio_retranslate_chapter_confirm">Глава переводится заново с собственных страниц. То, что переведено сейчас, будет заменено.</string>
+    <string name="studio_retranslate_chapter_confirm">Заново перевести только те реплики, которые вы не правили? Исправленные реплики и их отметки не изменятся. Проверенные страницы останутся проверенными.</string>
+    <string name="studio_retranslate_legacy_explain">Эта глава была переведена до того, как приложение начало записывать правки. Сохраните имеющийся текст и заполните только пустые реплики или замените старые переводы. Правки после обновления сохранятся в обоих случаях.</string>
+    <string name="studio_retranslate_legacy_keep">Сохранить текст и заполнить пустые реплики</string>
+    <string name="studio_retranslate_legacy_replace">Заменить старые переводы</string>
     <string name="studio_gate_unreadable">%1$s нельзя прочитать как %2$s</string>
     <string name="studio_format_folder">папка</string>
     <string name="studio_gate_series_ambiguous">Этой серии соответствует больше одной папки: %1$s</string>

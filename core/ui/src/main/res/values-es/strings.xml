@@ -334,7 +334,7 @@
     <string name="studio_translate">Traducir</string>
     <string name="studio_translate_continue">Continuar</string>
     <string name="studio_translate_again">Traducir de nuevo</string>
-    <string name="studio_translate_again_confirm">¿Leer y traducir de nuevo todas las páginas? Se reemplazará el texto que editaste en este capítulo.</string>
+    <string name="studio_translate_again_confirm">¿Volver a traducir solo los bocadillos que no editaste? Los editados no cambian y siguen marcados. Las páginas revisadas siguen como revisadas.</string>
     <string name="studio_reading_progress">Leyendo páginas… %1$d de %2$d</string>
     <string name="studio_translating_progress">Traduciendo… página %1$d de %2$d</string>
     <string name="studio_waiting">Esperando a que termine otro capítulo…</string>
@@ -976,7 +976,10 @@
     <string name="studio_gate_start_batch">Empezar el lote</string>
     <string name="studio_gate_start_answers_note">Los capítulos que dejes fuera arriba no se ejecutan. Nada de lo que ya hay en la carpeta cambia, salvo lo que elijas arriba.</string>
     <string name="studio_retranslate_chapter">Volver a traducir este capítulo</string>
-    <string name="studio_retranslate_chapter_confirm">Este capítulo se traduce otra vez desde sus propias páginas. Lo que ya está traducido se reemplaza.</string>
+    <string name="studio_retranslate_chapter_confirm">¿Volver a traducir solo los bocadillos que no editaste? Los editados no cambian y siguen marcados. Las páginas revisadas siguen como revisadas.</string>
+    <string name="studio_retranslate_legacy_explain">Este capítulo se tradujo antes de registrar las ediciones. Conserva el texto y traduce solo los bocadillos vacíos, o reemplaza las traducciones antiguas. En ambos casos se conservan las ediciones hechas desde la actualización.</string>
+    <string name="studio_retranslate_legacy_keep">Conservar el texto y llenar los bocadillos vacíos</string>
+    <string name="studio_retranslate_legacy_replace">Reemplazar las traducciones antiguas</string>
     <string name="studio_gate_unreadable">%1$s no se puede leer como %2$s</string>
     <string name="studio_format_folder">una carpeta</string>
     <string name="studio_gate_series_ambiguous">Más de una carpeta coincide con esta serie: %1$s</string>

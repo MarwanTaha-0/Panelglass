@@ -334,7 +334,7 @@
     <string name="studio_translate">Übersetzen</string>
     <string name="studio_translate_continue">Fortsetzen</string>
     <string name="studio_translate_again">Neu übersetzen</string>
-    <string name="studio_translate_again_confirm">Jede Seite neu lesen und übersetzen? Text, den du in diesem Kapitel bearbeitet hast, wird ersetzt.</string>
+    <string name="studio_translate_again_confirm">Nur unbearbeitete Sprechblasen neu übersetzen? Bearbeitete Blasen bleiben unverändert und als bearbeitet markiert. Geprüfte Seiten bleiben geprüft.</string>
     <string name="studio_reading_progress">Seiten werden gelesen… %1$d von %2$d</string>
     <string name="studio_translating_progress">Übersetzung… Seite %1$d von %2$d</string>
     <string name="studio_waiting">Warte, bis ein anderes Kapitel fertig ist…</string>
@@ -976,7 +976,10 @@
     <string name="studio_gate_start_batch">Stapel starten</string>
     <string name="studio_gate_start_answers_note">Die oben ausgelassenen Kapitel laufen nicht. Im Ordner ändert sich nichts, außer dem, was du oben gewählt hast.</string>
     <string name="studio_retranslate_chapter">Dieses Kapitel neu übersetzen</string>
-    <string name="studio_retranslate_chapter_confirm">Dieses Kapitel wird erneut aus seinen eigenen Seiten übersetzt. Was jetzt darin übersetzt ist, wird ersetzt.</string>
+    <string name="studio_retranslate_chapter_confirm">Nur unbearbeitete Sprechblasen neu übersetzen? Bearbeitete Blasen bleiben unverändert und als bearbeitet markiert. Geprüfte Seiten bleiben geprüft.</string>
+    <string name="studio_retranslate_legacy_explain">Dieses Kapitel wurde übersetzt, bevor Bearbeitungen erfasst wurden. Behalte den vorhandenen Text und fülle nur leere Blasen, oder ersetze alte Übersetzungen. Bearbeitungen seit dem Update bleiben in beiden Fällen erhalten.</string>
+    <string name="studio_retranslate_legacy_keep">Alten Text behalten und Lücken füllen</string>
+    <string name="studio_retranslate_legacy_replace">Alte Übersetzungen ersetzen</string>
     <string name="studio_gate_unreadable">%1$s lässt sich nicht als %2$s lesen</string>
     <string name="studio_format_folder">ein Ordner</string>
     <string name="studio_gate_series_ambiguous">Mehr als ein Ordner passt zu dieser Serie: %1$s</string>

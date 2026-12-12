@@ -396,7 +396,7 @@
     <string name="studio_translate">Translate</string>
     <string name="studio_translate_continue">Continue</string>
     <string name="studio_translate_again">Translate again</string>
-    <string name="studio_translate_again_confirm">Read and translate every page again? Text you edited in this chapter will be replaced.</string>
+    <string name="studio_translate_again_confirm">Re-translate only bubbles you haven’t edited? Edited bubbles stay unchanged and marked as edited. Reviewed pages stay reviewed.</string>
     <string name="studio_reading_progress">Reading pages… %1$d of %2$d</string>
     <string name="studio_translating_progress">Translating… page %1$d of %2$d</string>
     <string name="studio_waiting">Waiting for another chapter to finish…</string>
@@ -1164,7 +1164,10 @@
     <string name="studio_gate_start_batch">Start the batch</string>
     <string name="studio_gate_start_answers_note">The chapters left out above do not run. Nothing already in the folder changes except what you chose above.</string>
     <string name="studio_retranslate_chapter">Re-translate this chapter</string>
-    <string name="studio_retranslate_chapter_confirm">This chapter is translated again from its own pages. What is translated in it now is replaced.</string>
+    <string name="studio_retranslate_chapter_confirm">Re-translate only bubbles you haven’t edited? Edited bubbles stay unchanged and marked as edited. Reviewed pages stay reviewed.</string>
+    <string name="studio_retranslate_legacy_explain">This chapter was translated before edits were tracked. Keep the text already there and translate only empty bubbles, or replace the old translations. Edits made since the update are kept either way.</string>
+    <string name="studio_retranslate_legacy_keep">Keep old text and fill blanks</string>
+    <string name="studio_retranslate_legacy_replace">Replace old translations</string>
     <string name="studio_cover_cancel">Cancel, nothing gets translated</string>
     <string name="studio_cover_keep_note">Nothing already in the folder is replaced.</string>
     <string name="studio_cover_page_chapter">Page %1$d · Ch %2$s</string>

@@ -80,6 +80,7 @@ import androidx.lifecycle.viewModelScope
 import com.smnexstudio.panelglass.core.data.db.ChapterSummary
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioDeleteRefused
+import com.smnexstudio.panelglass.core.model.LegacyTranslations
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.ComicInfo
 import com.smnexstudio.panelglass.core.model.Manga
@@ -446,7 +447,7 @@ class MangaViewModel @Inject constructor(
      * The same call the chapter screen's own "again" makes, reachable from the row so a chapter does not have to be
      * opened to be done over. The confirmation is the screen's, not this function's, because the words are the screen's.
      */
-    fun retranslate(c: Chapter) = translator.start(c.id, redo = true)
+    fun retranslate(c: Chapter, choice: LegacyTranslations?) = translator.start(c.id, redo = true, legacyChoice = choice)
     fun deleteManga(then: () -> Unit) = viewModelScope.launch {
         val m = manga.value ?: return@launch
         // Back to the library only once the series really went: a refused delete leaves the screen where it is.
@@ -751,14 +752,13 @@ fun MangaScreen(
         )
     }
     retranslatingChapter?.let { c ->
-        // Said plainly before it happens: the chapter is translated again from its own pages, so what is there now is
-        // replaced. It is the one action here that undoes work rather than adding to it.
-        ConfirmDialog(
-            stringResource(UiR.string.studio_retranslate_chapter),
-            stringResource(UiR.string.studio_retranslate_chapter_confirm),
-            stringResource(UiR.string.studio_retranslate),
+        ChapterRetranslateDialog(
+            title = stringResource(UiR.string.studio_retranslate_chapter),
+            message = stringResource(UiR.string.studio_retranslate_chapter_confirm),
+            confirm = stringResource(UiR.string.studio_retranslate),
+            chapter = chapters.firstOrNull { it.chapter.id == c.id }?.chapter ?: c,
             onDismiss = { retranslatingChapter = null },
-        ) { vm.retranslate(c) }
+        ) { choice -> vm.retranslate(c, choice) }
     }
     deletingChapter?.let { c ->
         ConfirmDialog(

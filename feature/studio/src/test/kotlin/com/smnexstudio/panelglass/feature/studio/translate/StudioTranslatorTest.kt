@@ -30,6 +30,8 @@ import com.smnexstudio.panelglass.core.model.ReadState
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
+import com.smnexstudio.panelglass.core.model.LegacyTranslations
+import com.smnexstudio.panelglass.core.model.TranslationOwner
 import com.smnexstudio.panelglass.core.model.TextLine
 import com.smnexstudio.panelglass.core.model.TextRegion
 import com.smnexstudio.panelglass.core.model.TranslateConfig
@@ -325,7 +327,7 @@ class StudioTranslatorTest {
         assertFalse(StudioTranslator.needsReading(p, read = false))
     }
 
-    @Test fun translateAgainRedoesEverythingButKeepsDismissedBubbles() = runBlocking {
+    @Test fun translateAgainKeepsDismissedBubblesAndDoesNotRedetectOrClean() = runBlocking {
         val ch = chapter(2)
         val t = translator()
         t.run(ch)
@@ -334,13 +336,14 @@ class StudioTranslatorTest {
         db.studio().updateBubble(dismissed)
         repo.updatePage(repo.getPage(p1.id)!!.let { it.copy(stages = it.stages + StudioStage.REVIEWED) })
         stages.log.clear()
+        stages.cleaned.clear()
         t.run(ch, redo = true)
-        assertEquals(listOf("detect p1", "detect p2", "translate p1", "translate p2"), stages.log)
+        assertEquals(listOf("translate p1", "translate p2"), stages.log)
+        assertTrue("the existing clean layer is still usable", stages.cleaned.isEmpty())
         val after = bubbles(pages(ch)[0])
-        assertEquals(1, after.count { it.ignored })
-        assertEquals(3, after.size)
-        // A new translation has to be reviewed again.
-        assertFalse(StudioStage.REVIEWED in pages(ch)[0].stages)
+        assertEquals(dismissed, after.single { it.ignored })
+        assertEquals(2, after.size)
+        assertTrue(StudioStage.REVIEWED in pages(ch)[0].stages)
     }
 
     @Test fun chapterRetranslationPreservesHandEditsAndReviewButRefreshesMachineText() = runBlocking<Unit> {
@@ -350,7 +353,7 @@ class StudioTranslatorTest {
         val page = pages(ch).single()
         val (hand, machine) = bubbles(page)
         assertTrue("a first machine translation is in place", hand.translatedText.isNotBlank() && machine.translatedText.isNotBlank())
-        repo.updateBubble(hand.copy(translatedText = "sentence typed by the editor"))
+        repo.updateBubble(hand.copy(translatedText = "sentence typed by the editor", translationOwner = TranslationOwner.EDITED))
         repo.updatePage(page.copy(stages = page.stages + StudioStage.REVIEWED))
         stages.translationPrefix = "NEW:"
 
@@ -358,8 +361,65 @@ class StudioTranslatorTest {
         val saved = bubbles(pages(ch).single())
         assertEquals("re-translate must not replace the editor's words", "sentence typed by the editor",
             saved.single { it.order == hand.order }.translatedText)
+        assertEquals("the bubble is still marked as edited", TranslationOwner.EDITED, saved.single { it.id == hand.id }.translationOwner)
         assertTrue("unmodified machine text was refreshed", saved.single { it.order == machine.order }.translatedText.startsWith("NEW:"))
         assertTrue("a reviewed page stays reviewed", pages(ch).single().reviewed)
+    }
+
+    @Test fun textEngineUsesOcrInPlaceAfterCropEngine() = runBlocking<Unit> {
+        val ch = chapter(1)
+        settings.setBatchEngine(EngineId.GEMINI)
+        val t = translator()
+        t.run(ch)
+        val page = pages(ch).single()
+        val before = bubbles(page)
+        assertEquals(listOf("read p1-0", "read p1-1"), before.map { it.sourceText })
+        assertTrue(before.all { it.sourceFromCrop })
+        stages.log.clear()
+        settings.setBatchEngine(EngineId.GOOGLE)
+        t.run(ch, redo = true)
+        val after = bubbles(page)
+        assertEquals(listOf("read p1", "read p1", "translate p1"), stages.log)
+        assertEquals(before.map { it.id to it.polygon }, after.map { it.id to it.polygon })
+        assertEquals(listOf("boxed", "boxed"), after.map { it.sourceText })
+        assertEquals(listOf("EN:boxed", "EN:boxed"), after.map { it.translatedText })
+        assertTrue(after.none { it.sourceFromCrop })
+    }
+
+    private suspend fun legacyChapter(): Pair<Long, StudioPage> {
+        val ch = chapter(1)
+        translator().run(ch)
+        val page = pages(ch).single()
+        val (old, edited) = bubbles(page)
+        db.studio().updateChapter(requireNotNull(repo.getChapter(ch)).copy(legacyTranslations = LegacyTranslations.ASK))
+        repo.updateBubble(old.copy(translatedText = "old translation", translationOwner = TranslationOwner.LEGACY))
+        repo.updateBubble(edited.copy(translatedText = "new hand edit", translationOwner = TranslationOwner.EDITED))
+        repo.addBubble(old.copy(order = 2, translatedText = "", translationOwner = TranslationOwner.AUTO))
+        stages.translationPrefix = "NEW:"
+        return ch to page
+    }
+
+    @Test fun keepLegacyTextIsRememberedAndOnlyBlanksAreFilled() = runBlocking<Unit> {
+        val (ch, page) = legacyChapter()
+        translator().run(ch, redo = true, legacyChoice = LegacyTranslations.KEEP)
+        assertEquals(LegacyTranslations.KEEP, repo.getChapter(ch)?.legacyTranslations)
+        assertEquals(listOf("old translation", "new hand edit", "NEW:p1-a"), bubbles(page).map { it.translatedText })
+        assertEquals(TranslationOwner.KEPT, bubbles(page).first().translationOwner)
+        stages.translationPrefix = "NEXT:"
+        translator().run(ch, redo = true)
+        assertEquals(listOf("old translation", "new hand edit", "NEXT:p1-a"), bubbles(page).map { it.translatedText })
+    }
+
+    @Test fun noLegacyChoiceDoesNotStartAndReplaceOnlyUpdatesLegacyText() = runBlocking<Unit> {
+        val (ch, page) = legacyChapter()
+        stages.log.clear()
+        translator().run(ch, redo = true)
+        assertTrue(stages.log.isEmpty())
+        assertEquals(LegacyTranslations.ASK, repo.getChapter(ch)?.legacyTranslations)
+        assertTrue(StudioStage.TRANSLATED in pages(ch).single().stages)
+        translator().run(ch, redo = true, legacyChoice = LegacyTranslations.REPLACE)
+        assertEquals(LegacyTranslations.REPLACE, repo.getChapter(ch)?.legacyTranslations)
+        assertEquals(listOf("NEW:p1-a", "new hand edit", "NEW:p1-a"), bubbles(page).map { it.translatedText })
     }
 
     /** Lets [passes] pages through, then holds every later page until the run is cancelled (the app killed). */
@@ -382,14 +442,14 @@ class StudioTranslatorTest {
         val ch = chapter(3)
         translator().run(ch)
         stages.log.clear()
-        // The redo reads three pages and translates the first; then the app dies before page 2.
-        val gate = CuttingGate(passes = 4)
+        // The redo translates the first; then the app dies before page 2.
+        val gate = CuttingGate(passes = 1)
         val cut = translator().also { it.gate = gate }
         val job = launch(Dispatchers.Default) { cut.run(ch, redo = true) }
         // At the gate before page 2's translation: page 1's is saved.
-        withTimeout(5_000) { while (gate.waits <= 4) delay(10) }
+        withTimeout(5_000) { while (gate.waits <= 1) delay(10) }
         job.cancelAndJoin()
-        assertEquals(listOf("detect p1", "detect p2", "detect p3", "translate p1"), stages.log)
+        assertEquals(listOf("translate p1"), stages.log)
         assertEquals("pages 2 and 3 are marked to be done again", listOf(true, false, false), pages(ch).map { StudioStage.TRANSLATED in it.stages })
         stages.log.clear()
         // The next start resumes as an ordinary run (no redo flag): it finishes the redo.

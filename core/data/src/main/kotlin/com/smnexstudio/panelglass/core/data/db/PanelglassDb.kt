@@ -25,7 +25,7 @@ import com.smnexstudio.panelglass.core.model.UserFont
  */
 object DbSchema {
     /** Bump this with the annotation; everything that needs the number reads it here. */
-    const val VERSION = 9
+    const val VERSION = 10
 }
 
 @Database(
@@ -58,7 +58,7 @@ abstract class PanelglassDb : RoomDatabase() {
          * that is actually on the phone.
          */
         val MIGRATIONS: Array<Migration> get() =
-            arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+            arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
     }
 }
 
@@ -146,5 +146,20 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
                 "(SELECT MAX(`id`) FROM `glossary` GROUP BY `seriesKey`, `source`)",
         )
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_glossary_seriesKey_source` ON `glossary` (`seriesKey`, `source`)")
+    }
+}
+
+/** No v9 row says who wrote its translated text. Keep it intact and put the choice on its chapter. */
+val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `studio_bubble` ADD COLUMN `translationOwner` TEXT NOT NULL DEFAULT 'AUTO'")
+        db.execSQL("ALTER TABLE `studio_bubble` ADD COLUMN `sourceFromCrop` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `studio_chapter` ADD COLUMN `legacyTranslations` TEXT NOT NULL DEFAULT 'NONE'")
+        db.execSQL("UPDATE `studio_bubble` SET `translationOwner` = 'LEGACY' WHERE `translatedText` <> ''")
+        db.execSQL(
+            "UPDATE `studio_chapter` SET `legacyTranslations` = 'ASK' WHERE `id` IN (" +
+                "SELECT DISTINCT p.`chapterId` FROM `studio_page` p JOIN `studio_bubble` b ON p.`id` = b.`pageId` " +
+                "WHERE b.`translationOwner` = 'LEGACY')",
+        )
     }
 }
