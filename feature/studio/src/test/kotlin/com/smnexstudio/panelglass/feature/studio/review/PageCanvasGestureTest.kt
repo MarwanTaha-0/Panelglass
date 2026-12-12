@@ -61,6 +61,7 @@ class PageCanvasGestureTest {
     private var selected by mutableStateOf<Long?>(null)
     private var inPlace: Long? = null
     private var drawn: Box? = null
+    private var reshaped: List<Pt>? = null
     private var foregroundSfx: List<Pt>? = null
     private var mode by mutableStateOf(CanvasMode.SELECT)
     private val state = CanvasState(1f)
@@ -84,6 +85,7 @@ class PageCanvasGestureTest {
                 state = state, tiles = tiles, pageKey = 1L, bubbles = bubbles.ifEmpty { listOf(bubble) }, selectedId = selected, mode = mode,
                 sfxFrames = frames, sfxFrame = foregroundSfx,
                 onSelect = { selected = it }, onEditInPlace = { inPlace = it }, onBoxDrawn = { drawn = it },
+                onPolygonChanged = { _, polygon -> reshaped = polygon },
                 // mdpi: 1 dp = 1 px, so the canvas is 1000 × 1000 px like the page.
                 modifier = Modifier.size(1000.dp).testTag("canvas"),
             )
@@ -182,6 +184,20 @@ class PageCanvasGestureTest {
         compose.waitForIdle()
         assertEquals(7L, inPlace)
         assertEquals(7L, selected)
+    }
+
+    @Test fun tappingAShortEdgesVisibleMidpointAddsAVertex() {
+        mode = CanvasMode.RESHAPE
+        selected = 7L
+        val polygon = listOf(Pt(100f, 100f), Pt(132f, 100f), Pt(132f, 220f), Pt(100f, 220f))
+        bubbles = listOf(bubble.copy(polygon = polygon))
+        setContent()
+
+        // The midpoint is 16 px from both corners, inside each old 24 px target but exactly on the painted dot.
+        compose.onNodeWithTag("canvas").performTouchInput { click(Offset(116f, 100f)) }
+        compose.mainClock.advanceTimeBy(DOUBLE_TAP_WAIT)
+        compose.waitForIdle()
+        assertEquals(listOf(polygon[0], Pt(116f, 100f), polygon[1], polygon[2], polygon[3]), reshaped)
     }
 
     @Test fun aLongPressOutsideTheSfxFrameEditsTheBubbleButAHandleDoesNot() {
