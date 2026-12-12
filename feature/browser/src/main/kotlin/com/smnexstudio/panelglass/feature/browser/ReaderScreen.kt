@@ -21,6 +21,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.Lang
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -220,7 +221,8 @@ fun ReaderScreen(
     vm: ReaderViewModel = hiltViewModel(),
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    val screen by vm.screen.collectAsStateWithLifecycle()
+    // The screen session is not collected here: it changes with every patch, and read at the top it recomposed the whole
+    // reader eight to fifteen times per viewport. The bottom bar and the patch layer collect it themselves.
     // The scroll offset and the zoom are not collected here: a WebView sends a scroll step per frame, and reading them
     // at the top of the screen recomposed the whole reader on every one of them. The patch layer reads them itself.
     val hiddenServed by vm.hiddenServed.collectAsStateWithLifecycle()
@@ -456,7 +458,7 @@ fun ReaderScreen(
     LaunchedEffect(autoStart, ui.config != null) {
         if (autoStart && ui.config != null) {
             vm.consumeAutoStart()
-            if (!screen.active) vm.startScreen(captureScreen)
+            if (!vm.screen.value.active) vm.startScreen(captureScreen)
         }
     }
 
@@ -628,88 +630,25 @@ fun ReaderScreen(
         // ---- page ---------------------------------------------------------------------------
         Box(Modifier.weight(1f).fillMaxWidth()) {
             AndroidView(factory = { (webView.parent as? ViewGroup)?.removeView(webView); webView }, modifier = Modifier.fillMaxSize())
-            ScreenOverlayLayer(screen, vm.scroll, vm.zoom)
+            ScreenOverlayLayer(vm.screen, vm.scroll, vm.zoom)
             // Browser-style load bar, laid over the page so it never resizes the WebView.
             LoadBar(ui.progress, Modifier.align(Alignment.TopCenter))
         }
 
         // ---- persistent bottom bar ----------------------------------------------------------
-        HorizontalDivider(thickness = 1.dp, color = Tokens.InkRaised)
-        Column(Modifier.fillMaxWidth().background(Tokens.Ink).navigationBarsPadding()) {
-            val failure = screen.failure
-            // A Gemini model to offer in place of the one that failed. Never a request: the key's last model list and
-            // what this app's own calls saw decide it (ReaderViewModel.alternativeModel).
-            val alternative by produceState<String?>(null, failure) {
-                // Only a failure another model could avoid (busy, too slow, model not found): not a key, TLS or offline one.
-                value = if (failure != null && failure.engine == EngineId.GEMINI && failure.modelMayBeTheCause) vm.alternativeModel() else null
-            }
-            when (failure) {
-                is EngineFailure.MissingKey -> ErrorRow(stringResource(UiR.string.error_needs_key, failure.engine.uiName()), stringResource(UiR.string.action_add_key)) { onOpenKeySheet(failure.engine.name) }
-                // Only Japanese, Korean and Chinese download by themselves: any other language waits for this tap.
-                is EngineFailure.PackMissing -> ErrorRow(
-                    stringResource(UiR.string.error_pack_missing, vm.packNames(failure.tags)), stringResource(UiR.string.action_download),
-                ) { vm.downloadPacksAndRetry(failure.tags, captureScreen) }
-                // The escape hatch is Google Translate (ML Kit, on-device, no key) — named as such, since the failing
-                // engine may itself be the on-device model — and only offered while it is not the one that failed.
-                is EngineFailure.QuotaExceeded -> ErrorRow(stringResource(UiR.string.error_quota, failure.engine.uiName()), stringResource(UiR.string.action_use_google_translate)) { vm.switchToOnDevice(captureScreen) }
-                is EngineFailure.Unavailable, is EngineFailure.Network, is EngineFailure.Overloaded -> {
-                    val message = vm.failureMessage(failure)
-                    when {
-                        failure.engine == EngineId.GOOGLE -> ErrorRow(message, null, null)
-                        // Gemini: first a model that is not the one that just failed (the user taps; nothing switches
-                        // by itself), then the on-device escape hatch.
-                        alternative != null -> ErrorRowTwoActions(
-                            message, stringResource(UiR.string.action_try_model, alternative!!),
-                            { vm.useModel(alternative!!, captureScreen) },
-                            stringResource(UiR.string.action_use_google_translate), { vm.switchToOnDevice(captureScreen) },
-                        )
-                        else -> ErrorRow(message, stringResource(UiR.string.action_use_google_translate)) { vm.switchToOnDevice(captureScreen) }
-                    }
-                }
-                else -> Unit
-            }
-            if (seriesSheet) SeriesMemorySheet(
-                scope = ui.config?.seriesKey.orEmpty(), terms = seriesTerms, notes = seriesNotes,
-                onSaveTerm = vm::saveTerm, onDeleteTerm = vm::deleteTerm, onNotes = vm::saveSeriesNotes,
-                onDismiss = { seriesSheet = false; vm.seriesSheetClosed() },
-            )
-            // Both states keep one height: a bar that changes height resizes the WebView, and a reader that centres
-            // its page (bilibili) then moves the art under patches already made (11 px on a phone: the first
-            // capture ran at the idle bar's height, the patches showed at the active one's).
-            if (screen.active) {
-                // screen session: (status) Translating screen… / N regions on screen   [ Stop ]
-                ReaderBarActive(
-                    working = screen.working,
-                    error = screen.error,
-                    scanStep = screen.scan?.step,
-                    scanSteps = screen.scan?.steps ?: 0,
-                    patchCount = screen.patches.size,
-                    engineLabel = engineLine(vm),
-                    note = vm.prefetchNote(),
-                    hiddenWindow = vm.hiddenWindowOffer(served = hiddenServed, testing = prefetchChecking, off = hiddenWindowOff),
-                    onHiddenWindow = { vm.askHiddenWindow() },
-                    onCancelScan = { vm.cancelScan() },
-                    onStop = { vm.stopScreen() },
-                )
-            } else {
-                // idle: [ Start ] Gemini 2.5 Flash · JA → EN — the engine is chosen in Settings, the label only reports it.
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = BAR_ROW_HEIGHT).padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PrimaryPill(stringResource(UiR.string.reader_start), onClick = { vm.startScreen(captureScreen) })
-                    Spacer(Modifier.size(16.dp))
-                    Text(
-                        text = engineLine(vm),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Tokens.InkFaint,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
+        ReaderBottomBar(
+            vm = vm,
+            ui = ui,
+            captureScreen = captureScreen,
+            onOpenKeySheet = onOpenKeySheet,
+            hiddenServed = hiddenServed,
+            prefetchChecking = prefetchChecking,
+            hiddenWindowOff = hiddenWindowOff,
+            seriesTerms = seriesTerms,
+            seriesNotes = seriesNotes,
+            seriesSheetOpen = seriesSheet,
+            onSeriesSheet = { seriesSheet = it },
+        )
     }
 }
 
@@ -802,5 +741,106 @@ private fun ErrorRow(message: String, action: String?, onAction: (() -> Unit)?) 
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(message, style = MaterialTheme.typography.bodySmall, color = Tokens.ErrorText, modifier = Modifier.weight(1f))
         if (action != null && onAction != null) TextAction(action, Tokens.Sky, onAction)
+    }
+}
+
+
+/**
+ * The reader's bottom bar: the error row with its fix, the series sheet, and the status row.
+ *
+ * It collects the screen session itself. Collected at the top of the reader instead, every patch re-emitted the state
+ * and recomposed the whole screen - the bars, the WebView's container, the sheets - eight to fifteen times per
+ * viewport, for a bar that only needed the patch count.
+ */
+@Composable
+private fun ReaderBottomBar(
+    vm: ReaderViewModel,
+    ui: ReaderUiState,
+    captureScreen: suspend () -> ViewportCapture?,
+    onOpenKeySheet: (String) -> Unit,
+    hiddenServed: Boolean,
+    prefetchChecking: Boolean,
+    hiddenWindowOff: Set<String>,
+    seriesTerms: List<GlossaryEntry>,
+    seriesNotes: String,
+    seriesSheetOpen: Boolean,
+    onSeriesSheet: (Boolean) -> Unit,
+) {
+    val screen by vm.screen.collectAsStateWithLifecycle()
+    HorizontalDivider(thickness = 1.dp, color = Tokens.InkRaised)
+    Column(Modifier.fillMaxWidth().background(Tokens.Ink).navigationBarsPadding()) {
+        val failure = screen.failure
+        // A Gemini model to offer in place of the one that failed. Never a request: the key's last model list and
+        // what this app's own calls saw decide it (ReaderViewModel.alternativeModel).
+        val alternative by produceState<String?>(null, failure) {
+            // Only a failure another model could avoid (busy, too slow, model not found): not a key, TLS or offline one.
+            value = if (failure != null && failure.engine == EngineId.GEMINI && failure.modelMayBeTheCause) vm.alternativeModel() else null
+        }
+        when (failure) {
+            is EngineFailure.MissingKey -> ErrorRow(stringResource(UiR.string.error_needs_key, failure.engine.uiName()), stringResource(UiR.string.action_add_key)) { onOpenKeySheet(failure.engine.name) }
+            // Only Japanese, Korean and Chinese download by themselves: any other language waits for this tap.
+            is EngineFailure.PackMissing -> ErrorRow(
+                stringResource(UiR.string.error_pack_missing, vm.packNames(failure.tags)), stringResource(UiR.string.action_download),
+            ) { vm.downloadPacksAndRetry(failure.tags, captureScreen) }
+            // The escape hatch is Google Translate (ML Kit, on-device, no key) — named as such, since the failing
+            // engine may itself be the on-device model — and only offered while it is not the one that failed.
+            is EngineFailure.QuotaExceeded -> ErrorRow(stringResource(UiR.string.error_quota, failure.engine.uiName()), stringResource(UiR.string.action_use_google_translate)) { vm.switchToOnDevice(captureScreen) }
+            is EngineFailure.Unavailable, is EngineFailure.Network, is EngineFailure.Overloaded -> {
+                val message = vm.failureMessage(failure)
+                when {
+                    failure.engine == EngineId.GOOGLE -> ErrorRow(message, null, null)
+                    // Gemini: first a model that is not the one that just failed (the user taps; nothing switches
+                    // by itself), then the on-device escape hatch.
+                    alternative != null -> ErrorRowTwoActions(
+                        message, stringResource(UiR.string.action_try_model, alternative!!),
+                        { vm.useModel(alternative!!, captureScreen) },
+                        stringResource(UiR.string.action_use_google_translate), { vm.switchToOnDevice(captureScreen) },
+                    )
+                    else -> ErrorRow(message, stringResource(UiR.string.action_use_google_translate)) { vm.switchToOnDevice(captureScreen) }
+                }
+            }
+            else -> Unit
+        }
+        if (seriesSheetOpen) SeriesMemorySheet(
+            scope = ui.config?.seriesKey.orEmpty(), terms = seriesTerms, notes = seriesNotes,
+            onSaveTerm = vm::saveTerm, onDeleteTerm = vm::deleteTerm, onNotes = vm::saveSeriesNotes,
+            onDismiss = { onSeriesSheet(false); vm.seriesSheetClosed() },
+        )
+        // Both states keep one height: a bar that changes height resizes the WebView, and a reader that centres
+        // its page (bilibili) then moves the art under patches already made (11 px on a phone: the first
+        // capture ran at the idle bar's height, the patches showed at the active one's).
+        if (screen.active) {
+            // screen session: (status) Translating screen… / N regions on screen   [ Stop ]
+            ReaderBarActive(
+                working = screen.working,
+                error = screen.error,
+                scanStep = screen.scan?.step,
+                scanSteps = screen.scan?.steps ?: 0,
+                patchCount = screen.patches.size,
+                engineLabel = engineLine(vm),
+                note = vm.prefetchNote(),
+                hiddenWindow = vm.hiddenWindowOffer(served = hiddenServed, testing = prefetchChecking, off = hiddenWindowOff),
+                onHiddenWindow = { vm.askHiddenWindow() },
+                onCancelScan = { vm.cancelScan() },
+                onStop = { vm.stopScreen() },
+            )
+        } else {
+            // idle: [ Start ] Gemini 2.5 Flash · JA → EN — the engine is chosen in Settings, the label only reports it.
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = BAR_ROW_HEIGHT).padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PrimaryPill(stringResource(UiR.string.reader_start), onClick = { vm.startScreen(captureScreen) })
+                Spacer(Modifier.size(16.dp))
+                Text(
+                    text = engineLine(vm),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Tokens.InkFaint,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }

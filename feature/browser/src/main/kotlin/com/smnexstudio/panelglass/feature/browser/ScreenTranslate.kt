@@ -284,6 +284,19 @@ fun ScreenOverlayLayer(state: ScreenSession, scroll: StateFlow<Pair<Int, Int>>, 
 }
 
 /**
+ * [ScreenOverlayLayer], taking the session as the flow it lives in: the reader collects it here rather than at the top
+ * of the screen, where every patch re-emitted the state and recomposed the bars, the WebView's container and the sheets
+ * with it.
+ */
+@Composable
+fun ScreenOverlayLayer(
+    screen: StateFlow<ScreenSession>, scroll: StateFlow<Pair<Int, Int>>, zoom: StateFlow<Float>, modifier: Modifier = Modifier,
+) {
+    val state by screen.collectAsStateWithLifecycle()
+    ScreenOverlayLayer(state, scroll, zoom, modifier)
+}
+
+/**
  * Patches over the viewport: their CSS rects times the live zoom, minus the live scroll offset, so they ride with
  * the content and grow or shrink with it when the page is zoomed. The layer takes no touches. A small status disc
  * in the corner shows working / done / failed.
