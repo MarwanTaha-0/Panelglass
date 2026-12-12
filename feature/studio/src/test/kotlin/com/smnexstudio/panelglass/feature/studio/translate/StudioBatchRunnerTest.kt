@@ -307,28 +307,33 @@ class StudioBatchRunnerTest {
     }
 
     /**
-     * Two starts in the same millisecond get different stamps.
+     * A stamp handed out is taken before the batch carrying it is queued.
      *
-     * A press names its batch by this stamp, so two batches carrying one number make a single press stop the wrong batch.
-     * The clock is pinned, so the millisecond cannot tell them apart on its own and the stamp has to come from the stamps
-     * already in use. Sequential on purpose: one coroutine, no second thread, nothing that can wedge the suite.
-     *
-     * This is a lock, not a red - it holds on today's code and fails if the stamp stops being read from the batches.
+     * The seam runs after the stamp lock is released and before the batch is in a list, which is the window two starts
+     * share. This test puts the second start inside that window: it is made from the seam itself, on the same thread, so
+     * no second thread exists to wedge anything. The second start must not take the number the first already reserved -
+     * on the code before the reservation it read a list that did not contain the first yet and took the same one.
      */
-    @Test fun twoStartsInTheSameMillisecondGetDifferentStamps() = runBlocking<Unit> {
+    @Test fun aStampIsTakenBeforeItsBatchIsQueued() = runBlocking<Unit> {
         val gate = HoldingGate()
         val runner = runnerFor(translator().also { it.gate = gate })
+        // A still clock, so the millisecond cannot tell the two starts apart and the stamp has to come from the ones in
+        // use.
         runner.now = { 1_000L }
         runner.start(listOf(chapter(1)))
         withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
-        runner.start(listOf(chapter(1)))
-        withTimeout(10_000) { runner.waiting.first { it.size == 1 } }
+
+        runner.beforeUniqueStamp = {
+            runner.beforeUniqueStamp = null
+            // The second start, made while the first has its stamp and is not yet in any list.
+            runner.start(listOf(chapter(1)))
+        }
         runner.start(listOf(chapter(1)))
         withTimeout(10_000) { runner.waiting.first { it.size == 2 } }
 
         val stamps = runner.waiting.value.map { it.startedAt }
-        assertEquals("both are waiting", 2, stamps.size)
-        assertEquals("and no two carry the same stamp", stamps.size, stamps.toSet().size)
+        assertEquals("two batches are waiting", 2, stamps.size)
+        assertEquals("and the one started in the window did not take the other's stamp", stamps.size, stamps.toSet().size)
         gate.open.complete(Unit)
     }
 
