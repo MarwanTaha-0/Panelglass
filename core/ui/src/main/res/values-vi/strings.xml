@@ -356,6 +356,7 @@
     <string name="studio_restore_bubble">Khôi phục</string>
     <string name="studio_dismissed">Đã bỏ qua</string>
     <string name="studio_not_read">Chưa đọc</string>
+    <string name="studio_no_bubble_translation">Không có bản dịch mới trả về. Giữ nguyên văn bản cũ.</string>
     <string name="studio_add_bubble">Thêm bong bóng</string>
     <string name="studio_draw_box_hint">Kéo một khung quanh chữ bị sót.</string>
     <string name="studio_draw_box_too_small">Khung này quá nhỏ. Kéo một khung lớn hơn quanh chữ.</string>

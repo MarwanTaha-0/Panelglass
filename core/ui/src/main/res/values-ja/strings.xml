@@ -356,6 +356,7 @@
     <string name="studio_restore_bubble">元に戻す</string>
     <string name="studio_dismissed">除外済み</string>
     <string name="studio_not_read">未読み取り</string>
+    <string name="studio_no_bubble_translation">新しい訳文が返りませんでした。既存のテキストを残しました。</string>
     <string name="studio_add_bubble">吹き出しを追加</string>
     <string name="studio_draw_box_hint">見落とされた文字を囲むようにドラッグしてください。</string>
     <string name="studio_draw_box_too_small">この枠は小さすぎます。文字の周りにもっと大きい枠を描いてください。</string>

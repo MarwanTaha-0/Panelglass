@@ -498,6 +498,38 @@ class StudioTranslatorTest {
         assertEquals("EN:p1-a", bubbles(p)[0].translatedText)
     }
 
+    @Test fun anEmptyRetranslationDoesNotOverwriteAUsableBubble() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val t = translator()
+        t.run(ch)
+        val p = pages(ch).single()
+        val old = bubbles(p).single { it.order == 0 }
+        assertTrue(old.translatedText.isNotBlank())
+        stages.blankTranslation = true
+
+        val result = t.retranslateBubble(old.id, p.id)
+
+        assertEquals(StudioTranslator.NO_BUBBLE_TRANSLATION, (result as? EngineFailure.Unavailable)?.reason)
+        assertEquals(old, repo.bubble(old.id))
+    }
+
+    @Test fun retranslationDoesNotEraseHandCorrectedSourceOnAnOriginallyUnreadRegion() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val t = translator()
+        t.run(ch)
+        val p = pages(ch).single()
+        val original = bubbles(p).single { it.order == 0 }
+        val corrected = original.copy(sourceText = "fixed by hand", region = original.region!!.copy(state = ReadState.UNREAD))
+        db.studio().updateBubble(corrected)
+
+        assertNull(t.retranslateBubble(corrected.id, p.id))
+
+        val result = repo.bubble(corrected.id)!!
+        assertEquals("fixed by hand", result.sourceText)
+        assertEquals("EN:fixed by hand", result.translatedText)
+        assertEquals(corrected.sourceFromCrop, result.sourceFromCrop)
+    }
+
     @Test fun aBoxedBubbleIsReadTranslatedAndAddedLast() = runBlocking {
         val ch = chapter(1)
         val t = translator()
@@ -684,6 +716,7 @@ class StudioTranslatorTest {
         val translationModes = mutableListOf<SfxMode>()
         val failOn = mutableMapOf<String, EngineFailure>()
         var translationPrefix = "EN:"
+        var blankTranslation = false
 
         /** Every config a stage was called with, so a test can pin what a run actually used. */
         val configs = mutableListOf<TranslateConfig>()
@@ -726,7 +759,7 @@ class StudioTranslatorTest {
             translationModes += cfg.sfxMode
             failOn[n]?.let { throw EngineException(it) }
             val read = regions.mapIndexed { i, r -> if (r.unread) r.copy(text = "read $n-$i", state = ReadState.READ) else r }
-            val out = read.map { translationPrefix + it.text }
+            val out = read.map { if (blankTranslation) " " else translationPrefix + it.text }
             return TranslationPipeline.StudioTranslation(read, out, read.zip(out) { r, t -> ContextPair(r.text, t) }.takeLast(2))
         }
     }

@@ -88,6 +88,7 @@ private fun knownReason(context: Context, reason: String): String? {
         reason == "Out of memory" -> context.getString(R.string.reason_out_of_memory)
         reason == "Same source and target language" -> context.getString(R.string.reason_same_language)
         reason == "Storage full" -> context.getString(R.string.reason_storage_full)
+        reason == "No replacement translation returned" -> context.getString(R.string.studio_no_bubble_translation)
         reason == "Unreadable page" -> context.getString(R.string.studio_error_unreadable)
         reason == "The clean layer could not be written" -> context.getString(R.string.reason_clean_failed)
         reason == "reply too large" -> context.getString(R.string.reason_reply_too_large)

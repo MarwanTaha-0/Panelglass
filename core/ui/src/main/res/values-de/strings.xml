@@ -363,6 +363,7 @@
     <string name="studio_restore_bubble">Wiederherstellen</string>
     <string name="studio_dismissed">Ausgeblendet</string>
     <string name="studio_not_read">Noch nicht gelesen</string>
+    <string name="studio_no_bubble_translation">Es kam keine neue Übersetzung zurück. Der vorhandene Text bleibt erhalten.</string>
     <string name="studio_add_bubble">Blase hinzufügen</string>
     <string name="studio_draw_box_hint">Ziehe einen Rahmen um den fehlenden Text.</string>
     <string name="studio_draw_box_too_small">Der Rahmen ist zu klein. Ziehe einen größeren um den Text.</string>

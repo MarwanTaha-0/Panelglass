@@ -377,6 +377,7 @@
     <string name="studio_restore_bubble">Вернуть</string>
     <string name="studio_dismissed">Скрыта</string>
     <string name="studio_not_read">Ещё не распознано</string>
+    <string name="studio_no_bubble_translation">Новый перевод не пришёл. Оставлен прежний текст.</string>
     <string name="studio_add_bubble">Добавить реплику</string>
     <string name="studio_draw_box_hint">Обведите рамкой пропущенный текст.</string>
     <string name="studio_draw_box_too_small">Рамка слишком маленькая. Обведите текст рамкой побольше.</string>

@@ -356,6 +356,7 @@
     <string name="studio_restore_bubble">恢复</string>
     <string name="studio_dismissed">已忽略</string>
     <string name="studio_not_read">尚未识别</string>
+    <string name="studio_no_bubble_translation">没有返回新的译文。已保留原有文字。</string>
     <string name="studio_add_bubble">添加气泡</string>
     <string name="studio_draw_box_hint">拖动框住被遗漏的文字。</string>
     <string name="studio_draw_box_too_small">这个框太小了。请在文字周围画一个更大的框。</string>
