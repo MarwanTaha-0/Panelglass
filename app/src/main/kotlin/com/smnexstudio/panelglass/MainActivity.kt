@@ -187,6 +187,8 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(ASKING_NOTIFICATIONS, askingNotifications)
+        // Its extras have been handed to the graph, and the graph saves them itself: see [onCreate].
+        outState.putBoolean(LAUNCH_TAKEN, true)
     }
 
     /**
@@ -208,11 +210,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        startUrl = intent?.getStringExtra("url") ?: intent?.dataString
-        startEngine = scriptedExtra(intent) { it.getStringExtra("engine") }
-        startExtras = scriptedExtra(intent) { LaunchExtras.of(it) }
-        startChapter = chapterOf(intent)
-        askCancel = intent?.getBooleanExtra(StudioRunService.EXTRA_ASK_CANCEL, false) == true
+        // The launch intent is taken once. Android hands the very same intent back after it killed the process in
+        // the background, and the navigation graph restores the back stack along with it: taking the extras again
+        // pushed the chapter (or the page) a notification named a second time, on top of whatever he had moved on to.
+        if (savedInstanceState?.getBoolean(LAUNCH_TAKEN) != true) {
+            startUrl = intent?.getStringExtra("url") ?: intent?.dataString
+            startEngine = scriptedExtra(intent) { it.getStringExtra("engine") }
+            startExtras = scriptedExtra(intent) { LaunchExtras.of(it) }
+            startChapter = chapterOf(intent)
+            askCancel = intent?.getBooleanExtra(StudioRunService.EXTRA_ASK_CANCEL, false) == true
+        }
         // A Studio run the system stopped is not resumed here: it is offered by its own prompt once the app is open
         // (see StudioRunPromptViewModel), and starts only if the user says so.
 
@@ -311,6 +318,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // The newest intent is the one this activity is on: without this, getIntent() kept answering with the one
+        // the app was launched with, and a recreation read that instead of the chapter or page just opened.
+        setIntent(intent)
         chapterOf(intent)?.let { startChapter = it }
         askCancel = intent.getBooleanExtra(StudioRunService.EXTRA_ASK_CANCEL, false)
         val url = intent.getStringExtra("url") ?: intent.dataString
@@ -335,6 +345,9 @@ class MainActivity : ComponentActivity() {
 
 /** Instance-state key: the notification dialog is up ([MainActivity.askNotificationsOnce]). */
 private const val ASKING_NOTIFICATIONS = "askingNotifications"
+
+/** Instance-state key: the launch intent's extras were already taken ([MainActivity.onCreate]). */
+private const val LAUNCH_TAKEN = "launchTaken"
 
 /**
  * What the activity's own composition reads out of [Settings]: the theme the app is drawn in, whether that look was
