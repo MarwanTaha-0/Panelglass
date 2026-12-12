@@ -944,7 +944,10 @@ class MihonViewModel @Inject constructor(
         }
         val found = covers.of(series)
         coverChoices.value = found
-        chosenCover.value = covers.remembered(settings.studioCover(series.key))?.let { CoverPick.FromFolder(it) }
+        // The remembered cover is the default, not an override: a cover he picked before the gate opened stays picked.
+        if (chosenCover.value == null) {
+            chosenCover.value = covers.remembered(settings.studioCover(series.key))?.let { CoverPick.FromFolder(it) }
+        }
         searchOnline(series)
         return if (found.isEmpty()) emptyList() else listOf(BatchPreflight.Question.CoverChoice(found.size))
     }
