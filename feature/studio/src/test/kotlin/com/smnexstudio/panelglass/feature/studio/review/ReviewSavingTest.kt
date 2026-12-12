@@ -331,11 +331,24 @@ class ReviewSavingTest {
         val vm = vm(chapter(1))
         val b = bubbleOf(vm)
         refuseWrites()
+        // The precondition that makes the failure observable: a write really is refused now. Without it the test would
+        // also pass if the save simply never ran, which is how it failed in the full run 646 while passing in a quick
+        // run that only ran this class.
+        assertTrue(
+            "the database refuses a write, so the save below cannot land",
+            runCatching { repo.updateBubble(b.copy(translatedText = "probe")) }.isFailure,
+        )
         vm.editTranslation(b.id, "kept 1")
-        scheduler.advanceTimeBy(ReviewViewModel.SAVE_DELAY_MS + 1); scheduler.runCurrent()
+        // The save is dispatched to the main dispatcher and its failure lands on that same dispatcher, so wait for the
+        // notice itself rather than assuming one advance of the scheduler is enough.
+        withTimeout(10_000) {
+            while (!vm.saveFailure.value) {
+                scheduler.advanceUntilIdle()
+                delay(10)
+            }
+        }
         assertEquals("the draft survives the failed save", "kept 1", vm.draftTranslation.value[b.id])
         assertEquals("nothing was written", "old 1", stored(b).translatedText)
-        assertTrue("the failed save is reported", vm.saveFailure.value)
         vm.editTranslation(b.id, "kept 2")
         scheduler.advanceTimeBy(ReviewViewModel.SAVE_DELAY_MS + 1); scheduler.runCurrent()
         assertEquals("a later edit is kept and tried again", "kept 2", vm.draftTranslation.value[b.id])
