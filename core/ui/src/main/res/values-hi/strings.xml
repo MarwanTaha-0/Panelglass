@@ -486,7 +486,9 @@
     <string name="studio_find_more_fonts">और फ़ॉन्ट खोजें</string>
     <string name="studio_font_favourite">पसंदीदा में जोड़ें</string>
     <string name="studio_font_unfavourite">पसंदीदा से हटाएँ</string>
-    <string name="studio_font_role_line">भूमिका: %1$s</string>
+    <string name="studio_font_category_line">भूमिका: %1$s</string>
+    <string name="studio_font_category">श्रेणी</string>
+    <string name="studio_font_category_hint">इस फ़ॉन्ट को क्रमबद्ध और फ़िल्टर करने के लिए। कोई डिफ़ॉल्ट फ़ॉन्ट नहीं बदलता।</string>
     <string name="studio_font_scripts_line">लिपियाँ: %1$s</string>
     <string name="studio_font_licence_line">लाइसेंस: %1$s</string>
     <string name="studio_font_user_note">आपने जोड़ा है। फ़ाइल इसी फ़ोन पर रहती है; निर्यात किए गए पेजों में लेटरिंग होती है, फ़ॉन्ट फ़ाइल कभी नहीं।</string>
@@ -496,7 +498,6 @@
     <string name="studio_fonts_empty">अभी कोई फ़ॉन्ट नहीं जोड़ा गया।</string>
     <string name="studio_font_unusable">इस्तेमाल नहीं हो सकता</string>
     <string name="studio_font_rename">नाम बदलें</string>
-    <string name="studio_font_role">भूमिका</string>
     <string name="studio_font_name">नाम</string>
     <string name="studio_font_delete_title">“%1$s” हटाएँ?</string>
     <string name="studio_font_delete_unused">कोई बबल इस फ़ॉन्ट का इस्तेमाल नहीं करता। इसकी फ़ाइल इस फ़ोन से हटा दी जाएगी।</string>
@@ -535,6 +536,7 @@
     <string name="studio_sfx_bend">मोड़</string>
     <string name="studio_sfx_spacing">अक्षर दूरी</string>
     <string name="studio_sfx_remember">यह प्रभाव याद रखें</string>
+    <string name="studio_sfx_remember_needs_text">इस इफ़ेक्ट को याद रखने से पहले मूल पाठ और उसका अनुवाद दोनों भरें।</string>
     <string name="studio_sfx_remembered">याद रखा गया: इस मंगा के आगे के हर पेज पर इस प्रभाव का यही अनुवाद होगा।</string>
     <string name="studio_add_kind_text">टेक्स्ट</string>
     <string name="studio_add_kind_sfx">ध्वनि प्रभाव</string>

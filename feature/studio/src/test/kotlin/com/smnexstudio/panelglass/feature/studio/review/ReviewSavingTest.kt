@@ -162,6 +162,43 @@ class ReviewSavingTest {
         while (stored(b).translatedText != text) delay(10)
     }
 
+    @Test fun rememberEffectUsesBothVisibleDraftsBeforeTheAutosave() = runBlocking<Unit> {
+        val chapterId = chapter(1)
+        val vm = vm(chapterId)
+        val b = bubbleOf(vm)
+        val manga = withTimeout(10_000) { vm.manga.first { it != null } }!!
+        vm.editSource(b.id, "  new sound  ")
+        vm.editTranslation(b.id, "  Boom  ")
+        assertEquals("src 1", stored(b).sourceText)
+        assertEquals("old 1", stored(b).translatedText)
+
+        vm.rememberEffect(b).join()
+
+        val pair = GlossaryRepository(db).entries(StudioTranslator.seriesKey(manga.id)).single()
+        assertEquals("new sound", pair.source)
+        assertEquals("Boom", pair.target)
+        assertEquals(b.id, vm.remembered.value)
+    }
+
+    @Test fun rememberEffectKeepsVisibleDraftsWhenAnotherWriteHasCommitted() = runBlocking<Unit> {
+        val vm = vm(chapter(1))
+        val b = bubbleOf(vm)
+        val manga = withTimeout(10_000) { vm.manga.first { it != null } }!!
+        vm.editSource(b.id, "visible source")
+        vm.editTranslation(b.id, "visible target")
+        repo.updateBubble(b.copy(sourceText = "committed source", translatedText = "committed target"))
+        assertEquals("committed source", stored(b).sourceText)
+        assertEquals("committed target", stored(b).translatedText)
+        assertEquals("visible source", vm.draftSource.value[b.id])
+        assertEquals("visible target", vm.draftTranslation.value[b.id])
+
+        vm.rememberEffect(b).join()
+
+        val pair = GlossaryRepository(db).entries(StudioTranslator.seriesKey(manga.id)).single()
+        assertEquals("visible source", pair.source)
+        assertEquals("visible target", pair.target)
+    }
+
     @Test fun typingIsSavedWhenItPausesNotBefore() = runBlocking<Unit> {
         val vm = vm(chapter(1))
         val b = bubbleOf(vm)

@@ -453,9 +453,12 @@ private fun ToolOptions(
         Tool.TEXT -> if (selected != null && selected.kind == com.smnexstudio.panelglass.core.model.RegionKind.SFX) {
             val sfxDrafts by vm.draftSfx.collectAsStateWithLifecycle()
             val remembered by vm.remembered.collectAsStateWithLifecycle()
+            val sourceDrafts by vm.draftSource.collectAsStateWithLifecycle()
+            val targetDrafts by vm.draftTranslation.collectAsStateWithLifecycle()
             val edit = sfxDrafts[selected.id] ?: SfxRenderer.editOf(selected)
+            val sfxText = BubbleTexts(sourceDrafts[selected.id] ?: selected.sourceText, targetDrafts[selected.id] ?: selected.translatedText)
             ToolPanel(stringResource(UiR.string.studio_sfx_title), onDone) {
-                SfxPanel(selected, edit, tgt, choices, remembered == selected.id, onEdit = { vm.setSfx(selected.id, it) }, onRemember = { vm.rememberEffect(selected) }, lamaHint = !vm.lamaAvailable)
+                SfxPanel(selected, edit, tgt, choices, remembered == selected.id, onEdit = { vm.setSfx(selected.id, it) }, onRemember = { vm.rememberEffect(selected) }, texts = sfxText, lamaHint = !vm.lamaAvailable)
             }
         } else if (selected != null && style != null) ToolPanel(stringResource(UiR.string.studio_tool_text), onDone) {
             TextStylePanel(style, tgt, choices, pageColours = pageColours, onStyle = { vm.setStyle(selected.id, it) }, onApplyAll = { s ->

@@ -486,7 +486,9 @@
     <string name="studio_find_more_fonts">Trouver d\'autres polices</string>
     <string name="studio_font_favourite">Ajouter aux favorites</string>
     <string name="studio_font_unfavourite">Retirer des favorites</string>
-    <string name="studio_font_role_line">Rôle : %1$s</string>
+    <string name="studio_font_category_line">Rôle : %1$s</string>
+    <string name="studio_font_category">Catégorie</string>
+    <string name="studio_font_category_hint">Sert à trier et filtrer cette police. Aucune police par défaut n\'est modifiée.</string>
     <string name="studio_font_scripts_line">Écritures : %1$s</string>
     <string name="studio_font_licence_line">Licence : %1$s</string>
     <string name="studio_font_user_note">Ajoutée par vous. Le fichier reste sur ce téléphone ; les pages exportées contiennent le lettrage, jamais le fichier de police.</string>
@@ -496,7 +498,6 @@
     <string name="studio_fonts_empty">Aucune police ajoutée pour l\'instant.</string>
     <string name="studio_font_unusable">inutilisable</string>
     <string name="studio_font_rename">Renommer</string>
-    <string name="studio_font_role">Rôle</string>
     <string name="studio_font_name">Nom</string>
     <string name="studio_font_delete_title">Supprimer « %1$s » ?</string>
     <string name="studio_font_delete_unused">Aucune bulle n\'utilise cette police. Son fichier est supprimé de ce téléphone.</string>
@@ -535,6 +536,7 @@
     <string name="studio_sfx_bend">Courbure</string>
     <string name="studio_sfx_spacing">Espacement</string>
     <string name="studio_sfx_remember">Retenir cet effet</string>
+    <string name="studio_sfx_remember_needs_text">Ajoutez le texte d\'origine et sa traduction avant de mémoriser cet effet.</string>
     <string name="studio_sfx_remembered">Retenu : cet effet aura la même traduction sur toutes les pages suivantes de ce manga.</string>
     <string name="studio_add_kind_text">Texte</string>
     <string name="studio_add_kind_sfx">Effet sonore</string>

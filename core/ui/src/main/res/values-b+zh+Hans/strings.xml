@@ -476,7 +476,9 @@
     <string name="studio_find_more_fonts">查找更多字体</string>
     <string name="studio_font_favourite">加入收藏</string>
     <string name="studio_font_unfavourite">取消收藏</string>
-    <string name="studio_font_role_line">用途：%1$s</string>
+    <string name="studio_font_category_line">用途：%1$s</string>
+    <string name="studio_font_category">分类</string>
+    <string name="studio_font_category_hint">用于排序和筛选此字体。不会更改任何默认字体。</string>
     <string name="studio_font_scripts_line">文字：%1$s</string>
     <string name="studio_font_licence_line">许可：%1$s</string>
     <string name="studio_font_user_note">由你添加。字体文件只保存在此设备上；导出的页面只包含嵌字，不包含字体文件。</string>
@@ -486,7 +488,6 @@
     <string name="studio_fonts_empty">尚未添加字体。</string>
     <string name="studio_font_unusable">无法使用</string>
     <string name="studio_font_rename">重命名</string>
-    <string name="studio_font_role">用途</string>
     <string name="studio_font_name">名称</string>
     <string name="studio_font_delete_title">删除“%1$s”？</string>
     <string name="studio_font_delete_unused">没有气泡使用此字体。其文件将从此设备删除。</string>
@@ -523,6 +524,7 @@
     <string name="studio_sfx_bend">弯曲</string>
     <string name="studio_sfx_spacing">字距</string>
     <string name="studio_sfx_remember">记住这个音效</string>
+    <string name="studio_sfx_remember_needs_text">记住此效果前，请先填好原文和译文。</string>
     <string name="studio_sfx_remembered">已记住：本作之后的每一页都会用同样的译文。</string>
     <string name="studio_add_kind_text">文字</string>
     <string name="studio_add_kind_sfx">音效</string>

@@ -25,6 +25,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,6 +57,7 @@ import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.UserFont
 import com.smnexstudio.panelglass.core.render.StudioFonts
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
+import com.smnexstudio.panelglass.core.ui.ChoiceSheetBody
 // Unused today (the rows on this screen are FontCard and TextAction). Kept rather than deleted.
 import com.smnexstudio.panelglass.core.ui.DashedRow
 import com.smnexstudio.panelglass.core.ui.Jakarta
@@ -187,7 +190,7 @@ fun FontsScreen(onBack: () -> Unit, vm: FontsViewModel = hiltViewModel()) {
     menuFor?.let { f ->
         val labels = mapOf(
             FontAction.RENAME to stringResource(UiR.string.studio_font_rename),
-            FontAction.ROLE to stringResource(UiR.string.studio_font_role),
+            FontAction.ROLE to stringResource(UiR.string.studio_font_category),
             FontAction.DELETE to stringResource(UiR.string.action_delete),
         )
         ChoiceSheet<FontAction?>(
@@ -204,8 +207,7 @@ fun FontsScreen(onBack: () -> Unit, vm: FontsViewModel = hiltViewModel()) {
         )
     }
     roleFor?.let { f ->
-        val names = FontRole.entries.associateWith { roleName(it) }
-        ChoiceSheet(stringResource(UiR.string.studio_font_role), FontRole.entries, f.role, render = { names.getValue(it) }, onPick = { vm.setRole(f, it) }, onDismiss = { roleFor = null })
+        FontCategorySheet(f.role, onPick = { vm.setRole(f, it); roleFor = null }, onDismiss = { roleFor = null })
     }
     renaming?.let { f -> RenameDialog(f, onDismiss = { renaming = null }) { vm.rename(f, it); renaming = null } }
     deleting?.let { (f, used) ->
@@ -227,6 +229,25 @@ fun FontsScreen(onBack: () -> Unit, vm: FontsViewModel = hiltViewModel()) {
         }
     }
     if (findMore) FindMoreFontsSheet("", null, onDismiss = { findMore = false })
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FontCategorySheet(role: FontRole, onPick: (FontRole) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Tokens.Card) {
+        FontCategoryOptions(role, onPick)
+    }
+}
+
+@Composable
+internal fun FontCategoryOptions(role: FontRole, onPick: (FontRole) -> Unit) {
+    val names = FontRole.entries.associateWith { roleName(it) }
+    val hint = stringResource(UiR.string.studio_font_category_hint)
+    ChoiceSheetBody(
+        stringResource(UiR.string.studio_font_category), FontRole.entries, role,
+        render = { names.getValue(it) }, onPick = onPick,
+        subtitle = { if (it == role) hint else null },
+    )
 }
 
 @Composable
