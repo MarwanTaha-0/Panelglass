@@ -120,18 +120,22 @@ class ArchiveImporterTest {
         assertNull(run(Fixtures.zip(listOf("ComicInfo.xml" to big.toByteArray(), "1.png" to Fixtures.png(10, 10)))).info)
     }
 
-    @Test fun oversizedEntryRefusesTheArchiveAndLeavesOnlyWhatCameBefore() {
+    @Test fun anOversizedEntryIsSkippedAndTheChapterArrivesShort() {
         val limits = ImportLimits(maxFileBytes = 10_000)
         val zip = Fixtures.zip(listOf("1.png" to Fixtures.png(10, 10), "2.png" to Fixtures.png(10, 10, filler = 50_000)))
-        assertEquals(ImportRefused.Reason.TOO_LARGE, refused(zip, limits))
-        // The importer discards the pages staged before it.
+        val r = run(zip, limits)
+        // The page that fits is kept, and the one that does not is named rather than taking the chapter with it.
+        assertEquals(listOf("1.png"), r.pages.map { it.name })
+        assertEquals(listOf("2.png" to SkipReason.TOO_LARGE), r.skipped)
         assertEquals(1, pageDirs().size)
     }
 
-    @Test fun oversizedStoredEntryIsRefusedFromItsHeader() {
+    @Test fun anOversizedStoredEntryIsSkippedFromItsHeader() {
         val limits = ImportLimits(maxFileBytes = 10_000)
         val zip = Fixtures.zip(listOf("big.png" to Fixtures.png(10, 10, filler = 50_000)), stored = true)
-        assertEquals(ImportRefused.Reason.TOO_LARGE, refused(zip, limits))
+        val r = run(zip, limits)
+        assertTrue(r.pages.isEmpty(), r.pages.toString())
+        assertEquals(listOf("big.png" to SkipReason.TOO_LARGE), r.skipped)
     }
 
     @Test fun aBombOfferedAsAPageStopsAtTheTotalCap() {

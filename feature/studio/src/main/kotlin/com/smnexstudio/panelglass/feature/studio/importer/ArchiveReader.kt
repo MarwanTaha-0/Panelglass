@@ -183,9 +183,16 @@ class ArchiveReader(private val limits: ImportLimits, private val scratch: File)
                 Kind.RAR -> onSkip(prefix + name, SkipReason.UNSUPPORTED_FORMAT)
                 Kind.ARCHIVE -> if (depth > 0) onSkip(prefix + name, SkipReason.NESTED_ARCHIVE) else nested(name, prefix, open)
                 Kind.PAGE -> {
-                    if (size > limits.maxFileBytes) throw ImportRefused(ImportRefused.Reason.TOO_LARGE)
-                    if (++pages > limits.maxPages) throw ImportRefused(ImportRefused.Reason.TOO_MANY_PAGES)
-                    open().use { onImage(pageName(prefix, name), EntryStream(it, limits.maxFileBytes, total)) }
+                    // A page over the cap is skipped and named, not fatal: the folder path skips one the same way, and a
+                    // chapter that arrives short with a row saying which page was too large is worth more than losing
+                    // every other page in the archive to it. The caps that are about the archive - its total size, its
+                    // entry count, its page count - still refuse the whole thing.
+                    if (size > limits.maxFileBytes) {
+                        onSkip(prefix + name, SkipReason.TOO_LARGE)
+                    } else {
+                        if (++pages > limits.maxPages) throw ImportRefused(ImportRefused.Reason.TOO_MANY_PAGES)
+                        open().use { onImage(pageName(prefix, name), EntryStream(it, limits.maxFileBytes, total)) }
+                    }
                 }
             }
         }
