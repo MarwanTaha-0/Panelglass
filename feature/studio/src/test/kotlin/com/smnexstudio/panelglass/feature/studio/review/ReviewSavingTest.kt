@@ -205,6 +205,21 @@ class ReviewSavingTest {
         assertEquals("no edit went to the other bubble", "unchanged", repo.bubble(untouched)?.translatedText)
     }
 
+    @Test fun undoingAnImmediateDeleteRestoresTheTextThatWasStillBeingTyped() = runBlocking<Unit> {
+        val vm = vm(chapter(1))
+        val before = bubbleOf(vm)
+        vm.editSource(before.id, "new source")
+        vm.editTranslation(before.id, "new words")
+        assertEquals("the debounce has not committed the typing yet", before, stored(before))
+        vm.deleteBubble(before.id).join()
+        assertTrue("the row really was deleted", repo.bubble(before.id) == null)
+        vm.undo().join()
+        val restored = stored(before)
+        assertEquals("the new source must be in the undo snapshot", "new source", restored.sourceText)
+        assertEquals("the new translation must be in the undo snapshot", "new words", restored.translatedText)
+        assertEquals(TranslationOwner.EDITED, restored.translationOwner)
+    }
+
     @Test fun redoingAnAddedBubbleStillFindsItForTheFollowingTextEdit() = runBlocking<Unit> {
         val chapter = chapter(1)
         val vm = vm(chapter)
