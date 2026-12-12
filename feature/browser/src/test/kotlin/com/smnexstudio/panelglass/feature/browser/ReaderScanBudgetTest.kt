@@ -100,8 +100,9 @@ class ReaderScanBudgetTest {
         )
         // Everything that could stop the lettering before the model, in one message: a scan that reads the page and never
         // asks the model fails here with the engine's own answer, so one run says which of them it was.
-        val model = rig.settings.current().modelFor(EngineId.QWEN15_LOCAL)
-        val resolved = rig.registry.resolve(EngineId.QWEN15_LOCAL)
+        val (model, resolved) = runBlocking {
+            rig.settings.current().modelFor(EngineId.QWEN15_LOCAL) to rig.registry.resolve(EngineId.QWEN15_LOCAL)
+        }
         assertTrue(
             "the scan never reached the pipeline: ${rig.detector.calls} detection(s), ${rig.runner.calls} model call(s)," +
                 " ${stops} stop(s); model name for QWEN15_LOCAL=\"$model\" (blank=${model.isBlank()})," +
