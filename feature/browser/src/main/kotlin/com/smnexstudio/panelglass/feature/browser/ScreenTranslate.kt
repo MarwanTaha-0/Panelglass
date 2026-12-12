@@ -48,7 +48,6 @@ import org.json.JSONTokener
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 import org.json.JSONArray
 
@@ -189,22 +188,9 @@ internal fun parseChapterPages(raw: String): List<String> {
     return (0 until arr.length()).mapNotNull { i -> arr.optString(i).takeIf { it.isNotBlank() } }
 }
 
-/**
- * How long the page has to answer a bridge call before it counts as not answering at all.
- *
- * A view torn down between the call and its callback never calls back, and every capture that asked it would wait for
- * the rest of the session: the bar spins, the person watching cannot tell whether to wait, and nothing ever recovers.
- */
-private const val BRIDGE_REPLY_TIMEOUT_MS = 3_000L
-
 /** [js]'s reply, or null when the page did not answer in time or the view refused the call. */
 private suspend fun evaluateInPage(webView: WebView, js: String): String? =
-    withTimeoutOrNull(BRIDGE_REPLY_TIMEOUT_MS) {
-        suspendCancellableCoroutine<String?> { cont ->
-            try { webView.evaluateJavascript(js) { v -> if (cont.isActive) cont.resume(v) } }
-            catch (_: Exception) { if (cont.isActive) cont.resume(null) }
-        }
-    }
+    awaitBridgeReply { reply -> webView.evaluateJavascript(js) { value -> reply(value) } }
 
 /** Longest a capture waits for on-screen images still downloading, and how often it asks. */
 private const val IMAGE_WAIT_MS = 600L
