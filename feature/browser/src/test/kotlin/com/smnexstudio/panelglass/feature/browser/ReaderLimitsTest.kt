@@ -9,9 +9,9 @@ import org.junit.jupiter.api.Test
 class ReaderLimitsTest {
 
     @Test
-    fun aCloudEngineGivesUpAtTwentySeconds() {
-        assertEquals(20_000L, readerEngineTimeoutMs(EngineId.GEMINI))
-        assertEquals(20_000L, readerEngineTimeoutMs(EngineId.CUSTOM))
+    fun aCloudEngineGivesUpAtTwentyFiveSeconds() {
+        assertEquals(25_000L, readerEngineTimeoutMs(EngineId.GEMINI))
+        assertEquals(25_000L, readerEngineTimeoutMs(EngineId.CUSTOM))
     }
 
     @Test
