@@ -59,6 +59,12 @@ class FakeSourceTree : SourceTree {
         nodes[path] = node
     }
 
+    /** Deletes [path] and everything under it, the way another app deleting a folder leaves the tree. */
+    fun remove(path: String): FakeSourceTree = apply {
+        val prefix = if (path.isEmpty()) "" else "$path/"
+        nodes.keys.removeAll { it == path || it.startsWith(prefix) }
+    }
+
     fun uri(path: String): Uri = Uri.parse("content://mihon/$path")
 
     private fun pathOf(uri: Uri): String = uri.toString().removePrefix("content://mihon/")
