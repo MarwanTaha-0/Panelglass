@@ -29,9 +29,16 @@ import javax.inject.Inject
  */
 class WebBrowsingData @Inject constructor(
     @ApplicationContext private val context: Context,
-    /** The private window's own profile delete. A parameter so a JVM test can watch it happen. */
-    private val deletePrivateProfile: () -> Boolean = { PrivateBrowserStores.deletePrivateProfile() },
 ) : BrowsingData {
+
+    /**
+     * The private window's own profile delete, overridable so a JVM test can watch it happen.
+     *
+     * A property rather than a constructor parameter: Dagger builds this class from its `@Inject` constructor, and a
+     * Kotlin default value is not a binding, so a parameter carrying one leaves the app graph with nothing to inject.
+     * Tests set it and production never does - the same seam the clock in the repositories uses.
+     */
+    internal var deletePrivateProfile: () -> Boolean = { PrivateBrowserStores.deletePrivateProfile() }
 
     /**
      * The surfaces that refused, counted: zero is a wipe that went all the way.

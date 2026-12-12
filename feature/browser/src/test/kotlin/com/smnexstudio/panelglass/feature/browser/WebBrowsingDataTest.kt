@@ -40,7 +40,7 @@ class WebBrowsingDataTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         try {
             var deleted = false
-            val data = WebBrowsingData(context, deletePrivateProfile = { deleted = true; true })
+            val data = WebBrowsingData(context).apply { deletePrivateProfile = { deleted = true; true } }
             assertEquals("a wipe that removed everything reported a surface it did not clear", 0, data.erase())
             assertTrue("the private window's profile outlived a browsing-data wipe", deleted)
         } finally {
