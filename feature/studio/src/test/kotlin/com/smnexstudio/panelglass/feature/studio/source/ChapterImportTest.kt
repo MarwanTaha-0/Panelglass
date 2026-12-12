@@ -98,6 +98,36 @@ class ChapterImportTest {
         assertEquals("and nothing is left in the series", emptyList<Long>(), series.flatMap { repo.chapterList(it) }.map { it.id })
     }
 
+    /**
+     * A copy-in that runs out of room takes back the chapters it had already staged.
+     *
+     * The copy-in stages every chapter of the series in app storage before the batch starts. A phone that fills up
+     * half-way leaves those chapters on disk with no batch and nothing that will ever run them, and the only undo here
+     * was written for a cancel. What a failed copy leaves behind is the same pile either way.
+     */
+    @Test
+    fun aCopyThatRunsOutOfRoomTakesBackWhatItStaged() = runBlocking<Unit> {
+        val chosen = listOf(source("one"), source("two"), source("three"), source("four"))
+        var imported = 0
+        val full = java.io.IOException("No space left on device")
+        var thrown: Throwable? = null
+        try {
+            ChapterImport(repo).copy(madeManga = true, chosen = chosen) { chapter ->
+                if (++imported == 3) throw full
+                importOne(chapter.name)
+            }
+        } catch (t: Throwable) {
+            thrown = t
+        }
+        assertTrue("the copy reports the failure it hit", thrown === full)
+        assertEquals("the chapters it had already staged are taken back", emptyList<Long>(), repo.allMangas().map { it.id })
+        assertEquals(
+            "and nothing is left in a series it made",
+            emptyList<Long>(),
+            repo.allMangas().flatMap { repo.chapterList(it.id) }.map { it.id },
+        )
+    }
+
     @Test
     fun aCopyThatRunsToTheEndKeepsItsChapters() = runBlocking<Unit> {
         val chosen = listOf(source("one"), source("two"))

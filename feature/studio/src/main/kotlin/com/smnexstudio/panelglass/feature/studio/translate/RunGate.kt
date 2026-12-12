@@ -107,7 +107,7 @@ object RunRules {
  * through `paused`, waits until none is left, and reports null.
  */
 interface RunGate {
-    suspend fun await(engine: EngineId, paused: suspend (PauseReason?) -> Unit)
+    suspend fun await(engine: EngineId, batch: Boolean, paused: suspend (PauseReason?) -> Unit)
 
     /** The user's pause (the notification's Pause, the chapter screen's), effective at the next page. */
     val userPaused: StateFlow<Boolean>
@@ -117,7 +117,7 @@ interface RunGate {
         /** Never waits: tests, and the translator before Hilt has bound the real gate. */
         val OPEN = object : RunGate {
             override val userPaused = MutableStateFlow(false)
-            override suspend fun await(engine: EngineId, paused: suspend (PauseReason?) -> Unit) = Unit
+            override suspend fun await(engine: EngineId, batch: Boolean, paused: suspend (PauseReason?) -> Unit) = Unit
             override fun setUserPaused(paused: Boolean) = Unit
         }
     }
@@ -149,7 +149,7 @@ class StudioRunGate @Inject constructor(
         )
     }
 
-    override suspend fun await(engine: EngineId, paused: suspend (PauseReason?) -> Unit) {
+    override suspend fun await(engine: EngineId, batch: Boolean, paused: suspend (PauseReason?) -> Unit) {
         var why = reason(engine) ?: return
         while (true) {
             paused(why)

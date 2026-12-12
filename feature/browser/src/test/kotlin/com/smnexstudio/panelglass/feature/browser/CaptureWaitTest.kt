@@ -18,9 +18,16 @@ class CaptureWaitTest {
     }
 
     @Test
-    fun anImageAlreadyPatchedIsNotWorthWaitingFor() {
-        // A bubble was lettered on this image: what it still has to download cannot change what was read.
-        assertFalse(waitsForImages(listOf(page), patched = listOf(IntRect(200, 300, 500, 600))))
+    fun anImageWithOneBubbleLetteringItIsStillWorthWaitingFor() {
+        // A webtoon page is one element taller than the screen, so it is one image with a whole strip on it. One bubble
+        // lettered there is not the page read: what is still downloading is the rest of the strip, and the capture that
+        // stops waiting for it paints the page in the source language and leaves it that way until he scrolls.
+        assertTrue(waitsForImages(listOf(page), patched = listOf(IntRect(200, 300, 500, 600))))
+    }
+
+    @Test
+    fun anImageItsPatchesCoverIsNotWorthWaitingFor() {
+        assertFalse(waitsForImages(listOf(page), patched = listOf(IntRect(0, 0, 1080, 1500))))
     }
 
     @Test

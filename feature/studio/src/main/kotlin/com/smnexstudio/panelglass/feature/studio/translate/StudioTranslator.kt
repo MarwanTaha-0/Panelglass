@@ -440,7 +440,7 @@ class StudioTranslator @Inject constructor(
             // The counters go with every state this run publishes, the paused one included: the batch reads them off the
             // run, and a pause that dropped them would make it take the same page's work twice when the run came back.
             set(state.copy(workPages = worked, workMs = workedMs))
-            gate.await(cfg.engineId) { why -> set(state.copy(paused = why, workPages = worked, workMs = workedMs)) }
+            gate.await(cfg.engineId, batch) { why -> set(state.copy(paused = why, workPages = worked, workMs = workedMs)) }
             // A batch's own breather, after the gate has let it go: between two pages, never before the first (a
             // chapter started by hand is not held at all, and a batch does not wait before its opening page either).
             // It is owed once every [gapEvery] pages, and the count is the page's own place rather than this run's

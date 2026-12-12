@@ -91,9 +91,35 @@ class RunGateTest {
     private val gate = StudioRunGate(object : DeviceProbe { override fun now() = device }, settings, use)
         .apply { pollMs = 30 }
 
+    /**
+     * His pause belongs to the batch: a chapter he starts by hand is not held by it, and the batch's pause is still
+     * there when that chapter ends.
+     *
+     * The gate had one pause for everything. A chapter started from the chapter screen cleared it so that his own
+     * chapter was never held by a pause left over from before - and with a batch going, that pause was the batch's:
+     * clearing it let the batch carry on translating while the sheet still drew it as paused.
+     */
+    @Test fun theBatchesPauseHoldsTheBatchAndNotAChapterOfHisOwn() = runBlocking {
+        gate.setUserPaused(true)
+        val seen = mutableListOf<PauseReason?>()
+        val batchRun = async(Dispatchers.Default) { gate.await(gemini, batch = true) { synchronized(seen) { seen += it } } }
+        withTimeout(5_000) { while (synchronized(seen) { seen.isEmpty() }) delay(10) }
+        assertEquals("the batch is held", listOf(PauseReason.USER), synchronized(seen) { seen.toList() })
+
+        // The same moment, a chapter of his own: it is not the batch's, so nothing holds it.
+        val mine = mutableListOf<PauseReason?>()
+        withTimeout(5_000) { gate.await(gemini, batch = false) { synchronized(mine) { mine += it } } }
+        assertTrue("his own chapter is not held by the batch's pause", synchronized(mine) { mine.isEmpty() })
+        assertTrue("and the batch's pause is still there", gate.userPaused.value)
+
+        gate.setUserPaused(false)
+        withTimeout(5_000) { batchRun.await() }
+        assertEquals(listOf(PauseReason.USER, null), seen)
+    }
+
     @Test fun anOpenGateReturnsAtOnceWithoutReporting() = runBlocking {
         val seen = mutableListOf<PauseReason?>()
-        gate.await(gemini) { seen += it }
+        gate.await(gemini, batch = true) { seen += it }
         assertTrue(seen.isEmpty())
     }
 
@@ -101,7 +127,7 @@ class RunGateTest {
     @Test fun theUsersPauseHoldsUntilResume() = runBlocking {
         val seen = mutableListOf<PauseReason?>()
         gate.setUserPaused(true)
-        val waiting = async(Dispatchers.Default) { gate.await(gemini) { synchronized(seen) { seen += it } } }
+        val waiting = async(Dispatchers.Default) { gate.await(gemini, batch = true) { synchronized(seen) { seen += it } } }
         withTimeout(5_000) { while (synchronized(seen) { seen.isEmpty() }) delay(10) }
         assertEquals(listOf(PauseReason.USER), synchronized(seen) { seen.toList() })
         gate.setUserPaused(false)
@@ -113,7 +139,7 @@ class RunGateTest {
     @Test fun heatIsWaitedOutAndReasonsFollowThePhone() = runBlocking {
         val seen = mutableListOf<PauseReason?>()
         device = DeviceState(severeThermal = true)
-        val waiting = async(Dispatchers.Default) { gate.await(gemini) { synchronized(seen) { seen += it } } }
+        val waiting = async(Dispatchers.Default) { gate.await(gemini, batch = true) { synchronized(seen) { seen += it } } }
         withTimeout(5_000) { while (synchronized(seen) { seen.isEmpty() }) delay(10) }
         device = DeviceState(batterySaver = true)
         withTimeout(5_000) { while (synchronized(seen) { PauseReason.BATTERY_SAVER !in seen }) delay(10) }
@@ -129,7 +155,7 @@ class RunGateTest {
         settings.setStudioAutoPause(false)
         device = DeviceState(severeThermal = true, batteryPercent = 5)
         val seen = mutableListOf<PauseReason?>()
-        gate.await(gemini) { seen += it }
+        gate.await(gemini, batch = true) { seen += it }
         assertTrue(seen.isEmpty(), "nothing to report: the run goes on")
     }
 
@@ -137,7 +163,7 @@ class RunGateTest {
         use.reader.value = true
         gate.pollMs = 60_000 // only the reader's change can end this wait in time
         val seen = mutableListOf<PauseReason?>()
-        val waiting = async(Dispatchers.Default) { gate.await(qwen) { synchronized(seen) { seen += it } } }
+        val waiting = async(Dispatchers.Default) { gate.await(qwen, batch = true) { synchronized(seen) { seen += it } } }
         // Wait for the gate to say it is held by the reader, so the flip below is what wakes it. A fixed delay let the
         // wait start after the flip, see an idle reader and return at once, passing without a wake ever happening.
         withTimeout(5_000) { while (synchronized(seen) { seen.isEmpty() }) delay(10) }

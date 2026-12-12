@@ -28,6 +28,7 @@ import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.ProblemKind
+import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.SaveFailure
 import com.smnexstudio.panelglass.core.model.StudioPage
@@ -144,7 +145,7 @@ class StudioBatchRunnerTest {
         val open = CompletableDeferred<Unit>()
         override val userPaused = MutableStateFlow(false)
         override fun setUserPaused(paused: Boolean) { userPaused.value = paused }
-        override suspend fun await(engine: EngineId, paused: suspend (PauseReason?) -> Unit) {
+        override suspend fun await(engine: EngineId, batch: Boolean, paused: suspend (PauseReason?) -> Unit) {
             if (open.isCompleted) return
             paused(PauseReason.USER)
             open.await()
@@ -158,7 +159,7 @@ class StudioBatchRunnerTest {
         private var pages = 0
         override val userPaused = MutableStateFlow(false)
         override fun setUserPaused(paused: Boolean) { userPaused.value = paused }
-        override suspend fun await(engine: EngineId, paused: suspend (PauseReason?) -> Unit) {
+        override suspend fun await(engine: EngineId, batch: Boolean, paused: suspend (PauseReason?) -> Unit) {
             if (++pages == 1) return
             paused(PauseReason.USER)
             open.await()
@@ -1642,6 +1643,100 @@ class StudioBatchRunnerTest {
         assertFalse("the cancelled batch is gone", a in waiting)
         assertTrue("the one behind it is still waiting", b in waiting)
         assertTrue("and the batch that landed in the window too", landed in waiting)
+    }
+
+    /**
+     * A batch he stops keeps the pages of the chapter it stopped on.
+     *
+     * The sweep that runs when the Studio opens drops the working copy of every chapter a stopped batch holds, and the
+     * chapter it was interrupted in is one of them: carrying on then starts it again from page one and pays the engine
+     * for every page it had already translated.
+     */
+    @Test fun aCancelledBatchKeepsThePagesOfTheChapterItStoppedOn() = runBlocking<Unit> {
+        val ch = chapter(2)
+        val gate = HoldingGate()
+        val runner = runnerFor(translator().also { it.gate = gate })
+        runner.start(listOf(ch))
+        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+        runner.cancelNow()
+        withTimeout(10_000) { runner.queue.first { it == null || !it.active } }
+
+        runner.sweepWorkingCopies()
+        assertNotNull("the chapter he stopped in is still in the Studio, pages and all", repo.getChapter(ch))
+        assertTrue("with the pages it had already done", repo.pageList(ch).isNotEmpty())
+    }
+
+    /**
+     * A chapter that finished with no save folder picked keeps its pages.
+     *
+     * Its pages are the only copy there is: the batch wrote nothing anywhere else. The sweep drops the working copy of
+     * every chapter whose work is over, and for this one that is the art itself, on its way to the trash.
+     */
+    @Test fun aChapterThatFinishedWithNoSaveFolderKeepsItsOnlyCopy() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val runner = runnerFor(translator())
+        runner.start(listOf(ch))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertEquals("the chapter finished", BatchStatus.DONE, runner.queue.value!!.items.first().status)
+
+        runner.sweepWorkingCopies()
+        assertNotNull("the only copy of a chapter with nowhere to save is still here", repo.getChapter(ch))
+        assertTrue(repo.pageList(ch).isNotEmpty())
+    }
+
+    /**
+     * A chapter he starts by hand does not clear the pause he set on the batch.
+     *
+     * The gate holds the pause for everything, and a run started from the chapter screen clears it so a chapter of his
+     * own is never held by a pause left over from before. With a batch going, that pause is the batch's: clearing it
+     * lets the batch carry on translating while the sheet still draws it as paused.
+     */
+    @Test fun aChapterStartedByHandDoesNotClearTheBatchesPause() = runBlocking<Unit> {
+        val inBatch = chapter(1)
+        val byHand = chapter(1)
+        val gate = HoldingGate()
+        val translator = translator().also { it.gate = gate }
+        val runner = runnerFor(translator)
+        runner.start(listOf(inBatch))
+        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+        runner.pause()
+        assertTrue("the batch is paused", gate.userPaused.value)
+
+        translator.start(byHand)
+
+        assertTrue("and one chapter started by hand does not carry it on", gate.userPaused.value)
+        gate.open.complete(Unit)
+    }
+
+    /**
+     * A bubble he moves and retypes while its page is being translated keeps the shape he gave it, as well as his words.
+     *
+     * The write-back is built from the copies read before the engine call, and the merge that keeps his text compares the
+     * text alone: a polygon or a region he changed under the run is written back from the stale copy, so the bubble snaps
+     * back to where it was before he dragged it.
+     */
+    @Test fun aBubbleMovedAndRetypedWhileItsPageIsBeingTranslatedKeepsBoth() = runBlocking<Unit> {
+        val chapter = chapter(1)
+        val page = repo.pageList(chapter).first()
+        val hold = CompletableDeferred<Unit>()
+        stages.translateHold = hold
+        val translator = translator()
+        translator.start(chapter)
+        withTimeout(10_000) { stages.translating.first { it } }
+
+        val bubble = repo.bubbleList(page.id).first()
+        val mine = bubble.copy(
+            polygon = bubble.polygon.map { Pt(it.x + 7f, it.y + 9f) },
+            translatedText = "his words",
+        )
+        repo.updateBubble(mine)
+
+        hold.complete(Unit)
+        withTimeout(20_000) { while (!translated(chapter)) delay(10) }
+
+        val after = repo.bubbleList(page.id).first { it.id == bubble.id }
+        assertEquals("the words he typed while the engine was working", "his words", after.translatedText)
+        assertEquals("and the shape he dragged it into", mine.polygon, after.polygon)
     }
 
     private fun waitingChapters(runner: StudioBatchRunner): Set<Long> =

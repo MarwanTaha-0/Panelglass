@@ -348,7 +348,7 @@ class StudioTranslatorTest {
         @Volatile var waits = 0
         override val userPaused = MutableStateFlow(false)
         override fun setUserPaused(paused: Boolean) = Unit
-        override suspend fun await(engine: EngineId, paused: suspend (PauseReason?) -> Unit) {
+        override suspend fun await(engine: EngineId, batch: Boolean, paused: suspend (PauseReason?) -> Unit) {
             if (++waits > passes) awaitCancellation()
         }
     }
@@ -482,7 +482,7 @@ class StudioTranslatorTest {
         @Volatile var waits = 0
         override val userPaused = MutableStateFlow(false)
         override fun setUserPaused(paused: Boolean) { userPaused.value = paused }
-        override suspend fun await(engine: EngineId, paused: suspend (PauseReason?) -> Unit) {
+        override suspend fun await(engine: EngineId, batch: Boolean, paused: suspend (PauseReason?) -> Unit) {
             waits++
             if (open.isCompleted) return
             paused(reason)
