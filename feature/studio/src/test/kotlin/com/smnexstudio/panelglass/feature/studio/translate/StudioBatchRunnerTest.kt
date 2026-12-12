@@ -131,6 +131,20 @@ class StudioBatchRunnerTest {
         }
     }
 
+    /** A gate that lets the first page through and holds from the second on, so a page can be in flight when it is read. */
+    private class HoldFromSecondPage : RunGate {
+        val open = CompletableDeferred<Unit>()
+        private var pages = 0
+        override val userPaused = MutableStateFlow(false)
+        override fun setUserPaused(paused: Boolean) { userPaused.value = paused }
+        override suspend fun await(engine: EngineId, paused: suspend (PauseReason?) -> Unit) {
+            if (++pages == 1) return
+            paused(PauseReason.USER)
+            open.await()
+            paused(null)
+        }
+    }
+
     @Test fun chaptersAreTranslatedInTheOrderTheyWerePicked() = runBlocking<Unit> {
         val first = chapter(2)
         val second = chapter(2)
@@ -941,6 +955,59 @@ class StudioBatchRunnerTest {
         assertTrue(settings.studioBatch()!!.paused)
         runner.cancel()
         gate.open.complete(Unit)
+    }
+
+    /**
+     * A pause pressed while a page is being read is not wiped by that page's own progress.
+     *
+     * The drive keeps its own copy of the queue from the chapter's start and published it whole on every page, so the
+     * pause lived on the flow for one emission and the next page's progress replaced it with an unpaused batch - and the
+     * record written after a kill said the same. Both existing pause tests pause before the first page, where there is no
+     * progress emission left to overwrite them.
+     */
+    @Test fun aPausePressedMidPageSurvivesTheProgressThatPageReports() = runBlocking<Unit> {
+        val ch = chapter(3)
+        val gate = HoldFromSecondPage()
+        val translator = translator().also { it.gate = gate }
+        val runner = runnerFor(translator)
+        runner.start(listOf(ch))
+        // One page is through and the next is held: that is the page in flight when the pause is pressed.
+        withTimeout(10_000) { while (runner.queue.value?.workPages != 1) delay(10) }
+        runner.pause()
+        withTimeout(5_000) { while (runner.queue.value?.paused != true) delay(10) }
+        // Let that page finish. Its progress is the emission that used to publish the drive's own copy, unpaused.
+        gate.open.complete(Unit)
+        withTimeout(10_000) { runner.queue.first { it != null && it.workPages > 1 } }
+        assertTrue(
+            "a pause pressed on a page in flight is not wiped by that page's own progress",
+            runner.queue.value!!.paused,
+        )
+        runner.cancel()
+    }
+
+    /**
+     * Three batches started in a row all run: starting one never drops another that has already claimed the room.
+     *
+     * The batch that starts when a drive ends used to write itself over [_queue] rather than claiming it, so a batch
+     * started while a cancelled drive was still unwinding vanished from the queue, the waiting list and the record at
+     * once. The rig cannot make that interleaving happen on demand, so this holds the property that survives it: every
+     * batch that was started is run.
+     */
+    @Test fun everyBatchThatWasStartedIsRun() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        val third = chapter(1)
+        val runner = runnerFor(translator())
+        runner.start(listOf(first))
+        runner.start(listOf(second))
+        runner.start(listOf(third))
+        withTimeout(30_000) {
+            while (!(translated(first) && translated(second) && translated(third))) delay(10)
+        }
+        assertTrue("the first batch ran", translated(first))
+        assertTrue("the second batch ran", translated(second))
+        assertTrue("the third batch ran", translated(third))
+        assertTrue("nothing is left waiting", runner.waiting.value.isEmpty())
     }
 
     @Test fun cancellingStopsTheChapterInProgressAndTheRestOfTheBatch() = runBlocking<Unit> {

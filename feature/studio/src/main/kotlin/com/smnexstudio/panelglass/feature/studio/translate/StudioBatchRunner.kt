@@ -189,8 +189,11 @@ class StudioBatchRunner @Inject constructor(
      */
     private fun startNextWaiting() {
         val next = _waiting.value.firstOrNull() ?: return
+        // The room is claimed, not overwritten: a batch started while this drive was unwinding has already put itself
+        // on [_queue], and writing [next] over it dropped that batch out of the queue, the waiting list and the record
+        // all at once. The same compare-and-set [start] uses answers for both.
+        if (_queue.updateAndGet { cur -> if (cur?.active == true) cur else next } !== next) return
         setWaiting(_waiting.value.drop(1))
-        _queue.value = next
         launchDrive(next, resume = false)
     }
 
@@ -676,11 +679,14 @@ class StudioBatchRunner @Inject constructor(
                             q = q.withWork(freshPages, run.workMs - takenMs).copy(updatedAt = now())
                             takenPages = run.workPages
                             takenMs = run.workMs
-                            publish(q)
+                            // The drive's copy of the queue is the one it started the chapter with; a pause pressed
+                            // while this page was in flight lives on [_queue] and not on [q]. Publishing [q] whole
+                            // overwrote it, and the next page carried on as if nothing had been pressed.
+                            q = publishProgress(q)
                         }
                         if (run.done != q.pagesInCurrent) {
                             q = q.copy(pagesInCurrent = run.done, updatedAt = now())
-                            publish(q)
+                            q = publishProgress(q)
                         }
                     }
                 }
@@ -987,10 +993,23 @@ class StudioBatchRunner @Inject constructor(
         else -> BatchStatus.RUNNING
     }
 
-    /** Writes [q] to the record and to the flow: the record is what survives a process kill, the flow is the UI. */
+    /**
+     * Writes [q] to the record and to the flow: the record is what survives a process kill, the flow is the UI.
+     *
+     * The pause is taken from the live queue rather than from [q], which is the drive's copy from the start of the
+     * chapter: a batch paused while a page was in flight was written back unpaused, so a killed process came back
+     * running a batch he had stopped.
+     */
     private suspend fun write(q: BatchQueue) {
-        publish(q)
+        publish(q.copy(paused = _queue.value?.paused ?: q.paused))
         writeRecord { _queue.value }
+    }
+
+    /** Publishes the page progress this drive measured, and answers [q] with the pause the batch actually holds. */
+    private fun publishProgress(q: BatchQueue): BatchQueue {
+        val live = q.copy(paused = _queue.value?.paused ?: q.paused)
+        publish(live)
+        return live
     }
 
     private fun publish(q: BatchQueue) { _queue.value = q }
