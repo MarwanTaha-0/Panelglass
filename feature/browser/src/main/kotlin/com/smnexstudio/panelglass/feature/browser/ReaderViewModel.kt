@@ -1911,11 +1911,15 @@ class ReaderViewModel @Inject constructor(
         /** Pixels a deferred block must clear the viewport edge by before it counts as whole (the pipeline's own cut margin plus slack). */
         const val EDGE_MARGIN = 8
         /**
-         * How long a capture taken over still-downloading pages waits for them to finish, and how often it asks.
-         * A chapter that requests all its pages at once can take over a minute per page on mobile data (one site:
-         * 70-78 s); the wait ends as soon as the reader scrolls or stops.
+         * How long a capture taken over still-downloading pages keeps watching for them, and how often it asks.
+         *
+         * Long, because it is no longer paid for: the watch ends on its own the moment a capture leaves nothing
+         * unlettered, and it ends too if he scrolls or stops, so only a page that really is still incomplete is watched
+         * to the end. It has to outlast the slow case - a chapter that requests all its pages at once can take over a
+         * minute per page on mobile data (one site: 70-78 s) - because a cap under that left the sliver in the source
+         * language until he scrolled, which is the case the watch exists for.
          */
-        const val LOAD_FOLLOW_UP_MS = 30_000L
+        const val LOAD_FOLLOW_UP_MS = 90_000L
         const val LOAD_POLL_MS = 1_000L
         /** How long a page is watched closely before the watch slows down. */
         const val LOAD_POLL_CLOSE_MS = 15_000L
