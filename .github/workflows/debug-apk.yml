@@ -532,7 +532,10 @@ jobs:
           path: |
             feature/studio/build/screenshots/
             feature/browser/build/screenshots/
-          if-no-files-found: error
+          # Ignore, not error: when the draw never ran - a fetch that failed six times, say - there is nothing to upload
+          # and that is already reported by the step above. An upload that fails on top of it adds a second red for the
+          # same event, and the second one reads as "the pictures are missing" rather than "the draw never happened".
+          if-no-files-found: ignore
           retention-days: 14
 
   retry:
