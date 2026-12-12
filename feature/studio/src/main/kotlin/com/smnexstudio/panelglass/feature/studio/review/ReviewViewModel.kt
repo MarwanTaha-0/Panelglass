@@ -566,9 +566,19 @@ class ReviewViewModel @Inject constructor(
     /** [update] applied to every live bubble of the page, as one undo step. */
     fun setStyleForAll(update: (BubbleStyle) -> BubbleStyle) = viewModelScope.launch {
         saveStyles()
-        val before = bubbles.value.filter { !it.ignored }
-        val after = before.map { it.copy(style = update(it.style)) }.filterIndexed { i, b -> b.style != before[i].style }
-        if (after.isEmpty()) return@launch
+        var before = bubbles.value.filter { !it.ignored }
+        var after = before.map { it.copy(style = update(it.style)) }.filterIndexed { i, b -> b.style != before[i].style }
+        if (after.isEmpty()) {
+            // Nothing to change, by the list this view model is holding - which can be the list from before the write it
+            // made a moment ago: [bubbles] is the page's own Room flow and re-emits a beat after every write. Asking the
+            // page again is what tells "it is already like that" apart from "the list has not caught up yet", and a tick
+            // that lands inside that window used to be dropped without a word: the slider moved and the page did not.
+            // The fresh list is what the write and the undo step are both built from, so a step that starts in this
+            // window undoes to the state the page really held.
+            before = repo.bubbleList(page.value?.id ?: return@launch).filter { !it.ignored }
+            after = before.map { it.copy(style = update(it.style)) }.filterIndexed { i, b -> b.style != before[i].style }
+            if (after.isEmpty()) return@launch
+        }
         val ids = after.map { it.id }.toSet()
         val was = before.filter { it.id in ids }
         after.forEach { repo.updateBubble(it) }
