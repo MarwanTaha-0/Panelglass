@@ -180,7 +180,12 @@ class StringParityTest {
         val PLURAL = Regex("""<plurals name="([^"]+)"[^>]*>(.*?)</plurals>""", RegexOption.DOT_MATCHES_ALL)
         val ITEM = Regex("""<item quantity="(\w+)">(.*?)</item>""", RegexOption.DOT_MATCHES_ALL)
 
-        /** One conversion: an optional position, flags, width and precision, then the kind of argument it takes. */
-        val SPEC = Regex("%(?!%)(\\d+\\$)??[-#+ 0,(]*\\d*(?:\\.\\d+)??([sdfxXobeEgGhcnaA])")
+        /**
+         * One conversion: an optional position (`1$`), flags, width and precision, then the kind of argument it takes.
+         *
+         * The position is captured without its `$`, because the number is read as an Int: a group that kept the `$`
+         * made every string that names its arguments throw NumberFormatException instead of being checked.
+         */
+        val SPEC = Regex("%(?!%)(?:(\\d+)\\$)?[-#+ 0,(]*\\d*(?:\\.\\d+)?([sdfxXobeEgGhcnaA])")
     }
 }
