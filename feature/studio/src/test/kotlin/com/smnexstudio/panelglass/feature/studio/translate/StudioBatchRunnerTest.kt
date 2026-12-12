@@ -75,6 +75,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.io.File
 
@@ -787,6 +789,42 @@ class StudioBatchRunnerTest {
             expected,
             checkNotNull(afterRemoval).items.map { it.status },
         )
+    }
+
+    @Test fun aFinishingDriverDoesNotRestoreEntriesTakenBackByCancel() = runBlocking<Unit> {
+        val first = chapter(1)
+        val alreadyThere = chapter(1)
+        val third = chapter(1)
+        val saver = KeepingSaver(own = setOf(first, third))
+        val runner = runnerFor(translator(), saver)
+        val finishing = CompletableDeferred<Unit>()
+        val allowFinish = CountDownLatch(1)
+        runner.beforeFinishPublish = {
+            finishing.complete(Unit)
+            // Non-suspending by design: the old final write can run after a cancellation request.
+            check(allowFinish.await(20, TimeUnit.SECONDS)) { "the test never released the finishing driver" }
+        }
+        val expected = listOf(BatchStatus.CANCELLED, BatchStatus.DONE, BatchStatus.CANCELLED)
+        try {
+            runner.start(listOf(first, alreadyThere, third))
+            withTimeout(20_000) { finishing.await() }
+            val driver = checkNotNull(runner.driverForTest)
+            assertEquals(List(3) { BatchStatus.DONE }, runner.queue.value?.items?.map { it.status })
+            runner.cancelNow(removeSaved = true)
+            val removed = withTimeout(10_000) {
+                checkNotNull(runner.queue.first { it?.items?.map { item -> item.status } == expected })
+            }
+            assertEquals(List<String?>(3) { null }, removed.items.map { it.wrote })
+            assertEquals(setOf("local/M/Ch $alreadyThere"), saver.library)
+
+            allowFinish.countDown()
+            withTimeout(10_000) { driver.join() }
+            val final = checkNotNull(runner.queue.value)
+            assertEquals("the late finish must not put removed chapters back in DONE", expected, final.items.map { it.status })
+            assertEquals("the late finish must not restore removed write markers", removed.items.map { it.wrote }, final.items.map { it.wrote })
+        } finally {
+            allowFinish.countDown()
+        }
     }
 
     @Test fun aCancelThatRemovesLeavesAChapterWhoseRecordIsMissing() = runBlocking<Unit> {

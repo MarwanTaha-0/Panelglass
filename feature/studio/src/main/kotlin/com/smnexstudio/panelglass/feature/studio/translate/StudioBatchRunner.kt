@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.feature.studio.translate
 
+import androidx.annotation.VisibleForTesting
 import android.util.Log
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
@@ -139,6 +140,10 @@ class StudioBatchRunner @Inject constructor(
      * that window. Nothing in the app sets it.
      */
     internal var beforeWaitingRemove: (() -> Unit)? = null
+
+    /** Opens the final publish window for the cancellation ordering test. Nothing in the app sets it. */
+    @VisibleForTesting
+    internal var beforeFinishPublish: (() -> Unit)? = null
 
     /** Runs between reading the stamps in use and returning one. Nothing in the app sets it. */
     internal var beforeUniqueStamp: (() -> Unit)? = null
@@ -1173,6 +1178,7 @@ class StudioBatchRunner @Inject constructor(
         // "Done" he tapped inside that window was overwritten by the very next line, and the summary he had just closed
         // came back on screen with a finished batch in it. [update] runs the change against the value it is replacing
         // and is retried if another writer got there first, so a null his answer left is seen and left alone.
+        beforeFinishPublish?.invoke()
         _queue.update { cur -> cur?.let { done.copy(paused = false, updatedAt = now()) } }
         publishHold()
         // The question was about this batch; a batch that has reached its end is not the one it is about.
