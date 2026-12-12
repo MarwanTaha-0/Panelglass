@@ -1573,7 +1573,12 @@ class ReaderViewModel @Inject constructor(
      */
     fun hostedWebView(host: Context): WebView? {
         val wv = web ?: return null
-        (wv.context as? MutableContextWrapper)?.let { if (it.baseContext !== host) it.baseContext = host }
+        (wv.context as? MutableContextWrapper)?.let {
+            if (it.baseContext !== host) {
+                (wv.webChromeClient as? ReaderChromeClient)?.clearSiteLeave(continueNavigation = true)
+                it.baseContext = host
+            }
+        }
         (wv.parent as? ViewGroup)?.removeView(wv)
         wv.onResume()
         viewModelScope.launch { reloadConfig() }
@@ -1875,6 +1880,8 @@ class ReaderViewModel @Inject constructor(
     // ---- MangaWebViewClient.Listener -------------------------------------------------------
 
     override fun onPageStarted(url: String) {
+        // A new main-frame load has displaced any old before-unload request.
+        (web?.webChromeClient as? ReaderChromeClient)?.clearSiteLeave(continueNavigation = false)
         clearScreenPatches()
         pageText.onPageStarted()
         _ui.update { it.copy(url = url, stripDismissed = false, canGoBack = web?.canGoBack() == true, progress = minOf(it.progress, 10)) }

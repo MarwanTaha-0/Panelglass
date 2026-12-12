@@ -1,6 +1,9 @@
 package com.smnexstudio.panelglass.feature.browser
 
+import android.app.Activity
 import android.content.Context
+import android.content.MutableContextWrapper
+import android.content.DialogInterface
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.hasClickAction
@@ -22,7 +25,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.annotation.Config
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
@@ -32,6 +37,59 @@ import com.smnexstudio.panelglass.core.ui.R as UiR
 class ReaderButtonWiringTest {
     @get:Rule val compose = createComposeRule()
     private val context: Context = ApplicationProvider.getApplicationContext()
+
+    @Test fun wrappedReaderActivityLetsTheUserChooseWhetherToLeave() {
+        val controller = Robolectric.buildActivity(Activity::class.java).setup()
+        try {
+            val wrapped = MutableContextWrapper(controller.get())
+            val answers = mutableListOf<String>()
+            val prompt = SiteLeavePrompt()
+            fun ask(host: Context) = prompt.ask(host, { answers += "leave" }, { answers += "stay" })
+            ask(wrapped)
+            ShadowAlertDialog.getLatestAlertDialog().getButton(DialogInterface.BUTTON_NEGATIVE).performClick()
+            android.os.Looper.getMainLooper().let { org.robolectric.Shadows.shadowOf(it).idle() }
+            assertEquals(listOf("stay"), answers)
+
+            ask(wrapped)
+            ShadowAlertDialog.getLatestAlertDialog().getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+            android.os.Looper.getMainLooper().let { org.robolectric.Shadows.shadowOf(it).idle() }
+            assertEquals(listOf("stay", "leave"), answers)
+
+            ask(wrapped)
+            ShadowAlertDialog.getLatestAlertDialog().cancel()
+            android.os.Looper.getMainLooper().let { org.robolectric.Shadows.shadowOf(it).idle() }
+            assertEquals(listOf("stay", "leave", "stay"), answers)
+
+            ask(context)
+            assertEquals("a missing Activity must not trap navigation", listOf("stay", "leave", "stay", "leave"), answers)
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test fun aSecondSiteLeavePromptReplacesTheOldOneAndHostDisposalResolvesTheNewOne() {
+        val controller = Robolectric.buildActivity(Activity::class.java).setup()
+        try {
+            val host = MutableContextWrapper(controller.get())
+            val answers = mutableListOf<String>()
+            val prompt = SiteLeavePrompt()
+            prompt.ask(host, { answers += "leave first" }, { answers += "cancel first" })
+            val first = ShadowAlertDialog.getLatestAlertDialog()
+            assertTrue(first.isShowing)
+
+            prompt.ask(host, { answers += "leave second" }, { answers += "cancel second" })
+            val second = ShadowAlertDialog.getLatestAlertDialog()
+            assertFalse(first.isShowing)
+            assertTrue(second.isShowing)
+            assertEquals(listOf("cancel first"), answers)
+
+            prompt.close(continueNavigation = true)
+            assertFalse(second.isShowing)
+            assertEquals(listOf("cancel first", "leave second"), answers)
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
 
     @Test fun theOrdinaryArrowGoesBackAndThePrivateXStillAsks() {
         var goBackCalls = 0

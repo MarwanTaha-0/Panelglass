@@ -930,6 +930,10 @@
     <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
     <string name="reader_hidden_window">Diese Seite in einem versteckten Fenster vorbereiten</string>
     <string name="reader_hidden_window_refused">Diese Seite lässt sich nicht in einem versteckten Fenster zeichnen</string>
+    <string name="reader_site_leave_title">Diese Seite verlassen?</string>
+    <string name="reader_site_leave_body">Die Website meldet möglicherweise ungespeicherte Änderungen.</string>
+    <string name="reader_site_stay">Bleiben</string>
+    <string name="reader_site_leave">Verlassen</string>
     <string name="reader_hidden_window_queued">Wird bei der nächsten Übersetzung getestet</string>
     <string name="reader_hidden_window_testing">Verstecktes Fenster wird getestet…</string>
     <string name="reader_webview_update">Mit einem WebView-Update bekommt das Fenster sein eigenes.</string>

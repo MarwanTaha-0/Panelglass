@@ -913,6 +913,10 @@
     <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
     <string name="reader_hidden_window">このページを非表示ウィンドウで準備</string>
     <string name="reader_hidden_window_refused">このサイトは非表示ウィンドウで描画できません</string>
+    <string name="reader_site_leave_title">このページを離れますか？</string>
+    <string name="reader_site_leave_body">保存されていない変更がある可能性があります。</string>
+    <string name="reader_site_stay">とどまる</string>
+    <string name="reader_site_leave">離れる</string>
     <string name="reader_hidden_window_queued">次の翻訳で試します</string>
     <string name="reader_hidden_window_testing">隠しウィンドウを試しています…</string>
     <string name="reader_webview_update">WebView を更新すると、ウィンドウ専用のプロファイルになります。</string>

@@ -890,6 +890,10 @@
     <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
     <string name="reader_hidden_window">Prepare this page in a hidden window</string>
     <string name="reader_hidden_window_refused">This site cannot be drawn in a hidden window</string>
+    <string name="reader_site_leave_title">Leave this page?</string>
+    <string name="reader_site_leave_body">The site says you might have unsaved changes.</string>
+    <string name="reader_site_stay">Stay</string>
+    <string name="reader_site_leave">Leave</string>
     <string name="reader_hidden_window_queued">Will test on the next translation</string>
     <string name="reader_hidden_window_testing">Testing the hidden window…</string>
     <string name="reader_webview_update">Updating WebView gives the window one of its own.</string>
