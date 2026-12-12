@@ -219,26 +219,36 @@ class StudioBatchRunner @Inject constructor(
         replace: List<String> = emptyList(),
     ) {
         if (chapterIds.isEmpty()) return
-        val queue = BatchQueue.of(chapterIds, uniqueStamp(), sources)
-            .copy(folder = folder, sourceSeries = sourceSeries, beside = beside, replace = replace)
-        // A batch started while another is going waits its turn instead of replacing it. Replacing it used to cancel the
-        // running batch's driver and write the new queue over its record, which lost the rest of that batch outright.
-        //
-        // The room check and the claim are one step, for the same reason [finish] is: they used to be a [busy] read and
-        // then a write, and two starts - a batch from the screen and a retry read back from the record, say - could both
-        // find the room empty, the second replacing the first. [updateAndGet] decides on the value it is replacing and is
-        // retried if another writer got there first, so only one of them claims the empty queue and the other waits.
-        if (_queue.updateAndGet { cur -> if (cur?.active != true && job?.isActive != true) queue else cur } !== queue) {
-            // Added against the value it replaces, not to a copy read a moment earlier: two starts that overlapped each
-            // wrote back the list it had read, and the second one's batch went out of the queue, the waiting list and
-            // the record together. The hook is kept where that read used to be, and is now only a place for a test to
-            // stand; nothing can be lost there.
-            beforeWaitingAdd?.invoke()
-            _waiting.update { it + queue }
-            writeWaiting()
-            return
+        // The stamp and the batch carrying it are made one step: a stamp is read from the stamps in use, so a start that
+        // took its stamp and then queued a moment later could still hand out the same one to a start that read the list
+        // in between. Nothing under this lock suspends, and the drive is started outside it.
+        val started = synchronized(claimLock) {
+            val queue = BatchQueue.of(chapterIds, uniqueStamp(), sources)
+                .copy(folder = folder, sourceSeries = sourceSeries, beside = beside, replace = replace)
+            // A batch started while another is going waits its turn instead of replacing it. Replacing it used to cancel
+            // the running batch's driver and write the new queue over its record, which lost the rest of that batch
+            // outright.
+            //
+            // The room check and the claim are one step, for the same reason [finish] is: they used to be a [busy] read
+            // and then a write, and two starts - a batch from the screen and a retry read back from the record, say -
+            // could both find the room empty, the second replacing the first. [updateAndGet] decides on the value it is
+            // replacing and is retried if another writer got there first, so only one of them claims the empty queue
+            // and the other waits.
+            if (_queue.updateAndGet { cur -> if (cur?.active != true && job?.isActive != true) queue else cur } !== queue) {
+                // Added against the value it replaces, not to a copy read a moment earlier: two starts that overlapped
+                // each wrote back the list it had read, and the second one's batch went out of the queue, the waiting
+                // list and the record together. The hook is kept where that read used to be, and is now only a place for
+                // a test to stand; nothing can be lost there.
+                beforeWaitingAdd?.invoke()
+                _waiting.update { it + queue }
+                writeWaiting()
+                null
+            } else {
+                queue
+            }
         }
-        launchDrive(queue, resume = false)
+        if (started == null) return
+        launchDrive(started, resume = false)
     }
 
     /**
