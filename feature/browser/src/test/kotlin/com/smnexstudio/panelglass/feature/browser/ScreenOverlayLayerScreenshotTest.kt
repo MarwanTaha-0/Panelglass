@@ -124,6 +124,54 @@ class ScreenOverlayLayerScreenshotTest {
         assertTrue("$drawn pixels drawn; the part above the viewport was not cut away", drawn in 100_000..120_000)
     }
 
+    /**
+     * The case a reader meets most: he scrolls down and the next bubble sits below the fold. Patch C is at page 50,1440,
+     * so its top is at view y 2480 and its bottom at 2800, while the viewport ends at 2673: 193 of its 320 rows are on
+     * screen, and the rest must not be.
+     */
+    @Test
+    fun thePartOfAPatchBelowTheViewportIsNotDrawn() {
+        val green = 0xFF00FF00.toInt()
+        val bitmap = render(
+            ScreenSession(active = true, patches = listOf(patch(green, left = 50f, top = 1440f))),
+            name = "screen-overlay-cut-by-the-bottom",
+        )
+        // What the viewport holds of it, from its own height rather than from a number: 400 wide, and every row from the
+        // patch's top edge to the bottom of the viewport.
+        val top = 1_440 * zoom.toInt() - scrollY
+        assertTrue("the patch has to be partly on screen for this to test anything", top in 1 until bitmap.height)
+        val expected = 400 * (bitmap.height - top)
+        val drawn = count(bitmap) { it == green }
+        assertTrue("$drawn pixels drawn; 400x${bitmap.height - top} of it is on screen", drawn in (expected - 1_000)..(expected + 1_000))
+        assertEquals("the rows above its top edge were drawn too", WHITE, bitmap.getPixel(200, top - 80))
+    }
+
+    /** Wholly below the fold: nothing of it may be drawn, and the page's own pixels are what is there. */
+    @Test
+    fun aPatchEntirelyBelowTheViewportIsNotDrawn() {
+        val green = 0xFF00FF00.toInt()
+        val bitmap = render(
+            ScreenSession(active = true, patches = listOf(patch(green, left = 50f, top = 1_600f))),
+            name = "screen-overlay-below-the-viewport",
+        )
+        // Its top would be at view y 2800, past the 2673 the viewport has.
+        assertEquals("something was drawn for a patch that is wholly below the viewport", 0, count(bitmap) { it == green })
+        assertEquals("the page was not left as it was", WHITE, bitmap.getPixel(200, 2_600))
+    }
+
+    /** Wholly above it: the same, because a scroll past a bubble must not leave it painted over the page. */
+    @Test
+    fun aPatchEntirelyAboveTheViewportIsNotDrawn() {
+        val green = 0xFF00FF00.toInt()
+        val bitmap = render(
+            ScreenSession(active = true, patches = listOf(patch(green, left = 50f, top = 20f))),
+            name = "screen-overlay-above-the-viewport",
+        )
+        // Its bottom would be at view y -40, above the top of the viewport.
+        assertEquals("something was drawn for a patch that is wholly above the viewport", 0, count(bitmap) { it == green })
+        assertEquals("the page was not left as it was", WHITE, bitmap.getPixel(200, 50))
+    }
+
     private fun count(bitmap: Bitmap, test: (Int) -> Boolean): Int {
         var n = 0
         for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) if (test(bitmap.getPixel(x, y))) n++
