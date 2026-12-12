@@ -25,7 +25,9 @@ import java.io.File
  * credentials are not reachable from there at all, and a private page behind a login would keep them for the whole app.
  */
 @RunWith(RobolectricTestRunner::class)
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class PrivateWipePendingTest {
+    private val main = UnconfinedTestDispatcher()
     private val context: Application = ApplicationProvider.getApplicationContext()
 
     @Test
@@ -52,7 +54,7 @@ class PrivateWipePendingTest {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     @Test
     fun theStoreTheCloseRunsForgetsHttpAuthCredentials() = runBlocking<Unit> {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
+        Dispatchers.setMain(main)
         try {
             val db = WebViewDatabase.getInstance(context)
             db.setHttpAuthUsernamePassword("read.example", "Manga", "marwan", "secret")
@@ -65,6 +67,16 @@ class PrivateWipePendingTest {
                 db.getHttpAuthUsernamePassword("read.example", "Manga"),
             )
         } finally {
+            // A continuation already queued on the test dispatcher has to run before Main is swapped back: otherwise it
+            // dispatches into a dispatcher that is being replaced and fails with "Dispatchers.Main is used concurrently with
+            // setting it", which is how run 651 failed two tests in the export view-model class. Repeated, with a pause
+            // between, because a query still running on its own thread hands its result to Main after the first drain.
+            // A mitigation with a stated limit, not a proof.
+            repeat(3) {
+                main.scheduler.runCurrent()
+                main.scheduler.advanceUntilIdle()
+                Thread.sleep(20)
+            }
             Dispatchers.resetMain()
         }
     }

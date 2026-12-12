@@ -29,7 +29,14 @@ class TestViewModelsTest {
 
     @Before fun setUp() = Dispatchers.setMain(main)
     @After fun tearDown() {
-        main.scheduler.runCurrent()
+        // A continuation already queued on the test dispatcher has to run before Main is swapped back:
+        // otherwise it dispatches into a dispatcher being replaced and fails with "Dispatchers.Main is used
+        // concurrently with setting it" (run 651). Repeated with a pause between, and without advancing
+        // virtual time: advancing here would run work this test deliberately left pending.
+        repeat(3) {
+            main.scheduler.runCurrent()
+            Thread.sleep(20)
+        }
         Dispatchers.resetMain()
     }
 
