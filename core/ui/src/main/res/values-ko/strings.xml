@@ -1071,6 +1071,7 @@
     <string name="studio_trash_subtitle">%1$s 뒤 사라집니다</string>
     <string name="studio_trash_empty">휴지통이 비어 있습니다.</string>
     <string name="studio_trash_note">삭제한 만화, 챕터, 페이지는 여기서 %1$s 동안 기다립니다. %2$s를 넘으면 오래된 것부터 지워집니다.</string>
+    <string name="studio_trash_from_batch">끝난 배치가 여기에 남겼습니다. 이 챕터의 새 사본은 저장되지 않았습니다. 휴지통이 알아서 지웁니다.</string>
     <string name="studio_trash_total">휴지통 %1$s</string>
     <string name="studio_trash_deleted">%1$s에 삭제됨</string>
     <string name="studio_trash_restore">복원</string>

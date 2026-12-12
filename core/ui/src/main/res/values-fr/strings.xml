@@ -1098,6 +1098,7 @@
     <string name="studio_trash_subtitle">%1$s, puis c’est fini</string>
     <string name="studio_trash_empty">La corbeille est vide.</string>
     <string name="studio_trash_note">Un manga, un chapitre ou une page supprimés attendent ici %1$s. Au-delà de %2$s, les plus anciens partent d’abord.</string>
+    <string name="studio_trash_from_batch">Un lot terminé l’a laissé ici : il n’a enregistré aucune nouvelle copie de ce chapitre. La corbeille l’efface d’elle-même.</string>
     <string name="studio_trash_total">%1$s dans la corbeille</string>
     <string name="studio_trash_deleted">Supprimé le %1$s</string>
     <string name="studio_trash_restore">Restaurer</string>

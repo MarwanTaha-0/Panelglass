@@ -1248,6 +1248,7 @@
     <string name="studio_trash_subtitle">%1$s وبعدها تروح</string>
     <string name="studio_trash_empty">مفيش حاجة في السلة.</string>
     <string name="studio_trash_note">أي مانجا أو فصل أو صفحة تحذفها تستنى هنا %1$s. لو السلة عدّت %2$s، الأقدم يمشي الأول.</string>
+    <string name="studio_trash_from_batch">دفعة خلصت سابته هنا: محفوظش منها نسخة جديدة. السلة هتشيله لوحدها.</string>
     <string name="studio_trash_total">%1$s في السلة</string>
     <string name="studio_trash_deleted">اتحذفت %1$s</string>
     <string name="studio_trash_restore">استرجاع</string>

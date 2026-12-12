@@ -1098,6 +1098,7 @@
     <string name="studio_trash_subtitle">%1$s, फिर गायब</string>
     <string name="studio_trash_empty">बिन खाली है।</string>
     <string name="studio_trash_note">हटाया गया मांगा, अध्याय या पेज यहाँ %1$s रहता है। बिन %2$s से बड़ा होने पर सबसे पुराना पहले जाता है।</string>
+    <string name="studio_trash_from_batch">पूरा हुआ बैच इसे यहाँ छोड़ गया: उसने इस अध्याय की कोई नई कॉपी नहीं सहेजी। बिन इसे अपने आप हटा देगा।</string>
     <string name="studio_trash_total">बिन में %1$s</string>
     <string name="studio_trash_deleted">%1$s को हटाया गया</string>
     <string name="studio_trash_restore">बहाल करें</string>

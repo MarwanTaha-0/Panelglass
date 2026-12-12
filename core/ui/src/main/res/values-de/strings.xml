@@ -1098,6 +1098,7 @@
     <string name="studio_trash_subtitle">%1$s, dann weg</string>
     <string name="studio_trash_empty">Der Papierkorb ist leer.</string>
     <string name="studio_trash_note">Ein gelöschter Manga, ein Kapitel oder eine Seite bleibt %1$s hier. Wird der Papierkorb größer als %2$s, geht das Älteste zuerst.</string>
+    <string name="studio_trash_from_batch">Ein abgeschlossener Stapel hat es hier gelassen: Er hat keine neue Kopie dieses Kapitels gespeichert. Der Papierkorb räumt es von selbst ab.</string>
     <string name="studio_trash_total">%1$s im Papierkorb</string>
     <string name="studio_trash_deleted">Gelöscht am %1$s</string>
     <string name="studio_trash_restore">Wiederherstellen</string>

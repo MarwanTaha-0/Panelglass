@@ -36,6 +36,17 @@ data class TrashEntry(
     val dirs: List<String> = emptyList(),
     /** Whether the series' cover file is in the trash with it. */
     val cover: Boolean = false,
+    /**
+     * Whether a batch left this here rather than the user deleting it.
+     *
+     * A batch drops the working copy of every chapter it finishes. When the save folder is known to hold the chapter the
+     * copy goes outright; when it is not, the copy may be the only one, so it goes through the trash instead. The entry
+     * is the same shape either way, which is why it cannot say why it is there unless it is told.
+     *
+     * Optional with a default, so an index written before this field existed still reads: those entries come back with
+     * false, which is what every entry made before this was.
+     */
+    val fromSweep: Boolean = false,
 )
 
 /**

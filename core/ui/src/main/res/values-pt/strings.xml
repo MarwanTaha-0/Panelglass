@@ -1098,6 +1098,7 @@
     <string name="studio_trash_subtitle">%1$s e some</string>
     <string name="studio_trash_empty">A lixeira está vazia.</string>
     <string name="studio_trash_note">Um mangá, capítulo ou página excluídos ficam aqui por %1$s. Quando passa de %2$s, os mais antigos saem primeiro.</string>
+    <string name="studio_trash_from_batch">Um lote concluído deixou isto aqui: não guardou nenhuma cópia nova deste capítulo. A lixeira apaga sozinha.</string>
     <string name="studio_trash_total">%1$s na lixeira</string>
     <string name="studio_trash_deleted">Excluído em %1$s</string>
     <string name="studio_trash_restore">Restaurar</string>

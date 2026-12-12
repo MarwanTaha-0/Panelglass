@@ -1071,6 +1071,7 @@
     <string name="studio_trash_subtitle">%1$sแล้วหายไป</string>
     <string name="studio_trash_empty">ถังขยะว่าง</string>
     <string name="studio_trash_note">มังงะ ตอน หรือหน้าที่ลบไว้จะรออยู่ที่นี่ %1$s ถ้าเกิน %2$s ของเก่าจะออกก่อน</string>
+    <string name="studio_trash_from_batch">ชุดที่ทำงานเสร็จทิ้งไว้ที่นี่ เพราะไม่ได้บันทึกสำเนาใหม่ของตอนนี้ ถังขยะจะลบให้เอง</string>
     <string name="studio_trash_total">%1$s ในถังขยะ</string>
     <string name="studio_trash_deleted">ลบเมื่อ %1$s</string>
     <string name="studio_trash_restore">กู้คืน</string>

@@ -1074,6 +1074,7 @@
     <string name="studio_trash_subtitle">%1$s rồi mất</string>
     <string name="studio_trash_empty">Thùng rác trống.</string>
     <string name="studio_trash_note">Manga, chương hoặc trang đã xóa chờ ở đây %1$s. Khi vượt %2$s, cái cũ nhất đi trước.</string>
+    <string name="studio_trash_from_batch">Một lô đã xong để nó lại đây: không có bản sao mới nào của chương này được lưu. Thùng rác tự xóa nó.</string>
     <string name="studio_trash_total">%1$s trong thùng rác</string>
     <string name="studio_trash_deleted">Đã xóa %1$s</string>
     <string name="studio_trash_restore">Khôi phục</string>

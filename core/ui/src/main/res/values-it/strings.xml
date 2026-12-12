@@ -1098,6 +1098,7 @@
     <string name="studio_trash_subtitle">%1$s, poi sparisce</string>
     <string name="studio_trash_empty">Il cestino è vuoto.</string>
     <string name="studio_trash_note">Un manga, un capitolo o una pagina eliminati restano qui %1$s. Oltre %2$s se ne vanno prima i più vecchi.</string>
+    <string name="studio_trash_from_batch">Un lotto finito l’ha lasciato qui: non ha salvato una copia nuova di questo capitolo. Il cestino lo elimina da sé.</string>
     <string name="studio_trash_total">%1$s nel cestino</string>
     <string name="studio_trash_deleted">Eliminato il %1$s</string>
     <string name="studio_trash_restore">Ripristina</string>

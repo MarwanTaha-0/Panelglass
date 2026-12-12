@@ -264,8 +264,8 @@ class StudioRepository @Inject constructor(
      * already holds the same chapter: a trashed copy would be a second copy of the library, kept for fifteen days and
      * taking room from the entries he really deleted, which is the one thing the trash is not for.
      */
-    suspend fun deleteChapter(chapter: Chapter, forGood: Boolean = false) = trashLock.withLock {
-        withContext(NonCancellable + Dispatchers.IO) { deleteChapterLocked(chapter, forGood) }
+    suspend fun deleteChapter(chapter: Chapter, forGood: Boolean = false, fromSweep: Boolean = false) = trashLock.withLock {
+        withContext(NonCancellable + Dispatchers.IO) { deleteChapterLocked(chapter, forGood, fromSweep) }
     }
 
     /**
@@ -273,7 +273,7 @@ class StudioRepository @Inject constructor(
      *
      * [forGood] keeps nothing to restore, so it takes the one path here that does not go through the trash at all.
      */
-    private suspend fun deleteChapterLocked(chapter: Chapter, forGood: Boolean = false) {
+    private suspend fun deleteChapterLocked(chapter: Chapter, forGood: Boolean = false, fromSweep: Boolean = false) {
         if (forGood) return removeChapterForGood(chapter)
         val now = System.currentTimeMillis()
         val pages = dao.pages(chapter.id)
@@ -321,7 +321,7 @@ class StudioRepository @Inject constructor(
         index += TrashEntry(
             id = id, kind = TrashKind.CHAPTER, title = dao.manga(chapter.mangaId)?.title.orEmpty(),
             number = chapter.number, chapterTitle = chapter.title, deletedAt = now, bytes = files.trashBytes(id),
-            pages = pageCount, dirs = moved,
+            pages = pageCount, dirs = moved, fromSweep = fromSweep,
         )
         settle(index)
     }

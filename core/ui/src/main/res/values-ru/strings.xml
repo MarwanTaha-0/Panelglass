@@ -1154,6 +1154,7 @@
     <string name="studio_trash_subtitle">%1$s, потом исчезнет</string>
     <string name="studio_trash_empty">Корзина пуста.</string>
     <string name="studio_trash_note">Удалённая манга, глава или страница ждёт здесь %1$s. Если корзина больше %2$s, первым уходит самое старое.</string>
+    <string name="studio_trash_from_batch">Завершённая очередь оставила это здесь: новая копия этой главы не сохранилась. Корзина уберёт это сама.</string>
     <string name="studio_trash_total">%1$s в корзине</string>
     <string name="studio_trash_deleted">Удалено %1$s</string>
     <string name="studio_trash_restore">Восстановить</string>
