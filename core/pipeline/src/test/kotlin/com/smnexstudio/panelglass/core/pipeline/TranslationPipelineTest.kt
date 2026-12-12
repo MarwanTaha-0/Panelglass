@@ -205,9 +205,11 @@ class TranslationPipelineTest {
     private suspend fun run(
         bmp: Bitmap = page(), c: TranslateConfig = cfg, roi: RegionOfInterest? = null, bypass: Boolean = false,
         privatePage: Boolean = false,
+        /** The pipeline to run on: the suite's own, or one built with a store that fails. */
+        p: TranslationPipeline = pipeline,
     ): Pair<Result<com.smnexstudio.panelglass.core.model.PageResult>, List<Patch>> {
         val patches = mutableListOf<Patch>()
-        val r = pipeline.translate(ImageSource.Native(bmp), c, imageId = "img", roi = roi, bypassCache = bypass, privatePage = privatePage) { patches += it }
+        val r = p.translate(ImageSource.Native(bmp), c, imageId = "img", roi = roi, bypassCache = bypass, privatePage = privatePage) { patches += it }
         return r to patches
     }
 
@@ -409,6 +411,53 @@ class TranslationPipelineTest {
         assertEquals(SkipReason.NO_REGIONS, r.getOrThrow().skippedReason)
         assertEquals(0, runner.calls)
         assertTrue(textBox.area > 0)
+    }
+
+    /**
+     * A second viewport can start before the last one finished, so two runs of one page share a cache key and both
+     * write it. Both must return their patches and the page must end up cached: a write lost to the second run is a
+     * page translated again every time the reader scrolls back to it.
+     */
+    @Test fun twoRunsOfOnePageAtOnceBothFinishAndThePageIsCached() = runBlocking<Unit> {
+        val runner = EchoRunner().also { useRunner(it) }
+        val bmp = page()
+        val first = async(Dispatchers.Default) { run(bmp) }
+        val second = async(Dispatchers.Default) { run(bmp) }
+        val (ra, pa) = first.await()
+        val (rb, pb) = second.await()
+        assertTrue("the first run failed: ${ra.exceptionOrNull()}", ra.isSuccess)
+        assertTrue("the second run failed: ${rb.exceptionOrNull()}", rb.isSuccess)
+        assertTrue("both runs drew their patches", pa.isNotEmpty() && pb.isNotEmpty())
+        assertEquals("both runs saw the same page", ra.getOrThrow().regionCount, rb.getOrThrow().regionCount)
+        assertTrue("the engine answered at least one of them", runner.calls >= 1)
+        // The key the pipeline writes under is present: neither run's write was dropped.
+        awaitCached(bmp)
+    }
+
+    /**
+     * A page whose cache write fails still reaches the reader with its patches, and nothing is cached: the next call
+     * translates again rather than serving a page that was never written. This is the consequence of the encoder
+     * refusing a page, and of a process dying between the draw and the write.
+     */
+    @Test fun aPageWhoseCacheWriteFailsIsStillReturnedAndIsNotCached() = runBlocking<Unit> {
+        val runner = EchoRunner().also { useRunner(it) }
+        // "blocked" is a regular file, so the folder beneath it can never be created and every write into it fails.
+        val blocked = File(root, "blocked").apply { writeText("not a directory") }
+        val broken = PatchCache(File(blocked, "patches"))
+        val p = TranslationPipeline(
+            context, detector, RegionRenderer(TextEraser(), PatchEncoder()),
+            BatchingTranslator(registry, SfxDictionary(context), SfxCacheRepository(db)),
+            broken, broken, glossary, registry, StageGates(),
+        )
+        val bmp = page()
+        val (r1, patches) = run(bmp, p = p)
+        assertTrue("a failed cache write must not fail the page: ${r1.exceptionOrNull()}", r1.isSuccess)
+        assertTrue("the patches still reached the reader", patches.isNotEmpty())
+        p.awaitCacheWrites()
+        assertEquals("nothing was cached", emptyList<File>(), filesIn("blocked/patches"))
+        val (r2, _) = run(bmp, p = p)
+        assertFalse("a page that was never written must not come back as cached", r2.getOrThrow().fromCache)
+        assertEquals("the engine was asked twice", 2, runner.calls)
     }
 
     private companion object {
