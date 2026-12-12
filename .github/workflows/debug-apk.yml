@@ -454,11 +454,15 @@ jobs:
           # call: the filter took on :feature:browser and left :feature:studio unfiltered, so this job ran the whole
           # studio suite - "576 tests completed" in run 479's log - and lost two runs (479, 483) to a studio test that
           # has nothing to do with drawing a screen. Each module is asked for its own classes, in its own call.
+          #
+          # The gate screen only, as it was before: drawing every *ScreenshotTest on every push cost nine minutes a run,
+          # and the rest of the screens are drawn nightly instead (screenshots-nightly.yml), which is where a picture
+          # that only matters once a day belongs.
           for attempt in 1 2 3 4 5 6; do
             drew=1
             ./gradlew :feature:studio:testDebugUnitTest \
                 ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
-                --tests '*ScreenshotTest*' \
+                --tests '*GateScreenshotTest*' \
                 --no-configuration-cache --stacktrace \
                 -Dorg.gradle.internal.repository.max.retries=10 \
                 -Dorg.gradle.internal.repository.initial.backoff=3000 || drew=0
