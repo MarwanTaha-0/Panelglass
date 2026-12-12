@@ -39,7 +39,31 @@ class SiteRepository @Inject constructor(
         return db.sites().upsert(site.copy(sortOrder = order))
     }
 
-    suspend fun update(site: Site) = db.sites().update(site)
+    /**
+     * Writes [site], and takes its glossary and its notes with it when the edit moved the series' scope.
+     *
+     * Both are filed under the site's host and path ([Site.seriesKeyFor]), which is what the reader looks them up by.
+     * An address edited to another series - or another host - would leave them under a key nothing can reach again, and
+     * the delete that comes later would look for them under the new key and miss them, so the edit would quietly cost
+     * him every name and note he typed for that series. They move in the same transaction as the site: an edit cannot
+     * leave the two apart, and a site whose scope did not move costs nothing.
+     *
+     * The host's standing "always allow" answer and its prepare-ahead verdicts are deliberately not moved with it. They
+     * are answers about a host, and a site that moves to another host was never allowed there; the old host keeps its
+     * answer only while another saved site still covers it, which [delete] already decides for the other direction.
+     */
+    suspend fun update(site: Site) {
+        db.withTransaction {
+            val before = db.sites().byId(site.id) ?: return@withTransaction db.sites().update(site)
+            val from = Site.seriesKeyFor(before)
+            val to = Site.seriesKeyFor(site)
+            db.sites().update(site)
+            if (from != to) {
+                db.glossary().moveSeries(from, to)
+                db.seriesNotes().move(from, to)
+            }
+        }
+    }
 
     /**
      * Removes [site], and with it the memory that was scoped to it: its glossary, its notes, its prepare-ahead

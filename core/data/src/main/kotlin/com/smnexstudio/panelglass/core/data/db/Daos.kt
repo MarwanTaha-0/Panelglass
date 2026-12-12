@@ -154,6 +154,16 @@ interface GlossaryDao {
     @Query("DELETE FROM glossary WHERE seriesKey = :seriesKey")
     suspend fun deleteSeries(seriesKey: String)
 
+    /**
+     * Re-files one series' terms under [to]. The key is the site's host and path, so an edited address moves it, and
+     * rows left behind would be unreachable - and a later delete would look for them under the new key and miss them.
+     *
+     * `OR REPLACE` because the target key may already hold a term for the same source: the moved row is the one that
+     * was just edited into place, so it wins rather than failing the whole edit.
+     */
+    @Query("UPDATE OR REPLACE glossary SET seriesKey = :to WHERE seriesKey = :from")
+    suspend fun moveSeries(from: String, to: String)
+
     @Delete
     suspend fun delete(entry: GlossaryEntry)
 }
@@ -175,6 +185,10 @@ interface SeriesNotesDao {
 
     @Query("DELETE FROM series_notes WHERE seriesKey = :seriesKey")
     suspend fun delete(seriesKey: String)
+
+    /** The notes of one series, re-filed under [to] with the site they belong to. */
+    @Query("UPDATE OR REPLACE series_notes SET seriesKey = :to WHERE seriesKey = :from")
+    suspend fun move(from: String, to: String)
 }
 
 /** How many sound-effect translations the cache keeps, and how long one may stay. */
