@@ -7,6 +7,7 @@ import com.smnexstudio.panelglass.feature.studio.source.ComicInfoXml
 import com.smnexstudio.panelglass.feature.studio.source.SaveDestination
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -345,7 +346,12 @@ class StudioExporter @Inject constructor(
         mangaId: Long, chapterIds: List<Long>, uri: String?, format: ExportFormat, quality: PageQuality,
         content: ExportContent = ExportContent.TRANSLATED, foreign: ForeignChoice? = null,
     ) {
-        if (job?.isActive == true || chapterIds.isEmpty()) return
+        if (chapterIds.isEmpty()) return
+        if (job?.isActive == true) return
+        // A cancelled job that is still unwinding is not active and is still writing: it has pages of its own to finish
+        // and part files under the names this export is about to use. Joining it first is what keeps two writers off
+        // the same chapter.
+        job?.cancelAndJoin()
         if (inABatch(chapterIds)) {
             _run.value = ExportRun(
                 mangaId, chapterIds, ExportPhase.FAILED, format, quality, content,
@@ -495,6 +501,12 @@ class StudioExporter @Inject constructor(
             }
             val mangaDir = target.folder(target.root, mangaName)
             for ((ci, chapter) in chapters.withIndex()) {
+                // Asked again per chapter, not only at the start: a batch can begin while this export is running, and
+                // the one-way guard let both write the same chapter at once. This stops before the chapter it would
+                // have touched next, leaving what is already written where it is.
+                if (chapter.id in heldChapters()) {
+                    return set(state.copy(phase = ExportPhase.FAILED, error = ExportError.BATCH_RUNNING))
+                }
                 val pages = pagesOf.getValue(chapter.id)
                 val pos = order.indexOf(chapter) + 1
                 val tgt = chapter.language ?: manga.tgtLang

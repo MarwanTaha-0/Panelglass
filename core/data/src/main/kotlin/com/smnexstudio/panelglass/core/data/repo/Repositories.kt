@@ -13,6 +13,8 @@ import com.smnexstudio.panelglass.core.model.SfxCacheEntry
 import com.smnexstudio.panelglass.core.model.SfxKeyChapter
 import com.smnexstudio.panelglass.core.model.Site
 import com.smnexstudio.panelglass.core.model.TranslationNotes
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -97,8 +99,13 @@ class SiteRepository @Inject constructor(
             val saved = NavigationAllowList.siteOf(other.host)
             saved == site || site.endsWith("." + saved)
         }
-        if (!covered) allowedHosts.forget(host)
-        if (!covered) settings?.forgetPrefetchVerdicts(host)
+        // Outside the transaction and inside NonCancellable: the row, the glossary and the notes are gone by now, so a
+        // cancellation between them and these two lines left a deleted site whose host the reader still allowed, and
+        // whose prepare-ahead verdicts outlived it. What is decided here is unchanged.
+        withContext(NonCancellable) {
+            if (!covered) allowedHosts.forget(host)
+            if (!covered) settings?.forgetPrefetchVerdicts(host)
+        }
     }
 
     suspend fun setPinned(site: Site, pinned: Boolean) = db.sites().update(site.copy(pinned = pinned))
