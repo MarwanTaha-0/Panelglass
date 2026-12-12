@@ -315,22 +315,22 @@ class StudioExporter @Inject constructor(
         val clean = content == ExportContent.CLEAN
         val target = targets.open(uri) ?: return@withContext emptyList()
         val manga = repo.getManga(mangaId) ?: return@withContext emptyList()
-        runCatching {
-            // The folder walk below is the destination's own listing: one binder call per chapter folder, and one per
-            // page folder under it when the export writes images.
-            val dir = target.find(target.root, ExportNames.mangaFolder(manga))?.takeIf { it.isDir }
-                ?: return@runCatching emptyList()
-            val order = repo.chapterList(mangaId)
-            val inDir = target.list(dir.id)
-            chapterIds.filter { id ->
-                val c = order.firstOrNull { it.id == id } ?: return@filter false
-                val pos = order.indexOf(c) + 1
-                if (format == ExportFormat.IMAGES) {
-                    val sub = inDir.firstOrNull { it.isDir && it.name == ExportNames.chapterFolder(c, pos, clean) }
-                    sub != null && target.list(sub.id).isNotEmpty()
-                } else inDir.any { !it.isDir && it.name == ExportNames.archiveFile(c, pos, format, clean) }
-            }
-        }.getOrDefault(emptyList())
+        // The folder walk below is the destination's own listing: one binder call per chapter folder, and one per page
+        // folder under it when the export writes images. A walk that fails is not an empty folder: swallowing it here
+        // made the confirm step promise "nothing will be replaced" about a folder it could not read, and the export then
+        // wrote over the files it had said it would not touch. It throws, and the plan says the folder could not be read.
+        val dir = target.find(target.root, ExportNames.mangaFolder(manga))?.takeIf { it.isDir }
+            ?: return@withContext emptyList()
+        val order = repo.chapterList(mangaId)
+        val inDir = target.list(dir.id)
+        chapterIds.filter { id ->
+            val c = order.firstOrNull { it.id == id } ?: return@filter false
+            val pos = order.indexOf(c) + 1
+            if (format == ExportFormat.IMAGES) {
+                val sub = inDir.firstOrNull { it.isDir && it.name == ExportNames.chapterFolder(c, pos, clean) }
+                sub != null && target.list(sub.id).isNotEmpty()
+            } else inDir.any { !it.isDir && it.name == ExportNames.archiveFile(c, pos, format, clean) }
+        }
     }
 
     /**
