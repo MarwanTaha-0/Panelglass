@@ -104,13 +104,13 @@ class RunGateTest {
         val seen = mutableListOf<PauseReason?>()
         val batchRun = async(Dispatchers.Default) { gate.await(gemini, batch = true) { synchronized(seen) { seen += it } } }
         withTimeout(5_000) { while (synchronized(seen) { seen.isEmpty() }) delay(10) }
-        assertEquals("the batch is held", listOf(PauseReason.USER), synchronized(seen) { seen.toList() })
+        assertEquals(listOf(PauseReason.USER), synchronized(seen) { seen.toList() }, "the batch is held")
 
         // The same moment, a chapter of his own: it is not the batch's, so nothing holds it.
         val mine = mutableListOf<PauseReason?>()
         withTimeout(5_000) { gate.await(gemini, batch = false) { synchronized(mine) { mine += it } } }
-        assertTrue("his own chapter is not held by the batch's pause", synchronized(mine) { mine.isEmpty() })
-        assertTrue("and the batch's pause is still there", gate.userPaused.value)
+        assertTrue(synchronized(mine) { mine.isEmpty() }, "his own chapter is not held by the batch's pause")
+        assertTrue(gate.userPaused.value, "and the batch's pause is still there")
 
         gate.setUserPaused(false)
         withTimeout(5_000) { batchRun.await() }
