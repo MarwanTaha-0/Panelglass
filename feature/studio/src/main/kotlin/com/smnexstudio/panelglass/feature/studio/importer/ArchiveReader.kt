@@ -440,7 +440,10 @@ private fun zip64Entries(channel: SeekableByteChannel, at: Long): Long? = try {
  * arithmetic cannot be checked here and only the comment length is required.
  */
 private fun eocdRecord(bytes: ByteArray, read: Int, base: Long): Int? {
-    for (at in read - EOCD_MIN downTo 0) {
+    // Forward, and the first record that closes the file wins. The real record always comes before anything its own
+    // comment can carry, so a comment holding a self-consistent fake record is never examined first - searching back
+    // from the end examined it before the real one and answered for it.
+    for (at in 0..read - EOCD_MIN) {
         if (le32(bytes, at) != EOCD_SIG) continue
         if (at + EOCD_MIN + le16(bytes, at + 20) != read) continue
         val directorySize = le32(bytes, at + 12).toLong() and 0xFFFFFFFFL
