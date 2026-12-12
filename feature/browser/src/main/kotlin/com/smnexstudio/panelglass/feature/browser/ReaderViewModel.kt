@@ -1462,14 +1462,26 @@ class ReaderViewModel @Inject constructor(
             // The page is asked for only once both switches are set (see [readThenLoad]): the client hides a page's own
             // ad boxes as that page starts, and a load issued first ran the first page on the defaults whatever the
             // site said, so "stop hiding ad boxes here" did not hold for the page the reader opened on.
-            val first = readThenLoad(
-                read = { withContext(Dispatchers.IO) { FirstPage(settingsRepo.current(), siteFor(initialUrl)) } },
-                apply = { page ->
-                    client.adBlockEnabled = page.adBlock
-                    client.hideAdBoxes = page.hideBoxes
-                },
-                load = { if (initialUrl.isNotEmpty()) webView.loadUrl(initialUrl) },
-            )
+            // A settings file that cannot be read must not close the reader. readThenLoad asks for the page before it
+            // rethrows, so by the time this catches, the page is already on its way: the reader opens on the switches
+            // the client holds and onPageStarted resolves the site and its config for the page that arrives. Letting
+            // the failure out of a viewModelScope.launch is an uncaught exception, which is the app closing on a page
+            // it had just opened.
+            val first = try {
+                readThenLoad(
+                    read = { withContext(Dispatchers.IO) { FirstPage(settingsRepo.current(), siteFor(initialUrl)) } },
+                    apply = { page ->
+                        client.adBlockEnabled = page.adBlock
+                        client.hideAdBoxes = page.hideBoxes
+                    },
+                    load = { if (initialUrl.isNotEmpty()) webView.loadUrl(initialUrl) },
+                )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("ReaderViewModel", "first page: settings unreadable (${e.javaClass.simpleName})")
+                return@launch
+            }
             val s = first.settings
             val site = first.site
             val adBlock = first.adBlock
