@@ -42,6 +42,7 @@ import com.smnexstudio.panelglass.core.ocr.LamaStore
 import com.smnexstudio.panelglass.core.engine.mt.PackState
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
+import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.NetworkKind
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.CustomEndpoint
@@ -226,6 +227,16 @@ class SettingsViewModel @Inject constructor(
     /** Set when the user picked a keyed engine that has no key yet; the screen opens the key sheet for it. */
     private val _needsKey = MutableStateFlow<EngineId?>(null)
     val needsKey: StateFlow<EngineId?> = _needsKey
+
+    /** Which of the two choices that pick was for, so saving the key completes the choice he was making. */
+    private var needsKeyTarget = EngineTarget.BROWSING
+
+    /**
+     * Which choice the Try box tests: the one he picked last on this page, browsing until he picks anything. So the
+     * batch engine can be checked too, instead of a test that always answered about the reader's engine.
+     */
+    var tryTarget: EngineTarget = EngineTarget.BROWSING
+        private set
 
     private var tryJob: Job? = null
 
@@ -699,10 +710,24 @@ class SettingsViewModel @Inject constructor(
         loadStorage()
     }
 
-    /** Explicit provider choice. A keyed engine without a key is not selected; the key sheet is requested instead. */
-    fun selectEngine(id: EngineId) = viewModelScope.launch {
-        if (id.needsKey && !registry.hasKey(id)) { _needsKey.value = id; return@launch }
-        repo.setEngine(id)
+    /**
+     * Explicit provider choice for one of the two engines: the browsing one the reader translates with, or the batch
+     * one the Studio does. A keyed engine without a key is not selected; the key sheet is requested instead, and saving
+     * the key there completes this same choice.
+     */
+    fun selectEngine(target: EngineTarget, id: EngineId): Job {
+        // Set here, not inside the coroutine: a Try tapped straight after this pick must already be about it.
+        tryTarget = target
+        return viewModelScope.launch {
+            if (id.needsKey && !registry.hasKey(id)) { needsKeyTarget = target; _needsKey.value = id; return@launch }
+            repo.setEngine(target, id)
+        }
+    }
+
+    /** The engine a choice is set to right now. */
+    fun engineFor(target: EngineTarget, s: Settings = settings.value): EngineId = when (target) {
+        EngineTarget.BROWSING -> s.readerEngineId
+        EngineTarget.BATCHES -> s.batchEngineId
     }
 
     fun clearNeedsKey() { _needsKey.value = null }
@@ -730,7 +755,7 @@ class SettingsViewModel @Inject constructor(
             if (key != null) registry.setKey(id, key)
             if (model != null && id.hasModel) repo.setModel(id, model)
             if (normalizedBaseUrl != null) repo.setCustomBaseUrl(normalizedBaseUrl)
-            if (completesSelection) repo.setEngine(id)
+            if (completesSelection) repo.setEngine(needsKeyTarget, id)
         }
     }
 
@@ -820,13 +845,14 @@ class SettingsViewModel @Inject constructor(
         tryJob = viewModelScope.launch {
             _tryState.update { it.copy(running = true, output = null, via = null, failure = null) }
             val s = settings.value
-            val engine = when (val r = registry.resolveSelected()) {
+            val id = engineFor(tryTarget, s)
+            val engine = when (val r = registry.resolve(id)) {
                 is EngineResolution.Failed -> { _tryState.update { it.copy(running = false, failure = r.failure) }; return@launch }
                 is EngineResolution.Ready -> r.engine
             }
             val req = TranslateRequest(listOf(RegionItem(0, "try", RegionKind.ENCLOSED, text)), s.defaultSourceLang, s.defaultTargetLang)
             try {
-                val out = (if (engine.id.isLocalLlm) registry.translate(req) else kotlinx.coroutines.withTimeoutOrNull(tryTimeoutMs) { registry.translate(req) })
+                val out = (if (engine.id.isLocalLlm) registry.translate(req, id) else kotlinx.coroutines.withTimeoutOrNull(tryTimeoutMs) { registry.translate(req, id) })
                     ?: run {
                         _tryState.update { it.copy(running = false, failure = EngineFailure.Network(engine.id, NetworkKind.TIMEOUT)) }
                         return@launch
@@ -838,7 +864,7 @@ class SettingsViewModel @Inject constructor(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _tryState.update { it.copy(running = false, failure = EngineFailure.Unavailable(s.engineId)) }
+                _tryState.update { it.copy(running = false, failure = EngineFailure.Unavailable(id)) }
             }
         }
     }

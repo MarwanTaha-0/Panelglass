@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.Lang
 import kotlinx.coroutines.CompletableDeferred
@@ -77,18 +78,20 @@ class SettingsViewModelTest {
 
     private fun vm() = rig.vm()
 
-    private suspend fun engineBecomes(id: EngineId) = withTimeout(5_000) { settings.settings.first { it.engineId == id } }
+    private suspend fun engineBecomes(id: EngineId) = withTimeout(5_000) { settings.settings.first { it.readerEngineId == id } }
+
+    private suspend fun batchEngineBecomes(id: EngineId) = withTimeout(5_000) { settings.settings.first { it.batchEngineId == id } }
 
     @Test fun aKeyedEngineWithoutAKeyOpensItsSheetAndKeepsTheSelection() = runBlocking<Unit> {
         val vm = vm()
-        vm.selectEngine(EngineId.GEMINI).join()
+        vm.selectEngine(EngineTarget.BROWSING, EngineId.GEMINI).join()
         assertEquals(EngineId.GEMINI, vm.needsKey.value)
-        assertEquals(EngineId.GOOGLE, settings.current().engineId)
+        assertEquals(EngineId.GOOGLE, settings.current().readerEngineId)
     }
 
     @Test fun savingTheKeyFromThatSheetCompletesTheSelection() = runBlocking<Unit> {
         val vm = vm()
-        vm.selectEngine(EngineId.GEMINI).join()
+        vm.selectEngine(EngineTarget.BROWSING, EngineId.GEMINI).join()
         vm.saveEngineConfig(EngineId.GEMINI, "invented-key", "gemini-flash-latest")
         engineBecomes(EngineId.GEMINI)
         assertTrue(registry.hasKey(EngineId.GEMINI))
@@ -99,29 +102,65 @@ class SettingsViewModelTest {
     /** Closing the sheet first (or only changing the model) is not a choice of engine. */
     @Test fun aSheetClosedWithoutAKeySelectsNothing() = runBlocking<Unit> {
         val vm = vm()
-        vm.selectEngine(EngineId.GEMINI).join()
+        vm.selectEngine(EngineTarget.BROWSING, EngineId.GEMINI).join()
         vm.clearNeedsKey()
         vm.saveEngineConfig(EngineId.GEMINI, null, "gemini-flash-latest")
         withTimeout(5_000) { settings.settings.first { it.models[EngineId.GEMINI] == "gemini-flash-latest" } }
-        assertEquals(EngineId.GOOGLE, settings.current().engineId)
+        assertEquals(EngineId.GOOGLE, settings.current().readerEngineId)
     }
 
     @Test fun anEngineThatNeedsNoKeyIsSelectedAtOnce() = runBlocking<Unit> {
         val vm = vm()
-        vm.selectEngine(EngineId.QWEN15_LOCAL).join()
-        assertEquals(EngineId.QWEN15_LOCAL, settings.current().engineId)
+        vm.selectEngine(EngineTarget.BROWSING, EngineId.QWEN15_LOCAL).join()
+        assertEquals(EngineId.QWEN15_LOCAL, settings.current().readerEngineId)
         assertNull(vm.needsKey.value)
+    }
+
+    /** The two choices are two: picking a batch engine leaves the browsing engine where it was, and the other way round. */
+    @Test fun theBatchChoiceIsNotTheBrowsingChoice() = runBlocking<Unit> {
+        val vm = vm()
+        vm.selectEngine(EngineTarget.BATCHES, EngineId.QWEN15_LOCAL).join()
+        batchEngineBecomes(EngineId.QWEN15_LOCAL)
+        assertEquals(EngineId.GOOGLE, settings.current().readerEngineId, "the reader's engine is untouched")
+        vm.selectEngine(EngineTarget.BROWSING, EngineId.GOOGLE).join()
+        assertEquals(EngineId.QWEN15_LOCAL, settings.current().batchEngineId, "the batch engine is untouched")
+    }
+
+    /** A keyed batch engine with no key asks for the key, and saving it completes the batch choice, not the browsing one. */
+    @Test fun aKeyedBatchEngineCompletesTheBatchChoice() = runBlocking<Unit> {
+        val vm = vm()
+        vm.selectEngine(EngineTarget.BATCHES, EngineId.GEMINI).join()
+        assertEquals(EngineId.GEMINI, vm.needsKey.value)
+        vm.saveEngineConfig(EngineId.GEMINI, "invented-key", "gemini-flash-latest")
+        batchEngineBecomes(EngineId.GEMINI)
+        assertEquals(EngineId.GOOGLE, settings.current().readerEngineId, "saving a key does not move the reader's engine")
+    }
+
+    /** Try answers about the choice he picked last: the batch engine can be checked without changing what the reader uses. */
+    @Test fun theTryBoxTestsTheChoiceLastPicked() = runBlocking<Unit> {
+        val vm = vm()
+        vm.setTryInput("invented line")
+        assertEquals(EngineTarget.BROWSING, vm.tryTarget, "browsing until he picks anything")
+        vm.tryTranslate()
+        withTimeout(5_000) { vm.tryState.first { !it.running && it.output != null } }
+
+        vm.selectEngine(EngineTarget.BATCHES, EngineId.GOOGLE).join()
+        assertEquals(EngineTarget.BATCHES, vm.tryTarget)
+        assertEquals(EngineId.GOOGLE, vm.engineFor(EngineTarget.BATCHES))
+        vm.tryTranslate()
+        val s = withTimeout(5_000) { vm.tryState.first { !it.running && it.output != null } }
+        assertEquals("EN(invented line)", s.output)
     }
 
     /** The selection is left alone; it resolves to MissingKey until a key is saved again. */
     @Test fun removingAKeyKeepsTheSelection() = runBlocking<Unit> {
         val vm = vm()
         registry.setKey(EngineId.GEMINI, "invented-key")
-        vm.selectEngine(EngineId.GEMINI).join()
+        vm.selectEngine(EngineTarget.BROWSING, EngineId.GEMINI).join()
         engineBecomes(EngineId.GEMINI)
         vm.removeKey(EngineId.GEMINI)
         withTimeout(5_000) { while (registry.hasKey(EngineId.GEMINI)) kotlinx.coroutines.yield() }
-        assertEquals(EngineId.GEMINI, settings.current().engineId)
+        assertEquals(EngineId.GEMINI, settings.current().readerEngineId)
     }
 
     @Test fun plannedEnginesAndModelsThisPhoneCannotHoldAreNotOffered() {
@@ -137,7 +176,7 @@ class SettingsViewModelTest {
 
     /** The Try box with a keyed engine and no key: a typed failure, no request, no other engine. */
     @Test fun theTryBoxWithoutAKeyFailsTypedWithoutARequest() = runBlocking<Unit> {
-        settings.setEngine(EngineId.GEMINI)
+        settings.setReaderEngine(EngineId.GEMINI)
         val vm = vm()
         vm.setTryInput("invented line")
         vm.tryTranslate()
@@ -163,7 +202,7 @@ class SettingsViewModelTest {
     @Test fun savingAnotherModelClearsTheTryBoxAndCancelStopsIt() = runBlocking<Unit> {
         val vm = vm() // the rig builds its registry here
         registry.setKey(EngineId.GEMINI, "invented-key")
-        settings.setEngine(EngineId.GEMINI)
+        settings.setReaderEngine(EngineId.GEMINI)
         vm.setTryInput("invented line")
         vm.tryTranslate()
         val failed = withTimeout(5_000) { vm.tryState.first { !it.running && it.failure != null } }

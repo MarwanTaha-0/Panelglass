@@ -191,7 +191,7 @@ class HttpFailureWireTest {
     private suspend fun registry(gemini: GeminiEngine): EngineRegistry {
         val s = support()
         val locals = LocalEngines(context, ModelStores(context, SystemDownloads(context)))
-        settings.setEngine(EngineId.GEMINI)
+        settings.setReaderEngine(EngineId.GEMINI)
         return EngineRegistry(
             locals, gemini, com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine(s, keys, settings),
             DeepLEngine(s, keys),

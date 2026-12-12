@@ -29,19 +29,30 @@ class StartupTasksTest {
 
     @Test fun someoneWhoNeverChoseAndHasQwenStaysOnQwen() = runBlocking {
         tasks(qwen = true).run()
-        assertEquals(EngineId.QWEN15_LOCAL, settings.current().engineId)
+        // Both choices, because both were one engine when that install last chose: an update changes nothing.
+        assertEquals(EngineId.QWEN15_LOCAL, settings.current().readerEngineId)
+        assertEquals(EngineId.QWEN15_LOCAL, settings.current().batchEngineId)
     }
 
     @Test fun anExplicitChoiceIsNeverChanged() = runBlocking {
-        settings.setEngine(EngineId.GOOGLE)
+        settings.setReaderEngine(EngineId.GOOGLE)
         tasks(qwen = true).run()
-        assertEquals(EngineId.GOOGLE, settings.current().engineId)
+        assertEquals(EngineId.GOOGLE, settings.current().readerEngineId)
     }
 
     @Test fun withoutQwenTheDefaultAppliesAndNothingIsWritten() = runBlocking {
         tasks(qwen = false).run()
-        assertEquals(EngineId.GOOGLE, settings.current().engineId)
+        assertEquals(EngineId.GOOGLE, settings.current().readerEngineId)
         assertFalse(settings.hasEngineChoice())
+    }
+
+    /** The one engine an older version stored is what both choices start as, and nothing else changes. */
+    @Test fun theOldSingleChoiceSeedsBoth() = runBlocking {
+        settings.setBothEngines(EngineId.GOOGLE)
+        tasks(qwen = true).run()
+        assertEquals(EngineId.GOOGLE, settings.current().readerEngineId)
+        assertEquals(EngineId.GOOGLE, settings.current().batchEngineId)
+        assertTrue(settings.hasEngineChoice())
     }
 
     /** Before the first-open setup is answered nothing is downloaded: the user sees the list and its size first. */

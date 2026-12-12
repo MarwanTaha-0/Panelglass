@@ -20,10 +20,10 @@ data class Site(
     /**
      * The engine this site would translate with, kept and deliberately **not applied**.
      *
-     * The owner's call (2026-12-11) is one engine for the whole app, so `Settings.resolve` ignores this and
-     * [Settings.engineId] is what runs. It is not dead code to delete and not a bug to wire up: no screen sets it, the
-     * only way a site carries one is a backup restored from an older build, and that file keeps carrying it. Making it
-     * do something again is the owner's decision, not a tidy-up.
+     * The owner's call (2026-12-11) is that no site chooses its engine, so `Settings.resolve` ignores this and
+     * [Settings.readerEngineId] is what runs. It is not dead code to delete and not a bug to wire up: no screen sets it,
+     * the only way a site carries one is a backup restored from an older build, and that file keeps carrying it. Making
+     * it do something again is the owner's decision, not a tidy-up.
      */
     val engineId: EngineId? = null,
     val adBlockEnabled: Boolean = true,

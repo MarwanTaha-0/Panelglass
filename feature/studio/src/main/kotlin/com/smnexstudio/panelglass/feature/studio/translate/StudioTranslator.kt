@@ -239,7 +239,10 @@ class StudioTranslator @Inject constructor(
         if (_runs.value[chapterId]?.active != true) _runs.update { it - chapterId }
     }
 
-    /** The chapter's translation settings, or why its engine cannot be used (never another engine instead). */
+    /**
+     * The chapter's translation settings, or why its engine cannot be used (never another engine instead). The engine
+     * is the batch choice in Settings: a chapter run is Studio work, and the reader's own choice is not it.
+     */
     private sealed interface Setup {
         /** The font per text type, null when the user has chosen none and the page is lettered as it was. */
         val fonts: RoleFonts?
@@ -254,9 +257,9 @@ class StudioTranslator @Inject constructor(
         val chapter = repo.getChapter(chapterId) ?: return null
         val manga = repo.getManga(chapter.mangaId) ?: return null
         val s = settings.current()
-        (resolver.resolve(s.engineId) as? EngineResolution.Failed)?.let { return Setup.Refused(it.failure) }
+        (resolver.resolve(s.batchEngineId) as? EngineResolution.Failed)?.let { return Setup.Refused(it.failure) }
         val cfg = TranslateConfig(
-            src = manga.srcLang, tgt = chapter.language ?: manga.tgtLang, engineId = s.engineId,
+            src = manga.srcLang, tgt = chapter.language ?: manga.tgtLang, engineId = s.batchEngineId,
             sfxMode = s.sfxMode, freeTextMode = s.freeTextMode, fontId = s.readerFontId, contextMode = s.contextMode,
             // The stored quality, which the Studio used to drop and always render at the default 100.
             patchQuality = s.patchQuality,
@@ -269,17 +272,18 @@ class StudioTranslator @Inject constructor(
         // it hands the source back, and that source is lettered onto the page in the app's own font and written out as
         // a translated chapter, every page of it paid for. The reader refuses the same pair; the Studio did not, and a
         // chapter's own ComicInfo language is enough to make the pair without anyone choosing it.
-        if (cfg.src == cfg.tgt) return Setup.Refused(EngineFailure.Unavailable(s.engineId, SAME_LANGUAGE))
+        if (cfg.src == cfg.tgt) return Setup.Refused(EngineFailure.Unavailable(s.batchEngineId, SAME_LANGUAGE))
         // A source language this app does not read from - a series whose own ComicInfo.xml names one, which no screen
         // asks about. The detector and the recognizer then read a script they were not built for, the engine is told the
         // page is in a language it is not, and the result is lettered onto every page and written out as a translation,
         // paid for page after page. Refused before anything is read, the same way the pair above is.
-        if (cfg.src !in Lang.sourceChoices) return Setup.Refused(EngineFailure.Unavailable(s.engineId, UNREADABLE_LANGUAGE))
+        if (cfg.src !in Lang.sourceChoices) return Setup.Refused(EngineFailure.Unavailable(s.batchEngineId, UNREADABLE_LANGUAGE))
         return Setup.Ready(fonts = RoleFonts(s.fontDialogue, s.fontCaption, s.fontSfx).takeUnless { it.isAuto }, cfg = cfg)
     }
 
     /**
-     * Translates one piece of plain text - a series summary - with the same engine and languages a page would use.
+     * Translates one piece of plain text - a series summary - with the engine and languages a Studio page would use: the
+     * batch choice in Settings, and the series' own source language into [tgt].
      *
      * A summary is a paragraph, not a page: there is no image to read and nothing to save, so it goes to the engine as
      * a single caption item. An engine that cannot be used, a missing pack or a reply with nothing in it comes back as
@@ -291,14 +295,14 @@ class StudioTranslator @Inject constructor(
         if (trimmed.isEmpty()) return@withLock Result.failure(IllegalArgumentException("nothing to translate"))
         val manga = repo.getManga(mangaId) ?: return@withLock Result.failure(IllegalArgumentException("no manga"))
         val s = settings.current()
-        val engine = when (val r = resolver.resolve(s.engineId)) {
+        val engine = when (val r = resolver.resolve(s.batchEngineId)) {
             is EngineResolution.Ready -> r.engine
             is EngineResolution.Failed -> return@withLock Result.failure(EngineException(r.failure))
         }
         // A summary "translated" from the language it is already in comes back as the source, and a summary nobody
         // translated must not look translated.
         if (manga.srcLang == tgt) {
-            return@withLock Result.failure(EngineException(EngineFailure.Unavailable(s.engineId, SAME_LANGUAGE)))
+            return@withLock Result.failure(EngineException(EngineFailure.Unavailable(s.batchEngineId, SAME_LANGUAGE)))
         }
         runCatching {
             val request = TranslateRequest(
@@ -716,9 +720,12 @@ class StudioTranslator @Inject constructor(
         return out.contextPairs
     }
 
-    /** The engine to name when the failure is not one an engine reported: the one the user selected. */
+    /**
+     * The engine to name when the failure is not one an engine reported: the one the batch choice names. The Studio
+     * translates with that choice and never with the reader's, so a message about a run names the engine the run used.
+     */
     private suspend fun engineForMessage(): EngineId =
-        runCatching { settings.current().engineId }.getOrDefault(EngineId.GOOGLE)
+        runCatching { settings.current().batchEngineId }.getOrDefault(EngineId.GOOGLE)
 
     /**
      * An exception that is not an [EngineFailure], said as one so the card can show it instead of the app closing.

@@ -181,7 +181,8 @@ class ChapterViewModel @Inject constructor(
 
     // ---- translation -----------------------------------------------------------------------------
 
-    val engine: StateFlow<EngineId> = settings.settings.map { it.engineId }
+    // The batch choice in Settings: what a chapter run, a batch and a resume all translate with.
+    val engine: StateFlow<EngineId> = settings.settings.map { it.batchEngineId }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EngineId.GOOGLE)
 
     /** How long a deleted page waits in the trash, for the delete dialog: a setting, so no number is written into it. */

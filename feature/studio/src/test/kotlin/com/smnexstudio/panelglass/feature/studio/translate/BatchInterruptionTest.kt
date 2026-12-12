@@ -378,7 +378,7 @@ class BatchInterruptionTest {
                 chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean, replace: Boolean,
             ): ChapterSave {
                 // The moment the first chapter is written is the moment he opens Settings and picks another engine.
-                settings.setEngine(EngineId.GEMINI)
+                settings.setBatchEngine(EngineId.GEMINI)
                 return ChapterSave.Saved("local/M/Ch $chapterId", 1)
             }
         }

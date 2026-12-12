@@ -53,8 +53,8 @@ class EngineRegistry @Inject constructor(
     suspend fun hasKey(id: EngineId): Boolean = keys.get(id) != null
     suspend fun setKey(id: EngineId, key: String?) = keys.set(id, key)
 
-    /** The engine chosen in Settings. */
-    override suspend fun resolveSelected(): EngineResolution = resolve(settings.current().engineId)
+    /** The engine the reader translates pages with: the browsing choice in Settings. */
+    override suspend fun resolveSelected(): EngineResolution = resolve(settings.current().readerEngineId)
 
     override suspend fun resolve(id: EngineId): EngineResolution {
         val engine = engines[id] ?: return EngineResolution.Failed(EngineFailure.Unavailable(id, "Unknown engine"))
@@ -90,9 +90,18 @@ class EngineRegistry @Inject constructor(
         return listOf(model, server, s.contextMode.name).joinToString("|")
     }
 
-    /** Translates with the selected engine; rate limits back off and retry, everything else surfaces typed. */
-    suspend fun translate(req: TranslateRequest): TranslationOutcome {
-        val engine = when (val r = resolveSelected()) {
+    /**
+     * Translates with the engine the reader is set to (the browsing choice); rate limits back off and retry, everything
+     * else surfaces typed.
+     */
+    suspend fun translate(req: TranslateRequest): TranslationOutcome = translate(req, settings.current().readerEngineId)
+
+    /**
+     * Translates with [id] whatever the reader is set to: Settings' Try box tests the choice it is on, and a batch
+     * names its own engine through the request's config rather than through the browsing choice.
+     */
+    suspend fun translate(req: TranslateRequest, id: EngineId): TranslationOutcome {
+        val engine = when (val r = resolve(id)) {
             is EngineResolution.Ready -> r.engine
             is EngineResolution.Failed -> throw EngineException(r.failure)
         }
