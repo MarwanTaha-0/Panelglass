@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -1167,19 +1168,17 @@ class StudioBatchRunner @Inject constructor(
     }
 
     private fun finish(q: BatchQueue) {
-        val done = q.items.indices.fold(q) { acc, i ->
-            if (acc.items[i].status == BatchStatus.QUEUED) acc.withStatus(i, BatchStatus.CANCELLED) else acc
-        }
-        // A batch he put away while its last chapter was finishing stays put away: the drive's own end publishes the
-        // queue once more, and doing that over the null his answer left brought the summary back from the dead.
-        //
-        // The reading and the writing are one step, and that is the whole point. They used to be a check - `if
-        // (_queue.value == null) return` - and then a separate write, which is a window rather than a decision: the
-        // "Done" he tapped inside that window was overwritten by the very next line, and the summary he had just closed
-        // came back on screen with a finished batch in it. [update] runs the change against the value it is replacing
-        // and is retried if another writer got there first, so a null his answer left is seen and left alone.
         beforeFinishPublish?.invoke()
-        _queue.update { cur -> cur?.let { done.copy(paused = false, updatedAt = now()) } }
+        val finishedAt = now()
+        val previous = _queue.getAndUpdate { current ->
+            // A closed or replaced batch is no longer ours. For the same batch, finalize the live record:
+            // a cancel-and-remove can have cleared its saved entries while the driver was finishing.
+            if (current == null || current.startedAt != q.startedAt) current
+            else current.items.indices.fold(current) { acc, i ->
+                if (acc.items[i].status == BatchStatus.QUEUED) acc.withStatus(i, BatchStatus.CANCELLED) else acc
+            }.copy(paused = false, updatedAt = finishedAt)
+        }
+        if (previous?.startedAt != q.startedAt) return
         publishHold()
         // The question was about this batch; a batch that has reached its end is not the one it is about.
         endCancelQuestion()
