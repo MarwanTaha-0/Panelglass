@@ -143,6 +143,12 @@ class TranslationPipeline @Inject constructor(
         privatePage: Boolean = false,
         // The font for each text type; null keeps the single font the config names (see [RoleFonts]).
         fonts: RoleFonts? = null,
+        /**
+         * The cap on one engine call for this image, or null for [STAGE_TIMEOUT_MS]. The reader shortens it for a cloud
+         * engine: a provider that stalls has to give up while the person is still watching, not after the HTTP read
+         * timeout under it has had its say.
+         */
+        timeoutMs: Long? = null,
         onPatch: (Patch) -> Unit,
     ): Result<PageResult> = withContext(Dispatchers.Default) {
         val started = System.currentTimeMillis()
@@ -150,7 +156,7 @@ class TranslationPipeline @Inject constructor(
         // land in the shared sfx table, which outlives the window. Every other window keeps his choice.
         val effective = if (privatePage) cfg.copy(sfxMode = SfxMode.SKIP) else cfg
         try {
-            Result.success(run(source, effective, imageId, priorContext, onStage, onPatch, started, roi, bypassCache, fonts, privatePage))
+            Result.success(run(source, effective, imageId, priorContext, onStage, onPatch, started, roi, bypassCache, fonts, privatePage, timeoutMs))
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: EngineException) {
@@ -193,7 +199,7 @@ class TranslationPipeline @Inject constructor(
         source: ImageSource, baseCfg: TranslateConfig, imageId: String, priorContext: List<ContextPair>,
         onStage: (Stage) -> Unit, onPatch: (Patch) -> Unit, started: Long,
         roi: RegionOfInterest? = null, bypassCache: Boolean = false, fonts: RoleFonts? = null,
-        privatePage: Boolean = false,
+        privatePage: Boolean = false, timeoutMs: Long? = null,
     ): PageResult {
         // ---- cache -------------------------------------------------------------------------
         onStage(Stage.CACHE)
@@ -279,7 +285,8 @@ class TranslationPipeline @Inject constructor(
             // list per region inside the loop below made the render pass quadratic in the bubbles on the page.
             val boxesByRegion = regions.map { listOfNotNull(it.bbox, it.container) }
             val outcome = translateGroups(
-                regions, crops, cfg, priorContext, started, onStage, pageId = hash.take(PAGE_ID_CHARS),
+                regions, crops, cfg, priorContext, started, onStage, timeoutMs = timeoutMs ?: stageTimeoutMs,
+                pageId = hash.take(PAGE_ID_CHARS),
             ) { group, translated ->
                 // ---- render + encode: the engine call is spent, so this group is finished even if cancelled --
                 val renderStart = elapsed(started)

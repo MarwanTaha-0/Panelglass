@@ -912,6 +912,9 @@ class ReaderViewModel @Inject constructor(
     private suspend fun translateViewportOnce(followUps: Boolean): StepOutcome {
         val cfg = _ui.value.config ?: return StepOutcome(false)
         val cap = capture ?: return StepOutcome(false)
+        // The spinner starts before the capture, not after it: a capture waits on the page (an image still downloading,
+        // the page's own reply), and time spent there looked like a translation that had not noticed the tap.
+        _screen.update { it.copy(working = true, error = null, failure = null) }
         val c = cap()
         if (c == null) {
             _screen.update { it.copy(working = false, error = context.getString(UiR.string.reader_capture_failed)) }
@@ -951,6 +954,8 @@ class ReaderViewModel @Inject constructor(
                 ImageSource.Native(c.bitmap), cfg, imageId = "screen", roi = roi, bypassCache = bypass,
                 // A private window's page is written to its own store, which the close deletes whole.
                 privatePage = privateWindow,
+                // A cloud engine that stalls gives up here rather than after the HTTP read timeout under it.
+                timeoutMs = readerEngineTimeoutMs(cfg.engineId),
             ) { patch ->
                 // onPatch runs on the pipeline's worker: decode here, never in composition.
                 val img = decodePatch(patch) ?: return@translate
