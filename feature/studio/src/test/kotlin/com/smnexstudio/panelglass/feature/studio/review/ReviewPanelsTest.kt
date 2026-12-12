@@ -2,6 +2,13 @@ package com.smnexstudio.panelglass.feature.studio.review
 
 import android.content.Context
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -54,6 +61,25 @@ class ReviewPanelsTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val events = mutableListOf<String>()
     private val choices = FontChoices(favourites = emptyList(), userFontsKey = null, onFavourite = {}, onManage = {})
+
+    @Test fun theInlineEditorUsesTheSamePhysicalBubblePositionInArabicRtl() {
+        var direction by mutableStateOf(LayoutDirection.Ltr)
+        compose.setContent {
+            val bubble = Bubble(id = 1, pageId = 1, order = 0, kind = RegionKind.ENCLOSED, polygon = emptyList())
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                androidx.compose.foundation.layout.Box(Modifier.size(300.dp, 240.dp)) {
+                    val screen = with(LocalDensity.current) { Box(24.dp.toPx(), 40.dp.toPx(), 184.dp.toPx(), 100.dp.toPx()) }
+                    InPlaceEditor(bubble, "أهلاً", screen, onChange = {}, onDone = {})
+                }
+            }
+        }
+        val ltr = compose.onNode(hasSetTextAction()).fetchSemanticsNode().boundsInRoot
+        compose.runOnIdle { direction = LayoutDirection.Rtl }
+        val rtl = compose.onNode(hasSetTextAction()).fetchSemanticsNode().boundsInRoot
+        assertTrue("fixture: editor has a visible extent", ltr.width > 0f)
+        assertEquals("the editor must stay by its bubble instead of mirroring across the canvas", ltr.left, rtl.left, 1f)
+        assertEquals(ltr.top, rtl.top, 1f)
+    }
 
     private fun s(id: Int, vararg args: Any) = context.getString(id, *args)
     private fun p(id: Int, n: Int) = context.resources.getQuantityString(id, n, n)

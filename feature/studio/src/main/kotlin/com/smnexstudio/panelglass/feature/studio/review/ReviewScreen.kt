@@ -28,7 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -86,6 +86,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -676,26 +677,29 @@ private fun FloatingEditor(texts: BubbleTexts, onSource: (String) -> Unit, onTra
 
 /** A long-pressed bubble's translation, edited right on the bubble; Done commits (edits are saved as typed anyway). */
 @Composable
-private fun InPlaceEditor(b: Bubble, text: String, screen: Box?, onChange: (String) -> Unit, onDone: () -> Unit) {
+internal fun InPlaceEditor(b: Bubble, text: String, screen: Box?, onChange: (String) -> Unit, onDone: () -> Unit) {
     val r = screen ?: return
     val density = LocalDensity.current
     val minW = with(density) { 160.dp.toPx() }
     val w = maxOf(r.width, minW)
     val focus = remember { FocusRequester() }
     LaunchedEffect(b.id) { focus.requestFocus() }
-    Box(
-        Modifier.offset { IntOffset((r.centerX - w / 2f).roundToInt().coerceAtLeast(0), r.top.roundToInt().coerceAtLeast(0)) }
-            .size(with(density) { w.toDp() }, with(density) { maxOf(r.height, 56.dp.toPx()).toDp() })
-            .clip(RoundedCornerShape(10.dp)).background(Color.White).border(2.dp, Color(0xFFFFC21A), RoundedCornerShape(10.dp))
-            .padding(6.dp),
-    ) {
-        BasicTextField(
-            value = text, onValueChange = onChange,
-            textStyle = TextStyle(color = Color.Black, fontSize = 15.sp),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { onDone() }),
-            modifier = Modifier.fillMaxSize().focusRequester(focus),
-        )
+    // Canvas coordinates start at the physical left, even when the editor text and surrounding UI are RTL.
+    Box(Modifier.fillMaxSize(), contentAlignment = AbsoluteAlignment.TopLeft) {
+        Box(
+            Modifier.absoluteOffset { IntOffset((r.centerX - w / 2f).roundToInt().coerceAtLeast(0), r.top.roundToInt().coerceAtLeast(0)) }
+                .size(with(density) { w.toDp() }, with(density) { maxOf(r.height, 56.dp.toPx()).toDp() })
+                .clip(RoundedCornerShape(10.dp)).background(Color.White).border(2.dp, Color(0xFFFFC21A), RoundedCornerShape(10.dp))
+                .padding(6.dp),
+        ) {
+            BasicTextField(
+                value = text, onValueChange = onChange,
+                textStyle = TextStyle(color = Color.Black, fontSize = 15.sp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onDone() }),
+                modifier = Modifier.fillMaxSize().focusRequester(focus),
+            )
+        }
     }
 }
 
