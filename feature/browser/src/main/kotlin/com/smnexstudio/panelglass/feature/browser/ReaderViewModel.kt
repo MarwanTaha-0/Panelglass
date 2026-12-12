@@ -956,6 +956,9 @@ class ReaderViewModel @Inject constructor(
                 privatePage = privateWindow,
                 // A cloud engine that stalls gives up here rather than after the HTTP read timeout under it.
                 timeoutMs = readerEngineTimeoutMs(cfg.engineId),
+                // What this app drew over the page is not the page: left out of the cache key, the same viewport hashes
+                // the same with or without its patches, so scrolling back to it costs nothing.
+                hashIgnore = done + disc,
             ) { patch ->
                 // onPatch runs on the pipeline's worker: decode here, never in composition.
                 val img = decodePatch(patch) ?: return@translate
