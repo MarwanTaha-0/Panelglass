@@ -343,6 +343,25 @@ class StudioTranslatorTest {
         assertFalse(StudioStage.REVIEWED in pages(ch)[0].stages)
     }
 
+    @Test fun chapterRetranslationPreservesHandEditsAndReviewButRefreshesMachineText() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val t = translator()
+        t.run(ch)
+        val page = pages(ch).single()
+        val (hand, machine) = bubbles(page)
+        assertTrue("a first machine translation is in place", hand.translatedText.isNotBlank() && machine.translatedText.isNotBlank())
+        repo.updateBubble(hand.copy(translatedText = "sentence typed by the editor"))
+        repo.updatePage(page.copy(stages = page.stages + StudioStage.REVIEWED))
+        stages.translationPrefix = "NEW:"
+
+        t.run(ch, redo = true)
+        val saved = bubbles(pages(ch).single())
+        assertEquals("re-translate must not replace the editor's words", "sentence typed by the editor",
+            saved.single { it.order == hand.order }.translatedText)
+        assertTrue("unmodified machine text was refreshed", saved.single { it.order == machine.order }.translatedText.startsWith("NEW:"))
+        assertTrue("a reviewed page stays reviewed", pages(ch).single().reviewed)
+    }
+
     /** Lets [passes] pages through, then holds every later page until the run is cancelled (the app killed). */
     private class CuttingGate(private val passes: Int) : RunGate {
         @Volatile var waits = 0
@@ -583,6 +602,7 @@ class StudioTranslatorTest {
         val priors = mutableListOf<List<ContextPair>>()
         val readFlags = mutableListOf<Boolean>()
         val failOn = mutableMapOf<String, EngineFailure>()
+        var translationPrefix = "EN:"
 
         /** Every config a stage was called with, so a test can pin what a run actually used. */
         val configs = mutableListOf<TranslateConfig>()
@@ -624,7 +644,7 @@ class StudioTranslatorTest {
             priors += prior
             failOn[n]?.let { throw EngineException(it) }
             val read = regions.mapIndexed { i, r -> if (r.unread) r.copy(text = "read $n-$i", state = ReadState.READ) else r }
-            val out = read.map { "EN:" + it.text }
+            val out = read.map { translationPrefix + it.text }
             return TranslationPipeline.StudioTranslation(read, out, read.zip(out) { r, t -> ContextPair(r.text, t) }.takeLast(2))
         }
     }

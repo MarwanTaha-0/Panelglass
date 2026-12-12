@@ -178,6 +178,52 @@ class ReviewSavingTest {
         storedBecomes(b, "new")
     }
 
+    @Test fun undoAfterRestoringADeletedBubbleStillFindsItsEarlierEdit() = runBlocking<Unit> {
+        val chapter = chapter(1)
+        val page = repo.pageList(chapter).single()
+        val first = repo.bubbleList(page.id).single()
+        val untouched = repo.addBubble(first.copy(order = 1, sourceText = "neighbour", translatedText = "unchanged"))
+        val vm = vm(chapter)
+        withTimeout(10_000) { vm.bubbles.first { it.size == 2 } }
+        vm.editTranslation(first.id, "hand edit")
+        scheduler.advanceTimeBy(ReviewViewModel.SAVE_DELAY_MS); scheduler.runCurrent()
+        withTimeout(10_000) { vm.canUndo.first { it } }
+        storedBecomes(first, "hand edit")
+
+        vm.deleteBubble(first.id).join()
+        withTimeout(10_000) { vm.bubbles.first { it.map { b -> b.id } == listOf(untouched) } }
+        vm.undo().join()
+        withTimeout(10_000) { vm.bubbles.first { it.size == 2 } }
+        assertEquals("hand edit", repo.bubbleList(page.id).single { it.order == first.order }.translatedText)
+
+        vm.undo().join()
+        assertEquals("the earlier edit still targets the restored bubble", "old 1",
+            repo.bubbleList(page.id).single { it.order == first.order }.translatedText)
+        assertEquals("no edit went to the other bubble", "unchanged", repo.bubble(untouched)?.translatedText)
+    }
+
+    @Test fun redoingAnAddedBubbleStillFindsItForTheFollowingTextEdit() = runBlocking<Unit> {
+        val chapter = chapter(1)
+        val vm = vm(chapter)
+        val first = bubbleOf(vm)
+        // The refused test engine still lets the editor add a real boxed bubble without calling an engine.
+        vm.addBubble(Box(12f, 80f, 60f, 140f)).join()
+        val added = withTimeout(10_000) { vm.bubbles.first { it.size == 2 } }.single { it.id != first.id }
+        vm.editTranslation(added.id, "hand edit on the added bubble")
+        scheduler.advanceTimeBy(ReviewViewModel.SAVE_DELAY_MS); scheduler.runCurrent()
+        storedBecomes(added, "hand edit on the added bubble")
+
+        vm.undo().join()
+        assertEquals("undo first removed the text edit", "", stored(added).translatedText)
+        vm.undo().join()
+        withTimeout(10_000) { vm.bubbles.first { it.size == 1 } }
+        vm.redo().join()
+        withTimeout(10_000) { vm.bubbles.first { it.size == 2 } }
+        vm.redo().join()
+        assertEquals("redo of the edit finds the re-added bubble", "hand edit on the added bubble",
+            repo.bubbleList(first.pageId).single { it.id != first.id }.translatedText)
+    }
+
     /** Turning the page does not wait for the pause: the edit is written at once. */
     @Test fun aPageTurnSavesPendingTypingAtOnce() = runBlocking<Unit> {
         val vm = vm(chapter(2))
