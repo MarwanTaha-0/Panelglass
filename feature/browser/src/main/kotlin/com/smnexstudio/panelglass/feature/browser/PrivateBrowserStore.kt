@@ -71,6 +71,17 @@ enum class WipeSurface {
  * calls nothing here and the caller keeps its record of the open window; the record is what turns a later kill into a
  * [recover] at the next start.
  */
+/**
+ * A surface a store could not reach because the window's own WebView is already gone.
+ *
+ * Not a failure, and not a clear. The cache and the back/forward list live inside a WebView, and a close lets go of that
+ * view before it erases, so on that path those two surfaces are reached by nobody. Reported as its own outcome so that
+ * "there was nothing to reach" and "it is gone" cannot read the same: a surface that silently reported success for a
+ * no-op is how a wipe that never happened looks exactly like one that did. The pending-wipe marker treats it as
+ * acceptable - keeping it would make every parked close owe a wipe nothing can ever finish.
+ */
+internal class NothingToClear : Exception("no window's WebView to reach this surface")
+
 interface PrivateBrowserStore {
 
     /**

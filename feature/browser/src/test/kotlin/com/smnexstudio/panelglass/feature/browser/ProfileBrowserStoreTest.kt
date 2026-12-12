@@ -136,6 +136,28 @@ class ProfileBrowserStoreTest {
         assertEquals(openedSurfaces, s.called)
     }
 
+    /**
+     * A surface that needs the window's own view, on a close that already let go of it, is neither cleared nor a
+     * failure: it is reported as what it is. A surface that reported success for a no-op is how a wipe that never
+     * happened looks exactly like one that did, and the marker must not be kept for a surface nothing can ever reach.
+     */
+    @Test
+    fun aSurfaceWithNoWindowToReachItIsReportedAsNothingToClearAndNotAsAFailure() = runBlocking<Unit> {
+        val store = ProfileBrowserStore(
+            attachProfile = { error("there is no WebView in a JVM test") },
+            deleteProfile = { },
+            cookies = { },
+            webStorage = { },
+            cache = { throw NothingToClear() },
+            history = { },
+            httpAuth = { },
+            patches = { },
+            cookieFor = { null },
+        )
+        assertEquals("a surface that was never reached was reported as one that refused", emptySet<WipeSurface>(), store.erase())
+        assertEquals(setOf(WipeSurface.CACHE), store.nothingToClear)
+    }
+
     @Test
     fun aSurfaceThatThrowsIsReportedAndTheRestStillRun() = runBlocking<Unit> {
         val s = Surfaces()

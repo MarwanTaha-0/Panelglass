@@ -52,6 +52,14 @@ class ProfileBrowserStore(
     /** The whole point of this store: the window's data is not the app's data. */
     override val isolated: Boolean = true
 
+    /**
+     * The surfaces the last wipe found nothing to reach, which is neither a clear nor a failure (see [NothingToClear]).
+     * On this store that is the cache and the back/forward list whenever the close runs after the view was let go.
+     */
+    val nothingToClear: Set<WipeSurface> get() = notReached.toSet()
+
+    private val notReached = java.util.Collections.synchronizedSet(linkedSetOf<WipeSurface>())
+
     override fun adopt(webView: WebView) = attachProfile(webView)
 
     /** The profile's own jar, which starts empty every session and is never the user's. */
@@ -105,6 +113,8 @@ class ProfileBrowserStore(
             block()
         } catch (e: CancellationException) {
             throw e
+        } catch (e: NothingToClear) {
+            notReached += surface
         } catch (e: Exception) {
             failed += surface
         }
@@ -154,8 +164,11 @@ class ProfileBrowserStore(
                     val store = profile()?.webStorage ?: throw IllegalStateException("no profile to clear")
                     store.deleteAllData()
                 },
-                cache = { withContext(Dispatchers.Main) { currentWebView()?.clearCache(true) } },
-                history = { withContext(Dispatchers.Main) { currentWebView()?.clearHistory() } },
+                // Both live inside the window's WebView, and a close lets go of that view before it erases. With no view
+                // the store says there was nothing to reach rather than reporting the surface as cleared: the profile's
+                // own cache is still on disk, and a wipe that could not reach it must not read as one that did.
+                cache = { withContext(Dispatchers.Main) { (currentWebView() ?: throw NothingToClear()).clearCache(true) } },
+                history = { withContext(Dispatchers.Main) { (currentWebView() ?: throw NothingToClear()).clearHistory() } },
                 httpAuth = { clearHttpAuth(context) },
                 patches = { patches.clear() },
                 cookieFor = { url -> profile()?.cookieManager?.getCookie(url) },

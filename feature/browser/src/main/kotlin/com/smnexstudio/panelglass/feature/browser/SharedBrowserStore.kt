@@ -45,6 +45,14 @@ class SharedBrowserStore(
     /** Two windows cannot have separate stores without a profile, so this one always shares. */
     override val isolated: Boolean = false
 
+    /**
+     * The surfaces the last wipe found nothing to reach, which is neither a clear nor a failure (see [NothingToClear]).
+     * Exposed so the difference is observable rather than a comment.
+     */
+    val nothingToClear: Set<WipeSurface> get() = notReached.toSet()
+
+    private val notReached = java.util.Collections.synchronizedSet(linkedSetOf<WipeSurface>())
+
     /** Nothing to choose: the window uses the app's own jar, which is what "not isolated" means. */
     override fun adopt(webView: WebView) = Unit
 
@@ -97,6 +105,8 @@ class SharedBrowserStore(
             block()
         } catch (e: CancellationException) {
             throw e
+        } catch (e: NothingToClear) {
+            notReached += surface
         } catch (e: Exception) {
             failed += surface
         }
@@ -139,7 +149,11 @@ class SharedBrowserStore(
                     }
                 },
                 history = {
-                    withContext(Dispatchers.Main) { currentWebView()?.clearHistory() }
+                    withContext(Dispatchers.Main) {
+                        // With no window there is no back/forward list to empty: the store says so rather than
+                        // reporting the surface as cleared (see [NothingToClear]).
+                        (currentWebView() ?: throw NothingToClear()).clearHistory()
+                    }
                 },
                 // The same database the window's own clearFormData() emptied: it is one store for the app, which is why
                 // a profile of the window's own (when the device has one) is the only way to keep it apart.
