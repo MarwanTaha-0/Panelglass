@@ -263,7 +263,7 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
                 sfxFrames = sfxFrames,
                 onSfxMove = { dx, dy -> sfxSelected?.let { b -> val e = vm.sfxOf(b); vm.setSfx(b.id, e.copy(transform = e.transform.copy(cx = e.transform.cx + dx, cy = e.transform.cy + dy))) } },
                 onSfxRotate = { deg -> sfxSelected?.let { b -> val e = vm.sfxOf(b); vm.setSfx(b.id, e.copy(transform = e.transform.copy(rotationDeg = ((deg + 540f) % 360f) - 180f))) } },
-                onSfxScale = { f -> sfxSelected?.let { b -> val e = vm.sfxOf(b); val t = e.transform; vm.setSfx(b.id, e.copy(transform = t.copy(scaleX = (t.scaleX * f).coerceIn(0.2f, 4f), scaleY = (t.scaleY * f).coerceIn(0.2f, 4f)))) } },
+                onSfxScale = { f -> sfxSelected?.let { b -> val e = vm.sfxOf(b); val t = e.transform; vm.setSfx(b.id, e.copy(transform = t.copy(scaleX = (t.scaleX * f).coerceIn(SFX_MIN_SCALE, SFX_MAX_SCALE), scaleY = (t.scaleY * f).coerceIn(SFX_MIN_SCALE, SFX_MAX_SCALE)))) } },
                 modifier = Modifier.fillMaxSize(),
             ) { toScreen ->
                 val b = bubbles.firstOrNull { it.id == inPlace && it.id == selectedId }

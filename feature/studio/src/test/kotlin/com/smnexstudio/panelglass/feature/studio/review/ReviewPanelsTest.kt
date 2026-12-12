@@ -326,6 +326,15 @@ class ReviewPanelsTest {
         assertTrue(!sfxEdit.style.bold)
     }
 
+    @Test fun sfxSizeTrackIncludesBothCanvasLimitsAndAnExistingLegacySize() {
+        val normal = sfxSizeTrack(1f)
+        assertEquals(0.2f, normal.start, 0.0001f)
+        assertEquals(4f, normal.endInclusive, 0.0001f)
+        assertTrue(0.2f in sfxSizeTrack(0.2f))
+        assertTrue(4f in sfxSizeTrack(4f))
+        assertTrue(4.5f in sfxSizeTrack(4.5f))
+    }
+
     @Test fun rememberIsOfferedUntilTheEffectIsRemembered() {
         sfxPanel()
         text(s(UiR.string.studio_sfx_remember)).tap()
