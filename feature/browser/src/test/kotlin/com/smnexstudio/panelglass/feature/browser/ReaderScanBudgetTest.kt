@@ -98,11 +98,14 @@ class ReaderScanBudgetTest {
             "the scan stopped early: the page is long enough for every stop it is allowed",
             PageScanPlan.MAX_STEPS, stops,
         )
-        // Where the lettering stopped, when it stopped: a scan that captures and never reaches the pipeline fails here
-        // with the counts that say which half did not happen, instead of failing below with a bare zero.
+        // Everything that could stop the lettering before the model, in one message: a scan that reads the page and never
+        // asks the model fails here with the engine's own answer, so one run says which of them it was.
+        val model = rig.settings.current().modelFor(EngineId.QWEN15_LOCAL)
+        val resolved = rig.registry.resolve(EngineId.QWEN15_LOCAL)
         assertTrue(
             "the scan never reached the pipeline: ${rig.detector.calls} detection(s), ${rig.runner.calls} model call(s)," +
-                " ${stops} stop(s)",
+                " ${stops} stop(s); model name for QWEN15_LOCAL=\"$model\" (blank=${model.isBlank()})," +
+                " resolve=$resolved",
             rig.detector.calls > 0 && rig.runner.calls > 0,
         )
         assertTrue("the scan lettered nothing: ${patches.size} patches kept", patches.isNotEmpty())
