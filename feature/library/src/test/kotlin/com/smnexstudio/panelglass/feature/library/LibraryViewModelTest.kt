@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
@@ -13,6 +14,7 @@ import com.smnexstudio.panelglass.core.data.repo.HistoryRepository
 import com.smnexstudio.panelglass.core.data.repo.SiteRepository
 import com.smnexstudio.panelglass.core.model.Lang
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,6 +63,12 @@ class LibraryViewModelTest {
     }
 
     @After fun tearDown() {
+        // A view model's own scope outlives the test's last await: its collectors are still subscribed to the database,
+        // and Room hands them their next value on a thread of its own. That continuation then lands on Main after the
+        // test has swapped Main back, which is the "Dispatchers.Main is used concurrently with setting it" this class
+        // failed with now and then. Ending the scopes first is what makes the order deterministic.
+        made.forEach { it.viewModelScope.cancel() }
+        made.clear()
         db.close()
         // A continuation already queued on the test dispatcher has to run before Main is swapped back: otherwise it
         // dispatches into a dispatcher that is being replaced and fails with "Dispatchers.Main is used concurrently
@@ -70,7 +78,10 @@ class LibraryViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun vm() = LibraryViewModel(sites, settings, HistoryRepository(db))
+    /** Every view model this test made, so its scope is ended before Main is swapped back. */
+    private val made = ArrayList<LibraryViewModel>()
+
+    private fun vm() = LibraryViewModel(sites, settings, HistoryRepository(db)).also { made += it }
     private suspend fun saved() = withTimeout(5_000) { sites.sites.first { it.isNotEmpty() } }
 
     /**

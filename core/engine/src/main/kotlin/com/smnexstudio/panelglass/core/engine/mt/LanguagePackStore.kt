@@ -122,7 +122,10 @@ class LanguagePackStore @Inject constructor() : PackGate {
      * arriving. It ends by itself as soon as nothing is pending, and asking again clears the mark and arms it again.
      */
     private fun armStall() {
-        if (stallJob?.isActive == true) return
+        // The watch counts from the request that armed it. One watch serving every download meant a pack asked for while
+        // an older one was still waiting inherited the older one's elapsed time, and a download a moment old could be
+        // marked stalled. Asking again restarts the count, which is what asking again means.
+        stallJob?.cancel()
         stallJob = scope.launch {
             var waited = 0L
             while (waited < stallMs) {

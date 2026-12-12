@@ -308,12 +308,20 @@ class StudioBatchRunner @Inject constructor(
      * millisecond made one press of one row cancel the other batch as well. Raised past every stamp the queue and the
      * waiting list already hold, so it stays unique among the batches he can see.
      */
-    private fun uniqueStamp(): Long {
+    /**
+     * A stamp no other batch of this runner carries.
+     *
+     * The read of the stamps in use and the choice of a new one are one step: the clock alone cannot tell two starts made
+     * in the same millisecond apart, so a second start landing in that window read the same list and took the same
+     * number. A press names its batch by this stamp, so a shared one makes one press stop the wrong batch. The lock is
+     * the same one the claim takes, and nothing under it suspends.
+     */
+    private fun uniqueStamp(): Long = synchronized(claimLock) {
         val taken = (listOfNotNull(_queue.value) + _waiting.value).maxOfOrNull { it.startedAt } ?: 0L
         // A test stands here, between reading the stamps in use and returning one, which is the window two starts share.
         // Nothing in the app sets it.
         beforeUniqueStamp?.invoke()
-        return maxOf(now(), taken + 1)
+        maxOf(now(), taken + 1)
     }
 
     /** Drops the batches that are waiting, leaving the one that is running alone. */

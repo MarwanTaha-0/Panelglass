@@ -130,7 +130,10 @@ class MlKitCropRecognizer @Inject constructor(private val mlKit: MlKitTextDetect
      * that page died with an out of memory error. The contrast pass only needs letters, so it works on the same
      * long-side limit the normal pass uses.
      */
-    internal fun contrastScale(width: Int, height: Int): Float = 1f
+    internal fun contrastScale(width: Int, height: Int): Float {
+        val long = max(width, height)
+        return if (long <= CropScalePlan.MAX_LONG_SIDE) 1f else CropScalePlan.MAX_LONG_SIDE.toFloat() / long
+    }
 
     /**
      * A line [contrastPass] found, in the crop's own pixels.
@@ -138,17 +141,39 @@ class MlKitCropRecognizer @Inject constructor(private val mlKit: MlKitTextDetect
      * The lines come back from the binarized copy, so their boxes are in that copy's pixels: a box that is not mapped
      * back lands in the wrong place on the page, which is worse than not finding it at all.
      */
-    internal fun contrastLine(line: TextLine, scale: Float): TextLine = line
+    internal fun contrastLine(line: TextLine, scale: Float): TextLine {
+        if (scale == 1f) return line
+        val b = line.bbox
+        return line.copy(
+            bbox = IntRect(
+                (b.left / scale).toInt(), (b.top / scale).toInt(),
+                (b.right / scale).toInt(), (b.bottom / scale).toInt(),
+            ),
+        )
+    }
 
     /** [crop] as black on white, read upright; null when that finds no letters either (or nothing to separate). */
     private suspend fun contrastPass(crop: Bitmap, lang: Lang): List<TextLine>? {
-        val px = IntArray(crop.width * crop.height)
-        crop.getPixels(px, 0, crop.width, 0, 0, crop.width, crop.height)
-        val bw = HighContrast.binarize(px) ?: return null
-        val bmp = Bitmap.createBitmap(bw, crop.width, crop.height, Bitmap.Config.ARGB_8888)
-        return try {
-            pass(bmp, lang, Rotation.NONE).takeIf { lines -> lines.any { l -> l.text.any(Char::isLetter) } }
-        } finally { bmp.recycle() }
+        val scale = contrastScale(crop.width, crop.height)
+        val small = if (scale == 1f) crop else {
+            val w = max(1, ceil(crop.width * scale).toInt()); val h = max(1, ceil(crop.height * scale).toInt())
+            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { out ->
+                Canvas(out).drawBitmap(crop, null, Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG))
+            }
+        }
+        try {
+            val px = IntArray(small.width * small.height)
+            small.getPixels(px, 0, small.width, 0, 0, small.width, small.height)
+            val bw = HighContrast.binarize(px) ?: return null
+            val bmp = Bitmap.createBitmap(bw, small.width, small.height, Bitmap.Config.ARGB_8888)
+            return try {
+                pass(bmp, lang, Rotation.NONE)
+                    .takeIf { lines -> lines.any { l -> l.text.any(Char::isLetter) } }
+                    ?.map { contrastLine(it, scale) }
+            } finally { bmp.recycle() }
+        } finally {
+            if (small !== crop) small.recycle()
+        }
     }
 
     private suspend fun pass(crop: Bitmap, lang: Lang, rotation: Rotation): List<TextLine> {

@@ -43,16 +43,29 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
         val h = original.height
         val px = IntArray(w * h)
         original.getPixels(px, 0, w, 0, 0, w, h)
-        val out = clean(Raster(w, h, px), bubbles, strokes)
+        val raster = Raster(w, h, px)
+        // The pixels just read out of the bitmap are this call's own, so the copy [clean] makes buys nothing here: it is
+        // a second full-page buffer, and on a big page that is the difference between holding one and holding two. A
+        // brush that brings the original back needs the original, so that case keeps the copy.
+        val restores = strokes.any { it.mode == BrushMode.RESTORE }
+        val out = if (restores) clean(raster, bubbles, strokes) else raster.also { cleanInto(it, it, bubbles, strokes) }
         return Bitmap.createBitmap(out.argb, w, h, Bitmap.Config.ARGB_8888)
     }
 
     /** The same on plain pixels: what the unit tests run. [original] is not changed. */
-    fun clean(original: Raster, bubbles: List<Bubble>, strokes: List<BrushStroke>): Raster {
-        val out = original.copy()
+    fun clean(original: Raster, bubbles: List<Bubble>, strokes: List<BrushStroke>): Raster =
+        original.copy().also { cleanInto(it, original, bubbles, strokes) }
+
+    /**
+     * Cleans [out] from [original], which may be the same raster when the caller owns both.
+     *
+     * [original] is read only for the strokes that put the page back ([BrushMode.RESTORE]); with [out] and [original]
+     * the same, those would put back what has already been cleaned away, which is why the caller that passes one raster
+     * twice is the one that has no restore stroke.
+     */
+    private fun cleanInto(out: Raster, original: Raster, bubbles: List<Bubble>, strokes: List<BrushStroke>) {
         for (b in bubbles) if (cleans(b)) cleanBubble(out, b)
         for (s in strokes) applyStroke(out, original, s)
-        return out
     }
 
     /** Dismissed bubbles and sound effects not set to Replace keep their original pixels. */
