@@ -93,6 +93,22 @@ class LoadedPage(val bitmap: Bitmap, val scale: Float)
 interface PageLoader {
     /** [budgetPixels] is how much a page may decode to before it is halved: the chapter's, not a constant. */
     fun load(file: File, budgetPixels: Int = BitmapPageLoader.MAX_PIXELS.toInt()): LoadedPage?
+
+    /**
+     * The same page as [load], in a bitmap the caller may draw on.
+     *
+     * The default is [load] followed by a copy, which is two bitmaps alive at once: for a page near the budget that is
+     * ~200 MB of pixels, and it is the export of a 40 MP page on a phone with little memory that cannot hold both. A
+     * loader that can decode into a mutable bitmap overrides this and holds one; the copy stays the fallback for a
+     * loader (and a bitmap) that cannot.
+     */
+    fun loadMutable(file: File, budgetPixels: Int = BitmapPageLoader.MAX_PIXELS.toInt()): LoadedPage? {
+        val loaded = load(file, budgetPixels) ?: return null
+        if (loaded.bitmap.isMutable) return loaded
+        val copy = loaded.bitmap.copy(Bitmap.Config.ARGB_8888, true) ?: return loaded
+        loaded.bitmap.recycle()
+        return LoadedPage(copy, loaded.scale)
+    }
 }
 
 /**
@@ -101,7 +117,12 @@ interface PageLoader {
  */
 @Singleton
 class BitmapPageLoader @Inject constructor() : PageLoader {
-    override fun load(file: File, budgetPixels: Int): LoadedPage? {
+    override fun load(file: File, budgetPixels: Int): LoadedPage? = decode(file, budgetPixels, mutable = false)
+
+    /** One decode, into a bitmap the export can draw on: no second copy of a page that is already near the budget. */
+    override fun loadMutable(file: File, budgetPixels: Int): LoadedPage? = decode(file, budgetPixels, mutable = true)
+
+    private fun decode(file: File, budgetPixels: Int, mutable: Boolean): LoadedPage? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
@@ -110,6 +131,7 @@ class BitmapPageLoader @Inject constructor() : PageLoader {
         val opts = BitmapFactory.Options().apply {
             inSampleSize = sample
             inPreferredConfig = Bitmap.Config.ARGB_8888
+            inMutable = mutable
         }
         val bmp = BitmapFactory.decodeFile(file.path, opts) ?: return null
         return LoadedPage(bmp, bmp.width.toFloat() / bounds.outWidth)

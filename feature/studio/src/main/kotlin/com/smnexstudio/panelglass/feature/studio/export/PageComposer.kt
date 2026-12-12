@@ -51,8 +51,11 @@ class RenderedPageComposer @Inject constructor(
         val pageW = BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { BitmapFactory.decodeFile(original.path, it) }.outWidth
         if (pageW <= 0) return false
         val clean = repo.files.file(StudioFiles.layer(fresh.file, StudioFiles.CLEAN))
+        // One bitmap: the clean layer is decoded straight into a mutable one, and a page with no clean layer yet is
+        // decoded that way in the first place (the loader's own copy was a second full-size allocation, which is what a
+        // 40 MP page on a small phone could not afford).
         val base = (if (StudioStage.CLEANED in fresh.stages && clean.isFile) decodeMutable(clean) else null)
-            ?: loader.load(original)?.bitmap?.let { if (it.isMutable) it else it.copy(Bitmap.Config.ARGB_8888, true).also { _ -> it.recycle() } }
+            ?: loader.loadMutable(original)?.bitmap
             ?: return false
         try {
             // The clean layer is at the analysis resolution: full size, or 1/2ⁿ for a page over the pixel budget.
