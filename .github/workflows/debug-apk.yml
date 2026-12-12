@@ -437,6 +437,11 @@ jobs:
       actions: write
       contents: read
     steps:
+      # gh needs a repository: `gh workflow run` asks the working tree for the remote, and this job had no checkout, so
+      # it ran in an empty directory and died on "fatal: not a git repository" after printing that it was asking for the
+      # next attempt. The retry has never dispatched anything because of this, not because of the head guard.
+      - uses: actions/checkout@v4
+
       - name: Ask for another attempt, while this commit is still the branch head
         env:
           GH_TOKEN: ${{ github.token }}
