@@ -98,6 +98,13 @@ class ReaderScanBudgetTest {
             "the scan stopped early: the page is long enough for every stop it is allowed",
             PageScanPlan.MAX_STEPS, stops,
         )
+        // Where the lettering stopped, when it stopped: a scan that captures and never reaches the pipeline fails here
+        // with the counts that say which half did not happen, instead of failing below with a bare zero.
+        assertTrue(
+            "the scan never reached the pipeline: ${rig.detector.calls} detection(s), ${rig.runner.calls} model call(s)," +
+                " ${stops} stop(s)",
+            rig.detector.calls > 0 && rig.runner.calls > 0,
+        )
         assertTrue("the scan lettered nothing: ${patches.size} patches kept", patches.isNotEmpty())
         // The bound has to have done something: with ninety-six megabytes every stop's patch is kept, so the kept count
         // equals the stop count and this fails there. Three 7.9 MB patches fit under twenty-four megabytes and a fourth
