@@ -1073,10 +1073,17 @@ class ReaderViewModel @Inject constructor(
             "ScreenSession",
             "prepared page drawn: ${added.size} patch(es) over ${onScreen.size} image(s), $undecodable undecodable",
         )
+        // A patch that should have drawn and could not is said out loud. Returning false alone left the page reading as
+        // a clean translation - no patches, nothing working, no error - which is a page in the source language wearing
+        // the tick that says it is done. The pipeline still runs below, because it may letter the page another way.
+        if (undecodable > 0) {
+            val id = _ui.value.config?.engineId
+            val f = id?.let { EngineFailure.Unavailable(it, "A prepared patch could not be decoded") }
+            _screen.update { it.copy(error = screenError(f), failure = f) }
+        }
         // Nothing to draw is not a failure: PreparedPages keeps an empty list on purpose for a page translated whole
         // with no bubbles, and treating that as "not prepared" made every splash and action page pay a detection pass,
-        // an OCR pass and a cache write again each time he scrolled onto it. A patch that should have drawn and could
-        // not is the only thing that says the page was not prepared.
+        // an OCR pass and a cache write again each time he scrolled onto it.
         undecodable == 0
     }
 

@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.fail
 import org.junit.Before
@@ -89,6 +90,40 @@ class ReaderPreparedDrawTest {
             "the reader reported a clean translation of a page it drew nothing on: " +
                 "${shown.patches.size} patch(es) drawn, working=${shown.working}, error=${shown.error}",
             shown.patches.isEmpty() && !shown.working && shown.error == null,
+        )
+    }
+
+    /**
+     * A prepared page with nothing to letter is prepared, and costs nothing again.
+     *
+     * PreparedPages keeps an empty list on purpose for a page translated whole with no bubbles - a splash page, an
+     * action page - and an empty list is still an answer. Reading it as "not prepared" sent the page back through the
+     * whole pipeline every time he scrolled onto it: a detection pass, an OCR pass and a cache write for a page that
+     * had already been dealt with. The detection count is what says so, because that is the first thing the pipeline
+     * would do again.
+     */
+    @Test
+    fun aPreparedPageWithNothingToLetterIsNotReadAgain() {
+        val vm = rig.vm()
+        openPage(vm, "https://comics.example/series/2")
+        preparePage(vm, PAGE_KEY, emptyList())
+
+        val captures = AtomicInteger()
+        val bitmap = Bitmap.createBitmap(400, 800, Bitmap.Config.ARGB_8888)
+        vm.startScreen {
+            captures.incrementAndGet()
+            ViewportCapture(
+                bitmap = bitmap, scrollX = 0, scrollY = 0, scale = 1f,
+                images = listOf(IntRect(0, 0, 400, 800)),
+                imageKeys = listOf(PAGE_KEY),
+            )
+        }
+        await("the viewport to be captured") { captures.get() > 0 }
+        settle(vm)
+
+        assertEquals(
+            "the prepared page was read again: ${rig.detector.calls} detection(s) for a page already translated",
+            0, rig.detector.calls,
         )
     }
 
