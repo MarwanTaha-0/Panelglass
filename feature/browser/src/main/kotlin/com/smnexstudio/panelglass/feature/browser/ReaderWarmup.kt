@@ -66,15 +66,13 @@ class ReaderWarmup @Inject constructor(
         spare = runCatching { WebView(MutableContextWrapper(activity)) }.getOrNull()
     }
 
-    /** The spare if it was made for this activity, otherwise a fresh one; the spare is replaced on the next idle. */
+    /** Hands off the one startup spare, or builds the active reader's view if there is no matching spare. */
     fun obtain(context: Context): WebView {
         val s = spare
         spare = null
         val activity = context.activity()
-        if (s != null && activity != null && s.context.activity() === activity) {
-            Looper.myQueue().addIdleHandler { prepare(activity); false }
-            return s
-        }
+        // The startup spare now belongs to the reader. Do not keep a second WebView alive beside it.
+        if (s != null && activity != null && s.context.activity() === activity) return s
         s?.destroy()
         return WebView(MutableContextWrapper(context))
     }
