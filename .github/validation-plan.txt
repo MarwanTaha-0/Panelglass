@@ -1,3 +1,2 @@
-feature:studio com.smnexstudio.panelglass.feature.studio.review.PageCanvasGestureTest
-feature:browser com.smnexstudio.panelglass.feature.browser.ReaderButtonWiringTest
-app com.smnexstudio.panelglass.UpdateDialogTest
+feature:studio com.smnexstudio.panelglass.feature.studio.source.BatchProgressSheetTest
+feature:studio com.smnexstudio.panelglass.feature.studio.source.GatePlanTest

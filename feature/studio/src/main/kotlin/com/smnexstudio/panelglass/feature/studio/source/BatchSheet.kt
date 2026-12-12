@@ -978,6 +978,7 @@ internal fun ProblemsSheetBody(
 @Composable
 internal fun GateSheet(
     questions: List<BatchPreflight.Question>,
+    canStart: Boolean = true,
     onChoice: (MihonViewModel.GateChoice) -> Unit,
     answers: Map<Int, BatchPreflight.Option?> = emptyMap(),
     onAnswer: (Int, BatchPreflight.Option) -> Unit = { _, _ -> },
@@ -1004,6 +1005,7 @@ internal fun GateSheet(
     StudioSheet(onDismiss = { onChoice(MihonViewModel.GateChoice.CANCEL) }) {
         GateSheetBody(
             questions = questions,
+            canStart = canStart,
             onChoice = onChoice,
             answers = answers,
             onAnswer = onAnswer,
@@ -1033,6 +1035,7 @@ internal fun GateSheet(
 @Composable
 internal fun GateSheetBody(
     questions: List<BatchPreflight.Question>,
+    canStart: Boolean = true,
     onChoice: (MihonViewModel.GateChoice) -> Unit = {},
     answers: Map<Int, BatchPreflight.Option?> = emptyMap(),
     onAnswer: (Int, BatchPreflight.Option) -> Unit = { _, _ -> },
@@ -1232,7 +1235,7 @@ internal fun GateSheetBody(
             PrimaryPill(
                 text = start,
                 onClick = { onChoice(MihonViewModel.GateChoice.START) },
-                enabled = !result.blocking,
+                enabled = canStart && !result.blocking,
                 modifier = Modifier.fillMaxWidth(),
             )
             // The note says what the sheet will do with the rows he left alone, because the chapters named above are
