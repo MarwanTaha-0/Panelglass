@@ -61,6 +61,7 @@
     <string name="site_read_in">閱讀語言</string>
     <string name="site_read">閱讀</string>
     <string name="site_pin_to_top">釘選到頂端</string>
+    <string name="site_delete_confirm">此網站的名稱、備註和術語將被刪除，且無法復原。</string>
 
     <string name="history_title">記錄</string>
     <string name="history_empty">你讀過的頁面會顯示在這裡。</string>

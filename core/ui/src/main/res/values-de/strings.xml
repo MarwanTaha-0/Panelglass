@@ -61,6 +61,7 @@
     <string name="site_read_in">Lesen auf</string>
     <string name="site_read">Lesen</string>
     <string name="site_pin_to_top">Oben anheften</string>
+    <string name="site_delete_confirm">Die Namen, Notizen und Glossarbegriffe dieser Website werden gelöscht und lassen sich nicht wiederherstellen.</string>
 
     <string name="history_title">Verlauf</string>
     <string name="history_empty">Gelesene Seiten erscheinen hier.</string>

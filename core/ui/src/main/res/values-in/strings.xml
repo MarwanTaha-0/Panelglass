@@ -61,6 +61,7 @@
     <string name="site_read_in">Baca dalam</string>
     <string name="site_read">Baca</string>
     <string name="site_pin_to_top">Sematkan di atas</string>
+    <string name="site_delete_confirm">Nama, catatan, dan istilah glosarium situs ini akan dihapus dan tidak bisa dikembalikan.</string>
 
     <string name="history_title">Riwayat</string>
     <string name="history_empty">Halaman yang Anda baca akan muncul di sini.</string>

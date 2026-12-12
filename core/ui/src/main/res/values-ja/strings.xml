@@ -61,6 +61,7 @@
     <string name="site_read_in">読む言語</string>
     <string name="site_read">読む</string>
     <string name="site_pin_to_top">上部にピン留め</string>
+    <string name="site_delete_confirm">このサイトの名前、メモ、用語集の用語は削除され、元に戻せません。</string>
 
     <string name="history_title">履歴</string>
     <string name="history_empty">読んだページがここに表示されます。</string>

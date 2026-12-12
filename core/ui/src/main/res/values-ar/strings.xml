@@ -63,6 +63,7 @@
     <string name="site_read_in">القراءة بلغة</string>
     <string name="site_read">قراءة</string>
     <string name="site_pin_to_top">تثبيت في الأعلى</string>
+    <string name="site_delete_confirm">الأسماء والملاحظات والمصطلحات الخاصة بالموقع سيتم حذفهم، لا يمكن استرجاعهم</string>
 
     <string name="history_title">السجلّ</string>
     <string name="history_empty">ستظهر هنا الصفحات التي تقرؤها.</string>

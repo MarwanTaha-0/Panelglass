@@ -61,6 +61,7 @@
     <string name="site_read_in">阅读语言</string>
     <string name="site_read">阅读</string>
     <string name="site_pin_to_top">置顶</string>
+    <string name="site_delete_confirm">此网站的名称、备注和术语将被删除，且无法恢复。</string>
 
     <string name="history_title">历史</string>
     <string name="history_empty">你读过的页面会显示在这里。</string>

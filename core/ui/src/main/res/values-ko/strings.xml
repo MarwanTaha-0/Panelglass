@@ -61,6 +61,7 @@
     <string name="site_read_in">읽을 언어</string>
     <string name="site_read">읽기</string>
     <string name="site_pin_to_top">맨 위에 고정</string>
+    <string name="site_delete_confirm">이 사이트의 이름, 메모, 용어집 항목이 삭제되며 되돌릴 수 없습니다.</string>
 
     <string name="history_title">기록</string>
     <string name="history_empty">읽은 페이지가 여기에 표시됩니다.</string>

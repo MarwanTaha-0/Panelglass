@@ -348,6 +348,10 @@ private fun AddSiteDialog(
     var tgt by remember { mutableStateOf(defaultTgt) }
     var pickSrc by remember { mutableStateOf(false) }
     var pickTgt by remember { mutableStateOf(false) }
+    // Delete sits one tap from Save and takes the site's glossary and its notes with it, which nothing brings back, so
+    // it asks first. The question is here rather than at the button's call site because this is the only sheet that
+    // can delete a site.
+    var confirmingDelete by remember(site) { mutableStateOf(false) }
 
     StickerDialog(onDismiss) {
         Text(stringResource(UiR.string.site_add_title), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
@@ -461,13 +465,37 @@ fun SiteConfigSheet(
         }
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            TextAction(stringResource(UiR.string.action_delete), Tokens.Error, onDelete)
+            TextAction(stringResource(UiR.string.action_delete), Tokens.Error) { confirmingDelete = true }
             Spacer(Modifier.width(8.dp))
             // The same rule the add dialog uses: an address that is not one cannot be saved. It used to be dropped
             // quietly - the sheet closed, the old address stayed, and nothing said the edit had not happened.
             PrimaryPill(
                 stringResource(UiR.string.action_save).uppercase(), enabled = looksLikeUrl(url), letterSpaced = true,
                 onClick = { onSave(draft.copy(name = name.trim().ifEmpty { site.name }, url = WebUrl.https(url) ?: site.url)) },
+            )
+        }
+    }
+
+    // The delete's own question. Its title and both buttons are the app's existing, already translated words: the only
+    // new sentence is the body, which says what actually goes (the names, the notes, the terms) and that it cannot be
+    // undone. Nothing is deleted until the confirm here, so the sheet's own Delete button costs nothing on its own.
+    if (confirmingDelete) StickerDialog({ confirmingDelete = false }) {
+        Text(
+            numberedString(UiR.string.settings_studio_delete_title, site.name),
+            fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            stringResource(UiR.string.site_delete_confirm),
+            style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft,
+        )
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft) { confirmingDelete = false }
+            Spacer(Modifier.width(8.dp))
+            PrimaryPill(
+                stringResource(UiR.string.action_delete).uppercase(), letterSpaced = true,
+                onClick = { confirmingDelete = false; onDelete() },
             )
         }
     }

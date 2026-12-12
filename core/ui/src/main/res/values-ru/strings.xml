@@ -61,6 +61,7 @@
     <string name="site_read_in">Читать на языке</string>
     <string name="site_read">Читать</string>
     <string name="site_pin_to_top">Закрепить вверху</string>
+    <string name="site_delete_confirm">Имена, заметки и термины глоссария этого сайта будут удалены, и восстановить их нельзя.</string>
 
     <string name="history_title">История</string>
     <string name="history_empty">Здесь появятся прочитанные страницы.</string>

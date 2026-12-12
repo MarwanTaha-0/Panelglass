@@ -61,6 +61,7 @@
     <string name="site_read_in">อ่านเป็นภาษา</string>
     <string name="site_read">อ่าน</string>
     <string name="site_pin_to_top">ปักหมุดไว้ด้านบน</string>
+    <string name="site_delete_confirm">ชื่อ บันทึก และคำศัพท์ของไซต์นี้จะถูกลบและกู้คืนไม่ได้</string>
 
     <string name="history_title">ประวัติ</string>
     <string name="history_empty">หน้าที่คุณอ่านจะแสดงที่นี่</string>

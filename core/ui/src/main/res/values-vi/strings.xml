@@ -61,6 +61,7 @@
     <string name="site_read_in">Đọc bằng</string>
     <string name="site_read">Đọc</string>
     <string name="site_pin_to_top">Ghim lên đầu</string>
+    <string name="site_delete_confirm">Tên, ghi chú và các thuật ngữ của trang này sẽ bị xoá và không thể khôi phục.</string>
 
     <string name="history_title">Lịch sử</string>
     <string name="history_empty">Các trang bạn đã đọc sẽ hiển thị ở đây.</string>

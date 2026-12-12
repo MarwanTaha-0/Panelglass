@@ -61,6 +61,7 @@
     <string name="site_read_in">Leer en</string>
     <string name="site_read">Leer</string>
     <string name="site_pin_to_top">Fijar arriba</string>
+    <string name="site_delete_confirm">Los nombres, las notas y los términos del glosario de este sitio se eliminarán y no se podrán recuperar.</string>
 
     <string name="history_title">Historial</string>
     <string name="history_empty">Las páginas que leas aparecerán aquí.</string>

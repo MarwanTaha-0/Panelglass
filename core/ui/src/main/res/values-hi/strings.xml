@@ -61,6 +61,7 @@
     <string name="site_read_in">इस भाषा में पढ़ें</string>
     <string name="site_read">पढ़ें</string>
     <string name="site_pin_to_top">सबसे ऊपर पिन करें</string>
+    <string name="site_delete_confirm">इस साइट के नाम, नोट्स और शब्दावली के शब्द हटा दिए जाएंगे और उन्हें वापस नहीं लाया जा सकेगा।</string>
 
     <string name="history_title">इतिहास</string>
     <string name="history_empty">आपके पढ़े गए पेज यहां दिखेंगे।</string>

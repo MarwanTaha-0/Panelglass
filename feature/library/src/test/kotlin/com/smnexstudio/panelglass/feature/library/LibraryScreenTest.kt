@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performImeAction
@@ -234,7 +235,10 @@ class LibraryScreenTest {
         compose.onNodeWithText(s(UiR.string.action_delete)).assertExists()
     }
 
-    /** A long press opens the site's own sheet; Delete there removes it. */
+    /**
+     * A long press opens the site's own sheet; Delete there asks first, because it takes the site's glossary and notes
+     * with it, and only the confirm in the question removes the site.
+     */
     @Test fun theSiteSheetDeletesTheSite() {
         add("Inkwell", "https://comics.example.org/")
         library()
@@ -242,7 +246,26 @@ class LibraryScreenTest {
         compose.onNodeWithText("Inkwell").performSemanticsAction(SemanticsActions.OnLongClick)
         waitFor(s(UiR.string.site_pin_to_top))
         compose.onNodeWithText(s(UiR.string.action_delete)).tap()
+        // The question says what goes, and the site is still there until it is answered.
+        waitFor(s(UiR.string.site_delete_confirm))
+        assertFalse("the site went before the question was answered", saved().isEmpty())
+        compose.onNodeWithText(s(UiR.string.site_delete_confirm)).assertExists()
+        compose.onAllNodesWithText(s(UiR.string.action_delete).uppercase()).onLast().tap()
         eventually { saved().isEmpty() }
+    }
+
+    /** Cancelling the question leaves the site, its glossary and its notes exactly where they were. */
+    @Test fun cancellingTheDeleteQuestionKeepsTheSite() {
+        add("Inkwell", "https://comics.example.org/")
+        library()
+        waitFor("Inkwell")
+        compose.onNodeWithText("Inkwell").performSemanticsAction(SemanticsActions.OnLongClick)
+        waitFor(s(UiR.string.site_pin_to_top))
+        compose.onNodeWithText(s(UiR.string.action_delete)).tap()
+        waitFor(s(UiR.string.site_delete_confirm))
+        compose.onNodeWithText(s(UiR.string.action_cancel)).tap()
+        compose.waitForIdle()
+        assertFalse("a cancelled delete still deleted the site", saved().isEmpty())
     }
 
     @Test fun theSiteSheetSavesARenameAndAdBlocking() {

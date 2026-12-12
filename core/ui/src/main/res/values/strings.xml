@@ -75,6 +75,7 @@
     <string name="site_read_in">Read in</string>
     <string name="site_read">Read</string>
     <string name="site_pin_to_top">Pin to top</string>
+    <string name="site_delete_confirm">The names, notes and glossary terms for this site will be deleted, and they cannot be restored.</string>
 
     <!-- History -->
     <string name="history_title">History</string>
