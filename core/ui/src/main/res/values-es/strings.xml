@@ -927,6 +927,8 @@
     <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
     <string name="reader_hidden_window">Preparar esta página en una ventana oculta</string>
     <string name="reader_hidden_window_refused">Este sitio no se puede dibujar en una ventana oculta</string>
+    <string name="reader_hidden_window_queued">Se probará en la próxima traducción</string>
+    <string name="reader_hidden_window_testing">Probando la ventana oculta…</string>
     <string name="reader_webview_update">Al actualizar WebView, la ventana tendrá el suyo.</string>
     <string name="reader_webview_update_action">Actualizar</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->

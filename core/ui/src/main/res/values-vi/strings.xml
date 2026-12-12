@@ -910,6 +910,8 @@
     <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
     <string name="reader_hidden_window">Chuẩn bị trang này trong cửa sổ ẩn</string>
     <string name="reader_hidden_window_refused">Trang này không thể vẽ trong cửa sổ ẩn</string>
+    <string name="reader_hidden_window_queued">Sẽ thử ở lần dịch tiếp theo</string>
+    <string name="reader_hidden_window_testing">Đang thử cửa sổ ẩn…</string>
     <string name="reader_webview_update">Cập nhật WebView sẽ cho cửa sổ hồ sơ của riêng nó.</string>
     <string name="reader_webview_update_action">Cập nhật</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
