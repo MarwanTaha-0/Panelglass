@@ -487,6 +487,8 @@
     <string name="studio_font_favourite">Zu Favoriten</string>
     <string name="studio_font_unfavourite">Aus Favoriten entfernen</string>
     <string name="studio_font_category_line">Rolle: %1$s</string>
+    <string name="studio_font_category">Kategorie</string>
+    <string name="studio_font_category_hint">Sortiert und filtert diese Schrift. Keine Standardschrift wird geändert.</string>
     <string name="studio_font_scripts_line">Schriftsysteme: %1$s</string>
     <string name="studio_font_licence_line">Lizenz: %1$s</string>
     <string name="studio_font_user_note">Von dir hinzugefügt. Die Datei bleibt auf diesem Telefon; exportierte Seiten enthalten das Lettering, nie die Schriftdatei.</string>
@@ -534,6 +536,7 @@
     <string name="studio_sfx_bend">Biegung</string>
     <string name="studio_sfx_spacing">Zeichenabstand</string>
     <string name="studio_sfx_remember">Diesen Effekt merken</string>
+    <string name="studio_sfx_remember_needs_text">Erst Originaltext und Übersetzung eintragen, dann den Effekt merken.</string>
     <string name="studio_sfx_remembered">Gemerkt: Dieser Effekt wird auf allen späteren Seiten dieses Mangas gleich übersetzt.</string>
     <string name="studio_add_kind_text">Text</string>
     <string name="studio_add_kind_sfx">Soundeffekt</string>

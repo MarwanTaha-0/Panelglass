@@ -487,6 +487,8 @@
     <string name="studio_font_favourite">Aggiungi ai preferiti</string>
     <string name="studio_font_unfavourite">Rimuovi dai preferiti</string>
     <string name="studio_font_category_line">Ruolo: %1$s</string>
+    <string name="studio_font_category">Categoria</string>
+    <string name="studio_font_category_hint">Serve a ordinare e filtrare questo carattere. Non cambia alcun carattere predefinito.</string>
     <string name="studio_font_scripts_line">Scritture: %1$s</string>
     <string name="studio_font_licence_line">Licenza: %1$s</string>
     <string name="studio_font_user_note">Aggiunto da te. Il file resta su questo telefono; le pagine esportate contengono il lettering, mai il file del carattere.</string>
@@ -534,6 +536,7 @@
     <string name="studio_sfx_bend">Curvatura</string>
     <string name="studio_sfx_spacing">Spaziatura</string>
     <string name="studio_sfx_remember">Ricorda questo effetto</string>
+    <string name="studio_sfx_remember_needs_text">Aggiungi il testo originale e la sua traduzione prima di ricordare questo effetto.</string>
     <string name="studio_sfx_remembered">Ricordato: questo effetto avrà la stessa traduzione in tutte le pagine successive di questo manga.</string>
     <string name="studio_add_kind_text">Testo</string>
     <string name="studio_add_kind_sfx">Effetto sonoro</string>

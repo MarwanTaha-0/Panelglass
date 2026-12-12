@@ -477,6 +477,8 @@
     <string name="studio_font_favourite">Tambahkan ke favorit</string>
     <string name="studio_font_unfavourite">Hapus dari favorit</string>
     <string name="studio_font_category_line">Peran: %1$s</string>
+    <string name="studio_font_category">Kategori</string>
+    <string name="studio_font_category_hint">Dipakai untuk mengurutkan dan menyaring font ini. Tidak mengubah font bawaan apa pun.</string>
     <string name="studio_font_scripts_line">Aksara: %1$s</string>
     <string name="studio_font_licence_line">Lisensi: %1$s</string>
     <string name="studio_font_user_note">Ditambahkan oleh Anda. File tetap di ponsel ini; halaman yang diekspor membawa teksnya, tidak pernah file font-nya.</string>
@@ -522,6 +524,7 @@
     <string name="studio_sfx_bend">Lengkung</string>
     <string name="studio_sfx_spacing">Jarak huruf</string>
     <string name="studio_sfx_remember">Ingat efek ini</string>
+    <string name="studio_sfx_remember_needs_text">Isi teks asli dan terjemahannya sebelum mengingat efek ini.</string>
     <string name="studio_sfx_remembered">Diingat: efek ini mendapat terjemahan yang sama di semua halaman berikutnya dari manga ini.</string>
     <string name="studio_add_kind_text">Teks</string>
     <string name="studio_add_kind_sfx">Efek suara</string>

@@ -507,6 +507,8 @@
     <string name="studio_font_favourite">В избранное</string>
     <string name="studio_font_unfavourite">Убрать из избранного</string>
     <string name="studio_font_category_line">Назначение: %1$s</string>
+    <string name="studio_font_category">Категория</string>
+    <string name="studio_font_category_hint">Сортирует и фильтрует этот шрифт. Шрифты по умолчанию не меняются.</string>
     <string name="studio_font_scripts_line">Письменности: %1$s</string>
     <string name="studio_font_licence_line">Лицензия: %1$s</string>
     <string name="studio_font_user_note">Добавлен вами. Файл хранится только на этом телефоне; в экспортированных страницах есть надписи, но не файл шрифта.</string>
@@ -558,6 +560,7 @@
     <string name="studio_sfx_bend">Изгиб</string>
     <string name="studio_sfx_spacing">Межбуквенный интервал</string>
     <string name="studio_sfx_remember">Запомнить этот эффект</string>
+    <string name="studio_sfx_remember_needs_text">Впишите оригинал и перевод, прежде чем запоминать эффект.</string>
     <string name="studio_sfx_remembered">Запомнено: этот эффект будет переведён так же на всех следующих страницах этой манги.</string>
     <string name="studio_add_kind_text">Текст</string>
     <string name="studio_add_kind_sfx">Звуковой эффект</string>

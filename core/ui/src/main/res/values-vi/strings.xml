@@ -477,6 +477,8 @@
     <string name="studio_font_favourite">Thêm vào yêu thích</string>
     <string name="studio_font_unfavourite">Bỏ khỏi yêu thích</string>
     <string name="studio_font_category_line">Vai trò: %1$s</string>
+    <string name="studio_font_category">Danh mục</string>
+    <string name="studio_font_category_hint">Dùng để sắp xếp và lọc phông này. Không đổi phông mặc định nào.</string>
     <string name="studio_font_scripts_line">Hệ chữ: %1$s</string>
     <string name="studio_font_licence_line">Giấy phép: %1$s</string>
     <string name="studio_font_user_note">Do bạn thêm. Tệp chỉ ở trên điện thoại này; trang đã xuất mang chữ đã dàn, không bao giờ mang tệp phông.</string>
@@ -522,6 +524,7 @@
     <string name="studio_sfx_bend">Uốn cong</string>
     <string name="studio_sfx_spacing">Giãn chữ</string>
     <string name="studio_sfx_remember">Nhớ hiệu ứng này</string>
+    <string name="studio_sfx_remember_needs_text">Nhập cả chữ gốc và bản dịch trước khi ghi nhớ hiệu ứng này.</string>
     <string name="studio_sfx_remembered">Đã nhớ: hiệu ứng này sẽ có cùng bản dịch ở mọi trang sau của bộ truyện.</string>
     <string name="studio_add_kind_text">Chữ</string>
     <string name="studio_add_kind_sfx">Hiệu ứng âm thanh</string>

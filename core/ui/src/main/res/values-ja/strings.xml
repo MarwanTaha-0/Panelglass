@@ -477,6 +477,8 @@
     <string name="studio_font_favourite">お気に入りに追加</string>
     <string name="studio_font_unfavourite">お気に入りから削除</string>
     <string name="studio_font_category_line">役割：%1$s</string>
+    <string name="studio_font_category">カテゴリ</string>
+    <string name="studio_font_category_hint">このフォントの並べ替えと絞り込みに使います。既定のフォントは変わりません。</string>
     <string name="studio_font_scripts_line">文字：%1$s</string>
     <string name="studio_font_licence_line">ライセンス：%1$s</string>
     <string name="studio_font_user_note">あなたが追加したフォントです。ファイルはこの端末に残り、書き出したページには写植だけが含まれ、フォントファイルは含まれません。</string>
@@ -522,6 +524,7 @@
     <string name="studio_sfx_bend">曲げ</string>
     <string name="studio_sfx_spacing">字間</string>
     <string name="studio_sfx_remember">この効果音を覚える</string>
+    <string name="studio_sfx_remember_needs_text">この効果を覚える前に原文と訳文の両方を入れてください。</string>
     <string name="studio_sfx_remembered">覚えました：このマンガの以降のページでも同じ訳になります。</string>
     <string name="studio_add_kind_text">テキスト</string>
     <string name="studio_add_kind_sfx">効果音</string>

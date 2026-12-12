@@ -477,6 +477,8 @@
     <string name="studio_font_favourite">즐겨찾기에 추가</string>
     <string name="studio_font_unfavourite">즐겨찾기에서 삭제</string>
     <string name="studio_font_category_line">역할: %1$s</string>
+    <string name="studio_font_category">카테고리</string>
+    <string name="studio_font_category_hint">이 글꼴을 정렬하고 걸러내는 데 씁니다. 기본 글꼴은 바뀌지 않습니다.</string>
     <string name="studio_font_scripts_line">문자: %1$s</string>
     <string name="studio_font_licence_line">라이선스: %1$s</string>
     <string name="studio_font_user_note">직접 추가한 글꼴입니다. 파일은 이 기기에만 남고, 내보낸 페이지에는 식자만 담기며 글꼴 파일은 담기지 않습니다.</string>
@@ -522,6 +524,7 @@
     <string name="studio_sfx_bend">휘기</string>
     <string name="studio_sfx_spacing">자간</string>
     <string name="studio_sfx_remember">이 효과음 기억하기</string>
+    <string name="studio_sfx_remember_needs_text">이 효과를 기억하려면 원문과 번역을 모두 넣으세요.</string>
     <string name="studio_sfx_remembered">기억함: 이 만화의 이후 페이지에서도 같은 번역을 씁니다.</string>
     <string name="studio_add_kind_text">텍스트</string>
     <string name="studio_add_kind_sfx">효과음</string>

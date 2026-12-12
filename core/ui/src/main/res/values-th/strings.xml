@@ -477,6 +477,8 @@
     <string name="studio_font_favourite">เพิ่มในรายการโปรด</string>
     <string name="studio_font_unfavourite">นำออกจากรายการโปรด</string>
     <string name="studio_font_category_line">บทบาท: %1$s</string>
+    <string name="studio_font_category">หมวดหมู่</string>
+    <string name="studio_font_category_hint">ใช้จัดเรียงและกรองฟอนต์นี้ ไม่เปลี่ยนฟอนต์เริ่มต้นใด ๆ</string>
     <string name="studio_font_scripts_line">ระบบอักษร: %1$s</string>
     <string name="studio_font_licence_line">สัญญาอนุญาต: %1$s</string>
     <string name="studio_font_user_note">คุณเป็นผู้เพิ่ม ไฟล์อยู่ในโทรศัพท์นี้เท่านั้น หน้าที่ส่งออกมีเพียงตัวอักษรที่วาง ไม่มีไฟล์แบบอักษร</string>
@@ -522,6 +524,7 @@
     <string name="studio_sfx_bend">โค้ง</string>
     <string name="studio_sfx_spacing">ระยะตัวอักษร</string>
     <string name="studio_sfx_remember">จำเสียงประกอบนี้</string>
+    <string name="studio_sfx_remember_needs_text">ใส่ทั้งต้นฉบับและคำแปลก่อนจำเอฟเฟกต์นี้</string>
     <string name="studio_sfx_remembered">จำแล้ว: เสียงประกอบนี้จะใช้คำแปลเดียวกันในทุกหน้าถัดไปของมังงะเรื่องนี้</string>
     <string name="studio_add_kind_text">ข้อความ</string>
     <string name="studio_add_kind_sfx">เสียงประกอบ</string>
