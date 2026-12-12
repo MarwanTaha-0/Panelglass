@@ -74,14 +74,20 @@ object DeviceMemory {
         return total <= 0 || total >= (marketedGb - 1).toLong() * GIB
     }
 
+    @Volatile
+    private var overrideBytes: Long? = null
+
     /**
-     * RAM this process is told the device has, when a test says so.
+     * RAM this process is told the device has, for a test.
      *
      * A Robolectric device answers with a few hundred megabytes, which hides every on-device model behind [meets] and
-     * leaves the rig unable to run one at all. Nothing in the app sets this; a test sets it and puts it back.
+     * leaves a test unable to run one at all. Nothing in the app calls this: it is visible for testing and nothing else,
+     * and the rig that sets it puts the real reading back when it closes.
      */
-    @Volatile
-    var overrideBytes: Long? = null
+    @androidx.annotation.VisibleForTesting(otherwise = androidx.annotation.VisibleForTesting.PRIVATE)
+    fun setTotalBytesForTest(bytes: Long?) {
+        overrideBytes = bytes
+    }
 
     fun totalBytes(context: Context): Long {
         overrideBytes?.let { return it }
