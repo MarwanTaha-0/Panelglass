@@ -102,6 +102,12 @@ class StudioBatchRunner @Inject constructor(
      */
     val waiting: StateFlow<List<BatchQueue>> = _waiting.asStateFlow()
 
+    /**
+     * Runs between reading the head of the waiting list and claiming the room for it, so a test can land a cancel in
+     * that window instead of hoping to catch it. Nothing in the app sets it.
+     */
+    internal var beforeClaim: (() -> Unit)? = null
+
     /** Serializes the writes of the waiting list, so the record ends at the last list rather than at the last writer. */
     private val waitingWrites = Mutex()
 
@@ -188,13 +194,28 @@ class StudioBatchRunner @Inject constructor(
      * a cancel or a failure still runs rather than sitting there forever.
      */
     private fun startNextWaiting() {
-        val next = _waiting.value.firstOrNull() ?: return
-        // The room is claimed, not overwritten: a batch started while this drive was unwinding has already put itself
-        // on [_queue], and writing [next] over it dropped that batch out of the queue, the waiting list and the record
-        // all at once. The same compare-and-set [start] uses answers for both.
-        if (_queue.updateAndGet { cur -> if (cur?.active == true) cur else next } !== next) return
-        setWaiting(_waiting.value.drop(1))
-        launchDrive(next, resume = false)
+        while (true) {
+            val next = _waiting.value.firstOrNull() ?: return
+            beforeClaim?.invoke()
+            // The room is claimed, not overwritten: a batch started while this drive was unwinding has already put
+            // itself on [_queue], and writing [next] over it dropped that batch out of the queue, the waiting list and
+            // the record all at once. The same compare-and-set [start] uses answers for both.
+            if (_queue.updateAndGet { cur -> if (cur?.active == true) cur else next } !== next) return
+            // The list is read again rather than assumed. This runs on the runner's own thread while a cancel comes
+            // from the screen, so between the read above and this line the batch that was read can be gone and the head
+            // of the list a different batch: dropping by position then removed the one behind it and started the one he
+            // cancelled - the wrong batch on both sides of the same race. Dropped by the instance that was claimed, the
+            // cancel takes the batch he pressed and nothing else, and the loop takes the next one.
+            if (_waiting.value.none { it === next }) {
+                // Claimed and cancelled in the same window: the room is given back before the loop looks again, so a
+                // batch nobody wants is not left holding it.
+                _queue.compareAndSet(next, null)
+                continue
+            }
+            setWaiting(_waiting.value.filterNot { it === next })
+            launchDrive(next, resume = false)
+            return
+        }
     }
 
     /** Drops the batches that are waiting, leaving the one that is running alone. */

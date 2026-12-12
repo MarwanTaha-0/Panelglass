@@ -242,6 +242,38 @@ class StudioBatchRunnerTest {
         assertTrue("the batch that was waiting did not run its chapter", translated(second))
     }
 
+    /**
+     * A cancel that lands between reading the waiting list and claiming the room starts the batch behind it, not the
+     * one he cancelled.
+     *
+     * The head used to be dropped by its place in the list, so a cancel in that window made the drop take the batch
+     * behind it and the start take the cancelled one: the wrong batch on both sides of the same race. The window is
+     * landed here rather than hoped for - [StudioBatchRunner.beforeClaim] is the seam between the read and the claim.
+     */
+    @Test fun aCancelInTheClaimWindowStartsTheBatchBehindItInstead() = runBlocking<Unit> {
+        val running = chapter(1)
+        val cancelled = chapter(1)
+        val behind = chapter(1)
+        val gate = HoldingGate()
+        val runner = runnerFor(translator().also { it.gate = gate })
+        runner.start(listOf(running))
+        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+        runner.start(listOf(cancelled))
+        runner.start(listOf(behind))
+        withTimeout(10_000) { runner.waiting.first { it.size == 2 } }
+        val cancelledStamp = runner.waiting.value.first().startedAt
+        runner.beforeClaim = {
+            runner.beforeClaim = null
+            // The row he pressed, as the screen cancels it: by the stamp the batch was created with.
+            runner.cancelWaiting(cancelledStamp)
+        }
+        gate.open.complete(Unit)
+
+        withTimeout(20_000) { while (!translated(behind)) delay(10) }
+        assertFalse("the batch he cancelled was started anyway", translated(cancelled))
+        assertEquals("and nothing is left waiting", emptyList<Any>(), runner.waiting.value)
+    }
+
     /** A cancel ends the running batch, and the one behind it still gets its turn rather than waiting on a dead drive. */
     @Test fun cancellingTheRunningBatchStartsTheOneWaiting() = runBlocking<Unit> {
         val first = chapter(1)
