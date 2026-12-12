@@ -28,10 +28,11 @@ import kotlin.coroutines.cancellation.CancellationException
  *   own browsing afterwards, which is the promise the window is made of. What goes is the WebView's own remembered
  *   reply to a 401 for the sites this app visited, not a saved password.
  * - The profile itself is deleted at the open, not at the close. The platform refuses `deleteProfile` for a profile this
- *   process has already loaded (IllegalStateException), and reading the window's cookies loads it, so a delete at the
- *   close would be refused every time. At the open, in a process that has not loaded it yet, the delete is allowed and
- *   removes everything the last run left, cache and form data included. A refusal there is the normal case for a second
- *   window in the same app run, not a failure: the clears below it are what protect that session.
+ *   process has already loaded (IllegalStateException), and pointing a WebView at it loads it, so a delete at the close
+ *   would be refused every time. The caller adopts the profile before it opens (see [PrivateBrowserStore]), which means
+ *   an in-app open is refused by design and this delete does its work only on the app-start recovery ([recover]), where
+ *   no view has loaded the profile yet and the leftover profile goes whole, cache and form data included. A refusal is
+ *   therefore the normal case for an in-app open, not a failure: the clears below it are what protect that session.
  *
  * Every surface is a parameter for the same reason as in [SharedBrowserStore]: a sequence that quietly loses a line is
  * the bug this seam exists to make visible, and no JVM test can hold a real profile.

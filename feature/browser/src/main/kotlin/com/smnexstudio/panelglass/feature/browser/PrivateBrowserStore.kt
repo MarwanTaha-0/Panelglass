@@ -60,10 +60,12 @@ enum class WipeSurface {
  * rather than trusting anything written down.
  *
  * Everything here is called from the window's own screen or from the close that follows it, so the order of calls is
- * the caller's, and it is the same order for both stores: [recover] once at app start if a session was left behind, then
- * [open] before the window's WebView is created, then the WebView, then [adopt] on it before anything else is done to
- * it, then [cookiesFor] whenever a page image needs the window's cookies, then [erase] once when the window goes away
- * for good.
+ * the caller's, and it is the same order for both stores: [recover] once at app start if a session was left behind; then
+ * the WebView, and [adopt] on it before anything else is done to it, because a profile has to be chosen before the view
+ * loads or reports a setting; then [open], which on a device with profiles is the delete of a leftover profile the
+ * platform refuses once this process has loaded it, so in-app that delete is refused by design and the clears behind it
+ * are what make the session anonymous; then [cookiesFor] whenever a page image needs the window's cookies; then [erase]
+ * once when the window goes away for good.
  *
  * A temporary exit is none of these. Leaving the window for another screen and coming back is the same session, so it
  * calls nothing here and the caller keeps its record of the open window; the record is what turns a later kill into a
