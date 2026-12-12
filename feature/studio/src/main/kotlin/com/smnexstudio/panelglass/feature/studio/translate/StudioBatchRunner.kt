@@ -14,6 +14,7 @@ import com.smnexstudio.panelglass.core.model.BatchStatus
 import com.smnexstudio.panelglass.feature.studio.source.ChapterCopier
 import com.smnexstudio.panelglass.feature.studio.source.ChapterSave
 import com.smnexstudio.panelglass.feature.studio.source.SourceGone
+import com.smnexstudio.panelglass.feature.studio.batch.BatchHold
 import com.smnexstudio.panelglass.feature.studio.source.ChapterWriter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +56,8 @@ class StudioBatchRunner @Inject constructor(
     private val settings: SettingsRepository,
     private val saver: ChapterWriter = ChapterWriter.None,
     private val copier: ChapterCopier = ChapterCopier.None,
+    /** What an export asks before it starts: the chapters this runner holds, live rather than from the record. */
+    private val hold: BatchHold = BatchHold(),
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -130,6 +133,12 @@ class StudioBatchRunner @Inject constructor(
      * finishes. Nothing in the app sets it.
      */
     internal var beforeWaitingAdd: (() -> Unit)? = null
+
+    /**
+     * Runs between a removal's read of the waiting list and the write that replaces it, so a test can land a start in
+     * that window. Nothing in the app sets it.
+     */
+    internal var beforeWaitingRemove: (() -> Unit)? = null
 
     /** Serializes the writes of the waiting list, so the record ends at the last list rather than at the last writer. */
     private val waitingWrites = Mutex()
@@ -265,7 +274,11 @@ class StudioBatchRunner @Inject constructor(
                     _queue.compareAndSet(next, null)
                     continue
                 }
-                setWaiting(_waiting.value.filterNot { it === next })
+                // The list is read here and replaced by [setWaiting] a moment later, which is the window a start
+                // landing in it loses its batch in; the hook sits between the two.
+                val rest = _waiting.value.filterNot { it === next }
+                beforeWaitingRemove?.invoke()
+                setWaiting(rest)
                 launchDrive(next, resume = false)
                 return
             }
@@ -301,7 +314,9 @@ class StudioBatchRunner @Inject constructor(
         // same one - a tap and a batch read back from the record, say - would both go out from one press of one row.
         val at = list.indexOfFirst { it.startedAt == startedAt }
         if (at < 0) return
-        setWaiting(list.filterIndexed { i, _ -> i != at })
+        val rest = list.filterIndexed { i, _ -> i != at }
+        beforeWaitingRemove?.invoke()
+        setWaiting(rest)
     }
 
     /**

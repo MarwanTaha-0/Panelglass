@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.feature.studio.export
 
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.feature.studio.batch.BatchHold
 import com.smnexstudio.panelglass.feature.studio.StorageSpace
 import com.smnexstudio.panelglass.feature.studio.source.ComicInfoXml
 import com.smnexstudio.panelglass.feature.studio.source.SaveDestination
@@ -163,9 +164,14 @@ class StudioExporter @Inject constructor(
     private val composer: PageComposer,
     private val settings: SettingsRepository,
     private val destination: SaveDestination,
+    /** The live queue's own answer, when this process has run a batch; the record otherwise. */
+    private val hold: BatchHold = BatchHold(),
 ) {
     /** The clock, swapped in tests. */
     internal var now: () -> Long = System::currentTimeMillis
+
+    /** Where a test can stand between start()'s check and its claim. Nothing in the app sets it. */
+    internal var beforeClaim: (() -> Unit)? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
     private val _run = MutableStateFlow<ExportRun?>(null)
@@ -349,6 +355,9 @@ class StudioExporter @Inject constructor(
     ) {
         if (chapterIds.isEmpty()) return
         if (job?.isActive == true) return
+        // A test stands here, between the check above and the claim below, which is the window two presses share: both
+        // read the same field, both find it empty, and both start. Nothing in the app sets it.
+        beforeClaim?.invoke()
         // A cancelled job that is still unwinding is not active and is still writing: it has pages of its own to finish
         // and part files under the names this export is about to use. Joining it first is what keeps two writers off
         // the same chapter.
@@ -383,6 +392,11 @@ class StudioExporter @Inject constructor(
      * open - which is why the guard at Start stays.
      */
     suspend fun heldChapters(): Set<Long> {
+        // The live queue answers first: the record is written after the batch has taken the room, so between those two
+        // moments it says the chapter is free and an export starts under the batch that holds it. With no batch seen in
+        // this process there is nothing live to ask, and the record is the right answer - it is what a killed process
+        // comes back to.
+        hold.held()?.let { return it }
         val queue = settings.studioBatch()?.takeIf { it.active } ?: return emptySet()
         return queue.items.filter { it.status != BatchStatus.DONE }.map { it.chapterId }.toSet()
     }

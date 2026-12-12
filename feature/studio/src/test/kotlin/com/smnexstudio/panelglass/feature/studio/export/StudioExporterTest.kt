@@ -21,7 +21,11 @@ import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.feature.studio.StorageSpace
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -38,6 +42,7 @@ import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.util.zip.ZipFile
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Exports into plain directories (the MediaStore / SAF seam replaced): layout, archives, overwrite, space and failures. */
 @RunWith(RobolectricTestRunner::class)
@@ -51,7 +56,9 @@ class StudioExporterTest {
     private lateinit var downloads: File
     private lateinit var picked: File
     private val targets = DirTargets()
-    private val composer = FakeComposer { repo.files.file(it.file).readText() }
+    /** How many pages the composer was asked for: two exports of one chapter ask twice. */
+    private var composed = 0
+    private val composer = FakeComposer { page -> composed++; repo.files.file(page.file).readText() }
 
     @Before fun setUp() {
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
@@ -84,6 +91,39 @@ class StudioExporterTest {
             pages(n, "a"),
         )
         return repo.getChapter(ch)!!.mangaId to ch
+    }
+
+    /**
+     * Two presses of Start that overlap do not both run.
+     *
+     * start() reads the field, then joins what it found, then claims it and launches: a second press that lands in that
+     * window reads the same empty field, so two exports run at once over the same chapters, each with its own part
+     * files under the same names.
+     */
+    @Test fun aSecondStartWhileTheFirstIsStillBeingSetUpDoesNotReplaceIt() = runBlocking<Unit> {
+        val (m, ch) = manga(2)
+        val ch2 = repo.import(ImportTarget.NewChapter(m, Chapter(mangaId = m, number = 13f)), pages(2, "b"))
+        val e = exporter()
+        val inFirst = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val once = AtomicBoolean(false)
+        e.beforeClaim = {
+            if (once.compareAndSet(false, true)) {
+                inFirst.complete(Unit)
+                runBlocking { release.await() }
+            }
+        }
+        val first = launch(Dispatchers.IO) { e.start(m, listOf(ch), null, ExportFormat.IMAGES, PageQuality.PNG) }
+        withTimeout(10_000) { inFirst.await() }
+        // The second press arrives while the first is between its check and its claim.
+        val second = launch(Dispatchers.IO) { e.start(m, listOf(ch2), null, ExportFormat.IMAGES, PageQuality.PNG) }
+        delay(300)
+        release.complete(Unit)
+        first.join()
+        second.join()
+        val deadline = System.currentTimeMillis() + 20_000
+        while (System.currentTimeMillis() < deadline && (e.run.value?.active != false || composed < 2)) delay(20)
+        assertEquals("one chapter exported, not two exports running at once", 2, composed)
     }
 
     /**

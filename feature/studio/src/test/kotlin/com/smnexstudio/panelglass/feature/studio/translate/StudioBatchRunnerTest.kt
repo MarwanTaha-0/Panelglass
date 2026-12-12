@@ -39,9 +39,18 @@ import com.smnexstudio.panelglass.core.model.TranslateRequest
 import com.smnexstudio.panelglass.core.model.TranslatedItem
 import com.smnexstudio.panelglass.core.pipeline.TranslationPipeline
 import com.smnexstudio.panelglass.feature.studio.MemoryDataStore
+import com.smnexstudio.panelglass.feature.studio.batch.BatchHold
+import com.smnexstudio.panelglass.feature.studio.export.DirTargets
+import com.smnexstudio.panelglass.feature.studio.export.ExportError
+import com.smnexstudio.panelglass.feature.studio.export.ExportFormat
+import com.smnexstudio.panelglass.feature.studio.export.ExportPhase
+import com.smnexstudio.panelglass.feature.studio.export.FakeComposer
+import com.smnexstudio.panelglass.feature.studio.export.PageQuality
+import com.smnexstudio.panelglass.feature.studio.export.StudioExporter
 import com.smnexstudio.panelglass.feature.studio.source.ChapterCopier
 import com.smnexstudio.panelglass.feature.studio.source.ChapterSave
 import com.smnexstudio.panelglass.feature.studio.source.ChapterWriter
+import com.smnexstudio.panelglass.feature.studio.source.SaveDestination
 import com.smnexstudio.panelglass.feature.studio.source.SourceGone
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -1121,6 +1130,15 @@ class StudioBatchRunnerTest {
          */
         var hold: CompletableDeferred<Unit>? = null
 
+        /**
+         * A page whose translation the test can act during: the bubbles are already read when this is reached, so a
+         * retype made here is the one the run's own write-back has to keep.
+         */
+        var translateHold: CompletableDeferred<Unit>? = null
+
+        /** Set once a page's translation is in flight, so a test can wait for that rather than for a clock. */
+        val translating = MutableStateFlow(false)
+
         /** Set once a page has reached the gate, so the test can wait for the batch rather than for a clock. */
         val held = MutableStateFlow(false)
 
@@ -1157,6 +1175,10 @@ class StudioBatchRunnerTest {
         ): TranslationPipeline.StudioTranslation {
             val n = name(bitmap)
             log += "translate $n"
+            translateHold?.let {
+                translating.value = true
+                it.await()
+            }
             throwInstead?.let { throw EngineException(it) }
             if (n in failOn) throw EngineException(EngineFailure.Unavailable(EngineId.GOOGLE, "Watchdog: translate 50s"))
             val out = regions.map { "EN:" + it.text }
@@ -1477,6 +1499,148 @@ class StudioBatchRunnerTest {
         assertFalse("and it ends with it, instead of staying up over the batch behind it", runner.cancelAsked.value)
     }
 
+    /**
+     * A bubble he retypes while the engine is working on its page keeps his words.
+     *
+     * The page's bubbles are read before the engine call and written back after it, from the copies read at the start.
+     * A retype made during the call is not in those copies, so the write-back puts the engine's text over his and the
+     * sentence he typed is gone from disk, not only from the screen.
+     */
+    @Test fun aBubbleRetypedWhileItsPageIsBeingTranslatedKeepsHisWords() = runBlocking<Unit> {
+        val chapter = chapter(1)
+        val page = repo.pageList(chapter).first()
+        val hold = CompletableDeferred<Unit>()
+        stages.translateHold = hold
+        val translator = translator()
+        translator.start(chapter)
+        withTimeout(10_000) { stages.translating.first { it } }
+
+        // He retypes one bubble while that page's engine call is still open.
+        val bubble = repo.bubbleList(page.id).first()
+        repo.updateBubble(bubble.copy(translatedText = "his words"))
+
+        hold.complete(Unit)
+        withTimeout(20_000) { while (!translated(chapter)) delay(10) }
+        val after = repo.bubbleList(page.id).first { it.id == bubble.id }
+        assertEquals("the words he typed while the engine was working", "his words", after.translatedText)
+    }
+
+    /**
+     * An export asked while the batch holds the chapter is refused, even before the record says the batch exists.
+     *
+     * The record is written after the batch has taken the room, so between those two moments it says the chapter is
+     * free: an export started there reads the chapter the batch is about to save and drop, and ends on a page it cannot
+     * read after writing part of the chapter into the destination.
+     */
+    @Test fun anExportAskedWhileTheBatchHoldsTheChapterIsRefusedBeforeTheRecordSaysSo() = runBlocking<Unit> {
+        val chapter = chapter(1)
+        val store = HoldingDataStore()
+        val settings = SettingsRepository(store)
+        val hold = BatchHold()
+        val gate = HoldingGate()
+        val translator = translator().also { it.gate = gate }
+        val runner = StudioBatchRunner(translator, repo, settings, ChapterWriter.None, ChapterCopier.None, hold)
+            .also { runners += it }
+        store.holding = true
+        runner.start(listOf(chapter))
+        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+        assertNull("the record has not caught up with the batch yet", settings.studioBatch())
+
+        val targets = DirTargets().apply { dirs[null] = File(root, "downloads").apply { mkdirs() } }
+        val exporter = StudioExporter(repo, targets, FakeComposer { "page" }, settings, SaveDestination(targets), hold)
+        val mangaId = repo.getChapter(chapter)!!.mangaId
+        exporter.start(mangaId, listOf(chapter), null, ExportFormat.IMAGES, PageQuality.PNG)
+
+        assertEquals(
+            "the export is refused while the batch holds the chapter",
+            ExportPhase.FAILED, exporter.run.value?.phase,
+        )
+        assertEquals(ExportError.BATCH_RUNNING, exporter.run.value?.error)
+        store.release()
+        gate.open.complete(Unit)
+    }
+
+    /**
+     * A batch started while the running one is being taken off the waiting list is not lost.
+     *
+     * The removal reads the list and then writes the filtered copy back. A start that lands between those two adds its
+     * batch to the list and the write then puts the old list back over it: the batch is gone from the waiting list and
+     * from the record, with nothing left to run it.
+     */
+    @Test fun aStartLandingWhileTheWaitingListIsBeingTrimmedKeepsItsBatch() = runBlocking<Unit> {
+        val running = chapter(1)
+        val a = chapter(1)
+        val landed = chapter(1)
+        val gate = HoldingGate()
+        val runner = runnerFor(translator().also { it.gate = gate })
+        runner.start(listOf(running))
+        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+        runner.start(listOf(a))
+        withTimeout(10_000) { runner.waiting.first { list -> list.any { q -> q.items.any { it.chapterId == a } } } }
+
+        val inWindow = CompletableDeferred<Unit>()
+        val landedDone = CompletableDeferred<Unit>()
+        runner.beforeWaitingRemove = {
+            inWindow.complete(Unit)
+            val deadline = System.currentTimeMillis() + 10_000
+            while (!landedDone.isCompleted && System.currentTimeMillis() < deadline) Thread.sleep(2)
+        }
+        val starter = Thread {
+            runBlocking { withTimeout(10_000) { inWindow.await() } }
+            runner.start(listOf(landed))
+            landedDone.complete(Unit)
+        }
+        starter.start()
+
+        // The running batch ends, so the waiting one is claimed and the list is trimmed under the start above.
+        gate.open.complete(Unit)
+        starter.join(15_000)
+        withTimeout(20_000) { runner.waiting.first { list -> list.none { q -> q.items.any { it.chapterId == a } } } }
+        val waiting = waitingChapters(runner)
+        assertTrue("the batch that landed in the window is still waiting", landed in waiting)
+    }
+
+    /**
+     * A batch started while the user's own cancel is trimming the waiting list is not lost either.
+     *
+     * Same window, other caller: cancelWaiting reads the list, works out which entry to drop, and writes the rest back.
+     */
+    @Test fun aStartLandingWhileAWaitingBatchIsCancelledKeepsItsBatch() = runBlocking<Unit> {
+        val running = chapter(1)
+        val a = chapter(1)
+        val b = chapter(1)
+        val landed = chapter(1)
+        val gate = HoldingGate()
+        val runner = runnerFor(translator().also { it.gate = gate })
+        runner.start(listOf(running))
+        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+        runner.start(listOf(a))
+        runner.start(listOf(b))
+        withTimeout(10_000) { runner.waiting.first { list -> list.size == 2 } }
+
+        val inWindow = CompletableDeferred<Unit>()
+        val landedDone = CompletableDeferred<Unit>()
+        runner.beforeWaitingRemove = {
+            inWindow.complete(Unit)
+            val deadline = System.currentTimeMillis() + 10_000
+            while (!landedDone.isCompleted && System.currentTimeMillis() < deadline) Thread.sleep(2)
+        }
+        val stampOfA = runner.waiting.value.first { q -> q.items.any { it.chapterId == a } }.startedAt
+        val starter = Thread {
+            runBlocking { withTimeout(10_000) { inWindow.await() } }
+            runner.start(listOf(landed))
+            landedDone.complete(Unit)
+        }
+        starter.start()
+        runner.cancelWaiting(stampOfA)
+        starter.join(15_000)
+
+        val waiting = waitingChapters(runner)
+        assertFalse("the cancelled batch is gone", a in waiting)
+        assertTrue("the one behind it is still waiting", b in waiting)
+        assertTrue("and the batch that landed in the window too", landed in waiting)
+    }
+
     private fun waitingChapters(runner: StudioBatchRunner): Set<Long> =
         runner.waiting.value.flatMap { batch -> batch.items.map { it.chapterId } }.toSet()
 }
@@ -1495,4 +1659,29 @@ private fun trace(runner: StudioBatchRunner, where: String) {
         "[batch-trace] $where: queue=" + queue?.items?.map { it.chapterId } + " active=" + queue?.active +
             " waiting=" + runner.waiting.value.map { batch -> batch.items.map { it.chapterId } },
     )
+}
+
+/**
+ * A preferences store whose writes wait while [holding] is set, so a test can hold the batch's record write and ask
+ * what the app does in the moment before the record catches up. Reads are never held.
+ */
+private class HoldingDataStore : androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences> {
+    private val inner = MemoryDataStore()
+    @Volatile var holding = false
+    private val open = CompletableDeferred<Unit>()
+
+    override val data: kotlinx.coroutines.flow.Flow<androidx.datastore.preferences.core.Preferences> get() = inner.data
+
+    override suspend fun updateData(
+        transform: suspend (androidx.datastore.preferences.core.Preferences) -> androidx.datastore.preferences.core.Preferences,
+    ): androidx.datastore.preferences.core.Preferences {
+        if (holding) open.await()
+        return inner.updateData(transform)
+    }
+
+    /** Lets the held write through. */
+    fun release() {
+        holding = false
+        open.complete(Unit)
+    }
 }
