@@ -486,7 +486,7 @@
     <string name="studio_find_more_fonts">Weitere Schriften finden</string>
     <string name="studio_font_favourite">Zu Favoriten</string>
     <string name="studio_font_unfavourite">Aus Favoriten entfernen</string>
-    <string name="studio_font_role_line">Rolle: %1$s</string>
+    <string name="studio_font_category_line">Rolle: %1$s</string>
     <string name="studio_font_scripts_line">Schriftsysteme: %1$s</string>
     <string name="studio_font_licence_line">Lizenz: %1$s</string>
     <string name="studio_font_user_note">Von dir hinzugefügt. Die Datei bleibt auf diesem Telefon; exportierte Seiten enthalten das Lettering, nie die Schriftdatei.</string>
@@ -496,7 +496,6 @@
     <string name="studio_fonts_empty">Noch keine Schriften hinzugefügt.</string>
     <string name="studio_font_unusable">nicht verwendbar</string>
     <string name="studio_font_rename">Umbenennen</string>
-    <string name="studio_font_role">Rolle</string>
     <string name="studio_font_name">Name</string>
     <string name="studio_font_delete_title">„%1$s“ löschen?</string>
     <string name="studio_font_delete_unused">Keine Sprechblase verwendet diese Schrift. Die Datei wird von diesem Telefon gelöscht.</string>

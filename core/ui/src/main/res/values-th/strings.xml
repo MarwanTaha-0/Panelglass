@@ -476,7 +476,7 @@
     <string name="studio_find_more_fonts">หาแบบอักษรเพิ่ม</string>
     <string name="studio_font_favourite">เพิ่มในรายการโปรด</string>
     <string name="studio_font_unfavourite">นำออกจากรายการโปรด</string>
-    <string name="studio_font_role_line">บทบาท: %1$s</string>
+    <string name="studio_font_category_line">บทบาท: %1$s</string>
     <string name="studio_font_scripts_line">ระบบอักษร: %1$s</string>
     <string name="studio_font_licence_line">สัญญาอนุญาต: %1$s</string>
     <string name="studio_font_user_note">คุณเป็นผู้เพิ่ม ไฟล์อยู่ในโทรศัพท์นี้เท่านั้น หน้าที่ส่งออกมีเพียงตัวอักษรที่วาง ไม่มีไฟล์แบบอักษร</string>
@@ -486,7 +486,6 @@
     <string name="studio_fonts_empty">ยังไม่ได้เพิ่มแบบอักษร</string>
     <string name="studio_font_unusable">ใช้ไม่ได้</string>
     <string name="studio_font_rename">เปลี่ยนชื่อ</string>
-    <string name="studio_font_role">บทบาท</string>
     <string name="studio_font_name">ชื่อ</string>
     <string name="studio_font_delete_title">ลบ “%1$s” ไหม</string>
     <string name="studio_font_delete_unused">ไม่มีบอลลูนใดใช้แบบอักษรนี้ ไฟล์จะถูกลบออกจากโทรศัพท์นี้</string>

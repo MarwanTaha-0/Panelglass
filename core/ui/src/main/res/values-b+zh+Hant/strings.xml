@@ -476,7 +476,7 @@
     <string name="studio_find_more_fonts">尋找更多字型</string>
     <string name="studio_font_favourite">加入收藏</string>
     <string name="studio_font_unfavourite">取消收藏</string>
-    <string name="studio_font_role_line">用途：%1$s</string>
+    <string name="studio_font_category_line">用途：%1$s</string>
     <string name="studio_font_scripts_line">文字：%1$s</string>
     <string name="studio_font_licence_line">授權：%1$s</string>
     <string name="studio_font_user_note">由你新增。字型檔只儲存在此裝置上；匯出的頁面只包含嵌字，不包含字型檔。</string>
@@ -486,7 +486,6 @@
     <string name="studio_fonts_empty">尚未新增字型。</string>
     <string name="studio_font_unusable">無法使用</string>
     <string name="studio_font_rename">重新命名</string>
-    <string name="studio_font_role">用途</string>
     <string name="studio_font_name">名稱</string>
     <string name="studio_font_delete_title">刪除「%1$s」？</string>
     <string name="studio_font_delete_unused">沒有氣泡使用此字型。其檔案將從此裝置刪除。</string>

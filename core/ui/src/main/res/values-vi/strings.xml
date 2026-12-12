@@ -476,7 +476,7 @@
     <string name="studio_find_more_fonts">Tìm thêm phông</string>
     <string name="studio_font_favourite">Thêm vào yêu thích</string>
     <string name="studio_font_unfavourite">Bỏ khỏi yêu thích</string>
-    <string name="studio_font_role_line">Vai trò: %1$s</string>
+    <string name="studio_font_category_line">Vai trò: %1$s</string>
     <string name="studio_font_scripts_line">Hệ chữ: %1$s</string>
     <string name="studio_font_licence_line">Giấy phép: %1$s</string>
     <string name="studio_font_user_note">Do bạn thêm. Tệp chỉ ở trên điện thoại này; trang đã xuất mang chữ đã dàn, không bao giờ mang tệp phông.</string>
@@ -486,7 +486,6 @@
     <string name="studio_fonts_empty">Chưa thêm phông nào.</string>
     <string name="studio_font_unusable">không dùng được</string>
     <string name="studio_font_rename">Đổi tên</string>
-    <string name="studio_font_role">Vai trò</string>
     <string name="studio_font_name">Tên</string>
     <string name="studio_font_delete_title">Xóa “%1$s”?</string>
     <string name="studio_font_delete_unused">Không có bóng thoại nào dùng phông này. Tệp của nó bị xóa khỏi điện thoại.</string>

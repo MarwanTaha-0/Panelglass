@@ -476,7 +476,7 @@
     <string name="studio_find_more_fonts">Cari font lain</string>
     <string name="studio_font_favourite">Tambahkan ke favorit</string>
     <string name="studio_font_unfavourite">Hapus dari favorit</string>
-    <string name="studio_font_role_line">Peran: %1$s</string>
+    <string name="studio_font_category_line">Peran: %1$s</string>
     <string name="studio_font_scripts_line">Aksara: %1$s</string>
     <string name="studio_font_licence_line">Lisensi: %1$s</string>
     <string name="studio_font_user_note">Ditambahkan oleh Anda. File tetap di ponsel ini; halaman yang diekspor membawa teksnya, tidak pernah file font-nya.</string>
@@ -486,7 +486,6 @@
     <string name="studio_fonts_empty">Belum ada font yang ditambahkan.</string>
     <string name="studio_font_unusable">tidak bisa dipakai</string>
     <string name="studio_font_rename">Ganti nama</string>
-    <string name="studio_font_role">Peran</string>
     <string name="studio_font_name">Nama</string>
     <string name="studio_font_delete_title">Hapus “%1$s”?</string>
     <string name="studio_font_delete_unused">Tidak ada balon yang memakai font ini. File-nya dihapus dari ponsel ini.</string>

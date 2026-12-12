@@ -476,7 +476,7 @@
     <string name="studio_find_more_fonts">フォントを探す</string>
     <string name="studio_font_favourite">お気に入りに追加</string>
     <string name="studio_font_unfavourite">お気に入りから削除</string>
-    <string name="studio_font_role_line">役割：%1$s</string>
+    <string name="studio_font_category_line">役割：%1$s</string>
     <string name="studio_font_scripts_line">文字：%1$s</string>
     <string name="studio_font_licence_line">ライセンス：%1$s</string>
     <string name="studio_font_user_note">あなたが追加したフォントです。ファイルはこの端末に残り、書き出したページには写植だけが含まれ、フォントファイルは含まれません。</string>
@@ -486,7 +486,6 @@
     <string name="studio_fonts_empty">まだフォントが追加されていません。</string>
     <string name="studio_font_unusable">使用できません</string>
     <string name="studio_font_rename">名前を変更</string>
-    <string name="studio_font_role">役割</string>
     <string name="studio_font_name">名前</string>
     <string name="studio_font_delete_title">「%1$s」を削除しますか？</string>
     <string name="studio_font_delete_unused">このフォントを使っている吹き出しはありません。ファイルはこの端末から削除されます。</string>

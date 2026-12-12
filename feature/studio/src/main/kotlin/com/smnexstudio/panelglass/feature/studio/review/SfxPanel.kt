@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.feature.studio.review
 
+import androidx.activity.compose.BackHandler
 import com.smnexstudio.panelglass.core.ui.fonts.FontBrowserSheet
 import com.smnexstudio.panelglass.core.ui.fonts.fontBrowserInSheet
 import com.smnexstudio.panelglass.core.ui.fonts.FontBrowser
@@ -57,11 +58,13 @@ import com.smnexstudio.panelglass.core.ui.R as UiR
 @Composable
 internal fun SfxPanel(
     b: Bubble, edit: SfxEdit, tgt: Lang, choices: FontChoices, remembered: Boolean,
-    onEdit: (SfxEdit) -> Unit, onRemember: () -> Unit, lamaHint: Boolean = false,
+    onEdit: (SfxEdit) -> Unit, onRemember: () -> Unit,
+    texts: BubbleTexts = BubbleTexts(b.sourceText, b.translatedText), lamaHint: Boolean = false,
 ) {
     var browsing by rememberSaveable { mutableStateOf(false) }
     val inSheet = fontBrowserInSheet()
     if (browsing && !inSheet) {
+        BackHandler { browsing = false }
         FontBrowser(edit.style.fontId, tgt, FontRole.SFX, choices, onFont = { onEdit(edit.copy(style = edit.style.copy(fontId = it))) }, onBack = { browsing = false })
         return
     }
@@ -140,7 +143,9 @@ internal fun SfxPanel(
     Spacer(Modifier.height(8.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (remembered) Text(stringResource(UiR.string.studio_sfx_remembered), fontFamily = Jakarta, fontSize = 13.sp, color = Tokens.InkSoft, modifier = Modifier.weight(1f))
-        else {
+        else if (texts.source.isBlank() || texts.translation.isBlank()) {
+            Text(stringResource(UiR.string.studio_sfx_remember_needs_text), fontFamily = Jakarta, fontSize = 13.sp, color = Tokens.InkSoft, modifier = Modifier.weight(1f))
+        } else {
             Spacer(Modifier.weight(1f))
             TextAction(stringResource(UiR.string.studio_sfx_remember), onClick = onRemember)
         }

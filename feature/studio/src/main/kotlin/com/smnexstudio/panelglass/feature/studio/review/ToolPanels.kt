@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.feature.studio.review
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -129,6 +130,7 @@ internal fun TextStylePanel(
     val change: (BubbleStyle) -> Unit = { s -> onStyle(s); if (everyBubble) onApplyAll(s) }
     val inSheet = fontBrowserInSheet()
     if (browsing && !inSheet) {
+        BackHandler { browsing = false }
         FontBrowser(style.fontId, tgt, role, choices, onFont = { change(style.copy(fontId = it)) }, onBack = { browsing = false })
         return
     }

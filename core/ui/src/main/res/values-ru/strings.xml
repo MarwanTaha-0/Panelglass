@@ -506,7 +506,7 @@
     <string name="studio_find_more_fonts">Найти другие шрифты</string>
     <string name="studio_font_favourite">В избранное</string>
     <string name="studio_font_unfavourite">Убрать из избранного</string>
-    <string name="studio_font_role_line">Назначение: %1$s</string>
+    <string name="studio_font_category_line">Назначение: %1$s</string>
     <string name="studio_font_scripts_line">Письменности: %1$s</string>
     <string name="studio_font_licence_line">Лицензия: %1$s</string>
     <string name="studio_font_user_note">Добавлен вами. Файл хранится только на этом телефоне; в экспортированных страницах есть надписи, но не файл шрифта.</string>
@@ -516,7 +516,6 @@
     <string name="studio_fonts_empty">Шрифты пока не добавлены.</string>
     <string name="studio_font_unusable">нельзя использовать</string>
     <string name="studio_font_rename">Переименовать</string>
-    <string name="studio_font_role">Назначение</string>
     <string name="studio_font_name">Название</string>
     <string name="studio_font_delete_title">Удалить «%1$s»?</string>
     <string name="studio_font_delete_unused">Ни одна реплика не использует этот шрифт. Файл будет удалён с телефона.</string>

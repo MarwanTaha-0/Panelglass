@@ -266,9 +266,9 @@ class ReviewPanelsTest {
 
     private var sfxEdit by mutableStateOf(SfxEdit(transform = SfxTransform(cx = 50f, cy = 50f)))
 
-    private fun sfxPanel(remembered: Boolean = false) = compose.setContent {
+    private fun sfxPanel(remembered: Boolean = false, texts: BubbleTexts = BubbleTexts("ドン", "Boom")) = compose.setContent {
         Column {
-            SfxPanel(bubble(1, RegionKind.SFX), sfxEdit, Lang.EN, choices, remembered, onEdit = { sfxEdit = it }, onRemember = { events += "remember" })
+            SfxPanel(bubble(1, RegionKind.SFX), sfxEdit, Lang.EN, choices, remembered, onEdit = { sfxEdit = it }, onRemember = { events += "remember" }, texts = texts)
         }
     }
 
@@ -306,6 +306,23 @@ class ReviewPanelsTest {
         text(s(UiR.string.studio_sfx_remember)).tap()
         compose.waitForIdle()
         assertEquals(listOf("remember"), events)
+    }
+
+    @Test fun rememberingExplainsBlankSourceOrTranslation() {
+        var fields by mutableStateOf(BubbleTexts(" ", "Boom"))
+        compose.setContent {
+            SfxPanel(bubble(1, RegionKind.SFX), sfxEdit, Lang.EN, choices, false, {}, {}, texts = fields)
+        }
+        val help = s(UiR.string.studio_sfx_remember_needs_text)
+        val remember = s(UiR.string.studio_sfx_remember)
+        text(help).assertExists()
+        text(remember).assertDoesNotExist()
+        compose.runOnIdle { fields = BubbleTexts("ドン", " ") }
+        text(help).assertExists()
+        text(remember).assertDoesNotExist()
+        compose.runOnIdle { fields = BubbleTexts("ドン", "Boom") }
+        text(help).assertDoesNotExist()
+        text(remember).assertExists()
     }
 
     @Test fun aRememberedEffectSaysSo() {

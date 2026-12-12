@@ -540,7 +540,7 @@
     <string name="studio_find_more_fonts">البحث عن خطوط أخرى</string>
     <string name="studio_font_favourite">إضافة إلى المفضلة</string>
     <string name="studio_font_unfavourite">إزالة من المفضلة</string>
-    <string name="studio_font_role_line">الدور: %1$s</string>
+    <string name="studio_font_category_line">التصنيف: %1$s</string>
     <string name="studio_font_scripts_line">أنظمة الكتابة: %1$s</string>
     <string name="studio_font_licence_line">الترخيص: %1$s</string>
     <string name="studio_font_user_note">أضفته أنت. يبقى الملف على هذا الهاتف؛ تحمل الصفحات المصدّرة الكتابة فقط، لا ملف الخط.</string>
@@ -550,7 +550,8 @@
     <string name="studio_fonts_empty">لم تُضف أي خطوط بعد.</string>
     <string name="studio_font_unusable">لا يمكن استخدامه</string>
     <string name="studio_font_rename">إعادة التسمية</string>
-    <string name="studio_font_role">الدور</string>
+    <string name="studio_font_category">التصنيف</string>
+    <string name="studio_font_category_hint">التصنيف للفرز والتصفية بس، ومش بيغيّر الخط الافتراضي.</string>
     <string name="studio_font_name">الاسم</string>
     <string name="studio_font_delete_title">حذف “%1$s”؟</string>
     <string name="studio_font_delete_unused">لا توجد فقاعة تستخدم هذا الخط. سيُحذف ملفه من هذا الهاتف.</string>
@@ -597,6 +598,7 @@
     <string name="studio_sfx_bend">الانحناء</string>
     <string name="studio_sfx_spacing">تباعد الأحرف</string>
     <string name="studio_sfx_remember">تذكّر هذا المؤثر</string>
+    <string name="studio_sfx_remember_needs_text">اكتب النص الأصلي وترجمته الأول عشان تحفظ المؤثر ده.</string>
     <string name="studio_sfx_remembered">تم التذكّر: سيُترجم هذا المؤثر بالطريقة نفسها في كل الصفحات التالية من هذه المانغا.</string>
     <string name="studio_add_kind_text">نص</string>
     <string name="studio_add_kind_sfx">مؤثر صوتي</string>

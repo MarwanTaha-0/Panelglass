@@ -486,7 +486,7 @@
     <string name="studio_find_more_fonts">Buscar más fuentes</string>
     <string name="studio_font_favourite">Añadir a favoritas</string>
     <string name="studio_font_unfavourite">Quitar de favoritas</string>
-    <string name="studio_font_role_line">Uso: %1$s</string>
+    <string name="studio_font_category_line">Uso: %1$s</string>
     <string name="studio_font_scripts_line">Escrituras: %1$s</string>
     <string name="studio_font_licence_line">Licencia: %1$s</string>
     <string name="studio_font_user_note">La añadiste tú. El archivo se queda en este teléfono; las páginas exportadas llevan la rotulación, nunca el archivo de la fuente.</string>
@@ -496,7 +496,6 @@
     <string name="studio_fonts_empty">Aún no has añadido fuentes.</string>
     <string name="studio_font_unusable">no se puede usar</string>
     <string name="studio_font_rename">Cambiar nombre</string>
-    <string name="studio_font_role">Uso</string>
     <string name="studio_font_name">Nombre</string>
     <string name="studio_font_delete_title">¿Eliminar “%1$s”?</string>
     <string name="studio_font_delete_unused">Ningún globo usa esta fuente. Su archivo se elimina de este teléfono.</string>

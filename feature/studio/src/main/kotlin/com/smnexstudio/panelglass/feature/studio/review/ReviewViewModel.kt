@@ -575,9 +575,15 @@ class ReviewViewModel @Inject constructor(
      */
     fun rememberEffect(b: Bubble) = viewModelScope.launch {
         val m = manga.value ?: return@launch
-        val text = draftTranslation.value[b.id] ?: b.translatedText
-        if (b.sourceText.isBlank() || text.isBlank()) return@launch
-        glossary.upsert(GlossaryEntry(seriesKey = StudioTranslator.seriesKey(m.id), source = b.sourceText.trim(), target = text.trim()))
+        // Capture the visible drafts before the Room read suspends. If an autosave clears one while it is suspended,
+        // this tap must not fall back to a row read before that write landed.
+        val sourceDraft = draftSource.value[b.id]
+        val targetDraft = draftTranslation.value[b.id]
+        val row = repo.bubble(b.id) ?: return@launch
+        val source = (sourceDraft ?: row.sourceText).trim()
+        val target = (targetDraft ?: row.translatedText).trim()
+        if (source.isBlank() || target.isBlank()) return@launch
+        glossary.upsert(GlossaryEntry(seriesKey = StudioTranslator.seriesKey(m.id), source = source, target = target))
         remembered.value = b.id
     }
 

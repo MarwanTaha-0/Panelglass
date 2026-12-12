@@ -253,7 +253,7 @@ fun FontBrowser(
             if (query.isEmpty() && filter == FontFilter.ALL) item(key = "auto") {
                 FontRow(
                     stringResource(UiR.string.studio_color_auto), StudioFonts.defaultFor(tgt, role), tgt, role, selected = fontId == null,
-                    fits = true, starred = null, onStar = {}, onClick = { onFont(null); onBack() }, onLong = {},
+                    fits = true, starred = null, onStar = {}, onClick = { onFont(null); onBack() }, onLong = null,
                     note = StudioFonts.find(StudioFonts.defaultFor(tgt, role))?.let { fontName(it) },
                 )
             }
@@ -337,7 +337,7 @@ private fun Modifier.dashedBorder(color: Color, radius: Dp): Modifier = drawBehi
 @Composable
 private fun FontRow(
     name: String, id: String, tgt: Lang, role: FontRole, selected: Boolean, fits: Boolean, starred: Boolean?,
-    onStar: () -> Unit, onClick: () -> Unit, onLong: () -> Unit, note: String?,
+    onStar: () -> Unit, onClick: () -> Unit, onLong: (() -> Unit)?, note: String?,
 ) {
     val family = fontFamilyOf(id, tgt, role)
     Row(
@@ -374,7 +374,7 @@ private fun FontDetails(f: FontEntry, onDismiss: () -> Unit) {
         Text(fontName(f), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
         Spacer(Modifier.height(8.dp))
         val lines = listOfNotNull(
-            stringResource(UiR.string.studio_font_role_line, roleName(f.role)),
+            stringResource(UiR.string.studio_font_category_line, roleName(f.role)),
             stringResource(UiR.string.studio_font_scripts_line, f.scripts.sortedBy { StudioFonts.SCRIPTS.indexOf(it) }.joinToString(", ") { scriptNames[it].orEmpty() }),
             f.licence.takeIf { it.isNotEmpty() }?.let { stringResource(UiR.string.studio_font_licence_line, it) },
             if (f.isUser) stringResource(UiR.string.studio_font_user_note) else null,

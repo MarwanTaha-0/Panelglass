@@ -486,7 +486,7 @@
     <string name="studio_find_more_fonts">Trouver d\'autres polices</string>
     <string name="studio_font_favourite">Ajouter aux favorites</string>
     <string name="studio_font_unfavourite">Retirer des favorites</string>
-    <string name="studio_font_role_line">Rôle : %1$s</string>
+    <string name="studio_font_category_line">Rôle : %1$s</string>
     <string name="studio_font_scripts_line">Écritures : %1$s</string>
     <string name="studio_font_licence_line">Licence : %1$s</string>
     <string name="studio_font_user_note">Ajoutée par vous. Le fichier reste sur ce téléphone ; les pages exportées contiennent le lettrage, jamais le fichier de police.</string>
@@ -496,7 +496,6 @@
     <string name="studio_fonts_empty">Aucune police ajoutée pour l\'instant.</string>
     <string name="studio_font_unusable">inutilisable</string>
     <string name="studio_font_rename">Renommer</string>
-    <string name="studio_font_role">Rôle</string>
     <string name="studio_font_name">Nom</string>
     <string name="studio_font_delete_title">Supprimer « %1$s » ?</string>
     <string name="studio_font_delete_unused">Aucune bulle n\'utilise cette police. Son fichier est supprimé de ce téléphone.</string>

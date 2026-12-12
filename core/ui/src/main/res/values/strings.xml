@@ -555,7 +555,7 @@
     <string name="studio_find_more_fonts">Find more fonts</string>
     <string name="studio_font_favourite">Add to favourites</string>
     <string name="studio_font_unfavourite">Remove from favourites</string>
-    <string name="studio_font_role_line">Role: %1$s</string>
+    <string name="studio_font_category_line">Category: %1$s</string>
     <string name="studio_font_scripts_line">Scripts: %1$s</string>
     <string name="studio_font_licence_line">Licence: %1$s</string>
     <string name="studio_font_user_note">Added by you. The file stays on this phone; exported pages carry the lettering, never the font file.</string>
@@ -565,7 +565,8 @@
     <string name="studio_fonts_empty">No fonts added yet.</string>
     <string name="studio_font_unusable">cannot be used</string>
     <string name="studio_font_rename">Rename</string>
-    <string name="studio_font_role">Role</string>
+    <string name="studio_font_category">Category</string>
+    <string name="studio_font_category_hint">Used to sort and filter this font. It does not change any default font.</string>
     <string name="studio_font_name">Name</string>
     <string name="studio_font_delete_title">Delete “%1$s”?</string>
     <string name="studio_font_delete_unused">No bubble uses this font. Its file is deleted from this phone.</string>
@@ -604,6 +605,7 @@
     <string name="studio_sfx_bend">Bend</string>
     <string name="studio_sfx_spacing">Letter spacing</string>
     <string name="studio_sfx_remember">Remember this effect</string>
+    <string name="studio_sfx_remember_needs_text">Add both the original text and its translation before remembering this effect.</string>
     <string name="studio_sfx_remembered">Remembered: this effect gets the same translation on every later page of this manga.</string>
     <string name="studio_add_kind_text">Text</string>
     <string name="studio_add_kind_sfx">Sound effect</string>

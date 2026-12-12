@@ -476,7 +476,7 @@
     <string name="studio_find_more_fonts">글꼴 더 찾기</string>
     <string name="studio_font_favourite">즐겨찾기에 추가</string>
     <string name="studio_font_unfavourite">즐겨찾기에서 삭제</string>
-    <string name="studio_font_role_line">역할: %1$s</string>
+    <string name="studio_font_category_line">역할: %1$s</string>
     <string name="studio_font_scripts_line">문자: %1$s</string>
     <string name="studio_font_licence_line">라이선스: %1$s</string>
     <string name="studio_font_user_note">직접 추가한 글꼴입니다. 파일은 이 기기에만 남고, 내보낸 페이지에는 식자만 담기며 글꼴 파일은 담기지 않습니다.</string>
@@ -486,7 +486,6 @@
     <string name="studio_fonts_empty">아직 추가한 글꼴이 없습니다.</string>
     <string name="studio_font_unusable">사용할 수 없음</string>
     <string name="studio_font_rename">이름 바꾸기</string>
-    <string name="studio_font_role">역할</string>
     <string name="studio_font_name">이름</string>
     <string name="studio_font_delete_title">“%1$s”을(를) 삭제할까요?</string>
     <string name="studio_font_delete_unused">이 글꼴을 쓰는 말풍선이 없습니다. 파일이 이 기기에서 삭제됩니다.</string>

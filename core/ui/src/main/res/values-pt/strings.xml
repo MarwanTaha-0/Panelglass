@@ -486,7 +486,7 @@
     <string name="studio_find_more_fonts">Encontrar mais fontes</string>
     <string name="studio_font_favourite">Adicionar às favoritas</string>
     <string name="studio_font_unfavourite">Remover das favoritas</string>
-    <string name="studio_font_role_line">Função: %1$s</string>
+    <string name="studio_font_category_line">Função: %1$s</string>
     <string name="studio_font_scripts_line">Escritas: %1$s</string>
     <string name="studio_font_licence_line">Licença: %1$s</string>
     <string name="studio_font_user_note">Adicionada por você. O arquivo fica neste telefone; as páginas exportadas levam o letreiramento, nunca o arquivo da fonte.</string>
@@ -496,7 +496,6 @@
     <string name="studio_fonts_empty">Nenhuma fonte adicionada ainda.</string>
     <string name="studio_font_unusable">não pode ser usada</string>
     <string name="studio_font_rename">Renomear</string>
-    <string name="studio_font_role">Função</string>
     <string name="studio_font_name">Nome</string>
     <string name="studio_font_delete_title">Excluir “%1$s”?</string>
     <string name="studio_font_delete_unused">Nenhum balão usa esta fonte. O arquivo é excluído deste telefone.</string>

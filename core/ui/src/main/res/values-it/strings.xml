@@ -486,7 +486,7 @@
     <string name="studio_find_more_fonts">Trova altri caratteri</string>
     <string name="studio_font_favourite">Aggiungi ai preferiti</string>
     <string name="studio_font_unfavourite">Rimuovi dai preferiti</string>
-    <string name="studio_font_role_line">Ruolo: %1$s</string>
+    <string name="studio_font_category_line">Ruolo: %1$s</string>
     <string name="studio_font_scripts_line">Scritture: %1$s</string>
     <string name="studio_font_licence_line">Licenza: %1$s</string>
     <string name="studio_font_user_note">Aggiunto da te. Il file resta su questo telefono; le pagine esportate contengono il lettering, mai il file del carattere.</string>
@@ -496,7 +496,6 @@
     <string name="studio_fonts_empty">Nessun carattere aggiunto.</string>
     <string name="studio_font_unusable">non utilizzabile</string>
     <string name="studio_font_rename">Rinomina</string>
-    <string name="studio_font_role">Ruolo</string>
     <string name="studio_font_name">Nome</string>
     <string name="studio_font_delete_title">Eliminare “%1$s”?</string>
     <string name="studio_font_delete_unused">Nessuna nuvoletta usa questo carattere. Il file viene eliminato da questo telefono.</string>

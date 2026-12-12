@@ -1,4 +1,4 @@
-core:data com.smnexstudio.panelglass.core.data.studio.StudioTrashTest
-feature:browser com.smnexstudio.panelglass.feature.browser.HiddenWindowControlTest
-feature:studio com.smnexstudio.panelglass.feature.studio.MetadataSheetDraftTest
+feature:studio com.smnexstudio.panelglass.feature.studio.review.ReviewFontBrowserTest
 feature:studio com.smnexstudio.panelglass.feature.studio.review.ReviewPanelsTest
+feature:studio com.smnexstudio.panelglass.feature.studio.review.ReviewSavingTest
+feature:studio com.smnexstudio.panelglass.feature.studio.fonts.FontCategoryOptionsTest
