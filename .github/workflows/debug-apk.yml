@@ -6,6 +6,14 @@ name: Debug APK (mihon-batch)
 
 on:
   workflow_dispatch:
+    inputs:
+      # The attempt number, written by this workflow's own retry job below. A dispatch starts a new run, and a new run
+      # starts at attempt 1 again, so the count has to travel with the dispatch: without it a genuinely broken commit
+      # would ask for another attempt for ever.
+      attempt:
+        description: "Attempt number: 1 for a push, one more for each retry"
+        type: number
+        default: 1
   push:
     branches: [mihon-batch]
 
@@ -413,3 +421,38 @@ jobs:
             feature/browser/build/screenshots/
           if-no-files-found: error
           retention-days: 14
+
+  retry:
+    # The three jobs above, by the ids in this file.
+    needs: [apk, tests, screenshots]
+    # A run cannot re-run itself: GitHub only re-runs a completed run, and this job is part of a run that is still
+    # going, so `rerun-failed-jobs` answers 403 "The workflow run containing this job is already running". A dispatch
+    # is a new run instead, and the attempt input above is what bounds it: github.run_attempt cannot count across
+    # dispatched runs, because each one starts at 1.
+    if: failure() && (inputs.attempt || 1) < 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Ask for another attempt, while this commit is still the branch head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          ATTEMPT: ${{ inputs.attempt || 1 }}
+        run: |
+          # A newer commit has its own run, and re-running this one would verify a commit that is no longer the branch:
+          # the verdict it produced stands, and nothing is dispatched.
+          head=$(gh api "repos/$REPO/commits/$REF" --jq .sha)
+          if [ "$head" != "$SHA" ]; then
+            echo "the branch is on $head now: $SHA keeps this verdict and nothing is dispatched"
+            exit 0
+          fi
+          echo "run $SHA failed on attempt $ATTEMPT of 3: asking for attempt $((ATTEMPT + 1))"
+          # The dispatched run joins this commit's concurrency group, so it waits for this run to finish instead of
+          # starting beside it, and a second dispatch replaces it rather than stacking behind it.
+          # -F, not -f: the input is a number, and a string is refused for it.
+          gh workflow run debug-apk.yml --ref "$REF" -F attempt=$((ATTEMPT + 1))
