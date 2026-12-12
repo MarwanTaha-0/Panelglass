@@ -99,7 +99,10 @@ suspend fun captureViewport(webView: WebView, patched: List<IntRect> = emptyList
         finally { small.recycle() }
     }
     val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-    fun capture() = ViewportCapture(bitmap, scrollX, scrollY, scale, images, overlays, map.keys, layoutNow, map.pending, pendingNow, thumbNow)
+    val unpatched = images.count { image -> patched.none { it.intersects(image) } }
+    fun capture() = ViewportCapture(
+        bitmap, scrollX, scrollY, scale, images, overlays, map.keys, layoutNow, map.pending, pendingNow, thumbNow, unpatched,
+    )
     if (pixelCopy(webView, bitmap)) return capture()
     return runCatching { webView.draw(Canvas(bitmap)); capture() }.getOrElse { bitmap.recycle(); null }
 }
@@ -213,6 +216,14 @@ private const val IMAGE_POLL_MS = 250L
  */
 internal fun waitsForImages(images: List<IntRect>, patched: List<IntRect>): Boolean =
     images.any { image -> patched.none { it.intersects(image) } }
+
+/**
+ * Whether a capture taken over images still downloading is worth taking again once they land.
+ *
+ * Only when something on screen was still unread: if every image on screen already has a patch over it, the pixels that
+ * arrive can only repeat a bubble that was already lettered, and a capture of them would be a capture of nothing.
+ */
+internal fun followUpWanted(pending: Int, unpatched: Int): Boolean = pending > 0 && unpatched > 0
 
 /**
  * The chapter's page keys, kept for a page instead of walked on every viewport translation.
