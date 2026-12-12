@@ -208,6 +208,17 @@ class ReviewPanelsTest {
 
     // ---- fill, reshape, brush, add ----------------------------------------------------------------------------------
 
+    @Test fun pressingActiveFillKeepsTranslucentBlack() {
+        var value by mutableStateOf(BubbleStyle(fillColor = 0x80000000.toInt()))
+        var changes = 0
+        compose.setContent { FillPanel(value, onStyle = { changes++; value = it }, onApplyAll = {}) }
+        text(s(UiR.string.studio_fill_mode_colour)).tap()
+        compose.runOnIdle {
+            assertEquals(0x80000000.toInt(), value.fillColor)
+            assertEquals("an active choice creates no edit", 0, changes)
+        }
+    }
+
     @Test fun aFillStartsOpaqueWhiteAndNoFillClearsIt() {
         compose.setContent { Column { FillPanel(style, onStyle = { style = it }, onApplyAll = { appliedToAll += it }) } }
         text(s(UiR.string.studio_fill_mode_colour)).tap()

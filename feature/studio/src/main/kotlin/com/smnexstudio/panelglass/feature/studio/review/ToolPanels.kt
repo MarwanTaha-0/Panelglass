@@ -205,8 +205,10 @@ internal fun FillPanel(style: BubbleStyle, onStyle: (BubbleStyle) -> Unit, onApp
     Spacer(Modifier.height(4.dp))
     OptionGroup(
         listOf(false, true), filled, label = { if (it) colour else noFill },
-        // Colour starts from white at full opacity, the usual patch over a cleanup's mark.
-        onSelect = { on -> change(style.copy(fillColor = if (on) (if (rgb == 0) 0xFFFFFF else rgb) or (0xFF shl 24) else 0)) },
+        // Only turning fill on starts from white. Pressing an already active choice keeps its colour and alpha.
+        onSelect = { on ->
+            if (on != filled) change(style.copy(fillColor = if (on) 0xFFFFFFFF.toInt() else 0))
+        },
     )
     if (filled) {
         ColorRow(
