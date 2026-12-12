@@ -75,6 +75,8 @@ data class ChapterRun(
     val workPages: Int = 0,
     /** How long those pages took, in milliseconds, with the pauses around them taken out: the batch's estimate. */
     val workMs: Long = 0,
+    /** True when the batch runner owns pause and resume for this chapter. */
+    val batchOwned: Boolean = false,
 ) {
     val active: Boolean get() = phase == RunPhase.QUEUED || phase == RunPhase.READING || phase == RunPhase.TRANSLATING ||
         phase == RunPhase.CLEANING
@@ -155,7 +157,7 @@ class StudioTranslator @Inject constructor(
         // batch's, not this run's: clearing it here dropped a pause he set at the moment one chapter ended, and the
         // batch went on through the next chapter as though he had never pressed it.
         if (!batch) gate.setOwnPaused(false)
-        set(ChapterRun(chapterId, RunPhase.QUEUED))
+        set(ChapterRun(chapterId, RunPhase.QUEUED, batchOwned = batch))
         host.started(chapterId)
         jobs[chapterId] = scope.launch {
             try {
@@ -445,8 +447,8 @@ class StudioTranslator @Inject constructor(
         suspend fun ready(state: ChapterRun, at: Int, gap: Boolean = true) {
             // The counters go with every state this run publishes, the paused one included: the batch reads them off the
             // run, and a pause that dropped them would make it take the same page's work twice when the run came back.
-            set(state.copy(workPages = worked, workMs = workedMs))
-            gate.await(cfg.engineId, batch) { why -> set(state.copy(paused = why, workPages = worked, workMs = workedMs)) }
+            set(state.copy(workPages = worked, workMs = workedMs, batchOwned = batch))
+            gate.await(cfg.engineId, batch) { why -> set(state.copy(paused = why, workPages = worked, workMs = workedMs, batchOwned = batch)) }
             // A batch's own breather, after the gate has let it go: between two pages, never before the first (a
             // chapter started by hand is not held at all, and a batch does not wait before its opening page either).
             // It is owed once every [gapEvery] pages, and the count is the page's own place rather than this run's

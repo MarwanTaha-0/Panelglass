@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.feature.studio.translate
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -10,12 +11,15 @@ import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.ImportTarget
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.data.repo.TrashRestore
+import com.smnexstudio.panelglass.core.data.source.SystemSourceFolders
+import com.smnexstudio.panelglass.core.data.studio.OnlineCovers
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.data.studio.TrashKind
 import com.smnexstudio.panelglass.core.engine.EngineResolution
 import com.smnexstudio.panelglass.core.engine.EngineResolver
 import com.smnexstudio.panelglass.core.engine.TranslationEngine
 import com.smnexstudio.panelglass.core.model.BatchItem
+import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.BatchSource
 import com.smnexstudio.panelglass.core.model.BatchStatus
@@ -40,6 +44,7 @@ import com.smnexstudio.panelglass.core.model.TranslateRequest
 import com.smnexstudio.panelglass.core.model.TranslatedItem
 import com.smnexstudio.panelglass.core.pipeline.TranslationPipeline
 import com.smnexstudio.panelglass.feature.studio.MemoryDataStore
+import com.smnexstudio.panelglass.feature.studio.TestViewModels
 import com.smnexstudio.panelglass.feature.studio.batch.BatchHold
 import com.smnexstudio.panelglass.feature.studio.export.DirTargets
 import com.smnexstudio.panelglass.feature.studio.export.ExportError
@@ -48,21 +53,44 @@ import com.smnexstudio.panelglass.feature.studio.export.ExportPhase
 import com.smnexstudio.panelglass.feature.studio.export.FakeComposer
 import com.smnexstudio.panelglass.feature.studio.export.PageQuality
 import com.smnexstudio.panelglass.feature.studio.export.StudioExporter
+import com.smnexstudio.panelglass.feature.studio.importer.StudioImporter
+import com.smnexstudio.panelglass.feature.studio.importer.StudioImporterTest.PickedFiles
+import com.smnexstudio.panelglass.feature.studio.source.BatchCopy
 import com.smnexstudio.panelglass.feature.studio.source.ChapterCopier
+import com.smnexstudio.panelglass.feature.studio.source.ChapterFormat
+import com.smnexstudio.panelglass.feature.studio.source.ChapterImport
 import com.smnexstudio.panelglass.feature.studio.source.ChapterSave
 import com.smnexstudio.panelglass.feature.studio.source.ChapterWriter
+import com.smnexstudio.panelglass.feature.studio.source.CoverChoices
+import com.smnexstudio.panelglass.feature.studio.source.CoverPick
+import com.smnexstudio.panelglass.feature.studio.source.MihonScan
+import com.smnexstudio.panelglass.feature.studio.source.MihonUi
+import com.smnexstudio.panelglass.feature.studio.source.MihonViewModel
+import com.smnexstudio.panelglass.feature.studio.source.MihonViewModel.GateChoice
 import com.smnexstudio.panelglass.feature.studio.source.SaveDestination
+import com.smnexstudio.panelglass.feature.studio.source.SourceArchive
+import com.smnexstudio.panelglass.feature.studio.source.SourceChapter
+import com.smnexstudio.panelglass.feature.studio.source.SourceEntry
 import com.smnexstudio.panelglass.feature.studio.source.SourceGone
+import com.smnexstudio.panelglass.feature.studio.source.SourceSeries
+import com.smnexstudio.panelglass.feature.studio.source.SourceTree
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.yield
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -73,12 +101,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
-import java.io.File
+import org.robolectric.shadows.ShadowStatFs
 
 /** A batch of chapters: the order it works in, where it comes back after a kill, and its pause and cancel. */
 @RunWith(RobolectricTestRunner::class)
@@ -102,12 +128,14 @@ class StudioBatchRunnerTest {
         // Every runner this test built is stopped, and waited for, before the database it was reading closes. A drive
         // that outlives its test writes into a closed database on its own thread, and that exception is reported
         // against whichever test happens to be running by then - the leak that kept landing on a screenshot class.
+        mihonModels.clear()
         runBlocking { withTimeout(10_000) { runners.forEach { it.shutdown() } } }
         db.close()
         root.deleteRecursively()
     }
 
     /** The runners this test built, so [tearDown] can stop them. */
+    private val mihonModels = TestViewModels()
     private val runners = mutableListOf<StudioBatchRunner>()
 
     /** A runner over this test's repository and settings, built through here so it is always stopped afterwards. */
@@ -824,6 +852,110 @@ class StudioBatchRunnerTest {
             assertEquals("the late finish must not restore removed write markers", removed.items.map { it.wrote }, final.items.map { it.wrote })
         } finally {
             allowFinish.countDown()
+        }
+    }
+
+    private data class MihonFixture(val vm: MihonViewModel, val runner: StudioBatchRunner, val save: File)
+
+    private fun mihonFixture(vararg series: SourceSeries): MihonFixture {
+        Robolectric.setupContentProvider(PickedFiles::class.java, PickedFiles.AUTHORITY)
+        PickedFiles.files.clear()
+        val image = File(root, "picked-page.png")
+        val bitmap = Bitmap.createBitmap(40, 60, Bitmap.Config.ARGB_8888)
+        try { image.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } } finally { bitmap.recycle() }
+        PickedFiles.files["page.png"] = image
+        val page = Uri.parse("content://${PickedFiles.AUTHORITY}/page.png")
+        val sourceChapters = series.flatMap { it.chapters }.map { it.uri }.toSet()
+        val scan = MihonScan(object : SourceTree {
+            override suspend fun name(uri: Uri) = uri.lastPathSegment.orEmpty()
+            override suspend fun children(uri: Uri) =
+                if (uri in sourceChapters) listOf(SourceEntry("page.png", page, false, image.length())) else emptyList()
+            override suspend fun read(uri: Uri, maxBytes: Int): String? = null
+            override suspend fun archive(uri: Uri): SourceArchive? = null
+            override suspend fun writeCover(directory: Uri, bytes: ByteArray) = false
+        })
+        val studio = StudioFiles(File(root, "studio"))
+        ShadowStatFs.registerStats(studio.root, 1_000_000, 1_000_000, 1_000_000)
+        val importer = StudioImporter(context, studio)
+        val chapters = ChapterImport(repo)
+        val covers = CoverChoices(scan, context)
+        val online = OnlineCovers()
+        val save = File(root, "destination").apply { mkdirs() }
+        val targets = DirTargets().apply { dirs["test-save"] = save }
+        val destination = SaveDestination(targets)
+        // The runner records the hand-off but the fake engine refuses before translating the imported bitmap.
+        resolver.failure = EngineFailure.MissingKey(EngineId.GEMINI)
+        val translator = translator()
+        val runner = runnerFor(translator)
+        val vm = MihonViewModel(scan, SystemSourceFolders(context), settings, repo, importer,
+            runner, translator, destination, chapters, covers, online,
+            BatchCopy(scan, importer, repo, chapters, covers, online, destination, settings))
+        return MihonFixture(mihonModels.keep(vm), runner, save)
+    }
+
+    private fun sourceSeries(name: String): SourceSeries {
+        val uri = Uri.parse("content://fictional-mihon").buildUpon().appendPath(name).build()
+        val chapter = SourceChapter("Chapter 1", Uri.withAppendedPath(uri, "chapter-1"), ChapterFormat.FOLDER,
+            1f, "", 1, 0, null)
+        return SourceSeries(name, uri, name, null, listOf(chapter))
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test fun cancellingOneSeriesGateDoesNotPassItsCoverOrSaveFolderToTheNextSeries() = runBlocking<Unit> {
+        val main = UnconfinedTestDispatcher()
+        Dispatchers.setMain(main)
+        try {
+            val a = sourceSeries("Series A")
+            val b = sourceSeries("Series B")
+            settings.setStudioSaveTreeUri("test-save")
+            val (vm, runner, save) = mihonFixture(a, b)
+            // B already has a cover, so it offers a folder choice without contacting online cover catalogues.
+            File(save, "local/${b.name}/cover.jpg").apply { parentFile!!.mkdirs(); writeText("existing B cover") }
+            val aCover = Uri.parse("content://${PickedFiles.AUTHORITY}/page.png")
+            // Put the real gate in its already-open state; fetching the gate's cover choices is outside this test.
+            MihonViewModel::class.java.getDeclaredField("held").apply { isAccessible = true }.set(vm, a to listOf(0))
+            vm.chooseCover(CoverPick.FromFolder(aCover), 0.4f, -0.2f)
+            vm.chooseFolder("${a.name} trans")
+            vm.confirmGate(GateChoice.CANCEL)
+            val selectionsAfterCancel = Triple(vm.chosenCover.value, vm.coverCrop.value, vm.chosenFolder.value)
+
+            vm.startBatch(b, listOf(0))
+            withTimeout(10_000) { vm.folderChoice.first { it != null } }
+            withTimeout(10_000) { vm.starting.first { it == null } }
+            vm.confirmGate(GateChoice.START)
+            val forB = withTimeout(20_000) { checkNotNull(runner.queue.first { it != null }) }
+            assertEquals("the test actually handed series B to the runner", b.uri.toString(), forB.sourceSeries)
+            assertEquals("Cancel must discard A's cover, crop and alternate folder", Triple(null, 0f to 0f, null), selectionsAfterCancel)
+            assertNull("B must not use the cancelled A folder", forB.folder)
+            assertFalse("the cancelled A cover must not be written into B's run", File(save, "local/${a.name} trans/cover.jpg").exists())
+        } finally {
+            mihonModels.clear()
+            main.scheduler.runCurrent()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test fun retryingAFailedCopyDoesNotRunAnotherSeriesChapterWithTheSameName() = runBlocking<Unit> {
+        val main = UnconfinedTestDispatcher()
+        Dispatchers.setMain(main)
+        try {
+            val a = sourceSeries("Series A")
+            val b = sourceSeries("Series B")
+            val (vm, runner) = mihonFixture(a, b)
+            val failed = BatchProblem(0, a.chapters.single().name, a.name, ProblemKind.CHAPTER_COPY_FAILED)
+            settings.addProblem(failed)
+            withTimeout(10_000) { vm.ui.first { it is MihonUi.NeedsFolder } }
+            vm.ui.value = MihonUi.Chapters(b)
+            vm.retryProblem(failed).join()
+            withTimeout(20_000) { vm.starting.first { it == null } }
+            assertNull("Retry on A must not submit the identically named chapter in B", runner.queue.value)
+            assertTrue("Retry on A must not copy anything under B", repo.allMangas().none { it.title == b.name })
+            assertTrue("the unresolved A problem stays in the list", settings.studioProblems().any { it.sameAs(failed) })
+        } finally {
+            mihonModels.clear()
+            main.scheduler.runCurrent()
+            Dispatchers.resetMain()
         }
     }
 
