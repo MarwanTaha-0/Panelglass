@@ -75,17 +75,19 @@ class ManifestPolicyTest {
     }
 
     /**
-     * The FileProvider grants per-URI reads only (not exported) and only over two folders: the downloaded update APK and
-     * the cache's share folder. Never models, Studio pages, the database or settings.
+     * The FileProvider grants per-URI reads only (not exported) and only over one folder: the downloaded update APK,
+     * which is the only thing it is ever asked for. The cache's share folder it also named was granted to nothing -
+     * no code ever asked it for a URI - so it is gone and this pins the smaller boundary. Never models, Studio pages,
+     * the database or settings.
      */
-    @Test fun theFileProviderSharesOnlyItsTwoFolders() {
+    @Test fun theFileProviderSharesOnlyTheUpdateFolder() {
         val provider = application.children("provider").single { it.getAttributeNS(android, "name") == "androidx.core.content.FileProvider" }
         assertEquals("false", provider.getAttributeNS(android, "exported"))
         assertEquals("true", provider.getAttributeNS(android, "grantUriPermissions"))
         val paths = xml("src/main/res/xml/file_paths.xml")
         val shared = (0 until paths.childNodes.length).map { paths.childNodes.item(it) }.filterIsInstance<Element>()
             .map { it.tagName to it.getAttribute("path") }.toSet()
-        assertEquals(setOf("external-files-path" to "updates/", "cache-path" to "share/"), shared)
+        assertEquals(setOf("external-files-path" to "updates/"), shared)
         assertTrue(shared.none { it.second.isEmpty() || it.second == "." || it.second == "/" }, "a whole root is never shared")
     }
 }
