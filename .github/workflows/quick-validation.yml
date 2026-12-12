@@ -1,0 +1,103 @@
+name: Quick test (mihon validation)
+
+on:
+  push:
+    branches: [mihon-validation]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: panelglass-mihon-validation
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  named-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Point Maven Central at Google's mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp .github/gradle/central-mirror.init.gradle ~/.gradle/init.d/
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+      - name: Restore this branch's Robolectric runtime cache
+        id: runtime-key
+        shell: bash
+        run: |
+          set -euo pipefail
+          versions=$(grep -oE '[0-9]+-robolectric-[0-9]+-i7' build.gradle.kts | paste -sd- -)
+          test -n "$versions"
+          echo "key=robolectric-runtime-$versions" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: runtime
+        with:
+          path: build/robolectric-runtime
+          key: ${{ steps.runtime-key.outputs.key }}
+      - name: Run the focused validation plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=()
+          modules=()
+          current=''
+          seen=':'
+          plan='.github/validation-plan.txt'
+          while read -r module pattern extra || [[ -n "$module" ]]; do
+            if [[ -z "$module" || "$module" == \#* ]]; then continue; fi
+            if [[ ! "$module" =~ ^(core|feature):[a-z][a-z0-9-]*$ ||
+                  ! "$pattern" =~ ^[A-Za-z_][A-Za-z0-9_]*([.][A-Za-z_][A-Za-z0-9_]*)*$ || -n "$extra" ||
+                  ! -f "${module//:/\/}/build.gradle.kts" ]]; then
+              printf 'Invalid validation plan row for module: %s\n' "$module" >&2
+              exit 2
+            fi
+            if [[ "$module" != "$current" ]]; then
+              if [[ "$seen" == *":$module:"* ]]; then echo 'Group tests of each module together' >&2; exit 2; fi
+              seen+="$module:"
+              current="$module"
+              modules+=("${module//:/\/}")
+              task=testDebugUnitTest
+              if [[ "$module" == core:model ]]; then task=test; fi
+              args+=(":$module:$task")
+            fi
+            args+=(--tests "$pattern")
+          done < "$plan"
+          if [[ ${#modules[@]} -eq 0 ]]; then echo 'Validation plan is empty' >&2; exit 2; fi
+          options=()
+          if [[ '${{ steps.runtime.outputs.cache-hit }}' == true ]]; then
+            verified=true
+            while IFS= read -r version; do
+              if [[ ! -s "build/robolectric-runtime/android-all-instrumented-$version.jar" ]]; then verified=false; fi
+            done < <(grep -oE '[0-9]+-robolectric-[0-9]+-i7' build.gradle.kts)
+            if "$verified"; then options+=(-x :robolectricRuntimeJars); fi
+          fi
+          ./gradlew --continue "${args[@]}" "${options[@]}" || {
+            verdict=$?
+            python3 - "${modules[@]}" <<'PY' || true
+          from pathlib import Path
+          from xml.etree import ElementTree as ET
+          import sys
+          paths = (path for module in sys.argv[1:] for path in Path(module).glob('build/test-results/test*/TEST-*.xml'))
+          for path in sorted(paths):
+              try:
+                  text = path.read_text(encoding='utf-8')
+                  suite = ET.fromstring(text)
+              except (ET.ParseError, OSError, UnicodeError) as error:
+                  print(f"Could not read {path}: {error}")
+                  continue
+              if any(suite.get(k, '0') != '0' for k in ('failures', 'errors')):
+                  print(path)
+                  print(text)
+          PY
+            exit "$verdict"
+          }

@@ -1,0 +1,2 @@
+# Group consecutive rows by module. Each row is a module and a fully qualified test class.
+feature:studio com.smnexstudio.panelglass.feature.studio.translate.StudioBatchRunnerTest
