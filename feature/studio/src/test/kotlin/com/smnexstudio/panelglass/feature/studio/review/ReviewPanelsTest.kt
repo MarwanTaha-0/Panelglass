@@ -81,6 +81,15 @@ class ReviewPanelsTest {
         assertEquals(ltr.top, rtl.top, 1f)
     }
 
+    @Test fun focusModeNeverLeavesAHiddenCanvasToolActive() {
+        val editing = mapOf(Tool.BRUSH to CanvasMode.BRUSH, Tool.ADD to CanvasMode.DRAW_BOX,
+            Tool.RESHAPE to CanvasMode.RESHAPE, Tool.TEXT to CanvasMode.SFX)
+        for ((tool, normal) in editing) {
+            assertEquals(normal, reviewCanvasMode(focus = false, tool = tool, hasSfxHandles = true))
+            assertEquals(CanvasMode.SELECT, reviewCanvasMode(focus = true, tool = tool, hasSfxHandles = true))
+        }
+    }
+
     private fun s(id: Int, vararg args: Any) = context.getString(id, *args)
     private fun p(id: Int, n: Int) = context.resources.getQuantityString(id, n, n)
 
