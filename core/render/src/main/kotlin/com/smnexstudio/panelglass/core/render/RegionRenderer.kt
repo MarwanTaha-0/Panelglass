@@ -170,7 +170,11 @@ class RegionRenderer @Inject constructor(
         // opaque, so overlapping patches never paint one bubble's surroundings over its neighbour's translation.
         val pixels = IntArray(raster.width * raster.height)
         if (erased) for (i in pixels.indices) if (raster.argb[i] != crop.argb[i]) pixels[i] = raster.argb[i]
-        val bmp = Bitmap.createBitmap(pixels, raster.width, raster.height, Bitmap.Config.ARGB_8888).copy(Bitmap.Config.ARGB_8888, true)
+        // One bitmap, not two: createBitmap(int[]) hands back an immutable bitmap, which had to be copied before it
+        // could be drawn on. That doubled the allocation for every region of every page, and a copy that came back null
+        // (out of memory) reached the Canvas as a null bitmap.
+        val bmp = Bitmap.createBitmap(raster.width, raster.height, Bitmap.Config.ARGB_8888)
+        bmp.setPixels(pixels, 0, raster.width, 0, 0, raster.width, raster.height)
         try {
             val canvas = Canvas(bmp)
             // Free text moves toward calmer art only when it is drawn over the untouched art; once its footprint is
