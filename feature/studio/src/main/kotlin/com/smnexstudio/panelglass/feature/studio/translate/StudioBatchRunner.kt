@@ -94,6 +94,17 @@ class StudioBatchRunner @Inject constructor(
         _cancelAsked.value = false
     }
 
+    /**
+     * Takes the cancel question down because the batch it was asked about is no longer the one on screen.
+     *
+     * The question is about one batch and is asked before anything is stopped, so it stays up while that batch ends and
+     * the one behind it takes the room. Left up it is a question about a batch that is gone, drawn over the batch he is
+     * now looking at, and the answer stops that one - the batch he never asked about. It ends where the batch does.
+     */
+    private fun endCancelQuestion() {
+        _cancelAsked.value = false
+    }
+
     private val _waiting = MutableStateFlow<List<BatchQueue>>(emptyList())
 
     /**
@@ -141,6 +152,11 @@ class StudioBatchRunner @Inject constructor(
      */
     private fun setWaiting(list: List<BatchQueue>) {
         _waiting.value = list
+        writeWaiting()
+    }
+
+    /** Writes the waiting list as it is now; the write is serialised so the last change is the one on disk. */
+    private fun writeWaiting() {
         scope.launch { waitingWrites.withLock { settings.setStudioBatchWaiting(_waiting.value) } }
     }
 
@@ -161,6 +177,12 @@ class StudioBatchRunner @Inject constructor(
     /** Guards starting and stopping; the translator's own mutex is never taken here. */
     private val one = Mutex()
     private var job: Job? = null
+
+    /**
+     * The driver in the field, so a test can say which batch's drive a press stopped. Nothing in the app reads it, and
+     * it is the field itself rather than a copy: a test compares the instance before a handover with the one after.
+     */
+    internal val driverForTest: Job? get() = job
 
     /**
      * The driver in the field, so a test can say which batch's drive a press stopped. Nothing in the app reads it, and
@@ -201,11 +223,13 @@ class StudioBatchRunner @Inject constructor(
         // find the room empty, the second replacing the first. [updateAndGet] decides on the value it is replacing and is
         // retried if another writer got there first, so only one of them claims the empty queue and the other waits.
         if (_queue.updateAndGet { cur -> if (cur?.active != true && job?.isActive != true) queue else cur } !== queue) {
-            // The list is read here and written by [setWaiting] a moment later, which is the window two overlapping
-            // starts lose a batch in; the hook sits between the two so a test can hold one start there.
-            val waiting = _waiting.value + queue
+            // Added against the value it replaces, not to a copy read a moment earlier: two starts that overlapped each
+            // wrote back the list it had read, and the second one's batch went out of the queue, the waiting list and
+            // the record together. The hook is kept where that read used to be, and is now only a place for a test to
+            // stand; nothing can be lost there.
             beforeWaitingAdd?.invoke()
-            setWaiting(waiting)
+            _waiting.update { it + queue }
+            writeWaiting()
             return
         }
         launchDrive(queue, resume = false)
@@ -327,6 +351,8 @@ class StudioBatchRunner @Inject constructor(
 
     private fun launchDrive(queue: BatchQueue, resume: Boolean) {
         // A batch already going is replaced, never run beside: two drivers would hand the translator two chapters.
+        // The question belonged to whichever batch was on screen, and a new drive is a different one.
+        endCancelQuestion()
         job?.cancel()
         job = scope.launch {
             try {
@@ -549,8 +575,13 @@ class StudioBatchRunner @Inject constructor(
         _cancelAsked.value = false
         // Another batch holds the room: the one he pressed for has ended, and this press is not about this one.
         if (queue.startedAt != startedAt) return
+        // The driver is read here, with the queue and before anything can hand the room over, so the one stopped is the
+        // one the queue above belongs to. Read after this line it could be the batch behind it: the drive that ends
+        // installs its successor's driver in the field, and a press that landed in that window stopped a batch it was
+        // not about and left it running with nothing driving it.
+        val driver = job
         beforeCancelStops?.invoke()
-        job?.cancel()
+        driver?.cancel()
         // The chapter in progress is stopped when there is one; the record below and the removal after it still happen
         // when there is not, because a cancel that leaves the record saying otherwise is worse than a no-op stop.
         queue.items.getOrNull(queue.current)?.chapterId?.let { translator.cancel(it) }
@@ -1035,6 +1066,7 @@ class StudioBatchRunner @Inject constructor(
             }
         }.copy(paused = false, updatedAt = now())
         _queue.value = next
+        endCancelQuestion()
         // The record is what survives a kill, so it is written even though the run is over. A record write that fails
         // here has nothing left to report to: the queue in memory is already the stopped one.
         runCatching { writeRecord { _queue.value } }
@@ -1066,6 +1098,8 @@ class StudioBatchRunner @Inject constructor(
         // came back on screen with a finished batch in it. [update] runs the change against the value it is replacing
         // and is retried if another writer got there first, so a null his answer left is seen and left alone.
         _queue.update { cur -> cur?.let { done.copy(paused = false, updatedAt = now()) } }
+        // The question was about this batch; a batch that has reached its end is not the one it is about.
+        endCancelQuestion()
         // A batch that reached its end has nothing left to run: the record exists so a killed run can carry on, and
         // writing one here would leave every restart reading a finished batch no screen offers to continue. What is
         // left is read when the record is written rather than here, so a chapter started in the meantime keeps it.
