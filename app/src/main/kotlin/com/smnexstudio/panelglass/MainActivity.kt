@@ -55,6 +55,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.NavOptionsBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -395,6 +397,18 @@ private fun Opening() {
     }
 }
 
+/**
+ * Opens [route], keeping one copy of it on the back stack.
+ *
+ * A second tap on the same card before the first navigation lands pushed the same destination twice: two view models
+ * over one chapter, two editors over one page, and back closing one onto the other instead of leaving. Every Studio
+ * destination goes through here for that reason, the same way the reader's start URL and the notification's two
+ * hand-offs already pass `launchSingleTop` themselves.
+ */
+internal fun NavHostController.open(route: String, options: NavOptionsBuilder.() -> Unit = {}) {
+    navigate(route) { launchSingleTop = true; options() }
+}
+
 internal object Routes {
     const val SITES = "sites"
     const val HISTORY = "history"
@@ -484,12 +498,12 @@ private fun PanelglassMain(
     val openingPrivate = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     val nav = rememberNavController()
     LaunchedEffect(startChapter) {
-        startChapter?.let { nav.navigate(Routes.studioChapter(it)) { launchSingleTop = true } }
+        startChapter?.let { nav.open(Routes.studioChapter(it)) { launchSingleTop = true } }
     }
     // The notification's Cancel asks instead of stopping: the question is a sheet on the Mihon screen, so that is where
     // the app opens. Nothing stops until one of its two answers is given there.
     LaunchedEffect(askCancel) {
-        if (askCancel) nav.navigate(Routes.STUDIO_MIHON) { launchSingleTop = true }
+        if (askCancel) nav.open(Routes.STUDIO_MIHON) { launchSingleTop = true }
     }
     LaunchedEffect(startUrl, startEngine, startExtras) {
         if (!startUrl.isNullOrBlank()) {
@@ -604,26 +618,26 @@ private fun PanelglassMain(
                 composable(Routes.STUDIO) {
                     Column(tabPadding) {
                         StudioHomeScreen(
-                            onOpenManga = { nav.navigate(Routes.studioManga(it)) },
-                            onImport = { nav.navigate(Routes.studioImport(it)) },
-                            onOpenFonts = { nav.navigate(Routes.STUDIO_FONTS) },
-                            onOpenMihon = { nav.navigate(Routes.STUDIO_MIHON) },
-                            onReview = { chapterId, page -> nav.navigate(Routes.studioReview(chapterId, page)) },
+                            onOpenManga = { nav.open(Routes.studioManga(it)) },
+                            onImport = { nav.open(Routes.studioImport(it)) },
+                            onOpenFonts = { nav.open(Routes.STUDIO_FONTS) },
+                            onOpenMihon = { nav.open(Routes.STUDIO_MIHON) },
+                            onReview = { chapterId, page -> nav.open(Routes.studioReview(chapterId, page)) },
                         )
                     }
                 }
                 composable(Routes.RUNNING) {
                     Column(tabPadding) {
-                        OperationsScreen(onOpenSeries = { chapterId -> nav.navigate(Routes.studioChapter(chapterId)) })
+                        OperationsScreen(onOpenSeries = { chapterId -> nav.open(Routes.studioChapter(chapterId)) })
                     }
                 }
                 composable(Routes.STUDIO_MANGA, arguments = listOf(navArgument("id") { type = NavType.StringType })) {
                     Column(tabPadding) {
                         MangaScreen(
                             onBack = { nav.popBackStack() },
-                            onOpenChapter = { nav.navigate(Routes.studioChapter(it)) },
-                            onImport = { source, mangaId -> nav.navigate(Routes.studioImport(source, mangaId = mangaId)) },
-                            onExport = { nav.navigate(Routes.studioExport(it)) },
+                            onOpenChapter = { nav.open(Routes.studioChapter(it)) },
+                            onImport = { source, mangaId -> nav.open(Routes.studioImport(source, mangaId = mangaId)) },
+                            onExport = { nav.open(Routes.studioExport(it)) },
                         )
                     }
                 }
@@ -631,9 +645,9 @@ private fun PanelglassMain(
                     Column(tabPadding) {
                         ChapterScreen(
                             onBack = { nav.popBackStack() },
-                            onAddImages = { nav.navigate(Routes.studioImport(ImportSource.IMAGES, chapterId = it)) },
-                            onReview = { chapterId, page -> nav.navigate(Routes.studioReview(chapterId, page)) },
-                            onExport = { mangaId, chapterId -> nav.navigate(Routes.studioExport(mangaId, chapterId)) },
+                            onAddImages = { nav.open(Routes.studioImport(ImportSource.IMAGES, chapterId = it)) },
+                            onReview = { chapterId, page -> nav.open(Routes.studioReview(chapterId, page)) },
+                            onExport = { mangaId, chapterId -> nav.open(Routes.studioExport(mangaId, chapterId)) },
                             onOpenSettings = { engine -> nav.navigate(Routes.settings(engine?.name)) },
                         )
                     }
@@ -646,7 +660,7 @@ private fun PanelglassMain(
                     ),
                 ) {
                     // Full height: no pill bar, and the editor pads for the keyboard itself.
-                    Column(Modifier.statusBarsPadding()) { ReviewScreen(onBack = { nav.popBackStack() }, onOpenFonts = { nav.navigate(Routes.STUDIO_FONTS) }) }
+                    Column(Modifier.statusBarsPadding()) { ReviewScreen(onBack = { nav.popBackStack() }, onOpenFonts = { nav.open(Routes.STUDIO_FONTS) }) }
                 }
                 composable(
                     Routes.STUDIO_EXPORT,
@@ -664,8 +678,8 @@ private fun PanelglassMain(
                     Column(tabPadding) {
                         MihonScreen(
                             onBack = { nav.popBackStack() },
-                            onOpenChapter = { id -> nav.navigate(Routes.studioChapter(id)) },
-                            onOpenFonts = { nav.navigate(Routes.STUDIO_FONTS) },
+                            onOpenChapter = { id -> nav.open(Routes.studioChapter(id)) },
+                            onOpenFonts = { nav.open(Routes.STUDIO_FONTS) },
                         )
                     }
                 }
@@ -684,7 +698,7 @@ private fun PanelglassMain(
                             onDone = { chapterId ->
                                 // Pages added to a chapter go back to it; a new chapter opens in its place.
                                 if (appending) nav.popBackStack()
-                                else nav.navigate(Routes.studioChapter(chapterId)) { popUpTo(Routes.STUDIO_IMPORT) { inclusive = true } }
+                                else nav.open(Routes.studioChapter(chapterId)) { popUpTo(Routes.STUDIO_IMPORT) { inclusive = true } }
                             },
                         )
                     }
@@ -694,8 +708,8 @@ private fun PanelglassMain(
                     Column(tabPadding) {
                         SettingsScreen(
                             openKeyFor = keyFor,
-                            onManageFonts = { nav.navigate(Routes.STUDIO_FONTS) },
-                            onOpenTrash = { nav.navigate(Routes.STUDIO_TRASH) },
+                            onManageFonts = { nav.open(Routes.STUDIO_FONTS) },
+                            onOpenTrash = { nav.open(Routes.STUDIO_TRASH) },
                         )
                     }
                 }
