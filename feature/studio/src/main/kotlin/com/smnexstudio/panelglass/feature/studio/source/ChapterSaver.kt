@@ -126,7 +126,10 @@ class ChapterSaver @Inject constructor(
         // The folder the gate chose, or the series' own name: a " trans" batch writes beside the series it copies and
         // never into the folder that was already there.
         val seriesName = folder?.takeIf { it.isNotBlank() } ?: manga.title
-        val name = ExportNames.chapterFolder(chapter, repo.chapterList(manga.id).indexOfFirst { it.id == chapter.id } + 1)
+        // A chapter that is not in its own list (deleted from under the screen) is named as the first, not the zeroth:
+        // "Chapter 0" was the fallback name it got.
+        val position = repo.chapterList(manga.id).indexOfFirst { it.id == chapter.id }.takeIf { it >= 0 }?.plus(1) ?: 1
+        val name = ExportNames.chapterFolder(chapter, position)
         // Beside his chapter, never over it: the suffix is the same word a batch uses when it writes beside a series it
         // did not write, so a library with both reads as one shape.
         val written = if (beside) BatchPreflight.besideName(name) else name
