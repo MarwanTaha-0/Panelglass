@@ -15,6 +15,8 @@
     <string name="cd_selected">चुना गया</string>
     <string name="cd_select_engine">%1$s चुनें</string>
     <string name="cd_back">वापस जाएं</string>
+    <string name="cd_show_details">%1$s के विवरण दिखाएँ</string>
+    <string name="cd_hide_details">%1$s के विवरण छिपाएँ</string>
     <string name="cd_more">ज़्यादा विकल्प</string>
     <string name="cd_dismiss">बंद करें</string>
     <string name="cd_remove">हटाएं</string>

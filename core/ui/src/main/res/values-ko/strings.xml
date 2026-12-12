@@ -15,6 +15,8 @@
     <string name="cd_selected">선택됨</string>
     <string name="cd_select_engine">%1$s 선택</string>
     <string name="cd_back">뒤로</string>
+    <string name="cd_show_details">%1$s 세부 정보 표시</string>
+    <string name="cd_hide_details">%1$s 세부 정보 숨기기</string>
     <string name="cd_more">옵션 더보기</string>
     <string name="cd_dismiss">닫기</string>
     <string name="cd_remove">삭제</string>

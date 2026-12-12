@@ -107,6 +107,28 @@ import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.feature.browser.web.NewWindows
 
+/** The private X is a close control, not a browser-history arrow. */
+internal fun readerTopBack(privateWindow: Boolean, goBack: () -> Boolean, askClose: () -> Unit, leave: () -> Unit) {
+    if (privateWindow) askClose() else if (!goBack()) leave()
+}
+
+@Composable
+internal fun BlockedRequestsStrip(count: Int, onDismiss: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            numberedPlural(UiR.plurals.reader_blocked, count, count),
+            style = MaterialTheme.typography.labelSmall, color = Tokens.InkFaint,
+            modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+            Icon(Icons.Filled.Close, contentDescription = stringResource(UiR.string.cd_dismiss), tint = Tokens.InkFaint, modifier = Modifier.size(14.dp))
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @SuppressLint("SetJavaScriptEnabled")
 /**
@@ -531,7 +553,7 @@ fun ReaderScreen(
             menuOpen = menu,
             onMenuOpen = { menu = true },
             onMenuDismiss = { menu = false },
-            onBack = { if (initialPrivate) askingExit = true else onBack() },
+            onBack = { readerTopBack(initialPrivate, vm::goBack, { askingExit = true }, onBack) },
         ) {
                     DropdownMenuItem(text = { Text(stringResource(UiR.string.reader_reload)) }, onClick = { menu = false; vm.reload() })
                     DropdownMenuItem(text = { Text(stringResource(if (ui.adBlockEnabled) UiR.string.reader_adblock_turn_off else UiR.string.reader_adblock_turn_on)) }, onClick = { menu = false; vm.toggleAdBlock() })
@@ -598,31 +620,7 @@ fun ReaderScreen(
 
         // ---- blocked-requests strip --------------------------------------------------------
         if (ui.blockedCount > 0 && !ui.stripDismissed) {
-            // The same rule as the shield it reports on, and the same name for the same action.
-            val toggle = stringResource(
-                if (ui.adBlockEnabled) UiR.string.reader_adblock_turn_off else UiR.string.reader_adblock_turn_on,
-            )
-            Row(
-                // A tap toggles here too, as the long press always did, and the row keeps a finger-sized height instead
-                // of the 32 dp it used to ask for.
-                Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .combinedClickable(
-                        onClickLabel = toggle, onLongClickLabel = toggle,
-                        onLongClick = { vm.toggleAdBlock() }, onClick = { vm.toggleAdBlock() },
-                    )
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    numberedPlural(UiR.plurals.reader_blocked, ui.blockedCount, ui.blockedCount),
-                    // The hairline, not the muted token: this line is drawn on the reader's dark chrome, and the
-                    // private window runs its palette the other way round - its "ground" is the light type and its card
-                    // is the night - so a colour walked to clear a pale surface lands dark on the one it sits on here.
-                    style = MaterialTheme.typography.labelSmall, color = Tokens.InkFaint,
-                    modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                IconButton(onClick = { vm.dismissStrip() }, modifier = Modifier.size(28.dp)) { Icon(Icons.Filled.Close, contentDescription = stringResource(UiR.string.cd_dismiss), tint = Tokens.InkFaint, modifier = Modifier.size(14.dp)) }
-            }
+            BlockedRequestsStrip(ui.blockedCount, onDismiss = vm::dismissStrip)
             HorizontalDivider(thickness = 1.dp, color = Tokens.InkRaised)
         }
         }

@@ -23,6 +23,8 @@
     <string name="cd_selected">Selected</string>
     <string name="cd_select_engine">Select %1$s</string>
     <string name="cd_back">Back</string>
+    <string name="cd_show_details">Show %1$s details</string>
+    <string name="cd_hide_details">Hide %1$s details</string>
     <string name="cd_more">More options</string>
     <string name="cd_site_settings">Site settings</string>
     <string name="cd_dismiss">Dismiss</string>

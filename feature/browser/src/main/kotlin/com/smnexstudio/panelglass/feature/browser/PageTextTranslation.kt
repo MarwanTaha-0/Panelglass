@@ -74,8 +74,8 @@ class PageTextTranslation(
         scope.launch { eval("window.__pt && __pt.restore()"); onTextChanged() }
     }
 
+    /** Hides the controls without changing what the page displays. */
     fun close() {
-        if (_state.value.on) showOriginal()
         _state.update { it.copy(open = false) }
     }
 

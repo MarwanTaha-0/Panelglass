@@ -3,6 +3,8 @@ package com.smnexstudio.panelglass.core.engine
 import com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore
 import com.smnexstudio.panelglass.core.engine.mt.PackManager
 import com.smnexstudio.panelglass.core.model.Lang
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -79,6 +81,31 @@ class LanguagePackStoreTest {
         val st = s.state.value
         assertEquals("th", st.failed)
         assertTrue(st.has("vi") && !st.has("th") && st.pending.isEmpty() && st.current == null)
+    }
+
+    @Test
+    fun cancellingOnePackLetsTheOtherDownload() = runBlocking<Unit> {
+        val started = CompletableDeferred<Unit>()
+        val stopped = CompletableDeferred<Unit>()
+        val m = object : PackManager {
+            override suspend fun downloaded() = emptySet<String>()
+            override suspend fun delete(tag: String) = Unit
+            override suspend fun download(tag: String) {
+                if (tag != "ar") return
+                started.complete(Unit)
+                try { awaitCancellation() } finally { stopped.complete(Unit) }
+            }
+        }
+        val s = store(m)
+        val dropped = mutableListOf<String>()
+        s.dropPackDownload = { dropped += it; 1 }
+        s.download(listOf("ar", "fr"))
+        withTimeout(5_000) { started.await() }
+        s.cancel("ar")
+        withTimeout(5_000) { stopped.await() }
+        val final = withTimeout(5_000) { s.state.first { it.has("fr") && it.pending.isEmpty() } }
+        assertFalse(final.has("ar"))
+        assertEquals(listOf("ar_en.zip"), dropped)
     }
 
     @Test

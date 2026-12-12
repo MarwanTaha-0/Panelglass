@@ -331,6 +331,17 @@ class SettingsScreenTest {
         eventually { !shown(s(UiR.string.key_base_url)) }
     }
 
+    @Test fun theCloudChevronTogglesTheSameDetailsWithoutSelectingTheEngine() {
+        screen()
+        open(UiR.string.set_page_engine)
+        val engine = EngineId.CUSTOM.uiName(context)
+        compose.onNodeWithContentDescription(s(UiR.string.cd_show_details, engine)).tap()
+        eventually { shown(s(UiR.string.key_base_url)) }
+        assertEquals(EngineId.GOOGLE, current().readerEngineId)
+        compose.onNodeWithContentDescription(s(UiR.string.cd_hide_details, engine)).tap()
+        eventually { !shown(s(UiR.string.key_base_url)) }
+    }
+
     /** A keyed engine without a key opens its key dialog and the selection waits for the key. */
     @Test fun aKeyedEngineWithoutAKeyAsksForIt() {
         screen()
