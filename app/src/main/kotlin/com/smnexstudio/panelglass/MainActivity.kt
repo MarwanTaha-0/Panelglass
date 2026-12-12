@@ -92,14 +92,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import com.smnexstudio.panelglass.core.ui.AppLocale
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.smnexstudio.panelglass.core.ui.PanelglassTheme
 import com.smnexstudio.panelglass.core.ui.Tokens
 import dagger.hilt.android.AndroidEntryPoint
 
-import androidx.compose.runtime.collectAsState
 import com.smnexstudio.panelglass.core.data.db.DatabaseGate
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.update.AppUpdates
