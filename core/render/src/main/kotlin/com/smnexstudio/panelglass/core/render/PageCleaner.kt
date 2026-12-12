@@ -34,6 +34,10 @@ import kotlin.math.roundToInt
 @Singleton
 class PageCleaner @Inject constructor(private val eraser: TextEraser, private val inpainter: Inpainter) {
 
+    /**
+     * The page with its text removed. The bitmap it returns is immutable (Bitmap.createBitmap(int[]) is), so a caller
+     * that draws on it must copy it first, as [StudioRenderer.render] does.
+     */
     fun clean(original: Bitmap, bubbles: List<Bubble>, strokes: List<BrushStroke>): Bitmap {
         val w = original.width
         val h = original.height
