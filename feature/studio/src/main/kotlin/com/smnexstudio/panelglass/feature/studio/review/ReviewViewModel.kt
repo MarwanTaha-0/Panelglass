@@ -578,7 +578,10 @@ class ReviewViewModel @Inject constructor(
             // that lands inside that window used to be dropped without a word: the slider moved and the page did not.
             // The fresh list is what the write and the undo step are both built from, so a step that starts in this
             // window undoes to the state the page really held.
-            before = repo.bubbleList(page.value?.id ?: return@launch).filter { !it.ignored }
+            // The page id comes from the bubbles themselves when the page flow has not caught up either: bailing out
+            // here dropped a tick without a word, and a drag that loses a tick is a slider that moved over nothing.
+            val pageId = page.value?.id ?: bubbles.value.firstOrNull()?.pageId ?: return@launch
+            before = repo.bubbleList(pageId).filter { !it.ignored }
             after = before.map { it.copy(style = update(it.style)) }.filterIndexed { i, b -> b.style != before[i].style }
             if (after.isEmpty()) return@launch
         }
