@@ -359,6 +359,9 @@ class ReaderViewModel @Inject constructor(
      */
     private val preparedPatches = PreparedPages()
 
+    /** The chapter's page keys, kept across translations: the queue is re-aimed on every one of them. */
+    private val chapterKeys = ChapterKeysCache()
+
     /** The pages prepared from an image the hidden window drew, so the bar can tell a served page from a proven one. */
     private val hiddenPrepared = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
@@ -512,11 +515,23 @@ class ReaderViewModel @Inject constructor(
         val current = identityAtViewportCentre(c) ?: return
         val view = web ?: return
         viewModelScope.launch {
-            val pages = chapterPageKeys(view)
+            val pages = chapterPageKeysFor(view)
             if (pages.isEmpty()) return@launch
             prepareAheadCfg = cfg
             prepareAhead.start(viewModelScope, chapter = _ui.value.url, pages = pages, current = current, limit = limit)
         }
+    }
+
+    /**
+     * The chapter's page keys: the ones read for this page when they are still fresh, so a translation does not walk
+     * the whole document again to re-aim the queue at the same list.
+     */
+    private suspend fun chapterPageKeysFor(view: WebView): List<String> {
+        val url = _ui.value.url
+        chapterKeys.get(url, now())?.let { return it }
+        val keys = chapterPageKeys(view)
+        chapterKeys.put(url, keys, now())
+        return keys
     }
 
     /**
@@ -725,11 +740,26 @@ class ReaderViewModel @Inject constructor(
 
     private var capture: (suspend () -> ViewportCapture?)? = null
     private var screenJob: Job? = null
+
     private var settleJob: Job? = null
     private var lastCaptureScroll: Pair<Int, Int>? = null
     private var lastViewport = Pair(0, 0)
     /** When the page last scrolled: prepare-ahead stays off it for a few seconds afterwards. */
     private var lastScrollAt = 0L
+
+    /**
+     * Takes one viewport snapshot, with the areas the screen has already patched.
+     *
+     * The capture waits for images that are still downloading, and that wait is only worth taking for an image nothing
+     * has been drawn over yet: one already patched has been read, and waiting on the rest of its bytes held the whole
+     * translation back.
+     */
+    suspend fun captureScreen(webView: WebView): ViewportCapture? {
+        val (sx, sy) = _scroll.value
+        val scale = _zoom.value
+        val patched = _screen.value.patches.map { it.rectAt(scale).offset(-sx, -sy) }
+        return captureViewport(webView, patched)
+    }
 
     // ---- whole-page scan ---------------------------------------------------------------------
     /** The scan's own coroutine: one capture at a time, from the top of the page to the bottom. */
@@ -836,9 +866,6 @@ class ReaderViewModel @Inject constructor(
     private suspend fun settleViewport() {
         val (x, y) = _scroll.value
         val scale = _zoom.value
-        // A scroll the user did not make (scroll anchoring as images above load) leaves the art where it was on
-        // screen: the patches follow their images, not the offset.
-        reanchor()
         val last = lastCaptureScroll
         val (vw, vh) = lastViewport
         val moved = last == null || abs(y - last.second) >= vh * MIN_MOVE || abs(x - last.first) >= vw * MIN_MOVE
@@ -847,7 +874,10 @@ class ReaderViewModel @Inject constructor(
         val revealed = deferred.any {
             it.top * k >= y + EDGE_MARGIN && it.bottom * k <= y + vh - EDGE_MARGIN && it.left * k >= x && it.right * k <= x + vw
         }
-        if (moved || revealed) translateViewport()
+        // A scroll the user did not make (scroll anchoring as images above load) leaves the art where it was on
+        // screen: the patches follow their images, not the offset. A capture that is about to be taken re-anchors them
+        // with the map it reads anyway, so this walk is only paid when no capture follows it.
+        if (moved || revealed) translateViewport() else reanchor()
     }
 
     /** From the WebViewClient: the zoom changed (a pinch need not scroll, and scroll steps can lag the scale). */
@@ -892,6 +922,9 @@ class ReaderViewModel @Inject constructor(
         lastThumb = Thumb.of(c.bitmap); thumbNow = c.thumbNow
         // The zoom the pixels were taken at is the live one (a page that never scrolled has sent no onScroll yet).
         _zoom.value = c.scale
+        // Patches made for an earlier viewport go back onto their art before anything else looks at them, using the map
+        // this capture already read: the walk the settle used to make for this is the one that is gone.
+        reanchor(captureLayout(c))
         // Everything on screen was translated ahead of him: draw what the queue kept, and pay for nothing.
         if (drawPrepared(c)) {
             c.bitmap.recycle()
@@ -966,6 +999,9 @@ class ReaderViewModel @Inject constructor(
         } finally { c.bitmap.recycle() }
         return StepOutcome(captured = true, failure = failure, pending = c.pending, pendingNow = c.pendingNow)
     }
+
+    /** Where the page's images were when [c] was taken: the re-anchor's input, without a second walk of the document. */
+    private fun captureLayout(c: ViewportCapture) = ImageLayout(c.images, c.imageKeys, c.scrollX, c.scrollY, c.scale)
 
     /**
      * Draws what prepare-ahead already translated for the images on screen, and says whether they covered all of them.
@@ -1277,15 +1313,17 @@ class ReaderViewModel @Inject constructor(
     private var layoutNow: (suspend () -> ImageLayout?)? = null
 
     /** Puts every patch whose page image is on screen back onto that image, wherever the layout has moved it. */
-    private suspend fun reanchor() {
+    private suspend fun reanchor(now: ImageLayout? = null) {
         if (_screen.value.patches.none { it.anchor != null }) return
-        val now = layoutNow?.invoke() ?: return
+        // The capture's own map when there is one: it was read a moment ago for these pixels, and walking the page again
+        // here was a second whole-document walk per translation.
+        val layout = now ?: layoutNow?.invoke() ?: return
         var moved = 0
         _screen.update { s ->
             s.copy(patches = s.patches.map { p ->
-                val pos = p.anchor?.let { anchoredPosition(it, now) } ?: return@map p
+                val pos = p.anchor?.let { anchoredPosition(it, layout) } ?: return@map p
                 // Under a pixel at the current zoom is rounding in the image rects, not a move.
-                if (abs(pos.first - p.left) * now.scale < 1f && abs(pos.second - p.top) * now.scale < 1f) p
+                if (abs(pos.first - p.left) * layout.scale < 1f && abs(pos.second - p.top) * layout.scale < 1f) p
                 else { moved++; p.at(pos.first, pos.second) }
             })
         }
@@ -1412,6 +1450,8 @@ class ReaderViewModel @Inject constructor(
         screenJob?.cancel()
         lastCaptureScroll = null
         forgetPrepared()
+        // A page that changed has its own pages, and its own images.
+        chapterKeys.clear()
         _screen.update { if (it.active) it.copy(patches = emptyList(), working = false, regions = 0, error = null, failure = null) else it }
     }
 

@@ -386,6 +386,10 @@ fun ReaderScreen(
             }
         }
     }
+    // One way in to a capture: the view model hands it what the screen has already patched, so the wait for images
+    // still downloading is spent only where it buys something.
+    val captureScreen: suspend () -> ViewportCapture? = { vm.captureScreen(webView) }
+
     // Off screen (Settings on top) the page keeps loading but its timers and media stop; the view model destroys it
     // when the reader is closed for good.
     DisposableEffect(Unit) { onDispose { vm.cancelScan(restore = false); webView.onPause() } }
@@ -452,7 +456,7 @@ fun ReaderScreen(
     LaunchedEffect(autoStart, ui.config != null) {
         if (autoStart && ui.config != null) {
             vm.consumeAutoStart()
-            if (!screen.active) vm.startScreen { captureViewport(webView) }
+            if (!screen.active) vm.startScreen(captureScreen)
         }
     }
 
@@ -462,7 +466,7 @@ fun ReaderScreen(
         val steps = m?.let { PageScanPlan.steps(it.pageHeight, it.viewportHeight) } ?: 1
         val engine = ui.config?.engineId
         if (engine != null && (engine.needsKey || engine.isLocalLlm)) confirmScan = steps
-        else vm.startFullPage { captureViewport(webView) }
+        else vm.startFullPage(captureScreen)
     }
 
     // Leaving has two meanings and only one of them throws the session away, so the X asks instead of guessing.
@@ -504,7 +508,7 @@ fun ReaderScreen(
                 Spacer(Modifier.width(4.dp))
                 TextAction(stringResource(UiR.string.reader_scan_start), Tokens.AccentTextOnYellow) {
                     confirmScan = null
-                    vm.startFullPage { captureViewport(webView) }
+                    vm.startFullPage(captureScreen)
                 }
             }
         }
@@ -531,7 +535,7 @@ fun ReaderScreen(
                     DropdownMenuItem(text = { Text(stringResource(if (ui.adBlockEnabled) UiR.string.reader_adblock_turn_off else UiR.string.reader_adblock_turn_on)) }, onClick = { menu = false; vm.toggleAdBlock() })
                     DropdownMenuItem(text = { Text(stringResource(if (ui.hideAdBoxes) UiR.string.reader_adboxes_turn_off else UiR.string.reader_adboxes_turn_on)) }, onClick = { menu = false; vm.toggleHideAdBoxes() })
                     // Fresh OCR + engine call for what is on screen: for a poor translation, or after switching the engine.
-                    DropdownMenuItem(text = { Text(stringResource(UiR.string.reader_retranslate)) }, onClick = { menu = false; vm.retranslateScreen { captureViewport(webView) } })
+                    DropdownMenuItem(text = { Text(stringResource(UiR.string.reader_retranslate)) }, onClick = { menu = false; vm.retranslateScreen(captureScreen) })
                     // The page's own text (titles, chapter lists), not the art: Chrome's translate bar, on ML Kit.
                     DropdownMenuItem(text = { Text(stringResource(UiR.string.reader_translate_page)) }, onClick = { menu = false; vm.pageText.open() })
                     // The series' names, characters' pronouns and notes: what the engine is told beyond the page.
@@ -644,10 +648,10 @@ fun ReaderScreen(
                 // Only Japanese, Korean and Chinese download by themselves: any other language waits for this tap.
                 is EngineFailure.PackMissing -> ErrorRow(
                     stringResource(UiR.string.error_pack_missing, vm.packNames(failure.tags)), stringResource(UiR.string.action_download),
-                ) { vm.downloadPacksAndRetry(failure.tags) { captureViewport(webView) } }
+                ) { vm.downloadPacksAndRetry(failure.tags, captureScreen) }
                 // The escape hatch is Google Translate (ML Kit, on-device, no key) — named as such, since the failing
                 // engine may itself be the on-device model — and only offered while it is not the one that failed.
-                is EngineFailure.QuotaExceeded -> ErrorRow(stringResource(UiR.string.error_quota, failure.engine.uiName()), stringResource(UiR.string.action_use_google_translate)) { vm.switchToOnDevice { captureViewport(webView) } }
+                is EngineFailure.QuotaExceeded -> ErrorRow(stringResource(UiR.string.error_quota, failure.engine.uiName()), stringResource(UiR.string.action_use_google_translate)) { vm.switchToOnDevice(captureScreen) }
                 is EngineFailure.Unavailable, is EngineFailure.Network, is EngineFailure.Overloaded -> {
                     val message = vm.failureMessage(failure)
                     when {
@@ -656,10 +660,10 @@ fun ReaderScreen(
                         // by itself), then the on-device escape hatch.
                         alternative != null -> ErrorRowTwoActions(
                             message, stringResource(UiR.string.action_try_model, alternative!!),
-                            { vm.useModel(alternative!!) { captureViewport(webView) } },
-                            stringResource(UiR.string.action_use_google_translate), { vm.switchToOnDevice { captureViewport(webView) } },
+                            { vm.useModel(alternative!!, captureScreen) },
+                            stringResource(UiR.string.action_use_google_translate), { vm.switchToOnDevice(captureScreen) },
                         )
-                        else -> ErrorRow(message, stringResource(UiR.string.action_use_google_translate)) { vm.switchToOnDevice { captureViewport(webView) } }
+                        else -> ErrorRow(message, stringResource(UiR.string.action_use_google_translate)) { vm.switchToOnDevice(captureScreen) }
                     }
                 }
                 else -> Unit
@@ -693,7 +697,7 @@ fun ReaderScreen(
                     Modifier.fillMaxWidth().heightIn(min = BAR_ROW_HEIGHT).padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PrimaryPill(stringResource(UiR.string.reader_start), onClick = { vm.startScreen { captureViewport(webView) } })
+                    PrimaryPill(stringResource(UiR.string.reader_start), onClick = { vm.startScreen(captureScreen) })
                     Spacer(Modifier.size(16.dp))
                     Text(
                         text = engineLine(vm),

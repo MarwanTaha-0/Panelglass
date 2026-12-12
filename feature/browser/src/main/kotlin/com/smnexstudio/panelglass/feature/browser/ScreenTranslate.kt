@@ -56,23 +56,30 @@ import org.json.JSONArray
  * with its images (canvas, blobs, scrambled tiles), these are the pixels the user sees.
  */
 @Suppress("DEPRECATION")
-suspend fun captureViewport(webView: WebView): ViewportCapture? {
+suspend fun captureViewport(webView: WebView, patched: List<IntRect> = emptyList()): ViewportCapture? {
     val w = webView.width; val h = webView.height
     if (w <= 0 || h <= 0) return null
-    // Pages still downloading are painted partly or not at all: wait for them (briefly — a stalled image must not
-    // hold the translation back). The scroll offset is read after the wait, with the pixels it belongs to.
-    // Only the images are watched while waiting: asking the page for its whole map every 250 ms walked the entire
-    // DOM (a layout and a style read per element) to read one number. The map is read once, after the wait.
-    var pending = pendingCount(webView)
-    val waitUntil = System.currentTimeMillis() + IMAGE_WAIT_MS
-    while (pending > 0 && System.currentTimeMillis() < waitUntil) {
-        delay(IMAGE_POLL_MS)
-        pending = pendingCount(webView)
-    }
-    if (pending > 0) android.util.Log.d("ScreenCapture", "capturing with $pending image(s) still loading")
     // A page that will not answer cannot be judged: without its map every detection counts as comic text, so the
     // capture fails and the reader says so instead of lettering the page's own chrome.
-    val map = viewportMap(webView, webView.scale) ?: return null
+    //
+    // The map is read first, before any wait, because it is what says whether waiting is worth anything: pages still
+    // downloading are painted partly or not at all, and a capture taken over one reads half a caption - but only for an
+    // image the screen has not already patched.
+    var map = viewportMap(webView, webView.scale) ?: return null
+    if (map.pending > 0 && waitsForImages(map.images, patched)) {
+        // Brief on purpose: a stalled image must not hold the translation back, and a page still loading is picked up
+        // again by recaptureWhenLoaded once its images land.
+        val waitUntil = System.currentTimeMillis() + IMAGE_WAIT_MS
+        var pending = map.pending
+        while (pending > 0 && System.currentTimeMillis() < waitUntil) {
+            delay(IMAGE_POLL_MS)
+            pending = pendingCount(webView)
+        }
+        if (pending > 0) android.util.Log.d("ScreenCapture", "capturing with $pending image(s) still loading")
+        // The pixels were taken after the wait, so the rects that name them are read again: an image that finished
+        // loading, or a page that moved while it did, must not be described by the map from before it.
+        map = viewportMap(webView, webView.scale) ?: map
+    }
     val scrollX = webView.scrollX; val scrollY = webView.scrollY; val scale = webView.scale
     val images = map.images; val overlays = map.overlays
     // Asked again later (main thread, as here): where each page image is by then, at the zoom by then, so patches
@@ -193,8 +200,56 @@ private suspend fun evaluateInPage(webView: WebView, js: String): String? =
     }
 
 /** Longest a capture waits for on-screen images still downloading, and how often it asks. */
-private const val IMAGE_WAIT_MS = 3000L
+private const val IMAGE_WAIT_MS = 600L
 private const val IMAGE_POLL_MS = 250L
+
+/**
+ * Whether a capture should wait for the images still downloading.
+ *
+ * Only when one of them has nothing drawn over it yet: then its pixels are what this capture has to read. An image the
+ * screen already patched has been read once, and waiting on the rest of its bytes buys nothing - it held the whole
+ * translation back for up to three seconds.
+ */
+internal fun waitsForImages(images: List<IntRect>, patched: List<IntRect>): Boolean =
+    images.any { image -> patched.none { it.intersects(image) } }
+
+/**
+ * The chapter's page keys, kept for a page instead of walked on every viewport translation.
+ *
+ * `chapterPages()` walks the whole document (a layout read per element), and it ran after every successful translation
+ * only to re-aim the queue at the same list of pages. A chapter's pages do not change while he reads it, so the list is
+ * kept; the short life is there for a reader that appends the next page to the document as he reaches the end.
+ */
+internal class ChapterKeysCache(private val ttlMs: Long = TTL_MS) {
+    private var url: String? = null
+    private var at = 0L
+    private var keys: List<String> = emptyList()
+
+    /** The keys read for [url], or null when none were read for it yet or the last read is older than [ttlMs]. */
+    @Synchronized
+    fun get(url: String, now: Long): List<String>? =
+        keys.takeIf { this.url == url && now - at < ttlMs }
+
+    @Synchronized
+    fun put(url: String, keys: List<String>, now: Long) {
+        this.url = url
+        this.keys = keys
+        this.at = now
+    }
+
+    /** Forgets the list, for a page that changed under the reader. */
+    @Synchronized
+    fun clear() {
+        url = null
+        keys = emptyList()
+        at = 0
+    }
+
+    companion object {
+        /** How long one read stands for: long enough to cover a chapter's reading, short enough to see a lazy page. */
+        const val TTL_MS = 60_000L
+    }
+}
 
 private fun Context.activity(): Activity? {
     var c: Context? = this

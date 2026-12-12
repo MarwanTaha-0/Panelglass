@@ -1,0 +1,67 @@
+package com.smnexstudio.panelglass.feature.browser
+
+import com.smnexstudio.panelglass.core.model.IntRect
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+/** What a capture waits on before it reads a pixel, and the chapter's page list the queue is aimed with. */
+class CaptureWaitTest {
+
+    private val page = IntRect(0, 0, 1080, 1500)
+
+    @Test
+    fun anImageNothingWasDrawnOverIsWorthWaitingFor() {
+        assertTrue(waitsForImages(listOf(page), patched = emptyList()))
+    }
+
+    @Test
+    fun anImageAlreadyPatchedIsNotWorthWaitingFor() {
+        // A bubble was lettered on this image: what it still has to download cannot change what was read.
+        assertFalse(waitsForImages(listOf(page), patched = listOf(IntRect(200, 300, 500, 600))))
+    }
+
+    @Test
+    fun oneUnreadImageAmongReadOnesIsStillWorthWaitingFor() {
+        val second = IntRect(0, 1500, 1080, 3000)
+        val patched = listOf(IntRect(200, 300, 500, 600))
+        assertTrue(waitsForImages(listOf(page, second), patched))
+    }
+
+    @Test
+    fun aPageThatNamesNoImagesWaitsForNothing() {
+        assertFalse(waitsForImages(emptyList(), patched = emptyList()))
+    }
+
+    @Test
+    fun theChaptersPagesAreWalkedOnceAndThenKept() {
+        val cache = ChapterKeysCache(ttlMs = 60_000)
+        assertNull(cache.get("chapter-1", now = 0))
+        cache.put("chapter-1", listOf("p1.jpg", "p2.jpg"), now = 1_000)
+        assertEquals(listOf("p1.jpg", "p2.jpg"), cache.get("chapter-1", now = 30_000))
+    }
+
+    @Test
+    fun anotherPageIsAnotherList() {
+        val cache = ChapterKeysCache(ttlMs = 60_000)
+        cache.put("chapter-1", listOf("p1.jpg"), now = 1_000)
+        assertNull(cache.get("chapter-2", now = 2_000))
+    }
+
+    @Test
+    fun aListReadLongAgoIsReadAgain() {
+        val cache = ChapterKeysCache(ttlMs = 60_000)
+        cache.put("chapter-1", listOf("p1.jpg"), now = 1_000)
+        assertNull(cache.get("chapter-1", now = 61_001))
+    }
+
+    @Test
+    fun aPageThatChangedForgetsItsList() {
+        val cache = ChapterKeysCache(ttlMs = 60_000)
+        cache.put("chapter-1", listOf("p1.jpg"), now = 1_000)
+        cache.clear()
+        assertNull(cache.get("chapter-1", now = 2_000))
+    }
+}
