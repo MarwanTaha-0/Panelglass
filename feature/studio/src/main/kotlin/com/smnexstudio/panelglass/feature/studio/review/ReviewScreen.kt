@@ -144,7 +144,17 @@ import kotlinx.coroutines.launch
  * The tool that is open: its options replace the bubble editor under the page. Add, reshape and brush also own
  * one-finger gestures on the canvas; text and fill leave it selecting, so another bubble can be styled next.
  */
-private enum class Tool { NONE, ADD, TEXT, FILL, RESHAPE, BRUSH }
+internal enum class Tool { NONE, ADD, TEXT, FILL, RESHAPE, BRUSH }
+
+/** Focus mode is for browsing: even a stale tool selection may not change what gestures do. */
+internal fun reviewCanvasMode(focus: Boolean, tool: Tool, hasSfxHandles: Boolean): CanvasMode = when {
+    focus -> CanvasMode.SELECT
+    tool == Tool.ADD -> CanvasMode.DRAW_BOX
+    tool == Tool.RESHAPE -> CanvasMode.RESHAPE
+    tool == Tool.BRUSH -> CanvasMode.BRUSH
+    tool == Tool.TEXT && hasSfxHandles -> CanvasMode.SFX
+    else -> CanvasMode.SELECT
+}
 
 /**
  * The review editor (docs/STUDIO_PLAN.md › UI › ReviewScreen): the page on top with the layer toggle and the tool row
@@ -223,17 +233,16 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
     LaunchedEffect(wideLayout) { if (wideLayout) runCatching { keys.requestFocus() } }
 
     /** The page with everything drawn over it. [layerOnCanvas]: the Original / Clean / Final switch sits on the page (phones). */
+    fun setFocusMode(enabled: Boolean) {
+        focus = enabled
+        floating = false
+        tool = Tool.NONE
+    }
     val canvasArea: @Composable (Modifier, Boolean) -> Unit = { modifier, layerOnCanvas ->
         Box(modifier) {
             PageCanvas(
                 state = canvas, tiles = vm.tilesFor(layer, original, clean, final), pageKey = page?.id, bubbles = bubbles, selectedId = selectedId,
-                mode = when (tool) {
-                    Tool.ADD -> CanvasMode.DRAW_BOX
-                    Tool.RESHAPE -> CanvasMode.RESHAPE
-                    Tool.BRUSH -> CanvasMode.BRUSH
-                    Tool.TEXT -> if (sfxFrame != null) CanvasMode.SFX else CanvasMode.SELECT
-                    Tool.NONE, Tool.FILL -> CanvasMode.SELECT
-                },
+                mode = reviewCanvasMode(focus, tool, hasSfxHandles = sfxFrame != null),
                 onSelect = { vm.select(it) },
                 onEditInPlace = { inPlace = it },
                 onBoxDrawn = { tool = Tool.NONE; vm.addBubble(it, sfx = addSfx) },
@@ -370,7 +379,7 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
         TopBar(
             chapterNumber = chapter?.numberLabel, index = pageIndex, count = pages.size, page = page, bubbles = shown.size,
             onBack = onBack,
-            onFit = { canvas.fit() }, onFocus = { focus = !focus; floating = false; tool = Tool.NONE }, focus = focus,
+            onFit = { canvas.fit() }, onFocus = { setFocusMode(!focus) }, focus = focus,
             canUndo = canUndo, canRedo = canRedo, onUndo = vm::undo, onRedo = vm::redo,
             wide = if (wideLayout) WideTop(layer, vm::setLayer, reviewed = page?.reviewed == true, last = pageIndex >= pages.size - 1, onMarkReviewed = { vm.markReviewedAndNext() }) else null,
         )
@@ -392,10 +401,10 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
         } else {
             canvasArea(Modifier.weight(if (focus) 1f else 0.5f).fillMaxWidth(), true)
             if (focus) {
-                FocusBar(selected?.let { texts(it).translation }, onOpen = { floating = true }, onExit = { focus = false; floating = false })
+                FocusBar(selected?.let { texts(it).translation }, onOpen = { floating = true }, onExit = { setFocusMode(false) })
             } else {
                 Column(Modifier.weight(0.5f).fillMaxWidth().background(Tokens.Card)) {
-                    Grip(onSwipeDown = { focus = true })
+                    Grip(onSwipeDown = { setFocusMode(true) })
                     tools(false)
                     HorizontalDivider(thickness = 1.dp, color = Tokens.Border)
                     editorPane(true)
