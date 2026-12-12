@@ -320,14 +320,17 @@ class StudioBatchRunnerTest {
     @Test fun aBatchThatEndsOnItsOwnStartsTheOneWaiting() = runBlocking<Unit> {
         val first = chapter(1)
         val second = chapter(1)
-        val runner = runnerFor(translator())
+        val gate = HoldingGate()
+        val runner = runnerFor(translator().also { it.gate = gate })
         runner.start(listOf(first))
         withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
         delay(5)
         runner.start(listOf(second))
         withTimeout(10_000) { runner.waiting.first { it.size == 1 } }
 
-        // Nothing else happens: the first batch simply runs out of chapters.
+        // Nothing is pressed and nothing is cancelled: opening the gate is the first batch running on, not an ending
+        // anyone asks for, so the hand-over can only come from the drive's own finally.
+        gate.open.complete(Unit)
         withTimeout(30_000) { while (!translated(second)) delay(10) }
         assertTrue("the batch behind was driven", translated(second))
         assertEquals("and nothing is left waiting", emptyList<Any>(), runner.waiting.value)
@@ -1773,24 +1776,16 @@ class StudioBatchRunnerTest {
         runner.start(listOf(running))
         withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
 
-        val inWindow = CompletableDeferred<Unit>()
-        val landedDone = CompletableDeferred<Unit>()
+        // The first start is held at the seam long enough for the second to reach it, so the window the two share is
+        // opened on purpose instead of hoped for. A fixed sleep and daemon threads on purpose: a test that can leave a
+        // thread waiting on another one hangs the whole test task instead of failing it.
         val once = java.util.concurrent.atomic.AtomicBoolean(false)
-        runner.beforeUniqueStamp = {
-            if (once.compareAndSet(false, true)) {
-                inWindow.complete(Unit)
-                val deadline = System.currentTimeMillis() + 10_000
-                while (!landedDone.isCompleted && System.currentTimeMillis() < deadline) Thread.sleep(2)
-            }
-        }
-        val starter = Thread {
-            runBlocking { withTimeout(10_000) { inWindow.await() } }
-            runner.start(listOf(a))
-            landedDone.complete(Unit)
-        }
-        starter.start()
+        runner.beforeUniqueStamp = { if (once.compareAndSet(false, true)) Thread.sleep(300) }
+        val starter = Thread { runner.start(listOf(a)) }.also { it.isDaemon = true; it.start() }
+        Thread.sleep(100)
         runner.start(listOf(b))
-        starter.join(15_000)
+        starter.join(5_000)
+        runner.beforeUniqueStamp = null
 
         val stamps = runner.waiting.value.map { it.startedAt }
         assertEquals("both batches are waiting", 2, stamps.size)
