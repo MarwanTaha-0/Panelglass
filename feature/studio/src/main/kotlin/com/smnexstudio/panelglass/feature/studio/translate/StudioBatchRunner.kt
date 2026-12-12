@@ -173,7 +173,7 @@ class StudioBatchRunner @Inject constructor(
         replace: List<String> = emptyList(),
     ) {
         if (chapterIds.isEmpty()) return
-        val queue = BatchQueue.of(chapterIds, now(), sources)
+        val queue = BatchQueue.of(chapterIds, uniqueStamp(), sources)
             .copy(folder = folder, sourceSeries = sourceSeries, beside = beside, replace = replace)
         // A batch started while another is going waits its turn instead of replacing it. Replacing it used to cancel the
         // running batch's driver and write the new queue over its record, which lost the rest of that batch outright.
@@ -216,6 +216,18 @@ class StudioBatchRunner @Inject constructor(
             launchDrive(next, resume = false)
             return
         }
+    }
+
+    /**
+     * A stamp no batch on screen already carries.
+     *
+     * The stamp is a millisecond, and it is also the name a row cancels its batch by: two batches started inside the same
+     * millisecond made one press of one row cancel the other batch as well. Raised past every stamp the queue and the
+     * waiting list already hold, so it stays unique among the batches he can see.
+     */
+    private fun uniqueStamp(): Long {
+        val taken = (listOfNotNull(_queue.value) + _waiting.value).maxOfOrNull { it.startedAt } ?: 0L
+        return maxOf(now(), taken + 1)
     }
 
     /** Drops the batches that are waiting, leaving the one that is running alone. */
