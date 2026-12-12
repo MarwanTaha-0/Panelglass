@@ -179,6 +179,27 @@ class ArchiveImporterTest {
      * More than 65535 entries cannot be counted in a classic end record, so such a zip writes 0xFFFF there and the real
      * count in a Zip64 record, with a locator between them: this is the shape of the archive that must be refused.
      */
+    /**
+     * A comment carrying a record's own signature does not answer for the entry count.
+     *
+     * The count is read before the index is built because building it is what a forged count is meant to cause. The
+     * search used to take the last signature in the window, which is the one inside the comment: it declared two
+     * entries for an archive holding three, and the cap that exists for exactly this saw two.
+     */
+    @Test fun aCommentThatLooksLikeARecordDoesNotAnswerForTheEntryCount() {
+        val zip = Fixtures.zip((1..3).map { "$it.txt" to ByteArray(1) })
+        val at = eocdAt(zip)
+        val forged = ByteArray(22).also {
+            le32(it, 0, 0x06054B50)
+            le16(it, 10, 2)
+        }
+        val comment = forged + "forged".toByteArray()
+        val withComment = zip.copyOfRange(0, at) +
+            zip.copyOfRange(at, zip.size).also { le16(it, 20, comment.size) } +
+            comment
+        assertEquals(3L, declaredEntries(SeekableInMemoryByteChannel(withComment)) ?: -1L)
+    }
+
     @Test fun aZip64IndexIsFollowedToTheCountItCarries() {
         val zip = Fixtures.zip(listOf("1.png" to Fixtures.png(10, 10)))
         val at = eocdAt(zip)
@@ -188,6 +209,9 @@ class ArchiveImporterTest {
         val eocd = zip.copyOfRange(at, zip.size).also {
             le16(it, 8, 0xFFFF)
             le16(it, 10, 0xFFFF)
+            // What a real Zip64 archive writes for the numbers that do not fit: the record above carries them.
+            le32(it, 12, -1)
+            le32(it, 16, -1)
         }
         val built = body + record + locator + eocd
 

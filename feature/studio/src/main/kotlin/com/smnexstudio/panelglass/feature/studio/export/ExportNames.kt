@@ -64,7 +64,9 @@ object ExportNames {
      * to reach the cap is the case; one emoji over the cap is what it takes.
      */
     fun cut(s: String, max: Int): String {
-        if (s.length <= max || max <= 0) return s
+        // A cap of zero or less leaves room for nothing, which is what it says; it used to return the whole string.
+        if (max <= 0) return ""
+        if (s.length <= max) return s
         val between = s[max - 1].isHighSurrogate() && s[max].isLowSurrogate()
         return s.substring(0, if (between) max - 1 else max)
     }

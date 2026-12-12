@@ -146,6 +146,8 @@ class ComicTextDetector @Inject constructor(
         // balloon and be read whole), then the ones the caller will discard are left unread.
         val targets = recognitionTargets(boxes).filterNot(skipRead)
         val rejected = ArrayList<TextBox>()
+        var attempted = 0
+        var failed = 0
         for (target in targets) {
             val box = target.bbox
             val pad = (maxOf(box.width, box.height) * CROP_PAD).toInt().coerceAtLeast(2)
@@ -153,7 +155,12 @@ class ComicTextDetector @Inject constructor(
             if (r.width < 4 || r.height < 4) continue
             val crop = Bitmap.createBitmap(bitmap, r.left, r.top, r.width, r.height)
             try {
+                attempted++
                 val read = readCrop(recognizer, crop, lang)
+                if (read == null) {
+                    failed++
+                    continue
+                }
                 // manga-ocr writes Japanese for any crop. A free-text box it is unsure of is speed lines, art or small
                 // print read as words (かかし, ン!! as sound effects): the box goes, so nothing is translated or erased
                 // there. Balloon text is always kept (every real balloon measured ≥ 0.87).
@@ -170,6 +177,12 @@ class ComicTextDetector @Inject constructor(
             } finally { crop.recycle() }
         }
 
+        // A page whose crops could not be read at all is not a translated page. It used to come back with no bubbles,
+        // be stamped done and be exported with its source lettering still on it, with no problem row and nothing said.
+        // One failed crop is still just one crop: the rest of the page is translated and only that balloon is left.
+        if (attempted > 0 && failed == attempted) {
+            throw IllegalStateException("every crop on this page could not be read")
+        }
         val fromCrops = lines.size
         val ocrMs = System.currentTimeMillis() - ocrStart
         val kept = if (rejected.isEmpty()) boxes else boxes - rejected.toSet()
@@ -196,13 +209,15 @@ class ComicTextDetector @Inject constructor(
      * expects, a recogniser the platform refused - used to take the whole page with it: every bubble on it stayed as
      * drawn and the page came back as one failure. It now costs that crop its manga-ocr reading and falls back to ML Kit.
      */
-    private suspend fun readCrop(recognizer: CropRecognizer, crop: Bitmap, lang: Lang): List<TextLine> = try {
+    private suspend fun readCrop(recognizer: CropRecognizer, crop: Bitmap, lang: Lang): List<TextLine>? = try {
         recognizer.recognize(crop, lang)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         android.util.Log.w(TAG, "crop read failed (${e::class.simpleName}); reading it with ML Kit")
-        if (recognizer === mlKitCrops) emptyList() else runCatching { mlKitCrops.recognize(crop, lang) }.getOrDefault(emptyList())
+        // Null rather than an empty list: "this crop could not be read" and "this crop holds no text" are different
+        // answers, and the page needs to be able to tell them apart to know whether it read anything at all.
+        if (recognizer === mlKitCrops) null else runCatching { mlKitCrops.recognize(crop, lang) }.getOrNull()
     }
 
     /** Text boxes, plus any balloon that has no text box of its own. */

@@ -407,13 +407,14 @@ internal fun declaredEntries(channel: SeekableByteChannel): Long? {
         runCatching { channel.position(0) }
     }
     val bytes = buffer.array()
-    val eocd = lastSignature(bytes, read, EOCD_SIG) ?: return null
-    if (eocd + EOCD_MIN > read) return null
+    val base = size - window
+    val eocd = eocdRecord(bytes, read, base) ?: return null
     val declared = le16(bytes, eocd + 10)
     if (declared != ZIP64_COUNT) return declared.toLong()
-    val locator = lastSignature(bytes, read, ZIP64_LOCATOR_SIG) ?: return declared.toLong()
-    if (locator + 20 > read) return declared.toLong()
-    return zip64Entries(channel, le64(bytes, locator + 8)) ?: declared.toLong()
+    // The locator sits in the twenty bytes before the record, which is where the format puts it. Searching the window
+    // for its signature instead let a comment carrying those bytes answer for it.
+    if (eocd < 20 || le32(bytes, eocd - 20) != ZIP64_LOCATOR_SIG) return declared.toLong()
+    return zip64Entries(channel, le64(bytes, eocd - 20 + 8)) ?: declared.toLong()
 }
 
 /** The entry count in the Zip64 end record at [at], or null when there is no record there; the channel is left at 0. */
@@ -427,6 +428,30 @@ private fun zip64Entries(channel: SeekableByteChannel, at: Long): Long? = try {
     null
 } finally {
     runCatching { channel.position(0) }
+}
+
+/**
+ * The end-of-central-directory record, or null when the window holds none this reader can trust.
+ *
+ * The search used to take the last [EOCD_SIG] it found, and an archive's own comment can carry those four bytes: a
+ * comment written to look like a record then answered for the entry count, which is the one number this guard exists to
+ * read before the index is built. A record is accepted only when its comment runs exactly to the end of the file and its
+ * central directory ends exactly where the record begins. A Zip64 record writes 0xFFFFFFFF for that offset, so its
+ * arithmetic cannot be checked here and only the comment length is required.
+ */
+private fun eocdRecord(bytes: ByteArray, read: Int, base: Long): Int? {
+    for (at in read - EOCD_MIN downTo 0) {
+        if (le32(bytes, at) != EOCD_SIG) continue
+        if (at + EOCD_MIN + le16(bytes, at + 20) != read) continue
+        val directorySize = le32(bytes, at + 12).toLong() and 0xFFFFFFFFL
+        val directoryAt = le32(bytes, at + 16).toLong() and 0xFFFFFFFFL
+        // A Zip64 archive marks here, with 0xFFFFFFFF, every number it cannot fit, and carries the real ones in the
+        // record its locator points at: there is no arithmetic to check, and its comment length still has to close.
+        val zip64 = directoryAt == 0xFFFFFFFFL || directorySize == 0xFFFFFFFFL || le16(bytes, at + 10) == ZIP64_COUNT
+        if (!zip64 && directoryAt + directorySize != base + at) continue
+        return at
+    }
+    return null
 }
 
 /** The last [signature] in [bytes], searching back from [end]; null when it is not there. */

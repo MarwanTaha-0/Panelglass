@@ -210,7 +210,14 @@ class SystemExportTargets @Inject constructor(@ApplicationContext private val co
             // The complete file is visible under the part's name before the one it replaces goes, and then takes the
             // name in a single update: at no point does the destination hold half a file, or nothing at all.
             if (existing != null) runCatching { resolver.delete(Uri.parse(existing.id), null, null) }
-            resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, name) }, null, null)
+            // The rename is the step that puts the complete file under its name, so its answer is the write's answer: a
+            // provider that refuses leaves the page under the part's name, counted as written, while the manifest names
+            // a file that is not there. The row goes rather than leaving that behind, and the caller hears it failed.
+            val renamed = resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, name) }, null, null)
+            if (renamed <= 0) {
+                runCatching { resolver.delete(uri, null, null) }
+                throw IOException("file not renamed")
+            }
         }
 
         override fun read(dir: String, name: String): ByteArray? =
@@ -332,10 +339,16 @@ class SystemExportTargets @Inject constructor(@ApplicationContext private val co
          */
         private suspend fun writePart(dir: String, part: String, mime: String, body: suspend (OutputStream) -> Unit): Uri? {
             // Asked before a single byte is written: the caller's body writes once, so it may not be spent on a file
-            // this provider would leave under the wrong name.
-            if (!canRenameIn(dir, mime, part)) return null
+            // this provider would leave under the wrong name. The answer is a property of the folder and the provider,
+            // not of the file, so it is kept for the life of the lease: it used to create, query and delete a probe
+            // document for every single file an export wrote.
+            val renameable = renameAnswers.getOrPut("$dir\u0000$mime") { canRenameIn(dir, mime, part) }
+            if (!renameable) return null
             return stage(dir, part, mime, body)
         }
+
+        /** Whether this provider renames a document in a folder, by folder and mime: one probe per folder per lease. */
+        private val renameAnswers = HashMap<String, Boolean>()
 
         /** Whether a document created here can be renamed: the one step that puts a complete file under its name. */
         private fun canRenameIn(dir: String, mime: String, name: String): Boolean {
