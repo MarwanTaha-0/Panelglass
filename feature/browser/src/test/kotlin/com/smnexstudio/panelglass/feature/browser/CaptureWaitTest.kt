@@ -43,6 +43,16 @@ class CaptureWaitTest {
     }
 
     @Test
+    fun theWaitAndTheFollowUpAskDifferentQuestionsOfOnePage() {
+        val oneBubble = listOf(IntRect(200, 300, 500, 600))
+        // Most of this image has not been read, so a capture taken now would read it again: wait.
+        assertTrue(waitsForImages(listOf(page), oneBubble))
+        // But nothing on screen is untouched: every image has been lettered once, so a follow-up would find nothing. The
+        // early exit that stops the watch is this number, and it has to keep working.
+        assertEquals(0, unpatchedImages(listOf(page), oneBubble))
+    }
+
+    @Test
     fun aFollowUpIsOnlyWorthTakingForSomethingStillUnread() {
         // Images still downloading, and one of them has nothing lettered over it yet.
         assertTrue(followUpWanted(pending = 2, unpatched = 1))

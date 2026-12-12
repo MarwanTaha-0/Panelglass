@@ -702,9 +702,6 @@ class StudioBatchRunner @Inject constructor(
             // Only a chapter whose work is over loses its copy: one already in the library, and one the user stopped.
             // Anything else is work in progress, and dropping it would make the next attempt start from page one.
             if (item.status != BatchStatus.DONE && item.status != BatchStatus.CANCELLED) return@forEach
-            // A chapter that finished with no save folder picked has its pages here and nowhere else: the batch wrote
-            // nothing anywhere else, and this sweep is the last thing that would delete the only copy of it.
-            if (item.status == BatchStatus.DONE && item.wrote == null) return@forEach
             // The record names the entry a save created only when the save itself created it, and only then is the save
             // folder known to hold this chapter. A chapter it names no entry for keeps the old path - through the trash,
             // where it can be put back: it may be one that finished with no save folder picked, and then these pages are

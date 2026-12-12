@@ -102,7 +102,7 @@ suspend fun captureViewport(webView: WebView, patched: List<IntRect> = emptyList
         finally { small.recycle() }
     }
     val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-    val unpatched = images.count { image -> patched.none { it.covers(image) } }
+    val unpatched = unpatchedImages(images, patched)
     fun capture() = ViewportCapture(
         bitmap, scrollX, scrollY, scale, images, overlays, map.keys, layoutNow, map.pending, pendingNow, thumbNow, unpatched,
     )
@@ -219,6 +219,17 @@ private const val IMAGE_POLL_MS = 250L
  */
 internal fun waitsForImages(images: List<IntRect>, patched: List<IntRect>): Boolean =
     images.any { image -> patched.none { it.covers(image) } }
+
+/**
+ * How many of [images] have nothing drawn over them at all.
+ *
+ * This is the follow-up's question, and it is not the wait's: the wait asks whether an image has been read, which needs a
+ * patch covering it, while the follow-up asks whether anything on screen is still untouched. With the wait's rule here,
+ * no page with more than one bubble would ever answer "nothing left to read", and the early exit that stops the watch
+ * would never fire.
+ */
+internal fun unpatchedImages(images: List<IntRect>, patched: List<IntRect>): Int =
+    images.count { image -> patched.none { it.intersects(image) } }
 
 /**
  * Whether [patch] covers [image] whole.

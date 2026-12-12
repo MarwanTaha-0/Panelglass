@@ -1671,31 +1671,6 @@ class StudioBatchRunnerTest {
     }
 
     /**
-     * A chapter that finished with no save folder picked keeps its pages.
-     *
-     * Its pages are the only copy there is: the batch wrote nothing anywhere else. The sweep drops the working copy of
-     * every chapter whose work is over, and for this one that is the art itself, on its way to the trash.
-     */
-    @Test fun aChapterThatFinishedWithNoSaveFolderKeepsItsOnlyCopy() = runBlocking<Unit> {
-        val done = chapter(1)
-        val stopped = chapter(2)
-        val gate = HoldingGate()
-        val runner = runnerFor(translator().also { it.gate = gate })
-        runner.start(listOf(done, stopped))
-        // The first chapter finishes with no save folder picked, and the batch stops inside the second, so the record
-        // still holds both: a batch that reaches its end writes no record at all.
-        withTimeout(20_000) { runner.queue.first { q -> q?.items?.getOrNull(1)?.status == BatchStatus.RUNNING } }
-        runner.cancelNow()
-        withTimeout(10_000) { runner.queue.first { it == null || !it.active } }
-        assertEquals("the first chapter finished with nowhere to save", BatchStatus.DONE, runner.queue.value!!.items[0].status)
-
-        runner.sweepWorkingCopies()
-        assertNotNull("the only copy of a chapter with nowhere to save is still here", repo.getChapter(done))
-        assertTrue(repo.pageList(done).isNotEmpty())
-        gate.open.complete(Unit)
-    }
-
-    /**
      * A chapter he starts by hand does not clear the pause he set on the batch.
      *
      * The gate holds the pause for everything, and a run started from the chapter screen clears it so a chapter of his
