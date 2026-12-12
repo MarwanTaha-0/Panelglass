@@ -356,6 +356,7 @@
     <string name="studio_restore_bubble">คืนค่า</string>
     <string name="studio_dismissed">ตัดออกแล้ว</string>
     <string name="studio_not_read">ยังไม่ได้อ่าน</string>
+    <string name="studio_no_bubble_translation">ไม่มีคำแปลใหม่ส่งกลับมา ใช้ข้อความเดิมไว้</string>
     <string name="studio_add_bubble">เพิ่มบอลลูน</string>
     <string name="studio_draw_box_hint">ลากกรอบรอบข้อความที่ตกหล่น</string>
     <string name="studio_draw_box_too_small">กรอบเล็กเกินไป ลากกรอบที่ใหญ่ขึ้นรอบข้อความ</string>

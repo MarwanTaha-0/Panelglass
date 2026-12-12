@@ -349,7 +349,12 @@ class StudioTranslator @Inject constructor(
                 loaded.bitmap, listOf(RegionScale.scale(regionOf(bubble), loaded.scale)), cfg,
                 contextOf(all.takeWhile { it.id != bubbleId }), chapterId = page.chapterId,
             )
-            repo.saveTranslation(page, listOf(applied(bubble, out, 0, loaded.scale)))
+            val input = if (bubble.region?.unread == true && bubble.sourceText.isNotBlank()) {
+                bubble.copy(region = regionOf(bubble))
+            } else bubble
+            val translated = applied(input, out, 0, loaded.scale)
+            if (translated.translatedText.isBlank()) return@withLock EngineFailure.Unavailable(cfg.engineId, NO_BUBBLE_TRANSLATION)
+            repo.saveTranslation(page, listOf(translated))
             null
         } catch (e: EngineException) {
             e.failure
@@ -818,6 +823,7 @@ class StudioTranslator @Inject constructor(
     companion object {
         /** A re-read replaces the bubbles, so what was made from the old ones goes too. */
         private val CLEARED_BY_READING = setOf(StudioStage.DETECTED, StudioStage.READ, StudioStage.TRANSLATED, StudioStage.CLEANED, StudioStage.REVIEWED)
+        const val NO_BUBBLE_TRANSLATION = "No replacement translation returned"
         const val UNREADABLE_PAGE = "Unreadable page"
 
         /**

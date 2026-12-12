@@ -356,6 +356,7 @@
     <string name="studio_restore_bubble">되돌리기</string>
     <string name="studio_dismissed">제외됨</string>
     <string name="studio_not_read">아직 읽지 않음</string>
+    <string name="studio_no_bubble_translation">새 번역이 돌아오지 않았습니다. 기존 텍스트를 그대로 두었습니다.</string>
     <string name="studio_add_bubble">말풍선 추가</string>
     <string name="studio_draw_box_hint">빠진 글자 주위로 드래그해 상자를 그리세요.</string>
     <string name="studio_draw_box_too_small">상자가 너무 작습니다. 글자 주위에 더 크게 그려 주세요.</string>

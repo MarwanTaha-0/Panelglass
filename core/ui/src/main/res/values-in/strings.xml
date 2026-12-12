@@ -356,6 +356,7 @@
     <string name="studio_restore_bubble">Pulihkan</string>
     <string name="studio_dismissed">Diabaikan</string>
     <string name="studio_not_read">Belum dibaca</string>
+    <string name="studio_no_bubble_translation">Tidak ada terjemahan baru yang kembali. Teks yang ada tetap dipakai.</string>
     <string name="studio_add_bubble">Tambah balon</string>
     <string name="studio_draw_box_hint">Seret kotak di sekitar teks yang terlewat.</string>
     <string name="studio_draw_box_too_small">Kotak itu terlalu kecil. Seret kotak yang lebih besar di sekitar teks.</string>

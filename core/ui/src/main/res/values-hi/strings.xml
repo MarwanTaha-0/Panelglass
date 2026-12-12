@@ -363,6 +363,7 @@
     <string name="studio_restore_bubble">वापस लाएँ</string>
     <string name="studio_dismissed">हटाया गया</string>
     <string name="studio_not_read">अभी पढ़ा नहीं गया</string>
+    <string name="studio_no_bubble_translation">कोई नया अनुवाद नहीं आया। मौजूदा टेक्स्ट रखा गया है।</string>
     <string name="studio_add_bubble">बबल जोड़ें</string>
     <string name="studio_draw_box_hint">छूटे हुए टेक्स्ट के चारों ओर खींचकर बॉक्स बनाएँ।</string>
     <string name="studio_draw_box_too_small">यह बॉक्स बहुत छोटा है। टेक्स्ट के चारों ओर बड़ा बॉक्स बनाएँ।</string>

@@ -352,6 +352,7 @@
     <string name="studio_error_too_many_pages">عدد الصفحات كبير جدًا. استورد %1$d صفحة كحد أقصى في كل مرة.</string>
     <string name="studio_error_no_pages">لا يوجد ما يمكن استيراده: لا يوجد بين الملفات صورة قابلة للقراءة.</string>
     <string name="studio_error_unreadable">تعذرت قراءة الملف.</string>
+    <string name="studio_no_bubble_translation">الترجمة الجديدة ما رجعتش. النص الموجود فضل زي ما هو.</string>
     <string name="studio_ok">حسنًا</string>
     <plurals name="studio_chapters">
         <item quantity="zero">لا فصول</item>

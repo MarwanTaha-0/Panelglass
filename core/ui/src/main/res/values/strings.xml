@@ -385,6 +385,7 @@
     <string name="studio_error_too_many_pages">Too many pages. Import at most %1$d at a time.</string>
     <string name="studio_error_no_pages">Nothing to import: none of the files is an image the Studio can read.</string>
     <string name="studio_error_unreadable">The file couldn\'t be read.</string>
+    <string name="studio_no_bubble_translation">No replacement translation came back. The existing text was kept.</string>
     <string name="studio_ok">OK</string>
     <plurals name="studio_chapters">
         <item quantity="one">%d chapter</item>
