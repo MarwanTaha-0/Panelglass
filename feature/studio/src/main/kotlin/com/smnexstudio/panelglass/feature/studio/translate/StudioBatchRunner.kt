@@ -190,31 +190,45 @@ class StudioBatchRunner @Inject constructor(
     }
 
     /**
-     * Starts the batch that has waited longest, if any. Called when a drive ends for any reason, so a batch queued behind
-     * a cancel or a failure still runs rather than sitting there forever.
+     * The lock the room is claimed under.
+     *
+     * [startNextWaiting] has two callers, and they run on different threads: the end of a drive, and a cancel that has
+     * just published its stopped queue. Without the lock both could read the same head of the waiting list, and the one
+     * that lost the claim would then find the list already emptied of that batch and take the room back off the batch
+     * that had just claimed it, leaving a batch nobody drives holding it. Nothing under this lock suspends, so no other
+     * work is held up by it.
+     */
+    private val claimLock = Any()
+
+    /**
+     * Starts the batch that has waited longest, if any. Called when a drive ends for any reason, and by a cancel once
+     * its stopped queue is published, so a batch queued behind a cancel or a failure still runs rather than sitting
+     * there forever.
      */
     private fun startNextWaiting() {
-        while (true) {
-            val next = _waiting.value.firstOrNull() ?: return
-            beforeClaim?.invoke()
-            // The room is claimed, not overwritten: a batch started while this drive was unwinding has already put
-            // itself on [_queue], and writing [next] over it dropped that batch out of the queue, the waiting list and
-            // the record all at once. The same compare-and-set [start] uses answers for both.
-            if (_queue.updateAndGet { cur -> if (cur?.active == true) cur else next } !== next) return
-            // The list is read again rather than assumed. This runs on the runner's own thread while a cancel comes
-            // from the screen, so between the read above and this line the batch that was read can be gone and the head
-            // of the list a different batch: dropping by position then removed the one behind it and started the one he
-            // cancelled - the wrong batch on both sides of the same race. Dropped by the instance that was claimed, the
-            // cancel takes the batch he pressed and nothing else, and the loop takes the next one.
-            if (_waiting.value.none { it === next }) {
-                // Claimed and cancelled in the same window: the room is given back before the loop looks again, so a
-                // batch nobody wants is not left holding it.
-                _queue.compareAndSet(next, null)
-                continue
+        synchronized(claimLock) {
+            while (true) {
+                val next = _waiting.value.firstOrNull() ?: return
+                beforeClaim?.invoke()
+                // The room is claimed, not overwritten: a batch started while this drive was unwinding has already put
+                // itself on [_queue], and writing [next] over it dropped that batch out of the queue, the waiting list
+                // and the record all at once. The same compare-and-set [start] uses answers for both.
+                if (_queue.updateAndGet { cur -> if (cur?.active == true) cur else next } !== next) return
+                // The list is read again rather than assumed. This runs on the runner's own thread while a cancel comes
+                // from the screen, so between the read above and this line the batch that was read can be gone and the
+                // head of the list a different batch: dropping by position then removed the one behind it and started
+                // the one he cancelled - the wrong batch on both sides of the same race. Dropped by the instance that
+                // was claimed, the cancel takes the batch he pressed and nothing else, and the loop takes the next one.
+                if (_waiting.value.none { it === next }) {
+                    // Claimed and cancelled in the same window: the room is given back before the loop looks again, so
+                    // a batch nobody wants is not left holding it.
+                    _queue.compareAndSet(next, null)
+                    continue
+                }
+                setWaiting(_waiting.value.filterNot { it === next })
+                launchDrive(next, resume = false)
+                return
             }
-            setWaiting(_waiting.value.filterNot { it === next })
-            launchDrive(next, resume = false)
-            return
         }
     }
 
@@ -519,7 +533,18 @@ class StudioBatchRunner @Inject constructor(
             }
         }
         val stoppedQueue = stopped.copy(paused = false, updatedAt = now())
-        _queue.value = stoppedQueue
+        // Published only while this batch is still the one the app is on. A drive that ended a moment ago has already
+        // given the room to the batch behind it, and writing the stopped queue over that one would put a stopped batch
+        // back on screen in place of the batch that had just started. The guard is [removeWritten]'s, for the same
+        // reason, and by the stamp rather than the instance because every write of a drive publishes a copy of it.
+        _queue.updateAndGet { cur -> if (cur != null && cur.startedAt == queue.startedAt) stoppedQueue else cur }
+        // And the batch behind this one gets its turn here, not only from the drive's own end. Cancelling the job above
+        // only *asks* the drive to stop: it stops on its own thread, and that end is where the waiting batch is
+        // normally started. It can get there before the line above - find the queue still reading as active, decline the
+        // room, and never be asked again - and then a batch he asked for sits in the waiting list until some other batch
+        // ends. By this line the queue is stopped, so the room is given away here too; whichever of the two gets there
+        // second finds the waiting list empty and does nothing.
+        startNextWaiting()
         scope.launch {
             // The removal runs before the record is written, so the record that is kept is the one that is true once
             // the chapters are gone, and so a slow or failing record write cannot leave chapters removed on disk and
