@@ -8,6 +8,8 @@ import com.smnexstudio.panelglass.core.ui.fonts.FontField
 import com.smnexstudio.panelglass.core.ui.fonts.FontChoices
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.horizontalScroll
@@ -97,8 +99,11 @@ internal fun SfxPanel(
             SfxPreset.RUMBLE to stringResource(UiR.string.studio_sfx_preset_rumble),
             SfxPreset.MATCH to stringResource(UiR.string.studio_sfx_preset_match),
         )
-        Row(Modifier.horizontalScroll(rememberScrollState())) {
-            SfxPreset.entries.forEach { p -> PresetChip(presets.getValue(p), edit.preset == p.name) { onEdit(p.apply(edit, b, tgt)) } }
+        Row(Modifier.horizontalScroll(rememberScrollState()).selectableGroup()) {
+            SfxPreset.entries.forEach { p ->
+                val applied = p.apply(edit, b, tgt)
+                PresetChip(presets.getValue(p), edit == applied, isChoice = true) { onEdit(applied) }
+            }
         }
         PanelLabel(stringResource(UiR.string.studio_font))
         FontField(edit.style.fontId, tgt, FontRole.SFX, onClick = { browsing = true })
@@ -156,12 +161,14 @@ private val SFX_COLOURS = listOf(0xFFFFD21F, 0xFFFFFFFF, 0xFF000000, 0xFFE53935,
 private val OUTLINE_COLOURS = listOf(0xFF000000, 0xFFFFFFFF, 0x00000000, 0xFF8B0000, 0xFF1F3A93).map { it.toLong().toInt() }
 
 @Composable
-private fun PresetChip(text: String, on: Boolean, onClick: () -> Unit) {
+private fun PresetChip(text: String, on: Boolean, isChoice: Boolean = false, onClick: () -> Unit) {
     // A pill a thumb can hit: the shape is drawn at the minimum touch size, and the label sits centred in it.
+    val action = if (isChoice) Modifier.selectable(selected = on, role = Role.RadioButton, onClick = onClick)
+    else Modifier.toggleable(value = on, role = Role.Checkbox, onValueChange = { onClick() })
     Box(
         Modifier.padding(end = 6.dp, bottom = 6.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(50))
             .background(if (on) Tokens.Ink else Tokens.Ink.copy(alpha = 0.06f))
-            .toggleable(value = on, role = Role.Checkbox, onValueChange = { onClick() })
+            .then(action)
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {

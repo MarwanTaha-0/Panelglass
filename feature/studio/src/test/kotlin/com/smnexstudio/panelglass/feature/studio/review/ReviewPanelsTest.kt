@@ -15,6 +15,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
@@ -307,6 +309,21 @@ class ReviewPanelsTest {
         text(s(UiR.string.studio_sfx_preset_impact)).tap()
         compose.waitForIdle()
         assertEquals("IMPACT", sfxEdit.preset)
+    }
+
+    @Test fun aPresetIsAnExclusiveChoiceAndCustomStyleDoesNotStaySelected() {
+        sfxPanel()
+        val impact = text(s(UiR.string.studio_sfx_preset_impact))
+        val punch = text(s(UiR.string.studio_sfx_preset_punch))
+        impact.tap()
+        impact.assertIsSelected()
+        punch.assertIsNotSelected()
+        text(s(UiR.string.studio_bold)).tap()
+        impact.assertIsNotSelected()
+        assertTrue(sfxEdit.style.bold)
+        impact.tap()
+        impact.assertIsSelected()
+        assertTrue(!sfxEdit.style.bold)
     }
 
     @Test fun rememberIsOfferedUntilTheEffectIsRemembered() {
