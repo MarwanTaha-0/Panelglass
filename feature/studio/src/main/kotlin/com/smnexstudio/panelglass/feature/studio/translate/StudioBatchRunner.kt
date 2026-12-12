@@ -162,6 +162,12 @@ class StudioBatchRunner @Inject constructor(
     private val one = Mutex()
     private var job: Job? = null
 
+    /**
+     * The driver in the field, so a test can say which batch's drive a press stopped. Nothing in the app reads it, and
+     * it is the field itself rather than a copy: a test compares the instance before a handover with the one after.
+     */
+    internal val driverForTest: Job? get() = job
+
     /** The clock, so a test can place the batch's start and read its estimate. */
     internal var now: () -> Long = System::currentTimeMillis
 

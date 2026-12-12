@@ -1390,23 +1390,24 @@ class StudioBatchRunnerTest {
         // batch behind it is held by the second gate, so whether it runs afterwards is the whole question.
         val heldAgain = CompletableDeferred<Unit>()
         gate.next = heldAgain
+        // The drive in the field while the press is being made, so the test can wait for the handover itself rather than
+        // for a side effect of it: the drive that ends installs its successor's driver there before the press goes on.
+        val driverOfFirst = runner.driverForTest
         runner.beforeCancelStops = {
             gate.open.complete(Unit)
-            // Held until the batch behind it is the one on screen and its own chapter is paused on the second door, so
-            // the drive that ends has handed over completely - including the driver it installed - before the press
-            // goes on to stop one. Waiting on anything shorter only catches the race on a slow machine.
-            runBlocking {
-                withTimeout(15_000) {
-                    translator.runs.first { it[second]?.paused == PauseReason.USER && runner.queue.value?.items?.getOrNull(0)?.chapterId == second }
-                }
-            }
-            Thread.sleep(100)
+            val handedOver = System.currentTimeMillis() + 15_000
+            while (runner.driverForTest === driverOfFirst && System.currentTimeMillis() < handedOver) Thread.sleep(5)
+            assertNotEquals(
+                "the drive that ended hands the room to the batch behind it, driver and all",
+                driverOfFirst, runner.driverForTest,
+            )
         }
         runner.cancel(ended, removeSaved = false)
 
         assertEquals("the batch behind it is still the one on screen", second, runner.queue.value?.items?.getOrNull(0)?.chapterId)
         heldAgain.complete(Unit)
-        withTimeout(20_000) { while (!translated(second)) delay(10) }
+        val deadline = System.currentTimeMillis() + 20_000
+        while (!translated(second) && System.currentTimeMillis() < deadline) delay(20)
         assertTrue("the batch he did not press about still runs to the end", translated(second))
     }
 
