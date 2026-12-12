@@ -72,7 +72,11 @@ class BatchCopy @Inject constructor(
         var skipped = 0
         // Where each copied chapter came from, keyed by the chapter it became: a batch drops a chapter's pages once it
         // is saved and copies it back in only if it has to, so the record has to name the chapter in the tree.
-        val sources = HashMap<Long, BatchSource>()
+        //
+        // Insertion-ordered, because the caller starts the batch from these keys: a plain HashMap hands them back in
+        // hash order, so a batch translated chapter 9 before chapter 3 and the list on screen counted 1 of 12 against
+        // the wrong chapter. The copy-in walks [chosen] in order, so the map's order is the order he picked.
+        val sources = LinkedHashMap<Long, BatchSource>()
         val copied = try {
             chapters.copy(
                 madeManga = existing == null,
