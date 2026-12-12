@@ -120,8 +120,17 @@ class CoverChoices @Inject constructor(
         }
     }.getOrNull()
 
-    /** The cover as the settings remember it: the picture he picked for this series, if he picked one. */
+    /**
+     * The cover as the settings remember it: a picture on this phone that he picked for this series.
+     *
+     * Only a `content` or `file` address is a picture this app can read back. A catalogue pick is remembered as
+     * `catalogue:<service>:<id>` and a search result as `picture:<url>`, and handing either to the reader as if it were a
+     * file gave it a Uri it could not open: the batch then wrote no cover and said nothing about it, so a cover it had
+     * "remembered" for him quietly stopped appearing. Those are not restored yet ([rememberedCatalogueId] is the way in),
+     * and saying so is better than pretending the address is a picture.
+     */
     fun remembered(saved: String?): Uri? = saved?.takeIf { it.isNotBlank() }?.let(Uri::parse)
+        ?.takeIf { it.scheme == "content" || it.scheme == "file" }
 
     companion object {
         /** Six is what fits on one row of thumbnails without scrolling. */
