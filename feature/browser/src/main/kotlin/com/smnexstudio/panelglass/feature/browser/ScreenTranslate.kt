@@ -102,7 +102,7 @@ suspend fun captureViewport(webView: WebView, patched: List<IntRect> = emptyList
         finally { small.recycle() }
     }
     val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-    val unpatched = images.count { image -> patched.none { it.intersects(image) } }
+    val unpatched = images.count { image -> patched.none { it.covers(image) } }
     fun capture() = ViewportCapture(
         bitmap, scrollX, scrollY, scale, images, overlays, map.keys, layoutNow, map.pending, pendingNow, thumbNow, unpatched,
     )
@@ -218,7 +218,17 @@ private const val IMAGE_POLL_MS = 250L
  * translation back for up to three seconds.
  */
 internal fun waitsForImages(images: List<IntRect>, patched: List<IntRect>): Boolean =
-    images.any { image -> patched.none { it.intersects(image) } }
+    images.any { image -> patched.none { it.covers(image) } }
+
+/**
+ * Whether [patch] covers [image] whole.
+ *
+ * A webtoon page is one image taller than the screen, and one bubble lettered on it has read almost none of it: what it
+ * still has to download is the rest of the strip, which is exactly the pixels nobody has read. Touching the image is not
+ * reading it.
+ */
+private fun IntRect.covers(image: IntRect): Boolean =
+    left <= image.left && top <= image.top && right >= image.right && bottom >= image.bottom
 
 /**
  * Whether a capture taken over images still downloading is worth taking again once they land.

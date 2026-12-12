@@ -388,7 +388,7 @@ class StudioBatchRunner @Inject constructor(
                     writeRecord { _queue.value }
                     // The batch's own pause decides, both ways: a fresh batch must not inherit a pause left on the gate by
                     // a chapter he started by hand, or by a batch that was put away while it was paused.
-                    if (from.paused) translator.pause() else translator.resume()
+                    if (from.paused) translator.pauseBatch() else translator.resumeBatch()
                     drive(from)
                 }
             } catch (e: CancellationException) {
@@ -569,7 +569,7 @@ class StudioBatchRunner @Inject constructor(
 
     /** The user's pause: the chapter in progress stops before its next page, and the batch stays where it is. */
     fun pause() {
-        translator.pause()
+        translator.pauseBatch()
         write { it.copy(paused = true) }
     }
 
@@ -578,7 +578,7 @@ class StudioBatchRunner @Inject constructor(
      * because pausing stopped it - a paused batch keeps no service, no notification and no wake lock alive.
      */
     fun resume() {
-        translator.resume()
+        translator.resumeBatch()
         write { it.copy(paused = false) }
         val current = _queue.value ?: return
         current.items.getOrNull(current.current)?.chapterId?.let { host.started(it) }
@@ -692,13 +692,19 @@ class StudioBatchRunner @Inject constructor(
     suspend fun sweepWorkingCopies(): Int {
         if (_queue.value?.active == true || job?.isActive == true) return 0
         val saved = settings.studioBatch() ?: return 0
-        val onDisk = if (saved.active) saved.items.getOrNull(saved.current)?.chapterId else null
+        // The chapter the record is on keeps its copy: it is where a resume starts, and for a batch he stopped it is the
+        // one he interrupted - the pages carrying on would otherwise pay the engine for a second time.
+        val current = saved.items.getOrNull(saved.current)
+        val onDisk = current?.chapterId?.takeIf { saved.active || current.status == BatchStatus.CANCELLED }
         var removed = 0
         saved.items.forEach { item ->
             if (item.chapterId == onDisk || repo.getChapter(item.chapterId) == null) return@forEach
             // Only a chapter whose work is over loses its copy: one already in the library, and one the user stopped.
             // Anything else is work in progress, and dropping it would make the next attempt start from page one.
             if (item.status != BatchStatus.DONE && item.status != BatchStatus.CANCELLED) return@forEach
+            // A chapter that finished with no save folder picked has its pages here and nowhere else: the batch wrote
+            // nothing anywhere else, and this sweep is the last thing that would delete the only copy of it.
+            if (item.status == BatchStatus.DONE && item.wrote == null) return@forEach
             // The record names the entry a save created only when the save itself created it, and only then is the save
             // folder known to hold this chapter. A chapter it names no entry for keeps the old path - through the trash,
             // where it can be put back: it may be one that finished with no save folder picked, and then these pages are
@@ -818,7 +824,7 @@ class StudioBatchRunner @Inject constructor(
             // A run's start no longer clears a pause of its own for a batch (see [StudioTranslator.start]), so the
             // batch's pause is put back for the chapter that just began: pausing at the moment one chapter ended used to
             // be dropped and the batch carried on through the next chapter.
-            if (_queue.value?.paused == true) translator.pause()
+            if (_queue.value?.paused == true) translator.pauseBatch()
             // Watch the chapter's run: report its page progress and the work it has really done, then take its last
             // state once it is no longer active.
             //

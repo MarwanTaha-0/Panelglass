@@ -447,7 +447,9 @@ class BatchInterruptionTest {
     private class HoldingGate : RunGate {
         val open = CompletableDeferred<Unit>()
         override val userPaused = MutableStateFlow(false)
+        override val ownPaused = MutableStateFlow(false)
         override fun setUserPaused(paused: Boolean) { userPaused.value = paused }
+        override fun setOwnPaused(paused: Boolean) { ownPaused.value = paused }
         override suspend fun await(engine: EngineId, batch: Boolean, paused: suspend (PauseReason?) -> Unit) {
             if (open.isCompleted) return
             paused(PauseReason.USER)

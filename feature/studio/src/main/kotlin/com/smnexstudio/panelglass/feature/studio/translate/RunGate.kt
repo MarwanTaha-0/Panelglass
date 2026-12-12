@@ -109,16 +109,28 @@ object RunRules {
 interface RunGate {
     suspend fun await(engine: EngineId, batch: Boolean, paused: suspend (PauseReason?) -> Unit)
 
-    /** The user's pause (the notification's Pause, the chapter screen's), effective at the next page. */
+    /**
+     * The batch's pause: the notification's Pause and the batch sheet's, effective at the next page of a batch run.
+     *
+     * It is the batch's alone. A chapter he starts by hand is not held by it, and a chapter he starts by hand does not
+     * clear it either - which is what used to happen, so a paused batch carried on translating while the sheet still
+     * drew it as paused.
+     */
     val userPaused: StateFlow<Boolean>
     fun setUserPaused(paused: Boolean)
+
+    /** A chapter he started by hand: its own pause, which the batch's pause never sets and never clears. */
+    val ownPaused: StateFlow<Boolean>
+    fun setOwnPaused(paused: Boolean)
 
     companion object {
         /** Never waits: tests, and the translator before Hilt has bound the real gate. */
         val OPEN = object : RunGate {
             override val userPaused = MutableStateFlow(false)
+            override val ownPaused = MutableStateFlow(false)
             override suspend fun await(engine: EngineId, batch: Boolean, paused: suspend (PauseReason?) -> Unit) = Unit
             override fun setUserPaused(paused: Boolean) = Unit
+            override fun setOwnPaused(paused: Boolean) = Unit
         }
     }
 }
@@ -137,20 +149,27 @@ class StudioRunGate @Inject constructor(
     private val _userPaused = MutableStateFlow(false)
     override val userPaused: StateFlow<Boolean> = _userPaused.asStateFlow()
 
+    private val _ownPaused = MutableStateFlow(false)
+    override val ownPaused: StateFlow<Boolean> = _ownPaused.asStateFlow()
+
     /** How often a waiting run looks at the phone again; tests shorten it. */
     internal var pollMs = POLL_MS
 
     override fun setUserPaused(paused: Boolean) { _userPaused.value = paused }
+    override fun setOwnPaused(paused: Boolean) { _ownPaused.value = paused }
 
-    private suspend fun reason(engine: EngineId): PauseReason? {
+    /** The pause that holds this run: the batch's for a batch, his own for a chapter he started by hand. */
+    private fun pausedNow(batch: Boolean): Boolean = if (batch) _userPaused.value else _ownPaused.value
+
+    private suspend fun reason(engine: EngineId, batch: Boolean): PauseReason? {
         val s = settings.current()
         return RunRules.reason(
-            device.now(), engine, _userPaused.value, s.studioOnlyWhileCharging, localModelUse.reader.value, s.studioAutoPause,
+            device.now(), engine, pausedNow(batch), s.studioOnlyWhileCharging, localModelUse.reader.value, s.studioAutoPause,
         )
     }
 
     override suspend fun await(engine: EngineId, batch: Boolean, paused: suspend (PauseReason?) -> Unit) {
-        var why = reason(engine) ?: return
+        var why = reason(engine, batch) ?: return
         while (true) {
             paused(why)
             // Woken by the user or the reader at once; heat, battery and network are looked at again after a while.
@@ -159,13 +178,13 @@ class StudioRunGate @Inject constructor(
             // hands a new collector its current value, so waiting for the next emission throws that value away. A reader
             // who left in the moment between the read above and this subscription would then go unheard until the next
             // poll, and the run would stay held for a reason that is already gone.
-            val user = _userPaused.value
+            val user = pausedNow(batch)
             val reader = localModelUse.reader.value
             withTimeoutOrNull(pollMs) {
-                merge(_userPaused, localModelUse.reader)
-                    .first { _userPaused.value != user || localModelUse.reader.value != reader }
+                merge(_userPaused, _ownPaused, localModelUse.reader)
+                    .first { pausedNow(batch) != user || localModelUse.reader.value != reader }
             }
-            why = reason(engine) ?: break
+            why = reason(engine, batch) ?: break
         }
         paused(null)
     }

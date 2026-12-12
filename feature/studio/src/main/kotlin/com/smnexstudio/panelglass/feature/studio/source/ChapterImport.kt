@@ -53,6 +53,15 @@ class ChapterImport @Inject constructor(private val repo: StudioRepository) {
                 undo(created, series, madeManga)
             }
             throw e
+        } catch (t: Throwable) {
+            // A copy that stops for any other reason - the phone full, a folder that would not open - leaves the same
+            // pile the cancel path was written for: chapters staged in app storage with no batch and nothing that will
+            // ever run them.
+            withContext(NonCancellable) {
+                val series = created.firstOrNull()?.let { repo.getChapter(it)?.mangaId }
+                undo(created, series, madeManga)
+            }
+            throw t
         }
         return Copied(created.firstOrNull()?.let { repo.getChapter(it)?.mangaId }, created)
     }

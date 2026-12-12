@@ -154,7 +154,7 @@ class StudioTranslator @Inject constructor(
         // A chapter he starts by hand is never held by a pause left over from an earlier run. A batch's pause is the
         // batch's, not this run's: clearing it here dropped a pause he set at the moment one chapter ended, and the
         // batch went on through the next chapter as though he had never pressed it.
-        if (!batch) gate.setUserPaused(false)
+        if (!batch) gate.setOwnPaused(false)
         set(ChapterRun(chapterId, RunPhase.QUEUED))
         host.started(chapterId)
         jobs[chapterId] = scope.launch {
@@ -187,14 +187,20 @@ class StudioTranslator @Inject constructor(
     fun cancel(chapterId: Long) {
         cancelled += chapterId
         jobs.remove(chapterId)?.cancel()
-        gate.setUserPaused(false)
+        gate.setOwnPaused(false)
         set(ChapterRun(chapterId, RunPhase.CANCELLED))
     }
 
-    /** Holds every run before its next page until [resume] (the notification's Pause). */
+    /** The batch's pause, as the sheet draws it. */
     val userPaused: StateFlow<Boolean> get() = gate.userPaused
-    fun pause() = gate.setUserPaused(true)
-    fun resume() = gate.setUserPaused(false)
+
+    /** Pauses a chapter he started by hand: its own pause, which a batch's pause never sets and never clears. */
+    fun pause() = gate.setOwnPaused(true)
+    fun resume() = gate.setOwnPaused(false)
+
+    /** Pauses the batch: every batch run stops before its next page until [resumeBatch]. */
+    fun pauseBatch() = gate.setUserPaused(true)
+    fun resumeBatch() = gate.setUserPaused(false)
 
     /** The chapter a killed process left part-done, held back for the user to decide on; null when there is nothing. */
     private var pending: Long? = null
@@ -731,7 +737,11 @@ class StudioTranslator @Inject constructor(
         val merged = updated.map { u ->
             val was = bubbles.firstOrNull { it.id == u.id }
             val row = now[u.id]
-            if (was != null && row != null && row.translatedText != was.translatedText) row else u
+            // The words, the polygon and the region are all his: a bubble he dragged or reshaped under the run is
+            // written back as it is now, not as it was when the page was read.
+            val changed = was != null && row != null &&
+                (row.translatedText != was.translatedText || row.polygon != was.polygon || row.region != was.region)
+            if (changed) row!! else u
         }
         repo.saveTranslation(latest.copy(stages = done, failed = null), merged)
         return out.contextPairs

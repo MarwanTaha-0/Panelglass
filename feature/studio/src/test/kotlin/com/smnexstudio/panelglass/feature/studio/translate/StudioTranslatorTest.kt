@@ -347,7 +347,9 @@ class StudioTranslatorTest {
     private class CuttingGate(private val passes: Int) : RunGate {
         @Volatile var waits = 0
         override val userPaused = MutableStateFlow(false)
+        override val ownPaused = MutableStateFlow(false)
         override fun setUserPaused(paused: Boolean) = Unit
+        override fun setOwnPaused(paused: Boolean) = Unit
         override suspend fun await(engine: EngineId, batch: Boolean, paused: suspend (PauseReason?) -> Unit) {
             if (++waits > passes) awaitCancellation()
         }
@@ -481,7 +483,9 @@ class StudioTranslatorTest {
         val open = CompletableDeferred<Unit>()
         @Volatile var waits = 0
         override val userPaused = MutableStateFlow(false)
+        override val ownPaused = MutableStateFlow(false)
         override fun setUserPaused(paused: Boolean) { userPaused.value = paused }
+        override fun setOwnPaused(paused: Boolean) { ownPaused.value = paused }
         override suspend fun await(engine: EngineId, batch: Boolean, paused: suspend (PauseReason?) -> Unit) {
             waits++
             if (open.isCompleted) return
