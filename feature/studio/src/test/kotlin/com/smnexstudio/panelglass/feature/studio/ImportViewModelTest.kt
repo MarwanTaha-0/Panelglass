@@ -42,6 +42,13 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowStatFs
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
+import java.nio.file.FileVisitResult
+import java.nio.file.Files
+import java.nio.file.NoSuchFileException
+import java.nio.file.Path
+import java.nio.file.SimpleFileVisitor
+import java.nio.file.attribute.BasicFileAttributes
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -82,7 +89,25 @@ class ImportViewModelTest {
     @After fun tearDown() {
         models.clear()
         db.close()
-        root.deleteRecursively()
+        // onCleared starts a worker that may delete an abandoned page while we walk the same test tree.
+        // Ignore only a missing entry, not an unrelated failure removing the fixture.
+        Files.walkFileTree(root.toPath(), object : SimpleFileVisitor<Path>() {
+            override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+                Files.deleteIfExists(file)
+                return FileVisitResult.CONTINUE
+            }
+
+            override fun visitFileFailed(file: Path, exc: IOException): FileVisitResult {
+                if (exc !is NoSuchFileException) throw exc
+                return FileVisitResult.CONTINUE
+            }
+
+            override fun postVisitDirectory(dir: Path, exc: IOException?): FileVisitResult {
+                if (exc != null && exc !is NoSuchFileException) throw exc
+                Files.deleteIfExists(dir)
+                return FileVisitResult.CONTINUE
+            }
+        })
         // A continuation already queued on the test dispatcher has to run before Main is swapped back: otherwise it
         // dispatches into a dispatcher that is being replaced and fails with "Dispatchers.Main is used concurrently
         // with setting it", which is the race that made this class fail now and then on the runner.
