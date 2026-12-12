@@ -605,6 +605,7 @@
     <string name="studio_select_none">Снять выбор</string>
     <string name="studio_export_check">Проверить</string>
     <string name="studio_export_untranslated">Не переведено</string>
+    <string name="studio_export_chapter_running">Переводится</string>
     <string name="studio_export_about">около %1$s</string>
     <string name="studio_next">Далее</string>
     <string name="studio_back">Назад</string>

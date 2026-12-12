@@ -119,8 +119,15 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** A chapter in the export list, with what decides whether it starts ticked and how big it is. */
-data class ExportChapter(val summary: ChapterSummary, val translated: Int, val pngBytes: Long, val jpegBytes: Long) {
+/**
+ * A chapter in the export list, with what decides whether it starts ticked and how big it is.
+ *
+ * [held] is a chapter a batch that is still going is working through: it stays in the list so the reader can see it,
+ * and it cannot be ticked, because the export and the batch would write the same chapter at the same time.
+ */
+data class ExportChapter(
+    val summary: ChapterSummary, val translated: Int, val pngBytes: Long, val jpegBytes: Long, val held: Boolean = false,
+) {
     val id: Long get() = summary.chapter.id
     fun bytes(q: PageQuality) = if (q == PageQuality.JPEG) jpegBytes else pngBytes
 }
@@ -149,11 +156,15 @@ class ExportViewModel @Inject constructor(
     val manga: StateFlow<Manga?> = repo.manga(mangaId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val chapters: StateFlow<List<ExportChapter>?> = repo.chapters(mangaId).mapLatest { list ->
+        // Read here rather than once at the start: the list is rebuilt whenever the library changes, which is also when
+        // a batch that began or finished is worth asking about again.
+        val held = exporter.heldChapters()
         list.map { s ->
             val pages = repo.pageList(s.chapter.id)
             ExportChapter(
                 s, pages.count { StudioStage.TRANSLATED in it.stages },
                 exporter.estimate(pages, PageQuality.PNG), exporter.estimate(pages, PageQuality.JPEG),
+                held = s.chapter.id in held,
             )
         }.also { if (selected.value == null) selected.value = defaultSelection(it) }
     // Every page list and every size estimate below is read on IO: the list is rebuilt on each change to the library,
@@ -222,22 +233,31 @@ class ExportViewModel @Inject constructor(
     private fun labelOf(uri: String?): String =
         exporter.folderLabel(uri) ?: uri?.let { Uri.parse(it).lastPathSegment?.substringAfterLast(':') }.orEmpty()
 
-    /** The one chapter the screen was opened for; else every chapter with something translated. */
+    /**
+     * The one chapter the screen was opened for; else every chapter with something translated.
+     *
+     * A chapter a running batch holds is left out even when the screen was opened for it: it is in the list to be seen,
+     * not to be exported, and a tick that Start would refuse is worse than no tick.
+     */
     private fun defaultSelection(list: List<ExportChapter>): Set<Long> =
-        preselect?.takeIf { id -> list.any { it.id == id } }?.let { setOf(it) }
-            ?: list.filter { it.translated > 0 && it.summary.pageCount > 0 }.map { it.id }.toSet()
+        preselect?.takeIf { id -> list.any { it.id == id && !it.held } }?.let { setOf(it) }
+            ?: list.filter { it.translated > 0 && it.summary.pageCount > 0 && !it.held }.map { it.id }.toSet()
 
-    fun toggle(id: Long) { selected.value = (selected.value ?: emptySet()).let { if (id in it) it - id else it + id } }
+    /** Ticking is refused for a held chapter: the row is not a control for it (see [ExportChapter.held]). */
+    fun toggle(id: Long) {
+        if (chapters.value.orEmpty().any { it.id == id && it.held }) return
+        selected.value = (selected.value ?: emptySet()).let { if (id in it) it - id else it + id }
+    }
 
     fun toggleAll() {
-        val all = chapters.value.orEmpty().filter { it.summary.pageCount > 0 }.map { it.id }.toSet()
+        val all = chapters.value.orEmpty().filter { it.summary.pageCount > 0 && !it.held }.map { it.id }.toSet()
         selected.value = if (selected.value == all) emptySet() else all
     }
 
-    /** The ticked chapters in the manga's order, without empty ones. */
+    /** The ticked chapters in the manga's order, without empty ones and without any a batch is working through. */
     private fun ids(): List<Long> {
         val sel = selected.value ?: return emptyList()
-        return chapters.value.orEmpty().filter { it.id in sel && it.summary.pageCount > 0 }.map { it.id }
+        return chapters.value.orEmpty().filter { it.id in sel && it.summary.pageCount > 0 && !it.held }.map { it.id }
     }
 
     fun next() {
@@ -471,7 +491,8 @@ private fun ChooseChapters(vm: ExportViewModel, m: Manga, onBack: () -> Unit) {
 @Composable
 private fun ChapterChoice(c: ExportChapter, on: Boolean, file: (String) -> File, onToggle: () -> Unit) {
     val s = c.summary
-    val enabled = s.pageCount > 0
+    // A chapter a batch is translating cannot be exported at the same time, so it is shown and not offered.
+    val enabled = s.pageCount > 0 && !c.held
     val shape = RoundedCornerShape(16.dp)
     Row(
         Modifier.fillMaxWidth().clip(shape).background(Tokens.Card)
@@ -494,6 +515,10 @@ private fun ChapterChoice(c: ExportChapter, on: Boolean, file: (String) -> File,
             )
         }
         when {
+            c.held -> Text(
+                stringResource(UiR.string.studio_export_chapter_running), fontFamily = Jakarta, fontWeight = FontWeight.W700,
+                fontSize = 11.sp, color = Tokens.ErrorText, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
             s.pageCount == 0 -> Unit
             s.reviewedCount == s.pageCount -> Box(Modifier.size(22.dp).clip(CircleShape).background(Tokens.YellowTint), contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.Check, contentDescription = stringResource(UiR.string.studio_stat_reviewed), tint = Tokens.Ink, modifier = Modifier.size(14.dp))

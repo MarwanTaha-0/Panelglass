@@ -569,6 +569,7 @@
     <string name="studio_select_none">選択を解除</string>
     <string name="studio_export_check">要確認</string>
     <string name="studio_export_untranslated">未翻訳</string>
+    <string name="studio_export_chapter_running">翻訳中</string>
     <string name="studio_export_about">約 %1$s</string>
     <string name="studio_next">次へ</string>
     <string name="studio_back">戻る</string>

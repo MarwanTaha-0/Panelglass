@@ -581,6 +581,7 @@
     <string name="studio_select_none">कोई न चुनें</string>
     <string name="studio_export_check">जाँचें</string>
     <string name="studio_export_untranslated">अनुवाद नहीं हुआ</string>
+    <string name="studio_export_chapter_running">अनुवाद हो रहा है</string>
     <string name="studio_export_about">लगभग %1$s</string>
     <string name="studio_next">आगे</string>
     <string name="studio_back">पीछे</string>

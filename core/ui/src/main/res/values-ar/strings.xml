@@ -647,6 +647,7 @@
     <string name="studio_select_none">إلغاء تحديد الكل</string>
     <string name="studio_export_check">للمراجعة</string>
     <string name="studio_export_untranslated">غير مترجم</string>
+    <string name="studio_export_chapter_running">جاري ترجمته</string>
     <string name="studio_export_about">نحو %1$s</string>
     <string name="studio_next">التالي</string>
     <string name="studio_back">رجوع</string>

@@ -569,6 +569,7 @@
     <string name="studio_select_none">Batalkan semua</string>
     <string name="studio_export_check">Periksa</string>
     <string name="studio_export_untranslated">Belum diterjemahkan</string>
+    <string name="studio_export_chapter_running">Sedang diterjemahkan</string>
     <string name="studio_export_about">sekitar %1$s</string>
     <string name="studio_next">Berikutnya</string>
     <string name="studio_back">Kembali</string>

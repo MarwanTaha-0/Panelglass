@@ -581,6 +581,7 @@
     <string name="studio_select_none">Ne rien sélectionner</string>
     <string name="studio_export_check">À vérifier</string>
     <string name="studio_export_untranslated">Non traduit</string>
+    <string name="studio_export_chapter_running">En cours de traduction</string>
     <string name="studio_export_about">environ %1$s</string>
     <string name="studio_next">Suivant</string>
     <string name="studio_back">Retour</string>

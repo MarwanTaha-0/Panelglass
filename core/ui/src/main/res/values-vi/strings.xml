@@ -569,6 +569,7 @@
     <string name="studio_select_none">Bỏ chọn tất cả</string>
     <string name="studio_export_check">Cần kiểm tra</string>
     <string name="studio_export_untranslated">Chưa dịch</string>
+    <string name="studio_export_chapter_running">Đang dịch</string>
     <string name="studio_export_about">khoảng %1$s</string>
     <string name="studio_next">Tiếp</string>
     <string name="studio_back">Quay lại</string>

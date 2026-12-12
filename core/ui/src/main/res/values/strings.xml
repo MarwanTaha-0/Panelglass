@@ -654,6 +654,7 @@
     <string name="studio_select_none">Select none</string>
     <string name="studio_export_check">Check</string>
     <string name="studio_export_untranslated">Not translated</string>
+    <string name="studio_export_chapter_running">Being translated</string>
     <string name="studio_export_about">about %1$s</string>
     <string name="studio_next">Next</string>
     <string name="studio_back">Back</string>

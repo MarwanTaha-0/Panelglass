@@ -569,6 +569,7 @@
     <string name="studio_select_none">ไม่เลือกเลย</string>
     <string name="studio_export_check">ต้องตรวจ</string>
     <string name="studio_export_untranslated">ยังไม่ได้แปล</string>
+    <string name="studio_export_chapter_running">กำลังแปล</string>
     <string name="studio_export_about">ประมาณ %1$s</string>
     <string name="studio_next">ถัดไป</string>
     <string name="studio_back">ย้อนกลับ</string>

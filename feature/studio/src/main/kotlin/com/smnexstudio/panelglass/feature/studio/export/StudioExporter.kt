@@ -365,10 +365,19 @@ class StudioExporter @Inject constructor(
      * finished is not counted: nothing of the batch writes it any more, and a batch that finished with no save folder
      * keeps it whole.
      */
-    private suspend fun inABatch(chapterIds: List<Long>): Boolean {
-        val queue = settings.studioBatch()?.takeIf { it.active } ?: return false
-        val held = queue.items.filter { it.status != BatchStatus.DONE }.map { it.chapterId }.toSet()
-        return chapterIds.any { it in held }
+    private suspend fun inABatch(chapterIds: List<Long>): Boolean = chapterIds.any { it in heldChapters() }
+
+    /**
+     * Every chapter a batch that is still going holds, by the rule [inABatch] uses.
+     *
+     * The export list marks these and refuses to tick them, and Start asks [inABatch] about the chapters it was handed:
+     * one rule for both, so a row that looked free and a start that refused cannot disagree about what "in flight"
+     * means. The list can still be out of date by the time Start is pressed - a batch can begin while the screen is
+     * open - which is why the guard at Start stays.
+     */
+    suspend fun heldChapters(): Set<Long> {
+        val queue = settings.studioBatch()?.takeIf { it.active } ?: return emptySet()
+        return queue.items.filter { it.status != BatchStatus.DONE }.map { it.chapterId }.toSet()
     }
 
     fun cancel() {

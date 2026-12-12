@@ -569,6 +569,7 @@
     <string name="studio_select_none">全不选</string>
     <string name="studio_export_check">待检查</string>
     <string name="studio_export_untranslated">未翻译</string>
+    <string name="studio_export_chapter_running">正在翻译</string>
     <string name="studio_export_about">约 %1$s</string>
     <string name="studio_next">下一步</string>
     <string name="studio_back">返回</string>

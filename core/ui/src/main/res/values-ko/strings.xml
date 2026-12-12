@@ -569,6 +569,7 @@
     <string name="studio_select_none">선택 해제</string>
     <string name="studio_export_check">확인 필요</string>
     <string name="studio_export_untranslated">번역 안 됨</string>
+    <string name="studio_export_chapter_running">번역 중</string>
     <string name="studio_export_about">약 %1$s</string>
     <string name="studio_next">다음</string>
     <string name="studio_back">뒤로</string>

@@ -10,8 +10,12 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.model.BatchItem
+import com.smnexstudio.panelglass.core.model.BatchQueue
+import com.smnexstudio.panelglass.core.model.BatchStatus
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -93,6 +97,40 @@ class ExportScreenTest {
         screen(false)
         compose.onNodeWithText(s(UiR.string.studio_export_untranslated)).assertExists()
         next().assertIsNotEnabled()
+    }
+
+    /**
+     * A chapter a batch is translating is in the list and is not offered: the export and the batch would write the same
+     * chapter at once. It stays visible with the label Marwan chose, it cannot be ticked by a tap or by "all", and the
+     * rest of the list exports normally.
+     */
+    @Test fun aChapterTheBatchIsTranslatingStaysListedAndCannotBeTicked() {
+        val (m, ids) = runBlocking { rig.manga(true, true) }
+        runBlocking {
+            rig.settings.setStudioBatch(
+                BatchQueue(items = listOf(BatchItem(ids[1], BatchStatus.RUNNING)), current = 0, startedAt = 1L),
+            )
+        }
+        val vm = rig.vm(m)
+        compose.setContent { ExportScreen(onBack = { backs++ }, vm = vm) }
+        eventually { shown(s(UiR.string.studio_export_which)) && shown("Stardust") }
+
+        // In the list, saying why it cannot be picked.
+        assertEquals(1, compose.onAllNodesWithText(s(UiR.string.studio_export_chapter_running)).fetchSemanticsNodes().size)
+
+        // Not ticked to begin with, and neither a tap nor "all" can tick it.
+        assertFalse(vm.selected.value.orEmpty().contains(ids[1]))
+        vm.toggle(ids[1])
+        assertFalse(vm.selected.value.orEmpty().contains(ids[1]))
+        vm.toggleAll()
+        assertFalse(vm.selected.value.orEmpty().contains(ids[1]))
+
+        // The other chapter still exports: one chapter, its two pages.
+        compose.onNodeWithText(s(UiR.string.studio_export_chapter_running)).assertExists()
+        vm.selected.value = setOf(ids[0])
+        next().tap()
+        eventually { shown(s(UiR.string.studio_export_what)) }
+        assertTrue(shown(p(UiR.plurals.studio_chapters, 1) + " · " + p(UiR.plurals.studio_pages, 2)))
     }
 
     @Test fun theWholeFlowWritesAZipOfSmallerPages() {
