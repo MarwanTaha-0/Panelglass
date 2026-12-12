@@ -100,6 +100,32 @@ private val ARCHIVE_TYPES = arrayOf(
     "application/octet-stream",
 )
 
+/** What the system back does on the import screen, as one answer the screen and its test both read. */
+internal enum class ImportBack {
+    /** A read is going and nothing is written yet: stop it and leave. */
+    CANCEL_READ_AND_LEAVE,
+
+    /** A save is going: the press is swallowed, however long it runs. */
+    HOLD,
+
+    /** Nothing is being written: leave. */
+    LEAVE,
+}
+
+/**
+ * The system back's answer for [ui].
+ *
+ * A save is held for its whole length and not only while it is inside its patience window: leaving clears the view
+ * model, which cancels the write and deletes every staged page whose rows are not in the database yet. The window's own
+ * line offers the top bar's back as the way out, and that press is the deliberate one. [ImportUi.Saving] is the only
+ * state that holds; a read is cancelled and left, and every other state leaves as it always did.
+ */
+internal fun importBackFor(ui: ImportUi): ImportBack = when (ui) {
+    is ImportUi.Reading -> ImportBack.CANCEL_READ_AND_LEAVE
+    ImportUi.Saving -> ImportBack.HOLD
+    ImportUi.Picking, ImportUi.Review, is ImportUi.Done, is ImportUi.Failed -> ImportBack.LEAVE
+}
+
 @Composable
 fun ImportScreen(
     onBack: () -> Unit,
@@ -126,19 +152,24 @@ fun ImportScreen(
     }
     LaunchedEffect(ui) { (ui as? ImportUi.Done)?.let { onDone(it.chapterId) } }
     // Back cancels a read and leaves, because a read that is stopped leaves nothing behind. A save is the opposite: it
-    // writes rows for pages that are already on disk, it takes seconds, and leaving in the middle of it is how an
-    // import ends up as some of its chapters and not the others. So a save is waited for rather than cancelled.
-    // The press is caught only while a read is going (nothing is written yet) or a save is still inside its patience
-    // window. Past that window the handler is not registered at all, so the press leaves the screen: that is the way out
-    // the slow-save line promises, and it needs no branch of its own here.
-    BackHandler(ui is ImportUi.Reading || (ui is ImportUi.Saving && !slow)) {
-        if (ui is ImportUi.Reading) { vm.cancelReading(); onBack() }
+    // writes rows for pages that are already on disk, it takes seconds, and leaving in the middle of it clears the view
+    // model, which cancels the write and deletes the pages it had not written yet - an import he asked for, half done.
+    // So the press is caught for the whole save, however long it runs: the handler used to stand down once the save ran
+    // past its patience window, and the next press popped the screen out from under a save that was still going. The
+    // way out of a save that will not end is the top bar's own back, which the line on the screen names once the window
+    // has passed; that one is a deliberate press and says what leaving costs.
+    val back = importBackFor(ui)
+    BackHandler(back != ImportBack.LEAVE) {
+        when (back) {
+            ImportBack.CANCEL_READ_AND_LEAVE -> { vm.cancelReading(); onBack() }
+            ImportBack.HOLD, ImportBack.LEAVE -> Unit
+        }
     }
 
     Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current)) {
         StudioTopBar(numberedString(UiR.string.studio_import_title, sourceName(vm.source)), onBack = {
-            // The same rule as the system back: a save is waited for - until the patience window has passed - and a
-            // read is cancelled and left.
+            // A save is waited for until its patience window has passed, and a read is cancelled and left. This is the
+            // deliberate way out the slow-save line offers; the system back never leaves during a save at all.
             if (ui !is ImportUi.Saving || slow) { vm.cancelReading(); onBack() }
         })
         when (val s = ui) {
