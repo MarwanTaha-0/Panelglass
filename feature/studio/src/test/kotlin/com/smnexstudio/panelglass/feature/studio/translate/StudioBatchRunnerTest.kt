@@ -1374,8 +1374,10 @@ class StudioBatchRunnerTest {
      */
     @Test fun aPressDrawnForTheBatchThatJustEndedDoesNotStopTheOneBehindIt() = runBlocking<Unit> {
         val first = chapter(1)
-        val second = chapter(1)
-        val gate = TwoGates()
+        // Long enough that it cannot finish in the instant between the handover and the press: whether it ever runs is
+        // the whole question, and a batch of one page could be done before a press that stopped it landed.
+        val second = chapter(6)
+        val gate = HoldingGate()
         val translator = translator().also { it.gate = gate }
         val runner = runnerFor(translator)
         runner.start(listOf(first))
@@ -1392,8 +1394,6 @@ class StudioBatchRunnerTest {
         // The press lands in the window between the check and the stop. The first drive is let go there, so by the time
         // the press stops something the batch behind it holds the room and its own driver is in the field - and the
         // batch behind it is held by the second gate, so whether it runs afterwards is the whole question.
-        val heldAgain = CompletableDeferred<Unit>()
-        gate.next = heldAgain
         // The drive in the field while the press is being made, so the test can wait for the handover itself rather than
         // for a side effect of it: the drive that ends installs its successor's driver there before the press goes on.
         val driverOfFirst = runner.driverForTest
@@ -1409,7 +1409,6 @@ class StudioBatchRunnerTest {
         runner.cancel(ended, removeSaved = false)
 
         assertEquals("the batch behind it is still the one on screen", second, runner.queue.value?.items?.getOrNull(0)?.chapterId)
-        heldAgain.complete(Unit)
         val deadline = System.currentTimeMillis() + 20_000
         while (!translated(second) && System.currentTimeMillis() < deadline) delay(20)
         assertTrue("the batch he did not press about still runs to the end", translated(second))
@@ -1481,26 +1480,7 @@ class StudioBatchRunnerTest {
     private fun waitingChapters(runner: StudioBatchRunner): Set<Long> =
         runner.waiting.value.flatMap { batch -> batch.items.map { it.chapterId } }.toSet()
 
-    /**
-     * A gate with two doors: the one the batch in progress is held on, and the one the batch behind it is held on.
-     *
-     * One door is not enough to ask what a cancel did to the batch behind it - both batches would run as soon as it was
-     * opened, and the test could not tell a batch that was stopped from one that had already finished.
-     */
-    private class TwoGates : RunGate {
-        val open = CompletableDeferred<Unit>()
-        var next: CompletableDeferred<Unit> = CompletableDeferred()
-        override val userPaused = MutableStateFlow(false)
-        override fun setUserPaused(paused: Boolean) { userPaused.value = paused }
-        override suspend fun await(engine: EngineId, paused: suspend (PauseReason?) -> Unit) {
-            val door = if (open.isCompleted) next else open
-            if (door.isCompleted) return
-            paused(PauseReason.USER)
-            door.await()
-            paused(null)
-        }
-    }
-}
+
 
 /**
  * One line of state for CI, where this test behaves differently from a laptop.
