@@ -14,16 +14,21 @@ def MIRROR_NAME = 'centralMirror'
 
 def putMirrorFirst = { repos ->
     if (repos == null) return
-    def existing = repos.findByName(MIRROR_NAME)
-    if (existing != null) return
-    def m = repos.maven { repo ->
-        repo.name = MIRROR_NAME
-        repo.url = mirror
+    // A build that prefers settings repositories refuses a repository added to a project, and it is right to: the
+    // settings already carry the one this script put there. So every insertion is attempted and a refusal is skipped -
+    // the run that found this out failed in thirty seconds, at line 19 of this file, before a single task ran.
+    try {
+        if (repos.findByName(MIRROR_NAME) != null) return
+        def m = repos.maven { repo ->
+            repo.name = MIRROR_NAME
+            repo.url = mirror
+        }
+        // addFirst, because the first repository that answers wins: the point is to ask the mirror before Central, and
+        // to sit in front of the plugin portal too, which 303-redirects to Central for everything it does not host.
+        repos.remove(m)
+        repos.addFirst(m)
+    } catch (ignored) {
     }
-    // addFirst, because the first repository that answers wins: the point is to ask the mirror before Central, and to
-    // sit in front of the plugin portal too, which 303-redirects to Central for everything it does not host itself.
-    repos.remove(m)
-    repos.addFirst(m)
 }
 
 settingsEvaluated { settings ->
