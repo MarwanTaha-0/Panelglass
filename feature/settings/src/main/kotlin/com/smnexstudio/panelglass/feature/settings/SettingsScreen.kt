@@ -65,6 +65,7 @@ import com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore
 import com.smnexstudio.panelglass.core.engine.mt.PackState
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.ModelState
 import androidx.compose.ui.text.font.FontWeight
@@ -130,7 +131,7 @@ fun SettingsScreen(
     // Picking a keyed engine without a key routes here: open the dialog, and the selection completes on save.
     LaunchedEffect(needsKey) { needsKey?.let { sheets.keyFor = it } }
     LaunchedEffect(openKeyFor) {
-        openKeyFor?.let { name -> runCatching { EngineId.valueOf(name) }.getOrNull()?.let { page = SettingsPage.ENGINE; vm.selectEngine(it) } }
+        openKeyFor?.let { name -> runCatching { EngineId.valueOf(name) }.getOrNull()?.let { page = SettingsPage.ENGINE; vm.selectEngine(EngineTarget.BROWSING, it) } }
     }
     LaunchedEffect(Unit) { vm.loadStorage() }
     BackHandler(enabled = page != SettingsPage.HUB && (!wide || page.parent != SettingsPage.HUB)) { page = page.parent }

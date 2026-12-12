@@ -253,13 +253,13 @@ class StudioTranslatorTest {
 
     @Test fun aMissingKeyStopsBeforeAnythingAndNeverSwitchesEngine() = runBlocking {
         val ch = chapter(2)
-        settings.setEngine(EngineId.GEMINI)
+        settings.setBatchEngine(EngineId.GEMINI)
         resolver.failure = EngineFailure.MissingKey(EngineId.GEMINI)
         val t = translator()
         t.run(ch)
         assertEquals(EngineFailure.MissingKey(EngineId.GEMINI), t.runs.value.getValue(ch).failure)
         assertTrue(stages.log.isEmpty())
-        assertEquals(EngineId.GEMINI, settings.current().engineId)
+        assertEquals(EngineId.GEMINI, settings.current().batchEngineId)
         assertEquals(listOf(EngineId.GEMINI), resolver.asked)
     }
 
@@ -312,7 +312,7 @@ class StudioTranslatorTest {
 
     @Test fun anEngineThatReadsCropsFillsTheSourceTextAndATextEngineReadsAgain() = runBlocking {
         val ch = chapter(1)
-        settings.setEngine(EngineId.GEMINI)
+        settings.setBatchEngine(EngineId.GEMINI)
         translator().run(ch)
         var p = pages(ch).single()
         assertTrue(StudioStage.DETECTED in p.stages && StudioStage.READ in p.stages)
@@ -645,6 +645,19 @@ class StudioTranslatorTest {
         translator().run(ch)
         assertTrue(stages.configs.isNotEmpty())
         assertEquals(setOf(60), stages.configs.map { it.patchQuality }.toSet())
+    }
+
+    /**
+     * A chapter run, and a summary beside it, translate with the batch choice in Settings - never with the engine the
+     * reader is set to, which is the other of the two choices and has its own call sites.
+     */
+    @Test fun theBatchChoiceIsTheStudiosEngineNotTheReaders() = runBlocking {
+        settings.setReaderEngine(EngineId.GEMINI)
+        settings.setBatchEngine(EngineId.QWEN15_LOCAL)
+        val ch = chapter(2)
+        translator().run(ch)
+        assertEquals(setOf(EngineId.QWEN15_LOCAL), stages.configs.map { it.engineId }.toSet())
+        assertEquals(listOf(EngineId.QWEN15_LOCAL), resolver.asked)
     }
 
 }

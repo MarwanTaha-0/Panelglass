@@ -92,14 +92,15 @@ internal fun SettingsHub(
             return@Column
         }
 
-        val model = if (s.engineId.hasModel) s.modelFor(s.engineId).takeIf { it.isNotBlank() } else null
+        // The browsing choice: the engine the pages he opens are read with, which is what this row leads to.
+        val model = if (s.readerEngineId.hasModel) s.modelFor(s.readerEngineId).takeIf { it.isNotBlank() } else null
         val sfx = stringResource(if (s.sfxMode == SfxMode.SKIP) UiR.string.studio_sfx_keep else UiR.string.studio_sfx_replace)
         val theme = themeName(s.appTheme)
 
         SectionLabel(stringResource(UiR.string.section_translation))
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
             HubRow(Icons.Outlined.AutoAwesome, "engine", pageTitle(SettingsPage.ENGINE),
-                listOfNotNull(s.engineId.uiName(), model).joinToString(" · "), selected == SettingsPage.ENGINE) { onOpen(SettingsPage.ENGINE) }
+                listOfNotNull(s.readerEngineId.uiName(), model).joinToString(" · "), selected == SettingsPage.ENGINE) { onOpen(SettingsPage.ENGINE) }
             CardDivider()
             HubRow(Icons.Outlined.Translate, "languages", pageTitle(SettingsPage.LANGUAGES),
                 numberedString(UiR.string.set_page_languages_sub, s.defaultSourceLang.uiName(), s.defaultTargetLang.uiName(), sfx),

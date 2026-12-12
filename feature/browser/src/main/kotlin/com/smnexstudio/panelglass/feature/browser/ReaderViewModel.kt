@@ -1370,13 +1370,14 @@ class ReaderViewModel @Inject constructor(
      *
      * The engine is the session's own pick while Settings still holds the engine that pick was made under; a different
      * engine in Settings takes over. A page load and the return from Settings both come through here, so neither can
-     * undo the other - they used to disagree, and a pick made in the reader was quietly dropped by one of them.
+     * undo the other - they used to disagree, and a pick made in the reader was quietly dropped by one of them. The
+     * engine this compares is the browsing choice: the batch choice belongs to the Studio and never reaches a page.
      */
     private fun configFor(s: Settings, site: Site?, url: String): TranslateConfig {
         val cfg = withOverride(s.resolve(site).copy(seriesKey = Site.seriesKeyFor(site, url)), site)
         val session = _ui.value.config?.engineId
-        val settingsNamedAnother = agreedEngine != null && agreedEngine != s.engineId
-        agreedEngine = s.engineId
+        val settingsNamedAnother = agreedEngine != null && agreedEngine != s.readerEngineId
+        agreedEngine = s.readerEngineId
         return if (session != null && !settingsNamedAnother) cfg.copy(engineId = session) else cfg
     }
 
@@ -1580,7 +1581,8 @@ class ReaderViewModel @Inject constructor(
     private var pendingEngine: EngineId? = null
 
     fun selectEngine(id: EngineId) {
-        viewModelScope.launch { if (!privateWindow) settingsRepo.setEngine(id) }
+        // The browsing choice, never the batch one: this pick is the engine this page is read with.
+        viewModelScope.launch { if (!privateWindow) settingsRepo.setReaderEngine(id) }
         val cfg = _ui.value.config?.copy(engineId = id)
         if (cfg == null) { pendingEngine = id; return }
         _ui.update { it.copy(config = cfg) }

@@ -84,6 +84,7 @@ import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.CpuThreads
 import com.smnexstudio.panelglass.core.model.CustomProvider
 import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.ModelState
 import com.smnexstudio.panelglass.core.model.QwenBackend
@@ -155,6 +156,9 @@ internal fun SettingsPageContent(
  * disc selects. Tapping a cloud engine's tile or name opens its setup below it (one at a time) without selecting it:
  * its model and Custom AI's address, read-only; Edit opens the key sheet, which checks the address and asks before a
  * saved key goes to a new host.
+ *
+ * The discs select the engine a page he opens is read with - the browsing choice. The batch choice is not set from
+ * here.
  */
 @Composable
 private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: (() -> Unit)?) {
@@ -167,13 +171,13 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
         SectionLabel(stringResource(UiR.string.set_engines_device))
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
             val all = com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore.ALL_TAGS
-            EngineOption(EngineId.GOOGLE, s.engineId == EngineId.GOOGLE,
-                numberedString(UiR.string.packs_count, all.count { packs.has(it) }, all.size), onSelect = { vm.selectEngine(EngineId.GOOGLE) },
+            EngineOption(EngineId.GOOGLE, s.readerEngineId == EngineId.GOOGLE,
+                numberedString(UiR.string.packs_count, all.count { packs.has(it) }, all.size), onSelect = { vm.selectEngine(EngineTarget.BROWSING, EngineId.GOOGLE) },
                 trailing = { TextAction(stringResource(UiR.string.packs_manage)) { sheets.packs = true } })
             for (m in vm.localModels) {
                 val state by vm.modelStates.getValue(m).collectAsStateWithLifecycle()
                 CardDivider()
-                EngineOption(m.engineId, s.engineId == m.engineId, localSubtitle(m, state), onSelect = { vm.selectEngine(m.engineId) },
+                EngineOption(m.engineId, s.readerEngineId == m.engineId, localSubtitle(m, state), onSelect = { vm.selectEngine(EngineTarget.BROWSING, m.engineId) },
                     trailing = {
                         when (state) {
                             ModelState.Missing -> TextAction(stringResource(UiR.string.action_download)) { vm.downloadModel(m) }
@@ -195,7 +199,7 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
             val cloud = vm.engines.filter { it.needsKey }
             cloud.forEachIndexed { i, e ->
                 if (i > 0) CardDivider()
-                val selected = s.engineId == e
+                val selected = s.readerEngineId == e
                 val hasKey = e in keys
                 val open = openCloud == e
                 EngineOption(e, selected,
@@ -207,7 +211,7 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                             ?: stringResource(UiR.string.set_engine_custom_sub)
                         else -> s.modelFor(e)
                     },
-                    onSelect = { vm.selectEngine(e) },
+                    onSelect = { vm.selectEngine(EngineTarget.BROWSING, e) },
                     onOpen = { openCloud = if (open) null else e },
                     trailing = {
                         Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable { sheets.keyFor = e }.padding(4.dp)) {
@@ -227,7 +231,7 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
             TryBox(
                 tryState, onInput = { vm.setTryInput(it) }, onRun = { vm.tryTranslate() }, onCancel = { vm.cancelTry() }, onAddKey = { sheets.keyFor = it },
-                onUseOnDevice = { vm.selectEngine(EngineId.GOOGLE) }, onDownloadPacks = { vm.downloadPacksAndTry(it) },
+                onUseOnDevice = { vm.selectEngine(vm.tryTarget, EngineId.GOOGLE) }, onDownloadPacks = { vm.downloadPacksAndTry(it) },
             )
         }
         PageNote(stringResource(UiR.string.settings_keys_note))
@@ -586,9 +590,11 @@ private fun ModelsPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
             // same thing would disagree the moment he set them differently.
             CardDivider()
             QwenBackendChoice(s.qwenBackend, vm)
-            // Only while an on-device model is the one translating, and only where the CPU is the backend it runs on: a
-            // count the choice makes irrelevant is a control that does nothing.
-            if (s.engineId.isLocalLlm && s.qwenBackend.runsOnCpu(s.engineId == EngineId.QWEN15_LOCAL && vm.qwenAutoOnCpu)) {
+            // Only while an on-device model is one of the two engines translating, and only where the CPU is the backend
+            // it runs on: a count the choice makes irrelevant is a control that does nothing. Either choice counts, the
+            // reader's and the batch's: a run on Qwen needs the count just as a page read with it does.
+            val local = listOf(s.readerEngineId, s.batchEngineId).filter { it.isLocalLlm }
+            if (local.any { s.qwenBackend.runsOnCpu(it == EngineId.QWEN15_LOCAL && vm.qwenAutoOnCpu) }) {
                 CardDivider()
                 CpuThreadsRow(s.localCpuThreads, vm)
             }

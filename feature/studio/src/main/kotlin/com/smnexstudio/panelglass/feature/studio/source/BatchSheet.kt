@@ -422,8 +422,8 @@ internal fun BatchSheetBody(
         // writes, and every page is a call of its own. [pages] is the selection's own page count, read by the scan; the
         // bubbles a page holds are still an assumption (ten), and the line says the total is an estimate.
         if (pages > 0) {
-            val estimate = remember(pages, settings.engineId) {
-                CallBudget.estimatePages(pages, settings.engineId.readsCrops)
+            val estimate = remember(pages, settings.batchEngineId) {
+                CallBudget.estimatePages(pages, settings.batchEngineId.readsCrops)
             }
             Text(
                 numberedString(

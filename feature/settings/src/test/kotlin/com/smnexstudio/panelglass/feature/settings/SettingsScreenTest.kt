@@ -287,15 +287,19 @@ class SettingsScreenTest {
         eventually { current().qwenBackend == QwenBackend.CPU }
     }
 
-    /** An engine's row is its choice: tapping an on-device model selects it. */
-    /** Only an engine's check disc selects it; its name does not. */
+    /**
+     * The list's discs are the browsing choice: only a disc selects, and the name of an engine does not. That is the
+     * engine a page he opens is read with.
+     */
     @Test fun theCheckDiscSelectsAnEngine() {
         screen()
         open(UiR.string.set_page_engine)
         compose.onNodeWithText(EngineId.QWEN15_LOCAL.uiName(context)).assertHasNoClickAction()
         compose.onNodeWithContentDescription(EngineId.QWEN15_LOCAL.uiName(context)).tap()
-        eventually { current().engineId == EngineId.QWEN15_LOCAL }
+        eventually { current().readerEngineId == EngineId.QWEN15_LOCAL }
+        assertEquals(EngineId.GOOGLE, current().batchEngineId, "a disc never sets the batch engine")
     }
+
 
     /** A cloud engine's name opens its setup and closes it again, selecting nothing and asking for no key. */
     @Test fun aCloudEnginesNameOpensItsSetupWithoutSelectingIt() {
@@ -304,7 +308,7 @@ class SettingsScreenTest {
         compose.onNodeWithText(EngineId.CUSTOM.uiName(context)).tap()
         eventually { shown(s(UiR.string.key_base_url)) }
         assertFalse(shown(s(UiR.string.key_title, EngineId.CUSTOM.uiName(context))))
-        assertEquals(EngineId.GOOGLE, current().engineId)
+        assertEquals(EngineId.GOOGLE, current().readerEngineId)
         compose.onNodeWithText(EngineId.CUSTOM.uiName(context)).tap()
         eventually { !shown(s(UiR.string.key_base_url)) }
     }
@@ -315,14 +319,14 @@ class SettingsScreenTest {
         open(UiR.string.set_page_engine)
         compose.onNodeWithContentDescription(EngineId.GEMINI.uiName(context)).tap()
         eventually { shown(s(UiR.string.key_title, bidiIsolated(EngineId.GEMINI.uiName(context)))) }
-        assertEquals(EngineId.GOOGLE, current().engineId)
+        assertEquals(EngineId.GOOGLE, current().readerEngineId)
     }
 
     /** The reader hands a keyed engine over: its key dialog opens and the selection waits for the key. */
     @Test fun arrivingForAKeyOpensTheKeyDialogWithoutSwitching() {
         screen(openKeyFor = EngineId.GEMINI.name)
         eventually { shown(s(UiR.string.key_title, bidiIsolated(EngineId.GEMINI.uiName(context)))) }
-        assertEquals(EngineId.GOOGLE, current().engineId)
+        assertEquals(EngineId.GOOGLE, current().readerEngineId)
     }
 
     /** Custom AI's providers: a preset fills in its address, Custom asks for one, and Save stores the preset's. */

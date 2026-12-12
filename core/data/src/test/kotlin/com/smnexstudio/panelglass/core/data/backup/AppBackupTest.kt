@@ -83,7 +83,7 @@ class AppBackupTest {
 
     @Test fun theFileHoldsNothingButItsFourParts() = runBlocking {
         val p = phone()
-        p.settings.setEngine(EngineId.GEMINI)
+        p.settings.setReaderEngine(EngineId.GEMINI)
         p.settings.setCustomBaseUrl("https://api.example.com/v1")
         val json = Json.parseToJsonElement(String(bytes(p, p.backup.create("1.0.0")))).jsonObject
         assertEquals(

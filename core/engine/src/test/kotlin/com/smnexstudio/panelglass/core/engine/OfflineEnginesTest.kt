@@ -71,7 +71,7 @@ class OfflineEnginesTest {
     }
 
     @Test fun googleTranslateWorksOfflineWithItsPacksOnThePhone() = runBlocking<Unit> {
-        settings.setEngine(EngineId.GOOGLE)
+        settings.setReaderEngine(EngineId.GOOGLE)
         registry[EngineId.GOOGLE].warmUp(Lang.JA, Lang.EN)
         assertEquals(listOf("EN(kou)"), registry.translate(req).items.map { it.text })
         assertEquals("no request was even tried", emptyList<String>(), attempted)
@@ -80,7 +80,7 @@ class OfflineEnginesTest {
     @Test fun theOnDeviceModelsWorkOffline() = runBlocking<Unit> {
         for (model in LocalModel.entries) {
             locals[model].runnerFactory = { echo }
-            settings.setEngine(model.engineId)
+            settings.setReaderEngine(model.engineId)
             registry[model.engineId].warmUp(Lang.JA, Lang.EN)
             assertEquals(model.name, listOf("T:kou"), registry.translate(req).items.map { it.text })
         }
@@ -90,7 +90,7 @@ class OfflineEnginesTest {
     /** The cloud engine fails as a network failure of its own; nothing switches to an on-device engine. */
     @Test fun aCloudEngineOfflineFailsTypedWithoutFallingBack() = runBlocking<Unit> {
         keys.set(EngineId.GEMINI, "g-key")
-        settings.setEngine(EngineId.GEMINI)
+        settings.setReaderEngine(EngineId.GEMINI)
         settings.setModel(EngineId.GEMINI, "gemini-flash-latest")
         try { registry.translate(req); fail("expected a failure") } catch (e: EngineException) {
             assertEquals(EngineFailure.Network(EngineId.GEMINI), e.failure)

@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.smnexstudio.panelglass.core.data.MemoryDataStore
 import com.smnexstudio.panelglass.core.model.BubbleFont
 import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.PrivateWindowTint
 import com.smnexstudio.panelglass.core.model.QwenBackend
@@ -40,7 +41,7 @@ class SettingsRepositoryTest {
         assertFalse(repo.automaticPacksDone())
         assertEquals(0L, repo.updateCheckedAt())
         assertEquals("en", repo.pageTranslateTarget())
-        assertEquals(EngineId.GOOGLE, repo.current().engineId)
+        assertEquals(EngineId.GOOGLE, repo.current().readerEngineId)
         assertTrue(repo.current().autoUpdateCheck)
     }
 
@@ -57,11 +58,50 @@ class SettingsRepositoryTest {
     @Test fun aRemovedEngineReadsBackAsTheDefault() = runBlocking {
         for (gone in listOf("QWEN_LOCAL", "GEMMA3_LOCAL", "SOMETHING_NEW")) {
             raw("engineId", gone)
-            assertEquals(EngineId.GOOGLE, repo.current().engineId, gone)
+            assertEquals(EngineId.GOOGLE, repo.current().readerEngineId, gone)
+            assertEquals(EngineId.GOOGLE, repo.current().batchEngineId, gone)
             assertTrue(repo.hasEngineChoice(), "a choice was made, even if it no longer exists")
         }
-        repo.setEngine(EngineId.QWEN15_LOCAL)
-        assertEquals(EngineId.QWEN15_LOCAL, repo.current().engineId)
+        repo.setReaderEngine(EngineId.QWEN15_LOCAL)
+        assertEquals(EngineId.QWEN15_LOCAL, repo.current().readerEngineId)
+    }
+
+    /**
+     * The one engine an older version stored is carried into both choices once, so the update changes nothing: the
+     * browsing and the batch engine are what he had, and a later pick of one leaves the other where it was.
+     */
+    @Test fun theOldSingleEngineSeedsBothChoicesOnce() = runBlocking {
+        raw("engineId", EngineId.GEMINI.name)
+        assertEquals(EngineId.GEMINI, repo.current().readerEngineId, "read before the split, the old key still answers")
+        assertEquals(EngineId.GEMINI, repo.current().batchEngineId)
+        repo.splitEngineChoice()
+        assertEquals(EngineId.GEMINI, repo.current().readerEngineId)
+        assertEquals(EngineId.GEMINI, repo.current().batchEngineId)
+        assertTrue(repo.hasEngineChoice())
+        // The split ran once: a later pick of one choice is not undone by another start.
+        repo.setBatchEngine(EngineId.GOOGLE)
+        repo.splitEngineChoice()
+        assertEquals(EngineId.GEMINI, repo.current().readerEngineId)
+        assertEquals(EngineId.GOOGLE, repo.current().batchEngineId)
+    }
+
+    /** Nothing stored at all: the split writes the flag and leaves both defaults alone. */
+    @Test fun theSplitWritesNothingOnAFreshInstall() = runBlocking {
+        repo.splitEngineChoice()
+        assertEquals(EngineId.GOOGLE, repo.current().readerEngineId)
+        assertEquals(EngineId.GOOGLE, repo.current().batchEngineId)
+        assertFalse(repo.hasEngineChoice())
+    }
+
+    /** The two choices are two: setting one never moves the other. */
+    @Test fun eachChoiceIsStoredOnItsOwn() = runBlocking {
+        repo.setEngine(EngineTarget.BROWSING, EngineId.GOOGLE)
+        repo.setEngine(EngineTarget.BATCHES, EngineId.QWEN15_LOCAL)
+        assertEquals(EngineId.GOOGLE, repo.current().readerEngineId)
+        assertEquals(EngineId.QWEN15_LOCAL, repo.current().batchEngineId)
+        repo.setEngine(EngineTarget.BROWSING, EngineId.GEMINI)
+        assertEquals(EngineId.GEMINI, repo.current().readerEngineId)
+        assertEquals(EngineId.QWEN15_LOCAL, repo.current().batchEngineId, "the batch choice is not touched")
     }
 
     /** Gloss and Overlay were removed on 2026-10-18: a saved one reads back as the default, Skip. */

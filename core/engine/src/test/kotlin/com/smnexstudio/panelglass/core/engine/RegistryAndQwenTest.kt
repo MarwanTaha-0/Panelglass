@@ -77,7 +77,7 @@ class RegistryAndQwenTest {
 
     @Test
     fun googleTranslateNeedsNoKey() = runBlocking {
-        settings.setEngine(EngineId.GOOGLE)
+        settings.setReaderEngine(EngineId.GOOGLE)
         val r = registry().resolveSelected()
         assertTrue(r is EngineResolution.Ready && r.engine.id == EngineId.GOOGLE)
     }
@@ -85,14 +85,14 @@ class RegistryAndQwenTest {
     @Test
     fun selectedKeyedEngineResolvesWhenItsKeyExists() = runBlocking {
         keys.set(EngineId.GEMINI, "AIza")
-        settings.setEngine(EngineId.GEMINI)
+        settings.setReaderEngine(EngineId.GEMINI)
         val r = registry().resolveSelected()
         assertTrue(r is EngineResolution.Ready && r.engine.id == EngineId.GEMINI)
     }
 
     @Test
     fun selectedEngineWithoutKeyIsMissingKeyNotAFallback() = runBlocking {
-        settings.setEngine(EngineId.GEMINI)
+        settings.setReaderEngine(EngineId.GEMINI)
         val r = registry().resolveSelected()
         assertTrue(r is EngineResolution.Failed && (r.failure as? EngineFailure.MissingKey)?.engine == EngineId.GEMINI)
     }
@@ -104,20 +104,28 @@ class RegistryAndQwenTest {
             EngineId.entries.filter { it.offered }.toSet(),
         )
         // Selected in an older version, key and all: it says so instead of quietly becoming another engine.
-        keys.set(EngineId.OPENROUTER, "sk-or"); settings.setEngine(EngineId.OPENROUTER)
+        keys.set(EngineId.OPENROUTER, "sk-or"); settings.setReaderEngine(EngineId.OPENROUTER)
         val r = registry().resolveSelected()
         assertTrue(r is EngineResolution.Failed && r.failure is EngineFailure.Unavailable && r.failure.engine == EngineId.OPENROUTER)
         // Claude, OpenAI, DeepSeek and Papago were removed on 2026-11-13 (Custom AI reaches the OpenAI-compatible
         // ones): a name saved by an older version reads back as the default engine.
-        ds.edit { it[stringPreferencesKey("engineId")] = "CLAUDE" }
-        assertEquals(com.smnexstudio.panelglass.core.model.Settings().engineId, settings.current().engineId)
+        //
+        // Written into the two keys the app reads now, not into the single one they replaced: that one is only the
+        // fallback before the split has run, and a name left in it is no longer what either choice answers with. The
+        // split itself is SettingsRepositoryTest's.
+        ds.edit {
+            it[stringPreferencesKey("readerEngineId")] = "CLAUDE"
+            it[stringPreferencesKey("batchEngineId")] = "CLAUDE"
+        }
+        assertEquals(com.smnexstudio.panelglass.core.model.Settings().readerEngineId, settings.current().readerEngineId)
+        assertEquals(com.smnexstudio.panelglass.core.model.Settings().batchEngineId, settings.current().batchEngineId)
     }
 
     @Test
     fun removingTheSelectedEnginesKeyLeavesSelectionAndReportsMissingKey() = runBlocking {
-        keys.set(EngineId.GEMINI, "AIza"); settings.setEngine(EngineId.GEMINI)
+        keys.set(EngineId.GEMINI, "AIza"); settings.setReaderEngine(EngineId.GEMINI)
         keys.set(EngineId.GEMINI, null)
-        assertEquals(EngineId.GEMINI, settings.current().engineId)
+        assertEquals(EngineId.GEMINI, settings.current().readerEngineId)
         val r = registry().resolveSelected()
         assertTrue(r is EngineResolution.Failed && r.failure is EngineFailure.MissingKey)
     }

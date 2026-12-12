@@ -22,6 +22,7 @@ import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.CpuThreads
 import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.FreeTextMode
 import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.Lang
@@ -77,6 +78,9 @@ private val DEAD_KEYS = listOf(
 /** Set once the sweep below has run, so a start does not read and rewrite the whole store every time. */
 private val DEAD_KEYS_PURGED = booleanPreferencesKey("deadKeysPurged")
 
+/** Set once the one engine setting was split into the browsing and batch choices. */
+private val ENGINE_SPLIT_DONE = booleanPreferencesKey("engineSplitDone")
+
 /** The pauses between two pages of a batch that Settings › Studio offers, in seconds; 0 is off. */
 val STUDIO_PAGE_GAP_SECONDS = 0..3
 
@@ -104,7 +108,16 @@ class SettingsRepository @Inject constructor(
     private object K {
         val src = stringPreferencesKey("defaultSourceLang")
         val tgt = stringPreferencesKey("defaultTargetLang")
-        val engine = stringPreferencesKey("engineId")
+        /** The engine the reader translates pages with. */
+        val readerEngine = stringPreferencesKey("readerEngineId")
+        /** The engine a Studio batch translates with. */
+        val batchEngine = stringPreferencesKey("batchEngineId")
+        /**
+         * The one engine that served the whole app before it was split in two. It is read as the fallback for both keys
+         * and to seed them once ([splitEngineChoice]); nothing writes it any more, so an update never resets what he
+         * picked.
+         */
+        val legacyEngine = stringPreferencesKey("engineId")
         val adBlock = booleanPreferencesKey("adBlockDefault")
         /** Hiding the boxes a page draws: separate from blocking its requests. */
         val hideAdBoxes = booleanPreferencesKey("hideAdBoxesDefault")
@@ -189,7 +202,12 @@ class SettingsRepository @Inject constructor(
         Settings(
             defaultSourceLang = p[K.src]?.let { enumOrNull<Lang>(it) } ?: d.defaultSourceLang,
             defaultTargetLang = p[K.tgt]?.let { enumOrNull<Lang>(it) } ?: d.defaultTargetLang,
-            engineId = p[K.engine]?.let { enumOrNull<EngineId>(it) } ?: d.engineId,
+            // The old single key is the fallback for both, so the first read after the update - before the one-time
+            // split below has run - still answers with the engine he chose, never with the default.
+            readerEngineId = p[K.readerEngine]?.let { enumOrNull<EngineId>(it) }
+                ?: p[K.legacyEngine]?.let { enumOrNull<EngineId>(it) } ?: d.readerEngineId,
+            batchEngineId = p[K.batchEngine]?.let { enumOrNull<EngineId>(it) }
+                ?: p[K.legacyEngine]?.let { enumOrNull<EngineId>(it) } ?: d.batchEngineId,
             models = EngineId.entries.mapNotNull { id -> p[K.model(id)]?.let { id to it } }.toMap(),
             contextMode = p[K.contextMode]?.let { enumOrNull<ContextMode>(it) } ?: d.contextMode,
             adBlockDefault = p[K.adBlock] ?: d.adBlockDefault,
@@ -294,7 +312,28 @@ class SettingsRepository @Inject constructor(
     }.distinct().take(MAX_RECENT_PAIRS)
 
     private fun pairsText(list: List<Pair<Lang, Lang>>) = list.take(MAX_RECENT_PAIRS).joinToString(" ") { "${it.first.name}>${it.second.name}" }
-    suspend fun setEngine(v: EngineId) { dataStore.edit { it[K.engine] = v.name } }
+    /** The engine the reader translates pages with. */
+    suspend fun setReaderEngine(v: EngineId) { dataStore.edit { it[K.readerEngine] = v.name } }
+
+    /** The engine a Studio batch translates with. */
+    suspend fun setBatchEngine(v: EngineId) { dataStore.edit { it[K.batchEngine] = v.name } }
+
+    /** The engine one of the two choices is set to; the screen names the choice it is changing. */
+    suspend fun setEngine(target: EngineTarget, v: EngineId) = when (target) {
+        EngineTarget.BROWSING -> setReaderEngine(v)
+        EngineTarget.BATCHES -> setBatchEngine(v)
+    }
+
+    /**
+     * Both choices at once, for the start-up migration that carries a choice made when there was only one (see
+     * [splitEngineChoice]): what he picked before the split is what both read afterwards.
+     */
+    suspend fun setBothEngines(v: EngineId) {
+        dataStore.edit { p ->
+            p[K.readerEngine] = v.name
+            p[K.batchEngine] = v.name
+        }
+    }
     suspend fun setAdBlockDefault(v: Boolean) { dataStore.edit { it[K.adBlock] = v } }
 
     /** Hiding the boxes a page draws, for every site that has no opinion of its own. */
@@ -706,8 +745,36 @@ class SettingsRepository @Inject constructor(
         }
     }
 
-    /** Whether the user (or a launch intent) ever chose an engine; without one the default in [Settings] applies. */
-    suspend fun hasEngineChoice(): Boolean = dataStore.data.first()[K.engine] != null
+    /**
+     * Whether the user (or a launch intent) ever chose an engine; without one the default in [Settings] applies.
+     *
+     * Either of the two choices counts, and so does the single key they replaced: asked before [splitEngineChoice] has
+     * run, that key is still the only record of a choice made on an older version.
+     */
+    suspend fun hasEngineChoice(): Boolean {
+        val p = dataStore.data.first()
+        return p[K.readerEngine] != null || p[K.batchEngine] != null || p[K.legacyEngine] != null
+    }
+
+    /**
+     * Splits the one engine setting into the two, once per install: both choices start as the engine that was chosen
+     * before the split, so an update changes nothing until he picks one of them himself.
+     *
+     * Run at start, after the Qwen migration in `StartupTasks` has had its say: that one writes the old key, and it is
+     * what the two new ones are seeded from. The flag is written in the same edit, so a start that fails halfway runs
+     * the split again rather than leaving one of the two choices unset.
+     */
+    suspend fun splitEngineChoice() {
+        dataStore.edit { p ->
+            if (p[ENGINE_SPLIT_DONE] == true) return@edit
+            p[K.legacyEngine]?.let { old ->
+                if (p[K.readerEngine] == null) p[K.readerEngine] = old
+                if (p[K.batchEngine] == null) p[K.batchEngine] = old
+                p.remove(K.legacyEngine)
+            }
+            p[ENGINE_SPLIT_DONE] = true
+        }
+    }
 
     /**
      * Whether the Japanese, Korean and Chinese Google Translate packs were fetched after install. Set once they are,

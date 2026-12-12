@@ -8,6 +8,8 @@ import com.smnexstudio.panelglass.core.model.EngineId
  *
  * - Someone who installed before Google Translate became the default and never picked an engine was on Qwen: when
  *   the Qwen model is on the phone, that choice is written down so the new default does not switch them.
+ * - The one engine that served the whole app is split into the browsing choice and the batch choice once, both seeded
+ *   from what was chosen before, so an update changes nothing until he picks one of them.
  * - Google Translate's Japanese, Korean and Chinese packs are fetched until they are all there once; after that a pack
  *   the user deletes is not fetched again. Offline, the fetch fails and the next start tries again.
  * - None of the downloads below starts before the first-open setup is answered: the user sees what is missing, its
@@ -26,7 +28,9 @@ internal class StartupTasks(
         // Before anything reads the store: what renamed and removed features left behind is not read by this version,
         // and it is removed once so the store stops carrying every site and model the app has ever seen.
         settings.purgeDeadKeys()
-        if (!settings.hasEngineChoice() && qwenOnPhone()) settings.setEngine(EngineId.QWEN15_LOCAL)
+        if (!settings.hasEngineChoice() && qwenOnPhone()) settings.setBothEngines(EngineId.QWEN15_LOCAL)
+        // After the choice above, which writes what the split is seeded from: both of the two read it from then on.
+        settings.splitEngineChoice()
         // Nothing is fetched before the first-open setup is answered (what, how big, which network: MainActivity).
         if (!settings.firstDownloadsChosen()) return
         // The models first: queuing returns at once, while the pack fetch waits for the packs to finish.

@@ -18,14 +18,29 @@ fun QwenBackend.runsOnCpu(autoOnCpu: Boolean): Boolean = when (this) {
     QwenBackend.AUTO -> autoOnCpu
 }
 
+/**
+ * Which of the two engine choices a pick is for. The reader reads pages with [BROWSING]; the Studio translates a batch
+ * with [BATCHES]. Every screen that can change an engine says which one it is changing.
+ */
+enum class EngineTarget { BROWSING, BATCHES }
+
 data class Settings(
     val defaultSourceLang: Lang = Lang.JA,
     val defaultTargetLang: Lang = Lang.EN,
     /**
-     * Explicit provider choice; Google Translate (ML Kit, on-device, no key, no large download) unless the user picks
-     * something else.
+     * The engine a page he is reading is translated with: the reader's viewport and screen translation, and the pages it
+     * prepares ahead. The browsing choice in Settings › Engine, and Google Translate (ML Kit, on-device, no key, no
+     * large download) unless the user picks something else.
      */
-    val engineId: EngineId = EngineId.GOOGLE,
+    val readerEngineId: EngineId = EngineId.GOOGLE,
+    /**
+     * The engine a Studio batch is translated with: one chapter's run, the batch runner, the run service, and a batch
+     * that carries on after the app was killed. The batch choice in Settings › Engine.
+     *
+     * Its own value on purpose: a paid engine can letter a series while the reader keeps the free on-device one, or the
+     * other way round, and neither choice is the other's to overwrite.
+     */
+    val batchEngineId: EngineId = EngineId.GOOGLE,
     /** User-chosen model ids per provider (e.g. `claude-sonnet-4-5`, `openai/gpt-4o-mini`). Not secrets. */
     val models: Map<EngineId, String> = emptyMap(),
     /** BATCHED (default) sends one call per image; SEQUENTIAL does strict 2-back per region. */
@@ -197,14 +212,14 @@ data class Settings(
     /**
      * Resolves a saved site's own languages onto the global defaults.
      *
-     * The engine is not a site's to choose: one engine serves the whole app, so a page translates with [engineId]
-     * whatever site it is on. [Site.engineId] is kept and deliberately not read here - the owner's call of 2026-12-11 -
-     * and that comment is where the reason lives.
+     * The engine is not a site's to choose: a page he is reading translates with [readerEngineId] whatever site it is
+     * on. [Site.engineId] is kept and deliberately not read here - the owner's call of 2026-12-11 - and that comment is
+     * where the reason lives.
      */
     fun resolve(site: Site?): TranslateConfig = TranslateConfig(
         src = site?.sourceLang ?: defaultSourceLang,
         tgt = site?.targetLang ?: defaultTargetLang,
-        engineId = engineId,
+        engineId = readerEngineId,
         sfxMode = sfxMode,
         freeTextMode = freeTextMode,
         fontId = readerFontId,
