@@ -199,7 +199,10 @@ class BlockListRepository @Inject constructor(
         }
         if (!changed) return false
         mutex.withLock {
-            publish()
+            // publish() reads every source back from disk, and this runs in a scope with no exception handler: a cache
+            // file that vanished between the rename and this read would be an uncaught exception and the app closing.
+            // The lists keep what they already hold and the next refresh rewrites the file.
+            runCatching { publish() }
             settings.setBlockListUpdatedAt(_updatedAt.value)
         }
         return true
