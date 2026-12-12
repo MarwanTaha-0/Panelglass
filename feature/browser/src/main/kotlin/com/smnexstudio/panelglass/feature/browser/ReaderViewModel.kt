@@ -720,6 +720,11 @@ class ReaderViewModel @Inject constructor(
 
     /** Start: translate what is on screen now, then keep doing so as the reader scrolls. */
     fun startScreen(capture: suspend () -> ViewportCapture?) {
+        // A scan in progress owns the page's scroll and its own captures. Starting the screen session on top of one left
+        // two capture loops moving the same page and the bar showing a scan that was no longer the thing running.
+        // Every other way in already stops one first (retranslateScreen, clearScreenPatches); this is the one that did
+        // not, and it is reachable from a scan's own error row (an engine that failed offers "use Google Translate").
+        cancelScan(restore = false)
         this.capture = capture
         _screen.value = ScreenSession(active = true)
         lastCaptureScroll = null
