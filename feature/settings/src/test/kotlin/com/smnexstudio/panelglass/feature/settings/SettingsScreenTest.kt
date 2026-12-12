@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -137,6 +138,30 @@ class SettingsScreenTest {
         eventually { shown(s(UiR.string.qwen_backend)) }
         compose.onNodeWithText(s(UiR.string.qwen_backend)).tap()
         eventually { shown(s(UiR.string.set_models_translation)) }
+    }
+
+    @Test fun keyboardGoOpensTheOnlySettingsResult() {
+        screen()
+        val row = s(UiR.string.qwen_backend)
+        val field = compose.onNode(hasSetTextAction())
+        field.performTextReplacement(row)
+        eventually { shown(row) }
+        field.performImeAction()
+        eventually { shown(s(UiR.string.set_models_translation)) }
+    }
+
+    @Test fun cpuThreadsSearchResultIsShownOnlyWhenTheRowIsAvailable() {
+        screen()
+        val row = s(UiR.string.set_cpu_threads)
+        compose.onNode(hasSetTextAction()).performTextReplacement(row)
+        eventually { shown(s(UiR.string.set_search_none, bidiIsolated(row))) }
+        runBlocking {
+            rig.settings.setReaderEngine(EngineId.QWEN15_LOCAL)
+            rig.settings.setQwenBackend(QwenBackend.CPU)
+        }
+        eventually { shown(row) }
+        compose.onNodeWithText(row).tap()
+        eventually { shown(s(UiR.string.set_models_translation)) && shown(row) }
     }
 
     /** The system Back during a search clears it and stays in Settings; it never leaves for another tab. */
