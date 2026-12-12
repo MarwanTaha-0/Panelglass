@@ -61,6 +61,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -307,6 +308,54 @@ class ReviewSavingTest {
      * ones on screen, which is the moment the write used to look for the bubble on the wrong page, find nothing and drop
      * the text without a word.
      */
+    /**
+     * Makes every write to a bubble fail the way a full disk does, while reads still answer: a save reaches the write
+     * and the database refuses it. The trigger is dropped with the database in teardown, and no test here closes it
+     * early: the point is that the screen stays up while the write fails.
+     */
+    private fun refuseWrites() {
+        db.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER no_space_left BEFORE UPDATE ON studio_bubble BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END",
+        )
+    }
+
+    /**
+     * A write that fails must stay inside the coroutine that asked for it, keep the draft, and say so.
+     *
+     * In the app an exception escaping a save reaches the thread's default handler, which ends the process mid-edit:
+     * a full disk, a locked or corrupt database and an I/O error all fail a write that way. What this test proves is
+     * that the failure is caught, the draft is untouched, and the editor reports it; it cannot prove what a phone does
+     * with an exception that is never thrown.
+     */
+    @Test fun aSaveThatFailsKeepsTheDraftAndSaysSo() = runBlocking<Unit> {
+        val vm = vm(chapter(1))
+        val b = bubbleOf(vm)
+        refuseWrites()
+        vm.editTranslation(b.id, "kept 1")
+        scheduler.advanceTimeBy(ReviewViewModel.SAVE_DELAY_MS + 1); scheduler.runCurrent()
+        assertEquals("the draft survives the failed save", "kept 1", vm.draftTranslation.value[b.id])
+        assertEquals("nothing was written", "old 1", stored(b).translatedText)
+        assertTrue("the failed save is reported", vm.saveFailure.value)
+        vm.editTranslation(b.id, "kept 2")
+        scheduler.advanceTimeBy(ReviewViewModel.SAVE_DELAY_MS + 1); scheduler.runCurrent()
+        assertEquals("a later edit is kept and tried again", "kept 2", vm.draftTranslation.value[b.id])
+        vm.clearFailure()
+        assertFalse("the notice goes when it is dismissed", vm.saveFailure.value)
+    }
+
+    /** The same failure on the save that outlives the screen: a page turn hands the write to the flush scope. */
+    @Test fun aFlushThatFailsKeepsTheDraftAndSaysSo() = runBlocking<Unit> {
+        val vm = vm(chapter(2))
+        vm.flushDispatcher = main
+        val b = bubbleOf(vm)
+        refuseWrites()
+        vm.editTranslation(b.id, "kept across the turn")
+        vm.goToPage(1)
+        scheduler.advanceUntilIdle()
+        assertEquals("the draft survives the failed flush", "kept across the turn", vm.draftTranslation.value[b.id])
+        assertTrue("the failed flush is reported", vm.saveFailure.value)
+    }
+
     @Test fun aPageTurnWritesThePageItWasMadeOn() = runBlocking<Unit> {
         val vm = vm(chapter(2))
         val held = StandardTestDispatcher(scheduler)

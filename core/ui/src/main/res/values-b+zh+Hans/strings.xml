@@ -1177,6 +1177,7 @@
     <string name="set_trash_days_note">删除的系列、章节或页面在彻底消失前在这里等待多久。</string>
     <string name="studio_batch_cost_estimate">≈ %1$d 次调用 · %2$d 张图片 · 输入 %3$dk token · 输出 %4$dk token。这是估算，不是最终数字。</string>
     <string name="studio_cover_not_written">封面已保存在应用里，但没能写进 Mihon 文件夹。</string>
+    <string name="studio_save_failed">那次编辑没有保存。它仍然在这里，请再试一次。</string>
     <string name="studio_export_format_cbz">CBZ</string>
     <string name="studio_export_format_zip">ZIP</string>
     <string name="studio_export_no_picker">这里没有能选择文件夹的应用。</string>

@@ -35,6 +35,7 @@ import com.smnexstudio.panelglass.feature.studio.translate.StrokeStore
 import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -137,6 +138,11 @@ class ReviewViewModel @Inject constructor(
 
     /** The last failure of a single-bubble action, until the user sees it. */
     val failure = MutableStateFlow<EngineFailure?>(null)
+    /**
+     * An edit the database refused to write, until the user sees it. Its own state, not an [EngineFailure]: nothing
+     * failed at an engine, and the message has to say a save did not happen rather than a translation did.
+     */
+    val saveFailure = MutableStateFlow(false)
 
     /** Text typed but not saved yet (bubble id → text), so the fields never jump back while the database catches up. */
     val draftSource = MutableStateFlow<Map<Long, String>>(emptyMap())
@@ -354,7 +360,7 @@ class ReviewViewModel @Inject constructor(
         saves[id]?.cancel()
         saves[id] = viewModelScope.launch {
             delay(SAVE_DELAY_MS)
-            save(id, on = on)
+            saved { save(id, on = on) }
         }
     }
 
@@ -375,6 +381,22 @@ class ReviewViewModel @Inject constructor(
         )
         repo.updateBubble(after)
         if (record) record(Edit(undo = { putTexts(b) }, redo = { putTexts(after) }))
+    }
+
+    /**
+     * Runs one save and keeps a failed write inside the coroutine that asked for it. An exception escaping here would
+     * reach the thread's default handler, and on the phone that ends the process mid-edit: a full disk, a locked or
+     * corrupt database and an I/O error all fail a write that way. The draft is left exactly where it is, so the next
+     * edit writes again; nothing is retried behind the user's back, because a loop on a full disk only burns battery.
+     */
+    private suspend fun saved(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failed: Exception) {
+            saveFailure.value = true
+        }
     }
 
     /** Read the committed row, never the renderer's potentially stale Room-flow snapshot. */
@@ -411,19 +433,24 @@ class ReviewViewModel @Inject constructor(
         draftPolygon.value = emptyMap()
         if (ids.isEmpty() && ((styles.isEmpty() && effects.isEmpty()) || pageId == null)) return
         flushScope.launch(flushDispatcher) {
-            ids.forEach { save(it, on = pageId) }
+            // The screen is already gone when this runs, so nobody is left to catch a failed write: it is caught here.
+            saved { ids.forEach { save(it, on = pageId) } }
             if (pageId != null && (styles.isNotEmpty() || effects.isNotEmpty())) {
                 var replaceChanged = false
-                repo.bubbleList(pageId).forEach { b ->
-                    val style = styles[b.id] ?: b.style
-                    val sfx = effects[b.id] ?: b.sfx
-                    if (style != b.style || sfx != b.sfx) {
-                        repo.updateBubble(b.copy(style = style, sfx = sfx))
-                        if (replaces(b.sfx) != replaces(sfx)) replaceChanged = true
+                saved {
+                    repo.bubbleList(pageId).forEach { b ->
+                        val style = styles[b.id] ?: b.style
+                        val sfx = effects[b.id] ?: b.sfx
+                        if (style != b.style || sfx != b.sfx) {
+                            repo.updateBubble(b.copy(style = style, sfx = sfx))
+                            if (replaces(b.sfx) != replaces(sfx)) replaceChanged = true
+                        }
                     }
                 }
                 // The page left before its clean layer caught up with a Replace: it is cleaned the next time it opens.
-                if (replaceChanged) repo.getPage(pageId)?.let { p -> repo.updatePage(p.copy(stages = StageRules.afterCleanInputChange(p.stages))) }
+                if (replaceChanged) {
+                    saved { repo.getPage(pageId)?.let { p -> repo.updatePage(p.copy(stages = StageRules.afterCleanInputChange(p.stages))) } }
+                }
             }
         }
     }
@@ -492,7 +519,7 @@ class ReviewViewModel @Inject constructor(
         styleSaves[id] = viewModelScope.launch {
             delay(SAVE_DELAY_MS)
             styleSaves.remove(id)
-            saveStyle(id)
+            saved { saveStyle(id) }
         }
     }
 
@@ -524,7 +551,7 @@ class ReviewViewModel @Inject constructor(
         sfxSaves[id] = viewModelScope.launch {
             delay(SAVE_DELAY_MS)
             sfxSaves.remove(id)
-            saveSfx(id)
+            saved { saveSfx(id) }
         }
     }
 
@@ -699,7 +726,11 @@ class ReviewViewModel @Inject constructor(
         if (pageIndex.value < pages.value.size - 1) goToPage(pageIndex.value + 1)
     }
 
-    fun clearFailure() { failure.value = null }
+    /** Dismisses whichever notice is up: a failed translation, a save that did not happen, or both. */
+    fun clearFailure() {
+        failure.value = null
+        saveFailure.value = false
+    }
 
     override fun onCleared() {
         flushAll()

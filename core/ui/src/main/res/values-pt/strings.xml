@@ -1204,6 +1204,7 @@
     <string name="set_trash_days_note">Quanto tempo uma série, um capítulo ou uma página apagados esperam aqui antes de sumir de vez.</string>
     <string name="studio_batch_cost_estimate">≈ %1$d chamadas · %2$d imagens · %3$dk tokens de entrada · %4$dk tokens de saída. É uma estimativa, não um número final.</string>
     <string name="studio_cover_not_written">A capa foi salva no app, mas não pôde ser gravada na pasta do Mihon.</string>
+    <string name="studio_save_failed">Essa edição não foi salva. Ela ainda está aqui, então tente de novo.</string>
     <string name="studio_export_format_cbz">CBZ</string>
     <string name="studio_export_format_zip">ZIP</string>
     <string name="studio_export_no_picker">Nenhum app aqui consegue escolher uma pasta.</string>
