@@ -3,7 +3,6 @@ package com.smnexstudio.panelglass.feature.browser
 import android.app.Presentation
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.SurfaceTexture
 import android.hardware.display.DisplayManager
@@ -142,6 +141,3 @@ class OffscreenRenderer(private val context: Context) {
         const val CAPTURE_TIMEOUT_MS = 2_000L
     }
 }
-
-/** The format the virtual display's surface is created in; a texture the display draws into. */
-internal const val OFFSCREEN_PIXEL_FORMAT = PixelFormat.RGBA_8888

@@ -105,7 +105,6 @@ import com.smnexstudio.panelglass.core.ui.privateBackAction
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.feature.browser.web.NewWindows
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
 @SuppressLint("SetJavaScriptEnabled")
