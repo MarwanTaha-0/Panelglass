@@ -694,6 +694,7 @@
     <string name="memory_add_term">Namen oder Begriff hinzufügen</string>
     <string name="memory_notes_label">Hinweise für die Übersetzung</string>
     <string name="memory_notes_hint">z. B. Ren ist eine Frau. Anreden wie -san beibehalten.</string>
+    <string name="memory_private_read_only">Glossar und Notizen sind im privaten Fenster schreibgeschützt.</string>
     <string name="memory_engine_note">Pronomen und Hinweise nutzen Gemini und die Modelle auf dem Gerät. ML Kit verwendet nur die Namen und Begriffe.</string>
     <string name="memory_term_title">Name oder Begriff</string>
     <string name="memory_term_source">Original, wie auf der Seite</string>

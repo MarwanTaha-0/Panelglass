@@ -55,7 +55,7 @@ jobs:
           plan='.github/validation-plan.txt'
           while read -r module pattern extra || [[ -n "$module" ]]; do
             if [[ -z "$module" || "$module" == \#* ]]; then continue; fi
-            if [[ ! "$module" =~ ^(core|feature):[a-z][a-z0-9-]*$ ||
+            if [[ ! "$module" =~ ^(app|(core|feature):[a-z][a-z0-9-]*)$ ||
                   ! "$pattern" =~ ^[A-Za-z_][A-Za-z0-9_]*([.][A-Za-z_][A-Za-z0-9_]*)*$ || -n "$extra" ||
                   ! -f "${module//:/\/}/build.gradle.kts" ]]; then
               printf 'Invalid validation plan row for module: %s\n' "$module" >&2

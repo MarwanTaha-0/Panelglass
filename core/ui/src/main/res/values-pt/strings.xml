@@ -694,6 +694,7 @@
     <string name="memory_add_term">Adicionar nome ou termo</string>
     <string name="memory_notes_label">Notas para a tradução</string>
     <string name="memory_notes_hint">ex. Ren é uma mulher. Manter honoríficos como -san.</string>
+    <string name="memory_private_read_only">O glossário e as notas são somente para leitura em uma janela privada.</string>
     <string name="memory_engine_note">O Gemini e os modelos no dispositivo usam os pronomes e as notas. O ML Kit usa só os nomes e termos.</string>
     <string name="memory_term_title">Nome ou termo</string>
     <string name="memory_term_source">Original, como na página</string>

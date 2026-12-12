@@ -69,10 +69,11 @@ fun SeriesMemorySheet(
     onDeleteTerm: (GlossaryEntry) -> Unit,
     onNotes: (String) -> Unit,
     onDismiss: () -> Unit,
+    readOnly: Boolean = false,
 ) {
     var draft by remember(scope, notes) { mutableStateOf(notes) }
     var editing by remember { mutableStateOf<GlossaryEntry?>(null) }
-    val close = { onNotes(draft); onDismiss() }
+    val close = { if (!readOnly) onNotes(draft); onDismiss() }
 
     ModalBottomSheet(onDismissRequest = close, containerColor = Tokens.Card, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         // A keyboard over this sheet used to cover the notes field and the Save button under it: the sheet is not
@@ -87,6 +88,10 @@ fun SeriesMemorySheet(
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
 
+            if (readOnly) Text(
+                stringResource(R.string.memory_private_read_only), color = Tokens.InkSoft,
+                modifier = Modifier.padding(top = 8.dp),
+            )
             SectionLabel(stringResource(R.string.memory_terms), Modifier.padding(top = 6.dp, bottom = 4.dp), inset = 0.dp)
             if (terms.isEmpty()) {
                 Text(stringResource(R.string.memory_empty), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = Tokens.InkSoft)
@@ -94,15 +99,15 @@ fun SeriesMemorySheet(
             } else TokenCard {
                 terms.forEachIndexed { i, t ->
                     if (i > 0) CardDivider()
-                    TermRow(t, onEdit = { editing = t }, onDelete = { onDeleteTerm(t) })
+                    TermRow(t, readOnly, onEdit = { editing = t }, onDelete = { onDeleteTerm(t) })
                 }
             }
             Spacer(Modifier.height(8.dp))
-            DashedRow(stringResource(R.string.memory_add_term), onClick = { editing = GlossaryEntry(seriesKey = "", source = "", target = "") })
+            if (!readOnly) DashedRow(stringResource(R.string.memory_add_term), onClick = { editing = GlossaryEntry(seriesKey = "", source = "", target = "") })
 
             SectionLabel(stringResource(R.string.memory_notes_label), Modifier.padding(top = 6.dp, bottom = 4.dp), inset = 0.dp)
             OutlinedTextField(
-                value = draft, onValueChange = { draft = it.take(TranslationNotes.MAX_CHARS) },
+                value = draft, readOnly = readOnly, onValueChange = { draft = it.take(TranslationNotes.MAX_CHARS) },
                 placeholder = { Text(stringResource(R.string.memory_notes_hint)) },
                 minLines = 3, maxLines = 6,
                 supportingText = { Text(numberedString(R.string.memory_notes_counter, draft.length, TranslationNotes.MAX_CHARS)) },
@@ -113,7 +118,7 @@ fun SeriesMemorySheet(
                 color = Tokens.InkSoft, modifier = Modifier.padding(top = 4.dp),
             )
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
-                PrimaryPill(stringResource(R.string.action_save).uppercase(), letterSpaced = true, onClick = close)
+                PrimaryPill(stringResource(if (readOnly) R.string.action_close else R.string.action_save).uppercase(), letterSpaced = true, onClick = close)
             }
         }
     }
@@ -129,8 +134,8 @@ fun SeriesMemorySheet(
 }
 
 @Composable
-private fun TermRow(t: GlossaryEntry, onEdit: () -> Unit, onDelete: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onEdit).padding(start = 14.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun TermRow(t: GlossaryEntry, readOnly: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
+    Row(Modifier.fillMaxWidth().then(if (readOnly) Modifier else Modifier.clickable(onClick = onEdit)).padding(start = 14.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(t.target, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(t.source, fontFamily = Jakarta, fontSize = 12.5.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -139,7 +144,7 @@ private fun TermRow(t: GlossaryEntry, onEdit: () -> Unit, onDelete: () -> Unit) 
             t.pronoun.label(), fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 12.sp, color = Tokens.AccentText,
             modifier = Modifier.padding(start = 8.dp),
         )
-        IconButton(onClick = onDelete) {
+        if (!readOnly) IconButton(onClick = onDelete) {
             Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.action_delete), tint = Tokens.InkFaint, modifier = Modifier.size(20.dp))
         }
     }

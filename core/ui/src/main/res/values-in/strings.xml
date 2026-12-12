@@ -678,6 +678,7 @@
     <string name="memory_add_term">Tambah nama atau istilah</string>
     <string name="memory_notes_label">Catatan untuk penerjemah</string>
     <string name="memory_notes_hint">mis. Ren seorang perempuan. Pertahankan sapaan seperti -san.</string>
+    <string name="memory_private_read_only">Glosarium dan catatan hanya dapat dibaca di jendela privat.</string>
     <string name="memory_engine_note">Kata ganti dan catatan dipakai oleh Gemini dan model di perangkat. ML Kit hanya memakai nama dan istilah.</string>
     <string name="memory_term_title">Nama atau istilah</string>
     <string name="memory_term_source">Asli, seperti di halaman</string>

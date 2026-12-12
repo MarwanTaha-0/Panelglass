@@ -645,6 +645,7 @@ fun ReaderScreen(
             seriesTerms = seriesTerms,
             seriesNotes = seriesNotes,
             seriesSheetOpen = seriesSheet,
+            privateWindow = initialPrivate,
             onSeriesSheet = { seriesSheet = it },
         )
     }
@@ -762,6 +763,7 @@ private fun ReaderBottomBar(
     seriesTerms: List<GlossaryEntry>,
     seriesNotes: String,
     seriesSheetOpen: Boolean,
+    privateWindow: Boolean,
     onSeriesSheet: (Boolean) -> Unit,
 ) {
     val screen by vm.screen.collectAsStateWithLifecycle()
@@ -803,6 +805,7 @@ private fun ReaderBottomBar(
             scope = ui.config?.seriesKey.orEmpty(), terms = seriesTerms, notes = seriesNotes,
             onSaveTerm = vm::saveTerm, onDeleteTerm = vm::deleteTerm, onNotes = vm::saveSeriesNotes,
             onDismiss = { onSeriesSheet(false); vm.seriesSheetClosed() },
+            readOnly = privateWindow,
         )
         // Both states keep one height: a bar that changes height resizes the WebView, and a reader that centres
         // its page (bilibili) then moves the art under patches already made (11 px on a phone: the first

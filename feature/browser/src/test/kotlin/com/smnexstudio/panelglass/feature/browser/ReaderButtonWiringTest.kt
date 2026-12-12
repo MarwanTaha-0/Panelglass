@@ -1,13 +1,16 @@
 package com.smnexstudio.panelglass.feature.browser
 
 import android.content.Context
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.ui.SeriesMemorySheet
 import com.smnexstudio.panelglass.core.engine.mt.PageTranslator
 import com.smnexstudio.panelglass.core.engine.mt.PairTranslator
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -61,6 +64,18 @@ class ReaderButtonWiringTest {
         assertEquals(1, compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().size)
         compose.onNodeWithContentDescription(dismiss).performClick()
         assertEquals(1, dismisses)
+    }
+
+    @Test fun privateGlossaryExplainsItIsReadOnlyAndDoesNotOfferEdits() {
+        var writes = 0
+        compose.setContent {
+            SeriesMemorySheet("series", emptyList(), "notes", { writes++ }, { writes++ }, { writes++ }, {}, readOnly = true)
+        }
+        compose.onNodeWithText(context.getString(UiR.string.memory_private_read_only)).assertExists()
+        compose.onNodeWithText(context.getString(UiR.string.memory_add_term)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(UiR.string.action_save).uppercase()).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(UiR.string.action_close).uppercase()).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(0, writes)
     }
 
     @Test fun closingTheTranslateBarDoesNotCallRestore() = runTest {
