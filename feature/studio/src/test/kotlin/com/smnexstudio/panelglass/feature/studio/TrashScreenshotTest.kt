@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.feature.studio
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -46,6 +48,12 @@ class TrashScreenshotTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     private class Rig(val repo: StudioRepository, val db: PanelglassDb, val root: File)
+
+    /** The list the two entry frames are about: the trash's own entries, once the screen has read them. */
+    private val entriesLoaded: (TrashViewModel) -> Boolean = { it.entries.value.isNotEmpty() }
+
+    /** The sweep the screen runs on open, once it has landed: the swept frame is about what it removed. */
+    private val swept: (TrashViewModel) -> Boolean = { !it.sweep.value.isEmpty }
 
     private fun rig(): Rig {
         val root = File(context.filesDir, "trash-shots").apply { deleteRecursively() }
@@ -81,7 +89,7 @@ class TrashScreenshotTest {
 
     @Test
     @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
-    fun aSeriesAndAChapterWaitInTheTrash() = capture("trash-entries-en") {
+    fun aSeriesAndAChapterWaitInTheTrash() = capture("trash-entries-en", ready = entriesLoaded) {
         val rig = rig()
         val repo = rig.repo
         val mangaId = repo.series("Solo Leveling")
@@ -94,7 +102,7 @@ class TrashScreenshotTest {
 
     @Test
     @Config(qualifiers = "ar-rEG-ldrtl-w411dp-h914dp-xxhdpi")
-    fun aSeriesAndAChapterWaitInTheTrashRightToLeft() = capture("trash-entries-ar") {
+    fun aSeriesAndAChapterWaitInTheTrashRightToLeft() = capture("trash-entries-ar", ready = entriesLoaded) {
         val rig = rig()
         val repo = rig.repo
         val mangaId = repo.series("Solo Leveling")
@@ -108,7 +116,7 @@ class TrashScreenshotTest {
     /** The limits ran: the entry they removed is named at the top with the limit that took it. */
     @Test
     @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
-    fun whatTheLimitsRemovedIsNamedAtTheTop() = capture("trash-swept-en") {
+    fun whatTheLimitsRemovedIsNamedAtTheTop() = capture("trash-swept-en", ready = swept) {
         val rig = rig()
         val repo = rig.repo
         val mangaId = repo.series("Solo Leveling", chapters = 1, pages = 2)
@@ -119,8 +127,24 @@ class TrashScreenshotTest {
         TrashViewModel(repo)
     }
 
-    private fun capture(name: String, vm: () -> TrashViewModel) {
+    /**
+     * The frame the screen draws, composed from the state it ends at.
+     *
+     * [ready] is the screen's own state, waited for rather than slept at: opening the trash sweeps it and reads it back,
+     * and both land after the view model is built. A frame composed first was drawn from the trash as it was before the
+     * sweep - a picture named for the entries showing an empty trash, or the swept card missing from the picture meant to
+     * show it - and the list could change size under a measure already in flight, which is the lazy list's
+     * IndexOutOfBoundsException, "Index 2, size 2" out of its interval list. The main looper is this thread, so it is
+     * pumped rather than slept on: nothing the view model does lands until it is.
+     */
+    private fun capture(name: String, ready: (TrashViewModel) -> Boolean = { true }, vm: () -> TrashViewModel) {
         val viewModel = vm()
+        val deadline = System.nanoTime() + 10_000_000_000L
+        while (!ready(viewModel)) {
+            check(System.nanoTime() < deadline) { "$name was drawn before the trash reached the state it draws" }
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
         compose.setContent {
             LocalizedFrame {
                 Box(Modifier.fillMaxSize().background(Color(0xFFF7F6F2))) { TrashScreen(onBack = {}, vm = viewModel) }
