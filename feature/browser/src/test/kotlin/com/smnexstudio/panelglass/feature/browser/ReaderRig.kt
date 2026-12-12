@@ -215,7 +215,14 @@ internal class ReaderRig(private val context: Context) {
      *
      * A test that cares where the text is replaces [text]; one that cares about the read uses [calls].
      */
-    internal class OneLineDetector(var text: String = "hello") : TextDetector {
+    /**
+     * One line of Japanese over the middle of whatever page it is given.
+     *
+     * Japanese, not Latin: the rig's tests translate JA to AR, and a pipeline that finds Latin text in a Japanese page
+     * has a reason to leave it alone - so a Latin line here proved the reader never asked the model, which is what the
+     * scan budget test reported as "120 detections, 0 model calls".
+     */
+    internal class OneLineDetector(var text: String = "テスト") : TextDetector {
         var calls = 0
         override suspend fun detect(bitmap: Bitmap, lang: Lang): List<TextLine> {
             calls++
