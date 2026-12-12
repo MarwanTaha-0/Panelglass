@@ -377,19 +377,8 @@ class ReviewViewModel @Inject constructor(
         if (record) record(Edit(undo = { putTexts(b) }, redo = { putTexts(after) }))
     }
 
-    /**
-     * Bubble [id] as the save must see it: from the page on screen when that is still [on], else from [on]'s own rows,
-     * because the page on screen by then belongs to another page's bubbles.
-     */
-    private suspend fun bubbleOn(id: Long, on: Long?): Bubble? {
-        val pageNow = page.value?.id
-        if (on == null || on == pageNow) bubbles.value.firstOrNull { it.id == id }?.let { return it }
-        // The page it was typed on is not the page on screen: read that page's rows, and if they no longer hold the
-        // bubble, ask for it by its own id. A save that cannot find its row drops what was typed without a word, and the
-        // id is the one thing about the bubble that no page turn can change.
-        on?.let { pid -> repo.bubbleList(pid).firstOrNull { it.id == id } }?.let { return it }
-        return repo.bubble(id)
-    }
+    /** Read the committed row, never the renderer's potentially stale Room-flow snapshot. */
+    private suspend fun bubbleOn(id: Long, on: Long?): Bubble? = repo.bubble(id)?.takeIf { on == null || it.pageId == on }
 
     /** Puts [b]'s texts back (undo / redo of a text edit), dropping any draft that would hide them. */
     private suspend fun putTexts(b: Bubble) {
@@ -439,8 +428,8 @@ class ReviewViewModel @Inject constructor(
         }
     }
 
-    private suspend fun current(id: Long): Bubble? =
-        bubbles.value.firstOrNull { it.id == id } ?: page.value?.id?.let { pid -> repo.bubbleList(pid).firstOrNull { it.id == id } }
+    // These reads are the base of database writes and undo snapshots, so the flow is only for display.
+    private suspend fun current(id: Long): Bubble? = repo.bubble(id)
 
     // ---- bubble edits (each one undoable) ------------------------------------------------------
 
@@ -576,25 +565,15 @@ class ReviewViewModel @Inject constructor(
     /** [update] applied to every live bubble of the page, as one undo step. */
     fun setStyleForAll(update: (BubbleStyle) -> BubbleStyle) = viewModelScope.launch {
         saveStyles()
-        var before = bubbles.value.filter { !it.ignored }
-        var after = before.map { it.copy(style = update(it.style)) }.filterIndexed { i, b -> b.style != before[i].style }
-        if (after.isEmpty()) {
-            // Nothing to change, by the list this view model is holding - which can be the list from before the write it
-            // made a moment ago: [bubbles] is the page's own Room flow and re-emits a beat after every write. Asking the
-            // page again is what tells "it is already like that" apart from "the list has not caught up yet", and a tick
-            // that lands inside that window used to be dropped without a word: the slider moved and the page did not.
-            // The fresh list is what the write and the undo step are both built from, so a step that starts in this
-            // window undoes to the state the page really held.
-            // The page id comes from the bubbles themselves when the page flow has not caught up either: bailing out
-            // here dropped a tick without a word, and a drag that loses a tick is a slider that moved over nothing.
-            val pageId = page.value?.id ?: bubbles.value.firstOrNull()?.pageId ?: return@launch
-            before = repo.bubbleList(pageId).filter { !it.ignored }
-            after = before.map { it.copy(style = update(it.style)) }.filterIndexed { i, b -> b.style != before[i].style }
-            if (after.isEmpty()) return@launch
-        }
+        // The renderer's flow may still show rows from before typing. Build this whole-page change and its undo
+        // snapshot from the committed page; do not write an earlier copy of the text back with the new style.
+        val pageId = page.value?.id ?: bubbles.value.firstOrNull()?.pageId ?: return@launch
+        val before = repo.bubbleList(pageId).filter { !it.ignored }
+        val after = before.map { it.copy(style = update(it.style)) }.filterIndexed { i, b -> b.style != before[i].style }
+        if (after.isEmpty()) return@launch
         val ids = after.map { it.id }.toSet()
         val was = before.filter { it.id in ids }
-        after.forEach { repo.updateBubble(it) }
+        after.forEach { b -> current(b.id)?.let { repo.updateBubble(it.copy(style = b.style)) } }
         record(Edit(
             undo = { was.forEach { b -> current(b.id)?.let { repo.updateBubble(it.copy(style = b.style)) } } },
             redo = { after.forEach { b -> current(b.id)?.let { repo.updateBubble(it.copy(style = b.style)) } } },
@@ -677,7 +656,7 @@ class ReviewViewModel @Inject constructor(
         try {
             failure.value = translator.retranslateBubble(id, pageId)
             draftTranslation.update { it - id }
-            val after = repo.bubbleList(pageId).firstOrNull { it.id == id }
+            val after = repo.bubble(id)
             if (before != null && after != null && after.translatedText != before.translatedText) {
                 record(Edit(undo = { putTexts(before) }, redo = { putTexts(after) }))
             }

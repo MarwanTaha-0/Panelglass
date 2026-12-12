@@ -220,6 +220,47 @@ class ReviewSavingTest {
         assertEquals(TranslationOwner.EDITED, restored.translationOwner)
     }
 
+    @Test fun styleAndPolygonEditsPreserveImmediatelyPrecedingTyping() = runBlocking<Unit> {
+        val vm = vm(chapter(1))
+        val original = bubbleOf(vm)
+        vm.editTranslation(original.id, "typed right before style")
+        scheduler.advanceTimeBy(ReviewViewModel.SAVE_DELAY_MS); scheduler.runCurrent()
+        storedBecomes(original, "typed right before style")
+        vm.setStyle(original.id, original.style.copy(bold = true))
+        scheduler.advanceTimeBy(ReviewViewModel.SAVE_DELAY_MS); scheduler.runCurrent()
+        withTimeout(10_000) { while (!stored(original).style.bold) delay(10) }
+        assertEquals("style must not roll back typing", "typed right before style", stored(original).translatedText)
+
+        vm.editTranslation(original.id, "typed right before shape")
+        scheduler.advanceTimeBy(ReviewViewModel.SAVE_DELAY_MS); scheduler.runCurrent()
+        storedBecomes(original, "typed right before shape")
+        val polygon = original.polygon.map { it.copy(x = it.x + 3f) }
+        vm.setPolygon(original.id, polygon).join()
+        val saved = stored(original)
+        assertEquals(polygon, saved.polygon)
+        assertTrue(saved.style.bold)
+        assertEquals("geometry must not roll back typing", "typed right before shape", saved.translatedText)
+        assertEquals(TranslationOwner.EDITED, saved.translationOwner)
+    }
+
+    @Test fun applyingAStyleToEveryBubblePreservesImmediatelyPrecedingTyping() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val page = repo.pageList(ch).single()
+        val edited = repo.bubbleList(page.id).single()
+        val other = repo.addBubble(edited.copy(order = 1, translatedText = "another bubble"))
+        val vm = vm(ch)
+        withTimeout(10_000) { vm.bubbles.first { it.size == 2 } }
+        vm.editTranslation(edited.id, "typing before Apply to Every")
+        scheduler.advanceTimeBy(ReviewViewModel.SAVE_DELAY_MS); scheduler.runCurrent()
+        storedBecomes(edited, "typing before Apply to Every")
+        vm.setStyleForAll { it.copy(bold = true) }.join()
+        val rows = repo.bubbleList(page.id).associateBy { it.id }
+        assertTrue("the style change reached both bubbles", rows.values.all { it.style.bold })
+        assertEquals("typing before Apply to Every", rows.getValue(edited.id).translatedText)
+        assertEquals(TranslationOwner.EDITED, rows.getValue(edited.id).translationOwner)
+        assertEquals("another bubble", rows.getValue(other).translatedText)
+    }
+
     @Test fun redoingAnAddedBubbleStillFindsItForTheFollowingTextEdit() = runBlocking<Unit> {
         val chapter = chapter(1)
         val vm = vm(chapter)
