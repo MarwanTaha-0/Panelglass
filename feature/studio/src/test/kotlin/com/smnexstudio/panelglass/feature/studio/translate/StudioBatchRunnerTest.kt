@@ -1381,6 +1381,10 @@ class StudioBatchRunnerTest {
         runner.start(listOf(first))
         withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
         val ended = runner.queue.value!!.startedAt
+        // The row reads RUNNING before the page reaches the gate, so the batch has to be held there before the press is
+        // set up: the gate hands its second door to every pause that arrives after the first door opens, and a pause
+        // that arrived late would take that door and never let the batch end, which is the handover this test is about.
+        withTimeout(10_000) { translator.runs.first { it[first]?.paused == PauseReason.USER } }
 
         runner.start(listOf(second))
         withTimeout(10_000) { runner.waiting.first { list -> list.any { q -> q.items.any { it.chapterId == second } } } }
