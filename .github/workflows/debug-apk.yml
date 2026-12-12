@@ -21,12 +21,10 @@ permissions:
   contents: read
 
 concurrency:
-  # One group per commit, so a push can neither cancel nor displace another commit's run: every commit on this branch
-  # gets its own verdict. A group per branch was not enough, because GitHub cancels a *pending* run when a newer one is
-  # queued in the same group, even with cancel-in-progress false, which left commits cancelled rather than verified.
-  # Runner minutes are free on a public repository, so running them side by side costs nothing.
-  group: debug-apk-${{ github.sha }}
+  # The validation branch shares this lock. Keep pending runs queued instead of replacing their verdicts.
+  group: panelglass-mihon-validation
   cancel-in-progress: false
+  queue: max
 
 jobs:
   apk:
