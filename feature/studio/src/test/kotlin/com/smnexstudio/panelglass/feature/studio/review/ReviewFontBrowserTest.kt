@@ -9,7 +9,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import com.smnexstudio.panelglass.core.model.BubbleStyle
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.ui.R as UiR
@@ -44,7 +44,10 @@ class ReviewFontBrowserTest {
         // how the click below proves the browser opened. The first version asserted that a label containing "Auto ·"
         // had gone, which was true of nothing: the browser shows the same label in its own rows, so the check could not
         // tell the two screens apart and failed on the browser's copy.
-        compose.onNodeWithText("$auto ·", substring = true).performClick()
+        // The node's own click, not an injected touch: under Robolectric an injected touch misses a panel that is
+        // still settling, which is the trap the settings tests documented. performClick found the label, touched it,
+        // and nothing opened (quick #30 timed out waiting for the browser).
+        compose.onNodeWithText("$auto ·", substring = true).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(back).fetchSemanticsNodes().isNotEmpty() }
         val autoRows = compose.onAllNodesWithText(auto).fetchSemanticsNodes()
         assertTrue("the Auto row is on screen in the browser", autoRows.isNotEmpty())

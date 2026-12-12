@@ -909,6 +909,8 @@
     <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
     <string name="reader_hidden_window">Siapkan halaman ini di jendela tersembunyi</string>
     <string name="reader_hidden_window_refused">Situs ini tidak bisa digambar di jendela tersembunyi</string>
+    <string name="reader_hidden_window_queued">Akan diuji pada terjemahan berikutnya</string>
+    <string name="reader_hidden_window_testing">Menguji jendela tersembunyi…</string>
     <string name="reader_webview_update">Memperbarui WebView memberi jendela profilnya sendiri.</string>
     <string name="reader_webview_update_action">Perbarui</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
