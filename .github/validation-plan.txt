@@ -1,5 +1,2 @@
-feature:browser com.smnexstudio.panelglass.feature.browser.PrivateWipePendingTest
-feature:browser com.smnexstudio.panelglass.feature.browser.WebBrowsingDataTest
-feature:settings com.smnexstudio.panelglass.feature.settings.TestViewModelsTest
-feature:studio com.smnexstudio.panelglass.feature.studio.export.ExportViewModelTest
-feature:studio com.smnexstudio.panelglass.feature.studio.translate.StudioBatchRunnerTest
+feature:studio com.smnexstudio.panelglass.feature.studio.source.BatchProgressSheetTest
+feature:studio com.smnexstudio.panelglass.feature.studio.source.GatePlanTest
