@@ -946,7 +946,7 @@
     <string name="set_page_gap_seconds">%1$d s</string>
     <string name="set_page_gap_note">A batch waits this long when it pauses between pages, which keeps the phone cooler. A chapter you start yourself is never held.</string>
     <string name="set_page_gap_every">Every how many pages</string>
-    <string name="set_page_gap_every_note">The pause comes after this many pages, so 5 pages and 1 second is one pause instead of five. The last page of a chapter is never followed by one.</string>
+    <string name="set_page_gap_every_note">Note: each of the three stages, in order (read, translate, draw), works through the full page count.\nSo the working count of pages is three times the real one.</string>
     <string name="set_export">Export</string>
     <string name="set_export_folder">Default folder</string>
     <string name="set_export_folder_note">Each manga can pick its own</string>

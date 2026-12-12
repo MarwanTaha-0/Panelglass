@@ -825,7 +825,7 @@
     <string name="set_page_gap_seconds">%1$d s</string>
     <string name="set_page_gap_note">Un lotto attende questo tempo quando fa una pausa tra le pagine, mantenendo il telefono più fresco. Un capitolo avviato da te non viene mai fermato.</string>
     <string name="set_page_gap_every">Ogni quante pagine</string>
-    <string name="set_page_gap_every_note">La pausa arriva dopo questo numero di pagine: 5 pagine e 1 secondo sono una pausa invece di cinque. Dopo l\'ultima pagina di un capitolo non arriva mai.</string>
+    <string name="set_page_gap_every_note">Nota: ognuna delle tre fasi, in ordine (lettura, traduzione, disegno), lavora sul numero completo di pagine.\nQuindi il numero di pagine su cui si lavora è tre volte quello reale.</string>
     <string name="set_export">Esportazione</string>
     <string name="set_export_folder">Cartella predefinita</string>
     <string name="set_export_folder_note">Ogni manga può sceglierne una propria</string>

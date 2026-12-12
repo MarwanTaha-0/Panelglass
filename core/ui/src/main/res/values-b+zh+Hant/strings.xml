@@ -809,7 +809,7 @@
     <string name="set_page_gap_seconds">%1$d 秒</string>
     <string name="set_page_gap_note">批次在頁與頁之間暫停時等這麼久，手機更涼。你自己啟動的章節不會等待。</string>
     <string name="set_page_gap_every">每隔多少頁</string>
-    <string name="set_page_gap_every_note">暫停發生在這個頁數之後，所以 5 頁加 1 秒是一次暫停，而不是五次。章節的最後一頁之後不會有暫停。</string>
+    <string name="set_page_gap_every_note">注意：三個階段（讀取、翻譯、繪製）按順序各自處理完整的頁數。\n所以實際工作的頁數是真實頁數的三倍。</string>
     <string name="set_export">匯出</string>
     <string name="set_export_folder">預設資料夾</string>
     <string name="set_export_folder_note">每部漫畫都可以選擇自己的資料夾</string>

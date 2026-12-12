@@ -809,7 +809,7 @@
     <string name="set_page_gap_seconds">%1$d dtk</string>
     <string name="set_page_gap_note">Batch menunggu selama ini saat berhenti di antara halaman, sehingga ponsel lebih dingin. Bab yang kamu mulai sendiri tidak pernah ditahan.</string>
     <string name="set_page_gap_every">Setiap berapa halaman</string>
-    <string name="set_page_gap_every_note">Jeda datang setelah sekian halaman, jadi 5 halaman dan 1 detik berarti satu jeda, bukan lima. Halaman terakhir sebuah bab tidak pernah diikuti jeda.</string>
+    <string name="set_page_gap_every_note">Catatan: ketiga tahap secara berurutan (baca, terjemah, gambar) mengerjakan jumlah halaman penuh.\nJadi jumlah halaman yang dikerjakan tiga kali jumlah sebenarnya.</string>
     <string name="set_export">Ekspor</string>
     <string name="set_export_folder">Folder bawaan</string>
     <string name="set_export_folder_note">Tiap manga bisa memilih sendiri</string>

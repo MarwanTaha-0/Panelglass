@@ -809,7 +809,7 @@
     <string name="set_page_gap_seconds">%1$d 秒</string>
     <string name="set_page_gap_note">バッチがページの合間に休むとき、これだけ待ちます。端末が熱くなりにくくなります。自分で開始した章は停止しません。</string>
     <string name="set_page_gap_every">何ページごと</string>
-    <string name="set_page_gap_every_note">休むのはこのページ数のあとです。5ページと1秒なら、5回ではなく1回休みます。章の最後のページのあとには休みません。</string>
+    <string name="set_page_gap_every_note">注意：3つの段階（読み取り、翻訳、描画）は順番に、全ページ数を処理します。\nそのため、作業上のページ数は実際の3倍になります。</string>
     <string name="set_export">書き出し</string>
     <string name="set_export_folder">既定のフォルダー</string>
     <string name="set_export_folder_note">マンガごとに選べます</string>

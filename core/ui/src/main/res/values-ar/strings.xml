@@ -912,7 +912,7 @@
     <string name="set_page_gap_seconds">%1$d ث</string>
     <string name="set_page_gap_note">تنتظر الدفعة هذه المدة عند الوقوف بين الصفحات، فيبقى الهاتف أبرد. الفصل الذي تبدأه بنفسك لا يتوقف أبدًا.</string>
     <string name="set_page_gap_every">كل كام صفحة</string>
-    <string name="set_page_gap_every_note">تأتي الوقفة بعد هذا العدد من الصفحات، فـ 5 صفحات و1 ثانية تعني وقفة واحدة بدل خمس. آخر صفحة في الفصل لا تأتي بعدها وقفة أبدًا.</string>
+    <string name="set_page_gap_every_note">ملحوظة، في كل مرحلة من الثلاثة بالترتيب (قراءة، ترجمة، رسم) يتم التعامل مع العدد الكامل للصفحات.\nلذا فإن العدد الوظيفي للصفحات ثلاثة أمثال العدد الحقيقي.</string>
     <string name="set_export">التصدير</string>
     <string name="set_export_folder">المجلد الافتراضي</string>
     <string name="set_save_format_title">صيغة الحفظ</string>

@@ -825,7 +825,7 @@
     <string name="set_page_gap_seconds">%1$d s</string>
     <string name="set_page_gap_note">Un lote espera este tiempo cuando hace una pausa entre páginas, lo que mantiene el teléfono más frío. Un capítulo que inicias tú nunca se detiene.</string>
     <string name="set_page_gap_every">Cada cuántas páginas</string>
-    <string name="set_page_gap_every_note">La pausa llega después de estas páginas, así que 5 páginas y 1 segundo son una pausa en vez de cinco. Tras la última página de un capítulo nunca hay una.</string>
+    <string name="set_page_gap_every_note">Nota: cada una de las tres etapas, en orden (leer, traducir, dibujar), trabaja con el número completo de páginas.\nAsí que el número de páginas con el que se trabaja es tres veces el real.</string>
     <string name="set_export">Exportar</string>
     <string name="set_export_folder">Carpeta predeterminada</string>
     <string name="set_export_folder_note">Cada manga puede elegir la suya</string>

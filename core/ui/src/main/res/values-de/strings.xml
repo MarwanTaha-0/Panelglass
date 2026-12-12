@@ -825,7 +825,7 @@
     <string name="set_page_gap_seconds">%1$d s</string>
     <string name="set_page_gap_note">Eine Stapelverarbeitung wartet so lange, wenn sie zwischen zwei Seiten innehält, das hält das Telefon kühler. Ein Kapitel, das du selbst startest, wird nie angehalten.</string>
     <string name="set_page_gap_every">Nach wie vielen Seiten</string>
-    <string name="set_page_gap_every_note">Die Pause kommt nach so vielen Seiten: 5 Seiten und 1 Sekunde sind also eine Pause statt fünf. Nach der letzten Seite eines Kapitels kommt keine.</string>
+    <string name="set_page_gap_every_note">Hinweis: Jede der drei Stufen (Lesen, Übersetzen, Zeichnen) arbeitet der Reihe nach die volle Seitenzahl ab.\nDie gerechnete Seitenzahl ist also dreimal so hoch wie die echte.</string>
     <string name="set_export">Export</string>
     <string name="set_export_folder">Standardordner</string>
     <string name="set_export_folder_note">Jeder Manga kann einen eigenen wählen</string>
