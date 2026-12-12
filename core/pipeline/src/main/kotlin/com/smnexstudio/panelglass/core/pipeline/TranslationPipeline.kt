@@ -149,6 +149,12 @@ class TranslationPipeline @Inject constructor(
          * timeout under it has had its say.
          */
         timeoutMs: Long? = null,
+        /**
+         * Parts of the image that are not the page: what the app itself drew over it (the patches already on screen, the
+         * status disc). Left out of the cache key, so the same page hashes the same on every capture instead of
+         * changing every time a patch lands - which is what kept the viewport cache from ever being hit.
+         */
+        hashIgnore: List<IntRect> = emptyList(),
         onPatch: (Patch) -> Unit,
     ): Result<PageResult> = withContext(Dispatchers.Default) {
         val started = System.currentTimeMillis()
@@ -156,7 +162,9 @@ class TranslationPipeline @Inject constructor(
         // land in the shared sfx table, which outlives the window. Every other window keeps his choice.
         val effective = if (privatePage) cfg.copy(sfxMode = SfxMode.SKIP) else cfg
         try {
-            Result.success(run(source, effective, imageId, priorContext, onStage, onPatch, started, roi, bypassCache, fonts, privatePage, timeoutMs))
+            Result.success(
+                run(source, effective, imageId, priorContext, onStage, onPatch, started, roi, bypassCache, fonts, privatePage, timeoutMs, hashIgnore),
+            )
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: EngineException) {
@@ -199,14 +207,14 @@ class TranslationPipeline @Inject constructor(
         source: ImageSource, baseCfg: TranslateConfig, imageId: String, priorContext: List<ContextPair>,
         onStage: (Stage) -> Unit, onPatch: (Patch) -> Unit, started: Long,
         roi: RegionOfInterest? = null, bypassCache: Boolean = false, fonts: RoleFonts? = null,
-        privatePage: Boolean = false, timeoutMs: Long? = null,
+        privatePage: Boolean = false, timeoutMs: Long? = null, hashIgnore: List<IntRect> = emptyList(),
     ): PageResult {
         // ---- cache -------------------------------------------------------------------------
         onStage(Stage.CACHE)
         // Always a viewport snapshot: the reader's PixelCopy of the WebView, never a downloaded page.
         val native = (source as? ImageSource.Native)?.handle as? Bitmap ?: throw IllegalArgumentException("Unreadable image source")
         val cfg = series.resolve(baseCfg)
-        val hash = nativeHash(native)
+        val hash = nativeHash(native, hashIgnore)
         // The per-type fonts are part of what a patch is drawn with, so a page rendered with another caption font is not
         // served from the cache entry of the page before it. With no per-type choice the key is the single font it always
         // was: [PatchCache.key] reads null as Auto, and a page that names no font must keep saying Auto rather than the
@@ -603,24 +611,40 @@ class TranslationPipeline @Inject constructor(
          * stepped over a page's art often enough for two pages of one size to hash alike, which served one page's
          * patches on the other.
          */
-        fun nativeHash(bmp: Bitmap): String {
+        fun nativeHash(bmp: Bitmap, ignore: List<IntRect> = emptyList()): String {
             val md = MessageDigest.getInstance("SHA-256")
             md.update(bmp.width.toString().toByteArray()); md.update(bmp.height.toString().toByteArray())
             val step = maxOf(1, bmp.height / HASH_ROWS)
             val row = IntArray(bmp.width)
-            val bytes = ByteArray(bmp.width * 4)
             var y = 0
             while (y < bmp.height) {
                 bmp.getPixels(row, 0, bmp.width, 0, y, bmp.width, 1)
-                for (k in row.indices) {
-                    val p = row[k]
-                    bytes[k * 4] = (p shr 16).toByte(); bytes[k * 4 + 1] = (p shr 8).toByte()
-                    bytes[k * 4 + 2] = p.toByte(); bytes[k * 4 + 3] = (p ushr 24).toByte()
-                }
-                md.update(bytes)
+                md.update(rowBytes(row, y, ignore))
                 y += step
             }
             return md.digest().joinToString("") { "%02x".format(it) }
         }
+
+        /**
+         * One sampled row as the bytes the hash reads, with everything inside [ignore] written as [IGNORED_PIXEL].
+         *
+         * The ignored parts are the app's own drawing over the page. Leaving them in made one viewport hash differently
+         * on every capture - the patches and the status disc differ each time - so the patch cache, which is keyed by
+         * this hash, could never serve a viewport it had already translated. What the page itself draws is still hashed
+         * in full, so two different pages still hash apart.
+         */
+        internal fun rowBytes(row: IntArray, y: Int, ignore: List<IntRect>): ByteArray {
+            val covered = if (ignore.isEmpty()) emptyList() else ignore.filter { y >= it.top && y < it.bottom }
+            val bytes = ByteArray(row.size * 4)
+            for (k in row.indices) {
+                val p = if (covered.any { k >= it.left && k < it.right }) IGNORED_PIXEL else row[k]
+                bytes[k * 4] = (p shr 16).toByte(); bytes[k * 4 + 1] = (p shr 8).toByte()
+                bytes[k * 4 + 2] = p.toByte(); bytes[k * 4 + 3] = (p ushr 24).toByte()
+            }
+            return bytes
+        }
+
+        /** What an ignored pixel reads as in the hash: a constant, so nothing drawn there can change it. */
+        private const val IGNORED_PIXEL = 0
     }
 }
