@@ -126,7 +126,7 @@ internal fun SfxPanel(
         PanelLabel(stringResource(UiR.string.studio_sfx_shape))
         val size = kotlin.math.sqrt(t.scaleX * t.scaleY)
         val stretch = t.scaleX / t.scaleY
-        LabeledSlider(stringResource(UiR.string.studio_sfx_size), size, 0.3f..3f, "${(size * 100).roundToInt()}%") { s ->
+        LabeledSlider(stringResource(UiR.string.studio_sfx_size), size, sfxSizeTrack(size), "${(size * 100).roundToInt()}%") { s ->
             onEdit(edit.copy(transform = t.copy(scaleX = s * kotlin.math.sqrt(stretch), scaleY = s / kotlin.math.sqrt(stretch))))
         }
         LabeledSlider(stringResource(UiR.string.studio_sfx_stretch), stretch, 0.5f..2f, "${(stretch * 100).roundToInt()}%") { r ->
@@ -180,3 +180,10 @@ private fun PresetChip(text: String, on: Boolean, isChoice: Boolean = false, onC
 private fun LabeledSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, shown: String, onChange: (Float) -> Unit) =
     ValueSlider(label, shown, value, range, onChange)
 
+
+/** Use the canvas handle's size limits. Keep an old out-of-range edit visible without clamping it on open. */
+internal fun sfxSizeTrack(size: Float): ClosedFloatingPointRange<Float> =
+    minOf(SFX_MIN_SCALE, size)..maxOf(SFX_MAX_SCALE, size)
+
+internal const val SFX_MIN_SCALE = 0.2f
+internal const val SFX_MAX_SCALE = 4f
