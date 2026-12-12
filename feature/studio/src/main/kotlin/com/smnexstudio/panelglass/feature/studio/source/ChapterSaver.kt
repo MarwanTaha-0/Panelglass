@@ -5,6 +5,7 @@ import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.model.SaveFailure
 import com.smnexstudio.panelglass.core.model.SaveFormat
+import com.smnexstudio.panelglass.feature.studio.StorageSpace
 import com.smnexstudio.panelglass.feature.studio.export.ExportContent
 import com.smnexstudio.panelglass.feature.studio.export.ExportNames
 import com.smnexstudio.panelglass.feature.studio.export.PageComposer
@@ -179,7 +180,14 @@ class ChapterSaver @Inject constructor(
             // cancellation goes on to the caller instead of being reported as a problem with the chapter.
             throw e
         } catch (e: LocalSave.SaveFailed) {
-            ChapterSave.Failed("${e.reason.name} ${e.about}", written, manga.title, failure = typed(e.reason), path = e.about)
+            // A disk that fills up while a page is being written reaches here wrapped by the writer, and it is still the
+            // one write failure with a fix the user can carry out: the row offers another folder, where "try again" is a
+            // loop. The writer keeps the platform's own exception as the cause, so it is the cause that says which.
+            val full = e.cause?.let { StorageSpace.isFull(it) } == true
+            ChapterSave.Failed(
+                "${e.reason.name} ${e.about}", written, manga.title,
+                failure = if (full) SaveFailure.NO_SPACE else typed(e.reason), path = e.about,
+            )
         } catch (e: java.io.IOException) {
             // A full device arrives as an IOException whose text carries the platform's own errno, and it is the one
             // write failure with a fix the user can carry out, so it is kept apart from the rest: "free space" is

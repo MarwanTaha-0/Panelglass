@@ -11,6 +11,7 @@ import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
+import com.smnexstudio.panelglass.core.model.SaveFailure
 import com.smnexstudio.panelglass.core.model.SaveFormat
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.feature.studio.MemoryDataStore
@@ -37,6 +38,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.io.IOException
 
 /**
  * A finished chapter written back into the library: the folder it lands in, the archive it becomes instead, and the
@@ -190,5 +192,23 @@ class ChapterSaverTest {
         job.cancelAndJoin()
         val left = File(mihon, "local").walkTopDown().filter { it.isFile }.toList()
         assertEquals("a cancelled save leaves no file behind", emptyList<File>(), left)
+    }
+    /**
+     * The phone fills up while a chapter is being written into the library. The row that comes out of it has to say
+     * "space" rather than "try again": the writer wraps the platform's own exception, and a full disk is the one write
+     * failure whose fix is a different folder, so the row offers the folder picker instead of a loop.
+     */
+    @Test
+    fun aFullDiskDuringASaveIsReportedAsNoSpace() = runBlocking<Unit> {
+        val id = chapter(2)
+        targets.failWrites = IOException("write failed: ENOSPC (No space left on device)")
+        val failed = saver().save(id)
+        assertTrue("$failed", failed is ChapterSave.Failed)
+        assertEquals(SaveFailure.NO_SPACE, (failed as ChapterSave.Failed).failure)
+        assertEquals(
+            "and the chapter it was writing was taken back",
+            emptyList<File>(),
+            File(mihon, "local").walkTopDown().filter { it.isFile }.toList(),
+        )
     }
 }
