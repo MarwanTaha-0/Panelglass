@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.feature.settings
 import android.content.Context
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isDialog
@@ -90,7 +91,7 @@ class SettingsScreenTest {
         var waited = 0
         while (waited < 100) {
             compose.waitForIdle()
-            if (runCatching { fetchSemanticsNodes() }.isSuccess) break
+            if (runCatching { assertExists() }.isSuccess) break
             Thread.sleep(50)
             waited++
         }
