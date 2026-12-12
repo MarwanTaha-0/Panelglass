@@ -399,11 +399,23 @@ class ReviewSavingTest {
         vm.flushDispatcher = main
         val b = bubbleOf(vm)
         refuseWrites()
+        // The precondition that makes the failure observable: a write really is refused now.
+        assertTrue(
+            "the database refuses a write, so the flush below cannot land",
+            runCatching { repo.updateBubble(b.copy(translatedText = "probe")) }.isFailure,
+        )
         vm.editTranslation(b.id, "kept across the turn")
         vm.goToPage(1)
-        scheduler.advanceUntilIdle()
+        // The flush writes on Room's own thread and hands the result back to the main dispatcher, so wait for the
+        // notice itself instead of assuming one advance of the scheduler is enough. That assumption is exactly how
+        // this test failed in quick #33 while passing in quick #14.
+        withTimeout(10_000) {
+            while (!vm.saveFailure.value) {
+                scheduler.advanceUntilIdle()
+                delay(10)
+            }
+        }
         assertEquals("the draft survives the failed flush", "kept across the turn", vm.draftTranslation.value[b.id])
-        assertTrue("the failed flush is reported", vm.saveFailure.value)
     }
 
     @Test fun aPageTurnWritesThePageItWasMadeOn() = runBlocking<Unit> {
