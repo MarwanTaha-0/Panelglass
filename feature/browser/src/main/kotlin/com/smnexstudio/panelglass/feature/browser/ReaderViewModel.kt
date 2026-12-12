@@ -27,6 +27,7 @@ import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.ImageSource
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.Patch
 import androidx.compose.ui.graphics.ImageBitmap
 import com.smnexstudio.panelglass.core.pipeline.RegionOfInterest
 import com.smnexstudio.panelglass.core.model.Settings
@@ -349,6 +350,15 @@ class ReaderViewModel @Inject constructor(
      */
     private val preparedPages = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
+    /**
+     * The patches those pages produced, by identity: what the screen draws when he scrolls onto a prepared page.
+     *
+     * The patch cache cannot serve this. It is keyed by the pixels of the image that was translated, and the page
+     * prepared ahead is the whole page image while the viewport path asks for the screen snapshot's key, so the two
+     * never meet; kept here, the work already paid for is drawn instead of being paid for again.
+     */
+    private val preparedPatches = PreparedPages()
+
     /** The pages prepared from an image the hidden window drew, so the bar can tell a served page from a proven one. */
     private val hiddenPrepared = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
@@ -386,14 +396,20 @@ class ReaderViewModel @Inject constructor(
         translate = { identity ->
             val cfg = prepareAheadCfg
             if (cfg != null) {
-                val (lines, drewHidden) = translateWholePageWithSource(identity, cfg)
+                // His page first: a page prepared ahead waits while a viewport is being translated, and for a few
+                // seconds after a scroll, so it never holds the OCR recognizer the page he is reading is waiting on.
+                awaitViewportQuiet()
+                val whole = translateWholePageWithSource(identity, cfg)
                 // Marked once the page really came back, never before the call: the mark is what tells the queue there
                 // is nothing to do for this page, so a page that failed - or was cancelled halfway - was skipped for
                 // the rest of the session while the work it was marked for had been thrown away.
                 preparedPages += identity
                 // Kept by identity so the capture can recognise the page when he scrolls to it.
-                if (drewHidden) hiddenPrepared += identity
-                lines
+                if (whole.drewHidden) hiddenPrepared += identity
+                // The patches are kept for the screen, not only written to the cache: a page that failed prepared
+                // nothing, and is left to the viewport path to translate as it always did.
+                if (whole.translated) preparedPatches.put(identity, whole.patches)
+                whole.lines
             }
         },
     )
@@ -448,8 +464,8 @@ class ReaderViewModel @Inject constructor(
                     fetch = { id -> if (offscreenProofNeeded) true else pageImages.fetch(id) != null },
                     translateWhole = { id ->
                         val whole = translateWholePageWithSource(id, cfg)
-                        drewHidden = whole.second
-                        whole.first
+                        drewHidden = whole.drewHidden
+                        whole.lines
                     },
                 ).run(host, identity, viewportText)
                 if (identityVerdict == PrefetchVerdict.UNCHECKED) {
@@ -525,26 +541,41 @@ class ReaderViewModel @Inject constructor(
         return c.imageKeys.getOrNull(at)?.takeIf { it.isNotBlank() }
     }
 
+    /**
+     * One page translated whole: the lines it produced in reading order, whether its image was drawn in a hidden
+     * window, the patches it rendered (in whole-image percentages, what the screen draws for the visible part), and
+     * whether the translation really came back.
+     */
+    private class WholePage(
+        val lines: List<String>,
+        val drewHidden: Boolean,
+        val patches: List<Patch>,
+        /** False when the engine failed: nothing was prepared, and the screen must translate that page itself. */
+        val translated: Boolean,
+    )
+
     /** Translates one page image whole, by identity, and returns the lines it produced in reading order. */
     private suspend fun translateWholePage(identity: String, cfg: TranslateConfig): List<String> =
-        translateWholePageWithSource(identity, cfg).first
+        translateWholePageWithSource(identity, cfg).lines
 
-    /** [translateWholePage], with whether the image it translated was drawn in a hidden window. */
-    private suspend fun translateWholePageWithSource(identity: String, cfg: TranslateConfig): Pair<List<String>, Boolean> {
-        val image = pageImage(identity) ?: return emptyList<String>() to false
+    /** [translateWholePage], with what the run produced: whether the image was drawn in a hidden window, its patches. */
+    private suspend fun translateWholePageWithSource(identity: String, cfg: TranslateConfig): WholePage {
+        val image = pageImage(identity) ?: return WholePage(emptyList(), false, emptyList(), false)
         val bitmap = image.bitmap
         return try {
             // The reader keeps the setting's own answer (Settings › Languages & notes › Sound effects). A private
             // window is forced to Skip inside the pipeline, so an effect is never rewritten on a page the user asked
             // not to keep.
-            val lines = pipeline.translate(
+            val kept = ArrayList<Patch>()
+            pipeline.translate(
                 ImageSource.Native(bitmap), cfg, imageId = identity,
-                privatePage = privateWindow, onPatch = {},
-            ).fold(
-                onSuccess = { result -> result.contextPairs.map { it.translation } },
-                onFailure = { emptyList() },
+                privatePage = privateWindow,
+            ) { patch -> kept += patch }.fold(
+                onSuccess = { result ->
+                    WholePage(result.contextPairs.map { it.translation }, image.drawnHidden, kept, translated = true)
+                },
+                onFailure = { WholePage(emptyList(), image.drawnHidden, emptyList(), translated = false) },
             )
-            lines to image.drawnHidden
         } finally {
             bitmap.recycle()
         }
@@ -697,6 +728,8 @@ class ReaderViewModel @Inject constructor(
     private var settleJob: Job? = null
     private var lastCaptureScroll: Pair<Int, Int>? = null
     private var lastViewport = Pair(0, 0)
+    /** When the page last scrolled: prepare-ahead stays off it for a few seconds afterwards. */
+    private var lastScrollAt = 0L
 
     // ---- whole-page scan ---------------------------------------------------------------------
     /** The scan's own coroutine: one capture at a time, from the top of the page to the bottom. */
@@ -740,6 +773,7 @@ class ReaderViewModel @Inject constructor(
 
     fun stopScreen() {
         prepareAhead.cancel()
+        forgetPrepared()
         cancelScan(restore = false)
         holdPage = false
         loadedJob?.cancel(); loadedJob = null
@@ -757,6 +791,7 @@ class ReaderViewModel @Inject constructor(
      */
     fun onScroll(x: Int, y: Int, scale: Float) {
         _scroll.value = Pair(x, y)
+        lastScrollAt = now()
         val zoomed = abs(scale - _zoom.value) > ZOOM_EPSILON
         _zoom.value = scale
         if (!_screen.value.active) return
@@ -821,6 +856,9 @@ class ReaderViewModel @Inject constructor(
     private fun translateViewport() {
         val cfg = _ui.value.config ?: return
         val cap = capture ?: return
+        // His page comes first: a page prepared ahead that is in flight is stopped here, so it cannot hold the OCR
+        // recognizer this viewport is about to need. prepareAheadIfTrusted starts it again when this one is done.
+        prepareAhead.cancel()
         screenJob?.cancel()
         screenJob = viewModelScope.launch { translateViewportOnce(followUps = true) }
     }
@@ -854,6 +892,18 @@ class ReaderViewModel @Inject constructor(
         lastThumb = Thumb.of(c.bitmap); thumbNow = c.thumbNow
         // The zoom the pixels were taken at is the live one (a page that never scrolled has sent no onScroll yet).
         _zoom.value = c.scale
+        // Everything on screen was translated ahead of him: draw what the queue kept, and pay for nothing.
+        if (drawPrepared(c)) {
+            c.bitmap.recycle()
+            _screen.update { it.copy(working = false, error = null, failure = null) }
+            // The prepared page covers the whole viewport, so nothing is waiting at its edge to be read later.
+            deferred = emptyList()
+            layoutNow = c.layoutNow ?: layoutNow
+            if (followUps && c.pending > 0) recaptureWhenLoaded(c)
+            // The queue carries on from here: the page it just served is cached, so it moves to the next one.
+            prepareAheadIfTrusted(cfg, c)
+            return StepOutcome(captured = true, pending = c.pending, pendingNow = c.pendingNow)
+        }
         _screen.update { it.copy(working = true, error = null, failure = null) }
         val w = c.bitmap.width; val h = c.bitmap.height
         // Bubbles an earlier capture already patched (at any zoom) are not read or translated again (the slow
@@ -915,6 +965,72 @@ class ReaderViewModel @Inject constructor(
             )
         } finally { c.bitmap.recycle() }
         return StepOutcome(captured = true, failure = failure, pending = c.pending, pendingNow = c.pendingNow)
+    }
+
+    /**
+     * Draws what prepare-ahead already translated for the images on screen, and says whether they covered all of them.
+     *
+     * Each kept patch is placed inside its own image's on-screen rect (whole-image percentages, so it lands on its art
+     * at any zoom), and one whose centre sits under a floating control of the page's own is left out. True means every
+     * image on screen was prepared: the pipeline then has nothing left to read, which is the point of the whole queue.
+     */
+    private suspend fun drawPrepared(c: ViewportCapture): Boolean = withContext(Dispatchers.Default) {
+        val keys = c.imageKeys
+        val onScreen = keys.indices.filter { keys[it].isNotBlank() }
+        if (onScreen.isEmpty()) return@withContext false
+        // One image nobody prepared is enough: the viewport still has to be read, and what is drawn here is skipped
+        // there by the already-patched areas the pipeline is given.
+        val prepared = onScreen.map { preparedPatches.get(keys[it]) ?: return@withContext false }
+        val added = ArrayList<ScreenPatch>()
+        for ((slot, i) in onScreen.withIndex()) {
+            val image = c.images.getOrNull(i) ?: continue
+            val key = keys[i]
+            for (patch in prepared[slot]) {
+                val rect = preparedRect(patch, image)
+                if (preparedUnderControl(rect, c.overlays)) continue
+                val pixels = decodePatch(patch) ?: continue
+                added += ScreenPatch(
+                    pixels,
+                    left = (c.scrollX + rect.left) / c.scale,
+                    top = (c.scrollY + rect.top) / c.scale,
+                    width = rect.width / c.scale,
+                    height = rect.height / c.scale,
+                    anchor = Anchor(key, (rect.left - image.left) / c.scale, (rect.top - image.top) / c.scale),
+                )
+            }
+        }
+        if (added.isNotEmpty()) {
+            val h = c.bitmap.height
+            _screen.update { s ->
+                // A bubble an earlier capture already lettered is not lettered twice.
+                val fresh = added.filter { a -> s.patches.none { it.duplicates(a, DUPLICATE_OVERLAP) } }
+                s.copy(patches = keepPatches(s.patches + fresh, c.scrollY, h, c.scale))
+            }
+        }
+        android.util.Log.d("ScreenSession", "prepared page drawn: ${added.size} patch(es) over ${onScreen.size} image(s)")
+        true
+    }
+
+    /**
+     * Waits until the viewport is quiet: nothing queued or running for it, and no scroll for [PREFETCH_QUIET_MS].
+     *
+     * Prepare-ahead and the screen share one OCR recognizer and one engine gate, so a page prepared below the screen
+     * was taking the throughput of the page he is reading. A prepared page now waits its turn, and a run in flight is
+     * stopped outright when a viewport translation starts ([translateViewport]).
+     */
+    private suspend fun awaitViewportQuiet() {
+        while (true) {
+            // A whole-page scan is the same work on the same recognizer, page after page: the queue waits for it too.
+            val busy = screenJob?.isActive == true || scanRunning
+            if (!busy && now() - lastScrollAt >= PREFETCH_QUIET_MS) return
+            delay(PREFETCH_QUIET_STEP_MS)
+        }
+    }
+
+    /** Forgets the pages prepared ahead: they belong to the page that was on screen, which is no longer the page here. */
+    private fun forgetPrepared() {
+        preparedPages.clear()
+        preparedPatches.clear()
     }
 
     // ---- whole-page scan ------------------------------------------------------------------------
@@ -1282,6 +1398,8 @@ class ReaderViewModel @Inject constructor(
         cancelScan(restore = false)
         if (!_screen.value.active) { startScreen(capture); bypassCacheOnce = true; translateViewport(); return }
         screenJob?.cancel()
+        // A fresh translation is what he asked for: a page prepared ahead is not drawn over it.
+        forgetPrepared()
         _screen.update { it.copy(patches = emptyList(), regions = 0, error = null, failure = null) }
         bypassCacheOnce = true
         translateViewport()
@@ -1293,6 +1411,7 @@ class ReaderViewModel @Inject constructor(
         holdPage = false
         screenJob?.cancel()
         lastCaptureScroll = null
+        forgetPrepared()
         _screen.update { if (it.active) it.copy(patches = emptyList(), working = false, regions = 0, error = null, failure = null) else it }
     }
 
@@ -1736,6 +1855,10 @@ class ReaderViewModel @Inject constructor(
         const val GESTURE_SETTLE_MS = 800L
         /** After a rotation, time for the page to lay itself out again before it is captured. */
         const val RESIZE_SETTLE_MS = 1_200L
+        /** How long after a scroll prepare-ahead leaves the page alone: his reading comes before the next page. */
+        const val PREFETCH_QUIET_MS = 3_000L
+        /** How often a prepared page asks whether the viewport is quiet again. */
+        const val PREFETCH_QUIET_STEP_MS = 400L
         // ---- whole-page scan ---------------------------------------------------------------------
         /** Time the page is given to settle after a scroll before it is captured. */
         const val SCAN_SETTLE_MS = 700L
