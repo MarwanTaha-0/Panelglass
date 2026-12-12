@@ -219,12 +219,9 @@ class StudioBatchRunner @Inject constructor(
         replace: List<String> = emptyList(),
     ) {
         if (chapterIds.isEmpty()) return
-        // The stamp and the batch carrying it are made one step: a stamp is read from the stamps in use, so a start that
-        // took its stamp and then queued a moment later could still hand out the same one to a start that read the list
-        // in between. Nothing under this lock suspends, and the drive is started outside it.
-        val started = synchronized(stampLock) {
-            val queue = BatchQueue.of(chapterIds, uniqueStamp(), sources)
-                .copy(folder = folder, sourceSeries = sourceSeries, beside = beside, replace = replace)
+        val queue = BatchQueue.of(chapterIds, uniqueStamp(), sources)
+            .copy(folder = folder, sourceSeries = sourceSeries, beside = beside, replace = replace)
+        try {
             // A batch started while another is going waits its turn instead of replacing it. Replacing it used to cancel
             // the running batch's driver and write the new queue over its record, which lost the rest of that batch
             // outright.
@@ -237,18 +234,18 @@ class StudioBatchRunner @Inject constructor(
             if (_queue.updateAndGet { cur -> if (cur?.active != true && job?.isActive != true) queue else cur } !== queue) {
                 // Added against the value it replaces, not to a copy read a moment earlier: two starts that overlapped
                 // each wrote back the list it had read, and the second one's batch went out of the queue, the waiting
-                // list and the record together. The hook is kept where that read used to be, and is now only a place for
-                // a test to stand; nothing can be lost there.
+                // list and the record together. The hook is kept where that read used to be, and is now only a place
+                // for a test to stand; nothing can be lost there.
                 beforeWaitingAdd?.invoke()
                 _waiting.update { it + queue }
                 writeWaiting()
-                null
-            } else {
-                queue
+                return
             }
+            launchDrive(queue, resume = false)
+        } finally {
+            // The stamp is in a list now, so it is taken by the queue itself; until here it was only reserved.
+            synchronized(stampLock) { reserved.remove(queue.startedAt) }
         }
-        if (started == null) return
-        launchDrive(started, resume = false)
     }
 
     /**
@@ -270,6 +267,9 @@ class StudioBatchRunner @Inject constructor(
      * neither is taken while the other is held.
      */
     private val stampLock = Any()
+
+    /** Stamps handed out that are not in a queue yet, so two starts in the same window cannot take the same one. */
+    private val reserved = ArrayList<Long>()
 
     /**
      * Tells [hold] what this runner is holding, so an export asks the live queue instead of the record that lags it.
@@ -328,19 +328,25 @@ class StudioBatchRunner @Inject constructor(
      * waiting list already hold, so it stays unique among the batches he can see.
      */
     /**
-     * A stamp no other batch of this runner carries.
+     * A stamp no other batch of this runner carries, reserved before it is used.
      *
-     * The read of the stamps in use and the choice of a new one are one step: the clock alone cannot tell two starts made
-     * in the same millisecond apart, so a second start landing in that window read the same list and took the same
-     * number. A press names its batch by this stamp, so a shared one makes one press stop the wrong batch. The lock is
-     * the same one the claim takes, and nothing under it suspends.
+     * The read of the stamps in use and the choice of a new one are one step, and the chosen stamp is reserved there so
+     * a second start landing in the window before the first is queued still sees it as taken. The clock alone cannot
+     * tell two starts made in the same millisecond apart. A press names its batch by this stamp, so a shared one makes
+     * one press stop the wrong batch.
+     *
+     * [beforeUniqueStamp] runs after the lock is released: a test stands there to open the window, and a test that
+     * paused while holding the lock would deadlock a start against a claim.
      */
-    private fun uniqueStamp(): Long = synchronized(stampLock) {
-        val taken = (listOfNotNull(_queue.value) + _waiting.value).maxOfOrNull { it.startedAt } ?: 0L
-        // A test stands here, between reading the stamps in use and returning one, which is the window two starts share.
-        // Nothing in the app sets it.
+    private fun uniqueStamp(): Long {
+        val stamp = synchronized(stampLock) {
+            val taken = (listOfNotNull(_queue.value) + _waiting.value).map { it.startedAt } + reserved
+            val next = maxOf(now(), (taken.maxOrNull() ?: 0L) + 1)
+            reserved += next
+            next
+        }
         beforeUniqueStamp?.invoke()
-        maxOf(now(), taken + 1)
+        return stamp
     }
 
     /** Drops the batches that are waiting, leaving the one that is running alone. */
