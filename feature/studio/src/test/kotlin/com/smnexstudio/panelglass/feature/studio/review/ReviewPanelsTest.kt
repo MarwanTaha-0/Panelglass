@@ -262,6 +262,14 @@ class ReviewPanelsTest {
         assertTrue(!sfx)
     }
 
+    @Test fun anAddBoxUsesItsClippedSizeAndShowsTheRetryHint() {
+        assertNull(addBubbleRect(Box(10f, 10f, 21f, 28f), 100, 100))
+        assertNull(addBubbleRect(Box(92f, 10f, 116f, 28f), 100, 100))
+        assertEquals(12, addBubbleRect(Box(10f, 10f, 22f, 22f), 100, 100)?.width)
+        compose.setContent { AddHint(tooSmall = true) }
+        text(s(UiR.string.studio_draw_box_too_small)).assertExists()
+    }
+
     // ---- sound effects -----------------------------------------------------------------------------------------------
 
     private var sfxEdit by mutableStateOf(SfxEdit(transform = SfxTransform(cx = 50f, cy = 50f)))

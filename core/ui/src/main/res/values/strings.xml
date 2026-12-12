@@ -427,6 +427,7 @@
     <string name="studio_not_read">Not read yet</string>
     <string name="studio_add_bubble">Add bubble</string>
     <string name="studio_draw_box_hint">Drag a box around the text that was missed.</string>
+    <string name="studio_draw_box_too_small">That box is too small. Draw a larger one around the text.</string>
     <string name="studio_previous_page">Previous page</string>
     <string name="studio_next_page">Next page</string>
     <string name="studio_page_of">Page %1$d of %2$d</string>

@@ -358,6 +358,7 @@
     <string name="studio_not_read">尚未辨識</string>
     <string name="studio_add_bubble">新增對話框</string>
     <string name="studio_draw_box_hint">拖曳框住被遺漏的文字。</string>
+    <string name="studio_draw_box_too_small">這個框太小了。請在文字周圍畫一個更大的框。</string>
     <string name="studio_previous_page">上一頁</string>
     <string name="studio_next_page">下一頁</string>
     <string name="studio_page_of">第 %1$d/%2$d 頁</string>

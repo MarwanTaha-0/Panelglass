@@ -204,6 +204,7 @@ fun PageCanvas(
     // The gesture handlers outlive a composition: they call the callbacks as they are now (the selection changes).
     val selectBubble by rememberUpdatedState(onSelect)
     val editInPlace by rememberUpdatedState(onEditInPlace)
+    val drawBox by rememberUpdatedState(onBoxDrawn)
     val moveSfx by rememberUpdatedState(onSfxMove)
     val rotateSfx by rememberUpdatedState(onSfxRotate)
     val scaleSfx by rememberUpdatedState(onSfxScale)
@@ -433,7 +434,7 @@ fun PageCanvas(
                         }
                     } while (ev.changes.any { it.pressed })
                     val box = draft
-                    if (drawing && !multi && box != null) onBoxDrawn(box)
+                    if (drawing && !multi && box != null) drawBox(box)
                     draft = null
                     editPoly?.let { (id, poly) -> if (!multi) onPolygonChanged(id, poly) }
                     editPoly = null

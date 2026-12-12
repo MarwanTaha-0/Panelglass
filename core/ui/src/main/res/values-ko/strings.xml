@@ -358,6 +358,7 @@
     <string name="studio_not_read">아직 읽지 않음</string>
     <string name="studio_add_bubble">말풍선 추가</string>
     <string name="studio_draw_box_hint">빠진 글자 주위로 드래그해 상자를 그리세요.</string>
+    <string name="studio_draw_box_too_small">상자가 너무 작습니다. 글자 주위에 더 크게 그려 주세요.</string>
     <string name="studio_previous_page">이전 페이지</string>
     <string name="studio_next_page">다음 페이지</string>
     <string name="studio_page_of">%1$d/%2$d페이지</string>

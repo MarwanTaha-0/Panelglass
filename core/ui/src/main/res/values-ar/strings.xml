@@ -402,6 +402,7 @@
     <string name="studio_not_read">لم تُقرأ بعد</string>
     <string name="studio_add_bubble">إضافة فقاعة</string>
     <string name="studio_draw_box_hint">اسحب مربعًا حول النص الذي فات.</string>
+    <string name="studio_draw_box_too_small">المربع ده صغير قوي. ارسم مربع أكبر حوالين الكلام.</string>
     <string name="studio_previous_page">الصفحة السابقة</string>
     <string name="studio_next_page">الصفحة التالية</string>
     <string name="studio_page_of">الصفحة %1$d من %2$d</string>
