@@ -1087,7 +1087,7 @@ class ReaderViewModel @Inject constructor(
         // An empty list is an answer (a prepared page with nothing to letter). An undecodable patch is not,
         // and the caller keeps its error until a fallback actually produces pixels.
         if (undecodable == 0) PreparedDraw(complete = true)
-        else PreparedDraw(complete = false, failure = EngineFailure.Unavailable(engineId, "A prepared patch could not be decoded"))
+        else PreparedDraw(complete = false, failure = EngineFailure.Malformed(engineId))
     }
 
     /**

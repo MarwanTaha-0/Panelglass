@@ -91,7 +91,7 @@ class ReaderPreparedDrawTest {
         assertEquals("the fallback did not draw a replacement", 0, shown.patches.size)
         assertEquals(
             "the reader lost the corrupt prepared patch error after reading the empty fallback",
-            EngineFailure.Unavailable(EngineId.QWEN15_LOCAL, "A prepared patch could not be decoded"),
+            EngineFailure.Malformed(EngineId.QWEN15_LOCAL),
             shown.failure,
         )
         assertNotNull("the reader would show a clean tick", shown.error)
