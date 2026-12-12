@@ -1,2 +1,8 @@
-# Group consecutive rows by module. Each row is a module and a fully qualified test class.
+# Push C: focused checks for reader, pack management, settings, export and source labels.
+core:data com.smnexstudio.panelglass.core.data.download.SystemDownloadsQueueTest
+core:engine com.smnexstudio.panelglass.core.engine.LanguagePackStoreTest
+core:engine com.smnexstudio.panelglass.core.engine.mt.LanguagePackStallTest
+feature:browser com.smnexstudio.panelglass.feature.browser.ReaderButtonWiringTest
+feature:settings com.smnexstudio.panelglass.feature.settings.SettingsScreenTest
+feature:studio com.smnexstudio.panelglass.feature.studio.export.ExportScreenTest
 feature:studio com.smnexstudio.panelglass.feature.studio.translate.StudioBatchRunnerTest
