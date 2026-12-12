@@ -140,6 +140,9 @@ class StudioBatchRunner @Inject constructor(
      */
     internal var beforeWaitingRemove: (() -> Unit)? = null
 
+    /** Runs between reading the stamps in use and returning one. Nothing in the app sets it. */
+    internal var beforeUniqueStamp: (() -> Unit)? = null
+
     /** Serializes the writes of the waiting list, so the record ends at the last list rather than at the last writer. */
     private val waitingWrites = Mutex()
 
@@ -307,6 +310,9 @@ class StudioBatchRunner @Inject constructor(
      */
     private fun uniqueStamp(): Long {
         val taken = (listOfNotNull(_queue.value) + _waiting.value).maxOfOrNull { it.startedAt } ?: 0L
+        // A test stands here, between reading the stamps in use and returning one, which is the window two starts share.
+        // Nothing in the app sets it.
+        beforeUniqueStamp?.invoke()
         return maxOf(now(), taken + 1)
     }
 

@@ -122,6 +122,24 @@ class MlKitCropRecognizer @Inject constructor(private val mlKit: MlKitTextDetect
 
     private enum class Rotation(val degrees: Float) { NONE(0f), CW(90f), CCW(-90f) }
 
+    /**
+     * How far a crop is shrunk before it is binarized for the contrast pass.
+     *
+     * The pass needs a black-and-white copy of the crop and a bitmap of it, and it used to make both at the crop's own
+     * size: a whole-page box on an eighteen-megapixel scan is around 290 MB on top of the page itself, which is where
+     * that page died with an out of memory error. The contrast pass only needs letters, so it works on the same
+     * long-side limit the normal pass uses.
+     */
+    internal fun contrastScale(width: Int, height: Int): Float = 1f
+
+    /**
+     * A line [contrastPass] found, in the crop's own pixels.
+     *
+     * The lines come back from the binarized copy, so their boxes are in that copy's pixels: a box that is not mapped
+     * back lands in the wrong place on the page, which is worse than not finding it at all.
+     */
+    internal fun contrastLine(line: TextLine, scale: Float): TextLine = line
+
     /** [crop] as black on white, read upright; null when that finds no letters either (or nothing to separate). */
     private suspend fun contrastPass(crop: Bitmap, lang: Lang): List<TextLine>? {
         val px = IntArray(crop.width * crop.height)

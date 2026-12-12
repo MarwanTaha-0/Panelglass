@@ -1,7 +1,9 @@
 package com.smnexstudio.panelglass.core.ocr
 
 import com.smnexstudio.panelglass.core.model.IntRect
+import com.smnexstudio.panelglass.core.model.TextLine
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class CropGeometryTest {
@@ -13,6 +15,28 @@ class CropGeometryTest {
     fun clockwiseRowMapsBackToTheColumn() {
         val rotated = IntRect(300 - 280, 40, 300 - 20, 60)  // left = H − bottom, top = left, right = H − top, bottom = right
         assertEquals(column, RotationGeometry.fromClockwise(rotated, 100, 300))
+    }
+
+    /**
+     * The contrast pass works on a shrunken copy, and the boxes it finds come back in the crop's pixels.
+     *
+     * A whole-page box on an eighteen-megapixel scan is a crop of thousands of pixels a side. Binarizing it and building
+     * a bitmap of it at that size is around 290 MB on top of the page, and that is where the page died. The pass only
+     * needs letters, so it shrinks the crop the way the normal pass does - and then every box it returns has to be
+     * mapped back, or the text lands somewhere else on the page.
+     */
+    @Test
+    fun theContrastPassShrinksAWholePageCropAndMapsItsBoxesBack() {
+        val scale = CropRecognizer.contrastScale(4000, 6000)
+        assertTrue(scale < 1f, "a 6000-pixel crop is shrunk before it is binarized")
+        assertTrue(6000 * scale <= CropScalePlan.MAX_LONG_SIDE + 1, "and its long side comes under the same cap")
+        assertEquals(1f, CropRecognizer.contrastScale(800, 600), "a crop already inside the cap is not touched")
+
+        // A line found at (400, 600)-(900, 1200) in the shrunken copy, and where it really is on the crop.
+        val found = TextLine(IntRect(400, 600, 900, 1200), "hello")
+        val back = CropRecognizer.contrastLine(found, scale)
+        assertEquals(IntRect((400 / scale).toInt(), (600 / scale).toInt(), (900 / scale).toInt(), (1200 / scale).toInt()), back.bbox)
+        assertEquals("hello", back.text)
     }
 
     /** Rotating 90° counter-clockwise sends (x, y) to (y, W − x). */

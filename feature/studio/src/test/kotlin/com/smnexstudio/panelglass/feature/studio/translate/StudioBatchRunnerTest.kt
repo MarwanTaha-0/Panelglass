@@ -1727,6 +1727,50 @@ class StudioBatchRunnerTest {
         assertEquals("the words he typed while the engine was working", "his words", after.getValue(retyped.id).translatedText)
     }
 
+    /**
+     * Two starts that overlap get different stamps.
+     *
+     * The stamp is what a press names its batch by, so two batches carrying the same one make a single press stop the
+     * wrong batch. It is worked out from the stamps already in use, and that read is not one step with the batch being
+     * added: a start that lands in the window reads the same list and takes the same millisecond.
+     */
+    @Test fun twoStartsThatOverlapGetDifferentStamps() = runBlocking<Unit> {
+        val running = chapter(1)
+        val a = chapter(1)
+        val b = chapter(1)
+        val gate = HoldingGate()
+        val runner = runnerFor(translator().also { it.gate = gate })
+        // A still clock: two starts a millisecond apart would get different stamps from the clock alone and the window
+        // this test is about would never show.
+        runner.now = { 1_000L }
+        runner.start(listOf(running))
+        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+
+        val inWindow = CompletableDeferred<Unit>()
+        val landedDone = CompletableDeferred<Unit>()
+        val once = java.util.concurrent.atomic.AtomicBoolean(false)
+        runner.beforeUniqueStamp = {
+            if (once.compareAndSet(false, true)) {
+                inWindow.complete(Unit)
+                val deadline = System.currentTimeMillis() + 10_000
+                while (!landedDone.isCompleted && System.currentTimeMillis() < deadline) Thread.sleep(2)
+            }
+        }
+        val starter = Thread {
+            runBlocking { withTimeout(10_000) { inWindow.await() } }
+            runner.start(listOf(a))
+            landedDone.complete(Unit)
+        }
+        starter.start()
+        runner.start(listOf(b))
+        starter.join(15_000)
+
+        val stamps = runner.waiting.value.map { it.startedAt }
+        assertEquals("both batches are waiting", 2, stamps.size)
+        assertEquals("and no two carry the same stamp", stamps.size, stamps.toSet().size)
+        gate.open.complete(Unit)
+    }
+
     private fun waitingChapters(runner: StudioBatchRunner): Set<Long> =
         runner.waiting.value.flatMap { batch -> batch.items.map { it.chapterId } }.toSet()
 }
