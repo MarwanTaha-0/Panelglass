@@ -97,9 +97,23 @@ class SystemSourceTree @Inject constructor(@ApplicationContext private val conte
                     size = if (c.isNull(3)) 0L else c.getLong(3),
                 )
             }
+            // A provider can answer a folder that is no longer there with no rows, which is the same answer as an empty
+            // folder - and "your library is empty" is the wrong thing to tell someone whose folder was deleted or moved
+            // out of the grant. The folder's own row is asked for before an empty listing is believed.
+            if (entries.isEmpty() && !documentExists(uri)) throw SourceGone("the folder is gone")
             entries
         }
     }
+
+    /**
+     * Whether [uri]'s own document is still there: the provider answering the folder's own row, which a folder that
+     * exists always has. A query that throws or hands back no cursor at all is "cannot tell", and "cannot tell" keeps the
+     * empty listing: a scan that guessed "gone" would ask for a folder that is fine.
+     */
+    private fun documentExists(uri: Uri): Boolean = runCatching {
+        resolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { it.moveToFirst() }
+            ?: true
+    }.getOrDefault(true)
 
     override suspend fun read(uri: Uri, maxBytes: Int): String? = withContext(Dispatchers.IO) {
         runCatching { resolver.openInputStream(uri)?.use { String(it.readAtMost(maxBytes), Charsets.UTF_8) } }.getOrNull()
