@@ -283,8 +283,11 @@ jobs:
           started=$SECONDS
           attempt=1
           while : ; do
+            # --continue so one red module reports itself and lets the rest report too: without it the first module to
+            # fail hides every module behind it, which is how a red run kept coming back with one failure at a time and
+            # a compile error in one module looked like the only thing wrong. ci.yml has always run with it.
             if ./gradlew testDebugUnitTest :core:model:test ${PANELGLASS_ROBOLECTRIC_ARGS:-} $excluded \
-                --no-configuration-cache --stacktrace \
+                --continue --no-configuration-cache --stacktrace \
                 -Dorg.gradle.internal.repository.max.retries=10 \
                 -Dorg.gradle.internal.repository.initial.backoff=3000 > "$log" 2>&1; then
               cat "$log"
