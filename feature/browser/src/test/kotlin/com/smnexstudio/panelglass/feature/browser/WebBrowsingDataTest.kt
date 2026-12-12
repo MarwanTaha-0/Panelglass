@@ -2,8 +2,13 @@ package com.smnexstudio.panelglass.feature.browser
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -19,6 +24,29 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 class WebBrowsingDataTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
+
+    /**
+     * The private window's profile is browsing data, and it is the one part of it the app-wide clears cannot reach.
+     *
+     * Its cookies, storage and cache live inside the profile, so a wipe that skipped the profile kept a private
+     * session's cookies on the phone and left the number beside this row where it was. The delete is safe here in a way
+     * the app-wide clears are not: the profile holds nothing of the user's own browsing.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun clearingBrowsingDataAlsoRemovesThePrivateWindowsProfile() = runBlocking<Unit> {
+        // The store reaches the cache on the main thread, and Robolectric's paused looper would wait for a thread this
+        // test is blocking.
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        try {
+            var deleted = false
+            val data = WebBrowsingData(context, deletePrivateProfile = { deleted = true; true })
+            assertEquals("a wipe that removed everything reported a surface it did not clear", 0, data.erase())
+            assertTrue("the private window's profile outlived a browsing-data wipe", deleted)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 
     @Test
     fun theWebViewFilesAreCountedAndTheAppSOwnCacheIsNot() = runBlocking<Unit> {

@@ -27,10 +27,32 @@ import javax.inject.Inject
  * available: the platform offers no size call for any of these surfaces, and a number that left them out is the defect
  * this row exists to fix.
  */
-class WebBrowsingData @Inject constructor(@ApplicationContext private val context: Context) : BrowsingData {
+class WebBrowsingData @Inject constructor(
+    @ApplicationContext private val context: Context,
+    /** The private window's own profile delete. A parameter so a JVM test can watch it happen. */
+    private val deletePrivateProfile: () -> Boolean = { PrivateBrowserStores.deletePrivateProfile() },
+) : BrowsingData {
 
-    /** The surfaces that refused, counted: zero is a wipe that went all the way. */
-    override suspend fun erase(): Int = SharedBrowserStore.real(context, patches = null).erase().size
+    /**
+     * The surfaces that refused, counted: zero is a wipe that went all the way.
+     *
+     * The private window's profile is the one piece of browsing data no app-wide clear reaches: its cookies, its web
+     * storage and its cache live inside the profile, so a wipe that skipped it kept a private session's cookies on the
+     * phone and left this row's number where it was. Deleting it is safe in a way the app-wide clears are not - it holds
+     * nothing of the user's own browsing - which is why it is the one delete that belongs here.
+     */
+    override suspend fun erase(): Int {
+        var failed = SharedBrowserStore.real(context, patches = null).erase().size
+        val deleted = runCatching { deletePrivateProfile() }.getOrDefault(false)
+        if (!deleted && privateProfileOnDisk()) failed++
+        return failed
+    }
+
+    /** Whether the private window's profile is still on the phone: the delete is only owed while it is. */
+    private fun privateProfileOnDisk(): Boolean =
+        context.applicationContext.filesDir.parentFile
+            ?.let { File(it, "$PROFILE/${PrivateBrowserStores.PROFILE_NAME}") }
+            ?.isDirectory == true
 
     /**
      * The WebView's own files, walked on a background thread: it is a directory tree, not a call.
