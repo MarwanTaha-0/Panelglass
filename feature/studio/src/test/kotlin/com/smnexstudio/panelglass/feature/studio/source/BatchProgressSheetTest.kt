@@ -7,6 +7,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.ui.PanelglassTheme
 import com.smnexstudio.panelglass.feature.studio.translate.PauseReason
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,6 +42,12 @@ class BatchProgressSheetTest {
                 BatchProgressSheetBody(running(leftOut))
             }
         }
+    }
+
+    @Test fun notificationCancelOpensTheQuestionEvenWithProgressTuckedAway() {
+        assertFalse(showMihonProgressSheet(hasProgress = true, open = false, cancelAsked = false))
+        assertTrue(showMihonProgressSheet(hasProgress = true, open = false, cancelAsked = true))
+        assertFalse(showMihonProgressSheet(hasProgress = false, open = true, cancelAsked = true))
     }
 
     @Test
