@@ -1,1 +1,3 @@
+core:ui com.smnexstudio.panelglass.core.ui.StringParityTest
+feature:studio com.smnexstudio.panelglass.feature.studio.review.ReviewPanelsTest
 feature:studio com.smnexstudio.panelglass.feature.studio.review.PageCanvasGestureTest

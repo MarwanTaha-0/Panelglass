@@ -704,8 +704,7 @@ class ReviewViewModel @Inject constructor(
      */
     fun addBubble(box: Box, sfx: Boolean = false) = viewModelScope.launch {
         val p = page.value ?: return@launch
-        val rect = IntRect(box.left.roundToInt(), box.top.roundToInt(), box.right.roundToInt(), box.bottom.roundToInt()).clamp(p.width, p.height)
-        if (rect.width < MIN_BOX || rect.height < MIN_BOX) return@launch
+        val rect = addBubbleRect(box, p.width, p.height) ?: return@launch
         busy.value = ReviewBusy.Adding
         try {
             val (id, f) = translator.addBubble(p.id, rect, if (sfx) RegionKind.SFX else RegionKind.ENCLOSED)
@@ -768,3 +767,9 @@ class ReviewViewModel @Inject constructor(
         const val MIN_BOX = 12
     }
 }
+
+/** A box has to meet the minimum after clipping to actual page pixels. */
+internal fun addBubbleRect(box: Box, width: Int, height: Int): IntRect? =
+    IntRect(box.left.roundToInt(), box.top.roundToInt(), box.right.roundToInt(), box.bottom.roundToInt())
+        .clamp(width, height)
+        .takeIf { it.width >= ReviewViewModel.MIN_BOX && it.height >= ReviewViewModel.MIN_BOX }

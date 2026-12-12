@@ -358,6 +358,7 @@
     <string name="studio_not_read">Chưa đọc</string>
     <string name="studio_add_bubble">Thêm bong bóng</string>
     <string name="studio_draw_box_hint">Kéo một khung quanh chữ bị sót.</string>
+    <string name="studio_draw_box_too_small">Khung này quá nhỏ. Kéo một khung lớn hơn quanh chữ.</string>
     <string name="studio_previous_page">Trang trước</string>
     <string name="studio_next_page">Trang sau</string>
     <string name="studio_page_of">Trang %1$d/%2$d</string>

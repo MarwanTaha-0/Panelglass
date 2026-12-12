@@ -196,6 +196,7 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
     var brushMode by remember { mutableStateOf(BrushMode.CLEAN) }
     var brushRadius by remember { mutableFloatStateOf(20f) }
     var addSfx by remember { mutableStateOf(false) }
+    var boxTooSmall by remember(page?.id, tool) { mutableStateOf(false) }
 
     val shown = bubbles.filter { !it.ignored }
     val sfxSelected = bubbles.firstOrNull { it.id == selectedId && it.kind == com.smnexstudio.panelglass.core.model.RegionKind.SFX }
@@ -247,7 +248,12 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
                 mode = reviewCanvasMode(focus, tool, hasSfxHandles = sfxFrame != null),
                 onSelect = { vm.select(it) },
                 onEditInPlace = { inPlace = it },
-                onBoxDrawn = { tool = Tool.NONE; vm.addBubble(it, sfx = addSfx) },
+                onBoxDrawn = { box ->
+                    page?.let { p ->
+                        if (addBubbleRect(box, p.width, p.height) == null) boxTooSmall = true
+                        else { tool = Tool.NONE; vm.addBubble(box, sfx = addSfx) }
+                    }
+                },
                 showOutlines = layer != Layer.FINAL || tool == Tool.ADD || tool == Tool.RESHAPE || tool == Tool.BRUSH,
                 strokes = strokes, brushRadius = brushRadius, brushMode = brushMode,
                 onPolygonChanged = { id, poly -> vm.setPolygon(id, poly) },
@@ -263,7 +269,7 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
                 val b = bubbles.firstOrNull { it.id == inPlace && it.id == selectedId }
                 if (b != null) InPlaceEditor(b, texts(b).translation, toScreen(Box.of(b.polygon)), onChange = { vm.editTranslation(b.id, it) }, onDone = { inPlace = null })
             }
-            if (tool == Tool.ADD) AddHint(Modifier.align(Alignment.TopCenter))
+            if (tool == Tool.ADD) AddHint(boxTooSmall, Modifier.align(Alignment.TopCenter))
             else if (layerOnCanvas) Box(Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(50)).background(Tokens.Card)) {
                 Segmented(
                     Layer.entries, layer,
@@ -628,9 +634,9 @@ private fun ToolButton(icon: ImageVector, label: String, active: Boolean = false
 
 /** While adding: how to draw the box, over the page (what it becomes is chosen in the panel). */
 @Composable
-private fun AddHint(modifier: Modifier) {
+internal fun AddHint(tooSmall: Boolean, modifier: Modifier = Modifier) {
     Text(
-        stringResource(UiR.string.studio_draw_box_hint), color = Color.White, fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 13.sp,
+        stringResource(if (tooSmall) UiR.string.studio_draw_box_too_small else UiR.string.studio_draw_box_hint), color = Color.White, fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 13.sp,
         modifier = modifier.padding(8.dp).clip(RoundedCornerShape(50)).background(Color(0xE6000000)).padding(horizontal = 14.dp, vertical = 7.dp),
     )
 }

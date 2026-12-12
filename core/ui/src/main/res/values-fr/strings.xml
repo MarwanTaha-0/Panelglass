@@ -365,6 +365,7 @@
     <string name="studio_not_read">Pas encore lue</string>
     <string name="studio_add_bubble">Ajouter une bulle</string>
     <string name="studio_draw_box_hint">Tracez un cadre autour du texte oublié.</string>
+    <string name="studio_draw_box_too_small">Ce cadre est trop petit. Tracez-en un plus grand autour du texte.</string>
     <string name="studio_previous_page">Page précédente</string>
     <string name="studio_next_page">Page suivante</string>
     <string name="studio_page_of">Page %1$d sur %2$d</string>
