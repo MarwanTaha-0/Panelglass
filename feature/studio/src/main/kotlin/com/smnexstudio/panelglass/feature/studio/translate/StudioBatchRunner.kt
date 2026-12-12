@@ -222,7 +222,7 @@ class StudioBatchRunner @Inject constructor(
         // The stamp and the batch carrying it are made one step: a stamp is read from the stamps in use, so a start that
         // took its stamp and then queued a moment later could still hand out the same one to a start that read the list
         // in between. Nothing under this lock suspends, and the drive is started outside it.
-        val started = synchronized(claimLock) {
+        val started = synchronized(stampLock) {
             val queue = BatchQueue.of(chapterIds, uniqueStamp(), sources)
                 .copy(folder = folder, sourceSeries = sourceSeries, beside = beside, replace = replace)
             // A batch started while another is going waits its turn instead of replacing it. Replacing it used to cancel
@@ -261,6 +261,15 @@ class StudioBatchRunner @Inject constructor(
      * work is held up by it.
      */
     private val claimLock = Any()
+
+    /**
+     * The lock a start takes: the stamp and the batch that carries it are one step under it.
+     *
+     * A lock of its own, not [claimLock]. The claim lock is held while [beforeClaim] runs, and one test stands there to
+     * cancel a batch - so a start that took the same lock would wait for a claim that is waiting for it. Two locks, and
+     * neither is taken while the other is held.
+     */
+    private val stampLock = Any()
 
     /**
      * Tells [hold] what this runner is holding, so an export asks the live queue instead of the record that lags it.
@@ -326,7 +335,7 @@ class StudioBatchRunner @Inject constructor(
      * number. A press names its batch by this stamp, so a shared one makes one press stop the wrong batch. The lock is
      * the same one the claim takes, and nothing under it suspends.
      */
-    private fun uniqueStamp(): Long = synchronized(claimLock) {
+    private fun uniqueStamp(): Long = synchronized(stampLock) {
         val taken = (listOfNotNull(_queue.value) + _waiting.value).maxOfOrNull { it.startedAt } ?: 0L
         // A test stands here, between reading the stamps in use and returning one, which is the window two starts share.
         // Nothing in the app sets it.
