@@ -205,6 +205,9 @@ class ReviewViewModel @Inject constructor(
             page.map { it?.id to it?.file }.distinctUntilChanged().collectLatest { (id, file) ->
                 val old = listOfNotNull(tiles.value, finalTiles.value)
                 tiles.value = null; finalTiles.value = null
+                // The previous page's strokes go with its tiles: a page with no strokes file of its own would otherwise
+                // open wearing the ones he painted on the page before it.
+                strokes.value = emptyList()
                 selected.value = null
                 undoStack.clear(); redoStack.clear(); flags()
                 recycleLater(old)
