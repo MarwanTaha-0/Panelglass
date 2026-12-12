@@ -89,6 +89,8 @@ class ReviewSavingTest {
     private lateinit var repo: StudioRepository
     private lateinit var settings: SettingsRepository
     private val store = ViewModelStore()
+    /** Every view model this class made, so teardown can wait for the saves each one hands off as it is cleared. */
+    private val made = mutableListOf<ReviewViewModel>()
 
     private val main = UnconfinedTestDispatcher(scheduler)
     @Before fun setUp() {
@@ -100,9 +102,15 @@ class ReviewSavingTest {
     }
 
     @After fun tearDown() {
+        // Clearing the store hands the view model's last work to the scope that outlives it on purpose: a save made
+        // while the screen is leaving still has to land. The database stays open until that work is done, because
+        // closing it first made a save fail on a closed connection pool - an IllegalStateException on a
+        // DefaultDispatcher worker that reached the next test's runTest as UncaughtExceptionsBeforeTest
+        // (StatusBarScreenshotTest, full runs 642 and 643).
         store.clear()
-        db.close()
+        runBlocking { withTimeoutOrNull(5_000) { while (made.any { !it.flushFinished }) delay(5) } }
         scope.cancel()
+        db.close()
         root.deleteRecursively()
         // A continuation already queued on the test dispatcher has to run before Main is swapped back: otherwise it
         // dispatches into a dispatcher that is being replaced and fails with "Dispatchers.Main is used concurrently
@@ -140,7 +148,7 @@ class ReviewSavingTest {
                 SavedStateHandle(mapOf("chapterId" to chapterId.toString())),
             ) as T
         }
-        return ViewModelProvider(store, factory)[ReviewViewModel::class.java]
+        return ViewModelProvider(store, factory)[ReviewViewModel::class.java].also { made += it }
     }
 
     private suspend fun bubbleOf(vm: ReviewViewModel): Bubble = withTimeout(10_000) { vm.bubbles.first { it.isNotEmpty() } }.single()
