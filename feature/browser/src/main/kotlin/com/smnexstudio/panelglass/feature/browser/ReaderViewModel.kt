@@ -95,6 +95,13 @@ class ViewportCapture(
     val pendingNow: (suspend () -> Int)? = null,
     /** A small picture of the viewport now (see [Thumb]). */
     val thumbNow: (suspend () -> Thumb?)? = null,
+    /**
+     * On-screen images with nothing drawn over them: the ones this viewport still has to read.
+     *
+     * Zero means there is nothing left to wait for. A follow-up capture taken over images already lettered could only
+     * read the same pixels again, which is why it is not started.
+     */
+    val unpatched: Int = 0,
 )
 
 /**
@@ -743,6 +750,8 @@ class ReaderViewModel @Inject constructor(
 
     private var settleJob: Job? = null
     private var lastCaptureScroll: Pair<Int, Int>? = null
+    /** How many on-screen images the last capture left with nothing drawn over them. */
+    private var lastUnpatched = 0
     private var lastViewport = Pair(0, 0)
     /** When the page last scrolled: prepare-ahead stays off it for a few seconds afterwards. */
     private var lastScrollAt = 0L
@@ -923,6 +932,7 @@ class ReaderViewModel @Inject constructor(
         lastCaptureScroll = Pair(c.scrollX, c.scrollY)
         lastViewport = Pair(c.bitmap.width, c.bitmap.height)
         lastThumb = Thumb.of(c.bitmap); thumbNow = c.thumbNow
+        lastUnpatched = c.unpatched
         // The zoom the pixels were taken at is the live one (a page that never scrolled has sent no onScroll yet).
         _zoom.value = c.scale
         // Patches made for an earlier viewport go back onto their art before anything else looks at them, using the map
@@ -935,7 +945,7 @@ class ReaderViewModel @Inject constructor(
             // The prepared page covers the whole viewport, so nothing is waiting at its edge to be read later.
             deferred = emptyList()
             layoutNow = c.layoutNow ?: layoutNow
-            if (followUps && c.pending > 0) recaptureWhenLoaded(c)
+            if (followUps && followUpWanted(c.pending, c.unpatched)) recaptureWhenLoaded(c)
             // The queue carries on from here: the page it just served is cached, so it moves to the next one.
             prepareAheadIfTrusted(cfg, c)
             return StepOutcome(captured = true, pending = c.pending, pendingNow = c.pendingNow)
@@ -987,7 +997,7 @@ class ReaderViewModel @Inject constructor(
                     deferredScale = c.scale
                     _screen.update { it.copy(working = false, regions = it.regions + page.regionCount) }
                     if (followUps) {
-                        if (c.pending > 0) recaptureWhenLoaded(c)
+                        if (followUpWanted(c.pending, c.unpatched)) recaptureWhenLoaded(c)
                         else if (page.regionCount == 0 && c.imageKeys.any { it.startsWith("canvas#") }) retryEmptyCanvas(c)
                     }
                     // A prepared page from the hidden window is now the one under his eyes: flip the control here, on
@@ -1238,6 +1248,9 @@ class ReaderViewModel @Inject constructor(
             val startedAt = System.currentTimeMillis()
             val deadline = startedAt + LOAD_FOLLOW_UP_MS
             while (System.currentTimeMillis() < deadline) {
+                // Nothing on screen is left to read: a later capture lettered everything, so the rest of this page's
+                // images cannot add a bubble.
+                if (lastUnpatched == 0) return@launch
                 // Asked closely while a slow host is still expected to deliver, then less often. A page still unfinished
                 // after LOAD_POLL_CLOSE_MS is a lazy or a broken image, and asking it every second for three minutes is
                 // a JS round trip a second on the renderer's thread for an answer that is not going to change.
@@ -1903,7 +1916,7 @@ class ReaderViewModel @Inject constructor(
          * A chapter that requests all its pages at once can take over a minute per page on mobile data (one site:
          * 70-78 s); the wait ends as soon as the reader scrolls or stops.
          */
-        const val LOAD_FOLLOW_UP_MS = 180_000L
+        const val LOAD_FOLLOW_UP_MS = 30_000L
         const val LOAD_POLL_MS = 1_000L
         /** How long a page is watched closely before the watch slows down. */
         const val LOAD_POLL_CLOSE_MS = 15_000L

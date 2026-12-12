@@ -36,6 +36,16 @@ class CaptureWaitTest {
     }
 
     @Test
+    fun aFollowUpIsOnlyWorthTakingForSomethingStillUnread() {
+        // Images still downloading, and one of them has nothing lettered over it yet.
+        assertTrue(followUpWanted(pending = 2, unpatched = 1))
+        // Everything on screen is lettered: what arrives can only repeat a bubble already drawn.
+        assertFalse(followUpWanted(pending = 2, unpatched = 0))
+        // Nothing is downloading: there is nothing to wait for.
+        assertFalse(followUpWanted(pending = 0, unpatched = 3))
+    }
+
+    @Test
     fun theChaptersPagesAreWalkedOnceAndThenKept() {
         val cache = ChapterKeysCache(ttlMs = 60_000)
         assertNull(cache.get("chapter-1", now = 0))
