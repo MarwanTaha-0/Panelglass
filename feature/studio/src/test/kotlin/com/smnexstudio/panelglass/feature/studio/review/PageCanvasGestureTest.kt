@@ -61,6 +61,7 @@ class PageCanvasGestureTest {
     private var selected by mutableStateOf<Long?>(null)
     private var inPlace: Long? = null
     private var drawn: Box? = null
+    private var foregroundSfx: List<Pt>? = null
     private var mode by mutableStateOf(CanvasMode.SELECT)
     private val state = CanvasState(1f)
     private var direction by mutableStateOf(LayoutDirection.Ltr)
@@ -81,7 +82,8 @@ class PageCanvasGestureTest {
         CompositionLocalProvider(LocalLayoutDirection provides direction) {
             PageCanvas(
                 state = state, tiles = tiles, pageKey = 1L, bubbles = bubbles.ifEmpty { listOf(bubble) }, selectedId = selected, mode = mode,
-                sfxFrames = frames, onSelect = { selected = it }, onEditInPlace = { inPlace = it }, onBoxDrawn = { drawn = it },
+                sfxFrames = frames, sfxFrame = foregroundSfx,
+                onSelect = { selected = it }, onEditInPlace = { inPlace = it }, onBoxDrawn = { drawn = it },
                 // mdpi: 1 dp = 1 px, so the canvas is 1000 × 1000 px like the page.
                 modifier = Modifier.size(1000.dp).testTag("canvas"),
             )
@@ -180,6 +182,21 @@ class PageCanvasGestureTest {
         compose.waitForIdle()
         assertEquals(7L, inPlace)
         assertEquals(7L, selected)
+    }
+
+    @Test fun aLongPressOutsideTheSfxFrameEditsTheBubbleButAHandleDoesNot() {
+        mode = CanvasMode.SFX
+        foregroundSfx = listOf(Pt(100f, 100f), Pt(220f, 100f), Pt(220f, 200f), Pt(100f, 200f))
+        // A real bubble is directly under the scale handle: a hit would edit it without the handle guard.
+        bubbles = listOf(bubble, bubble.copy(id = 8, polygon = listOf(Pt(180f, 150f), Pt(260f, 150f), Pt(260f, 240f), Pt(180f, 240f))))
+        setContent()
+        compose.onNodeWithTag("canvas").performTouchInput { longClick(Offset(220f, 200f)) }
+        compose.waitForIdle()
+        assertEquals(null, inPlace)
+        compose.onNodeWithTag("canvas").performTouchInput { longClick(Offset(700f, 250f)) }
+        compose.waitForIdle()
+        assertEquals(7L, selected)
+        assertEquals(7L, inPlace)
     }
 
     @Test fun inAddModeADragDrawsABoxInPagePixels() {

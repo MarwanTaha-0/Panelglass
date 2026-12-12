@@ -192,7 +192,7 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
     var focus by rememberSaveable { mutableStateOf(false) }
     var floating by remember { mutableStateOf(false) }
     var tool by remember { mutableStateOf(Tool.NONE) }
-    var inPlace by remember { mutableStateOf<Long?>(null) }
+    var inPlace by remember(page?.id, tool) { mutableStateOf<Long?>(null) }
     var brushMode by remember { mutableStateOf(BrushMode.CLEAN) }
     var brushRadius by remember { mutableFloatStateOf(20f) }
     var addSfx by remember { mutableStateOf(false) }
@@ -205,6 +205,7 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
     }
     val sfxFrame = if (tool == Tool.TEXT) sfxSelected?.let { b -> SfxRenderer.frame(b.copy(sfx = draftSfx[b.id] ?: b.sfx), tgt) } else null
     val selected = bubbles.firstOrNull { it.id == selectedId }
+    LaunchedEffect(selectedId) { if (inPlace != selectedId) inPlace = null }
     fun texts(b: Bubble) = BubbleTexts(draftSource[b.id] ?: b.sourceText, draftTranslation[b.id] ?: b.translatedText)
 
     // A page opens on its first bubble in reading order; the canvas keeps the zoom and brings it into view.
@@ -259,7 +260,7 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
                 onSfxScale = { f -> sfxSelected?.let { b -> val e = vm.sfxOf(b); val t = e.transform; vm.setSfx(b.id, e.copy(transform = t.copy(scaleX = (t.scaleX * f).coerceIn(0.2f, 4f), scaleY = (t.scaleY * f).coerceIn(0.2f, 4f)))) } },
                 modifier = Modifier.fillMaxSize(),
             ) { toScreen ->
-                val b = bubbles.firstOrNull { it.id == inPlace }
+                val b = bubbles.firstOrNull { it.id == inPlace && it.id == selectedId }
                 if (b != null) InPlaceEditor(b, texts(b).translation, toScreen(Box.of(b.polygon)), onChange = { vm.editTranslation(b.id, it) }, onDone = { inPlace = null })
             }
             if (tool == Tool.ADD) AddHint(Modifier.align(Alignment.TopCenter))
