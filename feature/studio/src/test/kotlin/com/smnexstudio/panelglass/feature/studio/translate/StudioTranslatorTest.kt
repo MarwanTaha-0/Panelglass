@@ -28,6 +28,8 @@ import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.ReadState
 import com.smnexstudio.panelglass.core.model.RegionKind
+import com.smnexstudio.panelglass.core.model.SfxEditMode
+import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.model.LegacyTranslations
@@ -511,6 +513,24 @@ class StudioTranslatorTest {
         assertEquals(StudioTranslator.rect(IntRect(5, 100, 95, 140)), added.polygon)
     }
 
+    @Test fun explicitlyBoxingAnEffectTranslatesItEvenWithGlobalSkip() = runBlocking<Unit> {
+        settings.setSfxMode(SfxMode.SKIP)
+        val ch = chapter(1)
+        val t = translator()
+        t.run(ch)
+        val p = pages(ch).single()
+        assertEquals(SfxMode.SKIP, stages.translationModes.last())
+
+        val (id, failure) = t.addBubble(p.id, IntRect(5, 100, 95, 140), RegionKind.SFX)
+        assertNull(failure)
+        val added = bubbles(p).last()
+        assertEquals(id, added.id)
+        assertEquals(SfxMode.REPLACE, stages.translationModes.last())
+        assertEquals("EN:boxed", added.translatedText)
+        assertEquals("global Skip still keeps the original art", SfxEditMode.KEEP, added.sfx?.mode)
+        assertEquals("the setting is untouched", SfxMode.SKIP, settings.current().sfxMode)
+    }
+
     @Test fun aBoxedBubbleIsKeptWhenTheEngineCannotBeUsed() = runBlocking {
         val ch = chapter(1)
         translator().run(ch)
@@ -661,6 +681,7 @@ class StudioTranslatorTest {
         val log = mutableListOf<String>()
         val priors = mutableListOf<List<ContextPair>>()
         val readFlags = mutableListOf<Boolean>()
+        val translationModes = mutableListOf<SfxMode>()
         val failOn = mutableMapOf<String, EngineFailure>()
         var translationPrefix = "EN:"
 
@@ -702,6 +723,7 @@ class StudioTranslatorTest {
             val n = name(bitmap)
             log += "translate $n"
             priors += prior
+            translationModes += cfg.sfxMode
             failOn[n]?.let { throw EngineException(it) }
             val read = regions.mapIndexed { i, r -> if (r.unread) r.copy(text = "read $n-$i", state = ReadState.READ) else r }
             val out = read.map { translationPrefix + it.text }
