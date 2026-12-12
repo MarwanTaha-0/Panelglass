@@ -348,10 +348,6 @@ private fun AddSiteDialog(
     var tgt by remember { mutableStateOf(defaultTgt) }
     var pickSrc by remember { mutableStateOf(false) }
     var pickTgt by remember { mutableStateOf(false) }
-    // Delete sits one tap from Save and takes the site's glossary and its notes with it, which nothing brings back, so
-    // it asks first. The question is here rather than at the button's call site because this is the only sheet that
-    // can delete a site.
-    var confirmingDelete by remember(site) { mutableStateOf(false) }
 
     StickerDialog(onDismiss) {
         Text(stringResource(UiR.string.site_add_title), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
@@ -440,6 +436,10 @@ fun SiteConfigSheet(
     var url by remember(site) { mutableStateOf(site.url) }
     var pickSrc by remember { mutableStateOf(false) }
     var pickTgt by remember { mutableStateOf(false) }
+    // Delete sits one tap from Save and takes the site's glossary and its notes with it, which nothing brings back, so
+    // it asks first. The question is here rather than at the button's call site because this is the only sheet that
+    // can delete a site.
+    var confirmingDelete by remember(site) { mutableStateOf(false) }
 
     val srcDisplay = draft.sourceLang?.uiName() ?: stringResource(UiR.string.lang_default, defaultSrc.uiName())
     val tgtDisplay = draft.targetLang?.uiName() ?: stringResource(UiR.string.lang_default, defaultTgt.uiName())
