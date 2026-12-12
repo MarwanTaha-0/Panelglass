@@ -1874,12 +1874,23 @@ class ReaderViewModel @Inject constructor(
         const val IMAGE_CALL_TIMEOUT_SECONDS = 30L
         /** How long the page has to answer a bridge call before it counts as not answering at all. */
         const val BRIDGE_TIMEOUT_MS = 3_000L
-        /** Quiet time after the last scroll event before the viewport counts as settled. */
-        const val SETTLE_MS = 450L
+        /**
+         * Quiet time after the last scroll event before the viewport counts as settled.
+         *
+         * Short on purpose: it is dead time before every capture, and a settled viewport is what he is waiting for. A
+         * fling's steps keep restarting it, so a short one does not capture mid-fling; it only stops holding the stop.
+         */
+        const val SETTLE_MS = 150L
         /** Zoom steps smaller than this are the same zoom (WebView reports the scale as a float). */
         const val ZOOM_EPSILON = 0.001f
-        /** Fraction of the viewport the page must have moved before a settled viewport is captured again. */
-        const val MIN_MOVE = 0.2f
+        /**
+         * Fraction of the viewport the page must have moved before a settled viewport is captured again.
+         *
+         * Small, because a capture no longer costs engine calls for what is already lettered: the pipeline is given the
+         * patched areas as done, so a small scroll reads only what the scroll brought in. At a fifth of the screen,
+         * small scrolls were ignored and the new sliver stayed in the source language until a bigger move.
+         */
+        const val MIN_MOVE = 0.08f
         const val DUPLICATE_OVERLAP = 0.5f
         const val KEEP_SCREENS = 3
         /** Pixels a deferred block must clear the viewport edge by before it counts as whole (the pipeline's own cut margin plus slack). */
