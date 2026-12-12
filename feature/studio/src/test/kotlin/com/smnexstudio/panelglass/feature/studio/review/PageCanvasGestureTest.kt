@@ -57,6 +57,7 @@ class PageCanvasGestureTest {
 
     private val bubble = Bubble(id = 7, pageId = 1, order = 0, kind = RegionKind.ENCLOSED, polygon = listOf(Pt(600f, 100f), Pt(800f, 100f), Pt(800f, 400f), Pt(600f, 400f)))
     private var bubbles by mutableStateOf<List<Bubble>>(emptyList())
+    private var frames by mutableStateOf<Map<Long, List<Pt>>>(emptyMap())
     private var selected by mutableStateOf<Long?>(null)
     private var inPlace: Long? = null
     private var drawn: Box? = null
@@ -80,7 +81,7 @@ class PageCanvasGestureTest {
         CompositionLocalProvider(LocalLayoutDirection provides direction) {
             PageCanvas(
                 state = state, tiles = tiles, pageKey = 1L, bubbles = bubbles.ifEmpty { listOf(bubble) }, selectedId = selected, mode = mode,
-                onSelect = { selected = it }, onEditInPlace = { inPlace = it }, onBoxDrawn = { drawn = it },
+                sfxFrames = frames, onSelect = { selected = it }, onEditInPlace = { inPlace = it }, onBoxDrawn = { drawn = it },
                 // mdpi: 1 dp = 1 px, so the canvas is 1000 × 1000 px like the page.
                 modifier = Modifier.size(1000.dp).testTag("canvas"),
             )
@@ -126,6 +127,22 @@ class PageCanvasGestureTest {
         compose.mainClock.advanceTimeBy(DOUBLE_TAP_WAIT)
         compose.waitForIdle()
         assertEquals(7L, selected)
+    }
+
+    @Test fun doubleTappingAMovedEffectZoomsToTheDrawingNotItsOldPolygon() {
+        val effect = bubble.copy(kind = RegionKind.SFX)
+        val moved = listOf(Pt(120f, 100f), Pt(320f, 100f), Pt(320f, 300f), Pt(120f, 300f))
+        bubbles = listOf(effect)
+        frames = mapOf(effect.id to moved)
+        setContent()
+        compose.onNodeWithTag("canvas").performTouchInput { doubleClick(Offset(220f, 200f)) }
+        compose.waitForIdle()
+        assertEquals(effect.id, selected)
+        val view = state.view!!
+        val transform = state.transform!!
+        val center = transform.toPage(view, 500f, 500f)
+        assertTrue("the moved effect should fill the view; the original is far to its right", center.first < 400f)
+        assertTrue(state.zoom > 2f)
     }
 
     @Test fun doubleTapOnABubbleZoomsToIt() {

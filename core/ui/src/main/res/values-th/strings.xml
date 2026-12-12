@@ -678,6 +678,7 @@
     <string name="memory_add_term">เพิ่มชื่อหรือคำศัพท์</string>
     <string name="memory_notes_label">หมายเหตุสำหรับผู้แปล</string>
     <string name="memory_notes_hint">เช่น เรนเป็นผู้หญิง คงคำเรียกขาน เช่น -san ไว้</string>
+    <string name="memory_private_read_only">ในหน้าต่างส่วนตัว อ่านอภิธานศัพท์และบันทึกย่อได้อย่างเดียว</string>
     <string name="memory_engine_note">สรรพนามและหมายเหตุใช้กับ Gemini และโมเดลบนอุปกรณ์ ML Kitใช้เฉพาะชื่อและคำศัพท์</string>
     <string name="memory_term_title">ชื่อหรือคำศัพท์</string>
     <string name="memory_term_source">ต้นฉบับ ตามที่อยู่บนหน้า</string>

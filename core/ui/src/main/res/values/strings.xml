@@ -769,6 +769,7 @@
     <string name="memory_add_term">Add a name or term</string>
     <string name="memory_notes_label">Notes for the translator</string>
     <string name="memory_notes_hint">e.g. Ren is a woman. Keep honorifics like -san.</string>
+    <string name="memory_private_read_only">Glossary and notes are read-only in a private window.</string>
     <string name="memory_engine_note">Pronouns and notes are used by Gemini and the on-device models. ML Kit uses only the names and terms.</string>
     <string name="memory_term_title">Name or term</string>
     <string name="memory_term_source">Original, as on the page</string>

@@ -47,8 +47,30 @@ class UpdateDialogTest {
 
     private fun text(id: Int, vararg args: Any) = app.getString(id, *args)
     /** The button's own click action: a dialog still animating in under Robolectric would miss an injected touch. */
-    private fun tap(label: String) = compose.onNodeWithText(label, ignoreCase = true).performSemanticsAction(SemanticsActions.OnClick)
+    /** The label's own click, once it is on screen: a tap before the dialog has drawn found nothing at all. */
+    private fun tap(label: String) {
+        val node = compose.onNodeWithText(label, ignoreCase = true)
+        var waited = 0
+        while (waited < 100) {
+            compose.waitForIdle()
+            if (runCatching { node.assertExists() }.isSuccess) break
+            Thread.sleep(50)
+            waited++
+        }
+        node.performSemanticsAction(SemanticsActions.OnClick)
+    }
     private fun absent(label: String) = compose.onAllNodesWithText(label, ignoreCase = true, useUnmergedTree = true).assertCountEquals(0)
+
+    @Test fun aBlockedLibraryHasAManualUpdateCheckWithoutAnExistingOffer() {
+        val asked = mutableListOf<String>()
+        compose.setContent {
+            DatabaseBlockedScreen(com.smnexstudio.panelglass.core.data.db.DatabaseGate.State.NEWER) { asked += "check" }
+            UpdateHost(UpdateState.Idle, onUpdate = {}, onDismiss = {}, onCancel = {})
+        }
+        tap(text(UiR.string.update_check))
+        assertEquals(listOf("check"), asked)
+        absent(text(UiR.string.update_action))
+    }
 
     @Test fun idleShowsNothing() {
         setUp()

@@ -678,6 +678,7 @@
     <string name="memory_add_term">이름 또는 용어 추가</string>
     <string name="memory_notes_label">번역 메모</string>
     <string name="memory_notes_hint">예: 렌은 여성이다. -상 같은 호칭은 유지.</string>
+    <string name="memory_private_read_only">비공개 창에서는 용어집과 메모를 읽기만 할 수 있습니다.</string>
     <string name="memory_engine_note">대명사와 메모는 Gemini와 기기 내 모델이 사용합니다. ML Kit은 이름과 용어만 사용합니다.</string>
     <string name="memory_term_title">이름 또는 용어</string>
     <string name="memory_term_source">원문(페이지 표기 그대로)</string>

@@ -213,7 +213,7 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
     }
     // The canvas follows the selection (a list tap, ▲ ▼, a new page), keeping the zoom unless the bubble cannot fit.
     LaunchedEffect(selectedId, canvas.transform) {
-        bubbles.firstOrNull { it.id == selectedId }?.let { canvas.follow(Box.of(it.polygon)) }
+        bubbles.firstOrNull { it.id == selectedId }?.let { canvas.follow(canvasZoomTarget(it, sfxFrames)) }
     }
     LaunchedEffect(canvas.zoom) { vm.memory.remember(vm.chapterId, canvas.zoom) }
     // Styling, filling and reshaping are previewed on the lettered page; the brush works on the clean layer.

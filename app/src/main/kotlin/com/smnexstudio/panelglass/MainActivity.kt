@@ -304,7 +304,7 @@ class MainActivity : ComponentActivity() {
                     RootScreen.BLOCKED -> {
                         // Nothing is imported, exported or deleted until the file can be read, and the update offer is
                         // the way out when a newer build wrote it.
-                        DatabaseBlockedScreen(libraryState!!)
+                        DatabaseBlockedScreen(libraryState!!, onCheckForUpdates = updates::checkNow)
                         UpdateHost(update, updates)
                     }
                 }

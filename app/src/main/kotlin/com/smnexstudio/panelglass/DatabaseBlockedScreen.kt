@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import com.smnexstudio.panelglass.core.data.db.DatabaseGate
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
+import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.themeBackground
@@ -32,7 +33,7 @@ import com.smnexstudio.panelglass.core.ui.themeBackground
  * build cannot read the file and the app's data must be left alone until one that can is installed.
  */
 @Composable
-fun DatabaseBlockedScreen(state: DatabaseGate.State) {
+fun DatabaseBlockedScreen(state: DatabaseGate.State, onCheckForUpdates: () -> Unit) {
     val theme = LocalAppTheme.current
     Column(
         Modifier
@@ -59,5 +60,7 @@ fun DatabaseBlockedScreen(state: DatabaseGate.State) {
             fontSize = 14.sp,
             color = Tokens.InkSoft,
         )
+        Spacer(Modifier.height(16.dp))
+        PrimaryPill(stringResource(com.smnexstudio.panelglass.core.ui.R.string.update_check), onClick = onCheckForUpdates)
     }
 }

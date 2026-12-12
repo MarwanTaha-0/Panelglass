@@ -678,6 +678,7 @@
     <string name="memory_add_term">Thêm tên hoặc thuật ngữ</string>
     <string name="memory_notes_label">Ghi chú cho người dịch</string>
     <string name="memory_notes_hint">vd: Ren là nữ. Giữ kính ngữ như -san.</string>
+    <string name="memory_private_read_only">Chỉ có thể đọc bảng thuật ngữ và ghi chú trong cửa sổ riêng tư.</string>
     <string name="memory_engine_note">Đại từ và ghi chú được Gemini và các mô hình trên thiết bị sử dụng. ML Kit chỉ dùng tên và thuật ngữ.</string>
     <string name="memory_term_title">Tên hoặc thuật ngữ</string>
     <string name="memory_term_source">Bản gốc, như trên trang</string>

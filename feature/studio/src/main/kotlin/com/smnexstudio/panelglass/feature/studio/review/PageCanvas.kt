@@ -140,6 +140,10 @@ class CanvasState(startZoom: Float) {
  */
 internal fun isNewPage(laidOutFor: Any?, pageKey: Any?): Boolean = laidOutFor != pageKey
 
+/** The effect already hit-tests in its moved frame; follow and zoom need that same target. */
+internal fun canvasZoomTarget(bubble: Bubble, frames: Map<Long, List<Pt>>): Box =
+    Box.of(frames[bubble.id]?.takeIf { it.size >= 3 } ?: bubble.polygon)
+
 /** What one finger does on the canvas (two fingers always pan and zoom). */
 /** [SFX]: the selected sound effect's transform box takes one-finger drags (move, rotate, scale); elsewhere it selects. */
 enum class CanvasMode { SELECT, DRAW_BOX, RESHAPE, BRUSH, SFX }
@@ -319,7 +323,7 @@ fun PageCanvas(
                         val t = state.transform ?: return@detectTapGestures
                         val v = state.view ?: return@detectTapGestures
                         val id = pick(p.x, p.y)
-                        val box = currentBubbles.firstOrNull { it.id == id }?.let { Box.of(it.polygon) }
+                        val box = currentBubbles.firstOrNull { it.id == id }?.let { canvasZoomTarget(it, currentFrames) }
                         if (id != null) onSelect(id)
                         state.update(t.doubleTap(v, p.x, p.y, box, state.margin))
                     },

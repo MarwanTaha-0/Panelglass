@@ -778,6 +778,7 @@
     <string name="memory_add_term">إضافة اسم أو مصطلح</string>
     <string name="memory_notes_label">ملاحظات للمترجم</string>
     <string name="memory_notes_hint">مثلًا: رين امرأة. احتفظ بالألقاب مثل -san.</string>
+    <string name="memory_private_read_only">القاموس والملاحظات للقراءة بس في النافذة الخاصة.</string>
     <string name="memory_engine_note">يستخدم Gemini والنماذج على الجهاز الضمائر والملاحظات. أما ML Kit فتستخدم الأسماء والمصطلحات فقط.</string>
     <string name="memory_term_title">اسم أو مصطلح</string>
     <string name="memory_term_source">الأصل كما في الصفحة</string>

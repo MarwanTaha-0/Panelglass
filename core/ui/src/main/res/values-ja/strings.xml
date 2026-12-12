@@ -678,6 +678,7 @@
     <string name="memory_add_term">名前・用語を追加</string>
     <string name="memory_notes_label">翻訳へのメモ</string>
     <string name="memory_notes_hint">例: レンは女性。「さん」などの敬称は残す。</string>
+    <string name="memory_private_read_only">プライベートウィンドウでは用語集とメモは読み取り専用です。</string>
     <string name="memory_engine_note">代名詞とメモは Gemini と端末上のモデルが使います。ML Kitは名前と用語だけを使います。</string>
     <string name="memory_term_title">名前・用語</string>
     <string name="memory_term_source">原文（ページの表記）</string>
