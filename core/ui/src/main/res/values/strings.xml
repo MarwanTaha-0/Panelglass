@@ -446,6 +446,7 @@
     <string name="studio_tool_fill">Bubble fill</string>
     <string name="studio_tool_reshape">Reshape</string>
     <string name="studio_tool_brush">Brush</string>
+    <string name="studio_brush_write_failed">The brush change could not be saved. Your last saved strokes were kept.</string>
     <string name="studio_undo">Undo</string>
     <string name="studio_redo">Redo</string>
     <string name="studio_cleaning">Cleaning…</string>

@@ -59,6 +59,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.roundToInt
@@ -143,6 +145,9 @@ class ReviewViewModel @Inject constructor(
      * failed at an engine, and the message has to say a save did not happen rather than a translation did.
      */
     val saveFailure = MutableStateFlow(false)
+    /** A brush stroke the storage refused to write, until the user sees it. */
+    val brushWriteFailed = MutableStateFlow(false)
+    private val brushLock = Mutex()
 
     /** Text typed but not saved yet (bubble id → text), so the fields never jump back while the database catches up. */
     val draftSource = MutableStateFlow<Map<Long, String>>(emptyMap())
@@ -193,6 +198,9 @@ class ReviewViewModel @Inject constructor(
     // ---- strokes and undo ----------------------------------------------------------------------
 
     val strokes = MutableStateFlow<List<BrushStroke>>(emptyList())
+    data class PendingBrushStroke(val pageId: Long, val stroke: BrushStroke)
+    data class BrushInk(val saved: List<BrushStroke> = emptyList(), val pending: List<PendingBrushStroke> = emptyList())
+    val brushInk = MutableStateFlow(BrushInk())
 
     /**
      * One step of the page's history. [mergeKey] ties changes of one kind made in a row together (a slider dragged with
@@ -215,6 +223,8 @@ class ReviewViewModel @Inject constructor(
                 // The previous page's strokes go with its tiles: a page with no strokes file of its own would otherwise
                 // open wearing the ones he painted on the page before it.
                 strokes.value = emptyList()
+                brushInk.update { it.copy(saved = emptyList()) }
+                brushWriteFailed.value = false
                 selected.value = null
                 undoStack.clear(); redoStack.clear(); flags()
                 recycleLater(old)
@@ -224,6 +234,7 @@ class ReviewViewModel @Inject constructor(
                     }
                     tiles.value = opened.first
                     strokes.value = opened.second
+                    brushInk.update { it.copy(saved = opened.second) }
                 }
             }
         }
@@ -621,21 +632,54 @@ class ReviewViewModel @Inject constructor(
     }
 
     fun addStroke(stroke: BrushStroke) = viewModelScope.launch {
-        val before = strokes.value
-        val after = before + stroke
-        putStrokes(after)
-        record(Edit(undo = { putStrokes(before) }, redo = { putStrokes(after) }))
+        val on = page.value ?: return@launch
+        val pending = PendingBrushStroke(on.id, stroke)
+        brushInk.update { it.copy(pending = it.pending + pending) }
+        try {
+            brushLock.withLock {
+                if (page.value?.id != on.id) return@withLock
+                val before = strokes.value
+                val after = before + stroke
+                if (putStrokes(on, after, pending) && page.value?.id == on.id) {
+                    record(Edit(
+                        undo = { brushLock.withLock { checkBrushWrite(on, before) } },
+                        redo = { brushLock.withLock { checkBrushWrite(on, after) } },
+                    ))
+                }
+            }
+        } finally {
+            brushInk.update { it.copy(pending = it.pending.filterNot { stroke -> stroke === pending }) }
+        }
     }
 
-    private suspend fun putStrokes(list: List<BrushStroke>) {
-        val file = page.value?.file ?: return
-        strokes.value = list
+    private class BrushWriteRefused : RuntimeException()
+
+    private suspend fun checkBrushWrite(on: StudioPage, list: List<BrushStroke>) {
+        if (!putStrokes(on, list)) throw BrushWriteRefused()
+    }
+
+    private suspend fun putStrokes(on: StudioPage, list: List<BrushStroke>, pending: PendingBrushStroke? = null): Boolean {
+        if (page.value?.id != on.id) return false
         val written = withContext(Dispatchers.IO) {
-            StrokeStore.write(repo.files.file(StudioFiles.layer(file, StudioFiles.STROKES)), list)
+            StrokeStore.write(repo.files.file(StudioFiles.layer(on.file, StudioFiles.STROKES)), list)
         }
-        // A stroke the disk refused stays on the page for this session: the clean layer is not rebuilt from a strokes
-        // file that is behind what he painted, which would have painted the stroke back out of the page it sits on.
-        if (written) invalidateClean()
+        if (page.value?.id == on.id) {
+            brushWriteFailed.value = !written
+            if (written) {
+                // Canvas observes one state, so no frame can draw the pending and saved copies together.
+                brushInk.update { it.copy(saved = list, pending = it.pending.filterNot { stroke -> stroke === pending }) }
+                strokes.value = list
+            }
+        }
+        if (written) {
+            val saved = repo.getPage(on.id)
+            if (saved != null) {
+                val next = StageRules.afterCleanInputChange(saved.stages)
+                if (next != saved.stages) repo.updatePage(saved.copy(stages = next))
+                if (page.value?.id == on.id) scheduleClean(on.id)
+            }
+        }
+        return written
     }
 
     // ---- undo / redo ---------------------------------------------------------------------------
@@ -665,14 +709,26 @@ class ReviewViewModel @Inject constructor(
         saveStyles()
         saveEffects()
         val e = undoStack.removeLastOrNull() ?: return@launch
-        e.undo()
+        try {
+            e.undo()
+        } catch (_: BrushWriteRefused) {
+            undoStack.addLast(e)
+            flags()
+            return@launch
+        }
         redoStack.addLast(e)
         flags()
     }
 
     fun redo() = viewModelScope.launch {
         val e = redoStack.removeLastOrNull() ?: return@launch
-        e.redo()
+        try {
+            e.redo()
+        } catch (_: BrushWriteRefused) {
+            redoStack.addLast(e)
+            flags()
+            return@launch
+        }
         undoStack.addLast(e)
         flags()
     }

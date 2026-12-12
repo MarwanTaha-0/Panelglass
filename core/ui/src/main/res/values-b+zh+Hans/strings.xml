@@ -361,6 +361,7 @@
     <string name="studio_add_bubble">添加气泡</string>
     <string name="studio_draw_box_hint">拖动框住被遗漏的文字。</string>
     <string name="studio_draw_box_too_small">这个框太小了。请在文字周围画一个更大的框。</string>
+    <string name="studio_brush_write_failed">画笔改动未能保存。上次保存的笔画已保留。</string>
     <string name="studio_previous_page">上一页</string>
     <string name="studio_next_page">下一页</string>
     <string name="studio_page_of">第 %1$d/%2$d 页</string>
