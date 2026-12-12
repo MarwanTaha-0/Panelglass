@@ -717,6 +717,7 @@ class MihonViewModel @Inject constructor(
         viewModelScope.launch {
             withContext(Dispatchers.IO) { if (saved != null) folders.forget(saved) }
             settings.setMihonTreeUri(null)
+            sourceName.value = null
             uri = null
             library = emptyList()
             folder.value = null

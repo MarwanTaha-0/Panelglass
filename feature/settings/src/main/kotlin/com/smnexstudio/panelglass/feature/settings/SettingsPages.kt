@@ -221,6 +221,7 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                 val selected = s.readerEngineId == e
                 val hasKey = e in keys
                 val open = openCloud == e
+                val toggleDetails = { openCloud = if (open) null else e }
                 EngineOption(e, selected,
                     when (e) {
                         EngineId.GEMINI -> stringResource(UiR.string.set_engine_gemini_sub)
@@ -231,15 +232,18 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                         else -> s.modelFor(e)
                     },
                     onSelect = { vm.selectEngine(EngineTarget.BROWSING, e) },
-                    onOpen = { openCloud = if (open) null else e },
+                    onOpen = toggleDetails,
                     trailing = {
                         Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable { sheets.keyFor = e }.padding(4.dp)) {
                             StatusChip(stringResource(if (hasKey) UiR.string.set_key_saved else UiR.string.set_key_missing), good = hasKey)
                         }
-                        Icon(
-                            if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null,
-                            tint = Tokens.InkFaint, modifier = Modifier.size(22.dp),
-                        )
+                        IconButton(onClick = toggleDetails) {
+                            Icon(
+                                if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                contentDescription = stringResource(if (open) UiR.string.cd_hide_details else UiR.string.cd_show_details, e.uiName()),
+                                tint = Tokens.InkFaint, modifier = Modifier.size(22.dp),
+                            )
+                        }
                     },
                     below = if (!open) null else ({ CloudDetails(e, s, hasKey) { sheets.keyFor = e } }),
                 )

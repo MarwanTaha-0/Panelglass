@@ -133,6 +133,20 @@ class ExportScreenTest {
         assertTrue(shown(p(UiR.plurals.studio_chapters, 1) + " · " + p(UiR.plurals.studio_pages, 2)))
     }
 
+    @Test fun theBulkLabelIgnoresHeldRows() {
+        val (m, ids) = runBlocking { rig.manga(true, true, true) }
+        runBlocking { rig.settings.setStudioBatch(BatchQueue(items = listOf(BatchItem(ids[2], BatchStatus.RUNNING)), current = 0, startedAt = 1L)) }
+        val vm = rig.vm(m)
+        compose.setContent { ExportScreen(onBack = {}, vm = vm) }
+        eventually { shown(s(UiR.string.studio_export_chapter_running)) }
+        assertEquals(setOf(ids[0], ids[1]), vm.selected.value)
+        // The old UI compares two ticks to three visible rows and says Select all; the action in fact clears them.
+        compose.onNodeWithText(s(UiR.string.studio_select_none)).tap()
+        eventually { vm.selected.value.orEmpty().isEmpty() && shown(s(UiR.string.studio_select_all)) }
+        compose.onNodeWithText(s(UiR.string.studio_select_all)).tap()
+        eventually { vm.selected.value == setOf(ids[0], ids[1]) && shown(s(UiR.string.studio_select_none)) }
+    }
+
     @Test fun theWholeFlowWritesAZipOfSmallerPages() {
         screen(true)
         toFormat()

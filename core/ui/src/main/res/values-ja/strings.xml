@@ -15,6 +15,8 @@
     <string name="cd_selected">選択中</string>
     <string name="cd_select_engine">%1$s を選択</string>
     <string name="cd_back">戻る</string>
+    <string name="cd_show_details">%1$sの詳細を表示</string>
+    <string name="cd_hide_details">%1$sの詳細を非表示</string>
     <string name="cd_more">その他のオプション</string>
     <string name="cd_dismiss">閉じる</string>
     <string name="cd_remove">削除</string>

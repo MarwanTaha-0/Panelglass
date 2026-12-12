@@ -251,7 +251,7 @@ class ExportViewModel @Inject constructor(
 
     fun toggleAll() {
         val all = chapters.value.orEmpty().filter { it.summary.pageCount > 0 && !it.held }.map { it.id }.toSet()
-        selected.value = if (selected.value == all) emptySet() else all
+        selected.value = if (all.isNotEmpty() && selected.value.orEmpty().containsAll(all)) emptySet() else all
     }
 
     /** The ticked chapters in the manga's order, without empty ones and without any a batch is working through. */
@@ -438,8 +438,9 @@ private fun ChooseChapters(vm: ExportViewModel, m: Manga, onBack: () -> Unit) {
     val quality by vm.quality.collectAsStateWithLifecycle()
     val list = chapters ?: return
     val sel = selected.orEmpty()
-    val picked = list.filter { it.id in sel && it.summary.pageCount > 0 }
     val exportable = list.filter { it.summary.pageCount > 0 }
+    val selectable = exportable.filterNot { it.held }
+    val picked = selectable.filter { it.id in sel }
 
     StudioTopBar(stringResource(UiR.string.studio_export), onBack, subtitle = m.title)
     Column(Modifier.fillMaxSize()) {
@@ -450,8 +451,8 @@ private fun ChooseChapters(vm: ExportViewModel, m: Manga, onBack: () -> Unit) {
                         Text(stringResource(UiR.string.studio_export_which), fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 19.sp, color = Tokens.Ink)
                         Text(stringResource(UiR.string.studio_export_which_note), fontFamily = Jakarta, fontSize = 12.5.sp, color = Tokens.InkSoft)
                     }
-                    if (exportable.size > 1) TextAction(
-                        stringResource(if (picked.size == exportable.size) UiR.string.studio_select_none else UiR.string.studio_select_all),
+                    if (selectable.size > 1) TextAction(
+                        stringResource(if (picked.size == selectable.size) UiR.string.studio_select_none else UiR.string.studio_select_all),
                         onClick = vm::toggleAll,
                     )
                 }

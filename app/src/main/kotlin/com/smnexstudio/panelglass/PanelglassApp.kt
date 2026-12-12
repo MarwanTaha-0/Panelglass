@@ -175,6 +175,7 @@ class PanelglassApp : Application() {
             // waiting for Wi-Fi instead of landing later unasked.
             DownloadNetwork.bind(this@PanelglassApp)
             packs.dropWaiting = { urlPart -> systemDownloads.dropWaiting(urlPart) }
+            packs.dropPackDownload = { packFile -> systemDownloads.dropMlKitPack(packFile) }
             // Mobile data allowed: an ML Kit pack request left waiting for Wi-Fi (asked before the change, the app
             // closed since) would hold the new one back, so it goes first.
             if (!DownloadNetwork.wifiOnly) systemDownloads.dropWaiting(MLKIT_PACKS_URL)

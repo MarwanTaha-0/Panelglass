@@ -893,6 +893,29 @@ class StudioBatchRunnerTest {
         return MihonFixture(mihonModels.keep(vm), runner, save)
     }
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test fun forgettingSourceClearsTheLabelWithoutTouchingTheSaveLabel() = runBlocking<Unit> {
+        val main = UnconfinedTestDispatcher()
+        Dispatchers.setMain(main)
+        try {
+            val (vm) = mihonFixture()
+            settings.setMihonTreeUri("content://fictional-source/tree/source")
+            withTimeout(10_000) { vm.ui.first { it != MihonUi.Loading } }
+            vm.sourceName.value = "Source library"
+            vm.saveName.value = "Save library"
+            // Start from a shown folder state even though this test has no real SAF grant.
+            vm.ui.value = MihonUi.Empty
+            vm.forget()
+            withTimeout(10_000) { vm.ui.first { it == MihonUi.NeedsFolder(lost = false) } }
+            assertNull("the folder bar must not keep the forgotten source name", vm.sourceName.value)
+            assertEquals("forgetting the source does not forget the destination", "Save library", vm.saveName.value)
+            assertNull(settings.current().mihonTreeUri)
+        } finally {
+            main.scheduler.runCurrent()
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun sourceSeries(name: String): SourceSeries {
         val uri = Uri.parse("content://fictional-mihon").buildUpon().appendPath(name).build()
         val chapter = SourceChapter("Chapter 1", Uri.withAppendedPath(uri, "chapter-1"), ChapterFormat.FOLDER,

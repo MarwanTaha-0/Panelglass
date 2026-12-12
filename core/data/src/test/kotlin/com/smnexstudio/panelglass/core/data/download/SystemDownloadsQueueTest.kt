@@ -71,6 +71,17 @@ class SystemDownloadsQueueTest {
         assertTrue("the model's own download is kept", d.isActive("model"))
     }
 
+    @Test fun droppingAnMlKitPackOnlyRemovesThatExactGooglePack() {
+        val d = SystemDownloads(context)
+        fun request(url: String) = dm.enqueue(DownloadManager.Request(android.net.Uri.parse(url)))
+        request("https://redirector.gvt1.com/edgedl/translate/offline/v5/high/r29/ar_en.zip")
+        request("https://dl.google.com/translate/offline/v5/high/r29/ar_en.zip")
+        request("https://dl.google.com/translate/offline/v5/high/r29/en_fr.zip")
+        request("https://packs.example.org/translate/offline/v5/high/r29/ar_en.zip")
+        assertEquals(2, d.dropMlKitPack("ar_en.zip"))
+        assertEquals(2, queued())
+    }
+
     @Test fun cancelRemovesTheSystemDownloadAndForgetsIt() {
         val d = SystemDownloads(context)
         d.start("model", url, "models/model.bin", "Invented model")

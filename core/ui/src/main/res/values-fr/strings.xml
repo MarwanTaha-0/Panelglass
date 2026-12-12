@@ -15,6 +15,8 @@
     <string name="cd_selected">Sélectionné</string>
     <string name="cd_select_engine">Sélectionner %1$s</string>
     <string name="cd_back">Retour</string>
+    <string name="cd_show_details">Afficher les détails de %1$s</string>
+    <string name="cd_hide_details">Masquer les détails de %1$s</string>
     <string name="cd_more">Plus d’options</string>
     <string name="cd_dismiss">Fermer</string>
     <string name="cd_remove">Retirer</string>

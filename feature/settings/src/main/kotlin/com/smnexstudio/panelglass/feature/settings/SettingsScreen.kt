@@ -193,7 +193,7 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
         DeleteRefusedDialog(refused.dirs.size, refused.unreadable, onDismiss = vm::dismissDeleteRefused)
     }
     if (sheets.packs) PacksSheet(
-        packs, onDownload = { vm.downloadPack(it) }, onDelete = { vm.deletePack(it) }, onCancel = { vm.cancelPacks() },
+        packs, onDownload = { vm.downloadPack(it) }, onDelete = { vm.deletePack(it) }, onCancel = vm::cancelPack,
         onDismiss = { sheets.packs = false },
     )
     if (sheets.src) ChoiceSheet(stringResource(UiR.string.lang_source), Lang.sourceChoices, s.defaultSourceLang, { it.uiName() }, onPick = { vm.setSrc(it) }, onDismiss = { sheets.src = false })
@@ -340,7 +340,7 @@ internal fun PacksRow(p: PackState, onManage: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PacksSheet(
-    p: PackState, onDownload: (String) -> Unit, onDelete: (String) -> Unit, onCancel: () -> Unit, onDismiss: () -> Unit,
+    p: PackState, onDownload: (String) -> Unit, onDelete: (String) -> Unit, onCancel: (String) -> Unit, onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Tokens.Card) {
         LazyColumn(Modifier.padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -371,7 +371,7 @@ internal fun PacksSheet(
                         // A download that has stopped moving offers the ask again instead of a spinner for ever; cancel
                         // is real either way, and removes ML Kit's own queued request from the system's download list.
                         busy && p.stalled -> TextAction(stringResource(UiR.string.action_retry), Tokens.AccentText) { onDownload(tag) }
-                        busy -> TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft) { onCancel() }
+                        busy -> TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft) { onCancel(tag) }
                         p.has(tag) -> TextAction(stringResource(UiR.string.action_delete), Tokens.ErrorText) { onDelete(tag) }
                         p.failed == tag -> TextAction(stringResource(UiR.string.action_retry), Tokens.AccentText) { onDownload(tag) }
                         else -> TextAction(stringResource(UiR.string.action_download), Tokens.AccentText) { onDownload(tag) }

@@ -15,6 +15,8 @@
     <string name="cd_selected">已選取</string>
     <string name="cd_select_engine">選取 %1$s</string>
     <string name="cd_back">返回</string>
+    <string name="cd_show_details">顯示%1$s詳細資料</string>
+    <string name="cd_hide_details">隱藏%1$s詳細資料</string>
     <string name="cd_more">更多選項</string>
     <string name="cd_dismiss">關閉</string>
     <string name="cd_remove">移除</string>

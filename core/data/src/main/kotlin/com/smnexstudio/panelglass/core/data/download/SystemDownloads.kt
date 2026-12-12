@@ -62,15 +62,29 @@ class SystemDownloads @Inject constructor(@ApplicationContext private val contex
      * many. ML Kit queues its language packs through this same system service, under this app, and keeps the
      * networks it asked for: when Wi-Fi only is turned off, its waiting packs are removed here and asked for again.
      */
-    fun dropWaiting(urlPart: String): Int {
-        val waiting = DownloadManager.STATUS_PENDING or DownloadManager.STATUS_PAUSED
+    fun dropWaiting(urlPart: String): Int = dropDownloads(downloadedNothing = true) { urlPart in it }
+
+    /** The single pack selected in Settings, including a transfer that has already started. */
+    fun dropMlKitPack(fileName: String): Int = dropDownloads(downloadedNothing = false) { address ->
+        val uri = Uri.parse(address)
+        val onPackPath = when (uri.host) {
+            "redirector.gvt1.com" -> uri.path?.startsWith("/edgedl/translate/offline/") == true
+            "dl.google.com" -> uri.path?.startsWith("/translate/offline/") == true
+            else -> false
+        }
+        uri.scheme == "https" && onPackPath && uri.lastPathSegment == fileName
+    }
+
+    private fun dropDownloads(downloadedNothing: Boolean, matches: (String) -> Boolean): Int {
+        val waiting = DownloadManager.STATUS_PENDING or DownloadManager.STATUS_PAUSED or
+            (if (downloadedNothing) 0 else DownloadManager.STATUS_RUNNING)
         val ids = ArrayList<Long>()
         runCatching {
             dm.query(DownloadManager.Query().setFilterByStatus(waiting))?.use { c ->
                 while (c.moveToNext()) {
                     val uri = c.getString(c.getColumnIndexOrThrow(DownloadManager.COLUMN_URI)).orEmpty()
                     val bytes = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
-                    if (urlPart in uri && bytes == 0L) ids += c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_ID))
+                    if (matches(uri) && (!downloadedNothing || bytes == 0L)) ids += c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_ID))
                 }
             }
         }

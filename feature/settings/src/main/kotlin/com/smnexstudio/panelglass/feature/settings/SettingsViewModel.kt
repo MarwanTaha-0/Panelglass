@@ -806,7 +806,7 @@ class SettingsViewModel @Inject constructor(
     fun deletePack(tag: String) = packStore.delete(tag)
 
     /** Stops a pack that is waiting or arriving, and drops ML Kit's own queued request with it. */
-    fun cancelPacks() = packStore.cancel()
+    fun cancelPack(tag: String) = packStore.cancel(tag)
 
     /** The Try box's "Download": fetch the missing packs, then run the same text again. */
     fun downloadPacksAndTry(tags: List<String>) {
