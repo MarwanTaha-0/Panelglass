@@ -122,8 +122,11 @@ class StudioExporterTest {
         first.join()
         second.join()
         val deadline = System.currentTimeMillis() + 20_000
-        while (System.currentTimeMillis() < deadline && (e.run.value?.active != false || composed < 2)) delay(20)
-        assertEquals("one chapter exported, not two exports running at once", 2, composed)
+        while (System.currentTimeMillis() < deadline && e.run.value?.active != false) delay(20)
+        // The destination, not a count of composer calls: what two exports at once leave behind is a second chapter's
+        // folder written under the first one's, and that is what he would have to find and clear.
+        val folders = downloads.listFiles().orEmpty().filter { it.isDirectory }.map { it.name }
+        assertEquals("one chapter's folder, not two exports writing at once", 1, folders.size)
     }
 
     /**
