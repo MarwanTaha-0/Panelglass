@@ -731,7 +731,9 @@ class StudioBatchRunner @Inject constructor(
      */
     private suspend fun release(chapterId: Long, forGood: Boolean = false) {
         val chapter = repo.getChapter(chapterId) ?: return
-        repo.deleteChapter(chapter, forGood = forGood)
+        // The one it drops when the save folder is not known to hold it goes through the trash, and the entry says a
+        // batch put it there: without that the row is one he did not delete and cannot account for.
+        repo.deleteChapter(chapter, forGood = forGood, fromSweep = !forGood)
         repo.getManga(chapter.mangaId)?.let { manga ->
             if (repo.chapterList(manga.id).isEmpty()) repo.deleteManga(manga)
         }

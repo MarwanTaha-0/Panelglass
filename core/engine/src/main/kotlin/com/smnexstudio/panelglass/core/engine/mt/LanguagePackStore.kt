@@ -85,6 +85,12 @@ class LanguagePackStore @Inject constructor() : PackGate {
     private val jobs = ArrayList<Job>()
     private var stallJob: Job? = null
 
+    /** How long packs may stay asked for with nothing arriving. A test shortens it; nothing in the app sets it. */
+    internal var stallMs: Long = STALL_MS
+
+    /** How often that is checked. A test shortens it; nothing in the app sets it. */
+    internal var stallCheckMs: Long = STALL_CHECK_MS
+
     private val _state = MutableStateFlow(PackState())
     val state: StateFlow<PackState> = _state
 
@@ -119,9 +125,9 @@ class LanguagePackStore @Inject constructor() : PackGate {
         if (stallJob?.isActive == true) return
         stallJob = scope.launch {
             var waited = 0L
-            while (waited < STALL_MS) {
-                delay(STALL_CHECK_MS)
-                waited += STALL_CHECK_MS
+            while (waited < stallMs) {
+                delay(stallCheckMs)
+                waited += stallCheckMs
                 if (_state.value.pending.isEmpty()) return@launch
             }
             if (_state.value.pending.isNotEmpty()) _state.update { it.copy(stalled = true) }
