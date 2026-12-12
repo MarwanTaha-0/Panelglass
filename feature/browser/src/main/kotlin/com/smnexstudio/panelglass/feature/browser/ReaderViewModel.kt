@@ -1073,7 +1073,11 @@ class ReaderViewModel @Inject constructor(
             "ScreenSession",
             "prepared page drawn: ${added.size} patch(es) over ${onScreen.size} image(s), $undecodable undecodable",
         )
-        added.isNotEmpty() && undecodable == 0
+        // Nothing to draw is not a failure: PreparedPages keeps an empty list on purpose for a page translated whole
+        // with no bubbles, and treating that as "not prepared" made every splash and action page pay a detection pass,
+        // an OCR pass and a cache write again each time he scrolled onto it. A patch that should have drawn and could
+        // not is the only thing that says the page was not prepared.
+        undecodable == 0
     }
 
     /**
