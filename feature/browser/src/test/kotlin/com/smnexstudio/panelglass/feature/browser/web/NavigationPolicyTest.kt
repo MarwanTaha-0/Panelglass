@@ -110,7 +110,7 @@ class NavigationPolicyTest {
      * A main-frame navigation is the reader going somewhere, not an ad: a script's own cross-site jump, a tapped link and
      * a server redirect all load, and none of them is counted as something that was blocked.
      */
-    @Test fun aCrossSiteNavigationWithoutATapIsBlockedAsAnAd() {
+    @Test fun onlyAScriptedCrossSiteJumpIsHeldATapAndARedirectLoad() {
         assertTrue("a script's own cross-site jump", navigate(Req("https://elsewhere.example.org/landing", gesture = false)))
         assertEquals("the block is reported to him", 1, client.blockedCount)
         assertFalse("a tapped link to another site", navigate(Req("https://elsewhere.example.org/landing", gesture = true)))
