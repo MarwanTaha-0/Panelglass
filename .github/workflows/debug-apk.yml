@@ -80,7 +80,7 @@ jobs:
           # the KSP marker in runs 261, 263 and 268, each attempt dying in under twenty seconds against an outage that
           # lasted hours. A re-run costs more than waiting does. The job's own 90-minute timeout still bounds it.
           for attempt in 1 2 3 4 5 6; do
-            if ./gradlew :app:assembleDebug --no-configuration-cache --stacktrace \
+            if ./gradlew :app:assembleDebug -PupdateRepo="${{ github.repository }}" --no-configuration-cache --stacktrace \
                 -Dorg.gradle.internal.repository.max.retries=10 \
                 -Dorg.gradle.internal.repository.initial.backoff=3000 > "$log" 2>&1; then
               cat "$log"
