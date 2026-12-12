@@ -306,6 +306,33 @@ class StudioBatchRunnerTest {
         assertEquals("and nothing is left waiting", emptyList<Any>(), runner.waiting.value)
     }
 
+    /**
+     * A batch that ends on its own hands the room to the one behind it.
+     *
+     * 5f59b0c6 is the commit that put the hand-over in the drive's own finally. The test beside this one sends a cancel
+     * first and opens the gate after it, so the batch behind is started by the cancel's path either way and the finally
+     * is not what it is looking at. Here nothing is pressed and nothing is cancelled: the batch runs out of chapters and
+     * the one waiting is driven.
+     *
+     * This is a lock, not a red. The finally is in the code today, so this holds on the head it was written on, and it
+     * fails if the finally goes.
+     */
+    @Test fun aBatchThatEndsOnItsOwnStartsTheOneWaiting() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        val runner = runnerFor(translator())
+        runner.start(listOf(first))
+        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+        delay(5)
+        runner.start(listOf(second))
+        withTimeout(10_000) { runner.waiting.first { it.size == 1 } }
+
+        // Nothing else happens: the first batch simply runs out of chapters.
+        withTimeout(30_000) { while (!translated(second)) delay(10) }
+        assertTrue("the batch behind was driven", translated(second))
+        assertEquals("and nothing is left waiting", emptyList<Any>(), runner.waiting.value)
+    }
+
     /** A cancel ends the running batch, and the one behind it still gets its turn rather than waiting on a dead drive. */
     @Test fun cancellingTheRunningBatchStartsTheOneWaiting() = runBlocking<Unit> {
         val first = chapter(1)
