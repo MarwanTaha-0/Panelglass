@@ -580,6 +580,23 @@ class StudioRepository @Inject constructor(
         dao.updatePage(page)
     }
 
+    /** Applies only translated fields, preserving the latest layout and styling for the same text input. */
+    suspend fun applyBubbleRetranslation(before: Bubble, after: Bubble, stillWanted: () -> Boolean): Pair<Bubble, Bubble>? =
+        db.withTransaction {
+            val latest = dao.bubble(before.id)?.takeUnless { it.ignored } ?: return@withTransaction null
+            if (latest.sourceText != before.sourceText || latest.translatedText != before.translatedText || !stillWanted()) {
+                return@withTransaction null
+            }
+            val saved = latest.copy(
+                sourceText = after.sourceText,
+                translatedText = after.translatedText,
+                region = if (latest.region == before.region) after.region else latest.region,
+                sourceFromCrop = if (latest.sourceFromCrop == before.sourceFromCrop) after.sourceFromCrop else latest.sourceFromCrop,
+            )
+            dao.updateBubble(saved)
+            latest to saved
+        }
+
     /** Compare and write in the same transaction: a hand edit made while the engine was open always wins. */
     suspend fun saveChapterTranslationStep(pageId: Long, stage: StudioStage, changes: List<Pair<Bubble, Bubble>>): List<Bubble> =
         db.withTransaction {

@@ -498,6 +498,50 @@ class StudioTranslatorTest {
         assertEquals("EN:p1-a", bubbles(p)[0].translatedText)
     }
 
+    @Test fun aRetranslationReplyCannotOverwriteAnEditCommittedWhileItWasPending() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val t = translator()
+        t.run(ch)
+        val p = pages(ch).single()
+        val b = bubbles(p).single { it.order == 0 }
+        val changed = b.copy(sourceText = "new source", translatedText = "new target")
+        stages.beforeReply = { repo.updateBubble(changed) }
+
+        val result = t.retranslateBubble(b.id, p.id)
+
+        assertEquals(StudioTranslator.BUBBLE_EDIT_CHANGED, (result as? EngineFailure.Unavailable)?.reason)
+        assertEquals(changed, repo.bubble(b.id))
+    }
+
+    @Test fun anInterveningPolygonChangeDoesNotBlockOrGetOverwrittenByRetranslation() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val t = translator()
+        t.run(ch)
+        val p = pages(ch).single()
+        val b = bubbles(p).single { it.order == 0 }
+        val polygon = b.polygon.map { it.copy(x = it.x + 4f) }
+        stages.translationPrefix = "NEW:"
+        stages.beforeReply = { repo.updateBubble(b.copy(polygon = polygon)) }
+
+        assertNull(t.retranslateBubble(b.id, p.id))
+        val saved = repo.bubble(b.id)!!
+        assertEquals(polygon, saved.polygon)
+        assertEquals("NEW:${b.sourceText}", saved.translatedText)
+    }
+
+    @Test fun aPendingDraftCanVetoTheReplyBeforeItWritesTheRow() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val t = translator()
+        t.run(ch)
+        val p = pages(ch).single()
+        val b = bubbles(p).single { it.order == 0 }
+        var draftChanged = false
+        stages.beforeReply = { draftChanged = true }
+        val result = t.retranslateBubble(b.id, p.id, stillWanted = { !draftChanged })
+        assertEquals(StudioTranslator.BUBBLE_EDIT_CHANGED, (result as? EngineFailure.Unavailable)?.reason)
+        assertEquals(b, repo.bubble(b.id))
+    }
+
     @Test fun anEmptyRetranslationDoesNotOverwriteAUsableBubble() = runBlocking<Unit> {
         val ch = chapter(1)
         val t = translator()
@@ -717,6 +761,7 @@ class StudioTranslatorTest {
         val failOn = mutableMapOf<String, EngineFailure>()
         var translationPrefix = "EN:"
         var blankTranslation = false
+        var beforeReply: suspend () -> Unit = {}
 
         /** Every config a stage was called with, so a test can pin what a run actually used. */
         val configs = mutableListOf<TranslateConfig>()
@@ -760,6 +805,7 @@ class StudioTranslatorTest {
             failOn[n]?.let { throw EngineException(it) }
             val read = regions.mapIndexed { i, r -> if (r.unread) r.copy(text = "read $n-$i", state = ReadState.READ) else r }
             val out = read.map { if (blankTranslation) " " else translationPrefix + it.text }
+            beforeReply()
             return TranslationPipeline.StudioTranslation(read, out, read.zip(out) { r, t -> ContextPair(r.text, t) }.takeLast(2))
         }
     }

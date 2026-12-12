@@ -357,6 +357,7 @@
     <string name="studio_dismissed">已忽略</string>
     <string name="studio_not_read">尚未辨識</string>
     <string name="studio_no_bubble_translation">沒有傳回新的譯文。已保留原有文字。</string>
+    <string name="studio_bubble_edit_changed">翻譯期間這個氣泡有了改動。已保留你的修改。</string>
     <string name="studio_add_bubble">新增對話框</string>
     <string name="studio_draw_box_hint">拖曳框住被遺漏的文字。</string>
     <string name="studio_draw_box_too_small">這個框太小了。請在文字周圍畫一個更大的框。</string>
