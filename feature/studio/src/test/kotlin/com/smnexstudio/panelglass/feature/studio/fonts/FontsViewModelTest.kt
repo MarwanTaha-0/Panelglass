@@ -69,8 +69,14 @@ class FontsViewModelTest {
         // A continuation already queued on the test dispatcher has to run before Main is swapped back: otherwise it
         // dispatches into a dispatcher that is being replaced and fails with "Dispatchers.Main is used concurrently
         // with setting it", which is the race that made this class fail now and then on the runner.
-        main.scheduler.runCurrent()
-        main.scheduler.advanceUntilIdle()
+        // Drained more than once, with a pause between: a query that is still running on its own thread hands its
+        // result to Main after the first drain, and that continuation is what lands on a dispatcher being replaced.
+        // This is a mitigation, not a proof - it closes the window this class has failed in, not every window.
+        repeat(3) {
+            main.scheduler.runCurrent()
+            main.scheduler.advanceUntilIdle()
+            Thread.sleep(20)
+        }
         Dispatchers.resetMain()
     }
 
