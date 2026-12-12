@@ -230,7 +230,12 @@ class StudioBatchRunner @Inject constructor(
      * and the row he pressed has to keep pointing at the batch he saw.
      */
     fun cancelWaiting(startedAt: Long) {
-        setWaiting(_waiting.value.filterNot { it.startedAt == startedAt })
+        val list = _waiting.value
+        // One batch, not every batch with that stamp: the stamp is a millisecond, and two batches started inside the
+        // same one - a tap and a batch read back from the record, say - would both go out from one press of one row.
+        val at = list.indexOfFirst { it.startedAt == startedAt }
+        if (at < 0) return
+        setWaiting(list.filterIndexed { i, _ -> i != at })
     }
 
     /**

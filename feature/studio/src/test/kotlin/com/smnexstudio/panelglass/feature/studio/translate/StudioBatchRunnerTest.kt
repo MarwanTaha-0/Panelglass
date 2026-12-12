@@ -259,8 +259,14 @@ class StudioBatchRunnerTest {
         runner.start(listOf(running))
         withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
         runner.start(listOf(cancelled))
+        withTimeout(10_000) { runner.waiting.first { it.size == 1 } }
+        // The cancel below is by the stamp the batch was created with, and two batches made inside one millisecond
+        // share it: a finger cannot start two batches in the same millisecond, and the gap is the test's way of
+        // saying so rather than a claim about the app.
+        delay(5)
         runner.start(listOf(behind))
         withTimeout(10_000) { runner.waiting.first { it.size == 2 } }
+        assertEquals("two batches, two stamps", 2, runner.waiting.value.map { it.startedAt }.toSet().size)
         val cancelledStamp = runner.waiting.value.first().startedAt
         runner.beforeClaim = {
             runner.beforeClaim = null
