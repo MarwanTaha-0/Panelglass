@@ -1205,31 +1205,6 @@ internal fun GateSheetBody(
                 }
             }
             Spacer(Modifier.height(12.dp))
-            // Unused: a cover-only gate has already returned at the top of this body, so this branch cannot be taken. It
-            // stays because deleting it is a change nobody asked for; the two footers it draws are the one above it.
-            if (coverOnly) {
-                PrimaryPill(
-                    text = stringResource(
-                        if (chosenCover != null) UiR.string.studio_gate_start_cover else UiR.string.studio_gate_start_no_cover,
-                    ),
-                    onClick = { onChoice(MihonViewModel.GateChoice.START) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                // Marwan's call: the way out keeps the accent colour, so it reads as a real answer and not as small print.
-                Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
-                    TextAction(
-                        stringResource(UiR.string.studio_cover_cancel),
-                        onClick = { onChoice(MihonViewModel.GateChoice.CANCEL) },
-                    )
-                }
-                Text(
-                    stringResource(UiR.string.studio_cover_keep_note), fontSize = 12.sp, color = Tokens.MutedText,
-                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(8.dp))
-                return@Column
-            }
             // The choices, each saying what happens to the chapters it is about and to the rest. What can be offered
             // is the questions' call, not this sheet's: a folder only the user can choose blocks everything, and
             // leaving chapters out is only offered when there are chapters to leave out.
