@@ -1,1 +1,1 @@
-feature:studio com.smnexstudio.panelglass.feature.studio.review.PageCanvasGestureTest
+feature:studio com.smnexstudio.panelglass.feature.studio.export.ExportScreenTest
