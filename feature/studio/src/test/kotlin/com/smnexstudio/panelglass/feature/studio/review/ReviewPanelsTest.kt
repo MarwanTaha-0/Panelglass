@@ -372,6 +372,30 @@ class ReviewPanelsTest {
         assertEquals(listOf("select 3"), events)
     }
 
+    @Test fun translationToolRequestsBubbleFromProofreadOrAnOpenTool() {
+        var selectedTool by mutableStateOf(Tool.NONE)
+        var tab by mutableStateOf(EditorTab.PROOFREAD)
+        compose.setContent {
+            ToolRow(
+                tool = selectedTool, tab = tab, hasSelection = true,
+                onEditor = { selectedTool = Tool.NONE; tab = it; events += "editor $it" },
+                onText = { selectedTool = Tool.TEXT }, onFill = {}, onReshape = {}, onBrush = {}, onAdd = {},
+            )
+        }
+        compose.onNodeWithContentDescription(s(UiR.string.studio_field_translation)).tap()
+        compose.runOnIdle {
+            assertEquals(EditorTab.BUBBLE, tab)
+            tab = EditorTab.PROOFREAD
+            selectedTool = Tool.FILL
+        }
+        compose.onNodeWithContentDescription(s(UiR.string.studio_field_translation)).tap()
+        compose.runOnIdle {
+            assertEquals(Tool.NONE, selectedTool)
+            assertEquals(EditorTab.BUBBLE, tab)
+            assertEquals(listOf("editor BUBBLE", "editor BUBBLE"), events)
+        }
+    }
+
     @Test fun theHeaderStepsThroughBubblesAndSwitchesTabs() {
         compose.setContent {
             EditorHeader(EditorTab.BUBBLE, onTab = { events += "tab $it" }, index = 0, count = 3, onPrev = { events += "prev" }, onNext = { events += "next" })

@@ -87,11 +87,11 @@ internal fun statusName(s: MangaStatus): String = stringResource(
 @Composable
 internal fun MangaSheet(
     initial: Manga, title: String, onDismiss: () -> Unit, withCover: Boolean = false,
-    saved: Manga = initial, onDraft: (Manga) -> Unit = {}, onDiscard: () -> Unit = {},
+    saved: Manga = initial, keepsDraftOnClose: Boolean = false, onDraft: (Manga) -> Unit = {}, onDiscard: () -> Unit = {},
     onSave: (Manga, Uri?) -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Tokens.Card, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        MangaFields(initial, title, withCover, onDismiss, saved, onDraft, onDiscard, onSave)
+        MangaFields(initial, title, withCover, onDismiss, saved, keepsDraftOnClose, onDraft, onDiscard, onSave)
     }
 }
 
@@ -104,10 +104,14 @@ internal fun MangaSheet(
 internal const val SHEET_SERIES_TITLE_TAG = "sheet_series_title"
 internal const val SHEET_CHAPTER_TITLE_TAG = "sheet_chapter_title"
 
+/** Close leaves an unsaved draft in the caller; Cancel leaves a new-manga form without keeping one. */
+internal fun metadataDismissLabel(keepsDraftOnClose: Boolean): Int =
+    if (keepsDraftOnClose) UiR.string.action_close else UiR.string.action_cancel
+
 @Composable
 private fun MangaFields(
     initial: Manga, heading: String, withCover: Boolean, onDismiss: () -> Unit,
-    saved: Manga, onDraft: (Manga) -> Unit, onDiscard: () -> Unit, onSave: (Manga, Uri?) -> Unit,
+    saved: Manga, keepsDraftOnClose: Boolean, onDraft: (Manga) -> Unit, onDiscard: () -> Unit, onSave: (Manga, Uri?) -> Unit,
 ) {
     // Keyed on the series, not on the row: the row it is handed comes from a live flow, so a summary translation that
     // lands while the sheet is open would otherwise start the form again and take what was typed with it. Saving is the
@@ -168,7 +172,7 @@ private fun MangaFields(
                 TextAction(stringResource(UiR.string.action_discard), Tokens.ErrorText) { draft = saved; onDiscard() }
                 Spacer(Modifier.width(8.dp))
             }
-            TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onDismiss)
+            TextAction(stringResource(metadataDismissLabel(keepsDraftOnClose)), Tokens.InkSoft, onDismiss)
             Spacer(Modifier.width(8.dp))
             PrimaryPill(
                 stringResource(UiR.string.action_save).uppercase(), letterSpaced = true, enabled = draft.title.isNotBlank(),
@@ -309,7 +313,7 @@ internal fun ChapterSheet(
                     TextAction(stringResource(UiR.string.action_discard), Tokens.ErrorText) { edited = saved; onDiscard() }
                     Spacer(Modifier.width(8.dp))
                 }
-                TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onDismiss)
+                TextAction(stringResource(UiR.string.action_close), Tokens.InkSoft, onDismiss)
                 Spacer(Modifier.width(8.dp))
                 PrimaryPill(
                     stringResource(UiR.string.action_save).uppercase(), letterSpaced = true, enabled = edited.valid,

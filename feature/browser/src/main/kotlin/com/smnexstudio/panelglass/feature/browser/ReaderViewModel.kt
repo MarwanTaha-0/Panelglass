@@ -395,7 +395,7 @@ class ReaderViewModel @Inject constructor(
      * A proof costs a render and a whole-page translation, which on a slow site is long enough that a control that looks
      * untouched reads as a tap that did nothing.
      */
-    val prefetchChecking = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val hiddenWindowTesting = MutableStateFlow<String?>(null)
 
     /**
      * The sites, engines and zooms where he turned the hidden window off again after it had proven itself.
@@ -449,30 +449,27 @@ class ReaderViewModel @Inject constructor(
      * read still shows the spinner once. That is the point of it: nothing unverified is ever drawn over his art.
      */
     private fun checkPrepareAheadOnce(cfg: TranslateConfig, c: ViewportCapture, page: PageResult) {
-        // A private window prepares nothing ahead: the pages it would fetch are its own, and the verdict it would store
-        // is the shared record of which sites he reads.
-        if (privateWindow) return
-        if (prefetchCheckRunning || settings.value.readerPrefetch <= 0) return
-        // The proof is a whole page translated ahead of him: it is prepare-ahead's work, and it waits for the network
-        // the setting allows, exactly like the pages below the screen.
-        if (!prefetchMayRunNow()) return
         val host = runCatching { java.net.URI(_ui.value.url).host.orEmpty() }.getOrDefault("")
         if (host.isBlank()) return
+        val key = hiddenWindowKey(host, cfg.engineId.name, c.scale)
+        fun dropAsk() { _hiddenWindowAsked.update { it - key } }
+        // A private window prepares nothing ahead. An existing check is different: it can finish, so keep the ask.
+        if (prefetchCheckRunning) return
+        // The proof waits for the same connection and setting as prepare-ahead itself.
+        if (privateWindow || settings.value.readerPrefetch <= 0 || !prefetchMayRunNow()) return dropAsk()
         val identityVerdict = prefetchRecord.verdict(host, cfg.engineId.name, c.scale)
         // A site already refused by the identity check never prefetches, so there is nothing left to prove for it.
-        if (identityVerdict == PrefetchVerdict.REJECTED) return
-        // The hidden-window path needs its own proof, once per site, engine and zoom: the same comparison, run on the
-        // image a hidden window drew instead of on the fetched one.
-        val offscreenProofNeeded =
-            hiddenWindowKey(host, cfg.engineId.name, c.scale) in hiddenWindowAsked &&
-                prefetchRecord.offscreenVerdict(host, cfg.engineId.name, c.scale) == PrefetchVerdict.UNCHECKED
-        if (identityVerdict != PrefetchVerdict.UNCHECKED && !offscreenProofNeeded) return
-        val identity = identityAtViewportCentre(c) ?: return
-        if (pageImageUrl(identity) == null) return
+        if (identityVerdict == PrefetchVerdict.REJECTED) return dropAsk()
+        // The hidden-window path needs its own proof, once per site, engine and zoom.
+        val offscreenProofNeeded = key in hiddenWindowAsked.value &&
+            prefetchRecord.offscreenVerdict(host, cfg.engineId.name, c.scale) == PrefetchVerdict.UNCHECKED
+        if (identityVerdict != PrefetchVerdict.UNCHECKED && !offscreenProofNeeded) return dropAsk()
+        val identity = identityAtViewportCentre(c) ?: return dropAsk()
+        if (pageImageUrl(identity) == null) return dropAsk()
         val viewportText = page.contextPairs.joinToString(" ") { it.translation }
-        if (viewportText.isBlank()) return
+        if (viewportText.isBlank()) return dropAsk()
         prefetchCheckRunning = true
-        prefetchChecking.value = true
+        if (offscreenProofNeeded) hiddenWindowTesting.value = key
         viewModelScope.launch {
             try {
                 var drewHidden = false
@@ -506,7 +503,7 @@ class ReaderViewModel @Inject constructor(
                 logPrefetchVerdict(host, cfg.engineId.name, c.scale, result.agrees, result.agreement, 1)
             } finally {
                 prefetchCheckRunning = false
-                prefetchChecking.value = false
+                hiddenWindowTesting.value = null
             }
         }
     }
@@ -644,13 +641,14 @@ class ReaderViewModel @Inject constructor(
      */
     fun hiddenWindowOffer(
         served: Boolean = hiddenServed.value,
-        testing: Boolean = prefetchChecking.value,
+        testingKey: String? = hiddenWindowTesting.value,
         off: Set<String> = hiddenWindowOff.value,
+        asked: Set<String> = hiddenWindowAsked.value,
     ): HiddenWindowOffer =
-        hiddenWindowOfferOnNetwork(hiddenWindowOfferFor(served, testing, off), prefetchMayRunNow())
+        hiddenWindowOfferOnNetwork(hiddenWindowOfferFor(served, testingKey, off, asked), prefetchMayRunNow())
 
     /** The offer this site, engine and zoom would get if the connection allowed prepare-ahead at all. */
-    private fun hiddenWindowOfferFor(served: Boolean, testing: Boolean, off: Set<String>): HiddenWindowOffer {
+    private fun hiddenWindowOfferFor(served: Boolean, testingKey: String?, off: Set<String>, asked: Set<String>): HiddenWindowOffer {
         val host = runCatching { java.net.URI(_ui.value.url).host.orEmpty() }.getOrDefault("")
         val engine = _ui.value.config?.engineId?.name ?: return HiddenWindowOffer.NONE
         if (host.isBlank()) return HiddenWindowOffer.NONE
@@ -659,12 +657,17 @@ class ReaderViewModel @Inject constructor(
         // A proof that failed is the one state he cannot undo by tapping, so it answers before the switch does.
         if (verdict == PrefetchVerdict.REJECTED) return HiddenWindowOffer.REFUSED
         // Turned off after proving: the control goes back to the offer, and the proof is kept for the next tap.
-        if (hiddenWindowKey(host, engine, _zoom.value) in off) return HiddenWindowOffer.OFFERED
+        val key = hiddenWindowKey(host, engine, _zoom.value)
+        if (key in off) return HiddenWindowOffer.OFFERED
         return when (verdict) {
             // A proven path that has not served a page yet is still "off" to look at: the solid glyph is earned.
             PrefetchVerdict.TRUSTED -> if (served) HiddenWindowOffer.WORKING else HiddenWindowOffer.DRAWN
             PrefetchVerdict.REJECTED -> HiddenWindowOffer.REFUSED
-            PrefetchVerdict.UNCHECKED -> if (testing) HiddenWindowOffer.TESTING else HiddenWindowOffer.OFFERED
+            PrefetchVerdict.UNCHECKED -> when {
+                key == testingKey -> HiddenWindowOffer.TESTING
+                key in asked -> HiddenWindowOffer.QUEUED
+                else -> HiddenWindowOffer.OFFERED
+            }
         }
     }
 
@@ -692,7 +695,7 @@ class ReaderViewModel @Inject constructor(
             // Proven and off: back on with no second proof, because this site, engine and zoom already passed it.
             proven && off -> hiddenWindowOff.value = hiddenWindowOff.value - key
             // Nothing proven here yet: the tap is the ask, and the proof runs on the next translation.
-            else -> hiddenWindowAsked += key
+            else -> _hiddenWindowAsked.update { it + key }
         }
     }
 
@@ -724,7 +727,8 @@ class ReaderViewModel @Inject constructor(
     }
 
     /** Sites, engines and zooms he asked for in this window, so the proof runs once each without a setting to hold it. */
-    private val hiddenWindowAsked = mutableSetOf<String>()
+    private val _hiddenWindowAsked = MutableStateFlow(emptySet<String>())
+    val hiddenWindowAsked: StateFlow<Set<String>> = _hiddenWindowAsked
 
     // ---- whole-page scan: measuring and moving the page ---------------------------------------
 

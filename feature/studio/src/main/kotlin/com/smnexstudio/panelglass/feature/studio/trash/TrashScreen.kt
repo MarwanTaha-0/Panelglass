@@ -229,6 +229,7 @@ private fun NoticeLine(n: TrashNotice) {
         TrashNotice.SeriesGone -> stringResource(UiR.string.studio_trash_restore_series_gone)
         TrashNotice.ChapterGone -> stringResource(UiR.string.studio_trash_restore_chapter_gone)
         TrashNotice.SnapshotGone -> stringResource(UiR.string.studio_trash_restore_snapshot_gone)
+        TrashNotice.DeleteIndexUnreadable -> stringResource(UiR.string.studio_trash_unreadable)
         TrashNotice.FilesStuck -> stringResource(UiR.string.studio_trash_restore_files_stuck)
     }
     val color = if (n is TrashNotice.Restored) Tokens.Ink else Tokens.ErrorText

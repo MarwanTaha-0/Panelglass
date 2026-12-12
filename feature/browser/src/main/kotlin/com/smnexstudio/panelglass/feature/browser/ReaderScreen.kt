@@ -248,8 +248,6 @@ fun ReaderScreen(
     // The scroll offset and the zoom are not collected here: a WebView sends a scroll step per frame, and reading them
     // at the top of the screen recomposed the whole reader on every one of them. The patch layer reads them itself.
     val hiddenServed by vm.hiddenServed.collectAsStateWithLifecycle()
-    val prefetchChecking by vm.prefetchChecking.collectAsStateWithLifecycle()
-    val hiddenWindowOff by vm.hiddenWindowOff.collectAsStateWithLifecycle()
     val autoStart by vm.autoStart.collectAsStateWithLifecycle()
     val pageText by vm.pageText.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -640,8 +638,6 @@ fun ReaderScreen(
             captureScreen = captureScreen,
             onOpenKeySheet = onOpenKeySheet,
             hiddenServed = hiddenServed,
-            prefetchChecking = prefetchChecking,
-            hiddenWindowOff = hiddenWindowOff,
             seriesTerms = seriesTerms,
             seriesNotes = seriesNotes,
             seriesSheetOpen = seriesSheet,
@@ -758,8 +754,6 @@ private fun ReaderBottomBar(
     captureScreen: suspend () -> ViewportCapture?,
     onOpenKeySheet: (String) -> Unit,
     hiddenServed: Boolean,
-    prefetchChecking: Boolean,
-    hiddenWindowOff: Set<String>,
     seriesTerms: List<GlossaryEntry>,
     seriesNotes: String,
     seriesSheetOpen: Boolean,
@@ -767,6 +761,9 @@ private fun ReaderBottomBar(
     onSeriesSheet: (Boolean) -> Unit,
 ) {
     val screen by vm.screen.collectAsStateWithLifecycle()
+    val hiddenWindowTesting by vm.hiddenWindowTesting.collectAsStateWithLifecycle()
+    val hiddenWindowOff by vm.hiddenWindowOff.collectAsStateWithLifecycle()
+    val hiddenWindowAsked by vm.hiddenWindowAsked.collectAsStateWithLifecycle()
     HorizontalDivider(thickness = 1.dp, color = Tokens.InkRaised)
     Column(Modifier.fillMaxWidth().background(Tokens.Ink).navigationBarsPadding()) {
         val failure = screen.failure
@@ -820,7 +817,7 @@ private fun ReaderBottomBar(
                 patchCount = screen.patches.size,
                 engineLabel = engineLine(vm),
                 note = vm.prefetchNote(),
-                hiddenWindow = vm.hiddenWindowOffer(served = hiddenServed, testing = prefetchChecking, off = hiddenWindowOff),
+                hiddenWindow = vm.hiddenWindowOffer(served = hiddenServed, testingKey = hiddenWindowTesting, off = hiddenWindowOff, asked = hiddenWindowAsked),
                 onHiddenWindow = { vm.askHiddenWindow() },
                 onCancelScan = { vm.cancelScan() },
                 onStop = { vm.stopScreen() },
