@@ -76,8 +76,26 @@ class SettingsScreenTest {
     private fun s(id: Int, vararg args: Any) = context.getString(id, *args)
     private fun current() = runBlocking { rig.settings.current() }
 
-    /** The node's own click: a sheet or dialog still animating in under Robolectric would miss an injected touch. */
-    private fun SemanticsNodeInteraction.tap() = performSemanticsAction(SemanticsActions.OnClick)
+    /**
+     * The node's own click, once the node is on screen.
+     *
+     * A sheet or dialog still animating in under Robolectric would miss an injected touch, so the click goes through
+     * the node's own action rather than an injected one. The node also has to exist first: privacyAndLicencesOpenInsideTheApp
+     * tapped the Privacy row before the hub had drawn it and failed on CI with "could not find any node that satisfies
+     * (Text contains 'Privacy') && (OnClick is defined)" (run 644), a tap before draw rather than a wrong tap. Waiting
+     * here covers every tap in this class instead of one test at a time; if the node never appears, the action below
+     * still fails with Compose's own message naming the matcher.
+     */
+    private fun SemanticsNodeInteraction.tap() {
+        var waited = 0
+        while (waited < 100) {
+            compose.waitForIdle()
+            if (runCatching { fetchSemanticsNodes() }.isSuccess) break
+            Thread.sleep(50)
+            waited++
+        }
+        performSemanticsAction(SemanticsActions.OnClick)
+    }
 
     private fun screen(openKeyFor: String? = null) {
         val vm = rig.vm()
