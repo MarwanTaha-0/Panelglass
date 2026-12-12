@@ -28,6 +28,7 @@ import com.smnexstudio.panelglass.core.model.RegionItem
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.RoleFonts
 import com.smnexstudio.panelglass.core.model.SfxEditMode
+import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.render.SfxRenderer
 import com.smnexstudio.panelglass.feature.studio.StorageSpace
 import com.smnexstudio.panelglass.core.model.StudioPage
@@ -384,8 +385,11 @@ class StudioTranslator @Inject constructor(
             val saved = bubble.copy(id = id)
             val failure = try {
                 val prior = contextOf(repo.bubbleList(pageId).filter { !it.ignored && it.id != id })
+                // A manually boxed effect is an explicit request to translate this item. Only this call bypasses
+                // global Skip: the stored effect mode still controls whether the original art is kept.
+                val requested = if (kind == RegionKind.SFX) cfg.copy(sfxMode = SfxMode.REPLACE) else cfg
                 val out = stages.translate(
-                    loaded.bitmap, listOf(RegionScale.scale(regionOf(saved), loaded.scale)), cfg, prior,
+                    loaded.bitmap, listOf(RegionScale.scale(regionOf(saved), loaded.scale)), requested, prior,
                     chapterId = page.chapterId,
                 )
                 repo.saveTranslation(repo.getPage(pageId) ?: page, listOf(applied(saved, out, 0, loaded.scale)))
