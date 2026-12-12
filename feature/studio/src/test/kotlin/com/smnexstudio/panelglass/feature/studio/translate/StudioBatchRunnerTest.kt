@@ -1479,8 +1479,7 @@ class StudioBatchRunnerTest {
 
     private fun waitingChapters(runner: StudioBatchRunner): Set<Long> =
         runner.waiting.value.flatMap { batch -> batch.items.map { it.chapterId } }.toSet()
-
-
+}
 
 /**
  * One line of state for CI, where this test behaves differently from a laptop.
