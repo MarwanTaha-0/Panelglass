@@ -79,7 +79,13 @@ class ProfileBrowserStore(
         // A profile the last run left behind, deleted whole while the platform still allows it. Refused when this
         // process has already loaded it, which is normal for a second window and is not a surface that failed: what is
         // left of the old session after that is cleared by the three surfaces below.
-        runCatching { deleteProfile() }
+        try {
+            deleteProfile()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            // Refused, and not a surface that failed: what is left of the old session is cleared below.
+        }
         attempt(WipeSurface.COOKIES, failed, cookies)
         attempt(WipeSurface.WEB_STORAGE, failed, webStorage)
         // The cache and the back/forward list are inside the WebView, so these two do nothing when the open happens

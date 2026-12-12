@@ -115,6 +115,15 @@ class TranslationPipeline @Inject constructor(
 
     /** Waits for every background cache write to finish. For tests: nothing on screen waits for the encoder. */
     internal suspend fun awaitCacheWrites() = writesInFlight.toList().joinAll()
+
+    /**
+     * The key of the last page this pipeline wrote to the cache. For tests: the key is built from the font, the
+     * glossary digest, the render key and the engine's own profile, so a key a test builds itself is a second
+     * implementation that goes stale in silence and turns the wait into a timeout.
+     */
+    @Volatile
+    internal var lastCacheKey: String? = null
+        private set
     private val series = SeriesResolver(glossary)
     /** The reader's per-group translate cap ([STAGE_TIMEOUT_MS]); tests shorten it. */
     internal var stageTimeoutMs = STAGE_TIMEOUT_MS
@@ -321,6 +330,7 @@ class TranslationPipeline @Inject constructor(
                 // private page can never come back to disk after the window closed.
                 val preparedAt = store.generation()
                 if (!bypassCache) {
+                    lastCacheKey = cacheKey
                     // Pruned when the write lands. A reading session translates hundreds of pages; the list is what
                     // awaitCacheWrites() joins, so it only needs the writes still running, and keeping a finished Job
                     // for every page of the session grows it without limit.

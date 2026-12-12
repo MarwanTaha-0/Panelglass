@@ -17,8 +17,8 @@ import org.robolectric.annotation.GraphicsMode
  * How much of a page image's answer may land in memory.
  *
  * The address a page image is fetched by is the page's own, so the answer is whatever the site sends, and an ad that
- * swapped itself in sends whatever it likes. Both halves are pinned here: a length the answer declares is refused before
- * it is read, and one that arrives without a length is refused once it passes the cap.
+ * swapped itself in sends whatever it likes. Both halves are pinned here: an answer that declares more than the cap is
+ * refused, and one that never declares its length is refused once it passes the cap.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -39,14 +39,15 @@ class PageImageFetcherSizeTest {
     )
 
     @Test
-    fun anAnswerThatDeclaresMoreThanTheCapIsNeverRead() {
+    fun anAnswerThatDeclaresMoreThanTheCapIsRefused() {
         val site = server()
         site.enqueue(MockResponse().setBody(okio.Buffer().write(ByteArray(4_000))).addHeader("Content-Type", "image/png"))
 
         val page = runBlocking { fetcher(maxBytes = 1_024).fetch(site.url("/page.png").toString()) }
 
         assertNull("an answer larger than the cap is not a page image", page)
-        // One request, and nothing asked for again: the refusal happens before the body is read.
+        // One request and no retry. This pins the refusal, not how much of the body was read: nothing here counts the
+        // bytes, so the test says the answer is refused rather than that it was never opened.
         assertNotNull(site.takeRequest())
     }
 

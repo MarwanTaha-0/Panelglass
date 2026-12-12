@@ -224,15 +224,15 @@ class TranslationPipelineTest {
      * The patch cache is written in the background after an image (WEBP encoding): wait for it, a condition and not a
      * sleep, with room for a machine busy running every module's tests.
      */
-    private suspend fun awaitCached(bmp: Bitmap) = withTimeout(30_000) {
-        // The key the pipeline itself writes under. The font, the glossary digest, how the page is drawn and the
-        // engine's own profile all take part, so a key built from fewer parts never matches, and the wait below times
-        // out instead of failing on the thing it was meant to assert.
-        val key = cache.key(
-            TranslationPipeline.nativeHash(bmp), cfg.src, cfg.tgt, cfg.engineId, TranslationPipeline.PIPELINE_VERSION,
-            cfg.fontId, SeriesResolver.digest(cfg), RenderKey.of(cfg), registry.profileKey(cfg.engineId),
-        )
-        while (cache.get(key) == null) delay(20)
+    private suspend fun awaitCached() = withTimeout(30_000) {
+        // The key the pipeline itself published. The font, the glossary digest, how the page is drawn and the engine's
+        // own profile all take part, so a key built here would be a second implementation of the same rule: it drifts
+        // in silence and the wait below times out instead of failing on the thing it was meant to assert.
+        pipeline.awaitCacheWrites()
+        val key = pipeline.lastCacheKey ?: error("the pipeline wrote no page to the cache")
+        check(cache.get(key) != null || privateCache.get(key) != null) {
+            "the pipeline wrote $key and neither cache holds it"
+        }
     }
 
     // ---- tests -----------------------------------------------------------------------------------------------
@@ -256,7 +256,7 @@ class TranslationPipelineTest {
         val runner = EchoRunner().also { useRunner(it) }
         val bmp = page()
         val (first, firstPatches) = run(bmp)
-        awaitCached(bmp)
+        awaitCached()
         val (second, patches) = run(bmp)
         assertTrue(second.getOrThrow().fromCache)
         assertEquals(firstPatches.size, patches.size)
@@ -283,7 +283,7 @@ class TranslationPipelineTest {
     @Test fun aPrivatePageIsServedFromTheNormalCache() = runBlocking<Unit> {
         val runner = EchoRunner().also { useRunner(it) }
         val bmp = page()
-        run(bmp); awaitCached(bmp)
+        run(bmp); awaitCached()
         val (again, _) = run(bmp, privatePage = true)
         assertTrue("served from the cache the app already had", again.getOrThrow().fromCache)
         assertEquals("no second engine call", 1, runner.calls)
@@ -343,7 +343,7 @@ class TranslationPipelineTest {
     @Test fun reTranslateBypassesTheCache() = runBlocking<Unit> {
         val runner = EchoRunner().also { useRunner(it) }
         val bmp = page()
-        run(bmp); awaitCached(bmp)
+        run(bmp); awaitCached()
         val (again, _) = run(bmp, bypass = true)
         assertFalse(again.getOrThrow().fromCache)
         assertEquals(2, runner.calls)
@@ -353,7 +353,7 @@ class TranslationPipelineTest {
     @Test fun aGlossaryOrNotesChangeMissesTheCache() = runBlocking<Unit> {
         val runner = EchoRunner().also { useRunner(it) }
         val bmp = page()
-        run(bmp); awaitCached(bmp)
+        run(bmp); awaitCached()
         assertFalse(run(bmp, c = cfg.copy(notes = "Keep honorifics.")).first.getOrThrow().fromCache)
         assertFalse(run(bmp, c = cfg.copy(glossary = mapOf("kou" to "Kou"))).first.getOrThrow().fromCache)
         assertEquals(3, runner.calls)
@@ -431,7 +431,7 @@ class TranslationPipelineTest {
         assertEquals("both runs saw the same page", ra.getOrThrow().regionCount, rb.getOrThrow().regionCount)
         assertTrue("the engine answered at least one of them", runner.calls >= 1)
         // The key the pipeline writes under is present: neither run's write was dropped.
-        awaitCached(bmp)
+        awaitCached()
     }
 
     /**

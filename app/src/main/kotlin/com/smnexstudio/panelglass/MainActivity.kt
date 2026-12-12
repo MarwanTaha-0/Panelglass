@@ -214,7 +214,7 @@ class MainActivity : ComponentActivity() {
         // the background, and the navigation graph restores the back stack along with it: taking the extras again
         // pushed the chapter (or the page) a notification named a second time, on top of whatever he had moved on to.
         if (savedInstanceState?.getBoolean(LAUNCH_TAKEN) != true) {
-            startUrl = intent?.getStringExtra("url") ?: intent?.dataString
+            startUrl = scriptedExtra(intent) { it.getStringExtra("url") } ?: intent?.dataString
             startEngine = scriptedExtra(intent) { it.getStringExtra("engine") }
             startExtras = scriptedExtra(intent) { LaunchExtras.of(it) }
             startChapter = chapterOf(intent)
@@ -327,7 +327,7 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         chapterOf(intent)?.let { startChapter = it }
         askCancel = intent.getBooleanExtra(StudioRunService.EXTRA_ASK_CANCEL, false)
-        val url = intent.getStringExtra("url") ?: intent.dataString
+        val url = scriptedExtra(intent) { it.getStringExtra("url") } ?: intent.dataString
         if (!url.isNullOrBlank()) {
             startUrl = url
             startEngine = scriptedExtra(intent) { it.getStringExtra("engine") }
