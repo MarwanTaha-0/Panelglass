@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: panelglass-mihon-validation
+  group: panelglass-mihon-quick-validation
   cancel-in-progress: false
   queue: max
 
