@@ -171,15 +171,19 @@ class SettingsScreenTest {
     @Test fun cpuThreadsSearchResultIsShownOnlyWhenTheRowIsAvailable() {
         screen()
         val row = s(UiR.string.set_cpu_threads)
-        compose.onNode(hasSetTextAction()).performTextReplacement(row)
-        eventually { shown(s(UiR.string.set_search_none, bidiIsolated(row))) }
+        // A partial query, so the search box's own text is not the row's label: typing the whole label made the box
+        // itself match "the row's text", and the check could no longer tell the result from the field it was typed in.
+        val query = row.take(6)
+        compose.onNode(hasSetTextAction()).performTextReplacement(query)
+        eventually { shown(s(UiR.string.set_search_none, bidiIsolated(query))) }
+        assertFalse("the row is offered while the CPU backend cannot be chosen", shown(row))
         runBlocking {
             rig.settings.setReaderEngine(EngineId.QWEN15_LOCAL)
             rig.settings.setQwenBackend(QwenBackend.CPU)
         }
         eventually { shown(row) }
         compose.onNodeWithText(row).tap()
-        eventually { shown(s(UiR.string.set_models_translation)) && shown(row) }
+        eventually { shown(s(UiR.string.set_models_translation)) }
     }
 
     /** The system Back during a search clears it and stays in Settings; it never leaves for another tab. */
