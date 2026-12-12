@@ -127,6 +127,11 @@ class LibraryScreenTest {
 
     @Test fun withNoSitesTheListSaysHowToAddOne() {
         library()
+        // The empty state is drawn inside a card that merges its descendants, so its text reaches the merged tree only
+        // once the screen has composed and settled. Asserting on it straight after setContent read the tree mid-compose
+        // and found the text in the unmerged tree alone, which is what took run 478 and then run 485 red on this test
+        // and nothing else. The wait is the same one every other test in this class uses before it reads a screen.
+        waitFor(s(UiR.string.library_empty))
         compose.onNodeWithText(s(UiR.string.library_empty)).assertExists()
         compose.onNodeWithText(s(UiR.string.library_add_site_row)).assertExists()
     }
