@@ -28,6 +28,7 @@ import com.smnexstudio.panelglass.core.model.ImageSource
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Patch
+import androidx.annotation.VisibleForTesting
 import androidx.compose.ui.graphics.ImageBitmap
 import com.smnexstudio.panelglass.core.pipeline.RegionOfInterest
 import com.smnexstudio.panelglass.core.model.Settings
@@ -346,6 +347,13 @@ class ReaderViewModel @Inject constructor(
         cookiesFor = { url -> cookieSource(url) },
     )
 
+    private var fetchPreparedBitmap: suspend (String) -> Bitmap? = pageImages::fetch
+
+    @VisibleForTesting
+    internal fun setPreparedBitmapFetcherForTest(fetch: suspend (String) -> Bitmap?) {
+        fetchPreparedBitmap = fetch
+    }
+
     /** Set while a first-page check runs, so one page cannot start two of them. */
     private var prefetchCheckRunning = false
 
@@ -621,7 +629,7 @@ class ReaderViewModel @Inject constructor(
                 render?.bitmap?.recycle()
             }
         }
-        return pageImages.fetch(identity)?.let { PageImage(it, drawnHidden = false) }
+        return fetchPreparedBitmap(identity)?.let { PageImage(it, drawnHidden = false) }
     }
 
     /**

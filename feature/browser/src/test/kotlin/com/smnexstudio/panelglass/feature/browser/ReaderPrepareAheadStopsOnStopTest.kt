@@ -1,7 +1,6 @@
 package com.smnexstudio.panelglass.feature.browser
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Color
 import android.webkit.ValueCallback
 import android.webkit.WebView
@@ -9,30 +8,24 @@ import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import okhttp3.mockwebserver.Dispatcher
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import okhttp3.mockwebserver.RecordedRequest
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.ByteArrayOutputStream
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Prepare-ahead stops when the reader is told the screen went away.
@@ -46,7 +39,7 @@ import java.util.concurrent.atomic.AtomicInteger
  *
  * This is what the test drives, on the real reader through the rig: the reader on a page whose site has already passed
  * its prepare-ahead check, one page below it prepared (so the run is provably working), and the page after that held at
- * the site so the run cannot finish before the reader is told. Then the exact call the screen makes on ON_STOP, and the
+ * the fixture's fetch boundary so the run cannot finish before the reader is told. Then the exact call the screen makes on ON_STOP, and the
  * held page released: a reader that had stopped asks the engine for nothing more and reads nothing more.
  *
  * The engine calls and the page reads are the rig's own counters, `runner.calls` and `detector.calls`: the two stages
@@ -58,38 +51,14 @@ import java.util.concurrent.atomic.AtomicInteger
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ReaderPrepareAheadStopsOnStopTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val main = UnconfinedTestDispatcher()
+    private val main = StandardTestDispatcher()
     private lateinit var rig: ReaderRig
-    private lateinit var site: MockWebServer
-
-    /** Which page image the site is answering, in order: the second one is held until this test lets it go. */
-    private val answered = AtomicInteger()
-    private val secondPageAsked = CountDownLatch(1)
-    private val letTheSecondPageGo = CountDownLatch(1)
-
     @Before fun setUp() {
         Dispatchers.setMain(main)
         rig = ReaderRig(context)
-        site = MockWebServer()
-        site.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse {
-                if (answered.incrementAndGet() == 2) {
-                    secondPageAsked.countDown()
-                    // Parked here until the reader has been told the screen went away. Without the hold the run could
-                    // finish every page before this test could look at it, and a run that had already ended would say
-                    // nothing about what ON_STOP does to one that has not.
-                    letTheSecondPageGo.await(60, TimeUnit.SECONDS)
-                }
-                return MockResponse().setBody(okio.Buffer().write(pagePng())).addHeader("Content-Type", "image/png")
-            }
-        }
-        site.start()
     }
 
     @After fun tearDown() {
-        // A held page must never outlive the test: the server's own shutdown waits for the answer it is in the middle of.
-        letTheSecondPageGo.countDown()
-        site.shutdown()
         // The order ReaderRig documents: the view model's scope ends before the database closes, and a continuation
         // already queued on the test dispatcher runs before Main is swapped back.
         rig.close()
@@ -103,7 +72,7 @@ class ReaderPrepareAheadStopsOnStopTest {
         val pageUrl = "https://comics.example/series/one/chapter-2"
         // The chapter's image addresses, as the page's own bridge reports them: the one on screen first, then the pages
         // below it that prepare-ahead works through.
-        val pages = (1..6).map { site.url("/page-$it.png").toString() }
+        val pages = (1..6).map { "https://comics.example/page-$it.png" }
         runBlocking {
             rig.settings.setLanguages(Lang.JA, Lang.EN)
             rig.settings.setReaderEngine(EngineId.QWEN15_LOCAL)
@@ -116,6 +85,24 @@ class ReaderPrepareAheadStopsOnStopTest {
         }
 
         val vm = rig.vm()
+        vm.now = { main.scheduler.currentTime }
+        val fetched = mutableListOf<String>()
+        val releaseSecondFetch = CompletableDeferred<Unit>()
+        var secondFetchPending = false
+        var secondFetchExited = false
+        vm.setPreparedBitmapFetcherForTest { identity ->
+            fetched += identity
+            if (identity == pages[2]) {
+                secondFetchPending = true
+                try {
+                    releaseSecondFetch.await()
+                } finally {
+                    secondFetchExited = true
+                }
+            }
+            // Different from the visible capture, so the first prefetched image cannot hit its patch cache entry.
+            readerBubblePage(600, 900, Color.rgb(160, 160, 160))
+        }
         val view = ChapterPagesWebView(context, pages)
         vm.attach(view, pageUrl)
         pumpUntil("the reader to take its settings and resolve the engine") {
@@ -128,24 +115,21 @@ class ReaderPrepareAheadStopsOnStopTest {
             "scroll edges and status disc, nonblank letters in a white balloon, QWEN15_LOCAL ready)") {
             rig.runner.calls >= 1 && rig.detector.calls >= 1 && vm.screen.value.patches.isNotEmpty()
         }
-        pumpUntil("prepare-ahead to prepare the page below the one on screen") { rig.runner.calls >= 2 }
-        pumpUntil("prepare-ahead to ask the site for the page after that") { secondPageAsked.count == 0L }
+        pumpUntil("the second prefetch to suspend after the first was translated") { secondFetchPending }
+        assertEquals("the queue fetched the next two pages in order", pages.subList(1, 3), fetched)
+        assertTrue("the first prefetched page actually ran the model", rig.runner.calls >= 2)
 
         val engineCalls = rig.runner.calls
         val pageReads = rig.detector.calls
 
         // The screen went away: the one call ReaderScreen makes on ON_STOP (ReaderScreen.kt:263).
         vm.pageText.onHidden()
+        main.scheduler.runCurrent()
+        assertTrue("ON_STOP must cancel the suspended prefetch before any image arrives", secondFetchExited)
 
-        // The page the run was waiting for arrives, and the run is given the time it would need to carry on with it and
-        // with the page after it. A reader that had stopped has nothing left to do here and asks for nothing.
-        letTheSecondPageGo.countDown()
-        val until = System.currentTimeMillis() + 6_000
-        while (System.currentTimeMillis() < until) {
-            main.scheduler.advanceUntilIdle()
-            Thread.sleep(20)
-        }
-
+        releaseSecondFetch.complete(Unit)
+        main.scheduler.advanceUntilIdle()
+        assertEquals("ON_STOP must not start fetching the next page", pages.subList(1, 3), fetched)
         assertEquals(
             "prepare-ahead kept working after the reader was told the screen went away: it fetched and read the pages " +
                 "below the screen with the app in the background, on a run that ON_STOP did not stop",
@@ -164,29 +148,19 @@ class ReaderPrepareAheadStopsOnStopTest {
         imageKeys = listOf(identity),
     )
 
-    private var png: ByteArray? = null
-
-    /** The bytes the site serves for every page image: the same page, encoded once. */
-    private fun pagePng(): ByteArray {
-        png?.let { return it }
-        val out = ByteArrayOutputStream()
-        val page = readerBubblePage(600, 900, Color.rgb(160, 160, 160))
-        try { page.compress(Bitmap.CompressFormat.PNG, 100, out) } finally { page.recycle() }
-        return out.toByteArray().also { png = it }
-    }
-
     /**
      * Runs the reader's coroutines until [condition] holds, with real time passing between them.
      *
-     * Two clocks are in play: the test dispatcher's virtual one, which the reader's own delays sit on, and the real one
-     * the image fetch and the pipeline run on. Neither alone moves the reader on, so the loop alternates.
+     * Only the real rendering worker needs a watchdog. Step Main and the reader clock together, without draining an
+     * unbounded series of quiet checks while that worker is still finishing. The fetch itself is controlled here.
      */
     private fun pumpUntil(what: String, timeoutMs: Long = 30_000, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
-            main.scheduler.advanceUntilIdle()
+            main.scheduler.advanceTimeBy(100)
+            main.scheduler.runCurrent()
             if (condition()) return
-            Thread.sleep(20)
+            Thread.sleep(1)
         }
         throw AssertionError("waited ${timeoutMs}ms for $what, and it never happened")
     }
