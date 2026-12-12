@@ -825,7 +825,7 @@
     <string name="backup_create">Back up to a file</string>
     <string name="backup_create_note">Your sites, each series’ glossary and notes, and your translation notes</string>
     <string name="backup_restore">Restore from a file</string>
-    <string name="backup_restore_note">Adds what the backup holds to yours: sites and glossaries are added, and your translation notes are replaced by the backup's.</string>
+    <string name="backup_restore_note">Adds what the backup holds to yours: sites and glossaries are added, and your translation notes are replaced by the backup’s.</string>
     <string name="backup_working">Working…</string>
     <string name="backup_stopped">Stopped; nothing was changed</string>
     <string name="backup_saved">Backup saved.</string>
