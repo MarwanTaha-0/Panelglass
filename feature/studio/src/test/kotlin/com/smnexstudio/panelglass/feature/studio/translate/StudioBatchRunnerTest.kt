@@ -289,9 +289,15 @@ class StudioBatchRunnerTest {
         runner.start(listOf(first))
         withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
         runner.start(listOf(second))
-        gate.open.complete(Unit)
+        // The cancel lands while the first batch is still on a page, which is the case this test is about. Opening the
+        // gate first let the batch finish under the cancel instead, and then the test proved nothing either way: the
+        // batch behind was on screen because it had been started when the first one ended, not because a cancel had
+        // given it the room. Which of the two happened was decided by whichever thread got there first, so the test
+        // passed or failed on the machine's load rather than on the runner's behaviour.
         runner.cancel()
         withTimeout(20_000) { runner.queue.first { it?.items?.any { item -> item.chapterId == second } == true } }
+        // The gate is opened once the batch behind it is the one on screen, so its page can be read and translated.
+        gate.open.complete(Unit)
         withTimeout(20_000) { translated(second) }
     }
 
