@@ -306,6 +306,57 @@ class StudioBatchRunnerTest {
         assertEquals("and nothing is left waiting", emptyList<Any>(), runner.waiting.value)
     }
 
+    /**
+     * Two starts in the same millisecond get different stamps.
+     *
+     * A press names its batch by this stamp, so two batches carrying one number make a single press stop the wrong batch.
+     * The clock is pinned, so the millisecond cannot tell them apart on its own and the stamp has to come from the stamps
+     * already in use. Sequential on purpose: one coroutine, no second thread, nothing that can wedge the suite.
+     *
+     * This is a lock, not a red - it holds on today's code and fails if the stamp stops being read from the batches.
+     */
+    @Test fun twoStartsInTheSameMillisecondGetDifferentStamps() = runBlocking<Unit> {
+        val gate = HoldingGate()
+        val runner = runnerFor(translator().also { it.gate = gate })
+        runner.now = { 1_000L }
+        runner.start(listOf(chapter(1)))
+        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+        runner.start(listOf(chapter(1)))
+        withTimeout(10_000) { runner.waiting.first { it.size == 1 } }
+        runner.start(listOf(chapter(1)))
+        withTimeout(10_000) { runner.waiting.first { it.size == 2 } }
+
+        val stamps = runner.waiting.value.map { it.startedAt }
+        assertEquals("both are waiting", 2, stamps.size)
+        assertEquals("and no two carry the same stamp", stamps.size, stamps.toSet().size)
+        gate.open.complete(Unit)
+    }
+
+    /**
+     * A batch that ends on its own hands the room to the one behind it.
+     *
+     * The test beside this one sends a cancel first, so the batch behind is started by the cancel's path either way.
+     * Here nothing is pressed and nothing is cancelled: the gate opening is the first batch running on to its last page,
+     * so the hand-over can only come from the drive's own finally. Sequential, with no second thread.
+     *
+     * A lock, not a red: the finally is in the code today.
+     */
+    @Test fun aBatchThatEndsOnItsOwnStartsTheOneWaiting() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        val gate = HoldingGate()
+        val runner = runnerFor(translator().also { it.gate = gate })
+        runner.start(listOf(first))
+        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+        runner.start(listOf(second))
+        withTimeout(10_000) { runner.waiting.first { it.size == 1 } }
+
+        gate.open.complete(Unit)
+        withTimeout(30_000) { while (!translated(second)) delay(10) }
+        assertTrue("the batch behind was driven to its end", translated(second))
+        assertEquals("and nothing is left waiting", emptyList<Any>(), runner.waiting.value)
+    }
+
     /** A cancel ends the running batch, and the one behind it still gets its turn rather than waiting on a dead drive. */
     @Test fun cancellingTheRunningBatchStartsTheOneWaiting() = runBlocking<Unit> {
         val first = chapter(1)
