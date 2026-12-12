@@ -1054,6 +1054,7 @@
     <string name="studio_chapter_translated">แปลแล้ว</string>
     <string name="studio_chapter_missing">ไม่มี</string>
     <string name="studio_chapter_missing_range">ตอนที่ %1$s ถึง %2$s ไม่มี</string>
+    <string name="studio_chapter_batch_pause_note">ตอนนี้อยู่ในชุดงาน หยุดชั่วคราวหรือทำชุดงานต่อได้จากแท็บ “%1$s”</string>
     <string name="running_tab">กำลังทำงาน</string>
     <string name="running_waiting">กำลังรอ</string>
     <string name="running_paused">หยุดชั่วคราว</string>

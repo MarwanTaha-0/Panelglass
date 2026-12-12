@@ -1081,6 +1081,7 @@
     <string name="studio_chapter_translated">Übersetzt</string>
     <string name="studio_chapter_missing">Fehlt</string>
     <string name="studio_chapter_missing_range">Kapitel %1$s bis %2$s fehlen</string>
+    <string name="studio_chapter_batch_pause_note">Dieses Kapitel ist Teil eines Stapelauftrags. Pausiere ihn unter „%1$s“ oder setze ihn dort fort.</string>
     <string name="running_tab">Laufend</string>
     <string name="running_waiting">Wartet</string>
     <string name="running_paused">Pausiert</string>

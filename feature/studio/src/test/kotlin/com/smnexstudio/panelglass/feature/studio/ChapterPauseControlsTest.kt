@@ -28,6 +28,8 @@ class ChapterPauseControlsTest {
         compose.onNodeWithText(context.getString(UiR.string.action_cancel)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(UiR.string.action_pause)).assertDoesNotExist()
         compose.onNodeWithText(context.getString(UiR.string.action_resume)).assertDoesNotExist()
+        val runningTab = context.getString(UiR.string.running_tab)
+        compose.onNodeWithText(context.getString(UiR.string.studio_chapter_batch_pause_note, runningTab)).assertIsDisplayed()
     }
 
     @Test fun anIndependentChapterStillHasPause() {

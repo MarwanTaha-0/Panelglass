@@ -1054,6 +1054,7 @@
     <string name="studio_chapter_translated">번역됨</string>
     <string name="studio_chapter_missing">없음</string>
     <string name="studio_chapter_missing_range">%1$s~%2$s화 없음</string>
+    <string name="studio_chapter_batch_pause_note">이 챕터는 일괄 작업에 포함되어 있어요. ‘%1$s’에서 일괄 작업을 일시 정지하거나 재개하세요.</string>
     <string name="running_tab">진행 중</string>
     <string name="running_waiting">대기 중</string>
     <string name="running_paused">일시정지됨</string>

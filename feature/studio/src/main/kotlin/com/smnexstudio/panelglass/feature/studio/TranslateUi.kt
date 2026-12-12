@@ -107,7 +107,7 @@ internal fun TranslationCard(
                         val label = when {
                             // Why it waits first (the phone too hot, the reader using the model…), then a pause to come.
                             run.paused != null -> RunNotifications.pausedText(context, run.paused)
-                            userPaused -> stringResource(UiR.string.studio_pausing)
+                            !run.batchOwned && userPaused -> stringResource(UiR.string.studio_pausing)
                             else -> when (run.phase) {
                             RunPhase.READING -> numberedString(UiR.string.studio_reading_progress, run.done + 1, run.total)
                             RunPhase.TRANSLATING -> numberedString(UiR.string.studio_translating_progress, run.done + 1, run.total)
@@ -125,9 +125,15 @@ internal fun TranslationCard(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onCancel)
                             Spacer(Modifier.width(4.dp))
-                            if (userPaused) TextAction(stringResource(UiR.string.action_resume), onClick = onResume)
-                            else TextAction(stringResource(UiR.string.action_pause), onClick = onPause)
+                            if (!run.batchOwned) {
+                                if (userPaused) TextAction(stringResource(UiR.string.action_resume), onClick = onResume)
+                                else TextAction(stringResource(UiR.string.action_pause), onClick = onPause)
+                            }
                         }
+                        if (run.batchOwned) Text(
+                            stringResource(UiR.string.studio_chapter_batch_pause_note, stringResource(UiR.string.running_tab)),
+                            style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft,
+                        )
                     }
                     else -> {
                         Text(

@@ -1231,6 +1231,7 @@
     <string name="studio_chapter_translated">مترجم</string>
     <string name="studio_chapter_missing">غير موجود</string>
     <string name="studio_chapter_missing_range">من %1$s لـ %2$s غير موجود</string>
+    <string name="studio_chapter_batch_pause_note">الفصل ده ضمن دفعة. تقدر توقفها مؤقتًا أو تكمّلها من %1$s.</string>
     <string name="running_tab">العمليات الجارية</string>
     <string name="running_waiting">في الانتظار</string>
     <string name="running_paused">متوقفة</string>

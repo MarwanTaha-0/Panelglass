@@ -1054,6 +1054,7 @@
     <string name="studio_chapter_translated">翻訳済み</string>
     <string name="studio_chapter_missing">ありません</string>
     <string name="studio_chapter_missing_range">第%1$s〜%2$s話がありません</string>
+    <string name="studio_chapter_batch_pause_note">この章は一括処理に含まれています。一時停止や再開は「%1$s」から行ってください。</string>
     <string name="running_tab">実行中</string>
     <string name="running_waiting">待機中</string>
     <string name="running_paused">一時停止中</string>

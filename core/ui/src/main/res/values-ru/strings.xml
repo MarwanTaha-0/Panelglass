@@ -1137,6 +1137,7 @@
     <string name="studio_chapter_translated">Переведено</string>
     <string name="studio_chapter_missing">Нет</string>
     <string name="studio_chapter_missing_range">Глав %1$s–%2$s нет</string>
+    <string name="studio_chapter_batch_pause_note">Эта глава обрабатывается в пакете. Приостановить или возобновить пакет можно на вкладке «%1$s».</string>
     <string name="running_tab">В работе</string>
     <string name="running_waiting">Ожидает</string>
     <string name="running_paused">Приостановлено</string>

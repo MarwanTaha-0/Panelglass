@@ -195,6 +195,7 @@ class StudioTranslator @Inject constructor(
 
     /** The batch's pause, as the sheet draws it. */
     val userPaused: StateFlow<Boolean> get() = gate.userPaused
+    val ownPaused: StateFlow<Boolean> get() = gate.ownPaused
 
     /** Pauses a chapter he started by hand: its own pause, which a batch's pause never sets and never clears. */
     fun pause() = gate.setOwnPaused(true)

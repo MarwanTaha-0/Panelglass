@@ -1081,6 +1081,7 @@
     <string name="studio_chapter_translated">Tradotto</string>
     <string name="studio_chapter_missing">Mancante</string>
     <string name="studio_chapter_missing_range">Capitoli da %1$s a %2$s mancanti</string>
+    <string name="studio_chapter_batch_pause_note">Questo capitolo fa parte di un gruppo. Metti in pausa o riprendi il gruppo da «%1$s».</string>
     <string name="running_tab">In corso</string>
     <string name="running_waiting">In attesa</string>
     <string name="running_paused">In pausa</string>

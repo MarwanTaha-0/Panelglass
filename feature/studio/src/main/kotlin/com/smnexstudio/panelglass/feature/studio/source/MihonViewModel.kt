@@ -33,6 +33,7 @@ import com.smnexstudio.panelglass.core.data.source.SourceFolders
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -45,6 +46,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
+import kotlin.coroutines.coroutineContext
 
 /** What the Mihon screen is showing. */
 sealed interface MihonUi {
@@ -434,6 +436,7 @@ class MihonViewModel @Inject constructor(
         onlineJob?.cancel()
         onlineJob = viewModelScope.launch {
             val answer = runCatching { online.coversFor(series.name) }.getOrNull()
+            coroutineContext.ensureActive()
             // A failure here is the phone being offline or a catalogue being down, which is not an answer about the
             // series; the sheet is told which of the two happened so it never says "nothing found" for a dead network.
             onlineReached.value = answer?.reached ?: false
@@ -447,6 +450,7 @@ class MihonViewModel @Inject constructor(
             }.toMap()
             // The last stage: a plain image search, asked only when the catalogues gave nothing to choose from. Its
             // pictures are kept apart from the covers, because a search that matched a name has not found this series.
+            coroutineContext.ensureActive()
             onlinePictures.value = if (found.isEmpty()) {
                 runCatching { online.picturesFor(series.name) }.getOrDefault(emptyList())
             } else {
@@ -456,6 +460,7 @@ class MihonViewModel @Inject constructor(
                 runCatching { online.image(picture.imageUrl) }.getOrNull()
                     ?.let { bytes -> covers.bitmap(bytes, 200)?.let { picture.imageUrl to it } }
             }.toMap()
+            coroutineContext.ensureActive()
             onlineAsked.value = true
             onlineLoading.value = false
             if (chosenCover.value == null) {
@@ -594,16 +599,18 @@ class MihonViewModel @Inject constructor(
             // has to happen again, and it starts from the series the row names. A row the record made (the batch knew
             // the chapter and the file it came from) is copied back in by the batch that holds it.
             ProblemKind.CHAPTER_COPY_FAILED -> {
-                val series = (ui.value as? MihonUi.Chapters)?.series
+                val series = (ui.value as? MihonUi.Chapters)?.series?.takeIf { open ->
+                    open.name == problem.series && library.count { it.name == problem.series } <= 1
+                }
                 val index = series?.chapters?.indexOfFirst { it.name == problem.chapter } ?: -1
                 when {
-                    series != null && index >= 0 -> {
-                        dismissProblem(problem)
-                        startBatch(series, listOf(index))
-                    }
                     problem.chapterId != 0L -> {
                         dismissProblem(problem)
                         runner.retry(ids)
+                    }
+                    series != null && index >= 0 -> {
+                        dismissProblem(problem)
+                        startBatch(series, listOf(index))
                     }
                     // Neither the series nor a chapter the record holds: there is nothing here to start. The row stays
                     // rather than dropping itself, because a "Try again" that removes the row and runs nothing is the
@@ -908,6 +915,15 @@ class MihonViewModel @Inject constructor(
         gate.value = emptyList()
         gateAnswers.value = emptyMap()
         folderChoice.value = null
+        val cover = chosenCover.value
+        val crop = coverCrop.value
+        val folder = chosenFolder.value
+        cancelCoverSearch()
+        onlineSeries = null
+        coverChoices.value = emptyList()
+        chosenCover.value = null
+        coverCrop.value = 0f to 0f
+        chosenFolder.value = null
         if (choice == GateChoice.CANCEL) return
         val chosen = indexes.mapNotNull { series.chapters.getOrNull(it) }
         if (chosen.isEmpty()) return
@@ -915,13 +931,7 @@ class MihonViewModel @Inject constructor(
         // can start on an answer nobody gave.
         val plan = BatchPreflight.plan(questions, questions.indices.map { answers[it] }, chosen)
         if (plan.chapters.isEmpty()) return
-        val cover = chosenCover.value
-        val crop = coverCrop.value
-        val folder = chosenFolder.value
         viewModelScope.launch { settings.setStudioCover(series.key, cover?.remembered()) }
-        coverChoices.value = emptyList()
-        chosenCover.value = null
-        chosenFolder.value = null
         // The answer is the start now, so it takes what the questions let go of: two taps on the sheet are one batch.
         if (!startInFlight.take()) return
         starting.value = Starting(series.name, 0, plan.chapters.size)

@@ -1081,6 +1081,7 @@
     <string name="studio_chapter_translated">Traduit</string>
     <string name="studio_chapter_missing">Manquant</string>
     <string name="studio_chapter_missing_range">Chapitres %1$s à %2$s manquants</string>
+    <string name="studio_chapter_batch_pause_note">Ce chapitre fait partie d’un lot. Mets le lot en pause ou reprends-le dans « %1$s ».</string>
     <string name="running_tab">En cours</string>
     <string name="running_waiting">En attente</string>
     <string name="running_paused">En pause</string>

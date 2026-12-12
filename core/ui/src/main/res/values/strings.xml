@@ -1171,6 +1171,7 @@
     <string name="studio_chapter_translated">Translated</string>
     <string name="studio_chapter_missing">Missing</string>
     <string name="studio_chapter_missing_range">Chapters %1$s to %2$s missing</string>
+    <string name="studio_chapter_batch_pause_note">This chapter is part of a batch. Pause or resume it from %1$s.</string>
     <string name="running_tab">Running</string>
     <string name="running_waiting">Waiting</string>
     <string name="running_paused">Paused</string>

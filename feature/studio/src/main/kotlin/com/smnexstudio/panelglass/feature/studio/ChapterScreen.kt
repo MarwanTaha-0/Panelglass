@@ -191,7 +191,7 @@ class ChapterViewModel @Inject constructor(
     val run: StateFlow<ChapterRun?> = translator.runs.map { it[chapterId] }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val userPaused: StateFlow<Boolean> = translator.userPaused
+    val userPaused: StateFlow<Boolean> = translator.ownPaused
     fun translate() = translator.start(chapterId)
     fun pause() = translator.pause()
     fun resume() = translator.resume()

@@ -1054,6 +1054,7 @@
     <string name="studio_chapter_translated">已翻译</string>
     <string name="studio_chapter_missing">缺失</string>
     <string name="studio_chapter_missing_range">第 %1$s 至 %2$s 话缺失</string>
+    <string name="studio_chapter_batch_pause_note">此章节属于批量任务。请在“%1$s”中暂停或继续该任务。</string>
     <string name="running_tab">进行中</string>
     <string name="running_waiting">等待中</string>
     <string name="running_paused">已暂停</string>

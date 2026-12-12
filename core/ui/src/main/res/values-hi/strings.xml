@@ -1081,6 +1081,7 @@
     <string name="studio_chapter_translated">अनुवादित</string>
     <string name="studio_chapter_missing">मौजूद नहीं</string>
     <string name="studio_chapter_missing_range">अध्याय %1$s से %2$s मौजूद नहीं</string>
+    <string name="studio_chapter_batch_pause_note">यह अध्याय एक बैच का हिस्सा है। «%1$s» से बैच को रोकें या फिर से शुरू करें।</string>
     <string name="running_tab">चल रहे काम</string>
     <string name="running_waiting">प्रतीक्षा में</string>
     <string name="running_paused">रुका हुआ</string>
