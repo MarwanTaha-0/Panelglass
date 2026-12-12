@@ -1543,7 +1543,10 @@ class StudioBatchRunnerTest {
             .also { runners += it }
         store.holding = true
         runner.start(listOf(chapter))
-        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+        // The queue itself, not the chapter's row: the drive is held at the record write, which comes before the
+        // chapter starts, and the point of the test is the moment when the batch holds the chapter and the record does
+        // not say so yet.
+        withTimeout(10_000) { runner.queue.first { it != null } }
         assertNull("the record has not caught up with the batch yet", settings.studioBatch())
 
         val targets = DirTargets().apply { dirs[null] = File(root, "downloads").apply { mkdirs() } }

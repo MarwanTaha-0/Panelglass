@@ -250,6 +250,17 @@ class StudioBatchRunner @Inject constructor(
     private val claimLock = Any()
 
     /**
+     * Tells [hold] what this runner is holding, so an export asks the live queue instead of the record that lags it.
+     *
+     * Called wherever [_queue] is published. With no queue this feeds an empty set rather than leaving the last answer
+     * in place: the process has run a batch, so "nothing is held" is the true answer and the record is not needed.
+     */
+    private fun publishHold() {
+        val held = _queue.value?.items?.filter { it.status != BatchStatus.DONE }?.map { it.chapterId }?.toSet() ?: emptySet()
+        hold.feed(held)
+    }
+
+    /**
      * Starts the batch that has waited longest, if any. Called when a drive ends for any reason, and by a cancel once
      * its stopped queue is published, so a batch queued behind a cancel or a failure still runs rather than sitting
      * there forever.
@@ -274,11 +285,13 @@ class StudioBatchRunner @Inject constructor(
                     _queue.compareAndSet(next, null)
                     continue
                 }
-                // The list is read here and replaced by [setWaiting] a moment later, which is the window a start
-                // landing in it loses its batch in; the hook sits between the two.
-                val rest = _waiting.value.filterNot { it === next }
+                // Removed against the list it replaces, not from a copy read a moment earlier: a start that landed
+                // between the read and the write had its batch written and then overwritten, gone from the queue, the
+                // waiting list and the record together. The hook is kept where that read used to be; nothing can be
+                // lost there now.
                 beforeWaitingRemove?.invoke()
-                setWaiting(rest)
+                _waiting.update { cur -> cur.filterNot { it === next } }
+                writeWaiting()
                 launchDrive(next, resume = false)
                 return
             }
@@ -314,9 +327,11 @@ class StudioBatchRunner @Inject constructor(
         // same one - a tap and a batch read back from the record, say - would both go out from one press of one row.
         val at = list.indexOfFirst { it.startedAt == startedAt }
         if (at < 0) return
-        val rest = list.filterIndexed { i, _ -> i != at }
         beforeWaitingRemove?.invoke()
-        setWaiting(rest)
+        // By the instance the row pointed at, against the list being replaced: a start landing in this window kept its
+        // batch, and a second batch carrying the same stamp was never the one he pressed.
+        _waiting.update { cur -> cur.filterNot { it === list[at] } }
+        writeWaiting()
     }
 
     /**
@@ -369,6 +384,7 @@ class StudioBatchRunner @Inject constructor(
                     val saved = if (resume) settings.studioBatch() else null
                     val from = saved?.takeIf { it.active } ?: queue
                     _queue.value = from
+                    publishHold()
                     writeRecord { _queue.value }
                     // The batch's own pause decides, both ways: a fresh batch must not inherit a pause left on the gate by
                     // a chapter he started by hand, or by a batch that was put away while it was paused.
@@ -442,7 +458,12 @@ class StudioBatchRunner @Inject constructor(
         // A batch that was only waiting its turn is still on the list, and it has no part-done record to resume from:
         // it leaves the queue here and starts at its first chapter, not at the record of the batch that was killed.
         val queued = _waiting.value.any { it.startedAt == saved.startedAt }
-        if (queued) setWaiting(_waiting.value.filterNot { it.startedAt == saved.startedAt })
+        if (queued) {
+            // The third removal, and the same window as the other two: against the list being replaced, not from a copy
+            // read a moment earlier, or a start that landed in between lost its batch here.
+            _waiting.update { list -> list.filterNot { it.startedAt == saved.startedAt } }
+            writeWaiting()
+        }
         _queue.value = saved
         when {
             !saved.active -> carryOn()
@@ -610,6 +631,7 @@ class StudioBatchRunner @Inject constructor(
         // back on screen in place of the batch that had just started. The guard is [removeWritten]'s, for the same
         // reason, and by the stamp rather than the instance because every write of a drive publishes a copy of it.
         _queue.updateAndGet { cur -> if (cur != null && cur.startedAt == queue.startedAt) stoppedQueue else cur }
+        publishHold()
         // And the batch behind this one gets its turn here, not only from the drive's own end. Cancelling the job above
         // only *asks* the drive to stop: it stops on its own thread, and that end is where the waiting batch is
         // normally started. It can get there before the line above - find the queue still reading as active, decline the
@@ -1075,6 +1097,7 @@ class StudioBatchRunner @Inject constructor(
             }
         }.copy(paused = false, updatedAt = now())
         _queue.value = next
+        publishHold()
         endCancelQuestion()
         // The record is what survives a kill, so it is written even though the run is over. A record write that fails
         // here has nothing left to report to: the queue in memory is already the stopped one.
@@ -1107,6 +1130,7 @@ class StudioBatchRunner @Inject constructor(
         // came back on screen with a finished batch in it. [update] runs the change against the value it is replacing
         // and is retried if another writer got there first, so a null his answer left is seen and left alone.
         _queue.update { cur -> cur?.let { done.copy(paused = false, updatedAt = now()) } }
+        publishHold()
         // The question was about this batch; a batch that has reached its end is not the one it is about.
         endCancelQuestion()
         // A batch that reached its end has nothing left to run: the record exists so a killed run can carry on, and

@@ -723,7 +723,17 @@ class StudioTranslator @Inject constructor(
             loaded.bitmap.recycle()
         }
         val updated = bubbles.mapIndexed { i, b -> applied(b, out, i, loaded.scale) }
-        repo.saveTranslation(latest.copy(stages = done, failed = null), updated)
+        // His edits win. [bubbles] were read before the engine call and the write-back is built from those copies, so a
+        // bubble he retyped while the call was open would be put back to the engine's text - his sentence gone from
+        // disk, not only from the screen. A row whose text changed under the run is written back as it is now; the rest
+        // take the engine's.
+        val now = repo.bubbleList(page.id).associateBy { it.id }
+        val merged = updated.map { u ->
+            val was = bubbles.firstOrNull { it.id == u.id }
+            val row = now[u.id]
+            if (was != null && row != null && row.translatedText != was.translatedText) row else u
+        }
+        repo.saveTranslation(latest.copy(stages = done, failed = null), merged)
         return out.contextPairs
     }
 

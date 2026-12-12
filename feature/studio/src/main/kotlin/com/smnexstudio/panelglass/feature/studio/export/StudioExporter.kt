@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import com.smnexstudio.panelglass.core.model.BatchStatus
 import com.smnexstudio.panelglass.core.model.Chapter
@@ -172,6 +174,9 @@ class StudioExporter @Inject constructor(
 
     /** Where a test can stand between start()'s check and its claim. Nothing in the app sets it. */
     internal var beforeClaim: (() -> Unit)? = null
+
+    /** Holds the check, the join and the claim together, so two presses cannot both find the field empty. */
+    private val starting = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
     private val _run = MutableStateFlow<ExportRun?>(null)
@@ -354,23 +359,26 @@ class StudioExporter @Inject constructor(
         content: ExportContent = ExportContent.TRANSLATED, foreign: ForeignChoice? = null,
     ) {
         if (chapterIds.isEmpty()) return
-        if (job?.isActive == true) return
-        // A test stands here, between the check above and the claim below, which is the window two presses share: both
-        // read the same field, both find it empty, and both start. Nothing in the app sets it.
-        beforeClaim?.invoke()
-        // A cancelled job that is still unwinding is not active and is still writing: it has pages of its own to finish
-        // and part files under the names this export is about to use. Joining it first is what keeps two writers off
-        // the same chapter.
-        job?.cancelAndJoin()
-        if (inABatch(chapterIds)) {
-            _run.value = ExportRun(
-                mangaId, chapterIds, ExportPhase.FAILED, format, quality, content,
-                error = ExportError.BATCH_RUNNING, startedAt = now(), finishedAt = now(),
-            )
-            return
+        // The check, the join and the claim are one step. Two presses used to read the same empty field and both
+        // start, so two exports ran over the same chapters with their part files under the same names. The lock is
+        // held only for those three steps: the export itself runs in its own job and never takes it.
+        starting.withLock {
+            if (job?.isActive == true) return
+            beforeClaim?.invoke()
+            // A cancelled job that is still unwinding is not active and is still writing: it has pages of its own to finish
+            // and part files under the names this export is about to use. Joining it first is what keeps two writers off
+            // the same chapter.
+            job?.cancelAndJoin()
+            if (inABatch(chapterIds)) {
+                _run.value = ExportRun(
+                    mangaId, chapterIds, ExportPhase.FAILED, format, quality, content,
+                    error = ExportError.BATCH_RUNNING, startedAt = now(), finishedAt = now(),
+                )
+                return
+            }
+            _run.value = ExportRun(mangaId, chapterIds, ExportPhase.RUNNING, format, quality, content, startedAt = now())
+            job = scope.launch { export(mangaId, chapterIds, uri, format, quality, content, foreign) }
         }
-        _run.value = ExportRun(mangaId, chapterIds, ExportPhase.RUNNING, format, quality, content, startedAt = now())
-        job = scope.launch { export(mangaId, chapterIds, uri, format, quality, content, foreign) }
     }
 
     /**
