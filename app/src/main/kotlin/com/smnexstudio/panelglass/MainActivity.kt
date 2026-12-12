@@ -407,7 +407,8 @@ internal fun rootScreen(library: DatabaseGate.State?, themeChosen: Boolean?): Ro
  */
 @Composable
 private fun Opening() {
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    // The activity is edge to edge, so without this the first line the app shows sits under the clock and battery.
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         Text(stringResource(R.string.db_opening), color = Tokens.InkSoft, modifier = Modifier.padding(20.dp))
     }
 }
