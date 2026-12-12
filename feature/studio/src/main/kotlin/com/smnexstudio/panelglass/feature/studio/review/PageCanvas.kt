@@ -252,7 +252,7 @@ fun PageCanvas(
     }
 
     /** Index of the edge whose midpoint is within reach (a tap there adds a corner). */
-    fun midpointAt(sx: Float, sy: Float): Int? {
+    fun midpointAt(sx: Float, sy: Float, reach: Float): Int? {
         val t = state.transform ?: return null
         val v = state.view ?: return null
         val poly = shapeOf(currentSelected) ?: return null
@@ -260,7 +260,7 @@ fun PageCanvas(
             val a = poly[i]; val b = poly[(i + 1) % poly.size]
             val (mx, my) = t.toScreen(v, (a.x + b.x) / 2f, (a.y + b.y) / 2f)
             i to kotlin.math.hypot(mx - sx, my - sy)
-        }.filter { it.second <= handleHit }.minByOrNull { it.second }?.first
+        }.filter { it.second <= reach }.minByOrNull { it.second }?.first
     }
 
     // A new page (or the first layout) resets the view; a new size keeps it. What counts as a new page is decided in
@@ -312,12 +312,16 @@ fun PageCanvas(
                             CanvasMode.SFX -> if (sfxGrabAt(p) == null) onSelect(pick(p.x, p.y))
                             CanvasMode.RESHAPE -> {
                                 val id = currentSelected
-                                val edge = if (vertexAt(p.x, p.y) == null) midpointAt(p.x, p.y) else null
+                                val nearVertex = vertexAt(p.x, p.y) != null
+                                // The painted dot wins a tap inside it even when it overlaps a larger corner target.
+                                // Drag and long-press still use vertexAt so they keep their existing behavior.
+                                val edge = midpointAt(p.x, p.y, midR)
+                                    ?: if (!nearVertex) midpointAt(p.x, p.y, handleHit) else null
                                 val poly = shapeOf(id)
                                 if (id != null && edge != null && poly != null) {
                                     val a = poly[edge]; val b = poly[(edge + 1) % poly.size]
                                     onPolygonChanged(id, poly.toMutableList().apply { add(edge + 1, Pt((a.x + b.x) / 2f, (a.y + b.y) / 2f)) })
-                                } else if (vertexAt(p.x, p.y) == null) onSelect(pick(p.x, p.y))
+                                } else if (!nearVertex) onSelect(pick(p.x, p.y))
                             }
                             else -> Unit
                         }
