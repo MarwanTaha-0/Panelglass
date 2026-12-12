@@ -74,7 +74,17 @@ object DeviceMemory {
         return total <= 0 || total >= (marketedGb - 1).toLong() * GIB
     }
 
+    /**
+     * RAM this process is told the device has, when a test says so.
+     *
+     * A Robolectric device answers with a few hundred megabytes, which hides every on-device model behind [meets] and
+     * leaves the rig unable to run one at all. Nothing in the app sets this; a test sets it and puts it back.
+     */
+    @Volatile
+    var overrideBytes: Long? = null
+
     fun totalBytes(context: Context): Long {
+        overrideBytes?.let { return it }
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         return ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.totalMem
     }

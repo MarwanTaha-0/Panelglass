@@ -26,6 +26,7 @@ import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
 import com.smnexstudio.panelglass.core.engine.llm.GeminiEngine
 import com.smnexstudio.panelglass.core.engine.llm.OpenRouterEngine
 import com.smnexstudio.panelglass.core.engine.local.ChatPrompt
+import com.smnexstudio.panelglass.core.engine.local.DeviceMemory
 import com.smnexstudio.panelglass.core.engine.local.LlmRunner
 import com.smnexstudio.panelglass.core.engine.local.LocalEngines
 import com.smnexstudio.panelglass.core.engine.local.LocalModel
@@ -163,6 +164,10 @@ internal class ReaderRig(private val context: Context) {
             object : Provider<BlockListRepository> { override fun get() = blockLists },
         )
         locals[LocalModel.QWEN15].runnerFactory = { runner }
+        // A Robolectric device reports a few hundred megabytes, so every on-device model is hidden behind DeviceMemory
+        // and the reader would fall back before its runner was ever asked - which is what "0 model calls" in the scan
+        // budget test was. The rig says the phone has room, and puts the real reading back when it closes.
+        DeviceMemory.overrideBytes = 8L * 1024 * 1024 * 1024
     }
 
     /** An HTTP client that refuses everything at once, remembering the host it was asked for. */
@@ -201,6 +206,8 @@ internal class ReaderRig(private val context: Context) {
         store.clear()
         db.close()
         root.deleteRecursively()
+        // The memory reading this rig faked goes back to the device's own, so one test cannot lend it to the next.
+        DeviceMemory.overrideBytes = null
     }
 
     /**
