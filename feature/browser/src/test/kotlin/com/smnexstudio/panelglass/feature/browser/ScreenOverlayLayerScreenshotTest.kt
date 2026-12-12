@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -172,10 +173,57 @@ class ScreenOverlayLayerScreenshotTest {
         assertEquals("the page was not left as it was", WHITE, bitmap.getPixel(200, 50))
     }
 
+    /**
+     * The case he asked about: a bubble below the fold is not thrown away, it is only outside the frame. The layer is
+     * left exactly as it is and the scroll is moved - which is what a real scroll does, a graphicsLayer translation and
+     * nothing else - and the patch has to come up complete, at its page position.
+     */
+    @Test
+    fun aPatchBelowTheFoldIsThereWhenThePageIsScrolledToIt() {
+        val green = 0xFF00FF00.toInt()
+        val scroll = mutableStateOf(Pair(scrollX, scrollY))
+        compose.setContent {
+            ReaderLocalizedFrame(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxSize().background(Color.White)) {
+                    ScreenOverlayLayer(
+                        ScreenSession(active = true, patches = listOf(patch(green, left = 50f, top = 1_600f))),
+                        scroll, zoom,
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        // Below the fold before the scroll: not a pixel of it in the frame, and the page is what is there.
+        val before = draw()
+        save("screen-overlay-below-the-fold-before", contentView())
+        assertEquals("it was drawn before it was scrolled to", 0, count(before) { it == green })
+
+        // Scrolled to it: same patch, same layer, only the offset changed.
+        scroll.value = Pair(scrollX, 2_800)
+        compose.waitForIdle()
+        val after = draw()
+        save("screen-overlay-below-the-fold-after", contentView())
+        val drawn = count(after) { it == green }
+        assertTrue("only $drawn of 128000 pixels came up when it was scrolled to", drawn in 120_000..130_000)
+        // Page 50,1600 at zoom 2, less the 100,2800 scroll, puts its top left at view 0,400.
+        assertEquals("it came up somewhere other than its page rect", green, after.getPixel(200, 500))
+    }
+
     private fun count(bitmap: Bitmap, test: (Int) -> Boolean): Int {
         var n = 0
         for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) if (test(bitmap.getPixel(x, y))) n++
         return n
+    }
+
+    /** The content view: its origin is the origin the layer was laid out in, so sampled points are the drawn pixels. */
+    private fun contentView(): View = compose.activity.findViewById(android.R.id.content)
+
+    /** That view as it is drawn right now, without recomposing or re-rendering anything. */
+    private fun draw(): Bitmap {
+        val view = contentView()
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        return bitmap
     }
 
     /** The frame is drawn into a bitmap directly: captureToImage waits for a redraw Robolectric never performs. */
