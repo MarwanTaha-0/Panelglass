@@ -100,6 +100,12 @@ private val ARCHIVE_TYPES = arrayOf(
     "application/octet-stream",
 )
 
+/** The arrow is visibly disabled during the protected part of a save. System Back is unchanged. */
+@Composable
+internal fun ImportTopBar(title: String, saving: Boolean, slow: Boolean, onBack: () -> Unit) {
+    StudioTopBar(title, onBack, backEnabled = !saving || slow)
+}
+
 /** What the system back does on the import screen, as one answer the screen and its test both read. */
 internal enum class ImportBack {
     /** A read is going and nothing is written yet: stop it and leave. */
@@ -167,11 +173,10 @@ fun ImportScreen(
     }
 
     Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current)) {
-        StudioTopBar(numberedString(UiR.string.studio_import_title, sourceName(vm.source)), onBack = {
-            // A save is waited for until its patience window has passed, and a read is cancelled and left. This is the
-            // deliberate way out the slow-save line offers; the system back never leaves during a save at all.
-            if (ui !is ImportUi.Saving || slow) { vm.cancelReading(); onBack() }
-        })
+        ImportTopBar(numberedString(UiR.string.studio_import_title, sourceName(vm.source)), ui == ImportUi.Saving, slow) {
+            vm.cancelReading()
+            onBack()
+        }
         when (val s = ui) {
             ImportUi.Picking, is ImportUi.Done -> Unit
             is ImportUi.Reading -> Reading(s) { vm.cancelReading(); onBack() }

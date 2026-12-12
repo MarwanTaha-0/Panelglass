@@ -1,6 +1,18 @@
 package com.smnexstudio.panelglass.feature.studio
 
+import android.content.Context
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Rule
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.junit.Assert.assertEquals
+import com.smnexstudio.panelglass.core.ui.R as UiR
 import org.junit.Test
 
 /**
@@ -32,5 +44,20 @@ class ImportBackTest {
         assertEquals(ImportBack.LEAVE, importBackFor(ImportUi.Review))
         assertEquals(ImportBack.LEAVE, importBackFor(ImportUi.Done(9)))
         assertEquals(ImportBack.LEAVE, importBackFor(ImportUi.Failed(com.smnexstudio.panelglass.feature.studio.importer.ImportRefused.Reason.UNREADABLE)))
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class ImportTopBarTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun theArrowIsDisabledDuringAFastSaveAndOpensTheSlowEscape() {
+        val slow = mutableStateOf(false)
+        compose.setContent { ImportTopBar("Import", saving = true, slow = slow.value, onBack = {}) }
+        val back = ApplicationProvider.getApplicationContext<Context>().getString(UiR.string.cd_back)
+        compose.onNodeWithContentDescription(back).assertIsNotEnabled()
+        compose.runOnIdle { slow.value = true }
+        compose.onNodeWithContentDescription(back).assertIsEnabled()
     }
 }

@@ -366,6 +366,14 @@ class LibraryScreenTest {
         assertEquals(listOf("private https://parked.example/ch/9"), opened)
     }
 
+    @Test fun keyboardGoSaysItWillSearchTheWebPrivatelyBeforeOpeningIt() {
+        library()
+        compose.onNode(hasSetTextAction()).performTextInput("vinland saga")
+        compose.onNodeWithText(s(UiR.string.library_search_private_go)).assertExists()
+        compose.onNode(hasSetTextAction()).performImeAction()
+        assertEquals(listOf("private " + searchUrl("vinland saga")), opened)
+    }
+
     @Test fun withNothingParkedTheEntryButtonStartsAFreshPrivateWindowOnTheTypedAddress() {
         library()
         compose.onNode(hasSetTextAction()).performTextInput("https://other.example")
