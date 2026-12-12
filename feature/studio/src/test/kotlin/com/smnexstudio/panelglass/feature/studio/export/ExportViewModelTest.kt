@@ -42,14 +42,26 @@ class ExportViewModelTest {
     /** Keeps the view model's chapter list subscribed, as the screen does. */
     private val watchers = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
 
+    private val main = UnconfinedTestDispatcher()
+
     @Before fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
+        Dispatchers.setMain(main)
         rig = ExportRig(context)
     }
 
     @After fun tearDown() {
         watchers.cancel()
         rig.close()
+        // A continuation already queued on the test dispatcher has to run before Main is swapped back: otherwise it
+        // dispatches into a dispatcher that is being replaced and fails with "Dispatchers.Main is used concurrently
+        // with setting it", which is how run 651 failed two tests in this class. Drained more than once, with a pause
+        // between: a query still running on its own thread hands its result to Main after the first drain. This is a
+        // mitigation, not a proof - it closes the window this class has failed in, not every window.
+        repeat(3) {
+            main.scheduler.runCurrent()
+            main.scheduler.advanceUntilIdle()
+            Thread.sleep(20)
+        }
         Dispatchers.resetMain()
     }
 
