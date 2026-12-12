@@ -161,7 +161,8 @@ private fun settingsIndex(vm: SettingsViewModel): List<SearchHit> {
     fun hits(page: SettingsPage, labels: List<String>) = labels.map { SearchHit(page, it) }
     @Composable fun s(id: Int) = stringResource(id)
     return hits(SettingsPage.ENGINE, listOf(
-        pageTitle(SettingsPage.ENGINE), s(UiR.string.settings_translation_model), s(UiR.string.settings_try),
+        pageTitle(SettingsPage.ENGINE), s(UiR.string.settings_translation_model), s(UiR.string.set_engine_browsing),
+        s(UiR.string.set_engine_batches), s(UiR.string.settings_try),
         s(UiR.string.key_base_url), s(UiR.string.key_model), s(UiR.string.set_api_key),
     ) + vm.engines.map { it.uiName() } + EngineId.GOOGLE.uiName()) +
         hits(SettingsPage.LANGUAGES, listOf(

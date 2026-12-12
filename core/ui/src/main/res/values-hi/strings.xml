@@ -734,6 +734,9 @@
     <string name="set_group_reading">पढ़ना और स्टूडियो</string>
     <string name="set_group_app">ऐप</string>
     <string name="set_page_engine">इंजन और कुंजियाँ</string>
+    <!-- The two engine choices: the one the reader translates pages with, and the one a Studio batch uses. -->
+    <string name="set_engine_browsing">ब्राउज़िंग के लिए पसंदीदा इंजन</string>
+    <string name="set_engine_batches">बैच के लिए पसंदीदा इंजन</string>
     <string name="set_page_languages">भाषाएँ, नोट्स और साउंड इफ़ेक्ट</string>
     <string name="set_page_languages_short">भाषाएँ और नोट्स</string>
     <string name="set_page_languages_sub">%1$s → %2$s · साउंड इफ़ेक्ट: %3$s</string>

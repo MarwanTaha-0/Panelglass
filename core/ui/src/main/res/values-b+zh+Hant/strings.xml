@@ -718,6 +718,9 @@
     <string name="set_group_reading">閱讀與工作室</string>
     <string name="set_group_app">應用程式</string>
     <string name="set_page_engine">引擎與金鑰</string>
+    <!-- The two engine choices: the one the reader translates pages with, and the one a Studio batch uses. -->
+    <string name="set_engine_browsing">瀏覽首選引擎</string>
+    <string name="set_engine_batches">批次首選引擎</string>
     <string name="set_page_languages">語言、備註與音效</string>
     <string name="set_page_languages_short">語言與備註</string>
     <string name="set_page_languages_sub">%1$s → %2$s · 音效：%3$s</string>

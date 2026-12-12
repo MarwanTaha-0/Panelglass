@@ -734,6 +734,9 @@
     <string name="set_group_reading">Lesen &amp; Studio</string>
     <string name="set_group_app">App</string>
     <string name="set_page_engine">Engine &amp; Schlüssel</string>
+    <!-- The two engine choices: the one the reader translates pages with, and the one a Studio batch uses. -->
+    <string name="set_engine_browsing">Bevorzugte Engine zum Surfen</string>
+    <string name="set_engine_batches">Bevorzugte Engine für Läufe</string>
     <string name="set_page_languages">Sprachen, Hinweise &amp; Soundeffekte</string>
     <string name="set_page_languages_short">Sprachen &amp; Hinweise</string>
     <string name="set_page_languages_sub">%1$s → %2$s · Soundeffekte: %3$s</string>
