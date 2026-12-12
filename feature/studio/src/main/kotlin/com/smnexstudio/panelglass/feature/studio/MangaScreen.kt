@@ -246,7 +246,8 @@ class MangaViewModel @Inject constructor(
     }
 
     /** Other manga a chapter can move to, loaded when the sheet opens. */
-    val otherMangas = MutableStateFlow<List<Manga>>(emptyList())
+    val otherMangas = repo.mangas.map { rows -> rows.map { it.manga }.filter { it.id != mangaId } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun file(rel: String): File = repo.files.file(rel)
 
@@ -453,7 +454,6 @@ class MangaViewModel @Inject constructor(
         // Back to the library only once the series really went: a refused delete leaves the screen where it is.
         if (delete { repo.deleteManga(m) }) then()
     }
-    fun loadOthers() = viewModelScope.launch { otherMangas.value = repo.allMangas().filter { it.id != mangaId } }
     fun moveChapter(c: Chapter, to: Manga) = viewModelScope.launch { repo.moveChapter(c.id, to.id) }
 }
 
@@ -485,6 +485,9 @@ internal fun CoverWriteAsk(series: String, onAllow: () -> Unit, onNotNow: () -> 
 }
 
 private enum class ChapterAction { RETRANSLATE, EDIT, MOVE, DELETE }
+
+/** Move is only an option once the library is known to have another destination. */
+internal fun canMoveChapter(otherMangas: List<Manga>?): Boolean = !otherMangas.isNullOrEmpty()
 
 /** Prefixes that keep a picked candidate's key unambiguous between the catalogue and the manga's own pages. */
 @Composable
@@ -723,12 +726,12 @@ fun MangaScreen(
             ChapterAction.DELETE to stringResource(UiR.string.studio_delete_chapter),
         )
         ChoiceSheet<ChapterAction?>(
-            chapterName(c), ChapterAction.entries, null, render = { it?.let(labels::getValue).orEmpty() },
+            chapterName(c), ChapterAction.entries.filter { it != ChapterAction.MOVE || canMoveChapter(others) }, null, render = { it?.let(labels::getValue).orEmpty() },
             onPick = { a ->
                 when (a) {
                     ChapterAction.RETRANSLATE -> retranslatingChapter = c
                     ChapterAction.EDIT -> editingChapter = c
-                    ChapterAction.MOVE -> { vm.loadOthers(); movingChapter = c }
+                    ChapterAction.MOVE -> movingChapter = c
                     ChapterAction.DELETE -> deletingChapter = c
                     null -> Unit
                 }
@@ -747,7 +750,7 @@ fun MangaScreen(
     }
     movingChapter?.let { c ->
         ChoiceSheet<Manga?>(
-            stringResource(UiR.string.studio_move_to_manga), others, null, render = { it?.title.orEmpty() },
+            stringResource(UiR.string.studio_move_to_manga), others.orEmpty(), null, render = { it?.title.orEmpty() },
             onPick = { to -> to?.let { vm.moveChapter(c, it) } }, onDismiss = { movingChapter = null },
         )
     }

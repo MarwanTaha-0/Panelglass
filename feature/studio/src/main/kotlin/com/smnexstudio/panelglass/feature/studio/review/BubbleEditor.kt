@@ -287,7 +287,7 @@ internal fun BubbleTab(
             label = stringResource(UiR.string.studio_field_translation),
         )
         FlowRow(Modifier.padding(top = 10.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ActionChip(Icons.Filled.Translate, stringResource(UiR.string.studio_retranslate), busy = retranslating, onClick = onRetranslate)
+            if (!bubble.ignored) ActionChip(Icons.Filled.Translate, stringResource(UiR.string.studio_retranslate), busy = retranslating, onClick = onRetranslate)
             ActionChip(
                 if (bubble.ignored) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
                 stringResource(if (bubble.ignored) UiR.string.studio_restore_bubble else UiR.string.studio_not_text),

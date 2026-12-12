@@ -85,10 +85,11 @@ import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /** Title row with a back arrow, used by every Studio screen below the tab. */
 @Composable
-internal fun StudioTopBar(title: String, onBack: () -> Unit, subtitle: String? = null, actions: @Composable () -> Unit = {}) {
+internal fun StudioTopBar(title: String, onBack: () -> Unit, subtitle: String? = null, backEnabled: Boolean = true, actions: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(UiR.string.cd_back), tint = Tokens.Ink)
+        IconButton(onClick = onBack, enabled = backEnabled) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(UiR.string.cd_back),
+                tint = if (backEnabled) Tokens.Ink else Tokens.InkFaint)
         }
         Column(Modifier.weight(1f)) {
             Text(

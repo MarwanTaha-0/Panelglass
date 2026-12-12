@@ -50,6 +50,7 @@
     <string name="set_cpu_threads_note">Hanya berlaku saat model berjalan di CPU: Qwen disetel ke CPU, atau GPU yang gagal dimuat. Thread lebih sedikit lebih dingin; lebih banyak lebih cepat.</string>
 
     <string name="library_subtitle">Daftar bacaan Anda</string>
+    <string name="library_search_private_go">Tombol Buka menelusuri web di jendela privat.</string>
     <string name="library_search">Cari situs atau masukkan URL</string>
     <string name="library_pinned">Disematkan</string>
     <string name="library_all_sites">Semua situs</string>

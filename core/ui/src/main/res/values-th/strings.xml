@@ -50,6 +50,7 @@
     <string name="set_cpu_threads_note">ใช้เฉพาะเมื่อโมเดลทำงานบน CPU: ตั้ง Qwen เป็น CPU หรือ GPU โหลดไม่สำเร็จ เธรดน้อยเครื่องเย็นกว่า เธรดมากเร็วกว่า</string>
 
     <string name="library_subtitle">รายการอ่านของคุณ</string>
+    <string name="library_search_private_go">ปุ่มไปจะค้นเว็บในหน้าต่างส่วนตัว</string>
     <string name="library_search">ค้นหาเว็บไซต์หรือป้อน URL</string>
     <string name="library_pinned">ปักหมุดไว้</string>
     <string name="library_all_sites">เว็บไซต์ทั้งหมด</string>

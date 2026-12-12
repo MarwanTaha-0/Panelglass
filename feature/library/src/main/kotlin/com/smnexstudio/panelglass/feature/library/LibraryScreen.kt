@@ -186,6 +186,11 @@ fun LibraryScreen(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             trailing = { PrivateBrowsingButton(privatePhase, onClick = openInPrivate) },
         )
+        if (query.isNotBlank() && !looksLikeUrl(query) && parked == null) Text(
+            stringResource(UiR.string.library_search_private_go),
+            style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+        )
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
             if (pinned.isNotEmpty()) {
                 item { SectionLabel(stringResource(UiR.string.library_pinned), pinned = true) }

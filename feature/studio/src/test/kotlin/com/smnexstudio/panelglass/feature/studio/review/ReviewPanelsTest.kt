@@ -351,6 +351,7 @@ class ReviewPanelsTest {
             BubbleTab(bubble(1, ignored = true), 1, BubbleTexts("a", "b"), Lang.JA, Lang.EN, false, {}, {}, {}, onToggleIgnored = { events += "restore" })
         }
         text(s(UiR.string.studio_dismissed)).assertExists()
+        text(s(UiR.string.studio_retranslate)).assertDoesNotExist()
         text(s(UiR.string.studio_restore_bubble)).tap()
         compose.waitForIdle()
         assertEquals(listOf("restore"), events)

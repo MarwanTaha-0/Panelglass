@@ -64,6 +64,7 @@
 
     <!-- Library -->
     <string name="library_subtitle">Your reading list</string>
+    <string name="library_search_private_go">Go searches the web in a private window.</string>
     <string name="library_search">Search sites or enter a URL</string>
     <string name="library_pinned">Pinned</string>
     <string name="library_all_sites">All sites</string>
