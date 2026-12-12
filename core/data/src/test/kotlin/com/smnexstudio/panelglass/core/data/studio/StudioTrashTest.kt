@@ -388,6 +388,21 @@ class StudioTrashTest {
         assertFalse(File(files.root, pages[0].dir).exists())
     }
 
+    @Test fun permanentDeleteReportsAnUnreadableIndexAndLeavesTheEntryUntouched() = runBlocking<Unit> {
+        val dao = db.studio()
+        repo.deleteManga(dao.manga(series("Keep the files"))!!)
+        val entry = repo.trashEntries.value.single()
+        val index = File(files.trashRoot(), "index.json").apply { writeText("{partial") }
+        try {
+            assertFalse(repo.deleteTrashEntry(entry.id))
+            assertEquals(listOf(entry), repo.trashEntries.value)
+            assertTrue(files.trashDir(entry.id).exists())
+            assertEquals("{partial", index.readText())
+        } finally {
+            index.delete()
+        }
+    }
+
     @Test fun emptyingTheTrashTakesEveryEntry() = runBlocking {
         val dao = db.studio()
         repo.deleteManga(dao.manga(series("A"))!!)

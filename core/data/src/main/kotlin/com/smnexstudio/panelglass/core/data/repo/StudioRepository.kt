@@ -695,16 +695,17 @@ class StudioRepository @Inject constructor(
         }
     }
 
-    /** Destroys one entry for good: its files and the rows it was holding. */
+    /** Destroys one entry for good: its files and the rows it was holding. False means the index was unreadable. */
     suspend fun deleteTrashEntry(id: String) = trashLock.withLock {
         withContext(Dispatchers.IO) {
             // With an unreadable index there is no list to take this entry out of, and writing one built from the
             // empty read would drop every other entry's line - which the next sweep turns into deleted files.
-            val index = trash.loadOrNull() ?: return@withContext
+            val index = trash.loadOrNull() ?: return@withContext false
             trash.delete(id)
             val left = index.filterNot { it.id == id }
             trash.save(left)
             _trashEntries.value = left
+            true
         }
     }
 

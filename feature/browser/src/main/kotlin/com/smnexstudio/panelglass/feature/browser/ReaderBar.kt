@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.Tokens
@@ -66,6 +67,7 @@ internal fun ReaderBarActive(
             tint = if (error != null) Tokens.Error else Tokens.Yellow,
         )
         Spacer(Modifier.size(12.dp))
+        val proofPending = hiddenWindow == HiddenWindowOffer.QUEUED || hiddenWindow == HiddenWindowOffer.TESTING
         Column(Modifier.weight(1f)) {
             Text(
                 when {
@@ -78,7 +80,16 @@ internal fun ReaderBarActive(
                 color = if (error != null && !working) Tokens.Error else Tokens.Bg,
             )
             // Drawn on the reader's dark bar, and on the private window's night: the hairline is the colour for it.
-            Text(note ?: engineLabel, style = MaterialTheme.typography.labelSmall, color = Tokens.InkFaint)
+            Text(
+                when (hiddenWindow) {
+                    HiddenWindowOffer.QUEUED -> stringResource(UiR.string.reader_hidden_window_queued)
+                    HiddenWindowOffer.TESTING -> stringResource(UiR.string.reader_hidden_window_testing)
+                    else -> note ?: engineLabel
+                },
+                style = MaterialTheme.typography.labelSmall, color = Tokens.InkFaint,
+                maxLines = if (proofPending) 1 else Int.MAX_VALUE,
+                overflow = if (proofPending) TextOverflow.Ellipsis else TextOverflow.Clip,
+            )
         }
         // The hidden window is offered only where prepare-ahead has nothing to fetch, and only as an icon: the top line
         // has to survive on a narrow phone, and this control is the rare case, not the usual one. Its description says
@@ -89,13 +100,17 @@ internal fun ReaderBarActive(
             val refused = hiddenWindow == HiddenWindowOffer.REFUSED
             val serving = hiddenWindow == HiddenWindowOffer.WORKING
             val testing = hiddenWindow == HiddenWindowOffer.TESTING
-            val description = stringResource(
-                if (refused) UiR.string.reader_hidden_window_refused else UiR.string.reader_hidden_window,
-            )
+            val queued = hiddenWindow == HiddenWindowOffer.QUEUED
+            val description = stringResource(when {
+                refused -> UiR.string.reader_hidden_window_refused
+                queued -> UiR.string.reader_hidden_window_queued
+                testing -> UiR.string.reader_hidden_window_testing
+                else -> UiR.string.reader_hidden_window
+            })
             IconButton(
-                onClick = { if (!refused && !testing) onHiddenWindow() },
-                enabled = !refused && !testing,
-                modifier = Modifier.size(32.dp),
+                onClick = { if (!refused && !proofPending) onHiddenWindow() },
+                enabled = !refused && !proofPending,
+                modifier = Modifier.size(48.dp).semantics { contentDescription = description },
             ) {
                 when {
                     // The proof is running: a small spinner in the icon's own slot, so the row keeps its height and the
@@ -112,15 +127,14 @@ internal fun ReaderBarActive(
                         modifier = Modifier
                             .size(18.dp)
                             .clip(RoundedCornerShape(3.dp))
-                            .background(Tokens.Yellow)
-                            .semantics { contentDescription = description },
+                            .background(Tokens.Yellow),
                         contentAlignment = Alignment.BottomEnd,
                     ) {
                         Box(Modifier.padding(3.dp).size(7.dp).background(Tokens.Ink))
                     }
                     else -> Icon(
                         Icons.Outlined.PictureInPictureAlt,
-                        contentDescription = description,
+                        contentDescription = null,
                         tint = if (refused) Tokens.InkFaint else Tokens.Yellow,
                         modifier = Modifier.size(20.dp),
                     )

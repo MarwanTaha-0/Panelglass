@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.feature.studio
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
+import com.smnexstudio.panelglass.core.ui.R as UiR
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -19,6 +20,12 @@ import org.junit.Test
  */
 class MetadataSheetDraftTest {
     private val series = Manga(id = 7, title = "Inkwell", srcLang = Lang.JA, tgtLang = Lang.EN)
+
+    @Test
+    fun theDismissLabelDoesNotPromiseToDiscardRetainedEdits() {
+        assertEquals(UiR.string.action_close, metadataDismissLabel(keepsDraftOnClose = true))
+        assertEquals(UiR.string.action_cancel, metadataDismissLabel(keepsDraftOnClose = false))
+    }
 
     @Test
     fun aRowChangingUnderTheSheetDoesNotTouchTheDraft() {

@@ -710,6 +710,7 @@ fun MangaScreen(
     }
     if (editing) MangaSheet(
         initial = sheetDrafts.shown(m.id, m), saved = m, title = stringResource(UiR.string.studio_edit_manga),
+        keepsDraftOnClose = true,
         onDraft = { sheetDrafts.keep(m.id, it) },
         onDiscard = { sheetDrafts.drop(m.id) },
         onDismiss = { editing = false },

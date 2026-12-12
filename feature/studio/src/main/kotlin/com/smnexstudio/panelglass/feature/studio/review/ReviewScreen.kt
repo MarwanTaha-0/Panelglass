@@ -325,8 +325,8 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
     val tools: @Composable (Boolean) -> Unit = { vertical ->
         ToolRow(
             vertical = vertical,
-            tool = tool, hasSelection = selected != null,
-            onEditor = { tool = Tool.NONE },
+            tool = tool, tab = tab, hasSelection = selected != null,
+            onEditor = { tool = Tool.NONE; tab = it },
             onText = { tool = if (tool == Tool.TEXT) Tool.NONE else Tool.TEXT },
             onFill = { tool = if (tool == Tool.FILL) Tool.NONE else Tool.FILL },
             onReshape = { tool = if (tool == Tool.RESHAPE) Tool.NONE else Tool.RESHAPE },
@@ -575,13 +575,13 @@ private fun TopBar(
  * are in the top bar; "Not text" is with the bubble's own actions.
  */
 @Composable
-private fun ToolRow(
-    tool: Tool, hasSelection: Boolean,
-    onEditor: () -> Unit, onText: () -> Unit, onFill: () -> Unit, onReshape: () -> Unit, onBrush: () -> Unit, onAdd: () -> Unit,
+internal fun ToolRow(
+    tool: Tool, tab: EditorTab, hasSelection: Boolean,
+    onEditor: (EditorTab) -> Unit, onText: () -> Unit, onFill: () -> Unit, onReshape: () -> Unit, onBrush: () -> Unit, onAdd: () -> Unit,
     vertical: Boolean = false,
 ) {
     val buttons: @Composable () -> Unit = {
-        ToolButton(Icons.Outlined.Translate, stringResource(UiR.string.studio_field_translation), active = tool == Tool.NONE, onClick = onEditor)
+        ToolButton(Icons.Outlined.Translate, stringResource(UiR.string.studio_field_translation), active = tool == Tool.NONE && tab == EditorTab.BUBBLE, onClick = { onEditor(EditorTab.BUBBLE) })
         ToolButton(Icons.Filled.TextFields, stringResource(UiR.string.studio_tool_text), active = tool == Tool.TEXT, enabled = hasSelection, onClick = onText)
         ToolButton(Icons.Outlined.FormatColorFill, stringResource(UiR.string.studio_tool_fill), active = tool == Tool.FILL, enabled = hasSelection, onClick = onFill)
         ToolButton(Icons.Outlined.Pentagon, stringResource(UiR.string.studio_tool_reshape), active = tool == Tool.RESHAPE, enabled = hasSelection, onClick = onReshape)

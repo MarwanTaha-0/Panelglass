@@ -23,6 +23,7 @@ sealed interface TrashNotice {
     data object SeriesGone : TrashNotice
     data object ChapterGone : TrashNotice
     data object SnapshotGone : TrashNotice
+    data object DeleteIndexUnreadable : TrashNotice
 
     /** Its files could not be moved back, so nothing was put back and it is still in the trash. */
     data object FilesStuck : TrashNotice
@@ -73,8 +74,7 @@ class TrashViewModel @Inject constructor(
     }
 
     fun deleteForever(id: String) = viewModelScope.launch {
-        repo.deleteTrashEntry(id)
-        _notice.value = null
+        _notice.value = if (repo.deleteTrashEntry(id)) null else TrashNotice.DeleteIndexUnreadable
     }
 
     fun empty() = viewModelScope.launch {

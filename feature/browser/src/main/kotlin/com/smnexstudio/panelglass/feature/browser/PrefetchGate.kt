@@ -110,4 +110,4 @@ fun logPrefetchVerdict(
  * a page drawn in the hidden window is actually the page on screen, so the control turning solid is evidence rather than
  * a receipt for the tap. [DRAWN] therefore stays drawn as "offered and proven" until then.
  */
-enum class HiddenWindowOffer { NONE, OFFERED, TESTING, DRAWN, WORKING, REFUSED }
+enum class HiddenWindowOffer { NONE, OFFERED, QUEUED, TESTING, DRAWN, WORKING, REFUSED }
