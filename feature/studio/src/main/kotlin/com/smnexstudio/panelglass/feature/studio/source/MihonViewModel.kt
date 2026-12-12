@@ -798,7 +798,7 @@ class MihonViewModel @Inject constructor(
         // The set the last series left is not this one's: a query that answered after the screen had moved on left another
         // series' chapters unticked in this one's sheet, so the batch either skipped them or translated them twice.
         translatedJob?.cancel()
-        batchTranslated.value = emptySet()
+        batchTranslated.value = null
         ui.value = MihonUi.Chapters(series)
         translatedJob = viewModelScope.launch {
             val found = try {
@@ -835,8 +835,8 @@ class MihonViewModel @Inject constructor(
         }.toSet()
     }
 
-    /** What [translatedIn] found for the open series; empty until it is read, which is every chapter being new. */
-    val batchTranslated = MutableStateFlow<Set<Int>>(emptySet())
+    /** Null while the library is being read; an empty result means there are no previously translated chapters. */
+    val batchTranslated = MutableStateFlow<Set<Int>?>(null)
 
     /** Back from a series to the list the last scan found. */
     fun close() {
@@ -885,9 +885,10 @@ class MihonViewModel @Inject constructor(
             // Where the batch writes is asked as well when the series already has a folder, even with nothing else to
             // ask: it is a choice he makes for this batch, not a rule the app keeps.
             val where = folderQuestion(series, save, destination)
-            folderChoice.value = where
             if (asked.isNotEmpty() || where != null) {
                 held = series to indexes
+                // The observed gate signals must never publish before their selected chapters are available.
+                folderChoice.value = where
                 gate.value = asked
                 gateAnswers.value = asked.mapIndexed { index, question ->
                     index to BatchPreflight.recommended(question)
@@ -897,6 +898,7 @@ class MihonViewModel @Inject constructor(
                 startInFlight.release()
                 return@launchStart
             }
+            folderChoice.value = null
             runBatch(series, chosen, chosenCover.value, coverCrop.value, chosenFolder.value)
         }
     }
@@ -908,6 +910,11 @@ class MihonViewModel @Inject constructor(
      * The user's answer to the sheet: run what the rows say, or run nothing at all. Every row already carries its own
      * answer - the recommended one unless he changed it - so there is no longer one answer for all of them.
      */
+    fun gateHasChapters(questions: List<BatchPreflight.Question>, answers: Map<Int, BatchPreflight.Option?>): Boolean {
+        val (series, indexes) = held ?: return false
+        return BatchPreflight.canStart(questions, answers, indexes.mapNotNull { series.chapters.getOrNull(it) })
+    }
+
     fun confirmGate(choice: GateChoice) {
         val (series, indexes) = held ?: return
         held = null

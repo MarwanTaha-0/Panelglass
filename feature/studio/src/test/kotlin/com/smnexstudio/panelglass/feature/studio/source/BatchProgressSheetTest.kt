@@ -50,6 +50,12 @@ class BatchProgressSheetTest {
         assertFalse(showMihonProgressSheet(hasProgress = false, open = true, cancelAsked = true))
     }
 
+    @Test fun anUnresolvedTranslatedLookupIsNotTheSameAsNoTranslatedChapters() {
+        assertFalse(canOpenMihonBatchPicker(null))
+        assertTrue(canOpenMihonBatchPicker(emptySet()))
+        assertTrue(canOpenMihonBatchPicker(setOf(0, 1)))
+    }
+
     @Test
     fun theFilesTheCopyInLeftOutAreCountedOnTheSheet() {
         sheet(leftOut = 3)
