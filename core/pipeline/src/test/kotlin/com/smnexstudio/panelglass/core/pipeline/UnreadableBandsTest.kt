@@ -45,6 +45,8 @@ class UnreadableBandsTest {
             private set
 
         override suspend fun detect(bitmap: Bitmap, lang: Lang): List<TextLine> = emptyList()
+        override suspend fun warmUp(lang: Lang) = Unit
+        override fun close() = Unit
 
         override suspend fun detectPage(
             bitmap: Bitmap,
@@ -92,6 +94,8 @@ class UnreadableBandsTest {
         val page = strip()
         val empty = object : TextDetector {
             override suspend fun detect(bitmap: Bitmap, lang: Lang): List<TextLine> = emptyList()
+            override suspend fun warmUp(lang: Lang) = Unit
+            override fun close() = Unit
             override suspend fun detectPage(
                 bitmap: Bitmap, lang: Lang, skipRead: (TextBox) -> Boolean, read: Boolean,
             ): PageDetection = PageDetection(emptyList(), emptyList())
