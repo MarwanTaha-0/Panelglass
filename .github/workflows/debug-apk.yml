@@ -396,6 +396,7 @@ jobs:
               ./gradlew :feature:browser:testDebugUnitTest \
                   ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
                   --tests 'com.smnexstudio.panelglass.feature.browser.ReaderBar*ScreenshotTest' \
+                  --tests '*ScreenOverlayLayerScreenshotTest' \
                   --no-configuration-cache --stacktrace \
                   -Dorg.gradle.internal.repository.max.retries=10 \
                   -Dorg.gradle.internal.repository.initial.backoff=3000 || drew=0
