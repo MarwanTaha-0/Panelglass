@@ -65,6 +65,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import kotlin.coroutines.resume
 import android.webkit.CookieManager
@@ -270,10 +271,16 @@ class ReaderViewModel @Inject constructor(
     /** Runs [js] in the page; its JSON result, or null without a page or when the reply is over [MAX_BRIDGE_REPLY]. */
     private suspend fun evalInPage(js: String): String? = withContext(Dispatchers.Main) {
         val wv = web ?: return@withContext null
-        suspendCancellableCoroutine<String?> { cont ->
-            try { wv.evaluateJavascript(js) { v -> if (cont.isActive) cont.resume(v) } }
-            catch (e: Exception) { if (cont.isActive) cont.resume(null) }
-        }?.takeIf { it.length <= MAX_BRIDGE_REPLY }
+        // A page that never answers must not hold its caller. A view torn down between the call and its callback never
+        // calls back, and a capture waiting here waited for the rest of the session with the bar spinning, which reads
+        // as "working" to the person watching it. No answer is the same as no page: the caller falls back or fails.
+        val raw = withTimeoutOrNull(BRIDGE_TIMEOUT_MS) {
+            suspendCancellableCoroutine<String?> { cont ->
+                try { wv.evaluateJavascript(js) { v -> if (cont.isActive) cont.resume(v) } }
+                catch (e: Exception) { if (cont.isActive) cont.resume(null) }
+            }
+        }
+        raw?.takeIf { it.length <= MAX_BRIDGE_REPLY }
     }
 
     val settings: StateFlow<Settings> = settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
@@ -1699,6 +1706,8 @@ class ReaderViewModel @Inject constructor(
     private companion object {
         /** How long one page image may take, from the first byte to the last: a whole fetch, redirects included. */
         const val IMAGE_CALL_TIMEOUT_SECONDS = 30L
+        /** How long the page has to answer a bridge call before it counts as not answering at all. */
+        const val BRIDGE_TIMEOUT_MS = 3_000L
         /** Quiet time after the last scroll event before the viewport counts as settled. */
         const val SETTLE_MS = 450L
         /** Zoom steps smaller than this are the same zoom (WebView reports the scale as a float). */

@@ -45,6 +45,7 @@ import org.json.JSONTokener
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 import org.json.JSONArray
 
@@ -69,7 +70,9 @@ suspend fun captureViewport(webView: WebView): ViewportCapture? {
         pending = pendingCount(webView)
     }
     if (pending > 0) android.util.Log.d("ScreenCapture", "capturing with $pending image(s) still loading")
-    val map = viewportMap(webView, webView.scale)
+    // A page that will not answer cannot be judged: without its map every detection counts as comic text, so the
+    // capture fails and the reader says so instead of lettering the page's own chrome.
+    val map = viewportMap(webView, webView.scale) ?: return null
     val scrollX = webView.scrollX; val scrollY = webView.scrollY; val scale = webView.scale
     val images = map.images; val overlays = map.overlays
     // Asked again later (main thread, as here): where each page image is by then, at the zoom by then, so patches
@@ -77,7 +80,7 @@ suspend fun captureViewport(webView: WebView): ViewportCapture? {
     val layoutNow: suspend () -> ImageLayout? = {
         val s = webView.scale
         if (webView.width <= 0) null
-        else viewportMap(webView, s).let { ImageLayout(it.images, it.keys, webView.scrollX, webView.scrollY, s) }
+        else viewportMap(webView, s)?.let { ImageLayout(it.images, it.keys, webView.scrollX, webView.scrollY, s) }
     }
     val pendingNow: suspend () -> Int = { pendingCount(webView) }
     // What the viewport looks like now, small (patches included: the comparison masks them).
@@ -122,22 +125,19 @@ internal const val MAX_BRIDGE_REPLY = 1_000_000
  * it is asked repeatedly; the whole map is not.
  */
 private suspend fun pendingCount(webView: WebView): Int {
-    val raw = suspendCancellableCoroutine<String?> { cont ->
-        try { webView.evaluateJavascript("window.__mt ? __mt.pendingCount() : 0") { v -> if (cont.isActive) cont.resume(v) } }
-        catch (_: Exception) { if (cont.isActive) cont.resume(null) }
-    } ?: return 0
+    val raw = evaluateInPage(webView, "window.__mt ? __mt.pendingCount() : 0") ?: return 0
     // A number comes back as its own text; anything else (a page that replaced the bridge, junk) reads as none.
     return raw.trim().toIntOrNull() ?: 0
 }
 
 private class ViewportMap(val images: List<IntRect>, val keys: List<String>, val overlays: List<IntRect>, val pending: Int)
 
-private suspend fun viewportMap(webView: WebView, scale: Float): ViewportMap {
+private suspend fun viewportMap(webView: WebView, scale: Float): ViewportMap? {
     val none = ViewportMap(emptyList(), emptyList(), emptyList(), 0)
-    val raw = suspendCancellableCoroutine<String?> { cont ->
-        try { webView.evaluateJavascript("window.__mt ? __mt.viewportMap() : null") { v -> if (cont.isActive) cont.resume(v) } }
-        catch (_: Exception) { if (cont.isActive) cont.resume(null) }
-    }?.takeIf { it.length <= MAX_BRIDGE_REPLY } ?: return none
+    // Null is "the page did not answer", which is a capture that cannot be judged; the empty map is "the page has no map
+    // to give", which is an ordinary page whose bridge has not run yet. The two must not read the same.
+    val raw = evaluateInPage(webView, "window.__mt ? __mt.viewportMap() : null") ?: return null
+    if (raw.length > MAX_BRIDGE_REPLY) return none
     // evaluateJavascript returns a JSON string literal of the JSON text.
     val text = runCatching { JSONTokener(raw).nextValue() as? String }.getOrNull() ?: return none
     val obj = runCatching { JSONObject(text) }.getOrNull() ?: return none
@@ -163,10 +163,8 @@ private suspend fun viewportMap(webView: WebView, scale: Float): ViewportMap {
  * there is nothing to prepare and the reader behaves as it does today.
  */
 internal suspend fun chapterPageKeys(webView: WebView): List<String> {
-    val raw = suspendCancellableCoroutine<String?> { cont ->
-        try { webView.evaluateJavascript("window.__mt ? __mt.chapterPages() : null") { v -> if (cont.isActive) cont.resume(v) } }
-        catch (_: Exception) { if (cont.isActive) cont.resume(null) }
-    }?.takeIf { it.length <= MAX_BRIDGE_REPLY } ?: return emptyList()
+    val raw = evaluateInPage(webView, "window.__mt ? __mt.chapterPages() : null")?.takeIf { it.length <= MAX_BRIDGE_REPLY }
+        ?: return emptyList()
     return parseChapterPages(raw)
 }
 
@@ -176,6 +174,23 @@ internal fun parseChapterPages(raw: String): List<String> {
     val arr = runCatching { JSONArray(text) }.getOrNull() ?: return emptyList()
     return (0 until arr.length()).mapNotNull { i -> arr.optString(i).takeIf { it.isNotBlank() } }
 }
+
+/**
+ * How long the page has to answer a bridge call before it counts as not answering at all.
+ *
+ * A view torn down between the call and its callback never calls back, and every capture that asked it would wait for
+ * the rest of the session: the bar spins, the person watching cannot tell whether to wait, and nothing ever recovers.
+ */
+private const val BRIDGE_REPLY_TIMEOUT_MS = 3_000L
+
+/** [js]'s reply, or null when the page did not answer in time or the view refused the call. */
+private suspend fun evaluateInPage(webView: WebView, js: String): String? =
+    withTimeoutOrNull(BRIDGE_REPLY_TIMEOUT_MS) {
+        suspendCancellableCoroutine<String?> { cont ->
+            try { webView.evaluateJavascript(js) { v -> if (cont.isActive) cont.resume(v) } }
+            catch (_: Exception) { if (cont.isActive) cont.resume(null) }
+        }
+    }
 
 /** Longest a capture waits for on-screen images still downloading, and how often it asks. */
 private const val IMAGE_WAIT_MS = 3000L
