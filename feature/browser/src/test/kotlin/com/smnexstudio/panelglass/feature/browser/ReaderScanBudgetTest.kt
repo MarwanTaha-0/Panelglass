@@ -86,7 +86,14 @@ class ReaderScanBudgetTest {
             // A different shade at every stop: the pipeline caches by pixels, and every stop here is new art.
             val bmp = Bitmap.createBitmap(VIEWPORT_W, VIEWPORT_H, Bitmap.Config.ARGB_8888)
             bmp.eraseColor(Color.rgb(y % 251, 90, 140))
-            ViewportCapture(bmp, 0, y, 1f)
+            // The page's image, covering the viewport: the pipeline translates what the capture says is on the page, and a
+            // capture that names no image gives it nothing to translate - which is why the model was never asked, with the
+            // detector running 120 times over pixels nobody had claimed.
+            ViewportCapture(
+                bitmap = bmp, scrollX = 0, scrollY = y, scale = 1f,
+                images = listOf(IntRect(0, 0, VIEWPORT_W, VIEWPORT_H)),
+                imageKeys = listOf("https://comics.example/scan/$y.png"),
+            )
         }
 
         vm.startFullPage(capture)
