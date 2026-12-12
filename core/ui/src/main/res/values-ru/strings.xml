@@ -944,10 +944,6 @@
     <string name="batch_resume_later">Не сейчас</string>
     <string name="mihon_scan_cancel">Отменить сканирование</string>
     <string name="mihon_scan_cancel_note">Останавливает сканирование. Найденное отбрасывается, список возвращается к прежнему виду.</string>
-    <string name="set_context_title">Контекст перевода</string>
-    <string name="set_context_note">«Пакетно» отправляет один запрос на страницу; «последовательно» отправляет каждую область с двумя предыдущими. Изменение действует со следующей главы.</string>
-    <string name="set_context_batched">Пакетно</string>
-    <string name="set_context_sequential">Последовательно</string>
     <string name="set_megapixels">%1$d Мп</string>
     <string name="set_page_budget_title">Предел размера страницы</string>
     <string name="set_page_budget_note">Страница больше этого предела уменьшается перед чтением. При самом низком пределе очень мелкий текст на длинной полосе может потеряться. Изменение действует со следующей главы.</string>

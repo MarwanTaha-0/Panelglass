@@ -82,7 +82,6 @@ import com.smnexstudio.panelglass.core.ui.EnginePickerSheet
 import com.smnexstudio.panelglass.core.ui.KeyedEngineState
 import com.smnexstudio.panelglass.core.data.export.ExportFolders
 import com.smnexstudio.panelglass.core.engine.PromptParts
-import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.CpuThreads
 import com.smnexstudio.panelglass.core.model.CustomProvider
 import com.smnexstudio.panelglass.core.model.EngineId
@@ -462,25 +461,6 @@ private fun LanguagesPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack:
                 Text(
                     stringResource(UiR.string.studio_sfx_studio_only),
                     style = MaterialTheme.typography.bodySmall, color = Tokens.MutedText, modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-        }
-
-        SectionLabel(stringResource(UiR.string.set_context_title))
-        TokenCard(Modifier.padding(horizontal = 16.dp)) {
-            Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                SegmentedChoice(
-                    ContextMode.entries, s.contextMode,
-                    label = {
-                        stringResource(
-                            if (it == ContextMode.BATCHED) UiR.string.set_context_batched else UiR.string.set_context_sequential,
-                        )
-                    },
-                    onPick = { vm.setContextMode(it) },
-                )
-                Text(
-                    stringResource(UiR.string.set_context_note),
-                    style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(top = 10.dp),
                 )
             }
         }

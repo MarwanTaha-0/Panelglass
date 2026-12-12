@@ -891,10 +891,6 @@
     <string name="batch_resume_later">あとで</string>
     <string name="mihon_scan_cancel">読み取りを中止</string>
     <string name="mihon_scan_cancel_note">読み取りを止めます。見つかったものは破棄され、一覧は元の表示に戻ります。</string>
-    <string name="set_context_title">翻訳の文脈</string>
-    <string name="set_context_note">「まとめて」は1ページにつき1回のリクエストを送ります。「順番に」は各範囲を直前の2つと一緒に送ります。変更は次の章から反映されます。</string>
-    <string name="set_context_batched">まとめて</string>
-    <string name="set_context_sequential">順番に</string>
     <string name="set_megapixels">%1$d MP</string>
     <string name="set_page_budget_title">ページサイズの上限</string>
     <string name="set_page_budget_note">この上限より大きいページは読み取る前に縮小されます。上限が最も低いと、細長いコマの非常に小さい文字が失われることがあります。変更は次の章から反映されます。</string>

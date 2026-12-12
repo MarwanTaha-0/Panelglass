@@ -891,10 +891,6 @@
     <string name="batch_resume_later">稍後</string>
     <string name="mihon_scan_cancel">取消讀取</string>
     <string name="mihon_scan_cancel_note">停止讀取。已找到的內容會被丟棄，清單恢復原樣。</string>
-    <string name="set_context_title">翻譯上下文</string>
-    <string name="set_context_note">「批次」每頁傳送一次請求；「依序」把每個區域連同前兩個區域一起傳送。變更從下一章起生效。</string>
-    <string name="set_context_batched">批次</string>
-    <string name="set_context_sequential">依序</string>
     <string name="set_megapixels">%1$d MP</string>
     <string name="set_page_budget_title">頁面大小上限</string>
     <string name="set_page_budget_note">超過此上限的頁面會在讀取前縮小。上限最低時，長條格中很小的文字可能會遺失。變更從下一章起生效。</string>

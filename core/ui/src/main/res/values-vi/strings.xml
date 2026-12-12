@@ -891,10 +891,6 @@
     <string name="batch_resume_later">Để sau</string>
     <string name="mihon_scan_cancel">Hủy đọc</string>
     <string name="mihon_scan_cancel_note">Dừng việc đọc. Những gì đã tìm thấy bị bỏ, danh sách trở lại như trước.</string>
-    <string name="set_context_title">Ngữ cảnh dịch</string>
-    <string name="set_context_note">“Theo lô” gửi một yêu cầu cho mỗi trang; “Tuần tự” gửi mỗi vùng kèm hai vùng trước đó. Thay đổi có hiệu lực từ chương sau.</string>
-    <string name="set_context_batched">Theo lô</string>
-    <string name="set_context_sequential">Tuần tự</string>
     <string name="set_megapixels">%1$d MP</string>
     <string name="set_page_budget_title">Giới hạn kích thước trang</string>
     <string name="set_page_budget_note">Trang lớn hơn giới hạn này được thu nhỏ trước khi đọc. Ở giới hạn thấp nhất, chữ rất nhỏ trong khung dài có thể bị mất. Thay đổi có hiệu lực từ chương sau.</string>

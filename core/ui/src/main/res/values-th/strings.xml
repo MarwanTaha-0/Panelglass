@@ -891,10 +891,6 @@
     <string name="batch_resume_later">ไว้ทีหลัง</string>
     <string name="mihon_scan_cancel">ยกเลิกการอ่าน</string>
     <string name="mihon_scan_cancel_note">หยุดการอ่าน สิ่งที่พบจะถูกทิ้ง และรายการกลับไปเป็นเหมือนเดิม</string>
-    <string name="set_context_title">บริบทการแปล</string>
-    <string name="set_context_note">“รวมชุด” ส่งคำขอหนึ่งครั้งต่อหนึ่งหน้า “ตามลำดับ” ส่งแต่ละพื้นที่พร้อมสองพื้นที่ก่อนหน้า การเปลี่ยนมีผลตั้งแต่บทถัดไป</string>
-    <string name="set_context_batched">รวมชุด</string>
-    <string name="set_context_sequential">ตามลำดับ</string>
     <string name="set_megapixels">%1$d MP</string>
     <string name="set_page_budget_title">ขีดจำกัดขนาดหน้า</string>
     <string name="set_page_budget_note">หน้าที่ใหญ่กว่าขีดจำกัดนี้จะถูกย่อก่อนอ่าน ถ้าตั้งขีดจำกัดต่ำสุด ตัวอักษรเล็กมากในช่องยาวอาจหายไป การเปลี่ยนมีผลตั้งแต่บทถัดไป</string>

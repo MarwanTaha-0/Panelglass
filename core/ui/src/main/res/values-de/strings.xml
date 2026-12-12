@@ -908,10 +908,6 @@
     <string name="batch_resume_later">Jetzt nicht</string>
     <string name="mihon_scan_cancel">Scan abbrechen</string>
     <string name="mihon_scan_cancel_note">Beendet den Scan. Was er gefunden hatte, wird verworfen; die Liste ist wieder wie vorher.</string>
-    <string name="set_context_title">Übersetzungskontext</string>
-    <string name="set_context_note">Im Stapel geht eine Anfrage pro Seite raus; sequenziell geht jeder Bereich mit den zwei davor. Die Änderung gilt ab dem nächsten Kapitel.</string>
-    <string name="set_context_batched">Im Stapel</string>
-    <string name="set_context_sequential">Sequenziell</string>
     <string name="set_megapixels">%1$d MP</string>
     <string name="set_page_budget_title">Grenze der Seitengröße</string>
     <string name="set_page_budget_note">Eine Seite, die größer ist als diese Grenze, wird vor dem Lesen verkleinert. Bei der kleinsten Grenze kann sehr kleiner Text in einem langen Streifen verloren gehen. Die Änderung gilt ab dem nächsten Kapitel.</string>

@@ -406,9 +406,6 @@ class SettingsRepository @Inject constructor(
     /** The rendered patch quality, 0..100 (100 is lossless); the value a chapter's run reads when it starts. */
     suspend fun setPatchQuality(v: Int) { dataStore.edit { it[K.quality] = v.coerceIn(0, 100) } }
 
-    /** How much context a translation call carries; a chapter's run reads it when the chapter starts. */
-    suspend fun setContextMode(v: ContextMode) { dataStore.edit { it[K.contextMode] = v.name } }
-
     /**
      * The page pixel budget: a page bigger than this is halved before detection. Clamped to what the app allows, so a
      * value can never be set high enough to decode a page the phone cannot hold.

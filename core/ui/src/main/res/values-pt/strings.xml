@@ -908,10 +908,6 @@
     <string name="batch_resume_later">Agora não</string>
     <string name="mihon_scan_cancel">Cancelar a varredura</string>
     <string name="mihon_scan_cancel_note">Para a varredura. O que ela tinha encontrado é descartado; a lista volta ao que era.</string>
-    <string name="set_context_title">Contexto da tradução</string>
-    <string name="set_context_note">Em lotes envia uma chamada por página; sequencial envia cada área com as duas anteriores. A mudança vale a partir do próximo capítulo.</string>
-    <string name="set_context_batched">Em lotes</string>
-    <string name="set_context_sequential">Sequencial</string>
     <string name="set_megapixels">%1$d MP</string>
     <string name="set_page_budget_title">Limite de tamanho da página</string>
     <string name="set_page_budget_note">Uma página maior que este limite é reduzida antes de ser lida. No limite mais baixo, um texto muito pequeno numa tira longa pode perder-se. A mudança vale a partir do próximo capítulo.</string>

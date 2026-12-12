@@ -908,10 +908,6 @@
     <string name="batch_resume_later">अभी नहीं</string>
     <string name="mihon_scan_cancel">पढ़ना रद्द करें</string>
     <string name="mihon_scan_cancel_note">पढ़ना रोकता है। जो मिला वह छोड़ दिया जाता है और सूची पहले जैसी हो जाती है।</string>
-    <string name="set_context_title">अनुवाद का संदर्भ</string>
-    <string name="set_context_note">“एक साथ” हर पेज के लिए एक अनुरोध भेजता है; “क्रम से” हर हिस्से को पिछले दो हिस्सों के साथ भेजता है। बदलाव अगले अध्याय से लागू होता है।</string>
-    <string name="set_context_batched">एक साथ</string>
-    <string name="set_context_sequential">क्रम से</string>
     <string name="set_megapixels">%1$d MP</string>
     <string name="set_page_budget_title">पेज के आकार की सीमा</string>
     <string name="set_page_budget_note">इस सीमा से बड़ा पेज पढ़ने से पहले छोटा किया जाता है। सबसे कम सीमा पर लंबे पैनल का बहुत छोटा पाठ खो सकता है। बदलाव अगले अध्याय से लागू होता है।</string>

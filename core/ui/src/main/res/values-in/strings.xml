@@ -891,10 +891,6 @@
     <string name="batch_resume_later">Nanti saja</string>
     <string name="mihon_scan_cancel">Batalkan pembacaan</string>
     <string name="mihon_scan_cancel_note">Menghentikan pembacaan. Yang sudah ditemukan dibuang, dan daftar kembali seperti semula.</string>
-    <string name="set_context_title">Konteks terjemahan</string>
-    <string name="set_context_note">“Digabung” mengirim satu permintaan per halaman; “Berurutan” mengirim tiap area bersama dua area sebelumnya. Perubahan berlaku mulai bab berikutnya.</string>
-    <string name="set_context_batched">Digabung</string>
-    <string name="set_context_sequential">Berurutan</string>
     <string name="set_megapixels">%1$d MP</string>
     <string name="set_page_budget_title">Batas ukuran halaman</string>
     <string name="set_page_budget_note">Halaman yang lebih besar dari batas ini diperkecil sebelum dibaca. Pada batas terendah, teks yang sangat kecil di panel panjang bisa hilang. Perubahan berlaku mulai bab berikutnya.</string>

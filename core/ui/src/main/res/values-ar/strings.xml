@@ -1008,10 +1008,6 @@
     <string name="batch_resume_later">ليس الآن</string>
     <string name="mihon_scan_cancel">إلغاء المسح</string>
     <string name="mihon_scan_cancel_note">يوقف المسح. يُهمَل ما عثر عليه، وتعود القائمة كما كانت.</string>
-    <string name="set_context_title">سياق الترجمة</string>
-    <string name="set_context_note">«دفعات» يرسل طلبًا واحدًا لكل صفحة، و«تسلسلي» يرسل كل منطقة مع المنطقتين السابقتين. يُطبَّق التغيير بدءًا من الفصل التالي.</string>
-    <string name="set_context_batched">دفعات</string>
-    <string name="set_context_sequential">تسلسلي</string>
     <string name="set_megapixels">%1$d ميغابكسل</string>
     <string name="set_page_budget_title">حدّ حجم الصفحة</string>
     <string name="set_page_budget_note">تُصغَّر الصفحة الأكبر من هذا قبل قراءتها. عند أدنى حدّ قد يضيع نص صغير جدًا في شريط طويل. يُطبَّق التغيير بدءًا من الفصل التالي.</string>

@@ -51,7 +51,6 @@ import com.smnexstudio.panelglass.core.model.QwenBackend
 import com.smnexstudio.panelglass.core.model.RegionItem
 import com.smnexstudio.panelglass.core.model.SaveFormat
 import com.smnexstudio.panelglass.core.model.RegionKind
-import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.TranslateRequest
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -462,8 +461,6 @@ class SettingsViewModel @Inject constructor(
      * saved, so a batch already running picks the new shape up with its next chapter.
      */
     fun setStudioSaveFormat(v: SaveFormat) = viewModelScope.launch { repo.setStudioSaveFormat(v) }
-
-    fun setContextMode(v: ContextMode) = viewModelScope.launch { repo.setContextMode(v) }
 
     fun setPatchQuality(v: Int) = viewModelScope.launch { repo.setPatchQuality(v) }
 

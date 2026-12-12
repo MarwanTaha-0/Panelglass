@@ -15,7 +15,6 @@ import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.BatchStatus
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.ChapterTranslation
-import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.MangaStatus
@@ -177,7 +176,6 @@ class MihonViewModel @Inject constructor(
     val current: StateFlow<Settings> = settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Settings())
 
     fun setSfxMode(v: SfxMode) = viewModelScope.launch { settings.setSfxMode(v) }
-    fun setContextMode(v: ContextMode) = viewModelScope.launch { settings.setContextMode(v) }
     fun setPatchQuality(v: Int) = viewModelScope.launch { settings.setPatchQuality(v) }
     fun setPagePixelBudget(v: Int) = viewModelScope.launch { settings.setPagePixelBudget(v) }
 

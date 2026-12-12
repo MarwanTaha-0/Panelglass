@@ -891,10 +891,6 @@
     <string name="batch_resume_later">나중에</string>
     <string name="mihon_scan_cancel">읽기 취소</string>
     <string name="mihon_scan_cancel_note">읽기를 멈춥니다. 찾은 내용은 버려지고 목록은 이전 모습으로 돌아갑니다.</string>
-    <string name="set_context_title">번역 맥락</string>
-    <string name="set_context_note">‘모아서’는 쪽마다 요청을 한 번 보냅니다. ‘차례로’는 각 영역을 앞의 두 영역과 함께 보냅니다. 변경은 다음 장부터 적용됩니다.</string>
-    <string name="set_context_batched">모아서</string>
-    <string name="set_context_sequential">차례로</string>
     <string name="set_megapixels">%1$d MP</string>
     <string name="set_page_budget_title">쪽 크기 상한</string>
     <string name="set_page_budget_note">이 상한보다 큰 쪽은 읽기 전에 줄입니다. 상한이 가장 낮으면 길게 이어진 컷의 아주 작은 글자가 사라질 수 있습니다. 변경은 다음 장부터 적용됩니다.</string>

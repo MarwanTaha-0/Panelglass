@@ -908,10 +908,6 @@
     <string name="batch_resume_later">Ahora no</string>
     <string name="mihon_scan_cancel">Cancelar el escaneo</string>
     <string name="mihon_scan_cancel_note">Detiene el escaneo. Lo que había encontrado se descarta; la lista vuelve a como estaba.</string>
-    <string name="set_context_title">Contexto de traducción</string>
-    <string name="set_context_note">Por lotes envía una llamada por página; secuencial envía cada región con las dos anteriores. El cambio se aplica desde el próximo capítulo.</string>
-    <string name="set_context_batched">Por lotes</string>
-    <string name="set_context_sequential">Secuencial</string>
     <string name="set_megapixels">%1$d MP</string>
     <string name="set_page_budget_title">Límite de tamaño de página</string>
     <string name="set_page_budget_note">Una página mayor que esto se reduce antes de leerla. Un límite más bajo puede perder texto muy pequeño en tiras largas. El cambio se aplica desde el próximo capítulo.</string>

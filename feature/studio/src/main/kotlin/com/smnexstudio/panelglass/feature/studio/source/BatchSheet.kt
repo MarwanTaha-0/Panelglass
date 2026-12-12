@@ -66,7 +66,6 @@ import com.smnexstudio.panelglass.core.data.studio.OnlineCover
 import com.smnexstudio.panelglass.core.model.ProblemKind
 import com.smnexstudio.panelglass.core.model.PageFailure
 import com.smnexstudio.panelglass.core.model.SaveFailure
-import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.RoleFonts
@@ -120,7 +119,6 @@ internal fun BatchSheet(
     fontChoices: FontChoices,
     onSetFont: (FontRole, String?) -> Unit,
     onSetSfx: (SfxMode) -> Unit,
-    onSetContext: (ContextMode) -> Unit,
     onSetQuality: (Int) -> Unit,
     onSetBudget: (Int) -> Unit,
     onStart: (List<Int>) -> Unit,
@@ -138,8 +136,6 @@ internal fun BatchSheet(
     // ChoiceSheet's render is a plain function, so the strings it shows are read here, in the composition.
     val keepLabel = stringResource(UiR.string.studio_sfx_keep)
     val replaceLabel = stringResource(UiR.string.studio_sfx_replace)
-    val batchedLabel = stringResource(UiR.string.set_context_batched)
-    val sequentialLabel = stringResource(UiR.string.set_context_sequential)
     val budgets = listOf(8, 12, 18, 24)
     val budgetLabels = budgets.associateWith { numberedString(UiR.string.set_megapixels, it) }
 
@@ -233,14 +229,6 @@ internal fun BatchSheet(
             options = listOf(SfxMode.REPLACE, SfxMode.SKIP), selected = settings.sfxMode,
             render = { if (it == SfxMode.SKIP) keepLabel else replaceLabel },
             onPick = onSetSfx,
-            onDismiss = { choosing = null },
-        )
-
-        "context" -> ChoiceSheet(
-            title = stringResource(UiR.string.set_context_title),
-            options = ContextMode.entries, selected = settings.contextMode,
-            render = { if (it == ContextMode.BATCHED) batchedLabel else sequentialLabel },
-            onPick = onSetContext,
             onDismiss = { choosing = null },
         )
 
@@ -384,14 +372,6 @@ internal fun BatchSheetBody(
                 value = stringResource(if (settings.sfxMode == SfxMode.SKIP) UiR.string.studio_sfx_keep else UiR.string.studio_sfx_replace),
                 note = stringResource(UiR.string.studio_batch_next_chapter),
                 onClick = { onRow("sfx") },
-            )
-            SheetRow(
-                label = stringResource(UiR.string.set_context_title),
-                value = stringResource(
-                    if (settings.contextMode == ContextMode.BATCHED) UiR.string.set_context_batched else UiR.string.set_context_sequential,
-                ),
-                note = stringResource(UiR.string.studio_batch_next_chapter),
-                onClick = { onRow("context") },
             )
             SheetRow(
                 label = stringResource(UiR.string.set_patch_quality_title),
