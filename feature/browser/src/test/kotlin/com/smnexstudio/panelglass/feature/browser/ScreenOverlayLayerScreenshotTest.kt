@@ -55,7 +55,7 @@ class ScreenOverlayLayerScreenshotTest {
         return ScreenPatch(bitmap.asImageBitmap(), left, top, patchWidth, patchHeight)
     }
 
-    private fun render(state: ScreenSession): Bitmap {
+    private fun render(state: ScreenSession, name: String): Bitmap {
         compose.setContent {
             ReaderLocalizedFrame(AppTheme.DEFAULT) {
                 Box(Modifier.fillMaxSize().background(Color.White)) {
@@ -69,7 +69,7 @@ class ScreenOverlayLayerScreenshotTest {
         val view = compose.activity.findViewById<View>(android.R.id.content)
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
-        save("screen-overlay-two-patches", view)
+        save(name, view)
         return bitmap
     }
 
@@ -86,6 +86,7 @@ class ScreenOverlayLayerScreenshotTest {
                 active = true,
                 patches = listOf(patch(red, left = 50f, top = 250f), patch(green, left = 300f, top = 180f)),
             ),
+            name = "screen-overlay-two-patches",
         )
         // Inside patch A, a hundred pixels from every edge: its colour, where its page rect puts it.
         assertEquals("patch A is not where its page rect says", red, bitmap.getPixel(200, 250))
@@ -100,7 +101,10 @@ class ScreenOverlayLayerScreenshotTest {
     @Test
     fun theWholeOfAPatchInsideTheViewportIsDrawn() {
         val red = 0xFFFF0000.toInt()
-        val bitmap = render(ScreenSession(active = true, patches = listOf(patch(red, left = 50f, top = 250f))))
+        val bitmap = render(
+            ScreenSession(active = true, patches = listOf(patch(red, left = 50f, top = 250f))),
+            name = "screen-overlay-one-patch",
+        )
         // 400x320 screen px of it are inside the viewport; a layer that clipped to its node would show far fewer, and
         // one that drew it in the wrong place would show them somewhere else (the two points above would miss).
         val drawn = count(bitmap) { it == red }
@@ -112,7 +116,10 @@ class ScreenOverlayLayerScreenshotTest {
     fun thePartOfAPatchAboveTheViewportIsNotDrawn() {
         val green = 0xFF00FF00.toInt()
         // Patch B alone: 40 of its 320 screen px are above the viewport, so 400x280 of it can be drawn, not 400x320.
-        val bitmap = render(ScreenSession(active = true, patches = listOf(patch(green, left = 300f, top = 180f))))
+        val bitmap = render(
+            ScreenSession(active = true, patches = listOf(patch(green, left = 300f, top = 180f))),
+            name = "screen-overlay-cut-by-the-edge",
+        )
         val drawn = count(bitmap) { it == green }
         assertTrue("$drawn pixels drawn; the part above the viewport was not cut away", drawn in 100_000..120_000)
     }
