@@ -4,20 +4,24 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.model.Bubble
@@ -58,6 +62,7 @@ class PageCanvasGestureTest {
     private var drawn: Box? = null
     private var mode by mutableStateOf(CanvasMode.SELECT)
     private val state = CanvasState(1f)
+    private var direction by mutableStateOf(LayoutDirection.Ltr)
 
     @Before fun page() {
         file = File(context.cacheDir, "canvas-test.png")
@@ -72,12 +77,29 @@ class PageCanvasGestureTest {
     }
 
     private fun setContent() = compose.setContent {
-        PageCanvas(
-            state = state, tiles = tiles, pageKey = 1L, bubbles = bubbles.ifEmpty { listOf(bubble) }, selectedId = selected, mode = mode,
-            onSelect = { selected = it }, onEditInPlace = { inPlace = it }, onBoxDrawn = { drawn = it },
-            // mdpi: 1 dp = 1 px, so the canvas is 1000 × 1000 px like the page.
-            modifier = Modifier.size(1000.dp).testTag("canvas"),
-        )
+        CompositionLocalProvider(LocalLayoutDirection provides direction) {
+            PageCanvas(
+                state = state, tiles = tiles, pageKey = 1L, bubbles = bubbles.ifEmpty { listOf(bubble) }, selectedId = selected, mode = mode,
+                onSelect = { selected = it }, onEditInPlace = { inPlace = it }, onBoxDrawn = { drawn = it },
+                // mdpi: 1 dp = 1 px, so the canvas is 1000 × 1000 px like the page.
+                modifier = Modifier.size(1000.dp).testTag("canvas"),
+            )
+        }
+    }
+
+    @Test fun theNumberBadgeStaysAtItsBubbleWhenLayoutIsRtl() {
+        setContent()
+        fun anchor(): Offset {
+            val canvas = compose.onNodeWithTag("canvas").fetchSemanticsNode().boundsInRoot
+            val badge = compose.onNodeWithText("1").fetchSemanticsNode().boundsInRoot
+            return badge.topLeft - canvas.topLeft
+        }
+        val leftToRight = anchor()
+        assertTrue("fixture: this badge sits on the right of the canvas", leftToRight.x > 500f)
+        compose.runOnIdle { direction = LayoutDirection.Rtl }
+        val rightToLeft = anchor()
+        assertEquals(leftToRight.x, rightToLeft.x, 1f)
+        assertEquals(leftToRight.y, rightToLeft.y, 1f)
     }
 
     @Test fun aTapSelectsTheBubbleUnderItAndEmptyArtClearsIt() {

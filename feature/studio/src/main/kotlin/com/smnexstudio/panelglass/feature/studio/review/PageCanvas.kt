@@ -13,7 +13,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -522,8 +523,9 @@ fun PageCanvas(
                 Text(
                     n.toString(), fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 11.sp,
                     color = if (sel) Color.Black else Color.White,
-                    modifier = Modifier
-                        .offset { IntOffset(max(0f, r.left).roundToInt(), max(0f, r.top).roundToInt()) }
+                    // The outline is drawn in physical screen pixels, independent of the surrounding RTL chrome.
+                    modifier = Modifier.align(AbsoluteAlignment.TopLeft)
+                        .absoluteOffset { IntOffset(max(0f, r.left).roundToInt(), max(0f, r.top).roundToInt()) }
                         .clip(RoundedCornerShape(50))
                         .background(if (sel) SELECTED else OUTLINE)
                         .padding(horizontal = 6.dp, vertical = 1.dp),
