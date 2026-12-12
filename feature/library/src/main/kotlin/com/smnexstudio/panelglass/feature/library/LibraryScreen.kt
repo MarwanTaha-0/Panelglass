@@ -2,6 +2,8 @@ package com.smnexstudio.panelglass.feature.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -423,6 +425,7 @@ private fun TokenField(value: String, onChange: (String) -> Unit, label: String)
 }
 
 /** Per-site settings: name, url, translation languages, ad-block. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SiteConfigSheet(
     site: Site,
@@ -490,9 +493,15 @@ fun SiteConfigSheet(
             style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft,
         )
         Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        // Two answers that must both stay readable, so they wrap instead of competing for one line: in a plain Row the
+        // destructive one is measured into whatever Cancel leaves, which in Arabic at 320 dp with a large font is
+        // nothing - the same reason the private window's exit question uses a FlowRow.
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
             TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft) { confirmingDelete = false }
-            Spacer(Modifier.width(8.dp))
             PrimaryPill(
                 stringResource(UiR.string.action_delete).uppercase(), letterSpaced = true,
                 onClick = { confirmingDelete = false; onDelete() },

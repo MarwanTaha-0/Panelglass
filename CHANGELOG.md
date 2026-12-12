@@ -31,6 +31,10 @@ workflow publishes the version's section as the GitHub Release notes.
 
 ### Changed
 
+- **Deleting a saved site asks first** (Sites): Delete sits in the same row as Save and takes the site's glossary, its notes and its remembered answers with it, so it now says what goes and that it cannot be undone, and nothing is deleted until the question is answered.
+- **Putting a batch away asks first** when it still holds chapters only its record can bring back, and the question's **Carry on the batch** now carries the batch on instead of only closing the question.
+- **A chapter the batch is translating** is listed in the export as being translated and cannot be ticked, instead of the whole export being refused because one chapter was busy.
+- **Cancel on a Studio run's notification** opens the question instead of stopping the run, so a mis-tap on the notification cannot end a batch that was half done.
 - **Settings › Storage now counts the reader's browsing data.** The cookies, site storage, HTTP cache and saved forms the pages you read leave on the phone are measured on that page and in the figure at the top, instead of taking up space no number there admitted to.
 
 ## [0.7.0] - 2026-11-23

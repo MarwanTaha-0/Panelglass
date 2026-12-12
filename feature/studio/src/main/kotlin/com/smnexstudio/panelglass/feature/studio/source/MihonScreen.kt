@@ -240,7 +240,10 @@ fun MihonScreen(
                     DismissAskSheet(
                         left = shown.unfinished,
                         onPutAway = { vm.dismissForGood(); showProgress = false },
-                        onKeep = vm::keepBatch,
+                        // "Carry on the batch" has to carry on: keepBatch only closes the question, and the same
+                        // label on the progress sheet really resumes. carryOn() reads the record back when the queue
+                        // is gone, which is the case this question is about, and returns early on a live batch.
+                        onKeep = { vm.keepBatch(); vm.carryOnBatch() },
                     )
                 } else BatchProgressSheet(
                     progress = shown,

@@ -35,7 +35,11 @@ fun numberedString(@StringRes id: Int, vararg args: Any): String {
 @Composable
 fun numberedPlural(@PluralsRes id: Int, count: Int, vararg args: Any): String {
     val resources = LocalContext.current.resources
-    return String.format(Locale.US, resources.getQuantityString(id, count), *args.map(::isolated).toTypedArray())
+    val format = resources.getQuantityString(id, count)
+    // The same guard [numberedString] carries, for the same reason: a form written with no arguments is returned as it
+    // is, so a literal "%" in it is never read as the start of a conversion.
+    if (args.isEmpty()) return format
+    return String.format(Locale.US, format, *args.map(::isolated).toTypedArray())
 }
 
 /** First strong isolate … pop directional isolate: the bidi algorithm then reads [arg] as one run of its own. */

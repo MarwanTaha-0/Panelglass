@@ -87,6 +87,8 @@ import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.themeBackground
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 
 
 /** Every sheet and dialog Settings opens, shared by the hub and its pages so each one is drawn once. */
@@ -523,6 +525,7 @@ internal fun DeleteMangaDialog(m: MangaStorage, trashDays: Int, onDismiss: () ->
  * here is the only tap that spends it. The sentence says what goes and what it costs, in the same words the row uses,
  * so the question cannot be answered from a word the user has not seen before.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ClearBrowsingDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
     StickerDialog(onDismiss) {
@@ -533,9 +536,14 @@ internal fun ClearBrowsingDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft,
         )
         Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        // Wrapping, not a Row: the clear is destructive and has to stay readable beside Cancel, which in Arabic at
+        // 320 dp with a large font left it measured into nothing.
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
             TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onDismiss)
-            Spacer(Modifier.width(8.dp))
             PrimaryPill(stringResource(UiR.string.action_clear).uppercase(), letterSpaced = true, onClick = onConfirm)
         }
     }
