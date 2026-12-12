@@ -1673,15 +1673,22 @@ class StudioBatchRunnerTest {
      * every chapter whose work is over, and for this one that is the art itself, on its way to the trash.
      */
     @Test fun aChapterThatFinishedWithNoSaveFolderKeepsItsOnlyCopy() = runBlocking<Unit> {
-        val ch = chapter(1)
-        val runner = runnerFor(translator())
-        runner.start(listOf(ch))
-        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
-        assertEquals("the chapter finished", BatchStatus.DONE, runner.queue.value!!.items.first().status)
+        val done = chapter(1)
+        val stopped = chapter(2)
+        val gate = HoldingGate()
+        val runner = runnerFor(translator().also { it.gate = gate })
+        runner.start(listOf(done, stopped))
+        // The first chapter finishes with no save folder picked, and the batch stops inside the second, so the record
+        // still holds both: a batch that reaches its end writes no record at all.
+        withTimeout(20_000) { runner.queue.first { q -> q?.items?.getOrNull(1)?.status == BatchStatus.RUNNING } }
+        runner.cancelNow()
+        withTimeout(10_000) { runner.queue.first { it == null || !it.active } }
+        assertEquals("the first chapter finished with nowhere to save", BatchStatus.DONE, runner.queue.value!!.items[0].status)
 
         runner.sweepWorkingCopies()
-        assertNotNull("the only copy of a chapter with nowhere to save is still here", repo.getChapter(ch))
-        assertTrue(repo.pageList(ch).isNotEmpty())
+        assertNotNull("the only copy of a chapter with nowhere to save is still here", repo.getChapter(done))
+        assertTrue(repo.pageList(done).isNotEmpty())
+        gate.open.complete(Unit)
     }
 
     /**
@@ -1724,19 +1731,21 @@ class StudioBatchRunnerTest {
         translator.start(chapter)
         withTimeout(10_000) { stages.translating.first { it } }
 
-        val bubble = repo.bubbleList(page.id).first()
-        val mine = bubble.copy(
-            polygon = bubble.polygon.map { Pt(it.x + 7f, it.y + 9f) },
-            translatedText = "his words",
-        )
-        repo.updateBubble(mine)
+        val bubbles = repo.bubbleList(page.id)
+        // One bubble he drags, and nothing else about it: the merge that keeps his text compares the text, and a shape
+        // moved on its own is written back from the copy read before the engine call.
+        val dragged = bubbles.first().copy(polygon = bubbles.first().polygon.map { Pt(it.x + 7f, it.y + 9f) })
+        // The other he retypes, to show the two are kept by the same rule.
+        val retyped = bubbles.last().copy(translatedText = "his words")
+        repo.updateBubble(dragged)
+        repo.updateBubble(retyped)
 
         hold.complete(Unit)
         withTimeout(20_000) { while (!translated(chapter)) delay(10) }
 
-        val after = repo.bubbleList(page.id).first { it.id == bubble.id }
-        assertEquals("the words he typed while the engine was working", "his words", after.translatedText)
-        assertEquals("and the shape he dragged it into", mine.polygon, after.polygon)
+        val after = repo.bubbleList(page.id).associateBy { it.id }
+        assertEquals("the shape he dragged it into", dragged.polygon, after.getValue(dragged.id).polygon)
+        assertEquals("the words he typed while the engine was working", "his words", after.getValue(retyped.id).translatedText)
     }
 
     private fun waitingChapters(runner: StudioBatchRunner): Set<Long> =
