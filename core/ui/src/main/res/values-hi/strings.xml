@@ -1204,6 +1204,7 @@
     <string name="set_trash_days_note">मिटाया गया सीरीज़, अध्याय या पेज हमेशा के लिए जाने से पहले यहाँ कितने दिन रुकता है।</string>
     <string name="studio_batch_cost_estimate">≈ %1$d कॉल · %2$d इमेज · %3$dk इनपुट टोकन · %4$dk आउटपुट टोकन। यह अनुमान है, पक्का आँकड़ा नहीं।</string>
     <string name="studio_cover_not_written">कवर ऐप में सेव है, पर Mihon फ़ोल्डर में नहीं लिखा जा सका।</string>
+    <string name="studio_save_failed">वह बदलाव सहेजा नहीं गया। वह अभी भी यहीं है, इसलिए फिर से कोशिश करें।</string>
     <string name="studio_export_format_cbz">CBZ</string>
     <string name="studio_export_format_zip">ZIP</string>
     <string name="studio_export_no_picker">यहाँ कोई ऐप फ़ोल्डर नहीं चुन सकता।</string>

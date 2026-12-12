@@ -178,6 +178,7 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
     val busy by vm.busy.collectAsStateWithLifecycle()
     val runPaused by vm.runPaused.collectAsStateWithLifecycle()
     val failure by vm.failure.collectAsStateWithLifecycle()
+    val saveFailed by vm.saveFailure.collectAsStateWithLifecycle()
     val draftSource by vm.draftSource.collectAsStateWithLifecycle()
     val draftTranslation by vm.draftTranslation.collectAsStateWithLifecycle()
     val strokes by vm.strokes.collectAsStateWithLifecycle()
@@ -298,12 +299,15 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
                     )
                 }
             }
-            failure?.let { f ->
+            // One banner for both kinds of bad news: a translation that failed, and an edit the database refused to
+            // write. The save one is its own state, so its words can say a save did not happen.
+            val banner = failure?.let { failureText(it) } ?: if (saveFailed) stringResource(UiR.string.studio_save_failed) else null
+            banner?.let { message ->
                 Row(
                     Modifier.align(Alignment.BottomCenter).padding(8.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xE6202024)).padding(start = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(failureText(f), color = Color.White, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f, fill = false))
+                    Text(message, color = Color.White, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f, fill = false))
                     IconButton(onClick = vm::clearFailure) { Icon(Icons.Filled.Close, stringResource(UiR.string.cd_dismiss), tint = Color.White) }
                 }
             }

@@ -1177,6 +1177,7 @@
     <string name="set_trash_days_note">นานแค่ไหนที่ซีรีส์ ตอน หรือหน้าที่ลบจะรออยู่ที่นี่ก่อนหายไปถาวร</string>
     <string name="studio_batch_cost_estimate">≈ เรียก %1$d ครั้ง · รูป %2$d รูป · โทเคนขาเข้า %3$dk · โทเคนขาออก %4$dk เป็นการประมาณ ไม่ใช่ตัวเลขสุดท้าย</string>
     <string name="studio_cover_not_written">บันทึกปกไว้ในแอปแล้ว แต่เขียนลงโฟลเดอร์ Mihon ไม่ได้</string>
+    <string name="studio_save_failed">การแก้ไขนั้นยังไม่ได้บันทึก ยังอยู่ที่นี่ ลองอีกครั้ง</string>
     <string name="studio_export_format_cbz">CBZ</string>
     <string name="studio_export_format_zip">ZIP</string>
     <string name="studio_export_no_picker">ไม่มีแอปใดในเครื่องที่เลือกโฟลเดอร์ได้</string>

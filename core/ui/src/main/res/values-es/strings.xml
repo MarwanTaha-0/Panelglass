@@ -1204,6 +1204,7 @@
     <string name="set_trash_days_note">Cuánto tiempo espera aquí una serie, un capítulo o una página borrados antes de desaparecer del todo.</string>
     <string name="studio_batch_cost_estimate">≈ %1$d llamadas · %2$d imágenes · %3$dk tokens de entrada · %4$dk tokens de salida. Es una estimación, no una cifra final.</string>
     <string name="studio_cover_not_written">La portada se guardó en la app, pero no se pudo escribir en la carpeta de Mihon.</string>
+    <string name="studio_save_failed">Ese cambio no se guardó. Sigue aquí, así que inténtalo de nuevo.</string>
     <string name="studio_export_format_cbz">CBZ</string>
     <string name="studio_export_format_zip">ZIP</string>
     <string name="studio_export_no_picker">Ninguna app de aquí puede elegir una carpeta.</string>
