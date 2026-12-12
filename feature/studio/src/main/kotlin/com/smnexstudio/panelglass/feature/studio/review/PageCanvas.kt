@@ -500,7 +500,7 @@ fun PageCanvas(
             }
             // Brush strokes: red removes, green restores; drawn at their true size on the page.
             if (mode == CanvasMode.BRUSH) {
-                (strokes + listOfNotNull(liveStroke?.let { BrushStroke(brushMode, brushRadius, it) })).forEach { s -> drawStroke(s, t, v) }
+                (strokes + listOfNotNull(liveStroke?.let { BrushStroke(currentBrushMode, currentRadius, it) })).forEach { s -> drawStroke(s, t, v) }
             }
             draft?.let { d ->
                 val r = t.toScreen(v, d)
