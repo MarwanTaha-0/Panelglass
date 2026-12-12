@@ -17,6 +17,7 @@ import com.smnexstudio.panelglass.core.ocr.RegionClusterer
 import com.smnexstudio.panelglass.core.render.RegionRenderer
 import com.smnexstudio.panelglass.core.ocr.TextBox
 import com.smnexstudio.panelglass.core.ocr.TextDetector
+import com.smnexstudio.panelglass.core.ocr.UnreadableCrops
 import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.coroutineContext
 
@@ -37,6 +38,9 @@ class DetectionStage(private val detector: TextDetector) {
      */
     suspend fun detectTiled(src: PageSource, lang: Lang, read: Boolean): List<TextRegion> {
         val results = ArrayList<TileDetection.TileResult>()
+        // Bands whose crops could not be read at all. One of them is one band: the page's own verdict is taken once,
+        // below, after every band has had its say.
+        var unreadableBands = 0
         for (tile in TileDetection.tiles(src.width, src.height)) {
             coroutineContext.ensureActive()
             val tileBmp = Bitmap.createBitmap(src.bitmap, tile.left, tile.top, tile.width, tile.height)
@@ -46,6 +50,11 @@ class DetectionStage(private val detector: TextDetector) {
             val skipRead: (TextBox) -> Boolean = { b -> TileDetection.cutByTile(toPage(b.bbox), tile, src.height) }
             val detection = try {
                 detector.detectPage(small, lang, skipRead, read = read)
+            } catch (e: UnreadableCrops) {
+                // This band holds nothing that could be read: it contributes no lines, and the bands around it are
+                // still translated. Before this, one unreadable balloon on a tall strip failed the whole page.
+                unreadableBands++
+                PageDetection(emptyList(), emptyList())
             } finally {
                 if (small !== tileBmp) small.recycle()
                 if (tileBmp !== src.bitmap) tileBmp.recycle()
@@ -61,6 +70,11 @@ class DetectionStage(private val detector: TextDetector) {
         // A box no tile held whole was never read (a bubble taller than the tiles' step): read it once more, from the box
         // itself, so the bubble is not left in the source language. A page whose tiles read every box pays nothing.
         val orphans = readUnreadBoxes(src, lang, results, read, lines)
+        // The page's own verdict, once: nothing on it could be read, and there was something to read. A page that is
+        // blank - no box, no band that failed - is still a page with nothing on it and is not this.
+        if (lines.isEmpty() && orphans.isEmpty() && (boxes.isNotEmpty() || unreadableBands > 0)) {
+            throw UnreadableCrops("no band of this page could be read")
+        }
         android.util.Log.d(TAG, "detect tiled: tiles=${results.size} boxes=${boxes.size} lines=${lines.size} reread=${orphans.size}")
         return buildRegions(src, lang, lines + orphans, boxes)
     }
@@ -83,6 +97,9 @@ class DetectionStage(private val detector: TextDetector) {
             val crop = Bitmap.createBitmap(src.bitmap, r.left, r.top, r.width, r.height)
             val found = try {
                 detector.detectPage(crop, lang, { false }, read = read)
+            } catch (e: UnreadableCrops) {
+                // One unread bubble is one unread bubble: it is skipped and the page keeps the rest.
+                continue
             } finally {
                 if (crop !== src.bitmap) crop.recycle()
             }

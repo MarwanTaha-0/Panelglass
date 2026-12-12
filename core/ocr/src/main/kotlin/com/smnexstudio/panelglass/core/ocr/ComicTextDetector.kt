@@ -181,7 +181,7 @@ class ComicTextDetector @Inject constructor(
         // be stamped done and be exported with its source lettering still on it, with no problem row and nothing said.
         // One failed crop is still just one crop: the rest of the page is translated and only that balloon is left.
         if (attempted > 0 && failed == attempted) {
-            throw IllegalStateException("every crop on this page could not be read")
+            throw UnreadableCrops("every crop on this page could not be read")
         }
         val fromCrops = lines.size
         val ocrMs = System.currentTimeMillis() - ocrStart

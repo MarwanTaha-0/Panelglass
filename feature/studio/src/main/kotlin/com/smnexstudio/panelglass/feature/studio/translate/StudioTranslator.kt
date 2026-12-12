@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.feature.studio.translate
 
 import com.smnexstudio.panelglass.core.render.BalloonFit
+import com.smnexstudio.panelglass.core.ocr.UnreadableCrops
 import kotlinx.coroutines.withContext
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
@@ -686,6 +687,12 @@ class StudioTranslator @Inject constructor(
         }
         val regions = try {
             stages.detect(loaded.bitmap, cfg).map { RegionScale.scale(it, 1f / loaded.scale) }
+        } catch (e: UnreadableCrops) {
+            // A page whose text could not be read at all fails as a page, the same way one that cannot be decoded does,
+            // and the run's own three-in-a-row rule decides whether that is this page or this engine. It used to come
+            // back with no bubbles, be stamped done, and be exported with its source lettering still on it.
+            repo.getPage(page.id)?.let { repo.updatePage(it.copy(failed = encode(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)))) }
+            return
         } finally {
             loaded.bitmap.recycle()
         }

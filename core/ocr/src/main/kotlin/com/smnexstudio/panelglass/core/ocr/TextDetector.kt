@@ -27,6 +27,16 @@ data class TextBox(val bbox: IntRect, val kind: BoxKind, val confidence: Float)
 /** Recognised lines plus the containers they were found in; [boxes] is empty for a recogniser with no container model. */
 class PageDetection(val lines: List<TextLine>, val boxes: List<TextBox> = emptyList())
 
+/**
+ * Every crop that was attempted on this bitmap came back unreadable.
+ *
+ * Its own type rather than a bare IllegalStateException, because the bitmap is not always a page: a tall page is read in
+ * bands and its unread bubbles one at a time, so a caller has to be able to tell "this band could not be read" from
+ * "this page could not be read" and decide what to do with each. It is still an IllegalStateException, so anything that
+ * already treats it as a bug keeps doing so.
+ */
+class UnreadableCrops(message: String) : IllegalStateException(message)
+
 /** Finds text lines in a page. Coordinates are in the bitmap's own pixel space. */
 interface TextDetector {
     suspend fun detect(bitmap: Bitmap, lang: Lang): List<TextLine>
