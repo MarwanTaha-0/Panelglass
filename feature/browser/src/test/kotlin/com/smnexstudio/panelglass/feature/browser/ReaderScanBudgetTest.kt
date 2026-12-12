@@ -69,7 +69,11 @@ class ReaderScanBudgetTest {
     @Test
     fun aWholePageScanKeepsNoMorePatchBytesThanTheAppCanAfford() {
         val page = ScriptedPage(context, PAGE_HEIGHT_PX)
-        page.layout(0, 0, VIEWPORT_W, VIEWPORT_H)
+        // Robolectric's WebView frame delegate does not set the inherited View bounds when layout() runs.
+        // measurePage reads WebView.height, not the dimensions of the bitmap the capture will return later.
+        page.setRight(VIEWPORT_W)
+        page.setBottom(VIEWPORT_H)
+        assertEquals("scanner must see a phone-sized WebView", VIEWPORT_H, page.height)
         val vm = rig.vm()
         runBlocking {
             rig.settings.setLanguages(Lang.JA, Lang.EN)
