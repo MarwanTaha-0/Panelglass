@@ -477,7 +477,8 @@ class ReviewViewModel @Inject constructor(
     fun deleteBubble(id: Long) = viewModelScope.launch {
         saves.remove(id)?.cancel()
         save(id)
-        val b = current(id) ?: return@launch
+        // The Room flow can still hold the pre-save row; Undo must snapshot the committed edit.
+        val b = repo.bubble(id) ?: return@launch
         val list = bubbles.value
         val at = list.indexOfFirst { it.id == id }
         val next = list.getOrNull(at + 1) ?: list.getOrNull(at - 1)
