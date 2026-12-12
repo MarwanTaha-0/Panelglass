@@ -98,6 +98,9 @@ jobs:
           retention-days: 30
 
   tests:
+    # Named by its group alone. The default name is the whole matrix row, which lists every module the group excludes
+    # and so reads as though the job ran them - a job list that says ":feature:studio" where it no longer runs it.
+    name: tests (${{ matrix.group }})
     runs-on: ubuntu-latest
     timeout-minutes: 90
     # Side by side with the other two, not behind them: he wants the whole verdict in the time of the slowest job. The
@@ -343,14 +346,28 @@ jobs:
         run: |
           # Six bounded attempts too: a screenshot job that waits out a portal or Maven outage is cheaper than a red
           # run that costs him another round of waiting for a picture.
+          #
+          # One invocation per module, because --tests does not reach both tasks when two test tasks are named in one
+          # call: the filter took on :feature:browser and left :feature:studio unfiltered, so this job ran the whole
+          # studio suite - "576 tests completed" in run 479's log - and lost two runs (479, 483) to a studio test that
+          # has nothing to do with drawing a screen. Each module is asked for its own classes, in its own call.
           for attempt in 1 2 3 4 5 6; do
-            if ./gradlew :feature:studio:testDebugUnitTest :feature:browser:testDebugUnitTest \
+            drew=1
+            ./gradlew :feature:studio:testDebugUnitTest \
                 ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
                 --tests '*GateScreenshotTest*' \
-                --tests 'com.smnexstudio.panelglass.feature.browser.ReaderBar*ScreenshotTest' \
                 --no-configuration-cache --stacktrace \
                 -Dorg.gradle.internal.repository.max.retries=10 \
-                -Dorg.gradle.internal.repository.initial.backoff=3000; then
+                -Dorg.gradle.internal.repository.initial.backoff=3000 || drew=0
+            if [ "$drew" = 1 ]; then
+              ./gradlew :feature:browser:testDebugUnitTest \
+                  ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
+                  --tests 'com.smnexstudio.panelglass.feature.browser.ReaderBar*ScreenshotTest' \
+                  --no-configuration-cache --stacktrace \
+                  -Dorg.gradle.internal.repository.max.retries=10 \
+                  -Dorg.gradle.internal.repository.initial.backoff=3000 || drew=0
+            fi
+            if [ "$drew" = 1 ]; then
               exit 0
             fi
             # Maven Central answers 429 to this job's download of the Robolectric runtime jar, and a rate limit that
