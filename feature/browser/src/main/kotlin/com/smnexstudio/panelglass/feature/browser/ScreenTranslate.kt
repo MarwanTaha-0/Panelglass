@@ -25,6 +25,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import com.smnexstudio.panelglass.core.ui.R as UiR
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntOffset
@@ -278,7 +281,9 @@ private fun Context.activity(): Activity? {
  */
 @Composable
 fun ScreenOverlayLayer(state: ScreenSession, scroll: StateFlow<Pair<Int, Int>>, zoom: StateFlow<Float>, modifier: Modifier = Modifier) {
-    val offset by scroll.collectAsStateWithLifecycle()
+    // The offset is taken as the state it lives in, not as a value: read as a value it would recompose this layer on
+    // every scroll step, and a fling sends one per frame.
+    val offset = scroll.collectAsStateWithLifecycle()
     val scale by zoom.collectAsStateWithLifecycle()
     ScreenOverlayLayer(state, offset, scale, modifier)
 }
@@ -297,31 +302,47 @@ fun ScreenOverlayLayer(
 }
 
 /**
- * Patches over the viewport: their CSS rects times the live zoom, minus the live scroll offset, so they ride with
- * the content and grow or shrink with it when the page is zoomed. The layer takes no touches. A small status disc
- * in the corner shows working / done / failed.
+ * Patches over the viewport: their CSS rects times the live zoom, on the page, with the layer moved by the scroll
+ * offset so they ride with the content and grow or shrink with it when the page is zoomed. The layer takes no touches.
+ * A small status disc in the corner shows working / done / failed.
+ *
+ * [scroll] is the state itself and is read in the layer's own block, so a scroll step moves the patches on the GPU
+ * instead of redrawing and resampling every one of them: a fling sends one step per frame.
  */
 @Composable
-fun ScreenOverlayLayer(state: ScreenSession, scroll: Pair<Int, Int>, zoom: Float, modifier: Modifier = Modifier) {
+fun ScreenOverlayLayer(state: ScreenSession, scroll: State<Pair<Int, Int>>, zoom: Float, modifier: Modifier = Modifier) {
     if (!state.active) return
-    Box(modifier.fillMaxSize()) {
-        // Patches arrive already decoded (off the main thread); this only reads the scroll offset and zoom, so a
-        // scroll or zoom step costs one redraw and no recomposition.
-        DrawCanvas(Modifier.fillMaxSize().clipToBounds()) {
-            val (sx, sy) = scroll
+    Box(modifier.fillMaxSize().clipToBounds()) {
+        DrawCanvas(
+            Modifier.fillMaxSize().graphicsLayer {
+                // Read inside the layer's block, not in the composition: a scroll step re-runs this and moves the layer.
+                // The patches are drawn where they sit on the page, so this is the only thing a scroll has to change.
+                translationX = -scroll.value.first.toFloat()
+                translationY = -scroll.value.second.toFloat()
+            },
+        ) {
             for (p in state.patches) {
+                // Page pixels at the live zoom. A patch made at another zoom is scaled, not re-rendered, and the
+                // scaling only happens when the zoom changes, not once per frame of a fling.
                 val r = p.rectAt(zoom)
-                val x = r.left - sx; val y = r.top - sy
-                if (x + r.width < 0 || y + r.height < 0 || x > size.width || y > size.height) continue
-                // Bilinear filtering: a patch drawn at another zoom than it was made at is scaled, not re-rendered.
                 drawImage(
-                    p.image, dstOffset = IntOffset(x, y), dstSize = IntSize(r.width.coerceAtLeast(1), r.height.coerceAtLeast(1)),
+                    p.image, dstOffset = IntOffset(r.left, r.top),
+                    dstSize = IntSize(r.width.coerceAtLeast(1), r.height.coerceAtLeast(1)),
                     filterQuality = FilterQuality.Medium,
                 )
             }
         }
         StatusDisc(state, Modifier.align(Alignment.TopEnd).padding(top = StatusDiscSpec.PAD_DP.dp, end = StatusDiscSpec.PAD_DP.dp))
     }
+}
+
+/**
+ * [ScreenOverlayLayer] for a caller that holds one offset rather than a flow: the same layer, with a state that never
+ * changes under it.
+ */
+@Composable
+fun ScreenOverlayLayer(state: ScreenSession, scroll: Pair<Int, Int>, zoom: Float, modifier: Modifier = Modifier) {
+    ScreenOverlayLayer(state, rememberUpdatedState(scroll), zoom, modifier)
 }
 
 /** 28 dp disc: spinner while a viewport is being translated, a check when it is done, a warning after a failure. */
