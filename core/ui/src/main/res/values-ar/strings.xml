@@ -838,7 +838,7 @@
     <string name="backup_create">نسخ احتياطي إلى ملف</string>
     <string name="backup_create_note">مواقعك، ومسرد كل سلسلة وملاحظاتها، وملاحظات الترجمة</string>
     <string name="backup_restore">استعادة من ملف</string>
-    <string name="backup_restore_note">يضيف محتوى النسخة إلى بياناتك؛ لا يُحذف أي شيء</string>
+    <string name="backup_restore_note">يضيف محتوى النسخة إلى بياناتك: تُضاف المواقع والمسارد، وتُستبدل ملاحظات الترجمة لديك بملاحظات النسخة.</string>
     <string name="backup_working">جارٍ العمل…</string>
     <string name="backup_stopped">وقفت؛ مفيش حاجة اتغيرت</string>
     <string name="backup_saved">حُفظت النسخة الاحتياطية.</string>
@@ -1040,7 +1040,7 @@
     <string name="reader_prefetch_off_here">الصفحات القادمة متوقفة هنا</string>
     <string name="set_patch_quality_title">جودة الرسم</string>
     <string name="set_patch_quality_note">مدى حدّة الفقاعات المُعاد رسمها، و100 يعني بلا فقد. يُطبَّق التغيير بدءًا من الفصل التالي.</string>
-    <string name="studio_batch_all">كل الفصول</string>
+    <string name="studio_batch_all">المحددة</string>
     <string name="studio_batch_already_queued">الفصول دي أصلًا في دفعة شغّالة أو مستنية دورها. خلّيها تخلص أو وقّفها قبل ما تبدأها تاني.</string>
     <string name="studio_batch_chapters">الفصول</string>
     <string name="studio_batch_from">من</string>
@@ -1092,7 +1092,7 @@
         <item quantity="other">لم يعمل شيء: %d فصل بلا صفحة يمكن قراءتها.</item>
     </plurals>
     <string name="studio_gate_start_batch">ابدأ الدفعة</string>
-    <string name="studio_gate_start_answers_note">الفصول اللي سايبها فوق مش هتشتغل. ومفيش حاجة موجودة في المجلد هتتغيّر.</string>
+    <string name="studio_gate_start_answers_note">الفصول اللي سايبها فوق مش هتشتغل. ومفيش حاجة موجودة في المجلد هتتغيّر غير اللي اخترته فوق.</string>
     <string name="studio_retranslate_chapter">ترجم الفصل ده تاني</string>
     <string name="studio_retranslate_chapter_confirm">الفصل هيتترجم تاني من صفحاته الأصلية. اللي متترجم فيه دلوقتي هيتغيّر.</string>
     <string name="studio_gate_unreadable">لا يمكن قراءة %1$s بصفته %2$s</string>
@@ -1122,7 +1122,7 @@
     <string name="studio_dismiss_ask_away">أغلقها على أي حال</string>
     <string name="studio_dismiss_ask_away_note">يُحذف سجل الدفعة. الفصول تبقى في الاستوديو، لكن لا شيء هنا يستطيع متابعة الدفعة.</string>
     <string name="studio_problems_title">فصول بحاجة إلى إجراء</string>
-    <string name="studio_problems_note">الدفعة كمّلت الباقي.</string>
+    <string name="studio_problems_note">ما هنا لم يكتمل: فصل توقّف، أو دفعة لم تبدأ.</string>
     <string name="studio_problems_retry">جرّب مرة أخرى</string>
     <string name="studio_problems_open">افتح في الاستوديو</string>
     <string name="studio_problems_open_list">افتح</string>
@@ -1138,11 +1138,11 @@
     <string name="studio_problem_save_no_local">لا يوجد داخل مجلد الحفظ مجلد local للكتابة فيه.</string>
     <string name="studio_problem_save_page">تعذّر رسم صفحة لتُكتب، فاستُثني الفصل بدلًا من حفظه ناقصًا.</string>
     <string name="studio_problem_save_write">تعذّر إكمال كتابته. قد تكون المساحة ممتلئة، أو ربما أُزيل المجلد.</string>
-    <string name="studio_problem_save_space">المساحة على الجهاز خلصت، فالفصل ما اتحفظش. فضّي مساحة وابدأه تاني.</string>
+    <string name="studio_problem_save_space">المساحة على الجهاز خلصت، فالفصل ما اتحفظش. اختار مجلد فيه مساحة، أو فضّي مساحة وابدأه تاني.</string>
     <string name="studio_problem_pick_folder">اختر مجلد الحفظ تاني</string>
     <string name="studio_problem_pages_source">الصفحات دي مش قابلة للقراءة من الملف. افتح الفصل وشوفه.</string>
     <string name="studio_progress_cancel">إيقاف الدفعة</string>
-    <string name="studio_progress_cancel_note">تتوقف بعد الصفحة التي هي فيها. تبقى الفصول المحفوظة محفوظة، ويمكن متابعة البقية لاحقًا.</string>
+    <string name="studio_progress_cancel_note">تتوقف بعد الصفحة التي هي فيها، ثم تسألك: تُبقي المحفوظ أو تُزيله. ويمكن متابعة البقية لاحقًا.</string>
     <string name="studio_progress_pause">إيقاف مؤقت</string>
     <string name="studio_progress_resume">استكمال الدفعة</string>
     <string name="studio_progress_paused_note">متوقفة مؤقتًا بين صفحتين.</string>

@@ -755,7 +755,7 @@
     <string name="backup_create">Guardar copia en un archivo</string>
     <string name="backup_create_note">Tus sitios, el glosario y las notas de cada serie, y tus notas de traducción</string>
     <string name="backup_restore">Restaurar desde un archivo</string>
-    <string name="backup_restore_note">Añade el contenido de la copia a lo tuyo; no se borra nada</string>
+    <string name="backup_restore_note">Añade lo que hay en la copia a tus datos: se añaden los sitios y los glosarios, y tus notas de traducción se sustituyen por las de la copia.</string>
     <string name="backup_working">Procesando…</string>
     <string name="backup_stopped">Detenido; no se cambió nada</string>
     <string name="backup_saved">Copia guardada.</string>
@@ -931,7 +931,7 @@
     <string name="reader_prefetch_off_here">La preparación está apagada aquí</string>
     <string name="set_patch_quality_title">Calidad del parche</string>
     <string name="set_patch_quality_note">Lo nítidos que quedan los bocadillos redibujados; 100 es sin pérdida. El cambio se aplica desde el próximo capítulo.</string>
-    <string name="studio_batch_all">Todos los capítulos</string>
+    <string name="studio_batch_all">Seleccionados</string>
     <string name="studio_batch_already_queued">Estos capítulos ya están en un lote que se está ejecutando o esperando turno. Déjalo terminar o detenlo antes de volver a empezarlos.</string>
     <string name="studio_batch_chapters">Capítulos</string>
     <string name="studio_batch_from">Desde</string>
@@ -978,7 +978,7 @@
         <item quantity="other">No se ejecutó nada: %d capítulos no tenían ninguna página que se pudiera leer.</item>
     </plurals>
     <string name="studio_gate_start_batch">Empezar el lote</string>
-    <string name="studio_gate_start_answers_note">Los capítulos omitidos arriba no se ejecutan. Nada de lo que ya está en la carpeta se reemplaza.</string>
+    <string name="studio_gate_start_answers_note">Los capítulos que dejes fuera arriba no se ejecutan. Nada de lo que ya hay en la carpeta cambia, salvo lo que elijas arriba.</string>
     <string name="studio_retranslate_chapter">Volver a traducir este capítulo</string>
     <string name="studio_retranslate_chapter_confirm">Este capítulo se traduce otra vez desde sus propias páginas. Lo que ya está traducido se reemplaza.</string>
     <string name="studio_gate_unreadable">%1$s no se puede leer como %2$s</string>
@@ -1004,7 +1004,7 @@
     <string name="studio_dismiss_ask_away">Cerrarlo igualmente</string>
     <string name="studio_dismiss_ask_away_note">Se borra el registro. Esos capítulos siguen en el Studio, pero nada aquí puede continuar el lote.</string>
     <string name="studio_problems_title">Capítulos por resolver</string>
-    <string name="studio_problems_note">El lote siguió sin ellos.</string>
+    <string name="studio_problems_note">Lo que hay aquí no llegó a terminar: un capítulo que se detuvo o un lote que nunca empezó.</string>
     <string name="studio_problems_retry">Intentar otra vez</string>
     <string name="studio_problems_open">Abrir en el Estudio</string>
     <string name="studio_problems_open_list">Abrir</string>
@@ -1020,11 +1020,11 @@
     <string name="studio_problem_save_no_local">La carpeta de guardado no tiene dentro una carpeta local donde escribir.</string>
     <string name="studio_problem_save_page">No se pudo dibujar una página para escribirla, así que el capítulo se quedó fuera en vez de guardarse a medias.</string>
     <string name="studio_problem_save_write">No se pudo terminar de escribir. Puede que no quede espacio, o que la carpeta se haya ido.</string>
-    <string name="studio_problem_save_space">El dispositivo se quedó sin espacio, así que el capítulo no se guardó. Libera espacio y vuelve a empezar.</string>
+    <string name="studio_problem_save_space">El teléfono se quedó sin espacio, así que el capítulo no se guardó. Elige una carpeta con espacio o libera espacio y vuelve a empezarlo.</string>
     <string name="studio_problem_pick_folder">Elegir la carpeta otra vez</string>
     <string name="studio_problem_pages_source">Estas páginas no se pudieron leer del archivo. Abre el capítulo y revísalo.</string>
     <string name="studio_progress_cancel">Parar el lote</string>
-    <string name="studio_progress_cancel_note">Se detiene después de la página en la que está. Los capítulos ya guardados siguen guardados, y el resto se puede retomar luego.</string>
+    <string name="studio_progress_cancel_note">Se detiene después de la página en la que está y luego te pregunta: conservar lo guardado o quitarlo. El resto se puede retomar más tarde.</string>
     <string name="studio_progress_pause">Pausar</string>
     <string name="studio_progress_resume">Continuar el lote</string>
     <string name="studio_progress_paused_note">En pausa entre páginas.</string>

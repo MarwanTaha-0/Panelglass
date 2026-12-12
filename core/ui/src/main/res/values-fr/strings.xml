@@ -755,7 +755,7 @@
     <string name="backup_create">Sauvegarder dans un fichier</string>
     <string name="backup_create_note">Vos sites, le glossaire et les notes de chaque série, et vos notes de traduction</string>
     <string name="backup_restore">Restaurer depuis un fichier</string>
-    <string name="backup_restore_note">Ajoute le contenu de la sauvegarde au vôtre ; rien n’est supprimé</string>
+    <string name="backup_restore_note">Ajoute ce que contient la sauvegarde à vos données : les sites et les glossaires sont ajoutés, et vos notes de traduction sont remplacées par celles de la sauvegarde.</string>
     <string name="backup_working">En cours…</string>
     <string name="backup_stopped">Arrêté ; rien n\'a été modifié</string>
     <string name="backup_saved">Sauvegarde enregistrée.</string>
@@ -931,7 +931,7 @@
     <string name="reader_prefetch_off_here">Préparation désactivée ici</string>
     <string name="set_patch_quality_title">Qualité du rendu</string>
     <string name="set_patch_quality_note">Netteté des bulles redessinées ; 100 signifie sans perte. Le changement s\'applique à partir du prochain chapitre.</string>
-    <string name="studio_batch_all">Tous les chapitres</string>
+    <string name="studio_batch_all">Sélectionnés</string>
     <string name="studio_batch_already_queued">Ces chapitres sont déjà dans un lot en cours ou en attente. Laissez-le finir, ou arrêtez-le, avant de les relancer.</string>
     <string name="studio_batch_chapters">Chapitres</string>
     <string name="studio_batch_from">Du</string>
@@ -978,7 +978,7 @@
         <item quantity="other">Rien n\'a été lancé : %d chapitres ne contenaient aucune page lisible.</item>
     </plurals>
     <string name="studio_gate_start_batch">Lancer le lot</string>
-    <string name="studio_gate_start_answers_note">Les chapitres ignorés ci-dessus ne sont pas traités. Aucun élément déjà présent dans le dossier n’est remplacé.</string>
+    <string name="studio_gate_start_answers_note">Les chapitres laissés de côté ci-dessus ne sont pas traités. Rien de ce qui est déjà dans le dossier ne change, sauf ce que vous avez choisi ci-dessus.</string>
     <string name="studio_retranslate_chapter">Retraduire ce chapitre</string>
     <string name="studio_retranslate_chapter_confirm">Ce chapitre est retraduit à partir de ses propres pages. Ce qui y est traduit maintenant est remplacé.</string>
     <string name="studio_gate_unreadable">%1$s n\'est pas lisible comme %2$s</string>
@@ -1004,7 +1004,7 @@
     <string name="studio_dismiss_ask_away">Fermer quand même</string>
     <string name="studio_dismiss_ask_away_note">L\'enregistrement disparaît. Ces chapitres restent dans le Studio, mais rien ici ne peut reprendre le lot.</string>
     <string name="studio_problems_title">Chapitres à traiter</string>
-    <string name="studio_problems_note">Le lot a continué sans eux.</string>
+    <string name="studio_problems_note">Ce qui est ici n\'a pas abouti : un chapitre qui s\'est arrêté, ou un lot qui n\'a jamais commencé.</string>
     <string name="studio_problems_retry">Réessayer</string>
     <string name="studio_problems_open">Ouvrir dans le Studio</string>
     <string name="studio_problems_open_list">Ouvrir</string>
@@ -1020,11 +1020,11 @@
     <string name="studio_problem_save_no_local">Le dossier d\'enregistrement ne contient pas de dossier local où écrire.</string>
     <string name="studio_problem_save_page">Une page n\'a pas pu être dessinée pour être écrite, donc le chapitre a été laissé de côté plutôt qu\'enregistré à moitié.</string>
     <string name="studio_problem_save_write">L\'écriture n\'a pas pu être terminée. Il n\'y a peut-être plus d\'espace, ou le dossier a peut-être été retiré.</string>
-    <string name="studio_problem_save_space">L’appareil est plein, le chapitre n’a donc pas été enregistré. Libérez de l’espace et relancez-le.</string>
+    <string name="studio_problem_save_space">Le téléphone n\'a plus d\'espace, donc le chapitre n\'a pas été enregistré. Choisissez un dossier avec de l\'espace, ou libérez de l\'espace et relancez-le.</string>
     <string name="studio_problem_pick_folder">Choisir le dossier à nouveau</string>
     <string name="studio_problem_pages_source">Ces pages n’ont pas pu être lues dans le fichier. Ouvrez le chapitre et vérifiez-le.</string>
     <string name="studio_progress_cancel">Arrêter le lot</string>
-    <string name="studio_progress_cancel_note">S\'arrête après la page en cours. Les chapitres déjà enregistrés restent enregistrés, et le reste peut être repris plus tard.</string>
+    <string name="studio_progress_cancel_note">S\'arrête après la page en cours, puis vous demande : garder ce qui est enregistré, ou le supprimer. Le reste peut être repris plus tard.</string>
     <string name="studio_progress_pause">Pause</string>
     <string name="studio_progress_resume">Reprendre le lot</string>
     <string name="studio_progress_paused_note">En pause entre deux pages.</string>

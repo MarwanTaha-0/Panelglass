@@ -787,7 +787,7 @@
     <string name="backup_create">Сохранить в файл</string>
     <string name="backup_create_note">Ваши сайты, глоссарий и заметки каждой серии и ваши заметки к переводу</string>
     <string name="backup_restore">Восстановить из файла</string>
-    <string name="backup_restore_note">Добавляет содержимое копии к вашим данным; ничего не удаляется</string>
+    <string name="backup_restore_note">Добавляет к вашим данным то, что есть в копии: сайты и глоссарии добавляются, а ваши заметки к переводу заменяются заметками из копии.</string>
     <string name="backup_working">Выполняется…</string>
     <string name="backup_stopped">Остановлено; ничего не изменено</string>
     <string name="backup_saved">Резервная копия сохранена.</string>
@@ -967,7 +967,7 @@
     <string name="reader_prefetch_off_here">Подготовка здесь выключена</string>
     <string name="set_patch_quality_title">Качество отрисовки</string>
     <string name="set_patch_quality_note">Насколько чёткими получаются перерисованные пузыри; 100 — без потерь. Изменение действует со следующей главы.</string>
-    <string name="studio_batch_all">Все главы</string>
+    <string name="studio_batch_all">Выбранные</string>
     <string name="studio_batch_already_queued">Эти главы уже в пакете, который выполняется или ждёт очереди. Дождитесь его окончания или остановите его, прежде чем запускать их снова.</string>
     <string name="studio_batch_chapters">Главы</string>
     <string name="studio_batch_from">С</string>
@@ -1016,7 +1016,7 @@
         <item quantity="other">Ничего не запустилось: в %d главах не было ни одной читаемой страницы.</item>
     </plurals>
     <string name="studio_gate_start_batch">Запустить пакет</string>
-    <string name="studio_gate_start_answers_note">Пропущенные выше главы не запускаются. Ничего из уже лежащего в папке не заменяется.</string>
+    <string name="studio_gate_start_answers_note">Главы, пропущенные выше, не запустятся. В папке ничего не изменится, кроме того, что вы выбрали выше.</string>
     <string name="studio_retranslate_chapter">Перевести эту главу заново</string>
     <string name="studio_retranslate_chapter_confirm">Глава переводится заново с собственных страниц. То, что переведено сейчас, будет заменено.</string>
     <string name="studio_gate_unreadable">%1$s нельзя прочитать как %2$s</string>
@@ -1044,7 +1044,7 @@
     <string name="studio_dismiss_ask_away">Всё равно закрыть</string>
     <string name="studio_dismiss_ask_away_note">Запись удаляется. Эти главы остаются в Studio, но продолжить пакет отсюда нельзя.</string>
     <string name="studio_problems_title">Главы, с которыми нужно разобраться</string>
-    <string name="studio_problems_note">Пакет продолжился без них.</string>
+    <string name="studio_problems_note">То, что здесь есть, не завершилось: глава остановилась или пакет так и не начался.</string>
     <string name="studio_problems_retry">Повторить</string>
     <string name="studio_problems_open">Открыть в Studio</string>
     <string name="studio_problems_open_list">Открыть</string>
@@ -1060,11 +1060,11 @@
     <string name="studio_problem_save_no_local">В папке сохранения нет папки local, куда писать.</string>
     <string name="studio_problem_save_page">Страницу не удалось нарисовать для записи, поэтому глава осталась в стороне, а не была сохранена наполовину.</string>
     <string name="studio_problem_save_write">Запись не удалось завершить. Возможно, кончилось место или папка исчезла.</string>
-    <string name="studio_problem_save_space">На устройстве закончилось место, поэтому глава не сохранена. Освободите место и запустите её снова.</string>
+    <string name="studio_problem_save_space">На телефоне кончилось место, поэтому глава не сохранилась. Выберите папку с местом или освободите место и запустите её снова.</string>
     <string name="studio_problem_pick_folder">Выбрать папку снова</string>
     <string name="studio_problem_pages_source">Эти страницы не удалось прочитать из файла. Откройте главу и проверьте её.</string>
     <string name="studio_progress_cancel">Остановить пакет</string>
-    <string name="studio_progress_cancel_note">Останавливается после страницы, на которой сейчас. Уже сохранённые главы остаются, а остальные можно продолжить позже.</string>
+    <string name="studio_progress_cancel_note">Останавливается после страницы, на которой стоит, и спрашивает: оставить сохранённое или удалить его. Остальное можно продолжить позже.</string>
     <string name="studio_progress_pause">Пауза</string>
     <string name="studio_progress_resume">Продолжить пакет</string>
     <string name="studio_progress_paused_note">Пауза между страницами.</string>

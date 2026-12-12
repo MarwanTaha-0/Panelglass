@@ -739,7 +739,7 @@
     <string name="backup_create">Cadangkan ke file</string>
     <string name="backup_create_note">Situs Anda, glosarium dan catatan tiap seri, serta catatan terjemahan Anda</string>
     <string name="backup_restore">Pulihkan dari file</string>
-    <string name="backup_restore_note">Menambahkan isi cadangan ke data Anda; tidak ada yang dihapus</string>
+    <string name="backup_restore_note">Menambahkan isi cadangan ke data Anda: situs dan glosarium ditambahkan, dan catatan terjemahan Anda diganti dengan yang ada di cadangan.</string>
     <string name="backup_working">Memproses…</string>
     <string name="backup_stopped">Dihentikan; tidak ada yang berubah</string>
     <string name="backup_saved">Cadangan disimpan.</string>
@@ -914,7 +914,7 @@
     <string name="reader_prefetch_off_here">Persiapan mati di sini</string>
     <string name="set_patch_quality_title">Kualitas penggambaran</string>
     <string name="set_patch_quality_note">Seberapa tajam balon yang digambar ulang; 100 berarti tanpa kehilangan. Perubahan berlaku mulai bab berikutnya.</string>
-    <string name="studio_batch_all">Semua bab</string>
+    <string name="studio_batch_all">Dipilih</string>
     <string name="studio_batch_already_queued">Chapter ini sudah ada di batch yang sedang berjalan atau menunggu giliran. Biarkan selesai, atau hentikan, sebelum memulainya lagi.</string>
     <string name="studio_batch_chapters">Bab</string>
     <string name="studio_batch_from">Dari</string>
@@ -961,7 +961,7 @@
         <item quantity="other">Tidak ada yang berjalan: %d bab tidak punya halaman yang bisa dibaca.</item>
     </plurals>
     <string name="studio_gate_start_batch">Mulai batch</string>
-    <string name="studio_gate_start_answers_note">Bab yang dilewati di atas tidak dijalankan. Tidak ada yang sudah ada di folder yang diganti.</string>
+    <string name="studio_gate_start_answers_note">Chapter yang dilewati di atas tidak akan dijalankan. Tidak ada yang berubah di folder, kecuali yang Anda pilih di atas.</string>
     <string name="studio_retranslate_chapter">Terjemahkan ulang bab ini</string>
     <string name="studio_retranslate_chapter_confirm">Bab ini diterjemahkan ulang dari halamannya sendiri. Yang sudah diterjemahkan sekarang akan diganti.</string>
     <string name="studio_gate_unreadable">%1$s tidak bisa dibaca sebagai %2$s</string>
@@ -987,7 +987,7 @@
     <string name="studio_dismiss_ask_away">Tutup saja</string>
     <string name="studio_dismiss_ask_away_note">Catatannya dihapus. Bab-bab itu tetap di Studio, tetapi tidak ada yang bisa melanjutkan batch dari sini.</string>
     <string name="studio_problems_title">Bab yang perlu ditangani</string>
-    <string name="studio_problems_note">Batch berlanjut tanpa ini.</string>
+    <string name="studio_problems_note">Yang ada di sini tidak selesai: ada chapter yang berhenti, atau batch yang tidak pernah mulai.</string>
     <string name="studio_problems_retry">Coba lagi</string>
     <string name="studio_problems_open">Buka di Studio</string>
     <string name="studio_problems_open_list">Buka</string>
@@ -1003,11 +1003,11 @@
     <string name="studio_problem_save_no_local">Folder simpan tidak punya folder local untuk ditulisi.</string>
     <string name="studio_problem_save_page">Halaman ini tidak bisa digambar menjadi file untuk disimpan, jadi babnya dikecualikan daripada disimpan setengah.</string>
     <string name="studio_problem_save_write">Penulisan tidak selesai. Mungkin ruangnya habis atau foldernya hilang.</string>
-    <string name="studio_problem_save_space">Penyimpanan perangkat penuh, jadi bab ini tidak tersimpan. Kosongkan ruang lalu mulai lagi.</string>
+    <string name="studio_problem_save_space">Ruang di ponsel habis, jadi chapter tidak tersimpan. Pilih folder yang ada ruangnya, atau kosongkan ruang lalu mulai lagi.</string>
     <string name="studio_problem_pick_folder">Pilih folder lagi</string>
     <string name="studio_problem_pages_source">Halaman ini tidak bisa dibaca dari berkas. Buka babnya dan periksa.</string>
     <string name="studio_progress_cancel">Hentikan batch</string>
-    <string name="studio_progress_cancel_note">Berhenti setelah halaman yang sedang dikerjakan. Bab yang sudah disimpan tetap ada, dan sisanya bisa dilanjutkan nanti.</string>
+    <string name="studio_progress_cancel_note">Berhenti setelah halaman yang sedang dikerjakan, lalu bertanya: simpan yang sudah tersimpan, atau hapus. Sisanya bisa dilanjutkan nanti.</string>
     <string name="studio_progress_pause">Jeda</string>
     <string name="studio_progress_resume">Lanjutkan batch</string>
     <string name="studio_progress_paused_note">Jeda di antara halaman.</string>

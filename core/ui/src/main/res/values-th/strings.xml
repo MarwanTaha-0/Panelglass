@@ -739,7 +739,7 @@
     <string name="backup_create">สำรองลงไฟล์</string>
     <string name="backup_create_note">เว็บไซต์ของคุณ อภิธานศัพท์และโน้ตของแต่ละเรื่อง และโน้ตการแปลของคุณ</string>
     <string name="backup_restore">กู้คืนจากไฟล์</string>
-    <string name="backup_restore_note">เพิ่มข้อมูลในไฟล์สำรองเข้าไปในข้อมูลของคุณ โดยไม่ลบสิ่งใด</string>
+    <string name="backup_restore_note">เพิ่มเนื้อหาในไฟล์สำรองเข้าไปในข้อมูลของคุณ: เว็บไซต์และอภิธานศัพท์จะถูกเพิ่ม และโน้ตการแปลของคุณจะถูกแทนที่ด้วยของไฟล์สำรอง</string>
     <string name="backup_working">กำลังดำเนินการ…</string>
     <string name="backup_stopped">หยุดแล้ว ไม่มีอะไรถูกเปลี่ยน</string>
     <string name="backup_saved">บันทึกไฟล์สำรองแล้ว</string>
@@ -914,7 +914,7 @@
     <string name="reader_prefetch_off_here">ปิดการเตรียมล่วงหน้าที่นี่</string>
     <string name="set_patch_quality_title">คุณภาพการวาด</string>
     <string name="set_patch_quality_note">ความคมชัดของบอลลูนที่วาดใหม่ 100 คือไม่มีการสูญเสีย การเปลี่ยนมีผลตั้งแต่บทถัดไป</string>
-    <string name="studio_batch_all">ทุกบท</string>
+    <string name="studio_batch_all">ที่เลือก</string>
     <string name="studio_batch_already_queued">ตอนเหล่านี้อยู่ในชุดที่กำลังทำงานหรือรอคิวอยู่แล้ว ปล่อยให้เสร็จหรือหยุดก่อน แล้วค่อยเริ่มใหม่</string>
     <string name="studio_batch_chapters">บท</string>
     <string name="studio_batch_from">เริ่ม</string>
@@ -960,7 +960,7 @@
         <item quantity="other">ไม่ได้รันอะไรเลย: %d บทไม่มีหน้าที่อ่านได้</item>
     </plurals>
     <string name="studio_gate_start_batch">เริ่มชุดนี้</string>
-    <string name="studio_gate_start_answers_note">ตอนที่ข้ามไว้ด้านบนจะไม่ถูกรัน และไม่มีอะไรในโฟลเดอร์เดิมถูกแทนที่</string>
+    <string name="studio_gate_start_answers_note">ตอนที่เว้นไว้ข้างบนจะไม่ทำงาน ไม่มีอะไรในโฟลเดอร์เปลี่ยน ยกเว้นสิ่งที่คุณเลือกไว้ข้างบน</string>
     <string name="studio_retranslate_chapter">แปลตอนนี้ใหม่</string>
     <string name="studio_retranslate_chapter_confirm">ตอนนี้จะถูกแปลใหม่จากหน้าต้นฉบับ สิ่งที่แปลไว้ตอนนี้จะถูกแทนที่</string>
     <string name="studio_gate_unreadable">อ่าน %1$s เป็น %2$s ไม่ได้</string>
@@ -985,7 +985,7 @@
     <string name="studio_dismiss_ask_away">ปิดเลย</string>
     <string name="studio_dismiss_ask_away_note">บันทึกจะถูกลบ บทเหล่านั้นยังอยู่ในสตูดิโอ แต่ที่นี่ทำแบตช์ต่อไม่ได้แล้ว</string>
     <string name="studio_problems_title">บทที่ต้องจัดการ</string>
-    <string name="studio_problems_note">ชุดงานดำเนินต่อโดยไม่มีรายการเหล่านี้</string>
+    <string name="studio_problems_note">รายการที่นี่ไม่ได้เสร็จสิ้น: มีตอนที่หยุดไป หรือชุดที่ไม่ได้เริ่มเลย</string>
     <string name="studio_problems_retry">ลองใหม่</string>
     <string name="studio_problems_open">เปิดใน Studio</string>
     <string name="studio_problems_open_list">เปิด</string>
@@ -1001,11 +1001,11 @@
     <string name="studio_problem_save_no_local">ในโฟลเดอร์บันทึกไม่มีโฟลเดอร์ local ให้เขียนลง</string>
     <string name="studio_problem_save_page">วาดหน้านี้เป็นไฟล์เพื่อบันทึกไม่ได้ บทนี้จึงถูกกันออกแทนที่จะบันทึกไว้ครึ่งเดียว</string>
     <string name="studio_problem_save_write">เขียนไม่สำเร็จ อาจเป็นเพราะพื้นที่หมดหรือโฟลเดอร์หายไป</string>
-    <string name="studio_problem_save_space">พื้นที่ในเครื่องเต็ม จึงยังไม่ได้บันทึกบทนี้ กรุณาเพิ่มพื้นที่แล้วเริ่มใหม่</string>
+    <string name="studio_problem_save_space">พื้นที่ในเครื่องเต็ม ตอนนี้จึงไม่ได้บันทึก เลือกโฟลเดอร์ที่มีพื้นที่ หรือทำให้มีพื้นที่แล้วเริ่มใหม่</string>
     <string name="studio_problem_pick_folder">เลือกโฟลเดอร์อีกครั้ง</string>
     <string name="studio_problem_pages_source">อ่านหน้าเหล่านี้จากไฟล์ไม่ได้ เปิดบทเพื่อตรวจดู</string>
     <string name="studio_progress_cancel">หยุดชุดงาน</string>
-    <string name="studio_progress_cancel_note">จะหยุดหลังหน้าที่กำลังทำอยู่ บทที่บันทึกแล้วจะอยู่ต่อ และที่เหลือทำต่อได้ภายหลัง</string>
+    <string name="studio_progress_cancel_note">จะหยุดหลังหน้าที่กำลังทำอยู่ แล้วถามคุณว่า จะเก็บที่บันทึกไว้หรือลบทิ้ง ส่วนที่เหลือทำต่อได้ภายหลัง</string>
     <string name="studio_progress_pause">หยุดชั่วคราว</string>
     <string name="studio_progress_resume">ทำชุดงานต่อ</string>
     <string name="studio_progress_paused_note">หยุดชั่วคราวระหว่างหน้า</string>

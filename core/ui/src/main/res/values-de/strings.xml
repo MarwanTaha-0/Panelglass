@@ -755,7 +755,7 @@
     <string name="backup_create">In eine Datei sichern</string>
     <string name="backup_create_note">Deine Websites, das Glossar und die Notizen jeder Serie und deine Übersetzungsnotizen</string>
     <string name="backup_restore">Aus einer Datei wiederherstellen</string>
-    <string name="backup_restore_note">Fügt den Inhalt der Sicherung zu deinem hinzu; nichts wird gelöscht</string>
+    <string name="backup_restore_note">Fügt hinzu, was die Sicherung enthält: Websites und Glossare kommen dazu, deine Übersetzungsnotizen werden durch die der Sicherung ersetzt.</string>
     <string name="backup_working">Wird bearbeitet…</string>
     <string name="backup_stopped">Gestoppt; nichts wurde geändert</string>
     <string name="backup_saved">Sicherung gespeichert.</string>
@@ -931,7 +931,7 @@
     <string name="reader_prefetch_off_here">Vorbereiten ist hier aus</string>
     <string name="set_patch_quality_title">Zeichnungsqualität</string>
     <string name="set_patch_quality_note">Wie scharf die neu gezeichneten Sprechblasen sind; 100 heißt verlustfrei. Die Änderung gilt ab dem nächsten Kapitel.</string>
-    <string name="studio_batch_all">Alle Kapitel</string>
+    <string name="studio_batch_all">Ausgewählt</string>
     <string name="studio_batch_already_queued">Diese Kapitel stecken schon in einem Lauf, der läuft oder wartet. Lass ihn fertig werden oder stoppe ihn, bevor du sie erneut startest.</string>
     <string name="studio_batch_chapters">Kapitel</string>
     <string name="studio_batch_from">Von</string>
@@ -978,7 +978,7 @@
         <item quantity="other">Nichts lief: %d Kapitel enthielten keine lesbare Seite.</item>
     </plurals>
     <string name="studio_gate_start_batch">Stapel starten</string>
-    <string name="studio_gate_start_answers_note">Die oben ausgelassenen Kapitel laufen nicht. Nichts im Ordner Vorhandenes wird ersetzt.</string>
+    <string name="studio_gate_start_answers_note">Die oben ausgelassenen Kapitel laufen nicht. Im Ordner ändert sich nichts, außer dem, was du oben gewählt hast.</string>
     <string name="studio_retranslate_chapter">Dieses Kapitel neu übersetzen</string>
     <string name="studio_retranslate_chapter_confirm">Dieses Kapitel wird erneut aus seinen eigenen Seiten übersetzt. Was jetzt darin übersetzt ist, wird ersetzt.</string>
     <string name="studio_gate_unreadable">%1$s lässt sich nicht als %2$s lesen</string>
@@ -1004,7 +1004,7 @@
     <string name="studio_dismiss_ask_away">Trotzdem schließen</string>
     <string name="studio_dismiss_ask_away_note">Der Eintrag wird gelöscht. Die Kapitel bleiben im Studio, aber nichts hier kann die Stapelverarbeitung fortsetzen.</string>
     <string name="studio_problems_title">Kapitel, um die du dich kümmern musst</string>
-    <string name="studio_problems_note">Der Stapel lief ohne sie weiter.</string>
+    <string name="studio_problems_note">Was hier steht, ist nicht fertig geworden: ein Kapitel, das abgebrochen ist, oder ein Lauf, der nie begonnen hat.</string>
     <string name="studio_problems_retry">Erneut versuchen</string>
     <string name="studio_problems_open">Im Studio öffnen</string>
     <string name="studio_problems_open_list">Öffnen</string>
@@ -1020,11 +1020,11 @@
     <string name="studio_problem_save_no_local">Im Speicherordner gibt es keinen local-Ordner zum Hineinschreiben.</string>
     <string name="studio_problem_save_page">Eine Seite konnte nicht zum Schreiben gezeichnet werden, deshalb blieb das Kapitel außen vor, statt halb fertig gespeichert zu werden.</string>
     <string name="studio_problem_save_write">Das Schreiben konnte nicht abgeschlossen werden. Vielleicht ist kein Platz mehr frei, oder der Ordner ist weg.</string>
-    <string name="studio_problem_save_space">Der Speicher des Geräts ist voll, deshalb wurde das Kapitel nicht gespeichert. Schaffe Platz und starte es erneut.</string>
+    <string name="studio_problem_save_space">Der Speicher des Telefons ist voll, deshalb wurde das Kapitel nicht gespeichert. Wähle einen Ordner mit Platz, oder mach Platz frei und starte es erneut.</string>
     <string name="studio_problem_pick_folder">Ordner erneut wählen</string>
     <string name="studio_problem_pages_source">Diese Seiten ließen sich nicht aus der Datei lesen. Öffne das Kapitel und sieh es dir an.</string>
     <string name="studio_progress_cancel">Stapel stoppen</string>
-    <string name="studio_progress_cancel_note">Hält nach der Seite an, an der er gerade ist. Bereits gespeicherte Kapitel bleiben gespeichert, und der Rest kann später weiterlaufen.</string>
+    <string name="studio_progress_cancel_note">Hält nach der Seite an, bei der es gerade ist, und fragt dich dann: das Gespeicherte behalten oder entfernen. Der Rest lässt sich später fortsetzen.</string>
     <string name="studio_progress_pause">Pause</string>
     <string name="studio_progress_resume">Stapel fortsetzen</string>
     <string name="studio_progress_paused_note">Zwischen zwei Seiten angehalten.</string>

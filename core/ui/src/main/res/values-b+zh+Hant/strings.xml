@@ -739,7 +739,7 @@
     <string name="backup_create">備份到檔案</string>
     <string name="backup_create_note">你的網站、每部作品的詞彙表和備註，以及翻譯備註</string>
     <string name="backup_restore">從檔案還原</string>
-    <string name="backup_restore_note">將備份內容加入現有資料，不會刪除任何內容</string>
+    <string name="backup_restore_note">把備份裡的內容加入你的資料：網站和詞彙表會加入，你的翻譯備註會被備份裡的取代。</string>
     <string name="backup_working">處理中…</string>
     <string name="backup_stopped">已停止；沒有變更任何內容</string>
     <string name="backup_saved">已儲存備份。</string>
@@ -914,7 +914,7 @@
     <string name="reader_prefetch_off_here">此處已關閉預先準備</string>
     <string name="set_patch_quality_title">描繪品質</string>
     <string name="set_patch_quality_note">重繪對話框的清晰程度；100 表示無損失。變更從下一章起生效。</string>
-    <string name="studio_batch_all">全部章節</string>
+    <string name="studio_batch_all">已選</string>
     <string name="studio_batch_already_queued">這些章節已在執行中或排隊等待的批次裡。請等它完成，或先停止它，再重新開始。</string>
     <string name="studio_batch_chapters">章節</string>
     <string name="studio_batch_from">起</string>
@@ -960,7 +960,7 @@
         <item quantity="other">什麼都沒執行：%d 章沒有可讀取的頁面。</item>
     </plurals>
     <string name="studio_gate_start_batch">開始批次</string>
-    <string name="studio_gate_start_answers_note">上面跳過的章節不會執行。資料夾裡已有的內容不會被取代。</string>
+    <string name="studio_gate_start_answers_note">上面留空的章節不會執行。資料夾裡已有的內容不會有任何變動，只有你在上面選擇的部分會變。</string>
     <string name="studio_retranslate_chapter">重新翻譯這一話</string>
     <string name="studio_retranslate_chapter_confirm">這一話會用它自己的頁面重新翻譯。現在已翻譯的內容會被取代。</string>
     <string name="studio_gate_unreadable">%1$s 無法以 %2$s 讀取</string>
@@ -985,7 +985,7 @@
     <string name="studio_dismiss_ask_away">仍然關閉</string>
     <string name="studio_dismiss_ask_away_note">記錄會被刪除。這些章仍留在工作室裡，但這裡無法繼續這批任務。</string>
     <string name="studio_problems_title">需要處理的章節</string>
-    <string name="studio_problems_note">批次已在沒有這些章節的情況下繼續。</string>
+    <string name="studio_problems_note">這裡的內容沒有完成：某個章節中斷了，或者某個批次沒有開始。</string>
     <string name="studio_problems_retry">重試</string>
     <string name="studio_problems_open">在 Studio 中開啟</string>
     <string name="studio_problems_open_list">開啟</string>
@@ -1001,11 +1001,11 @@
     <string name="studio_problem_save_no_local">儲存資料夾裡沒有可寫入的 local 資料夾。</string>
     <string name="studio_problem_save_page">這一頁無法描繪成要寫入的檔案，所以這一章被排除，而不是只存一半。</string>
     <string name="studio_problem_save_write">寫入沒能完成。可能是空間用完了，或資料夾不見了。</string>
-    <string name="studio_problem_save_space">手機空間不足，這一章沒有儲存。請騰出空間後再開始。</string>
+    <string name="studio_problem_save_space">手機空間用完了，章節沒有儲存。請選擇一個有空間的資料夾，或騰出空間後重新開始。</string>
     <string name="studio_problem_pick_folder">重新選擇資料夾</string>
     <string name="studio_problem_pages_source">這些頁面無法從檔案中讀取。請開啟這一章檢查。</string>
     <string name="studio_progress_cancel">停止批次處理</string>
-    <string name="studio_progress_cancel_note">會在目前這一頁之後停下。已儲存的章節會留下，其餘的可以稍後繼續。</string>
+    <string name="studio_progress_cancel_note">會在目前這一頁之後停下，然後問你：保留已儲存的內容，還是移除。其餘部分可以之後再做。</string>
     <string name="studio_progress_pause">暫停</string>
     <string name="studio_progress_resume">繼續批次處理</string>
     <string name="studio_progress_paused_note">在頁面之間暫停。</string>

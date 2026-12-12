@@ -739,7 +739,7 @@
     <string name="backup_create">ファイルにバックアップ</string>
     <string name="backup_create_note">サイト、作品ごとの用語集とメモ、翻訳メモ</string>
     <string name="backup_restore">ファイルから復元</string>
-    <string name="backup_restore_note">バックアップの内容を今のデータに追加します。何も削除されません</string>
+    <string name="backup_restore_note">バックアップの内容をデータに加えます。サイトと用語集は追加され、翻訳メモはバックアップのものに置き換わります。</string>
     <string name="backup_working">処理中…</string>
     <string name="backup_stopped">停止しました。何も変更されていません</string>
     <string name="backup_saved">バックアップを保存しました。</string>
@@ -914,7 +914,7 @@
     <string name="reader_prefetch_off_here">ここでは先読みオフ</string>
     <string name="set_patch_quality_title">描画の品質</string>
     <string name="set_patch_quality_note">描き直した吹き出しのくっきり具合です。100 で劣化なし。変更は次の章から反映されます。</string>
-    <string name="studio_batch_all">すべての章</string>
+    <string name="studio_batch_all">選択済み</string>
     <string name="studio_batch_already_queued">この章はすでに実行中か待機中のバッチに入っています。終わるのを待つか停止してから、もう一度始めてください。</string>
     <string name="studio_batch_chapters">章</string>
     <string name="studio_batch_from">開始</string>
@@ -960,7 +960,7 @@
         <item quantity="other">何も実行されませんでした：%d章に読み取れるページがありませんでした。</item>
     </plurals>
     <string name="studio_gate_start_batch">バッチを開始</string>
-    <string name="studio_gate_start_answers_note">上でスキップしたチャプターは実行されません。フォルダーにあるものは置き換えません。</string>
+    <string name="studio_gate_start_answers_note">上で外した章は実行されません。フォルダにあるものは、上で選んだもの以外は変わりません。</string>
     <string name="studio_retranslate_chapter">このチャプターを翻訳し直す</string>
     <string name="studio_retranslate_chapter_confirm">このチャプターは元のページからもう一度翻訳されます。いま翻訳されている内容は置き換わります。</string>
     <string name="studio_gate_unreadable">%1$s を %2$s として読み取れません</string>
@@ -985,7 +985,7 @@
     <string name="studio_dismiss_ask_away">それでも閉じる</string>
     <string name="studio_dismiss_ask_away_note">記録は削除されます。章はスタジオに残りますが、ここからバッチを続けることはできません。</string>
     <string name="studio_problems_title">対応が必要な章</string>
-    <string name="studio_problems_note">バッチはこれらを除いて続行しました。</string>
+    <string name="studio_problems_note">ここにあるものは完了していません。途中で止まった章、または始まらなかったバッチです。</string>
     <string name="studio_problems_retry">再試行</string>
     <string name="studio_problems_open">Studio で開く</string>
     <string name="studio_problems_open_list">開く</string>
@@ -1001,11 +1001,11 @@
     <string name="studio_problem_save_no_local">保存フォルダに書き込み先の local フォルダがありません。</string>
     <string name="studio_problem_save_page">書き出すページを描画できなかったため、章は半分だけ保存せずに外しました。</string>
     <string name="studio_problem_save_write">書き込みを終えられませんでした。空き容量が尽きたか、フォルダが見つからない可能性があります。</string>
-    <string name="studio_problem_save_space">端末の空き容量が足りないため、この章は保存されませんでした。空きを作ってからやり直してください。</string>
+    <string name="studio_problem_save_space">端末の空き容量がなくなり、章は保存されませんでした。空きのあるフォルダを選ぶか、容量を空けてからもう一度始めてください。</string>
     <string name="studio_problem_pick_folder">フォルダーを選び直す</string>
     <string name="studio_problem_pages_source">このページはファイルから読み取れませんでした。章を開いて確認してください。</string>
     <string name="studio_progress_cancel">バッチを停止</string>
-    <string name="studio_progress_cancel_note">今のページのあとで止まります。保存済みの章は残り、残りはあとで続けられます。</string>
+    <string name="studio_progress_cancel_note">今のページの後で止まり、保存した分を残すか削除するかを尋ねます。残りはあとから続けられます。</string>
     <string name="studio_progress_pause">一時停止</string>
     <string name="studio_progress_resume">バッチを再開</string>
     <string name="studio_progress_paused_note">ページの合間で一時停止しています。</string>

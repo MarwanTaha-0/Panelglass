@@ -755,7 +755,7 @@
     <string name="backup_create">फ़ाइल में बैकअप लें</string>
     <string name="backup_create_note">आपकी साइटें, हर सीरीज़ की शब्दावली और नोट्स, और आपके अनुवाद नोट्स</string>
     <string name="backup_restore">फ़ाइल से रीस्टोर करें</string>
-    <string name="backup_restore_note">बैकअप की सामग्री आपके डेटा में जोड़ता है; कुछ भी हटाया नहीं जाता</string>
+    <string name="backup_restore_note">बैकअप में जो है वह आपके डेटा में जोड़ता है: साइटें और शब्दावलियाँ जुड़ती हैं, और आपके अनुवाद नोट्स बैकअप वाले नोट्स से बदल दिए जाते हैं।</string>
     <string name="backup_working">काम चल रहा है…</string>
     <string name="backup_stopped">रोक दिया; कुछ नहीं बदला</string>
     <string name="backup_saved">बैकअप सहेजा गया।</string>
@@ -931,7 +931,7 @@
     <string name="reader_prefetch_off_here">पहले से तैयार करना यहाँ बंद है</string>
     <string name="set_patch_quality_title">चित्रकारी की गुणवत्ता</string>
     <string name="set_patch_quality_note">दोबारा बनाए गए बबल कितने साफ़ आते हैं; 100 का मतलब बिना किसी नुकसान के। बदलाव अगले अध्याय से लागू होता है।</string>
-    <string name="studio_batch_all">सभी अध्याय</string>
+    <string name="studio_batch_all">चुने हुए</string>
     <string name="studio_batch_already_queued">ये चैप्टर पहले से एक चल रहे या कतार में लगे बैच में हैं। दोबारा शुरू करने से पहले उसे पूरा होने दें या रोक दें।</string>
     <string name="studio_batch_chapters">अध्याय</string>
     <string name="studio_batch_from">से</string>
@@ -978,7 +978,7 @@
         <item quantity="other">कुछ नहीं चला: %d अध्यायों में कोई पढ़ने योग्य पृष्ठ नहीं था।</item>
     </plurals>
     <string name="studio_gate_start_batch">बैच शुरू करें</string>
-    <string name="studio_gate_start_answers_note">ऊपर छोड़े गए अध्याय नहीं चलेंगे। फ़ोल्डर में पहले से मौजूद कुछ भी बदला नहीं जाएगा।</string>
+    <string name="studio_gate_start_answers_note">ऊपर छोड़े गए चैप्टर नहीं चलेंगे। फ़ोल्डर में पहले से जो है वह नहीं बदलेगा, सिर्फ़ वह बदलेगा जो आपने ऊपर चुना है।</string>
     <string name="studio_retranslate_chapter">इस अध्याय का अनुवाद फिर से करें</string>
     <string name="studio_retranslate_chapter_confirm">यह अध्याय अपने ही पेजों से फिर से अनुवादित होगा। अभी जो अनुवादित है वह बदल दिया जाएगा।</string>
     <string name="studio_gate_unreadable">%1$s को %2$s के रूप में नहीं पढ़ा जा सकता</string>
@@ -1004,7 +1004,7 @@
     <string name="studio_dismiss_ask_away">फिर भी बंद करें</string>
     <string name="studio_dismiss_ask_away_note">रिकॉर्ड हट जाएगा। वे अध्याय स्टूडियो में रहेंगे, लेकिन यहाँ से बैच आगे नहीं बढ़ सकेगा।</string>
     <string name="studio_problems_title">जिन अध्यायों को संभालना है</string>
-    <string name="studio_problems_note">बैच इनके बिना आगे बढ़ गया।</string>
+    <string name="studio_problems_note">यहाँ जो है वह पूरा नहीं हुआ: कोई चैप्टर रुक गया, या कोई बैच शुरू ही नहीं हुआ।</string>
     <string name="studio_problems_retry">फिर आज़माएँ</string>
     <string name="studio_problems_open">Studio में खोलें</string>
     <string name="studio_problems_open_list">खोलें</string>
@@ -1020,11 +1020,11 @@
     <string name="studio_problem_save_no_local">सेव फ़ोल्डर में लिखने के लिए local फ़ोल्डर नहीं है।</string>
     <string name="studio_problem_save_page">यह पेज सेव करने के लिए फ़ाइल के रूप में नहीं बनाया जा सका, इसलिए अध्याय आधा सेव होने के बजाय छोड़ दिया गया।</string>
     <string name="studio_problem_save_write">लिखना पूरा नहीं हो सका। हो सकता है जगह खत्म हो गई हो या फ़ोल्डर चला गया हो।</string>
-    <string name="studio_problem_save_space">फ़ोन की जगह खत्म हो गई, इसलिए अध्याय सहेजा नहीं गया। जगह खाली करके इसे फिर से शुरू करें।</string>
+    <string name="studio_problem_save_space">फ़ोन की जगह खत्म हो गई, इसलिए चैप्टर सेव नहीं हुआ। जगह वाला फ़ोल्डर चुनें, या जगह खाली करके इसे फिर से शुरू करें।</string>
     <string name="studio_problem_pick_folder">फ़ोल्डर फिर से चुनें</string>
     <string name="studio_problem_pages_source">ये पेज फ़ाइल से पढ़े नहीं जा सके। अध्याय खोलकर देखें।</string>
     <string name="studio_progress_cancel">बैच रोकें</string>
-    <string name="studio_progress_cancel_note">यह उस पेज के बाद रुकता है जो अभी चल रहा है। सेव हुए अध्याय रहते हैं, और बाकी बाद में जारी किए जा सकते हैं।</string>
+    <string name="studio_progress_cancel_note">जिस पेज पर है उसके बाद रुकता है, फिर पूछता है: सेव किया हुआ रखें या हटाएँ। बाकी बाद में जारी रखा जा सकता है।</string>
     <string name="studio_progress_pause">ठहराएँ</string>
     <string name="studio_progress_resume">बैच जारी रखें</string>
     <string name="studio_progress_paused_note">पेजों के बीच ठहराव।</string>

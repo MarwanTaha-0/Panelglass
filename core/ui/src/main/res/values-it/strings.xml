@@ -755,7 +755,7 @@
     <string name="backup_create">Esegui il backup su file</string>
     <string name="backup_create_note">I tuoi siti, il glossario e le note di ogni serie e le tue note di traduzione</string>
     <string name="backup_restore">Ripristina da file</string>
-    <string name="backup_restore_note">Aggiunge il contenuto del backup ai tuoi dati; non viene eliminato nulla</string>
+    <string name="backup_restore_note">Aggiunge ai tuoi dati quello che contiene il backup: i siti e i glossari vengono aggiunti, e le tue note di traduzione vengono sostituite da quelle del backup.</string>
     <string name="backup_working">In corso…</string>
     <string name="backup_stopped">Interrotto; non è cambiato nulla</string>
     <string name="backup_saved">Backup salvato.</string>
@@ -931,7 +931,7 @@
     <string name="reader_prefetch_off_here">Preparazione spenta qui</string>
     <string name="set_patch_quality_title">Qualità del disegno</string>
     <string name="set_patch_quality_note">Quanto sono nitidi i balloon ridisegnati; 100 significa senza perdita. La modifica vale dal prossimo capitolo.</string>
-    <string name="studio_batch_all">Tutti i capitoli</string>
+    <string name="studio_batch_all">Selezionati</string>
     <string name="studio_batch_already_queued">Questi capitoli sono già in un lotto in corso o in attesa. Lascialo finire, o fermalo, prima di ricominciarli.</string>
     <string name="studio_batch_chapters">Capitoli</string>
     <string name="studio_batch_from">Da</string>
@@ -978,7 +978,7 @@
         <item quantity="other">Non è partito niente: %d capitoli non avevano pagine leggibili.</item>
     </plurals>
     <string name="studio_gate_start_batch">Avvia il lotto</string>
-    <string name="studio_gate_start_answers_note">I capitoli saltati sopra non vengono eseguiti. Nulla di ciò che è già nella cartella viene sostituito.</string>
+    <string name="studio_gate_start_answers_note">I capitoli lasciati fuori qui sopra non partono. Nella cartella non cambia niente, tranne quello che hai scelto qui sopra.</string>
     <string name="studio_retranslate_chapter">Ritraduci questo capitolo</string>
     <string name="studio_retranslate_chapter_confirm">Questo capitolo viene tradotto di nuovo dalle sue pagine. Ciò che è tradotto ora viene sostituito.</string>
     <string name="studio_gate_unreadable">%1$s non è leggibile come %2$s</string>
@@ -1004,7 +1004,7 @@
     <string name="studio_dismiss_ask_away">Chiudi comunque</string>
     <string name="studio_dismiss_ask_away_note">Il record viene eliminato. Quei capitoli restano nello Studio, ma qui nulla può proseguire il lotto.</string>
     <string name="studio_problems_title">Capitoli da gestire</string>
-    <string name="studio_problems_note">Il lotto è proseguito senza.</string>
+    <string name="studio_problems_note">Quello che c\'è qui non è arrivato a termine: un capitolo che si è fermato, o un lotto che non è mai partito.</string>
     <string name="studio_problems_retry">Riprova</string>
     <string name="studio_problems_open">Apri nello Studio</string>
     <string name="studio_problems_open_list">Apri</string>
@@ -1020,11 +1020,11 @@
     <string name="studio_problem_save_no_local">La cartella di salvataggio non contiene una cartella local in cui scrivere.</string>
     <string name="studio_problem_save_page">Una pagina non è stata disegnata per essere scritta, quindi il capitolo è stato lasciato fuori invece di essere salvato a metà.</string>
     <string name="studio_problem_save_write">La scrittura non è stata completata. Potrebbe non esserci più spazio, o la cartella potrebbe essere stata rimossa.</string>
-    <string name="studio_problem_save_space">Lo spazio del dispositivo è finito, quindi il capitolo non è stato salvato. Libera spazio e riavvialo.</string>
+    <string name="studio_problem_save_space">Lo spazio del telefono è finito, quindi il capitolo non è stato salvato. Scegli una cartella con spazio, oppure libera spazio e riavvialo.</string>
     <string name="studio_problem_pick_folder">Scegli di nuovo la cartella</string>
     <string name="studio_problem_pages_source">Queste pagine non sono leggibili dal file. Apri il capitolo e controllalo.</string>
     <string name="studio_progress_cancel">Ferma il lotto</string>
-    <string name="studio_progress_cancel_note">Si ferma dopo la pagina su cui è. I capitoli già salvati restano salvati, e il resto può essere ripreso più tardi.</string>
+    <string name="studio_progress_cancel_note">Si ferma dopo la pagina a cui è arrivato, poi ti chiede: tenere quello che è salvato o rimuoverlo. Il resto si può riprendere più tardi.</string>
     <string name="studio_progress_pause">Pausa</string>
     <string name="studio_progress_resume">Riprendi il lotto</string>
     <string name="studio_progress_paused_note">In pausa tra una pagina e l\'altra.</string>

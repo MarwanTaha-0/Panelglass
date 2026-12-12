@@ -825,7 +825,7 @@
     <string name="backup_create">Back up to a file</string>
     <string name="backup_create_note">Your sites, each series’ glossary and notes, and your translation notes</string>
     <string name="backup_restore">Restore from a file</string>
-    <string name="backup_restore_note">Adds what the backup holds to yours; nothing is deleted</string>
+    <string name="backup_restore_note">Adds what the backup holds to yours: sites and glossaries are added, and your translation notes are replaced by the backup's.</string>
     <string name="backup_working">Working…</string>
     <string name="backup_stopped">Stopped; nothing was changed</string>
     <string name="backup_saved">Backup saved.</string>
@@ -898,7 +898,7 @@
     <string name="set_megapixels">%1$d MP</string>
 
     <string name="studio_batch_chapters">Chapters</string>
-    <string name="studio_batch_all">All chapters</string>
+    <string name="studio_batch_all">Selected</string>
     <string name="studio_batch_already_queued">These chapters are already in a batch that is running or waiting its turn. Let it finish, or stop it, before starting them again.</string>
     <string name="studio_batch_range">A range</string>
     <string name="studio_batch_range_switch">Select a range</string>
@@ -1060,7 +1060,7 @@
     <string name="studio_gate_cover_choice">The save folder has no cover for this series yet. Pick one of these, or leave it as it is.</string>
     <string name="studio_progress_resume">Carry on the batch</string>
     <string name="studio_progress_cancel">Stop the batch</string>
-    <string name="studio_progress_cancel_note">Stops after the page it is on. The chapters already saved stay saved, and the rest can be picked up later.</string>
+    <string name="studio_progress_cancel_note">Stops after the page it is on, then asks you: keep what is saved, or remove it. The rest can be picked up later.</string>
     <string name="studio_progress_paused_note">Paused between pages.</string>
     <string name="studio_gate_folder_line">The save folder already has a folder for this series: %1$s. Both folders stay in your library, and the one that is already there is left exactly as it is.</string>
     <string name="studio_gate_folder_line_alone">The save folder already has a folder for this series: %1$s.</string>
@@ -1100,7 +1100,7 @@
     </plurals>
     <string name="mihon_scan_cancel_note">Stops the scan. What it had found is dropped; the list goes back to what it was.</string>
     <string name="studio_problems_title">Chapters to deal with</string>
-    <string name="studio_problems_note">The batch carried on without them.</string>
+    <string name="studio_problems_note">What is here did not finish: a chapter that stopped, or a batch that never started.</string>
     <string name="studio_problems_retry">Try again</string>
     <string name="studio_problems_open">Open in the Studio</string>
     <string name="studio_problems_skip">Skip it</string>
@@ -1109,7 +1109,7 @@
     <string name="studio_problem_save_no_series">The series folder could not be made in the save folder.</string>
     <string name="studio_problem_save_no_chapter">The folder for this chapter could not be made in the series folder.</string>
     <string name="studio_problem_save_write">The phone could not finish writing it. It may be out of space, or the folder may have been taken away.</string>
-    <string name="studio_problem_save_space">The phone ran out of space, so the chapter was not saved. Free some space and start it again.</string>
+    <string name="studio_problem_save_space">The phone ran out of space, so the chapter was not saved. Choose a folder with space, or free some space and start it again.</string>
     <string name="studio_problem_pick_folder">Pick the folder again</string>
     <string name="studio_problem_pages_source">These pages could not be read from the file. Open the chapter and check it.</string>
     <string name="studio_problem_save_page">A page could not be drawn to be written, so the chapter was left out rather than saved half-finished.</string>
@@ -1166,7 +1166,7 @@
         <item quantity="other">Nothing ran: %d chapters held no page that could be read.</item>
     </plurals>
     <string name="studio_gate_start_batch">Start the batch</string>
-    <string name="studio_gate_start_answers_note">The chapters left out above do not run. Nothing already in the folder is replaced.</string>
+    <string name="studio_gate_start_answers_note">The chapters left out above do not run. Nothing already in the folder changes except what you chose above.</string>
     <string name="studio_retranslate_chapter">Re-translate this chapter</string>
     <string name="studio_retranslate_chapter_confirm">This chapter is translated again from its own pages. What is translated in it now is replaced.</string>
     <string name="studio_cover_cancel">Cancel, nothing gets translated</string>

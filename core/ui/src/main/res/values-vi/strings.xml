@@ -739,7 +739,7 @@
     <string name="backup_create">Sao lưu vào tệp</string>
     <string name="backup_create_note">Các trang web, bảng thuật ngữ và ghi chú của từng bộ truyện, cùng ghi chú dịch của bạn</string>
     <string name="backup_restore">Khôi phục từ tệp</string>
-    <string name="backup_restore_note">Thêm nội dung bản sao lưu vào dữ liệu của bạn; không có gì bị xóa</string>
+    <string name="backup_restore_note">Thêm nội dung trong bản sao lưu vào dữ liệu của bạn: trang web và bảng thuật ngữ được thêm vào, ghi chú dịch của bạn được thay bằng ghi chú trong bản sao lưu.</string>
     <string name="backup_working">Đang xử lý…</string>
     <string name="backup_stopped">Đã dừng; không có gì thay đổi</string>
     <string name="backup_saved">Đã lưu bản sao lưu.</string>
@@ -914,7 +914,7 @@
     <string name="reader_prefetch_off_here">Chuẩn bị trước tắt ở đây</string>
     <string name="set_patch_quality_title">Chất lượng vẽ</string>
     <string name="set_patch_quality_note">Độ nét của bong bóng được vẽ lại; 100 là không mất gì. Thay đổi có hiệu lực từ chương sau.</string>
-    <string name="studio_batch_all">Tất cả chương</string>
+    <string name="studio_batch_all">Đã chọn</string>
     <string name="studio_batch_already_queued">Các chương này đã nằm trong một lô đang chạy hoặc đang chờ. Hãy để lô đó xong, hoặc dừng nó, rồi mới bắt đầu lại.</string>
     <string name="studio_batch_chapters">Chương</string>
     <string name="studio_batch_from">Từ</string>
@@ -961,7 +961,7 @@
         <item quantity="other">Không có gì chạy: %d chương không có trang nào đọc được.</item>
     </plurals>
     <string name="studio_gate_start_batch">Bắt đầu lô</string>
-    <string name="studio_gate_start_answers_note">Các chương bị bỏ qua ở trên sẽ không chạy. Không có gì đã có trong thư mục bị thay thế.</string>
+    <string name="studio_gate_start_answers_note">Các chương bỏ trống ở trên sẽ không chạy. Không có gì trong thư mục thay đổi, ngoài những gì bạn chọn ở trên.</string>
     <string name="studio_retranslate_chapter">Dịch lại chương này</string>
     <string name="studio_retranslate_chapter_confirm">Chương này được dịch lại từ chính các trang của nó. Phần đã dịch hiện tại sẽ bị thay thế.</string>
     <string name="studio_gate_unreadable">Không đọc được %1$s như %2$s</string>
@@ -987,7 +987,7 @@
     <string name="studio_dismiss_ask_away">Vẫn đóng</string>
     <string name="studio_dismiss_ask_away_note">Bản ghi bị xoá. Những chương đó vẫn ở trong Studio, nhưng ở đây không thể chạy tiếp lô.</string>
     <string name="studio_problems_title">Các chương cần xử lý</string>
-    <string name="studio_problems_note">Lô đã tiếp tục mà không có chúng.</string>
+    <string name="studio_problems_note">Những gì ở đây chưa hoàn tất: một chương đã dừng, hoặc một lô chưa từng bắt đầu.</string>
     <string name="studio_problems_retry">Thử lại</string>
     <string name="studio_problems_open">Mở trong Studio</string>
     <string name="studio_problems_open_list">Mở</string>
@@ -1003,11 +1003,11 @@
     <string name="studio_problem_save_no_local">Thư mục lưu không có thư mục local để ghi vào.</string>
     <string name="studio_problem_save_page">Không vẽ được trang này thành tệp để lưu, nên chương bị để ngoài thay vì chỉ lưu một nửa.</string>
     <string name="studio_problem_save_write">Không ghi xong được. Có thể đã hết chỗ hoặc thư mục biến mất.</string>
-    <string name="studio_problem_save_space">Máy đã hết dung lượng nên chương này chưa được lưu. Hãy giải phóng dung lượng rồi bắt đầu lại.</string>
+    <string name="studio_problem_save_space">Máy hết dung lượng nên chương chưa được lưu. Hãy chọn một thư mục còn chỗ, hoặc giải phóng dung lượng rồi bắt đầu lại.</string>
     <string name="studio_problem_pick_folder">Chọn lại thư mục</string>
     <string name="studio_problem_pages_source">Không đọc được các trang này từ tệp. Mở chương để kiểm tra.</string>
     <string name="studio_progress_cancel">Dừng lô</string>
-    <string name="studio_progress_cancel_note">Nó dừng sau trang đang làm. Các chương đã lưu vẫn còn, phần còn lại làm tiếp sau được.</string>
+    <string name="studio_progress_cancel_note">Dừng sau trang đang làm, rồi hỏi bạn: giữ những gì đã lưu hay xoá đi. Phần còn lại có thể làm tiếp sau.</string>
     <string name="studio_progress_pause">Tạm dừng</string>
     <string name="studio_progress_resume">Tiếp tục lô</string>
     <string name="studio_progress_paused_note">Tạm dừng giữa các trang.</string>
