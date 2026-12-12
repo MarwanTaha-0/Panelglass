@@ -244,6 +244,9 @@ fun MihonScreen(
                         // label on the progress sheet really resumes. carryOn() reads the record back when the queue
                         // is gone, which is the case this question is about, and returns early on a live batch.
                         onKeep = { vm.keepBatch(); vm.carryOnBatch() },
+                        // Back and a tap outside close the question and nothing else: keepBatch alone drops the
+                        // question and leaves the record where it is, so the batch is still his to resume.
+                        onDismiss = { vm.keepBatch() },
                     )
                 } else BatchProgressSheet(
                     progress = shown,

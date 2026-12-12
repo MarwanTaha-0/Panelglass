@@ -712,8 +712,11 @@ private fun CancelAskRow(label: String, note: String, onClick: () -> Unit, error
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DismissAskSheet(left: Int, onPutAway: () -> Unit, onKeep: () -> Unit) {
-    StudioSheet(onDismiss = onKeep) {
+internal fun DismissAskSheet(left: Int, onPutAway: () -> Unit, onKeep: () -> Unit, onDismiss: () -> Unit) {
+    // The scrim and the back press close the question; they do not carry the batch on. They used to be wired to
+    // [onKeep] because the pill and the question were the same callback, and a tap outside "put it away?" then started
+    // a batch and spent engine credit on a gesture that reads as "go away".
+    StudioSheet(onDismiss = onDismiss) {
         DismissAskSheetBody(left, onPutAway, onKeep)
     }
 }
