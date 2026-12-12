@@ -202,6 +202,8 @@ fun PageCanvas(
     val currentFrame by rememberUpdatedState(sfxFrame)
     val currentFrames by rememberUpdatedState(sfxFrames)
     // The gesture handlers outlive a composition: they call the callbacks as they are now (the selection changes).
+    val selectBubble by rememberUpdatedState(onSelect)
+    val editInPlace by rememberUpdatedState(onEditInPlace)
     val moveSfx by rememberUpdatedState(onSfxMove)
     val rotateSfx by rememberUpdatedState(onSfxRotate)
     val scaleSfx by rememberUpdatedState(onSfxScale)
@@ -329,7 +331,11 @@ fun PageCanvas(
                     },
                     onLongPress = { p ->
                         when (currentMode) {
-                            CanvasMode.SELECT -> pick(p.x, p.y)?.let { onSelect(it); onEditInPlace(it) }
+                            CanvasMode.SELECT, CanvasMode.SFX -> {
+                                if (currentMode == CanvasMode.SELECT || sfxGrabAt(p) == null) {
+                                    pick(p.x, p.y)?.let { selectBubble(it); editInPlace(it) }
+                                }
+                            }
                             CanvasMode.RESHAPE -> {
                                 val id = currentSelected
                                 val i = vertexAt(p.x, p.y)

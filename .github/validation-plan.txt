@@ -1,5 +1,1 @@
-core:ui com.smnexstudio.panelglass.core.ui.StringParityTest
-feature:studio com.smnexstudio.panelglass.feature.studio.review.ReviewFontBrowserTest
-feature:studio com.smnexstudio.panelglass.feature.studio.review.ReviewPanelsTest
-feature:studio com.smnexstudio.panelglass.feature.studio.review.ReviewSavingTest
-feature:studio com.smnexstudio.panelglass.feature.studio.fonts.FontCategoryOptionsTest
+feature:studio com.smnexstudio.panelglass.feature.studio.review.PageCanvasGestureTest
