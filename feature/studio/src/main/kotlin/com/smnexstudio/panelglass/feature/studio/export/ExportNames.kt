@@ -49,9 +49,24 @@ object ExportNames {
     /** [name] made safe as one file or folder name; [fallback] when nothing is left. */
     fun sanitize(name: String, fallback: String): String {
         var s = name.replace(reserved, " ").replace(spaces, " ").trim().trimEnd('.', ' ').trimStart('.', ' ')
-        if (s.length > MAX_NAME) s = s.take(MAX_NAME).trimEnd('.', ' ')
+        if (s.length > MAX_NAME) s = cut(s, MAX_NAME).trimEnd('.', ' ')
         if (s.substringBefore('.').uppercase() in devices) s = "_$s"
         return s.ifEmpty { fallback }
+    }
+
+    /**
+     * [s] cut to at most [max] characters, and never between the two halves of one character.
+     *
+     * A title is cut by its length, and an emoji is two characters: `take` on a name whose [max]th character is the
+     * first half of one leaves half of it behind, which is not text any more. A provider is given that name to create a
+     * file with - it can refuse it, or store the replacement character where the picture was - and the name this tool
+     * writes and the name a later run looks for stop being the same string. A chapter titled with emoji and long enough
+     * to reach the cap is the case; one emoji over the cap is what it takes.
+     */
+    fun cut(s: String, max: Int): String {
+        if (s.length <= max || max <= 0) return s
+        val between = s[max - 1].isHighSurrogate() && s[max].isLowSurrogate()
+        return s.substring(0, if (between) max - 1 else max)
     }
 
     /** The manga's folder. */
@@ -65,7 +80,7 @@ object ExportNames {
     fun chapterFolder(c: Chapter, position: Int, clean: Boolean = false): String {
         val name = chapterName(c, position)
         if (!clean) return name
-        return name.take(MAX_NAME - CLEAN_SUFFIX.length).trimEnd('.', ' ') + CLEAN_SUFFIX
+        return cut(name, MAX_NAME - CLEAN_SUFFIX.length).trimEnd('.', ' ') + CLEAN_SUFFIX
     }
 
     private fun chapterName(c: Chapter, position: Int): String {

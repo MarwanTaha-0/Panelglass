@@ -290,10 +290,10 @@ class StudioExporter @Inject constructor(
     private fun freeFolderName(target: ExportTarget, mangaDir: String, name: String): String {
         for (n in 2..99) {
             val suffix = " ($n)"
-            val candidate = name.take(ExportNames.MAX_NAME - suffix.length).trimEnd('.', ' ') + suffix
+            val candidate = ExportNames.cut(name, ExportNames.MAX_NAME - suffix.length).trimEnd('.', ' ') + suffix
             if (target.find(mangaDir, candidate) == null) return candidate
         }
-        return name.take(ExportNames.MAX_NAME - 9).trimEnd('.', ' ') + " (export)"
+        return ExportNames.cut(name, ExportNames.MAX_NAME - 9).trimEnd('.', ' ') + " (export)"
     }
 
     /** The chapter's archive, or its folder (with a trailing `/`). */

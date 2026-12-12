@@ -166,10 +166,10 @@ class LocalSave(private val target: ExportTarget) {
         if (existing.none { it.name.equals(base, ignoreCase = true) }) return base
         for (n in 1..MAX_TRIES) {
             val suffix = if (n == 1) BESIDE else "$BESIDE $n"
-            val candidate = base.take(ExportNames.MAX_NAME - suffix.length).trimEnd('.', ' ') + suffix
+            val candidate = ExportNames.cut(base, ExportNames.MAX_NAME - suffix.length).trimEnd('.', ' ') + suffix
             if (existing.none { it.name.equals(candidate, ignoreCase = true) }) return candidate
         }
-        return base.take(ExportNames.MAX_NAME - 12).trimEnd('.', ' ') + "$BESIDE $MAX_TRIES"
+        return ExportNames.cut(base, ExportNames.MAX_NAME - 12).trimEnd('.', ' ') + "$BESIDE $MAX_TRIES"
     }
 
     /**
@@ -377,10 +377,10 @@ class LocalSave(private val target: ExportTarget) {
         val extension = name.substringAfterLast('.')
         for (n in 1..MAX_TRIES) {
             val suffix = if (n == 1) BESIDE else "$BESIDE $n"
-            val candidate = base.take(ExportNames.MAX_NAME - suffix.length).trimEnd('.', ' ') + suffix + "." + extension
+            val candidate = ExportNames.cut(base, ExportNames.MAX_NAME - suffix.length).trimEnd('.', ' ') + suffix + "." + extension
             if (existing.none { it.name.equals(candidate, ignoreCase = true) }) return candidate
         }
-        return base.take(ExportNames.MAX_NAME - 12).trimEnd('.', ' ') + "$BESIDE $MAX_TRIES." + extension
+        return ExportNames.cut(base, ExportNames.MAX_NAME - 12).trimEnd('.', ' ') + "$BESIDE $MAX_TRIES." + extension
     }
 
     /**
