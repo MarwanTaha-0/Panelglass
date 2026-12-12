@@ -36,7 +36,10 @@ class StudioRenderer @Inject constructor() {
 
     /** A new bitmap: [clean] with every bubble lettered. [clean] is not changed. */
     fun render(clean: Bitmap, bubbles: List<Bubble>, tgt: Lang, scale: Float = 1f): Bitmap {
-        val out = clean.copy(Bitmap.Config.ARGB_8888, true)
+        // A fresh mutable page rather than copy(): copy() returns null under memory pressure and the Canvas would take
+        // that null, and this needs one allocation, not a copy of one.
+        val out = Bitmap.createBitmap(clean.width, clean.height, Bitmap.Config.ARGB_8888)
+        Canvas(out).drawBitmap(clean, 0f, 0f, null)
         draw(Canvas(out), bubbles, tgt, scale, art = clean)
         return out
     }
