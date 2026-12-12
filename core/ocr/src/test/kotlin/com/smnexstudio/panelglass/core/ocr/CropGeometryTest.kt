@@ -27,14 +27,14 @@ class CropGeometryTest {
      */
     @Test
     fun theContrastPassShrinksAWholePageCropAndMapsItsBoxesBack() {
-        val scale = CropRecognizer.contrastScale(4000, 6000)
+        val scale = MlKitCropRecognizer.contrastScale(4000, 6000)
         assertTrue(scale < 1f, "a 6000-pixel crop is shrunk before it is binarized")
         assertTrue(6000 * scale <= CropScalePlan.MAX_LONG_SIDE + 1, "and its long side comes under the same cap")
-        assertEquals(1f, CropRecognizer.contrastScale(800, 600), "a crop already inside the cap is not touched")
+        assertEquals(1f, MlKitCropRecognizer.contrastScale(800, 600), "a crop already inside the cap is not touched")
 
         // A line found at (400, 600)-(900, 1200) in the shrunken copy, and where it really is on the crop.
         val found = TextLine(IntRect(400, 600, 900, 1200), "hello")
-        val back = CropRecognizer.contrastLine(found, scale)
+        val back = MlKitCropRecognizer.contrastLine(found, scale)
         assertEquals(IntRect((400 / scale).toInt(), (600 / scale).toInt(), (900 / scale).toInt(), (1200 / scale).toInt()), back.bbox)
         assertEquals("hello", back.text)
     }
