@@ -508,19 +508,14 @@ jobs:
           # and the rest of the screens are drawn nightly instead (screenshots-nightly.yml), which is where a picture
           # that only matters once a day belongs.
           log="$(mktemp)"
-          # Offline when the nativeruntime jar is already in the cache: a jar on disk should never be fetched again, and
-          # asking for it is what earns the 429 in the first place.
-          offline=""
-          if find ~/.gradle/caches/modules-2/files-2.1/org.robolectric/nativeruntime-dist-compat -name '*.jar' 2>/dev/null | grep -q .; then
-            offline="--offline"
-            echo "the nativeruntime jar is cached: drawing offline"
-          fi
+          # No --offline here. It was tried and it broke this job: one cached jar (the nativeruntime) is not the whole
+          # graph, and Gradle then failed on the jacoco agent with "No cached version ... available for offline mode"
+          # before drawing anything. The mirror in front of Central is what keeps this step out of the rate limit.
           for attempt in 1 2 3 4 5 6; do
             drew=1
             ./gradlew :feature:studio:testDebugUnitTest \
                 ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
                 --tests '*GateScreenshotTest*' \
-                $offline \
                 --no-configuration-cache --stacktrace \
                 -Dorg.gradle.internal.repository.max.retries=10 \
                 -Dorg.gradle.internal.repository.initial.backoff=3000 > "$log" 2>&1 || drew=0
@@ -529,7 +524,6 @@ jobs:
                   ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
                   --tests 'com.smnexstudio.panelglass.feature.browser.ReaderBar*ScreenshotTest' \
                   --tests '*ScreenOverlayLayerScreenshotTest' \
-                  $offline \
                   --no-configuration-cache --stacktrace \
                   -Dorg.gradle.internal.repository.max.retries=10 \
                   -Dorg.gradle.internal.repository.initial.backoff=3000 > "$log" 2>&1 || drew=0
