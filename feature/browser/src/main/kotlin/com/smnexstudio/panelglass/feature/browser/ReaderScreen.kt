@@ -8,7 +8,6 @@ import android.content.Intent
 import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
-import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
@@ -364,12 +363,12 @@ fun ReaderScreen(
                 // inside it are excluded. Ordinary reading keeps autofill.
                 importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
             }
-            webChromeClient = object : WebChromeClient() {
-                override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message?) =
-                    view != null && NewWindows.onCreateWindow(view, isUserGesture, resultMsg, vm.client, privateStore)
-                override fun onJsBeforeUnload(view: WebView?, url: String?, message: String?, result: android.webkit.JsResult?): Boolean { result?.confirm(); return true }
-                override fun onProgressChanged(view: WebView?, newProgress: Int) { vm.onProgress(newProgress) }
-            }
+            webChromeClient = ReaderChromeClient(
+                onNewWindow = { view, isUserGesture, resultMsg ->
+                    NewWindows.onCreateWindow(view, isUserGesture, resultMsg, vm.client, privateStore)
+                },
+                onProgress = vm::onProgress,
+            )
             // Screen patches live in page space: every scroll step moves them, a settled viewport gets translated.
             @Suppress("DEPRECATION")
             setOnScrollChangeListener { v, x, y, _, _ -> vm.onScroll(x, y, (v as WebView).scale) }
@@ -414,7 +413,19 @@ fun ReaderScreen(
 
     // Off screen (Settings on top) the page keeps loading but its timers and media stop; the view model destroys it
     // when the reader is closed for good.
-    DisposableEffect(Unit) { onDispose { vm.cancelScan(restore = false); webView.onPause() } }
+    DisposableEffect(lifecycle, webView) {
+        val chrome = webView.webChromeClient as? ReaderChromeClient
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_DESTROY) chrome?.clearSiteLeave(continueNavigation = true)
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            chrome?.clearSiteLeave(continueNavigation = true)
+            vm.cancelScan(restore = false)
+            webView.onPause()
+        }
+    }
 
     /**
      * Closing the private window takes its traces with it.

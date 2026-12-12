@@ -1,2 +1,2 @@
-feature:studio com.smnexstudio.panelglass.feature.studio.translate.StudioTranslatorTest
-feature:studio com.smnexstudio.panelglass.feature.studio.review.ReviewPanelsTest
+core:ui com.smnexstudio.panelglass.core.ui.StringParityTest
+feature:browser com.smnexstudio.panelglass.feature.browser.ReaderButtonWiringTest
