@@ -823,7 +823,7 @@
     <string name="set_storage_manga">Truyện: %1$d</string>
     <string name="set_storage_delete_note">Xóa truyện sẽ xóa trang, bản dịch và bìa. Tệp đã xuất vẫn ở chỗ bạn lưu.</string>
     <string name="set_browsing_title">Dữ liệu duyệt web</string>
-    <string name="set_browsing_note">Cookie, bộ nhớ trang, bộ nhớ đệm và biểu mẫu đã lưu từ những trang bạn đọc · %1$s</string>
+    <string name="set_browsing_note">Cookie, bộ nhớ trang, bộ nhớ đệm và những gì bạn nhập vào những trang bạn đọc · %1$s</string>
     <string name="set_browsing_clearing">Đang xóa…</string>
     <string name="set_browsing_cleared">Đã xóa</string>
     <string name="set_browsing_partial">Đã xóa những gì có thể; phần còn lại điện thoại giữ</string>

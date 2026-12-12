@@ -839,7 +839,7 @@
     <string name="set_storage_manga">Mangas: %1$d</string>
     <string name="set_storage_delete_note">Borrar un manga elimina sus páginas, traducciones y portada. Los archivos exportados se quedan donde los guardaste.</string>
     <string name="set_browsing_title">Datos de navegación</string>
-    <string name="set_browsing_note">Cookies, almacenamiento de sitios, caché y formularios guardados de las páginas que lees · %1$s</string>
+    <string name="set_browsing_note">Cookies, almacenamiento de sitios, caché y lo que escribes en las páginas que lees · %1$s</string>
     <string name="set_browsing_clearing">Borrando…</string>
     <string name="set_browsing_cleared">Borrado</string>
     <string name="set_browsing_partial">Se borró lo que se pudo; el teléfono conservó el resto</string>

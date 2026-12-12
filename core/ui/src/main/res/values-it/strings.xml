@@ -839,7 +839,7 @@
     <string name="set_storage_manga">Manga: %1$d</string>
     <string name="set_storage_delete_note">Eliminare un manga ne rimuove pagine, traduzioni e copertina. I file esportati restano dove li hai salvati.</string>
     <string name="set_browsing_title">Dati di navigazione</string>
-    <string name="set_browsing_note">Cookie, archiviazione dei siti, cache e moduli salvati delle pagine che leggi · %1$s</string>
+    <string name="set_browsing_note">Cookie, archiviazione dei siti, cache e quello che digiti nelle pagine che leggi · %1$s</string>
     <string name="set_browsing_clearing">Cancellazione…</string>
     <string name="set_browsing_cleared">Cancellati</string>
     <string name="set_browsing_partial">Cancellato il possibile; il telefono ha tenuto il resto</string>
