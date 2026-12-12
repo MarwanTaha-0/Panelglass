@@ -32,9 +32,15 @@ sealed interface ChapterSave {
     data object FolderGone : ChapterSave
 
     /**
-     * The write itself failed, and nothing of the chapter was left behind. [failure] says why in a form the record can
-     * keep and the screen can turn into a sentence, and [path] is the folder or page it was about; [reason] stays the
-     * writer's own words for the case where there is no typed reason to give.
+     * The write itself failed. [failure] says why in a form the record can keep and the screen can turn into a sentence,
+     * [path] is the folder or page it was about, and [reason] stays the writer's own words for the case where there is
+     * no typed reason to give.
+     *
+     * This does not promise that the folder is as it was. A save into a folder this tool created writes its pages over
+     * the ones already there, so a write that fails part-way leaves that folder holding some of the new pages and some
+     * of the old, and the only copy of the chapter is then neither. [path] names the folder so the row can say which one
+     * to look at. Writing the pages under temporary names and swapping them in at the end is the fix that would make
+     * this true again, and it is not what this does yet.
      */
     data class Failed(
         val reason: String,

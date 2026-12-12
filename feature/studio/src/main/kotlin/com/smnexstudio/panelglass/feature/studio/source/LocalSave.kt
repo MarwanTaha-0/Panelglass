@@ -20,9 +20,14 @@ import java.util.zip.ZipOutputStream
  * Mihon's local source reads `local/<series>/<chapter>/`, so that is where a batch writes. An existing series folder
  * is found by its name key rather than its exact string ([FolderName]), and an existing chapter folder by its number
  * rather than its name, so a series is never split in two and chapter 7 never becomes a second folder beside `007`.
- * Nothing the folder already holds is rewritten: an existing `.nomedia` is left alone, a file this tool did not write
- * is never replaced, and a chapter that fails halfway leaves nothing behind, because everything it created is removed
- * again before the failure is reported.
+ * Nothing the folder already holds is rewritten: an existing `.nomedia` is left alone, and a file this tool did not
+ * write is never replaced.
+ *
+ * A chapter that fails halfway takes back everything it created, and a folder it created goes with them. A chapter
+ * written again over a folder this tool made is the one exception, and it is not covered by that: its pages are written
+ * over the ones already there, so a failure part-way through leaves the folder holding some of the new pages and some of
+ * the old. Undoing that would mean writing under temporary names and swapping them in at the end; until then the caller
+ * is told the write failed and which folder it was, and is not told the folder is unchanged.
  */
 class LocalSave(private val target: ExportTarget) {
 
