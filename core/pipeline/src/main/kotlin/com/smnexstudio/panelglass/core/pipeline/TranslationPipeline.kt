@@ -371,11 +371,12 @@ class TranslationPipeline @Inject constructor(
     private class GroupsOutcome(val translated: Array<String?>, val translateStart: Long, val translateMs: Long, val groups: Int, val context: List<ContextPair>)
 
     /**
-     * The translate stage both entry points share. One engine call per image, except the on-device model: there a page
-     * of bubbles is one long generation, so it runs in reading-order groups of [LOCAL_GROUP], each with its own
-     * watchdog and the previous group's last lines as continuity context. [onGroup] runs as each group returns (the
-     * reader renders it at once). Unread regions are swapped in [regions] for what the engine read. [cfg] is already
-     * resolved by [SeriesResolver.resolve].
+     * The translate stage both entry points share. One engine call per image, except on the device: there a page of
+     * bubbles is one long generation (or, on ML Kit, a local call), so it runs in reading-order groups of
+     * [LOCAL_GROUP], each with its own watchdog and the previous group's last lines as continuity context. [onGroup]
+     * runs as each group returns, which is how the reader draws the first bubbles while the rest are still being read.
+     * Unread regions are swapped in [regions] for what the engine read. [cfg] is already resolved by
+     * [SeriesResolver.resolve].
      */
     private suspend fun translateGroups(
         regions: MutableList<TextRegion>, crops: Map<Int, Bitmap>, cfg: TranslateConfig, priorContext: List<ContextPair>,
@@ -390,8 +391,7 @@ class TranslationPipeline @Inject constructor(
         pageId: String = "",
         onGroup: suspend (group: List<Int>, translated: Array<String?>) -> Unit,
     ): GroupsOutcome {
-        val groups = if (cfg.engineId.isLocalLlm && regions.size > LOCAL_GROUP)
-            regions.indices.chunked(LOCAL_GROUP) else listOf(regions.indices.toList())
+        val groups = regionGroups(cfg.engineId, regions.size)
         val translated = arrayOfNulls<String>(regions.size)
         var context = priorContext
         var translateStart = -1L; var translateMs = 0L
@@ -567,8 +567,18 @@ class TranslationPipeline @Inject constructor(
         /** Bump whenever rendering changes so stale patches are not served from the disk cache. */
         const val PIPELINE_VERSION = 15
         const val MIN_EDGE = 96
-        /** Bubbles per on-device generation on a viewport: small enough that the first patches come early. */
+        /** Bubbles per on-device call on a viewport: small enough that the first patches come early. */
         const val LOCAL_GROUP = 4
+        /**
+         * How one image's regions are sent: on the device in groups of [LOCAL_GROUP], each rendered the moment it comes
+         * back, so the first bubbles are on screen while the rest are still being read. A paid engine gets one call for
+         * the whole image, because there each call is billed: a page of N bubbles would cost ceil(N/[LOCAL_GROUP])
+         * calls for the same page.
+         */
+        internal fun regionGroups(engineId: EngineId, count: Int): List<List<Int>> =
+            if (!engineId.needsKey && count > LOCAL_GROUP) (0 until count).chunked(LOCAL_GROUP)
+            else listOf((0 until count).toList())
+
         /** Characters of a page's hash used as its id in a batched call: enough to tell two pages apart, cheap to send. */
         private const val PAGE_ID_CHARS = 16
         private const val TAG = "TranslationPipeline"
