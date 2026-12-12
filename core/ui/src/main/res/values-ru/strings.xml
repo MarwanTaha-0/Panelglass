@@ -50,6 +50,7 @@
     <string name="set_cpu_threads_note">Действует, только когда модель работает на ЦП: Qwen переключён на ЦП или графический ускоритель не загрузился. Меньше потоков — холоднее, больше — быстрее.</string>
 
     <string name="library_subtitle">Ваш список для чтения</string>
+    <string name="library_search_private_go">Кнопка «Перейти» ищет в интернете в приватном окне.</string>
     <string name="library_search">Поиск сайтов или ввод URL</string>
     <string name="library_pinned">Закреплённые</string>
     <string name="library_all_sites">Все сайты</string>

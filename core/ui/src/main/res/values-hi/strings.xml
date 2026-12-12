@@ -50,6 +50,7 @@
     <string name="set_cpu_threads_note">यह तभी लागू होता है जब मॉडल CPU पर चलता है: Qwen को CPU पर सेट किया हो, या GPU लोड न हो पाए। कम थ्रेड ठंडे रहते हैं, ज़्यादा तेज़ चलते हैं।</string>
 
     <string name="library_subtitle">आपकी पढ़ने की सूची</string>
+    <string name="library_search_private_go">जाएँ दबाने पर निजी विंडो में वेब खोज होगी।</string>
     <string name="library_search">साइटें खोजें या URL डालें</string>
     <string name="library_pinned">पिन की गई</string>
     <string name="library_all_sites">सभी साइटें</string>
