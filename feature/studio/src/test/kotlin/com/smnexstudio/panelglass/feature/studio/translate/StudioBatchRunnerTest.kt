@@ -320,13 +320,15 @@ class StudioBatchRunnerTest {
         // A still clock, so the millisecond cannot tell the two starts apart and the stamp has to come from the ones in
         // use.
         runner.now = { 1_000L }
-        runner.start(listOf(chapter(1)))
+        val first = chapter(1)
+        val second = chapter(1)
+        runner.start(listOf(first))
         withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
 
         runner.beforeUniqueStamp = {
             runner.beforeUniqueStamp = null
             // The second start, made while the first has its stamp and is not yet in any list.
-            runner.start(listOf(chapter(1)))
+            runner.start(listOf(second))
         }
         runner.start(listOf(chapter(1)))
         withTimeout(10_000) { runner.waiting.first { it.size == 2 } }
