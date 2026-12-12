@@ -1449,6 +1449,30 @@ class StudioBatchRunnerTest {
         gate.open.complete(Unit)
     }
 
+    /**
+     * The cancel question ends with the batch it was asked about.
+     *
+     * The question is asked before anything is stopped and stays up while it is up, so when the batch he asked about
+     * ends and the one behind it takes the room, the question is still on screen over a batch it was never about, and
+     * the press he gives it stops that one. The question has to end with its batch.
+     */
+    @Test fun theCancelQuestionEndsWithTheBatchItWasAskedAbout() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        val gate = HoldingGate()
+        val runner = runnerFor(translator().also { it.gate = gate })
+        runner.start(listOf(first))
+        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+        runner.start(listOf(second))
+        withTimeout(10_000) { runner.waiting.first { list -> list.any { q -> q.items.any { it.chapterId == second } } } }
+
+        runner.askCancel()
+        assertTrue("the question is up for the batch on screen", runner.cancelAsked.value)
+        gate.open.complete(Unit)
+        withTimeout(20_000) { runner.queue.first { it?.items?.getOrNull(0)?.chapterId == second } }
+        assertFalse("and it ends with it, instead of staying up over the batch behind it", runner.cancelAsked.value)
+    }
+
     private fun waitingChapters(runner: StudioBatchRunner): Set<Long> =
         runner.waiting.value.flatMap { batch -> batch.items.map { it.chapterId } }.toSet()
 
