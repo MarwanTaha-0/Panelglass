@@ -31,7 +31,7 @@ concurrency:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 15
     env:
       PANELGLASS_DEBUG_STORE_PASSWORD: ${{ secrets.PANELGLASS_DEBUG_STORE_PASSWORD }}
       PANELGLASS_DEBUG_KEY_ALIAS: ${{ secrets.PANELGLASS_DEBUG_KEY_ALIAS }}
@@ -116,7 +116,7 @@ jobs:
     # A warm-up that cannot resolve is not a verdict on the commit: the jobs below run anyway and their own tell-apart
     # reports a fetch failure as a fetch failure.
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -157,7 +157,7 @@ jobs:
     # always(): a warm-up that could not resolve must not turn into a skipped verdict on the commit.
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 15
     # Side by side with the other two, not behind them: he wants the whole verdict in the time of the slowest job. The
     # price is that all three resolve the same Robolectric and Android artefacts at once, which is what Maven Central
     # answers with a 429 - so every fetch below is wrapped in a bounded retry rather than left to fail the job.
@@ -334,7 +334,7 @@ jobs:
     needs: warm
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 15
     steps:
       # History, because the first step diffs this push against the commit it lands on.
       - uses: actions/checkout@v4
