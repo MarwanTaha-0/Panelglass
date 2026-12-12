@@ -759,6 +759,8 @@ class StudioBatchRunnerTest {
         val runner = runnerFor(translator(), saver)
         runner.start(listOf(first, alreadyThere, third))
         withTimeout(20_000) { runner.queue.first { it != null && it.items.all { item -> item.status == BatchStatus.DONE } } }
+        // DONE can be published before the driver's final queue write. This test removes a finished batch's writes.
+        withTimeout(20_000) { checkNotNull(runner.driverForTest).join() }
         assertEquals("every chapter of the batch reached the library", 3, saver.library.size)
         assertEquals(
             "the batch recorded which entries it wrote, and only its own",
@@ -766,10 +768,10 @@ class StudioBatchRunnerTest {
             runner.queue.value!!.items.map { it.wrote },
         )
         runner.cancelNow(removeSaved = true)
-        // The removal runs off the cancel's own coroutine: wait for the queue to say the taken-back chapters are his to
-        // run again, which is the last thing that pass does, rather than for the library, which it changes on the way.
-        withTimeout(10_000) {
-            while (runner.queue.value!!.items.count { it.status == BatchStatus.DONE } > 1) delay(20)
+        val expected = listOf(BatchStatus.CANCELLED, BatchStatus.DONE, BatchStatus.CANCELLED)
+        // Removal publishes this after both writes have been taken back. The timeout is only a hang watchdog.
+        val afterRemoval = withTimeout(10_000) {
+            runner.queue.first { it?.items?.map { item -> item.status } == expected }
         }
         assertEquals(
             "only the chapter that was already in the library is left",
@@ -782,8 +784,8 @@ class StudioBatchRunnerTest {
             // library is untouched and still done. They are left cancelled, which is what the rest of a stopped batch
             // says, so the queue does not read as active with nothing driving it.
             "the chapters taken back are his to run again, the one that was already there is still done",
-            listOf(BatchStatus.CANCELLED, BatchStatus.DONE, BatchStatus.CANCELLED),
-            runner.queue.value!!.items.map { it.status },
+            expected,
+            checkNotNull(afterRemoval).items.map { it.status },
         )
     }
 
