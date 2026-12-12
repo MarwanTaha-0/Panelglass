@@ -150,7 +150,10 @@ class StudioTranslator @Inject constructor(
      */
     fun start(chapterId: Long, redo: Boolean = false, batch: Boolean = false) {
         if (jobs[chapterId]?.isActive == true) return
-        gate.setUserPaused(false)
+        // A chapter he starts by hand is never held by a pause left over from an earlier run. A batch's pause is the
+        // batch's, not this run's: clearing it here dropped a pause he set at the moment one chapter ended, and the
+        // batch went on through the next chapter as though he had never pressed it.
+        if (!batch) gate.setUserPaused(false)
         set(ChapterRun(chapterId, RunPhase.QUEUED))
         host.started(chapterId)
         jobs[chapterId] = scope.launch {

@@ -258,7 +258,9 @@ class StudioBatchRunner @Inject constructor(
                     val from = saved?.takeIf { it.active } ?: queue
                     _queue.value = from
                     writeRecord { _queue.value }
-                    if (from.paused) translator.pause()
+                    // The batch's own pause decides, both ways: a fresh batch must not inherit a pause left on the gate by
+                    // a chapter he started by hand, or by a batch that was put away while it was paused.
+                    if (from.paused) translator.pause() else translator.resume()
                     drive(from)
                 }
             } catch (e: CancellationException) {
@@ -653,6 +655,10 @@ class StudioBatchRunner @Inject constructor(
 
             // A batch's chapter, which is the run that takes the pause between pages he set (Settings › Studio).
             translator.start(chapterId, batch = true)
+            // A run's start no longer clears a pause of its own for a batch (see [StudioTranslator.start]), so the
+            // batch's pause is put back for the chapter that just began: pausing at the moment one chapter ended used to
+            // be dropped and the batch carried on through the next chapter.
+            if (_queue.value?.paused == true) translator.pause()
             // Watch the chapter's run: report its page progress and the work it has really done, then take its last
             // state once it is no longer active.
             //
