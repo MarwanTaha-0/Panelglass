@@ -1036,13 +1036,21 @@ class ReaderViewModel @Inject constructor(
         // there by the already-patched areas the pipeline is given.
         val prepared = onScreen.map { preparedPatches.get(keys[it]) ?: return@withContext false }
         val added = ArrayList<ScreenPatch>()
+        // A patch whose bytes no decoder can turn into pixels draws nothing. Counting it as drawn would tell the caller
+        // the page was prepared and leave the reader with no patches, no work in flight and no error - a page in the
+        // source language wearing the tick that says the translation is done.
+        var undecodable = 0
         for ((slot, i) in onScreen.withIndex()) {
             val image = c.images.getOrNull(i) ?: continue
             val key = keys[i]
             for (patch in prepared[slot]) {
                 val rect = preparedRect(patch, image)
                 if (preparedUnderControl(rect, c.overlays)) continue
-                val pixels = decodePatch(patch) ?: continue
+                val pixels = decodePatch(patch)
+                if (pixels == null) {
+                    undecodable++
+                    continue
+                }
                 added += ScreenPatch(
                     pixels,
                     left = (c.scrollX + rect.left) / c.scale,
@@ -1061,8 +1069,11 @@ class ReaderViewModel @Inject constructor(
                 s.copy(patches = keepPatches(s.patches + fresh, c.scrollY, h, c.scale))
             }
         }
-        android.util.Log.d("ScreenSession", "prepared page drawn: ${added.size} patch(es) over ${onScreen.size} image(s)")
-        true
+        android.util.Log.d(
+            "ScreenSession",
+            "prepared page drawn: ${added.size} patch(es) over ${onScreen.size} image(s), $undecodable undecodable",
+        )
+        added.isNotEmpty() && undecodable == 0
     }
 
     /**
@@ -1235,6 +1246,25 @@ class ReaderViewModel @Inject constructor(
     internal var now: () -> Long = System::currentTimeMillis
 
     private var loadedJob: Job? = null
+
+    /**
+     * The screen went away: nothing here keeps asking the page anything.
+     *
+     * ON_STOP is the reader's only "he is not looking" signal, and it reaches the view model through the page-text
+     * translation, which owns the poll. The follow-up watch on a page still loading and the prepare-ahead queue are the
+     * other two things that keep working a page nobody is looking at, so they read the same flag rather than being told
+     * separately - one answer to "is he looking", not three.
+     */
+    private fun watchScreenGone() {
+        viewModelScope.launch {
+            pageText.hidden.collect { hidden ->
+                if (!hidden) return@collect
+                loadedJob?.cancel()
+                loadedJob = null
+                prepareAhead.cancel()
+            }
+        }
+    }
 
     /**
      * A capture that went ahead while pages were still downloading (a slow image host) read only what was painted.
@@ -1483,6 +1513,7 @@ class ReaderViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { pageText.setTarget(settingsRepo.pageTranslateTarget()) }
+        watchScreenGone()
         blockLists.ensureLoaded()
         viewModelScope.launch { blockLists.list.collect { list -> if (::client.isInitialized) client.blockList = list } }
         viewModelScope.launch { blockLists.cosmetic.collect { rules -> if (::client.isInitialized) client.cosmeticRules = rules } }
@@ -1941,8 +1972,14 @@ class ReaderViewModel @Inject constructor(
         const val SCAN_BOTTOM_WAIT_MS = 1_500L
         /** How long a scan waits for images that were still downloading. */
         const val SCAN_LOAD_WAIT_MS = 15_000L
-        /** Memory the held page's patches may take; the farthest from the viewport go first. */
-        const val PAGE_PATCH_BUDGET_BYTES = 96L * 1024 * 1024
+        /**
+         * Memory the held page's patches may take; the farthest from the viewport go first.
+         *
+         * Twenty-four megabytes, not ninety-six. A whole-page scan of a long chapter lettered every stop it was allowed
+         * and kept all of it: at 1080 × 1920 a patch bitmap is 7.9 MB, so ninety-six megabytes is twelve of them held on
+         * top of the page itself, on a phone that is already holding the page, the WebView and the prepared pages.
+         */
+        const val PAGE_PATCH_BUDGET_BYTES = 24L * 1024 * 1024
     }
 }
 

@@ -99,13 +99,24 @@ class ReaderScanBudgetTest {
             PageScanPlan.MAX_STEPS, stops,
         )
         assertTrue("the scan lettered nothing: ${patches.size} patches kept", patches.isNotEmpty())
+        // The bound has to have done something: with ninety-six megabytes every stop's patch is kept, so the kept count
+        // equals the stop count and this fails there. Three 7.9 MB patches fit under twenty-four megabytes and a fourth
+        // does not, so a scan of more stops than that keeps fewer patches than it lettered.
+        assertTrue(
+            "the scan kept one patch per stop (${patches.size} of $stops), so nothing was evicted and the bound was not" +
+                " applied",
+            patches.size < stops,
+        )
 
         // The reader's own accounting, the one PAGE_PATCH_BUDGET_BYTES is spent in: a patch bitmap is ARGB_8888.
         val held = patches.sumOf { p -> p.image.width.toLong() * p.image.height * 4L }
-        assertEquals(
+        // No more than the bound, not exactly it: eviction drops whole patch bitmaps, and at 1080 × 1920 one is 7.9 MB,
+        // so three fit under twenty-four megabytes and a fourth does not - the kept set lands under the bound, never on
+        // it. Asking for equality would be asking the reader to keep a fraction of a bitmap.
+        assertTrue(
             "bytes of patch bitmaps the held page kept after $stops stops (${patches.size} patches, " +
-                "${held / (1024 * 1024)} MB of a ${BOUND_BYTES / (1024 * 1024)} MB bound)",
-            BOUND_BYTES, held,
+                "${held / (1024 * 1024)} MB) are over the ${BOUND_BYTES / (1024 * 1024)} MB bound",
+            held <= BOUND_BYTES,
         )
     }
 

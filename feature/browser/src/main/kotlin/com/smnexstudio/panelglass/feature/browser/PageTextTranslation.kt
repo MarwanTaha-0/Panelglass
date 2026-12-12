@@ -48,6 +48,10 @@ class PageTextTranslation(
     private val fetchPacks: suspend (List<String>) -> Boolean,
 ) {
     private val _state = MutableStateFlow(PageTextState())
+    /** Whether the reader is off screen: ON_STOP, the only "the screen is gone" signal the reader has. */
+    private val _hidden = MutableStateFlow(false)
+    val hidden: StateFlow<Boolean> = _hidden
+
     val state: StateFlow<PageTextState> = _state
     private var job: Job? = null
 
@@ -108,10 +112,12 @@ class PageTextTranslation(
     fun onHidden() {
         job?.cancel()
         job = null
+        _hidden.value = true
     }
 
     /** The reader is back: the page is translated again, which is what the poll would have done on its next round. */
     fun onVisible() {
+        _hidden.value = false
         if (job?.isActive == true || !_state.value.on) return
         restart(restore = false)
     }
