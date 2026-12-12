@@ -42,6 +42,7 @@ import com.smnexstudio.panelglass.feature.studio.MemoryDataStore
 import com.smnexstudio.panelglass.feature.studio.source.ChapterCopier
 import com.smnexstudio.panelglass.feature.studio.source.ChapterSave
 import com.smnexstudio.panelglass.feature.studio.source.ChapterWriter
+import com.smnexstudio.panelglass.feature.studio.source.SourceGone
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -305,6 +306,20 @@ class StudioBatchRunnerTest {
     /** A save whose folder cannot be reached any more: the grant was revoked, or the card it sits on is gone. */
     private class GoneSaver : ChapterWriter {
         override suspend fun save(chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean, replace: Boolean): ChapterSave = ChapterSave.FolderGone
+    }
+
+    /** A save folder with no room left: the disk filled between one chapter and the next. */
+    private class FullDiskSaver : ChapterWriter {
+        override suspend fun save(chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean, replace: Boolean): ChapterSave =
+            ChapterSave.Failed(
+                "ENOSPC", "Ch $chapterId", "M",
+                failure = SaveFailure.NO_SPACE, path = "local/M/Ch $chapterId",
+            )
+    }
+
+    /** A tree that is no longer readable when the batch reaches for the next chapter. */
+    private class GoneCopier : ChapterCopier {
+        override suspend fun copy(source: BatchSource, mangaId: Long?): Long? = throw SourceGone("the folder is gone")
     }
 
     @Test fun aChapterThatReachesTheLibraryLeavesNoWorkingCopyBehind() = runBlocking<Unit> {
@@ -1192,6 +1207,38 @@ class StudioBatchRunnerTest {
         val item = runner.queue.value!!.items.single()
         assertTrue("it was written", item.written)
         assertNull("into a folder this batch did not make, so it has no entry of its own", item.wrote)
+    }
+    /** A save folder with no room: the batch stops rather than walking every chapter behind it into the same wall. */
+    @Test fun aFullSaveFolderStopsTheBatchAndNamesTheChaptersItLeft() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        val runner = runnerFor(translator(), FullDiskSaver())
+        runner.start(listOf(first, second))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertEquals(
+            "the batch stopped at the chapter it could not write, and left the rest for him",
+            listOf(BatchStatus.FAILED, BatchStatus.CANCELLED),
+            runner.queue.value!!.items.map { it.status },
+        )
+        assertFalse("the second chapter was not translated into the same wall", translated(second))
+        val problems = settings.studioProblems()
+        assertTrue("the chapter that filled the disk keeps the reason with a fix", problems.any { it.kind == ProblemKind.SAVE_FAILED && it.failure == SaveFailure.NO_SPACE })
+        assertTrue("and the remainder is one entry that names it", problems.any { it.kind == ProblemKind.SAVE_STOPPED && it.chapterIds == listOf(first, second) })
+    }
+
+    /** The Mihon folder taken away mid-batch: the batch stops, names the chapter, and never dies on the exception. */
+    @Test fun aSourceFolderTakenAwayMidBatchStopsTheBatchInsteadOfKillingIt() = runBlocking<Unit> {
+        val source = BatchSource(
+            uri = "content://tree/M/Ch 001", name = "Ch 001", series = "M", format = "FOLDER",
+            number = 1f, title = "", pages = 2,
+        )
+        val runner = runnerFor(translator(), copier = GoneCopier())
+        runner.start(listOf(404L), sources = mapOf(404L to source))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertFalse("the batch is not left saying it is still running", runner.queue.value!!.active)
+        val problems = settings.studioProblems()
+        assertTrue("the chapter it could not copy is named", problems.any { it.kind == ProblemKind.CHAPTER_COPY_FAILED })
+        assertTrue("and the rest of the batch is one entry that names it", problems.any { it.kind == ProblemKind.RUN_STOPPED })
     }
 }
 

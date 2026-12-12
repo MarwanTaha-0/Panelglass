@@ -13,6 +13,7 @@ import com.smnexstudio.panelglass.core.model.BatchSource
 import com.smnexstudio.panelglass.core.model.BatchStatus
 import com.smnexstudio.panelglass.feature.studio.source.ChapterCopier
 import com.smnexstudio.panelglass.feature.studio.source.ChapterSave
+import com.smnexstudio.panelglass.feature.studio.source.SourceGone
 import com.smnexstudio.panelglass.feature.studio.source.ChapterWriter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -609,7 +610,19 @@ class StudioBatchRunner @Inject constructor(
             if (repo.getChapter(chapterId) == null) {
                 val source = q.items[index].source
                 val series = q.items.firstNotNullOfOrNull { repo.getChapter(it.chapterId)?.mangaId }
-                val fresh = source?.let { copier.copy(it, series) }
+                val fresh = source?.let {
+                    try {
+                        copier.copy(it, series)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: SourceGone) {
+                        // The folder the chapter is copied from cannot be read any more: the grant was revoked, the card
+                        // was taken out, another app deleted it. Nothing behind this chapter can be copied either, so it
+                        // is the same stop as a copy that answered nothing - a row naming the chapter - rather than the
+                        // drive dying on an exception that reads as an unknown error.
+                        null
+                    }
+                }
                 if (fresh == null) {
                     // Nothing to run and nothing to say the chapter was ever read: it is recorded and the batch stops,
                     // because a tree that cannot be read fails every chapter behind this one the same way.
@@ -707,8 +720,11 @@ class StudioBatchRunner @Inject constructor(
                     )
                 }
                 // Nothing later would go differently: the save folder's access is gone for every chapter, so the batch
-                // stops here rather than failing each remaining chapter the same way.
-                if (saved == ChapterSave.FolderGone) {
+                // stops here rather than failing each remaining chapter the same way. A full disk is the same wall for
+                // the same reason - every chapter behind this one fails at the same byte - and it is the one stop the
+                // row can fix by pointing the batch at a folder with room.
+                val noRoom = (saved as? ChapterSave.Failed)?.failure == SaveFailure.NO_SPACE
+                if (saved == ChapterSave.FolderGone || noRoom) {
                     // The chapters behind this one are not abandoned, and not left unexplained: the batch stops because
                     // the destination is gone for all of them, and they go on the problem list as one entry that names
                     // the cause. Starting it again once the folder is back resumes each chapter where it was, so the
