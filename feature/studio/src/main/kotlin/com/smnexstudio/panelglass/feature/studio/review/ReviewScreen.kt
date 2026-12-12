@@ -126,6 +126,7 @@ import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.render.FRect
 import com.smnexstudio.panelglass.core.render.PolygonFit
 import com.smnexstudio.panelglass.core.render.SfxRenderer
+import com.smnexstudio.panelglass.core.render.StudioRenderer
 import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.R as UiR
@@ -208,6 +209,8 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
     val selected = bubbles.firstOrNull { it.id == selectedId }
     LaunchedEffect(selectedId) { if (inPlace != selectedId) inPlace = null }
     fun texts(b: Bubble) = BubbleTexts(draftSource[b.id] ?: b.sourceText, draftTranslation[b.id] ?: b.translatedText)
+    val canFill = selected?.let { reviewFillAvailable(it, texts(it).translation) } == true
+    LaunchedEffect(canFill) { if (!canFill && tool == Tool.FILL) tool = Tool.NONE }
 
     // A page opens on its first bubble in reading order; the canvas keeps the zoom and brings it into view.
     LaunchedEffect(page?.id, bubbles.isNotEmpty(), original) {
@@ -332,7 +335,7 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
     val tools: @Composable (Boolean) -> Unit = { vertical ->
         ToolRow(
             vertical = vertical,
-            tool = tool, tab = tab, hasSelection = selected != null,
+            tool = tool, tab = tab, hasSelection = selected != null, canFill = canFill,
             onEditor = { tool = Tool.NONE; tab = it },
             onText = { tool = if (tool == Tool.TEXT) Tool.NONE else Tool.TEXT },
             onFill = { tool = if (tool == Tool.FILL) Tool.NONE else Tool.FILL },
@@ -580,20 +583,24 @@ private fun TopBar(
     }
 }
 
+/** The lettered renderer does not draw a normal bubble fill for effects, ignored bubbles or blank text. */
+internal fun reviewFillAvailable(bubble: Bubble, visibleTranslation: String): Boolean =
+    !SfxRenderer.handles(bubble) && StudioRenderer.hasLettering(bubble, visibleTranslation)
+
 /**
  * The tools under the page: bubbles (the bubble editor), text style, fill, reshape, brush, add text. Undo and redo
  * are in the top bar; "Not text" is with the bubble's own actions.
  */
 @Composable
 internal fun ToolRow(
-    tool: Tool, tab: EditorTab, hasSelection: Boolean,
+    tool: Tool, tab: EditorTab, hasSelection: Boolean, canFill: Boolean,
     onEditor: (EditorTab) -> Unit, onText: () -> Unit, onFill: () -> Unit, onReshape: () -> Unit, onBrush: () -> Unit, onAdd: () -> Unit,
     vertical: Boolean = false,
 ) {
     val buttons: @Composable () -> Unit = {
         ToolButton(Icons.Outlined.Translate, stringResource(UiR.string.studio_field_translation), active = tool == Tool.NONE && tab == EditorTab.BUBBLE, onClick = { onEditor(EditorTab.BUBBLE) })
         ToolButton(Icons.Filled.TextFields, stringResource(UiR.string.studio_tool_text), active = tool == Tool.TEXT, enabled = hasSelection, onClick = onText)
-        ToolButton(Icons.Outlined.FormatColorFill, stringResource(UiR.string.studio_tool_fill), active = tool == Tool.FILL, enabled = hasSelection, onClick = onFill)
+        ToolButton(Icons.Outlined.FormatColorFill, stringResource(UiR.string.studio_tool_fill), active = tool == Tool.FILL, enabled = canFill, onClick = onFill)
         ToolButton(Icons.Outlined.Pentagon, stringResource(UiR.string.studio_tool_reshape), active = tool == Tool.RESHAPE, enabled = hasSelection, onClick = onReshape)
         ToolButton(Icons.Outlined.Brush, stringResource(UiR.string.studio_tool_brush), active = tool == Tool.BRUSH, onClick = onBrush)
         ToolButton(Icons.Outlined.AddBox, stringResource(UiR.string.studio_add_bubble), active = tool == Tool.ADD, onClick = onAdd)

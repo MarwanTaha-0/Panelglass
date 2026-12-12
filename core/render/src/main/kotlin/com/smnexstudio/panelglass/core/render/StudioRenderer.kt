@@ -128,8 +128,7 @@ class StudioRenderer @Inject constructor() {
         return path
     }
 
-    /** Whether [b] is lettered at all: dismissed bubbles and empty translations are not. */
-    fun letters(b: Bubble): Boolean = !b.ignored && b.polygon.size >= 3 && b.translatedText.isNotBlank()
+    fun letters(b: Bubble): Boolean = hasLettering(b, b.translatedText)
 
     fun drawBubble(canvas: Canvas, b: Bubble, tgt: Lang, scale: Float = 1f, textBox: FRect? = null) {
         // Sound effects have their own modes and transform, and are not clipped to their polygon.
@@ -191,6 +190,10 @@ class StudioRenderer @Inject constructor() {
     }
 
     companion object {
+        /** Dismissed, malformed and empty bubbles receive no normal lettering. */
+        fun hasLettering(b: Bubble, visibleTranslation: String): Boolean =
+            !b.ignored && b.polygon.size >= 3 && visibleTranslation.isNotBlank()
+
         /** Auto size: never above this multiple of the source glyph (a short word should not fill a huge balloon). */
         const val MAX_OF_SOURCE = 1.4f
         const val MIN_MAX_PX = 14f
