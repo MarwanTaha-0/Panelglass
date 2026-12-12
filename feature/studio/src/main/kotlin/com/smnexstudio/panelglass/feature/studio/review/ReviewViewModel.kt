@@ -684,13 +684,20 @@ class ReviewViewModel @Inject constructor(
         val pageId = page.value?.id ?: return@launch
         saves.remove(id)?.cancel()
         save(id)
-        val before = current(id)
+        if (current(id) == null) return@launch
+        val requestSource = draftSource.value[id]
+        val requestTarget = draftTranslation.value[id]
+        fun unchanged() = draftSource.value[id] == requestSource && draftTranslation.value[id] == requestTarget
         busy.value = ReviewBusy.Retranslating(id)
         try {
-            failure.value = translator.retranslateBubble(id, pageId)
-            draftTranslation.update { it - id }
-            val after = repo.bubble(id)
-            if (before != null && after != null && after.translatedText != before.translatedText) {
+            var applied: Pair<Bubble, Bubble>? = null
+            val result = translator.retranslateBubble(id, pageId, stillWanted = ::unchanged) { before, after -> applied = before to after }
+            failure.value = result
+            val (before, after) = applied ?: return@launch
+            if (!unchanged()) return@launch
+            // A later draft always wins, even if it was typed just after the database committed the response.
+            draftTranslation.update { if (it[id] == requestTarget) it - id else it }
+            if (after.translatedText != before.translatedText) {
                 record(Edit(undo = { putTexts(before) }, redo = { putTexts(after) }))
             }
         } finally {

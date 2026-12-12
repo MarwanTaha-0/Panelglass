@@ -332,7 +332,10 @@ class StudioTranslator @Inject constructor(
      * Translates one bubble again (its source text may have been corrected), with the page's earlier bubbles as
      * context. Waits for a chapter run in progress (one model at a time). Returns the failure, or null.
      */
-    suspend fun retranslateBubble(bubbleId: Long, pageId: Long): EngineFailure? = one.withLock {
+    suspend fun retranslateBubble(
+        bubbleId: Long, pageId: Long, stillWanted: () -> Boolean = { true },
+        onApplied: (before: Bubble, after: Bubble) -> Unit = { _, _ -> },
+    ): EngineFailure? = one.withLock {
         val page = repo.getPage(pageId) ?: return@withLock null
         val all = repo.bubbleList(pageId).filter { !it.ignored }
         val bubble = all.firstOrNull { it.id == bubbleId } ?: return@withLock null
@@ -354,7 +357,9 @@ class StudioTranslator @Inject constructor(
             } else bubble
             val translated = applied(input, out, 0, loaded.scale)
             if (translated.translatedText.isBlank()) return@withLock EngineFailure.Unavailable(cfg.engineId, NO_BUBBLE_TRANSLATION)
-            repo.saveTranslation(page, listOf(translated))
+            val (beforeWrite, afterWrite) = repo.applyBubbleRetranslation(bubble, translated, stillWanted)
+                ?: return@withLock EngineFailure.Unavailable(cfg.engineId, BUBBLE_EDIT_CHANGED)
+            onApplied(beforeWrite, afterWrite)
             null
         } catch (e: EngineException) {
             e.failure
@@ -823,6 +828,7 @@ class StudioTranslator @Inject constructor(
     companion object {
         /** A re-read replaces the bubbles, so what was made from the old ones goes too. */
         private val CLEARED_BY_READING = setOf(StudioStage.DETECTED, StudioStage.READ, StudioStage.TRANSLATED, StudioStage.CLEANED, StudioStage.REVIEWED)
+        const val BUBBLE_EDIT_CHANGED = "Bubble changed while translating"
         const val NO_BUBBLE_TRANSLATION = "No replacement translation returned"
         const val UNREADABLE_PAGE = "Unreadable page"
 
