@@ -734,6 +734,9 @@
     <string name="set_group_reading">Lecture et Studio</string>
     <string name="set_group_app">Application</string>
     <string name="set_page_engine">Moteur et clés</string>
+    <!-- The two engine choices: the one the reader translates pages with, and the one a Studio batch uses. -->
+    <string name="set_engine_browsing">Moteur préféré pour la navigation</string>
+    <string name="set_engine_batches">Moteur préféré pour les lots</string>
     <string name="set_page_languages">Langues, notes et effets sonores</string>
     <string name="set_page_languages_short">Langues et notes</string>
     <string name="set_page_languages_sub">%1$s → %2$s · effets : %3$s</string>

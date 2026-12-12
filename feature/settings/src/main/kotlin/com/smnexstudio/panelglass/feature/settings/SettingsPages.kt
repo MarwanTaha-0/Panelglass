@@ -78,6 +78,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.widthIn
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
+import com.smnexstudio.panelglass.core.ui.EnginePickerSheet
+import com.smnexstudio.panelglass.core.ui.KeyedEngineState
 import com.smnexstudio.panelglass.core.data.export.ExportFolders
 import com.smnexstudio.panelglass.core.engine.PromptParts
 import com.smnexstudio.panelglass.core.model.ContextMode
@@ -89,6 +91,7 @@ import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.ModelState
 import com.smnexstudio.panelglass.core.model.QwenBackend
 import com.smnexstudio.panelglass.core.model.SaveFormat
+import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.runsOnCpu
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.model.TranslationNotes
@@ -157,8 +160,9 @@ internal fun SettingsPageContent(
  * its model and Custom AI's address, read-only; Edit opens the key sheet, which checks the address and asks before a
  * saved key goes to a new host.
  *
- * The discs select the engine a page he opens is read with - the browsing choice. The batch choice is not set from
- * here.
+ * Two engines are chosen here, each with its own row and its own picker above the list: the one the reader translates
+ * pages with, and the one a Studio batch translates with. The discs below select the browsing one, which is the engine
+ * a page he opens is read with; the batch choice is the second row, and nothing else sets it.
  */
 @Composable
 private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: (() -> Unit)?) {
@@ -167,7 +171,23 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
     val packs by vm.packState.collectAsStateWithLifecycle()
     val tryState by vm.tryState.collectAsStateWithLifecycle()
     var openCloud by rememberSaveable { mutableStateOf<EngineId?>(null) }
+    // Which of the two choices is being picked; null while no picker is open.
+    var picking by remember { mutableStateOf<EngineTarget?>(null) }
+    val ready = vm.localModels.mapNotNull { m -> m.engineId.takeIf { vm.modelStates[m]?.value is ModelState.Ready } }.toSet()
     SettingsPageFrame(pageTitle(SettingsPage.ENGINE), onBack) {
+        SectionLabel(stringResource(UiR.string.settings_translation_model))
+        TokenCard(Modifier.padding(horizontal = 16.dp)) {
+            ValueRow(
+                stringResource(UiR.string.set_engine_browsing), engineValue(s, EngineTarget.BROWSING),
+                onClick = { picking = EngineTarget.BROWSING },
+            )
+            CardDivider()
+            ValueRow(
+                stringResource(UiR.string.set_engine_batches), engineValue(s, EngineTarget.BATCHES),
+                onClick = { picking = EngineTarget.BATCHES },
+            )
+        }
+
         SectionLabel(stringResource(UiR.string.set_engines_device))
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
             val all = com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore.ALL_TAGS
@@ -236,6 +256,35 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
         }
         PageNote(stringResource(UiR.string.settings_keys_note))
     }
+
+    // The picker for whichever of the two choices was tapped. Its own sheet, so each choice is picked on its own.
+    picking?.let { target ->
+        val selected = if (target == EngineTarget.BROWSING) s.readerEngineId else s.batchEngineId
+        EnginePickerSheet(
+            selected = selected,
+            keyed = { e -> KeyedEngineState(hasKey = e in keys, model = s.modelFor(e)) },
+            onSelect = { e -> vm.selectEngine(target, e) },
+            onNeedsKey = { e -> vm.selectEngine(target, e) },
+            onDismiss = { picking = null },
+            onConfigure = { e -> picking = null; sheets.keyFor = e },
+            hidden = vm.hiddenEngines,
+            ready = ready,
+        )
+    }
+}
+
+/**
+ * One of the two engine choices as its row shows it: the engine's name, and the model it runs when it has one. The row
+ * is the picker's door, so what it says is what a page (or a batch) will translate with.
+ */
+@Composable
+private fun engineValue(s: Settings, target: EngineTarget): String {
+    val id = when (target) {
+        EngineTarget.BROWSING -> s.readerEngineId
+        EngineTarget.BATCHES -> s.batchEngineId
+    }
+    val model = if (id.hasModel) s.modelFor(id).takeIf { it.isNotBlank() } else null
+    return listOfNotNull(id.uiName(), model).joinToString(" · ")
 }
 
 /** An on-device model's line under its name, by its download state. */

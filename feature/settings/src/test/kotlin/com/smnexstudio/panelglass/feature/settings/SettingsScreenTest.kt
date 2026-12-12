@@ -297,9 +297,23 @@ class SettingsScreenTest {
         compose.onNodeWithText(EngineId.QWEN15_LOCAL.uiName(context)).assertHasNoClickAction()
         compose.onNodeWithContentDescription(EngineId.QWEN15_LOCAL.uiName(context)).tap()
         eventually { current().readerEngineId == EngineId.QWEN15_LOCAL }
-        assertEquals(EngineId.GOOGLE, current().batchEngineId, "a disc never sets the batch engine")
+        assertEquals("a disc never sets the batch engine", EngineId.GOOGLE, current().batchEngineId)
     }
 
+    /**
+     * Both engine choices are on the page under their own names, and the batch one has its own picker: picking there
+     * moves the batch engine and leaves the engine the reader translates with where it was.
+     */
+    @Test fun theBatchEngineHasItsOwnRowAndPicker() {
+        screen()
+        open(UiR.string.set_page_engine)
+        assertTrue(shown(s(UiR.string.set_engine_browsing)))
+        assertTrue(shown(s(UiR.string.set_engine_batches)))
+        clickableWithText(s(UiR.string.set_engine_batches)).tap()
+        compose.onNodeWithContentDescription(s(UiR.string.cd_select_engine, EngineId.QWEN15_LOCAL.uiName(context))).tap()
+        eventually { current().batchEngineId == EngineId.QWEN15_LOCAL }
+        assertEquals("the reader's engine is not touched", EngineId.GOOGLE, current().readerEngineId)
+    }
 
     /** A cloud engine's name opens its setup and closes it again, selecting nothing and asking for no key. */
     @Test fun aCloudEnginesNameOpensItsSetupWithoutSelectingIt() {

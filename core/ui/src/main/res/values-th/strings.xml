@@ -718,6 +718,9 @@
     <string name="set_group_reading">การอ่านและสตูดิโอ</string>
     <string name="set_group_app">แอป</string>
     <string name="set_page_engine">เอนจินและคีย์</string>
+    <!-- The two engine choices: the one the reader translates pages with, and the one a Studio batch uses. -->
+    <string name="set_engine_browsing">เอนจินที่ต้องการสำหรับการท่องเว็บ</string>
+    <string name="set_engine_batches">เอนจินที่ต้องการสำหรับชุดงาน</string>
     <string name="set_page_languages">ภาษา บันทึก และเสียงประกอบ</string>
     <string name="set_page_languages_short">ภาษาและบันทึก</string>
     <string name="set_page_languages_sub">%1$s → %2$s · เสียงประกอบ: %3$s</string>

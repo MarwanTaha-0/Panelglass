@@ -718,6 +718,9 @@
     <string name="set_group_reading">読書とスタジオ</string>
     <string name="set_group_app">アプリ</string>
     <string name="set_page_engine">エンジンとキー</string>
+    <!-- The two engine choices: the one the reader translates pages with, and the one a Studio batch uses. -->
+    <string name="set_engine_browsing">閲覧用の優先エンジン</string>
+    <string name="set_engine_batches">バッチ用の優先エンジン</string>
     <string name="set_page_languages">言語・メモ・効果音</string>
     <string name="set_page_languages_short">言語とメモ</string>
     <string name="set_page_languages_sub">%1$s → %2$s · 効果音：%3$s</string>

@@ -121,9 +121,9 @@ class SettingsViewModelTest {
         val vm = vm()
         vm.selectEngine(EngineTarget.BATCHES, EngineId.QWEN15_LOCAL).join()
         batchEngineBecomes(EngineId.QWEN15_LOCAL)
-        assertEquals(EngineId.GOOGLE, settings.current().readerEngineId, "the reader's engine is untouched")
+        assertEquals("the reader's engine is untouched", EngineId.GOOGLE, settings.current().readerEngineId)
         vm.selectEngine(EngineTarget.BROWSING, EngineId.GOOGLE).join()
-        assertEquals(EngineId.QWEN15_LOCAL, settings.current().batchEngineId, "the batch engine is untouched")
+        assertEquals("the batch engine is untouched", EngineId.QWEN15_LOCAL, settings.current().batchEngineId)
     }
 
     /** A keyed batch engine with no key asks for the key, and saving it completes the batch choice, not the browsing one. */
@@ -133,14 +133,14 @@ class SettingsViewModelTest {
         assertEquals(EngineId.GEMINI, vm.needsKey.value)
         vm.saveEngineConfig(EngineId.GEMINI, "invented-key", "gemini-flash-latest")
         batchEngineBecomes(EngineId.GEMINI)
-        assertEquals(EngineId.GOOGLE, settings.current().readerEngineId, "saving a key does not move the reader's engine")
+        assertEquals("saving a key does not move the reader's engine", EngineId.GOOGLE, settings.current().readerEngineId)
     }
 
     /** Try answers about the choice he picked last: the batch engine can be checked without changing what the reader uses. */
     @Test fun theTryBoxTestsTheChoiceLastPicked() = runBlocking<Unit> {
         val vm = vm()
         vm.setTryInput("invented line")
-        assertEquals(EngineTarget.BROWSING, vm.tryTarget, "browsing until he picks anything")
+        assertEquals("browsing until he picks anything", EngineTarget.BROWSING, vm.tryTarget)
         vm.tryTranslate()
         withTimeout(5_000) { vm.tryState.first { !it.running && it.output != null } }
 

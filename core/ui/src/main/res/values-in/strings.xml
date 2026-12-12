@@ -718,6 +718,9 @@
     <string name="set_group_reading">Membaca &amp; Studio</string>
     <string name="set_group_app">Aplikasi</string>
     <string name="set_page_engine">Mesin &amp; kunci</string>
+    <!-- The two engine choices: the one the reader translates pages with, and the one a Studio batch uses. -->
+    <string name="set_engine_browsing">Mesin pilihan untuk penjelajahan</string>
+    <string name="set_engine_batches">Mesin pilihan untuk batch</string>
     <string name="set_page_languages">Bahasa, catatan &amp; efek suara</string>
     <string name="set_page_languages_short">Bahasa &amp; catatan</string>
     <string name="set_page_languages_sub">%1$s → %2$s · efek suara: %3$s</string>
