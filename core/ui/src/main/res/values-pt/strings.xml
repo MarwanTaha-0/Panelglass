@@ -559,6 +559,8 @@
     <string name="studio_cover_web">Resultados de pesquisa da web</string>
     <string name="studio_cover_pages">Das suas páginas</string>
     <string name="studio_cover_none_found">Nada encontrado com %1$s. Estas são as páginas da pasta.</string>
+    <string name="studio_remove_cover_title">Remover a capa personalizada?</string>
+    <string name="studio_remove_cover_message">A capa personalizada será apagada. A primeira página será usada como capa.</string>
     <string name="studio_cover_none">Sem capa</string>
     <string name="studio_cover_web_loading">Procurando capas…</string>
     <string name="studio_cover_web_failed">Não foi possível alcançar o AniList, o MangaDex ou a busca de imagens</string>

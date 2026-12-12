@@ -547,6 +547,8 @@
     <string name="studio_cover_web">來自網路的搜尋結果</string>
     <string name="studio_cover_pages">來自作品頁面</string>
     <string name="studio_cover_none_found">找不到名為 %1$s 的條目。以下是資料夾中的頁面。</string>
+    <string name="studio_remove_cover_title">刪除自訂封面？</string>
+    <string name="studio_remove_cover_message">自訂封面將被刪除，改用第一頁作為封面。</string>
     <string name="studio_cover_none">不要封面</string>
     <string name="studio_cover_web_loading">正在尋找封面…</string>
     <string name="studio_cover_web_failed">無法連線 AniList、MangaDex 或圖片搜尋</string>

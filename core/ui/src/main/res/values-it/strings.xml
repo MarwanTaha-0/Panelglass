@@ -559,6 +559,8 @@
     <string name="studio_cover_web">Risultati di ricerca dal web</string>
     <string name="studio_cover_pages">Dalle sue pagine</string>
     <string name="studio_cover_none_found">Niente trovato con %1$s. Queste sono le pagine della cartella.</string>
+    <string name="studio_remove_cover_title">Eliminare la copertina personalizzata?</string>
+    <string name="studio_remove_cover_message">La copertina personalizzata sarà eliminata. La prima pagina sarà usata come copertina.</string>
     <string name="studio_cover_none">Senza copertina</string>
     <string name="studio_cover_web_loading">Cerco copertine…</string>
     <string name="studio_cover_web_failed">AniList, MangaDex e la ricerca immagini non raggiungibili</string>

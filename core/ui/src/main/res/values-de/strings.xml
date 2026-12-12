@@ -559,6 +559,8 @@
     <string name="studio_cover_web">Suchergebnisse aus dem Netz</string>
     <string name="studio_cover_pages">Aus den Seiten</string>
     <string name="studio_cover_none_found">Nichts unter %1$s gefunden. Das sind die Seiten aus dem Ordner.</string>
+    <string name="studio_remove_cover_title">Eigenes Cover entfernen?</string>
+    <string name="studio_remove_cover_message">Das eigene Cover wird gelöscht. Die erste Seite wird stattdessen als Cover verwendet.</string>
     <string name="studio_cover_none">Kein Cover</string>
     <string name="studio_cover_web_loading">Suche Cover…</string>
     <string name="studio_cover_web_failed">AniList, MangaDex und die Bildersuche nicht erreichbar</string>
