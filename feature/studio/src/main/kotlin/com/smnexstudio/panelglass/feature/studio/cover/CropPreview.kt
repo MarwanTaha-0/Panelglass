@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
@@ -35,13 +36,16 @@ import kotlin.math.roundToInt
 @Composable
 internal fun CropPreview(bmp: Bitmap?, biasX: Float, biasY: Float, onBias: (Float, Float) -> Unit, modifier: Modifier, draggable: Boolean = true) {
     val image = remember(bmp) { bmp?.asImageBitmap() }
+    val latestBiasX by rememberUpdatedState(biasX)
+    val latestBiasY by rememberUpdatedState(biasY)
+    val onCurrentBias by rememberUpdatedState(onBias)
     Box(
         modifier.clip(RoundedCornerShape(12.dp)).background(Tokens.Border)
             .pointerInput(bmp, draggable) {
                 if (!draggable) return@pointerInput
-                var bx = biasX
-                var by = biasY
-                detectDragGestures(onDragStart = { bx = biasX; by = biasY }) { change, d ->
+                var bx = 0f
+                var by = 0f
+                detectDragGestures(onDragStart = { bx = latestBiasX; by = latestBiasY }) { change, d ->
                     change.consume()
                     val b = bmp ?: return@detectDragGestures
                     val w = CoverCrop.window(b.width, b.height, 0f, 0f)
@@ -50,7 +54,7 @@ internal fun CropPreview(bmp: Bitmap?, biasX: Float, biasY: Float, onBias: (Floa
                     val roomY = (b.height - (w[3] - w[1])).toFloat() / (w[3] - w[1]) * this.size.height
                     if (roomX > 0f) bx = (bx - d.x * 2f / roomX).coerceIn(-1f, 1f)
                     if (roomY > 0f) by = (by - d.y * 2f / roomY).coerceIn(-1f, 1f)
-                    onBias(bx, by)
+                    onCurrentBias(bx, by)
                 }
             },
     ) {

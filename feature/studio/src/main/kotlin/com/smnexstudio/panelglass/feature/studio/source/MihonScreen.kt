@@ -81,6 +81,10 @@ import kotlinx.coroutines.withContext
 import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.ui.bidiIsolated
 
+/** A notification can ask while the progress sheet is tucked away. */
+internal fun showMihonProgressSheet(hasProgress: Boolean, open: Boolean, cancelAsked: Boolean): Boolean =
+    hasProgress && (open || cancelAsked)
+
 /**
  * The Mihon folder: pick it once, then see the series it holds and, inside a series, its chapters in the order they
  * are read. Read-only throughout — the screen names the folder, rescans it, and can forget it, and the grant it holds
@@ -154,7 +158,8 @@ fun MihonScreen(
 
     // Any of this screen's own sheets. The sheets are drawn inside this screen rather than in windows of their own, so
     // while one is up the content it covers leaves the semantics tree and a swipe cannot land on a control behind it.
-    val sheetUp = (progress != null && showProgress) || starting != null || gate.isNotEmpty() || folderChoice != null ||
+    val progressSheetUp = showMihonProgressSheet(progress != null, showProgress, cancelAsk)
+    val sheetUp = progressSheetUp || starting != null || gate.isNotEmpty() || folderChoice != null ||
         (batching && open != null) || (problemsOpen && problems.isNotEmpty())
 
     // The problems sheet is drawn only while it holds a row, so the last Skip (or a retry that takes the last row) leaves
@@ -225,7 +230,7 @@ fun MihonScreen(
         // put away to look at the folder, and the line it leaves brings it back.
         val shown = progress
         if (shown != null) {
-            if (showProgress) {
+            if (progressSheetUp) {
                 // The cancel asks in place of the progress sheet rather than on top of it: one question at a time, and
                 // the sheet he was looking at comes back if he keeps the batch running. "Done" asks the same way when
                 // the batch still holds chapters, because the record it would drop is the only way back to them.
