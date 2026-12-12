@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -434,12 +435,32 @@ class ReviewPanelsTest {
         assertEquals(listOf("select 3"), events)
     }
 
+    @Test fun fillIsDisabledWhenTheSelectedBubbleCannotRenderIt() {
+        var selection by mutableStateOf(bubble(1, kind = RegionKind.SFX))
+        var translation by mutableStateOf("Boom")
+        compose.setContent {
+            ToolRow(
+                tool = Tool.NONE, tab = EditorTab.BUBBLE, hasSelection = true,
+                canFill = reviewFillAvailable(selection, translation), onEditor = {},
+                onText = {}, onFill = {}, onReshape = {}, onBrush = {}, onAdd = {},
+            )
+        }
+        val fill = compose.onNodeWithContentDescription(s(UiR.string.studio_tool_fill))
+        fill.assertIsNotEnabled()
+        compose.runOnIdle { selection = bubble(2, ignored = true) }
+        fill.assertIsNotEnabled()
+        compose.runOnIdle { selection = bubble(3); translation = " " }
+        fill.assertIsNotEnabled()
+        compose.runOnIdle { translation = "Visible draft" }
+        fill.assertIsEnabled()
+    }
+
     @Test fun translationToolRequestsBubbleFromProofreadOrAnOpenTool() {
         var selectedTool by mutableStateOf(Tool.NONE)
         var tab by mutableStateOf(EditorTab.PROOFREAD)
         compose.setContent {
             ToolRow(
-                tool = selectedTool, tab = tab, hasSelection = true,
+                tool = selectedTool, tab = tab, hasSelection = true, canFill = true,
                 onEditor = { selectedTool = Tool.NONE; tab = it; events += "editor $it" },
                 onText = { selectedTool = Tool.TEXT }, onFill = {}, onReshape = {}, onBrush = {}, onAdd = {},
             )
