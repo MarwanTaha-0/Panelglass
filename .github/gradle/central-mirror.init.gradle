@@ -1,0 +1,41 @@
+// Google's mirror of Maven Central, in front of Central itself.
+//
+// Maven Central rate-limits per client IP, and a GitHub-hosted runner shares its egress IPs with every other job on
+// GitHub: a runner can be over the limit before this build asks for anything. Retrying makes it worse - Sonatype says so
+// in its own FAQ - so the traffic goes somewhere else instead.
+//
+// This is an init script, not a repository block in the build: it runs before the build's own settings, so it covers
+// pluginManagement, dependencyResolutionManagement, buildscript and project repositories whatever the build declares.
+// Central stays last, not removed: the mirror is refreshed about once a day, so a dependency published in the last
+// twenty-four hours can 404 there and needs a way through.
+
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def MIRROR_NAME = 'centralMirror'
+
+def putMirrorFirst = { repos ->
+    if (repos == null) return
+    def existing = repos.findByName(MIRROR_NAME)
+    if (existing != null) return
+    def m = repos.maven { repo ->
+        repo.name = MIRROR_NAME
+        repo.url = mirror
+    }
+    // addFirst, because the first repository that answers wins: the point is to ask the mirror before Central, and to
+    // sit in front of the plugin portal too, which 303-redirects to Central for everything it does not host itself.
+    repos.remove(m)
+    repos.addFirst(m)
+}
+
+settingsEvaluated { settings ->
+    putMirrorFirst(settings.pluginManagement.repositories)
+    // Not every build declares these; a settings file with no dependencyResolutionManagement is normal.
+    try {
+        putMirrorFirst(settings.dependencyResolutionManagement.repositories)
+    } catch (ignored) {
+    }
+}
+
+allprojects { p ->
+    putMirrorFirst(p.buildscript.repositories)
+    putMirrorFirst(p.repositories)
+}

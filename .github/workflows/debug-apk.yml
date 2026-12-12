@@ -44,6 +44,13 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      # Maven Central rate-limits per client IP and a GitHub runner shares its egress with every other job on GitHub, so
+      # this build can be over the limit before it asks for anything. Retries make it worse (Sonatype's FAQ says so); the
+      # traffic goes to Google's mirror of Central instead, with Central left last as a fallback. See the init script.
+      - name: Point Maven Central at Google's mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp .github/gradle/central-mirror.init.gradle ~/.gradle/init.d/
 
       - uses: gradle/actions/setup-gradle@v4
 
@@ -124,6 +131,13 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      # Maven Central rate-limits per client IP and a GitHub runner shares its egress with every other job on GitHub, so
+      # this build can be over the limit before it asks for anything. Retries make it worse (Sonatype's FAQ says so); the
+      # traffic goes to Google's mirror of Central instead, with Central left last as a fallback. See the init script.
+      - name: Point Maven Central at Google's mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp .github/gradle/central-mirror.init.gradle ~/.gradle/init.d/
 
       # cache-read-only is false here on purpose: this is the job that writes the cache the others read.
       - uses: gradle/actions/setup-gradle@v4
@@ -214,6 +228,13 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      # Maven Central rate-limits per client IP and a GitHub runner shares its egress with every other job on GitHub, so
+      # this build can be over the limit before it asks for anything. Retries make it worse (Sonatype's FAQ says so); the
+      # traffic goes to Google's mirror of Central instead, with Central left last as a fallback. See the init script.
+      - name: Point Maven Central at Google's mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp .github/gradle/central-mirror.init.gradle ~/.gradle/init.d/
 
       - uses: gradle/actions/setup-gradle@v4
 
@@ -410,6 +431,13 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      # Maven Central rate-limits per client IP and a GitHub runner shares its egress with every other job on GitHub, so
+      # this build can be over the limit before it asks for anything. Retries make it worse (Sonatype's FAQ says so); the
+      # traffic goes to Google's mirror of Central instead, with Central left last as a fallback. See the init script.
+      - name: Point Maven Central at Google's mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp .github/gradle/central-mirror.init.gradle ~/.gradle/init.d/
 
       - uses: gradle/actions/setup-gradle@v4
         if: steps.ui.outputs.changed == 'true'

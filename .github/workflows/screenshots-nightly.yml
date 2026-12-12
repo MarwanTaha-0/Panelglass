@@ -31,6 +31,13 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      # The same mirror the push jobs use: Maven Central rate-limits per client IP, and a runner shares its egress with
+      # every other job on GitHub.
+      - name: Point Maven Central at Google's mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp .github/gradle/central-mirror.init.gradle ~/.gradle/init.d/
+
       - uses: gradle/actions/setup-gradle@v4
 
       # The same jar cache the push jobs keep, for the same reason: the draw step is the one that has lost runs to a 429
