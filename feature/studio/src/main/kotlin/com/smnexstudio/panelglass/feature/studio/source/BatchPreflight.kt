@@ -178,9 +178,10 @@ object BatchPreflight {
 
     /** The answer that runs the batch without asking again, or null when the row has to be answered by a person. */
     fun recommended(question: Question): Option? = when (question) {
-        is Question.SeriesFolderAmbiguous -> options(question).firstOrNull()
         is Question.CoverChoice -> null
-        else -> options(question).firstOrNull()?.takeIf { it !is Option.DeleteForever }
+        // Only what the sheet can actually offer: an answer nobody can pick used to be pre-selected here, so a blocking
+        // question could point at it and leave Start disabled with nothing to choose.
+        else -> options(question).firstOrNull { wired(it) && it !is Option.DeleteForever }
     }
 
     /**
