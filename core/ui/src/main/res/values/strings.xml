@@ -442,6 +442,7 @@
     <string name="studio_layer_original">Original</string>
     <string name="studio_layer_clean">Clean</string>
     <string name="studio_layer_final">Final</string>
+    <string name="studio_layer_showing_instead">Not ready. Showing %1$s.</string>
     <string name="studio_tool_text">Text style</string>
     <string name="studio_tool_fill">Bubble fill</string>
     <string name="studio_tool_reshape">Reshape</string>

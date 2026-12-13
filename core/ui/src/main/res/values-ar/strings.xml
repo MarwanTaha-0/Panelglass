@@ -417,6 +417,7 @@
     <string name="studio_layer_original">الأصل</string>
     <string name="studio_layer_clean">منظفة</string>
     <string name="studio_layer_final">النهائية</string>
+    <string name="studio_layer_showing_instead">الطبقة لسه مش جاهزة. ظاهر دلوقتي: %1$s.</string>
     <string name="studio_tool_text">نمط النص</string>
     <string name="studio_tool_fill">تعبئة الفقاعة</string>
     <string name="studio_tool_reshape">تغيير الشكل</string>

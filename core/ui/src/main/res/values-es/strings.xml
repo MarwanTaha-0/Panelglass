@@ -369,6 +369,7 @@
     <string name="studio_draw_box_hint">Arrastra un recuadro alrededor del texto que faltó.</string>
     <string name="studio_draw_box_too_small">Ese recuadro es muy pequeño. Dibuja uno más grande alrededor del texto.</string>
     <string name="studio_brush_write_failed">No se pudo guardar el cambio de pincel. Se mantienen los trazos guardados por última vez.</string>
+    <string name="studio_layer_showing_instead">Aún no está listo. Se muestra %1$s.</string>
     <string name="studio_previous_page">Página anterior</string>
     <string name="studio_next_page">Página siguiente</string>
     <string name="studio_page_of">Página %1$d de %2$d</string>

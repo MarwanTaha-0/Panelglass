@@ -369,6 +369,7 @@
     <string name="studio_draw_box_hint">Ziehe einen Rahmen um den fehlenden Text.</string>
     <string name="studio_draw_box_too_small">Der Rahmen ist zu klein. Ziehe einen größeren um den Text.</string>
     <string name="studio_brush_write_failed">Die Pinseländerung konnte nicht gespeichert werden. Die zuletzt gespeicherten Striche bleiben erhalten.</string>
+    <string name="studio_layer_showing_instead">Noch nicht fertig. Angezeigt wird %1$s.</string>
     <string name="studio_previous_page">Vorherige Seite</string>
     <string name="studio_next_page">Nächste Seite</string>
     <string name="studio_page_of">Seite %1$d von %2$d</string>
