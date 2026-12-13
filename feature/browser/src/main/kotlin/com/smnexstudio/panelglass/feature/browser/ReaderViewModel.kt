@@ -677,7 +677,8 @@ class ReaderViewModel @Inject constructor(
      */
     private suspend fun hiddenPageImage(identity: String): PageImage? {
         val url = pageImageUrl(identity) ?: return null
-        val size = withContext(Dispatchers.Main) { web?.let { it.width to it.height } } ?: return null
+        val size = lastViewport.takeIf { it.first > 0 && it.second > 0 }
+            ?: withContext(Dispatchers.Main) { web?.let { it.width to it.height } } ?: return null
         if (size.first <= 0 || size.second <= 0) return null
         val render = renderPrepared(url, size.first, size.second) ?: return null
         if (offscreenRenderUsable(identity, render.visibility, render.text)) return PageImage(render.bitmap, drawnHidden = true)
@@ -764,7 +765,11 @@ class ReaderViewModel @Inject constructor(
                         prefetchScaleKey(it.scale) == prefetchScaleKey(_zoom.value)
                 }
                 if (sample != null) prepareAfterViewport(sample.cfg, sample.identity, sample.scale, sample.text)
-                else if (_screen.value.active) translateViewport()
+                else if (_screen.value.active && capture != null) {
+                    // Cache hits do not carry translated text, and previously drawn patches mask these regions.
+                    // One fresh viewport is needed to obtain real comparison text for the requested proof.
+                    retranslateScreen(checkNotNull(capture))
+                }
             }
         }
     }

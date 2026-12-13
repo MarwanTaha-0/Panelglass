@@ -166,7 +166,12 @@ class ReaderPrepareAheadStopsOnStopTest {
         vm.startScreen { capture(pages[0]) }
         pumpUntil("the offer for the no-fetch site") { vm.prefetchWhy.value == PrefetchWhy.CANNOT_FETCH }
         vm.askHiddenWindow()
-        pumpUntil("the first hidden render to enter its proof") { rendered == listOf(pages[0]) }
+        pumpUntil("hidden proof to start or report failure") {
+            rendered.isNotEmpty() || vm.prefetchWhy.value in setOf(PrefetchWhy.HIDDEN_FAILED, PrefetchWhy.UNCHECKED,
+                PrefetchWhy.NO_CURRENT_IMAGE, PrefetchWhy.PAGE_FAILED, PrefetchWhy.CANNOT_FETCH)
+        }
+        assertEquals("first proof: status=${vm.prefetchWhy.value}, verdicts=${vm.settings.value.prefetchChecks}, " +
+            "offers=${vm.hiddenWindowOffer()}, engineCalls=${rig.runner.calls}", listOf(pages[0]), rendered)
         assertEquals(PrefetchWhy.CHECK_PENDING, vm.prefetchWhy.value)
         letProofFinish.complete(Unit)
         pumpUntil("the next page to be prepared without scrolling again") {
