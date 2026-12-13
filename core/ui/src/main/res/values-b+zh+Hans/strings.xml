@@ -358,6 +358,7 @@
     <string name="studio_not_read">尚未识别</string>
     <string name="studio_no_bubble_translation">没有返回新的译文。已保留原有文字。</string>
     <string name="studio_bubble_edit_changed">翻译期间这个气泡有了改动。已保留你的修改。</string>
+    <string name="studio_clean_input_changed">清理这一页时，有音效被改动。这一页需要重新清理。</string>
     <string name="studio_add_bubble">添加气泡</string>
     <string name="studio_draw_box_hint">拖动框住被遗漏的文字。</string>
     <string name="studio_draw_box_too_small">这个框太小了。请在文字周围画一个更大的框。</string>

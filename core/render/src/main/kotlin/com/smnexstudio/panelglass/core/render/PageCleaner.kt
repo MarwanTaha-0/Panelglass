@@ -7,7 +7,6 @@ import com.smnexstudio.panelglass.core.model.BrushStroke
 import com.smnexstudio.panelglass.core.model.GlyphMask
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.RegionKind
-import com.smnexstudio.panelglass.core.model.SfxEditMode
 import com.smnexstudio.panelglass.core.model.TextRegion
 import com.smnexstudio.panelglass.core.ocr.Inpainter
 import com.smnexstudio.panelglass.core.ocr.raster.Raster
@@ -70,7 +69,7 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
 
     /** Dismissed bubbles and sound effects not set to Replace keep their original pixels. */
     fun cleans(b: Bubble): Boolean =
-        !b.ignored && b.polygon.size >= 3 && (b.kind != RegionKind.SFX || b.sfx?.mode == SfxEditMode.REPLACE)
+        !b.ignored && b.polygon.size >= 3 && (b.kind != RegionKind.SFX || b.replacesSfxArt)
 
     private fun cleanBubble(out: Raster, b: Bubble) {
         val poly = b.polygon

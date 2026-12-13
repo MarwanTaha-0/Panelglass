@@ -185,6 +185,7 @@ class ReviewViewModel @Inject constructor(
     val tiles = MutableStateFlow<PageTiles?>(null)
     /** The clean layer's, when the page has one. */
     val cleanTiles = MutableStateFlow<PageTiles?>(null)
+    val currentClean = MutableStateFlow<Long?>(null)
     /** The lettered page, rendered from the clean layer's base as the bubbles change. */
     val finalTiles = MutableStateFlow<PageTiles?>(null)
     /** A clean layer is being rebuilt. */
@@ -247,12 +248,14 @@ class ReviewViewModel @Inject constructor(
         viewModelScope.launch {
             var shownFor: Long? = null
             page.map { p -> p?.let { Triple(it.id, it.file, StudioStage.CLEANED in it.stages) } }.distinctUntilChanged().collectLatest { key ->
+                currentClean.value = null
                 if (key != null && !key.third && key.first == shownFor) return@collectLatest
                 val opened = if (key == null || !key.third) null else withContext(Dispatchers.IO) {
                     repo.files.file(StudioFiles.layer(key.second, StudioFiles.CLEAN)).takeIf { it.isFile }?.let { PageTiles.open(it, tileBudget) }
                 }
                 val old = cleanTiles.value
                 cleanTiles.value = opened
+                currentClean.value = key?.first?.takeIf { opened != null }
                 shownFor = key?.first
                 if (old != null && old !== opened) recycleLater(listOf(old))
             }
@@ -264,7 +267,7 @@ class ReviewViewModel @Inject constructor(
                 // A page cleaned before balloons were traced (their shape still the detected rectangle) is cleaned again
                 // once, which traces them: fill, border and text then follow each balloon.
                 val untraced = repo.bubbleList(p.id).any { com.smnexstudio.panelglass.feature.studio.translate.mayTraceBalloon(it) }
-                if (StudioStage.CLEANED !in p.stages || untraced) scheduleClean(p.id)
+                if (translator.needsCurrentClean(p) || untraced) scheduleClean(p.id)
             }
         }
         // The Final layer follows every change: bubbles, unsaved text, style and shape, the clean layer, the target language.
@@ -402,6 +405,7 @@ class ReviewViewModel @Inject constructor(
             translationOwner = if (tr != b.translatedText) TranslationOwner.EDITED else b.translationOwner,
         )
         repo.updateBubble(after)
+        if (b.replacesSfxArt != after.replacesSfxArt && page.value?.id == b.pageId) scheduleClean(b.pageId)
         if (record) record(Edit(undo = { putTexts(b) }, redo = { putTexts(after) }))
     }
 

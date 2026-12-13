@@ -365,6 +365,7 @@
     <string name="studio_not_read">Non ancora letta</string>
     <string name="studio_no_bubble_translation">Non è arrivata una nuova traduzione. Il testo esistente è stato mantenuto.</string>
     <string name="studio_bubble_edit_changed">Il fumetto è cambiato durante la traduzione. Le tue modifiche sono state mantenute.</string>
+    <string name="studio_clean_input_changed">Un effetto sonoro è cambiato mentre la pagina veniva pulita. La pagina va pulita di nuovo.</string>
     <string name="studio_add_bubble">Aggiungi nuvoletta</string>
     <string name="studio_draw_box_hint">Trascina un riquadro attorno al testo mancato.</string>
     <string name="studio_draw_box_too_small">Quel riquadro è troppo piccolo. Trascinane uno più grande attorno al testo.</string>

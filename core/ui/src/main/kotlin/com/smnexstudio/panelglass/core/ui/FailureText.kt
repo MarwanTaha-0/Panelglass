@@ -88,6 +88,7 @@ private fun knownReason(context: Context, reason: String): String? {
         reason == "Out of memory" -> context.getString(R.string.reason_out_of_memory)
         reason == "Same source and target language" -> context.getString(R.string.reason_same_language)
         reason == "Storage full" -> context.getString(R.string.reason_storage_full)
+        reason == "Sound effect changed while cleaning" -> context.getString(R.string.studio_clean_input_changed)
         reason == "Bubble changed while translating" -> context.getString(R.string.studio_bubble_edit_changed)
         reason == "No replacement translation returned" -> context.getString(R.string.studio_no_bubble_translation)
         reason == "Unreadable page" -> context.getString(R.string.studio_error_unreadable)

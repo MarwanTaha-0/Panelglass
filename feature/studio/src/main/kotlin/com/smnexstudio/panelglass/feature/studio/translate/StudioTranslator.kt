@@ -506,7 +506,7 @@ class StudioTranslator @Inject constructor(
         // just saved are what both of them filter on, and neither pass changes the other's filter.
         val pages = repo.pageList(chapterId)
         val toTranslate = pages.count { StudioStage.TRANSLATED !in it.stages }
-        val toClean = pages.filter { StudioStage.DETECTED in it.stages && StudioStage.CLEANED !in it.stages }
+        val toClean = pages.filter { StudioStage.DETECTED in it.stages && needsCurrentClean(it) }
         // The context of the pages this run skips: their bubbles in one query for the chapter, not one query per page.
         // A page already translated is not written again by this run, so its bubbles cannot change under the map.
         val skipped = repo.bubblesOfPages(pages.filter { StudioStage.TRANSLATED in it.stages }.map { it.id }).groupBy { it.pageId }
@@ -604,6 +604,9 @@ class StudioTranslator @Inject constructor(
         )
     }
 
+    suspend fun needsCurrentClean(page: StudioPage): Boolean = StudioStage.CLEANED !in page.stages ||
+        withContext(Dispatchers.IO) { !repo.files.file(StudioFiles.layer(page.file, StudioFiles.CLEAN)).isFile }
+
     /**
      * Rebuilds one page's clean layer now (the editor, after a reshape or a brush stroke). Waits for a chapter run in
      * progress. Returns false when the page could not be decoded.
@@ -614,7 +617,7 @@ class StudioTranslator @Inject constructor(
     }
 
     /**
-     * The clean layer: the original with every bubble's text removed and the strokes applied, written as `clean.png`
+     * The clean layer: the original with every bubble's text removed and the strokes applied, written as the current clean-layer file
      * beside the page (through a `.part` file, so a killed write never leaves half a layer), then the page marked
      * [StudioStage.CLEANED]. The latest page row is read again before saving: an edit made meanwhile is kept.
      */
@@ -631,6 +634,7 @@ class StudioTranslator @Inject constructor(
      */
     private suspend fun cleanOff(page: StudioPage): String? {
         val loaded = loadPage(repo.files.file(page.file), settings.current().pagePixelBudget) ?: return UNREADABLE_PAGE
+        val replacedEffects: Set<Long>
         try {
             // Speech balloons still shaped as their detected box take the balloon's own outline first: fill, border,
             // cleaning and text then all follow the bubble, not the rectangle around it. The list is read here once and
@@ -641,6 +645,7 @@ class StudioTranslator @Inject constructor(
                 if (loaded.scale == 1f) b
                 else b.copy(polygon = b.polygon.map { Pt(it.x * loaded.scale, it.y * loaded.scale) }, region = b.region?.let { RegionScale.scale(it, loaded.scale) })
             }
+            replacedEffects = bubbles.filter { it.replacesSfxArt }.map { it.id }.toSet()
             val strokes = StrokeStore.scaled(StrokeStore.read(repo.files.file(StudioFiles.layer(page.file, StudioFiles.STROKES))), loaded.scale)
             val clean = try {
                 stages.clean(loaded.bitmap, bubbles, strokes)
@@ -671,8 +676,11 @@ class StudioTranslator @Inject constructor(
         } finally {
             loaded.bitmap.recycle()
         }
-        val latest = repo.getPage(page.id) ?: return null
-        repo.updatePage(latest.copy(stages = latest.stages + StudioStage.CLEANED))
+        if (!repo.markCleanIfSfxUnchanged(page.id, replacedEffects)) {
+            // Do not give a pending writer's obsolete pixels to review or export, even if the old stage said Cleaned.
+            repo.files.file(StudioFiles.layer(page.file, StudioFiles.CLEAN)).delete()
+            return CLEAN_INPUT_CHANGED
+        }
         return null
     }
 
@@ -829,6 +837,7 @@ class StudioTranslator @Inject constructor(
         /** A re-read replaces the bubbles, so what was made from the old ones goes too. */
         private val CLEARED_BY_READING = setOf(StudioStage.DETECTED, StudioStage.READ, StudioStage.TRANSLATED, StudioStage.CLEANED, StudioStage.REVIEWED)
         const val BUBBLE_EDIT_CHANGED = "Bubble changed while translating"
+        const val CLEAN_INPUT_CHANGED = "Sound effect changed while cleaning"
         const val NO_BUBBLE_TRANSLATION = "No replacement translation returned"
         const val UNREADABLE_PAGE = "Unreadable page"
 

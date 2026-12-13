@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.data.repo
 
 import androidx.room.withTransaction
+import com.smnexstudio.panelglass.core.model.StageRules
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.data.db.ChapterProgress
 import com.smnexstudio.panelglass.core.data.db.ChapterSummary
@@ -555,7 +556,15 @@ class StudioRepository @Inject constructor(
     suspend fun clearStages(chapterId: Long, stages: Set<StudioStage>) = db.withTransaction {
         dao.pages(chapterId).forEach { dao.updatePage(it.copy(stages = it.stages - stages, failed = null)) }
     }
-    suspend fun updateBubble(bubble: Bubble) = dao.updateBubble(bubble)
+    suspend fun updateBubble(bubble: Bubble) = db.withTransaction {
+        val before = dao.bubble(bubble.id) ?: return@withTransaction
+        dao.updateBubble(bubble)
+        if (before.replacesSfxArt != bubble.replacesSfxArt) {
+            dao.page(bubble.pageId)?.let { page ->
+                dao.updatePage(page.copy(stages = StageRules.afterCleanInputChange(page.stages)))
+            }
+        }
+    }
     suspend fun addBubble(bubble: Bubble): Long = dao.insertBubbles(listOf(bubble.copy(id = 0))).single()
     /** Undo/redo restores the same editor identity. An ordinary add still allocates a fresh key. */
     suspend fun restoreBubble(bubble: Bubble) {
@@ -577,8 +586,9 @@ class StudioRepository @Inject constructor(
 
     /** A page's translation: its bubbles' new texts and the page row, in one transaction. */
     suspend fun saveTranslation(page: StudioPage, bubbles: List<Bubble>) = db.withTransaction {
+        val changed = bubbles.any { b -> dao.bubble(b.id)?.replacesSfxArt != b.replacesSfxArt }
         bubbles.forEach { dao.updateBubble(it) }
-        dao.updatePage(page)
+        dao.updatePage(if (changed) page.copy(stages = StageRules.afterCleanInputChange(page.stages)) else page)
     }
 
     /** Do not let an outline computed off-thread replace a later hand edit. */
@@ -587,6 +597,15 @@ class StudioRepository @Inject constructor(
         if (current.polygon == input && current.region?.preserveStudioPolygon == false) {
             dao.updateBubble(current.copy(polygon = outline))
         }
+    }
+
+    /** A clean image made from an older SFX replacement set must not be marked current. */
+    suspend fun markCleanIfSfxUnchanged(pageId: Long, replacedEffects: Set<Long>): Boolean = db.withTransaction {
+        val page = dao.page(pageId) ?: return@withTransaction true
+        val latest = dao.bubbles(pageId).filter { it.replacesSfxArt }.map { it.id }.toSet()
+        if (latest != replacedEffects) return@withTransaction false
+        dao.updatePage(page.copy(stages = page.stages + StudioStage.CLEANED))
+        true
     }
 
     /** Applies only translated fields, preserving the latest layout and styling for the same text input. */
@@ -602,7 +621,7 @@ class StudioRepository @Inject constructor(
                 region = if (latest.region == before.region) after.region else latest.region,
                 sourceFromCrop = if (latest.sourceFromCrop == before.sourceFromCrop) after.sourceFromCrop else latest.sourceFromCrop,
             )
-            dao.updateBubble(saved)
+            updateBubble(saved)
             latest to saved
         }
 
@@ -611,14 +630,16 @@ class StudioRepository @Inject constructor(
         db.withTransaction {
             val page = dao.page(pageId) ?: return@withTransaction emptyList()
             val current = dao.bubbles(pageId).associateByTo(linkedMapOf()) { it.id }
+            var needsClean = false
             for ((before, after) in changes) {
                 if (current[before.id] == before) {
+                    if (before.replacesSfxArt != after.replacesSfxArt) needsClean = true
                     dao.updateBubble(after)
                     current[after.id] = after
                 }
             }
             val stages = if (stage == StudioStage.TRANSLATED) page.stages + StudioStage.TRANSLATED + StudioStage.READ else page.stages + stage
-            dao.updatePage(page.copy(stages = stages, failed = null))
+            dao.updatePage(page.copy(stages = if (needsClean) StageRules.afterCleanInputChange(stages) else stages, failed = null))
             current.values.toList()
         }
 

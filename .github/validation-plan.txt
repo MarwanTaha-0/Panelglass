@@ -1,1 +1,3 @@
+core:ui com.smnexstudio.panelglass.core.ui.StringParityTest
+core:render com.smnexstudio.panelglass.core.render.PageCleanerTest
 feature:studio com.smnexstudio.panelglass.feature.studio.translate.StudioTranslatorTest

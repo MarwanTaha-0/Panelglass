@@ -45,7 +45,7 @@ class RenderedPageComposer @Inject constructor(
     private val renderer: StudioRenderer,
 ) : PageComposer {
     override suspend fun write(page: StudioPage, tgt: Lang, out: OutputStream, quality: PageQuality, content: ExportContent): Boolean {
-        if (StudioStage.DETECTED in page.stages && StudioStage.CLEANED !in page.stages) translator.cleanPage(page.id)
+        if (StudioStage.DETECTED in page.stages && translator.needsCurrentClean(page)) translator.cleanPage(page.id)
         val fresh = repo.getPage(page.id) ?: return false
         val original = repo.files.file(fresh.file)
         val pageW = BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { BitmapFactory.decodeFile(original.path, it) }.outWidth

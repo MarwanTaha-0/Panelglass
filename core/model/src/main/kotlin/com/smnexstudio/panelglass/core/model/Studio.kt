@@ -210,7 +210,12 @@ data class Bubble(
     @ColumnInfo(defaultValue = "'AUTO'") val translationOwner: TranslationOwner = TranslationOwner.AUTO,
     /** True if the engine read the crop rather than local OCR. Cleared by an OCR or a manual source edit. */
     @ColumnInfo(defaultValue = "0") val sourceFromCrop: Boolean = false,
-)
+) {
+    /** Removing the original effect only makes sense while a replacement will actually be drawn. */
+    val replacesSfxArt: Boolean get() = kind == RegionKind.SFX && !ignored && polygon.size >= 3 &&
+        sfx?.mode == SfxEditMode.REPLACE && translatedText.isNotBlank()
+}
+
 
 /** What a brush stroke does to the clean layer: removes what is under it, or brings the original back. */
 @Serializable
