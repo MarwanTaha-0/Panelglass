@@ -91,9 +91,30 @@ data class TrashSweep(
      * never landed, and a sweep deleted all of them.
      */
     val unreadable: Boolean = false,
+    /**
+     * How many entries - or directories no index line ever named - are still on disk because their files would not go.
+     *
+     * A limit says an entry is due, not that it is gone. The sweep used to drop the index line whatever the removal
+     * answered, so the trash said it had removed something whose files were still there, and the screen drew the trash
+     * as empty while it was not. Those stay listed, and this is the number the card says.
+     */
+    val filesStuck: Int = 0,
+    /**
+     * The list of what is in the trash could not be saved, so the index on disk still says what it said before.
+     *
+     * Nothing is deleted on the strength of a list that did not land - the directories it would have named are the only
+     * copy of those pages - and the card says so instead of drawing the sweep as finished.
+     */
+    val indexNotWritten: Boolean = false,
 ) {
     val removed: List<TrashEntry> get() = byAge + byCap
-    val isEmpty: Boolean get() = removed.isEmpty() && !unreadable
+
+    /**
+     * Whether there is nothing to say: nothing was due, the index was read, every file that was due is gone and the list
+     * landed. A stuck file or an unsaved list is not that state, and drawing the card as empty over one of them is the
+     * thing this card exists to prevent.
+     */
+    val isEmpty: Boolean get() = removed.isEmpty() && !unreadable && filesStuck == 0 && !indexNotWritten
 }
 
 /**

@@ -1116,6 +1116,10 @@
     <string name="studio_trash_swept_age">已移除 %1$s：已满 %2$s。</string>
     <string name="studio_trash_swept_cap">已移除 %1$s：回收站超过了 %2$s。</string>
     <string name="studio_trash_unreadable">无法读取回收站，因此没有删除任何内容。你的页面还在。</string>
+    <string name="studio_trash_empty_files_stuck">有些文件无法删除，所以回收站不是空的。剩下的内容仍列在这里。</string>
+    <string name="studio_trash_empty_index_not_written">文件已删除，但回收站列表无法保存，所以这里的列表可能已过期。</string>
+    <string name="studio_trash_sweep_files_stuck">清理无法从回收站删除部分文件。它们仍在你的手机上，也仍列在这里。</string>
+    <string name="studio_trash_sweep_index_not_written">清理删除了文件，但无法保存回收站列表，所以这里的列表可能已过期。</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d 项</item>
         <item quantity="other">%d 项</item>

@@ -1143,6 +1143,10 @@
     <string name="studio_trash_swept_age">Se quitó %1$s: habían pasado %2$s.</string>
     <string name="studio_trash_swept_cap">Se quitó %1$s: la papelera superaba %2$s.</string>
     <string name="studio_trash_unreadable">No se pudo leer la papelera, así que no se eliminó nada. Tus páginas siguen ahí.</string>
+    <string name="studio_trash_empty_files_stuck">No se pudieron eliminar algunos archivos, así que la papelera no está vacía. Lo que queda sigue en esta lista.</string>
+    <string name="studio_trash_empty_index_not_written">Los archivos se eliminaron, pero no se pudo guardar la lista de la papelera, así que esta lista puede estar desactualizada.</string>
+    <string name="studio_trash_sweep_files_stuck">La limpieza no pudo quitar algunos archivos de la papelera. Siguen en tu teléfono y siguen en esta lista.</string>
+    <string name="studio_trash_sweep_index_not_written">La limpieza eliminó archivos pero no pudo guardar la lista de la papelera, así que esta lista puede estar desactualizada.</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementos</item>

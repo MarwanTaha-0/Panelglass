@@ -737,14 +737,28 @@ class StudioRepository @Inject constructor(
             val known = index.orEmpty()
             val adopted = trash.recoverable(known, now).mapNotNull { id -> trash.readSnapshot(id)?.let { trashEntryOf(id, it) } }
             val (keepMs, capBytes) = trashLimits()
-            val (kept, sweep) = trash.sweep((known + adopted).sortedBy { it.deletedAt }, now, keepMs, capBytes)
-            for (e in sweep.removed) trash.delete(e.id)
+            val (kept, due) = trash.sweep((known + adopted).sortedBy { it.deletedAt }, now, keepMs, capBytes)
+            // A limit says an entry is due, not that it is gone. The removal answers whether the directory actually
+            // went - a folder another app holds open, a card that turned read-only - and an entry whose directory
+            // survives stays in the index: dropping its line made the trash say it had removed something that was
+            // still on the phone, and left the directory for the orphan pass to take as a leftover.
+            var stuck = 0
+            val gone = mutableListOf<String>()
+            for (e in due.removed) {
+                if (trash.delete(e.id)) gone += e.id else stuck++
+            }
+            val stillListed = kept + due.removed.filter { it.id !in gone }
             // The index that lists what is kept lands before a single orphan goes: if it could not be written, the
             // entries it would have named are still only described by their directories, and deleting those would
             // delete the trash itself.
-            val saved = trash.save(kept)
-            if (saved) for (id in trash.orphans(kept)) trash.delete(id)
-            _trashEntries.value = kept
+            val saved = trash.save(stillListed)
+            if (saved) {
+                for (id in trash.orphans(kept)) {
+                    if (!trash.delete(id)) stuck++
+                }
+            }
+            val sweep = due.copy(filesStuck = stuck, indexNotWritten = !saved)
+            _trashEntries.value = stillListed
             _lastSweep.value = sweep
             sweep
         }
@@ -795,29 +809,43 @@ class StudioRepository @Inject constructor(
     }
 
     /**
-     * Destroys everything in the trash.
+     * Destroys everything in the trash, and answers what actually happened.
      *
      * With an unreadable index nothing is destroyed and the screen is told why. The directories on disk are then the
      * only copy of what is in the trash, and every one of them looks unclaimed: [deleteTrashEntry] already refuses in
      * that state, and this is the same refusal for the button that would otherwise take all of them in one go.
+     *
+     * The other two answers are the ones this button used to swallow. A directory whose files would not go is still on
+     * disk, so it stays in the index and the screen says the trash is not empty rather than "Nothing in the trash" over
+     * a folder that is still there; and a list that could not be saved says so instead of the button answering with an
+     * empty trash it did not empty. Both are the same answers [deleteTrashEntry] gives one entry at a time.
      */
-    suspend fun emptyTrash() = trashLock.withLock {
+    suspend fun emptyTrash(): TrashDelete = trashLock.withLock {
         withContext(Dispatchers.IO) {
             val index = trash.loadOrNull()
             // A file that is there and unreadable is still a refusal: the directories are the only copy of what its
             // lines named. No file at all is not that state, and the button below destroys the directories anyway.
             if (index == null && trash.hasIndex()) {
                 _lastSweep.value = TrashSweep(unreadable = true)
-                return@withContext
+                return@withContext TrashDelete.INDEX_UNREADABLE
             }
-            for (e in index.orEmpty()) trash.delete(e.id)
+            // What would not go is what is left: kept, not dropped, because the list is the only thing that names those
+            // directories and an index without them would hand them to the next sweep as the leftovers of a delete.
+            val stuck = index.orEmpty().filterNot { trash.delete(it.id) }
             // Every directory, claimed by the index or not: this is the button that destroys the trash, so what a lost
             // index line left behind goes with it rather than being adopted back into a trash he just emptied. It waits
             // for no grace period: a directory the sweep's hour would leave behind is an "Empty trash" that emptied
             // nothing, and the one thing this button must never do is answer with a trash that still holds something.
-            for (id in trash.unclaimed(emptyList(), graceMs = 0)) trash.delete(id)
-            trash.save(emptyList())
-            _trashEntries.value = emptyList()
+            val loose = trash.unclaimed(emptyList(), graceMs = 0).count { !trash.delete(it) }
+            val saved = trash.save(stuck)
+            _trashEntries.value = stuck
+            // A list that did not land while files are stuck: the notice names the files, so the card names the list.
+            if (stuck.isNotEmpty() && !saved) _lastSweep.value = TrashSweep(indexNotWritten = true)
+            when {
+                stuck.isNotEmpty() || loose > 0 -> TrashDelete.FILES_STUCK
+                !saved -> TrashDelete.INDEX_NOT_WRITTEN
+                else -> TrashDelete.DONE
+            }
         }
     }
 

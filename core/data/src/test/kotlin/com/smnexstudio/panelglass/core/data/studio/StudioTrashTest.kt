@@ -555,6 +555,109 @@ class StudioTrashTest {
         assertTrue("a clock set back made an entry look old enough to delete", sweep.removed.isEmpty())
     }
 
+    /**
+     * A limit says an entry is due, not that it is gone.
+     *
+     * The sweep used to drop the index line whatever the removal answered, so a directory that would not go - a folder
+     * another app holds open, a card that turned read-only - left the trash saying it had removed something that was
+     * still on the phone, and the entry vanished from a screen that was listing files still sitting on the disk.
+     */
+    @Test
+    fun aFailedSweepRemovalKeepsTheEntryListedAndSaysWhatIsStillOnDisk() = runBlocking<Unit> {
+        val dao = db.studio()
+        val mangaId = series("The sweep cannot remove this")
+        val pages = dao.pagesOfManga(mangaId)
+        repo.deleteManga(dao.manga(mangaId)!!)
+        val entry = repo.trashEntries.value.single()
+        trashFileDelete = { dir ->
+            File(dir, pages.first().file).delete()
+            false
+        }
+
+        val sweep = repo.sweepTrash(now = entry.deletedAt + 16 * day)
+
+        assertEquals("the limit still says the entry was due", listOf(entry.id), sweep.byAge.map { it.id })
+        assertEquals("and the sweep says the files are still there", 1, sweep.filesStuck)
+        assertFalse("a sweep that left files behind is not an empty one", sweep.isEmpty)
+        assertEquals("the screen hears it through lastSweep", 1, repo.lastSweep.value.filesStuck)
+        assertTrue("the files really are still on disk", File(files.trashDir(entry.id), pages.last().file).isFile)
+        assertEquals("the index still names the entry", listOf(entry), StudioTrash(files).loadOrNull())
+        assertEquals("and the screen still lists it", listOf(entry), repo.trashEntries.value)
+    }
+
+    /**
+     * A list that could not be saved is not a sweep that finished: nothing is deleted on the strength of it, and the
+     * card says the list did not land instead of drawing the sweep as complete.
+     */
+    @Test
+    fun aFailedSweepIndexWriteIsSaidOutLoudAndTakesNoOrphan() = runBlocking<Unit> {
+        val dao = db.studio()
+        repo.deleteManga(dao.manga(series("The sweep cannot write the list"))!!)
+        val entry = repo.trashEntries.value.single()
+        // A directory no index line names, older than the hour a sweep waits: it would go once the list had landed.
+        val stray = files.trashDir("leftover")
+        File(stray, "pages/p1").mkdirs()
+        assertTrue(stray.setLastModified(System.currentTimeMillis() - 2 * StudioTrash.GRACE_MS))
+        val tempPath = File(files.trashRoot(), "index.json.tmp")
+        assertTrue("a nonempty directory blocks writing the temporary index", tempPath.mkdir())
+        File(tempPath, "blocker").writeText("keep directory nonempty")
+
+        val sweep = repo.sweepTrash(now = entry.deletedAt + 16 * day)
+
+        assertTrue("the sweep says the list did not land", sweep.indexNotWritten)
+        assertTrue("and the screen hears it", repo.lastSweep.value.indexNotWritten)
+        assertTrue("no directory is taken on a list that did not land", stray.exists())
+        assertTrue(tempPath.deleteRecursively())
+    }
+
+    /**
+     * "Empty trash" that cannot remove the files must not answer with an empty trash.
+     *
+     * It used to delete what it could, save an empty list and show "Nothing in the trash" over a directory that was
+     * still there, with no index line left to name it - so the next sweep saw it as the leftover of a killed delete.
+     */
+    @Test
+    fun emptyingTheTrashWithFilesStuckIsNotSuccessAndKeepsThemListed() = runBlocking<Unit> {
+        val dao = db.studio()
+        val mangaId = series("Empty cannot remove this")
+        val pages = dao.pagesOfManga(mangaId)
+        repo.deleteManga(dao.manga(mangaId)!!)
+        val entry = repo.trashEntries.value.single()
+        trashFileDelete = { dir ->
+            File(dir, pages.first().file).delete()
+            false
+        }
+
+        assertEquals(TrashDelete.FILES_STUCK, repo.emptyTrash())
+
+        assertTrue("the files are still on disk", File(files.trashDir(entry.id), pages.last().file).isFile)
+        assertEquals("the entry is still listed on the screen", listOf(entry), repo.trashEntries.value)
+        assertEquals("and the index still names it", listOf(entry), StudioTrash(files).loadOrNull())
+    }
+
+    /**
+     * "Empty trash" says when the list did not land, instead of dropping it without a word.
+     *
+     * A trash root the phone will not write is the state where the files will not go either: the notice names the files,
+     * so the sweep card carries the other half - the list on disk is older than what the button just did.
+     */
+    @Test
+    fun emptyingTheTrashWhenTheListCannotBeSavedSaysSo() = runBlocking<Unit> {
+        val dao = db.studio()
+        repo.deleteManga(dao.manga(series("Empty cannot write the list"))!!)
+        val entry = repo.trashEntries.value.single()
+        val root = files.trashRoot()
+        root.setWritable(false)
+        assumeTrue("this file system lets a directory be made read-only", !root.canWrite())
+        try {
+            assertEquals(TrashDelete.FILES_STUCK, repo.emptyTrash())
+            assertTrue("the list did not land and the screen says so", repo.lastSweep.value.indexNotWritten)
+            assertEquals("and what would not go is still listed", listOf(entry), repo.trashEntries.value)
+        } finally {
+            root.setWritable(true)
+        }
+    }
+
     /** The same clock, on the sweep's other half: a directory written in the future is not the leftover of a delete. */
     @Test
     fun aDirectoryWrittenInTheFutureIsNotTreatedAsALeftover() {

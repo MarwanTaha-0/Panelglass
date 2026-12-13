@@ -1116,6 +1116,10 @@
     <string name="studio_trash_swept_age">%1$s を削除しました。%2$s 経過していました。</string>
     <string name="studio_trash_swept_cap">%1$s を削除しました。ゴミ箱が %2$s を超えていました。</string>
     <string name="studio_trash_unreadable">ゴミ箱を読み取れなかったため、何も削除していません。ページはそのまま残っています。</string>
+    <string name="studio_trash_empty_files_stuck">一部のファイルを削除できなかったため、ゴミ箱は空ではありません。残っているものはここに表示されています。</string>
+    <string name="studio_trash_empty_index_not_written">ファイルは削除されましたが、ゴミ箱の一覧を保存できなかったため、この一覧は古い可能性があります。</string>
+    <string name="studio_trash_sweep_files_stuck">整理でゴミ箱から一部のファイルを削除できませんでした。端末に残っており、ここにも表示されています。</string>
+    <string name="studio_trash_sweep_index_not_written">整理でファイルは削除されましたが、ゴミ箱の一覧を保存できなかったため、この一覧は古い可能性があります。</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d 件</item>
         <item quantity="other">%d 件</item>

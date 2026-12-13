@@ -1293,6 +1293,10 @@
     <string name="studio_trash_swept_age">%1$s اتمسحت: عدّى عليها %2$s.</string>
     <string name="studio_trash_swept_cap">%1$s اتمسحت: السلة عدّت %2$s.</string>
     <string name="studio_trash_unreadable">مقدرناش نقرأ السلة، فمافيش حاجة اتشالت. صفحاتك زي ما هي.</string>
+    <string name="studio_trash_empty_files_stuck">في ملفات مقدرناش نشيلها، فالسلة مش فاضية. اللي فاضل لسه معروض هنا.</string>
+    <string name="studio_trash_empty_index_not_written">الملفات اتشالت، بس قائمة السلة مقدرناش نحفظها، فالقائمة اللي هنا يمكن تكون قديمة.</string>
+    <string name="studio_trash_sweep_files_stuck">التنضيف مقدرش يشيل شوية ملفات من السلة. لسه على التليفون، ولسه معروضة هنا.</string>
+    <string name="studio_trash_sweep_index_not_written">التنضيف شال ملفات بس مقدرش يحفظ قائمة السلة، فالقائمة اللي هنا يمكن تكون قديمة.</string>
     <string name="studio_trash_delete_files_stuck">ما قدرناش نمسح بعض الملفات. العنصر لسه ظاهر في السلة.</string>
     <string name="studio_trash_delete_index_not_written">الملفات اتمسحت، بس ما قدرناش نحفظ قائمة السلة. جرّب الحذف النهائي تاني عشان تشيل العنصر من القائمة.</string>
     <string name="studio_delete_refused_title">الحذف ماتمّش</string>
