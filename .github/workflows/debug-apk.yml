@@ -145,6 +145,9 @@ jobs:
           cache-read-only: false
 
       - name: Resolve every test classpath once
+        # Network-bound and silent until it finishes: a stalled download held the job for its whole fifteen
+        # minutes, so this step gets a clock of its own.
+        timeout-minutes: 6
         run: |
           for attempt in 1 2 3; do
             if ./gradlew \
@@ -168,6 +171,9 @@ jobs:
       # that jar came back as "hiltAggregateDepsDebugUnitTest failed" before a single screen was drawn. Asking for it here
       # puts it in the cache the jobs below read.
       - name: Resolve the unit-test runtime classpaths too
+        # Network-bound and silent until it finishes: a stalled download held the job for its whole fifteen
+        # minutes, so this step gets a clock of its own.
+        timeout-minutes: 6
         run: |
           for attempt in 1 2 3; do
             if ./gradlew \
@@ -288,6 +294,9 @@ jobs:
       # curl warm-up that used to live in this step lost the race it was written for - run 257 skipped the SDK 34 jar on
       # a 429 and the tests fetched it themselves and failed.
       - name: Warm the test classpaths
+        # Network-bound and silent until it finishes: a stalled download held the job for its whole fifteen
+        # minutes, so this step gets a clock of its own.
+        timeout-minutes: 6
         run: |
           ./gradlew :feature:studio:compileDebugUnitTestKotlin :feature:browser:compileDebugUnitTestKotlin \
             --no-configuration-cache -q \
@@ -485,6 +494,9 @@ jobs:
       # row to "Plugin [id: 'com.google.devtools.ksp'] was not found in any of the following sources" while the apk and
       # tests jobs in the same run both passed, which is a cold job eating a transient answer, not a broken screen.
       - name: Warm the plugin and test classpaths
+        # Network-bound and silent until it finishes: a stalled download held the job for its whole fifteen
+        # minutes, so this step gets a clock of its own.
+        timeout-minutes: 6
         if: steps.ui.outputs.changed == 'true'
         run: |
           ./gradlew :feature:studio:compileDebugUnitTestKotlin :feature:browser:compileDebugUnitTestKotlin \
