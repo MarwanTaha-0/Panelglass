@@ -45,20 +45,20 @@ jobs:
 
       - name: Restore the signing key
         env:
-          KEYSTORE_BASE64: ${{ secrets.PANELGLASS_KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ secrets.PG_SIGNING_KEYSTORE_B64 }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
             echo "::error::The release signing key is not configured; refusing to publish an unsigned APK."
             exit 1
           fi
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.p12"
 
       - name: Build the signed release APK
         env:
-          PANELGLASS_KEYSTORE_FILE: ${{ runner.temp }}/release.jks
-          PANELGLASS_KEYSTORE_PASSWORD: ${{ secrets.PANELGLASS_KEYSTORE_PASSWORD }}
-          PANELGLASS_KEY_ALIAS: ${{ secrets.PANELGLASS_KEY_ALIAS }}
-          PANELGLASS_KEY_PASSWORD: ${{ secrets.PANELGLASS_KEY_PASSWORD }}
+          PANELGLASS_KEYSTORE_FILE: ${{ runner.temp }}/release.p12
+          PANELGLASS_KEYSTORE_PASSWORD: ${{ secrets.PG_SIGNING_STORE_PASS }}
+          PANELGLASS_KEY_ALIAS: ${{ secrets.PG_SIGNING_KEY_ALIAS }}
+          PANELGLASS_KEY_PASSWORD: ${{ secrets.PG_SIGNING_KEY_PASS }}
         # Updates come from the repository the release is built in, so a fork's releases update its own builds.
         run: ./gradlew :app:assembleRelease -PversionName="$VERSION" -PupdateRepo="${{ github.repository }}" --no-configuration-cache
 
@@ -93,4 +93,4 @@ jobs:
 
       - name: Remove the signing key
         if: always()
-        run: rm -f "$RUNNER_TEMP/release.jks"
+        run: rm -f "$RUNNER_TEMP/release.p12"
