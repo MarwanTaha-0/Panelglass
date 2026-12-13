@@ -54,8 +54,8 @@ class PillNavBarLayoutTest {
             )
             // One line: a label that wrapped is a column of characters down the side of the bar.
             assertTrue(
-                "$theme: \"$label\" is not one line: ${bounds.height}",
-                bounds.height <= 26.dp,
+                "$theme: \"$label\" is not one line: ${bounds.bottom - bounds.top}",
+                bounds.bottom - bounds.top <= 26.dp,
             )
         }
     }
