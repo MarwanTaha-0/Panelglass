@@ -207,7 +207,10 @@ class ReviewViewModel @Inject constructor(
      * One step of the page's history. [mergeKey] ties changes of one kind made in a row together (a slider dragged with
      * "every bubble" on), so they undo as the single gesture they were.
      */
-    private class Edit(val undo: suspend () -> Unit, val redo: suspend () -> Unit, val mergeKey: Any? = null)
+    private class Edit(
+        val undo: suspend () -> Unit, val redo: suspend () -> Unit, val mergeKey: Any? = null,
+        val brushChange: Boolean = false,
+    )
     private val undoStack = ArrayDeque<Edit>()
     private val redoStack = ArrayDeque<Edit>()
     val canUndo = MutableStateFlow(false)
@@ -652,11 +655,31 @@ class ReviewViewModel @Inject constructor(
                     record(Edit(
                         undo = { brushLock.withLock { checkBrushWrite(on, before) } },
                         redo = { brushLock.withLock { checkBrushWrite(on, after) } },
+                        brushChange = true,
                     ))
                 }
             }
         } finally {
             brushInk.update { it.copy(pending = it.pending.filterNot { stroke -> stroke === pending }) }
+        }
+    }
+
+    /** The brush button acts on the saved stroke list, never on a later text or style undo step. */
+    fun undoLastStroke() = viewModelScope.launch {
+        val on = page.value ?: return@launch
+        brushLock.withLock {
+            if (page.value?.id != on.id) return@withLock
+            val before = strokes.value
+            if (before.isEmpty()) return@withLock
+            val after = before.dropLast(1)
+            if (!putStrokes(on, after) || page.value?.id != on.id) return@withLock
+            // Brush steps store full lists. Old snapshots could bring this stroke back or undo a different one.
+            undoStack.removeAll { it.brushChange }
+            record(Edit(
+                undo = { brushLock.withLock { checkBrushWrite(on, before) } },
+                redo = { brushLock.withLock { checkBrushWrite(on, after) } },
+                brushChange = true,
+            ))
         }
     }
 

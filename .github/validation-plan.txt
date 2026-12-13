@@ -1,1 +1,1 @@
-feature:studio com.smnexstudio.panelglass.feature.studio.review.ReviewPanelsTest
+feature:studio com.smnexstudio.panelglass.feature.studio.review.ReviewSavingTest

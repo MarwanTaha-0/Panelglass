@@ -43,6 +43,7 @@ import com.smnexstudio.panelglass.core.render.StudioRenderer
 import com.smnexstudio.panelglass.feature.studio.fonts.UserFontStore
 import com.smnexstudio.panelglass.feature.studio.translate.LoadedPage
 import com.smnexstudio.panelglass.feature.studio.translate.PageLoader
+import com.smnexstudio.panelglass.feature.studio.translate.StrokeStore
 import com.smnexstudio.panelglass.feature.studio.translate.StudioStages
 import com.smnexstudio.panelglass.feature.studio.translate.StrokeStore
 import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
@@ -199,6 +200,30 @@ class ReviewSavingTest {
         val pair = GlossaryRepository(db).entries(StudioTranslator.seriesKey(manga.id)).single()
         assertEquals("visible source", pair.source)
         assertEquals("visible target", pair.target)
+    }
+
+    @Test fun brushUndoRemovesLastSavedStrokeWithoutUndoingSeparateText() = runBlocking<Unit> {
+        val chapterId = chapter(1)
+        val page = repo.pageList(chapterId).single()
+        val path = repo.files.file(StudioFiles.layer(page.file, StudioFiles.STROKES))
+        val first = BrushStroke(BrushMode.CLEAN, 10f, listOf(Pt(10f, 10f)))
+        val last = BrushStroke(BrushMode.CLEAN, 10f, listOf(Pt(20f, 20f)))
+        assertTrue(StrokeStore.write(path, listOf(first, last)))
+        val vm = vm(chapterId)
+        val b = bubbleOf(vm)
+        withTimeout(10_000) { vm.strokes.first { it.size == 2 } }
+        vm.editTranslation(b.id, "keep this edit")
+        scheduler.advanceTimeBy(ReviewViewModel.SAVE_DELAY_MS + 1); scheduler.runCurrent()
+        storedBecomes(b, "keep this edit")
+
+        vm.undoLastStroke().join()
+
+        assertEquals(listOf(first), vm.strokes.value)
+        assertEquals(listOf(first), StrokeStore.read(path))
+        assertEquals("keep this edit", stored(b).translatedText)
+        vm.undo().join()
+        assertEquals(listOf(first, last), StrokeStore.read(path))
+        assertEquals("keep this edit", stored(b).translatedText)
     }
 
     @Test fun aRefusedBrushWriteDoesNotLeaveFakeInkOrAnUndoItem() = runBlocking<Unit> {
