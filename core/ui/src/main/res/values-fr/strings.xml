@@ -50,7 +50,6 @@
     <string name="set_cpu_threads_note">Utilisé seulement quand le modèle tourne sur le CPU : Qwen réglé sur CPU, ou un GPU qui n\'a pas pu se charger. Moins de threads chauffe moins ; plus de threads va plus vite.</string>
 
     <string name="library_subtitle">Votre liste de lecture</string>
-    <string name="library_search_private_go">Le bouton Aller lance une recherche web dans une fenêtre privée.</string>
     <string name="library_search">Rechercher un site ou saisir une URL</string>
     <string name="library_pinned">Épinglés</string>
     <string name="library_all_sites">Tous les sites</string>

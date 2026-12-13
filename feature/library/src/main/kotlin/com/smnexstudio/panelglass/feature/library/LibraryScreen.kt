@@ -163,10 +163,7 @@ fun LibraryScreen(
                 }
             }
         }
-        // One private window at a time, whichever way it is opened. A session he stepped out of is the page the next
-        // private window opens on - the field's button, the marker row and the keyboard's Go all make that same trip -
-        // so nothing typed here can quietly start a second window over a page he is still holding. A fresh window
-        // starts once the parked one is closed.
+        // Only the private control or the parked-session marker opens the private window.
         val parked = parkedPrivate
         // A link opens as a link; anything else is a name, and a name is not an address, so it goes to a browser that
         // searches for it. Both end up in the private window.
@@ -181,15 +178,9 @@ fun LibraryScreen(
         parked?.let { url -> PrivateReturnMarker(onClick = { onOpenPrivate(url) }, onClose = onClosePrivate) }
         SearchField(
             value = query, onValueChange = { query = it }, placeholder = stringResource(UiR.string.library_search),
-            // A typed address goes to the reader, which is a window of its own and leaves a parked page alone.
-            onGo = { if (looksLikeUrl(query)) onOpen(query) else openInPrivate() },
+            onGo = { if (looksLikeUrl(query)) onOpen(query.trim()) else if (query.isNotBlank()) onOpen(searchUrl(query)) },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             trailing = { PrivateBrowsingButton(privatePhase, onClick = openInPrivate) },
-        )
-        if (query.isNotBlank() && !looksLikeUrl(query) && parked == null) Text(
-            stringResource(UiR.string.library_search_private_go),
-            style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         )
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
             if (pinned.isNotEmpty()) {
@@ -274,7 +265,7 @@ internal fun looksLikeUrl(s: String) = WebUrl.https(s)?.let { Site.hostOf(it).is
 /** Where the private window opens when the field is empty: a search engine's front page, not a blank page. */
 internal const val SEARCH_HOME = "https://www.google.com/"
 
-/** A typed name, turned into the search that finds it. The name itself is never stored: the window keeps nothing. */
+/** A typed name, turned into a search address for the chosen reader window. */
 internal fun searchUrl(query: String) =
     SEARCH_HOME + "search?q=" + java.net.URLEncoder.encode(query.trim(), "UTF-8")
 

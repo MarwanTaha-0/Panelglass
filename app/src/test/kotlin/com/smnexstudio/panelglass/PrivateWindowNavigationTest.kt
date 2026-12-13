@@ -4,11 +4,12 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
@@ -22,6 +23,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.room.Room
@@ -46,6 +48,7 @@ import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import com.smnexstudio.panelglass.core.ui.R as UiR
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -59,7 +62,7 @@ class PrivateWindowNavigationTest {
         }
     }).around(compose)
 
-    @Test fun keyboardGoOpensPrivateThenExitReturnsToSitesAndHistoryStillOpensInOneTap() {
+    @Test fun keyboardGoIsOrdinaryAndPrivateExitAndTabBackReturnDirectlyToSites() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).build()
         val history = HistoryRepository(db)
@@ -76,36 +79,57 @@ class PrivateWindowNavigationTest {
         compose.setContent {
             PanelglassTheme {
                 nav = rememberNavController()
-                val origin = remember { Routes.SITES }
+                val backStack by nav.currentBackStackEntryAsState()
                 NavHost(nav, startDestination = Routes.SITES) {
                     composable(Routes.SITES) {
-                        LibraryScreen(onOpen = { error("Go opened an ordinary reader") }, onOpenSite = {},
+                        LibraryScreen(onOpen = { url -> nav.navigate(Routes.reader(url)) }, onOpenSite = {},
                             onOpenPrivate = { url -> PrivateWindowSession.open(url); nav.openPrivateWindow() }, vm = vm)
                     }
                     composable(Routes.HISTORY) { HistoryScreen(onOpen = {}, vm = vm) }
-                    composable("reader?private={private}", arguments = listOf(navArgument("private") {
-                        type = NavType.StringType; defaultValue = ""
-                    })) { entry ->
-                        check(entry.arguments?.getString("private") == "true")
-                        val page = checkNotNull(PrivateWindowSession.pageToOpen(true, ""))
-                        Button(onClick = { PrivateWindowSession.stepOut(page); nav.exitPrivateWindow(origin) }) {
-                            Text("Step out")
-                        }
+                    composable(Routes.RUNNING) { Text("Running tab") }
+                    composable(Routes.READER, arguments = listOf("url", "engine", "src", "tgt", "start", "site", "ext", "private").map {
+                        navArgument(it) { type = NavType.StringType; defaultValue = "" }
+                    }) { entry ->
+                        val private = entry.arguments?.getString("private") == "true"
+                        Button(onClick = {
+                            if (private) PrivateWindowSession.stepOut(checkNotNull(PrivateWindowSession.pageToOpen(true, "")))
+                            nav.returnToSites()
+                        }) { Text(if (private) "Step out" else "Leave ordinary reader") }
                     }
                 }
+                SitesTabBack(nav, backStack?.destination?.route)
             }
         }
         fun assertRoute(route: String) = compose.runOnIdle { assertEquals(route, nav.currentDestination?.route) }
         assertRoute(Routes.SITES)
+        compose.runOnIdle { nav.selectPanelglassTab(Routes.HISTORY) }
+        assertRoute(Routes.HISTORY)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Older ordinary visit")).fetchSemanticsNodes().isNotEmpty() }
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        assertRoute(Routes.SITES)
+
         compose.onNode(hasSetTextAction()).performTextInput("بحث")
         compose.onNode(hasSetTextAction()).performImeAction()
-        assertRoute("reader?private={private}")
+        assertRoute(Routes.READER)
+        compose.runOnIdle {
+            val args = checkNotNull(nav.currentBackStackEntry?.arguments)
+            assertEquals("", args.getString("private"))
+            val address = android.net.Uri.parse(checkNotNull(args.getString("url")))
+            assertEquals("www.google.com", address.host)
+            assertEquals("بحث", address.getQueryParameter("q"))
+        }
+        compose.onNodeWithText("Leave ordinary reader").performClick()
+        assertRoute(Routes.SITES)
+        compose.onNodeWithContentDescription(context.getString(UiR.string.cd_private_closed)).performClick()
+        assertRoute(Routes.READER)
+        compose.runOnIdle { assertEquals("true", nav.currentBackStackEntry?.arguments?.getString("private")) }
         compose.onNodeWithText("Step out").performClick()
         assertRoute(Routes.SITES)
         compose.runOnIdle { nav.selectPanelglassTab(Routes.HISTORY) }
         assertRoute(Routes.HISTORY)
-        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Older ordinary visit")).fetchSemanticsNodes().isNotEmpty() }
-        compose.runOnIdle { nav.selectPanelglassTab(Routes.SITES) }
+        compose.runOnIdle { nav.selectPanelglassTab(Routes.RUNNING) }
+        assertRoute(Routes.RUNNING)
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
         assertRoute(Routes.SITES)
     }
 }

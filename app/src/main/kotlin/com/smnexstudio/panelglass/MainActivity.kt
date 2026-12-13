@@ -543,19 +543,6 @@ private fun PanelglassMain(
         NavTab("settings", stringResource(UiR.string.nav_settings), Icons.Filled.Settings),
     )
     val selectedTab = if (route?.startsWith(Routes.STUDIO) == true) Routes.STUDIO else route?.substringBefore('?')
-    /**
-     * The tab the private window was opened from, so leaving it returns there rather than wherever the stack happens to
-     * end. Recorded where the window is opened, because by the time it closes the reader is the top of the stack and the
-     * screen underneath is not the one it was opened from.
-     */
-    var privateOrigin by remember { mutableStateOf<String?>(null) }
-    /** Leaving the private window: back to the tab it was opened from, or a plain pop when that tab is not on the stack. */
-    val leavePrivate: () -> Unit = {
-        val origin = privateOrigin
-        nav.exitPrivateWindow(origin)
-        privateOrigin = null
-    }
-
     val onTab: (String) -> Unit = nav::selectPanelglassTab
 
     Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -625,7 +612,6 @@ private fun PanelglassMain(
                                     openScope.launch {
                                         try {
                                             if (!PrivateWindowSession.open(url)) preparePrivateWindow()
-                                            privateOrigin = Routes.SITES
                                             nav.openPrivateWindow()
                                         } finally {
                                             openingPrivate.set(false)
@@ -768,7 +754,7 @@ private fun PanelglassMain(
                     if (privateWindow && page == null) {
                         // Nothing to open: this route came back from a saved state, after a kill. Leaving is the fix,
                         // because a private window with no session is not one he can be in.
-                        LaunchedEffect(Unit) { nav.popBackStack() }
+                        LaunchedEffect(Unit) { nav.returnToSites() }
                         return@composable
                     }
                     PrivateWindowPalette(privateWindow, privateWindowTint) {
@@ -782,12 +768,13 @@ private fun PanelglassMain(
                         initialExternal = entry.arguments?.getString("ext") == "true",
                         initialPrivate = privateWindow,
                         initialResume = resuming,
-                        onBack = { if (privateWindow) leavePrivate() else nav.popBackStack() },
+                        onBack = { nav.returnToSites() },
                         onOpenKeySheet = { engine -> nav.navigate(Routes.settings(engine)) },
                     )
                     }
                 }
             }
+            SitesTabBack(nav, route)
         }
     }
 }
