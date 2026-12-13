@@ -38,10 +38,37 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      # Maven Central rate-limits per client IP and a GitHub runner shares its egress with every other job on GitHub, so
+      # this build can be over the limit before it asks for anything. Retries make it worse (Sonatype's FAQ says so); the
+      # traffic goes to Google's mirror of Central instead, with Central left last as a fallback. See the init script.
+      - name: Point Maven Central at Google's mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp .github/gradle/central-mirror.init.gradle ~/.gradle/init.d/
+
       - uses: gradle/actions/setup-gradle@v4
 
+      # Six attempts, and the pauses grow to five minutes in total: Central answered 429 for Robolectric's runtime jar
+      # in the v0.7.1 run, the way the plugin portal answered "not found" for the KSP marker in the debug runs. A re-run
+      # costs more than waiting does. The job's own 90-minute timeout still bounds it.
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest :core:model:test --no-configuration-cache
+        run: |
+          log="$RUNNER_TEMP/unit-tests.log"
+          for attempt in 1 2 3 4 5 6; do
+            if ./gradlew testDebugUnitTest :core:model:test --no-configuration-cache \
+                -Dorg.gradle.internal.repository.max.retries=10 \
+                -Dorg.gradle.internal.repository.initial.backoff=3000 > "$log" 2>&1; then
+              cat "$log"
+              exit 0
+            fi
+            cat "$log"
+            if grep -qE "status code 429|Could not (resolve|download|GET)|was not found in any of the following sources|could not resolve plugin artifact" "$log" && [ "$attempt" -lt 6 ]; then
+              echo "a dependency or plugin could not be fetched; asking again ($attempt of 6) after a pause"
+              sleep $((attempt * 30))
+              continue
+            fi
+            exit 1
+          done
 
       - name: Restore the signing key
         env:
@@ -60,7 +87,24 @@ jobs:
           PANELGLASS_KEY_ALIAS: ${{ secrets.PG_SIGNING_KEY_ALIAS }}
           PANELGLASS_KEY_PASSWORD: ${{ secrets.PG_SIGNING_KEY_PASS }}
         # Updates come from the repository the release is built in, so a fork's releases update its own builds.
-        run: ./gradlew :app:assembleRelease -PversionName="$VERSION" -PupdateRepo="${{ github.repository }}" --no-configuration-cache
+        run: |
+          log="$RUNNER_TEMP/assemble-release.log"
+          for attempt in 1 2 3 4 5 6; do
+            if ./gradlew :app:assembleRelease -PversionName="$VERSION" -PupdateRepo="${{ github.repository }}" \
+                --no-configuration-cache \
+                -Dorg.gradle.internal.repository.max.retries=10 \
+                -Dorg.gradle.internal.repository.initial.backoff=3000 > "$log" 2>&1; then
+              cat "$log"
+              exit 0
+            fi
+            cat "$log"
+            if grep -qE "status code 429|Could not (resolve|download|GET)|was not found in any of the following sources|could not resolve plugin artifact" "$log" && [ "$attempt" -lt 6 ]; then
+              echo "a dependency or plugin could not be fetched; asking again ($attempt of 6) after a pause"
+              sleep $((attempt * 30))
+              continue
+            fi
+            exit 1
+          done
 
       - name: Verify the signature and checksum
         run: |
