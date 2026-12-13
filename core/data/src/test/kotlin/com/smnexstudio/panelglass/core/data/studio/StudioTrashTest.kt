@@ -635,21 +635,27 @@ class StudioTrashTest {
         assertEquals("and the index still names it", listOf(entry), StudioTrash(files).loadOrNull())
     }
 
-    /** "Empty trash" that removed the files but could not save the list says so, instead of failing silently. */
+    /**
+     * "Empty trash" says when the list did not land, instead of dropping it without a word.
+     *
+     * A trash root the phone will not write is the state where the files will not go either: the notice names the files,
+     * so the sweep card carries the other half - the list on disk is older than what the button just did.
+     */
     @Test
     fun emptyingTheTrashWhenTheListCannotBeSavedSaysSo() = runBlocking<Unit> {
         val dao = db.studio()
         repo.deleteManga(dao.manga(series("Empty cannot write the list"))!!)
         val entry = repo.trashEntries.value.single()
-        val tempPath = File(files.trashRoot(), "index.json.tmp")
-        assertTrue("a nonempty directory blocks writing the temporary index", tempPath.mkdir())
-        File(tempPath, "blocker").writeText("keep directory nonempty")
-
-        assertEquals(TrashDelete.INDEX_NOT_WRITTEN, repo.emptyTrash())
-
-        assertFalse("the files went", files.trashDir(entry.id).exists())
-        assertEquals("and nothing is claimed that is not there", emptyList<TrashEntry>(), repo.trashEntries.value)
-        assertTrue(tempPath.deleteRecursively())
+        val root = files.trashRoot()
+        root.setWritable(false)
+        assumeTrue("this file system lets a directory be made read-only", !root.canWrite())
+        try {
+            assertEquals(TrashDelete.FILES_STUCK, repo.emptyTrash())
+            assertTrue("the list did not land and the screen says so", repo.lastSweep.value.indexNotWritten)
+            assertEquals("and what would not go is still listed", listOf(entry), repo.trashEntries.value)
+        } finally {
+            root.setWritable(true)
+        }
     }
 
     /** The same clock, on the sweep's other half: a directory written in the future is not the leftover of a delete. */
