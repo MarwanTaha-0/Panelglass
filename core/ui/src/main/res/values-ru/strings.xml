@@ -929,6 +929,8 @@
     <string name="mihon_save_note">Доступна для записи: пакет пишет сюда главы</string>
     <string name="mihon_no_save_folder">Папки сохранения пока нет. Выберите её, и пакет будет писать главы туда.</string>
     <string name="mihon_gone">Эту папку больше нельзя прочитать. Выберите её снова.</string>
+    <string name="mihon_scan_failed">Папка на месте, но прочитать её не удалось.</string>
+    <string name="mihon_grant_not_kept">Android не сохранил доступ к этой папке после перезапуска. Выберите её снова, чтобы восстановить доступ.</string>
     <string name="mihon_empty">В этой папке нет серий. Выберите ту, в которой есть local/ и downloads/.</string>
     <string name="mihon_refresh">Сканировать снова</string>
     <string name="mihon_no_number">Без номера</string>

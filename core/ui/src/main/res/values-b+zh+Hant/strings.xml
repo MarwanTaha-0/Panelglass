@@ -881,6 +881,8 @@
     <string name="mihon_save_note">可寫入：批次處理會把章節寫在這裡</string>
     <string name="mihon_no_save_folder">還沒有儲存資料夾。選取一個，批次處理會把章節寫在那裡。</string>
     <string name="mihon_gone">已無法讀取這個資料夾，請重新選取。</string>
+    <string name="mihon_scan_failed">資料夾還在，但讀取失敗了。</string>
+    <string name="mihon_grant_not_kept">重新啟動後 Android 沒有保留對這個資料夾的存取權。請重新選擇以恢復。</string>
     <string name="mihon_empty">這個資料夾裡沒有系列。請選取含有 local/ 和 downloads/ 的資料夾。</string>
     <string name="mihon_refresh">重新讀取</string>
     <string name="mihon_no_number">無編號</string>

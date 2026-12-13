@@ -897,6 +897,8 @@
     <string name="mihon_save_note">लिखने योग्य: बैच अपने अध्याय यहाँ लिखता है</string>
     <string name="mihon_no_save_folder">अभी कोई सहेजने का फ़ोल्डर नहीं। एक चुनें, और बैच अपने अध्याय वहाँ लिखेगा।</string>
     <string name="mihon_gone">यह फ़ोल्डर अब पढ़ा नहीं जा सकता। इसे फिर से चुनें।</string>
+    <string name="mihon_scan_failed">फ़ोल्डर मौजूद है, पर पढ़ा नहीं जा सका।</string>
+    <string name="mihon_grant_not_kept">रीस्टार्ट के बाद Android ने इस फ़ोल्डर तक पहुँच नहीं रखी। इसे फिर से चुनें ताकि पहुँच बहाल हो जाए।</string>
     <string name="mihon_empty">इस फ़ोल्डर में कोई सीरीज़ नहीं है। वह फ़ोल्डर चुनें जिसमें local/ और downloads/ हों।</string>
     <string name="mihon_refresh">फिर से पढ़ें</string>
     <string name="mihon_no_number">बिना नंबर</string>

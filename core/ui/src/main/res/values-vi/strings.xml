@@ -881,6 +881,8 @@
     <string name="mihon_save_note">Ghi được: lô chạy sẽ ghi chương vào đây</string>
     <string name="mihon_no_save_folder">Chưa có thư mục lưu. Hãy chọn một, và lô chạy sẽ ghi chương vào đó.</string>
     <string name="mihon_gone">Không thể đọc thư mục này nữa. Hãy chọn lại.</string>
+    <string name="mihon_scan_failed">Thư mục vẫn còn, nhưng không đọc được.</string>
+    <string name="mihon_grant_not_kept">Android không giữ quyền truy cập thư mục này sau khi khởi động lại. Chọn lại thư mục để khôi phục.</string>
     <string name="mihon_empty">Thư mục này không có bộ truyện nào. Hãy chọn thư mục có local/ và downloads/.</string>
     <string name="mihon_refresh">Đọc lại</string>
     <string name="mihon_no_number">Không số</string>

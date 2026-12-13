@@ -152,6 +152,7 @@ fun MihonScreen(
     val cancelAsk by vm.cancelAsk.collectAsStateWithLifecycle()
     val dismissAsk by vm.dismissAsk.collectAsStateWithLifecycle()
     val folderChoice by vm.folderChoice.collectAsStateWithLifecycle()
+    val grantNotKept by vm.grantNotKept.collectAsStateWithLifecycle()
     val chosenFolder by vm.chosenFolder.collectAsStateWithLifecycle()
     var batching by remember { mutableStateOf(false) }
     val batchTranslated by vm.batchTranslated.collectAsStateWithLifecycle()
@@ -202,6 +203,13 @@ fun MihonScreen(
             side = side, sourceName = sourceName, saveName = saveName, onSide = vm::showSide,
             modifier = Modifier.hiddenBehindSheet(sheetUp),
         )
+        // Android can refuse to keep a folder the picker just handed over. The folder still reads for this session, so
+        // it is said beside the folder rather than in place of it: refusing the folder outright was the bug.
+        if (grantNotKept) Text(
+            stringResource(UiR.string.mihon_grant_not_kept),
+            fontSize = 12.sp, color = Tokens.MutedText,
+            modifier = Modifier.hiddenBehindSheet(sheetUp).padding(horizontal = 16.dp, vertical = 4.dp),
+        )
         if (folder != null && state !is MihonUi.NeedsFolder) {
             FolderRow(
                 folder = folder.orEmpty(),
@@ -224,6 +232,7 @@ fun MihonScreen(
                     save = side == MihonSide.SAVE,
                     onPick = pickShown,
                 )
+                is MihonUi.ScanFailed -> ScanFailedNote(state.reason, onRetry = vm::refresh)
                 MihonUi.Empty -> Note(stringResource(UiR.string.mihon_empty))
                 is MihonUi.Library -> SeriesList(state.series, onOpen = vm::open)
                 is MihonUi.Chapters -> ChapterList(state.series)
@@ -477,6 +486,25 @@ private fun NeedsFolder(lost: Boolean, save: Boolean, onPick: () -> Unit) {
             stringResource(if (save) UiR.string.mihon_save_note else UiR.string.mihon_read_only),
             fontSize = 12.sp, color = Tokens.MutedText, textAlign = TextAlign.Center,
         )
+    }
+}
+
+/**
+ * A read of the folder that failed with the folder still there: the scan can be run again, and what the failure said is
+ * under the line, because the next thing that happens to this screen is someone reporting it.
+ */
+@Composable
+private fun ScanFailedNote(reason: String?, onRetry: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            stringResource(UiR.string.mihon_scan_failed), fontSize = 14.sp, color = Tokens.InkSoft, textAlign = TextAlign.Center,
+        )
+        if (!reason.isNullOrBlank()) Text(
+            reason, fontSize = 12.sp, color = Tokens.MutedText, textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        Spacer(Modifier.height(14.dp))
+        PrimaryPill(stringResource(UiR.string.mihon_refresh), onClick = onRetry)
     }
 }
 

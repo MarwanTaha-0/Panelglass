@@ -897,6 +897,8 @@
     <string name="mihon_save_note">Accessible en écriture : un lot y écrit ses chapitres</string>
     <string name="mihon_no_save_folder">Aucun dossier d\'enregistrement pour l\'instant. Choisissez-en un, et un lot y écrira ses chapitres.</string>
     <string name="mihon_gone">Ce dossier n\'est plus lisible. Choisissez-le à nouveau.</string>
+    <string name="mihon_scan_failed">Le dossier est là, mais la lecture a échoué.</string>
+    <string name="mihon_grant_not_kept">Android n’a pas conservé l’accès à ce dossier après un redémarrage. Choisis-le à nouveau pour le rétablir.</string>
     <string name="mihon_empty">Aucune série dans ce dossier. Choisissez celui qui contient local/ et downloads/.</string>
     <string name="mihon_refresh">Analyser à nouveau</string>
     <string name="mihon_no_number">Sans numéro</string>

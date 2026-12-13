@@ -897,6 +897,8 @@
     <string name="mihon_save_note">Beschreibbar: ein Stapel schreibt seine Kapitel hierhin</string>
     <string name="mihon_no_save_folder">Noch kein Speicherordner. Wähle einen, und ein Stapel schreibt seine Kapitel dorthin.</string>
     <string name="mihon_gone">Dieser Ordner kann nicht mehr gelesen werden. Wähle ihn erneut.</string>
+    <string name="mihon_scan_failed">Der Ordner ist da, aber das Lesen ist fehlgeschlagen.</string>
+    <string name="mihon_grant_not_kept">Android hat den Zugriff auf diesen Ordner nach einem Neustart nicht behalten. Wähle ihn erneut, um ihn wiederherzustellen.</string>
     <string name="mihon_empty">Keine Serien in diesem Ordner. Wähle den mit local/ und downloads/.</string>
     <string name="mihon_refresh">Erneut scannen</string>
     <string name="mihon_no_number">Ohne Nummer</string>

@@ -831,9 +831,12 @@ fun PillNavBar(tabs: List<NavTab>, selected: String?, onSelect: (String) -> Unit
                 ) {
                     for (t in tabs) {
                         val active = t.key == selected
+                        // This theme draws words and no glyphs, so its labels carry the whole tab: an equal share each
+                        // and one line per label, or the last one is measured with no width left and wraps a character
+                        // per line into a column down the edge of the bar.
                         Column(
-                            Modifier.selectable(selected = active, role = Role.Tab, onClick = { onSelect(t.key) })
-                                .padding(horizontal = 20.dp, vertical = 4.dp),
+                            Modifier.weight(1f).selectable(selected = active, role = Role.Tab, onClick = { onSelect(t.key) })
+                                .padding(horizontal = 4.dp, vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
@@ -842,6 +845,7 @@ fun PillNavBar(tabs: List<NavTab>, selected: String?, onSelect: (String) -> Unit
                                 fontSize = 14.sp,
                                 fontWeight = if (active) FontWeight.W700 else FontWeight.W500,
                                 color = if (active) Tokens.Ink else Tokens.InkSoft,
+                                maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                             )
                             Spacer(Modifier.height(4.dp))
                             Box(
@@ -861,9 +865,12 @@ fun PillNavBar(tabs: List<NavTab>, selected: String?, onSelect: (String) -> Unit
                 Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 8.dp, bottom = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     for (t in tabs) {
                         val active = t.key == selected
+                        // An equal share per tab, and one line per label: five tabs of a 54dp pill and 14dp of padding
+                        // each are 410dp of content in a 360dp window, so a label laid out at its natural width pushed
+                        // the last tab off the screen.
                         Column(
-                            Modifier.clip(RoundedCornerShape(8.dp)).selectable(selected = active, role = Role.Tab, onClick = { onSelect(t.key) })
-                                .padding(horizontal = 14.dp, vertical = 2.dp),
+                            Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).selectable(selected = active, role = Role.Tab, onClick = { onSelect(t.key) })
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Box(
@@ -880,6 +887,7 @@ fun PillNavBar(tabs: List<NavTab>, selected: String?, onSelect: (String) -> Unit
                                 t.label, fontFamily = Jakarta, fontSize = 11.5.sp,
                                 fontWeight = if (active) FontWeight.W800 else FontWeight.W600,
                                 color = if (active) Tokens.Ink else Tokens.InkSoft,
+                                maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(top = 4.dp),
                             )
                         }

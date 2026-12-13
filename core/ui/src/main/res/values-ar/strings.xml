@@ -987,6 +987,8 @@
     <string name="mihon_save_note">قابل للكتابة: تكتب الدفعة فصولها هنا</string>
     <string name="mihon_no_save_folder">لم يُختر مجلد حفظ بعد. اختر واحدًا، وتكتب الدفعة فصولها فيه.</string>
     <string name="mihon_gone">لم يعد بالإمكان قراءة هذا المجلد. اختره مرة أخرى.</string>
+    <string name="mihon_scan_failed">المجلد موجود، لكن قراءته فشلت.</string>
+    <string name="mihon_grant_not_kept">لم يحتفظ أندرويد بالوصول إلى هذا المجلد بعد إعادة التشغيل. اختره مرة أخرى لاستعادته.</string>
     <string name="mihon_empty">لا سلاسل في هذا المجلد. اختر المجلد الذي يضم local/ وdownloads/.</string>
     <string name="mihon_refresh">إعادة المسح</string>
     <string name="mihon_no_number">بلا رقم</string>

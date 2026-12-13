@@ -881,6 +881,8 @@
     <string name="mihon_save_note">Bisa ditulis: batch menulis babnya di sini</string>
     <string name="mihon_no_save_folder">Belum ada folder simpanan. Pilih satu, dan batch menulis babnya di sana.</string>
     <string name="mihon_gone">Folder ini tidak bisa dibaca lagi. Pilih lagi.</string>
+    <string name="mihon_scan_failed">Folder itu ada, tetapi membacanya gagal.</string>
+    <string name="mihon_grant_not_kept">Android tidak menyimpan akses ke folder ini setelah mulai ulang. Pilih lagi untuk memulihkannya.</string>
     <string name="mihon_empty">Tidak ada seri di folder ini. Pilih folder yang berisi local/ dan downloads/.</string>
     <string name="mihon_refresh">Baca ulang</string>
     <string name="mihon_no_number">Tanpa nomor</string>

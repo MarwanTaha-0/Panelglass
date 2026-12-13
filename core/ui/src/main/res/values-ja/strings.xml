@@ -881,6 +881,8 @@
     <string name="mihon_save_note">書き込み可能: バッチはここに章を書き込みます</string>
     <string name="mihon_no_save_folder">保存フォルダがまだありません。1つ選ぶと、バッチはそこに章を書き込みます。</string>
     <string name="mihon_gone">このフォルダはもう読み取れません。もう一度選んでください。</string>
+    <string name="mihon_scan_failed">フォルダはありますが、読み取りに失敗しました。</string>
+    <string name="mihon_grant_not_kept">再起動後、Android がこのフォルダへのアクセスを保持していません。もう一度選んで復元してください。</string>
     <string name="mihon_empty">このフォルダにシリーズはありません。local/ と downloads/ があるフォルダを選んでください。</string>
     <string name="mihon_refresh">再読み取り</string>
     <string name="mihon_no_number">番号なし</string>

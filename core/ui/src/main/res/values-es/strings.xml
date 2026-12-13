@@ -897,6 +897,8 @@
     <string name="mihon_save_note">Con escritura: un lote escribe aquí sus capítulos</string>
     <string name="mihon_no_save_folder">Aún no hay carpeta de guardado. Elige una, y un lote escribirá ahí sus capítulos.</string>
     <string name="mihon_gone">Esta carpeta ya no se puede leer. Vuelve a elegirla.</string>
+    <string name="mihon_scan_failed">La carpeta está ahí, pero la lectura falló.</string>
+    <string name="mihon_grant_not_kept">Android no conservó el acceso a esta carpeta tras reiniciar. Vuelve a elegirla para recuperarlo.</string>
     <string name="mihon_empty">No hay series en esta carpeta. Elige la que contiene local/ y downloads/.</string>
     <string name="mihon_refresh">Escanear otra vez</string>
     <string name="mihon_no_number">Sin número</string>

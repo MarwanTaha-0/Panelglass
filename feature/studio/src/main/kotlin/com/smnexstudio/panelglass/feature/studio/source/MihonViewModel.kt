@@ -55,6 +55,13 @@ sealed interface MihonUi {
     /** No folder picked yet, or the one picked lost its permission ([lost]). */
     data class NeedsFolder(val lost: Boolean) : MihonUi
 
+    /**
+     * The folder is there and the grant is held, but reading it failed: a provider that refused a folder inside it, a
+     * card that was taken out mid-walk, a folder that moved. Its own state rather than [NeedsFolder], because "pick it
+     * again" is the wrong thing to ask for a folder that has not gone anywhere.
+     */
+    data class ScanFailed(val reason: String?) : MihonUi
+
     data object Scanning : MihonUi
 
     /** Every series the picked folder holds. */
@@ -95,6 +102,17 @@ internal fun afterCancelScan(previous: MihonUi?, library: List<SourceSeries>): M
     is MihonUi.Chapters -> previous
     else -> if (library.isEmpty()) MihonUi.Empty else MihonUi.Library(library)
 }
+
+/**
+ * What the screen shows for a scan that threw.
+ *
+ * Only a read that itself said the folder is gone asks for the picker again. Everything else - a provider refusing one
+ * folder inside a readable tree, a card removed mid-walk, a folder that moved - is a scan that failed, and it says so
+ * with what it said, instead of telling the user to pick a folder that is still there.
+ */
+internal fun uiForScanFailure(t: Throwable): MihonUi =
+    if (t is SourceGone) MihonUi.NeedsFolder(lost = true)
+    else MihonUi.ScanFailed(t.message?.takeIf { it.isNotBlank() } ?: t::class.java.simpleName)
 
 /**
  * Says when the list below the bar is out of date because a batch just stopped.
@@ -658,6 +676,12 @@ class MihonViewModel @Inject constructor(
     val sourceName = MutableStateFlow<String?>(null)
     val saveName = MutableStateFlow<String?>(null)
 
+    /**
+     * Whether the picked folder's grant could not be kept across restarts. The folder still reads for this session, so
+     * the screen says so beside it instead of refusing the folder it was just given.
+     */
+    val grantNotKept = MutableStateFlow(false)
+
     /** The series found by the last scan, so leaving a series returns to the list without scanning again. */
     private var library: List<SourceSeries> = emptyList()
     private var uri: String? = null
@@ -672,15 +696,19 @@ class MihonViewModel @Inject constructor(
         viewModelScope.launch { runner.queue.collect { batchEnd.onQueue(it?.active) } }
     }
 
-    /** Keeps the folder the system picker returned (read-only) and scans it. */
+    /**
+     * Keeps the folder the system picker returned (read-only) and scans it.
+     *
+     * The folder is remembered even when Android would not persist the grant. The grant the pick itself carries lasts
+     * this session, so the folder can be read right now, and refusing it outright is what a phone showed for every
+     * folder it was offered: a message saying a folder it had just taken could not be read, and the pick thrown away so
+     * the next attempt started from the same place. [grantNotKept] says the grant did not land, in the screen's words.
+     */
     fun adopt(picked: Uri) {
         viewModelScope.launch {
-            val kept = withContext(Dispatchers.IO) { folders.adopt(picked) }
-            if (!kept) {
-                ui.value = MihonUi.NeedsFolder(lost = true)
-                return@launch
-            }
+            val grant = withContext(Dispatchers.IO) { folders.adopt(picked) }
             settings.setMihonTreeUri(picked.toString())
+            grantNotKept.value = !grant.kept
             refresh()
         }
     }
@@ -785,8 +813,8 @@ class MihonViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // A folder that was removed, an SD card that is gone: the picker is the way out, as for a lost grant.
-                MihonUi.NeedsFolder(lost = true)
+                // "The grant is gone" and "the read failed" are different answers, and the screen says which.
+                uiForScanFailure(e)
             }
         }
     }

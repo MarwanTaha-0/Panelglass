@@ -1023,6 +1023,8 @@
     <string name="mihon_save_note">Writable: a batch writes its chapters here</string>
     <string name="mihon_no_save_folder">No save folder yet. Pick one, and a batch writes its chapters there.</string>
     <string name="mihon_gone">This folder can no longer be read. Pick it again.</string>
+    <string name="mihon_scan_failed">The folder is there, but reading it failed.</string>
+    <string name="mihon_grant_not_kept">Android did not keep access to this folder after a restart. Pick it again to restore it.</string>
     <string name="mihon_empty">No series in this folder. Pick the one that holds local/ and downloads/.</string>
     <string name="mihon_refresh">Scan again</string>
     <string name="mihon_no_number">No number</string>
