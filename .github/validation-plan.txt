@@ -1,1 +1,2 @@
-feature:studio com.smnexstudio.panelglass.feature.studio.review.ReviewSavingTest
+core:ui com.smnexstudio.panelglass.core.ui.StringParityTest
+core:data com.smnexstudio.panelglass.core.data.studio.StudioTrashTest

@@ -38,6 +38,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -51,12 +52,16 @@ sealed interface ImportTarget {
     data class AppendTo(val chapterId: Long) : ImportTarget
 }
 
+/** Permanent deletion is complete only after both the files and the index row are gone. */
+enum class TrashDelete { DONE, INDEX_UNREADABLE, FILES_STUCK, INDEX_NOT_WRITTEN }
+
 /** How a restore ended: [DONE], or the reason it could not put anything back. */
 enum class TrashRestore {
     DONE,
     SERIES_GONE,
     CHAPTER_GONE,
     SNAPSHOT_GONE,
+    PAGE_FILES_GONE,
 
     /**
      * Its files could not all be moved back out of the trash, so nothing was put back at all and the entry is still
@@ -728,6 +733,12 @@ class StudioRepository @Inject constructor(
         withContext(Dispatchers.IO) {
             val entry = trash.load().firstOrNull { it.id == id } ?: return@withContext TrashRestore.SNAPSHOT_GONE
             val snapshot = trash.readSnapshot(id) ?: return@withContext TrashRestore.SNAPSHOT_GONE
+            // A partial permanent delete can leave rows.json and a page directory even after removing its original.
+            // Refuse before moving anything or writing rows that would point to missing art.
+            val trashDir = files.trashDir(id)
+            if (snapshot.chapters.any { c -> c.pages.any { !File(trashDir, it.page.file).isFile } }) {
+                return@withContext TrashRestore.PAGE_FILES_GONE
+            }
             val result = when (entry.kind) {
                 TrashKind.MANGA -> restoreSeries(entry, snapshot)
                 TrashKind.CHAPTER, TrashKind.PAGES -> restoreIntoChapter(entry, snapshot)
@@ -742,17 +753,18 @@ class StudioRepository @Inject constructor(
         }
     }
 
-    /** Destroys one entry for good: its files and the rows it was holding. False means the index was unreadable. */
+    /** Destroys one entry for good: its files and the rows it was holding. */
     suspend fun deleteTrashEntry(id: String) = trashLock.withLock {
         withContext(Dispatchers.IO) {
             // With an unreadable index there is no list to take this entry out of, and writing one built from the
             // empty read would drop every other entry's line - which the next sweep turns into deleted files.
-            val index = trash.loadOrNull() ?: return@withContext false
-            trash.delete(id)
+            val index = trash.loadOrNull() ?: return@withContext TrashDelete.INDEX_UNREADABLE
+            // Keep a directory that could not be removed indexed, rather than handing it to the orphan sweep.
+            if (!trash.delete(id)) return@withContext TrashDelete.FILES_STUCK
             val left = index.filterNot { it.id == id }
-            trash.save(left)
+            if (!trash.save(left)) return@withContext TrashDelete.INDEX_NOT_WRITTEN
             _trashEntries.value = left
-            true
+            TrashDelete.DONE
         }
     }
 

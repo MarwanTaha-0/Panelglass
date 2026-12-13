@@ -372,6 +372,9 @@
     <string name="studio_brush_write_failed">La modifica del pennello non è stata salvata. I tratti salvati l\'ultima volta sono stati mantenuti.</string>
     <string name="studio_layer_showing_instead">Non ancora pronto. Mostro %1$s.</string>
     <string name="studio_apply_drawable_fills">Ogni fumetto di testo tradotto</string>
+    <string name="studio_trash_restore_page_files_gone">Mancano alcuni file di pagina originali, quindi questa voce non può essere ripristinata.</string>
+    <string name="studio_trash_delete_files_stuck">Alcuni file non sono stati rimossi. La voce è ancora nel cestino.</string>
+    <string name="studio_trash_delete_index_not_written">I file sono stati rimossi, ma l’elenco del cestino non è stato salvato. Tocca di nuovo Elimina.</string>
     <string name="studio_previous_page">Pagina precedente</string>
     <string name="studio_next_page">Pagina successiva</string>
     <string name="studio_page_of">Pagina %1$d di %2$d</string>

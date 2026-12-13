@@ -372,6 +372,9 @@
     <string name="studio_brush_write_failed">Die Pinseländerung konnte nicht gespeichert werden. Die zuletzt gespeicherten Striche bleiben erhalten.</string>
     <string name="studio_layer_showing_instead">Noch nicht fertig. Angezeigt wird %1$s.</string>
     <string name="studio_apply_drawable_fills">Jede übersetzte Textblase</string>
+    <string name="studio_trash_restore_page_files_gone">Einige Originalseiten fehlen, daher kann dieser Eintrag nicht wiederhergestellt werden.</string>
+    <string name="studio_trash_delete_files_stuck">Einige Dateien konnten nicht entfernt werden. Der Eintrag steht weiter im Papierkorb.</string>
+    <string name="studio_trash_delete_index_not_written">Die Dateien wurden entfernt, aber die Papierkorb-Liste konnte nicht gespeichert werden. Bitte erneut auf Löschen tippen.</string>
     <string name="studio_previous_page">Vorherige Seite</string>
     <string name="studio_next_page">Nächste Seite</string>
     <string name="studio_page_of">Seite %1$d von %2$d</string>

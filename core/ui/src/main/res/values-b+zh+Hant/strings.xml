@@ -365,6 +365,9 @@
     <string name="studio_brush_write_failed">筆刷改動未能儲存。上次儲存的筆畫已保留。</string>
     <string name="studio_layer_showing_instead">還沒準備好。正在顯示 %1$s。</string>
     <string name="studio_apply_drawable_fills">每個已翻譯的文字氣泡</string>
+    <string name="studio_trash_restore_page_files_gone">有些原始頁面檔案缺失，這條無法還原。</string>
+    <string name="studio_trash_delete_files_stuck">有些檔案無法刪除。這條仍在回收站清單中。</string>
+    <string name="studio_trash_delete_index_not_written">檔案已刪除，但回收站清單未能儲存。請再按一次刪除。</string>
     <string name="studio_previous_page">上一頁</string>
     <string name="studio_next_page">下一頁</string>
     <string name="studio_page_of">第 %1$d/%2$d 頁</string>

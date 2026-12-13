@@ -372,6 +372,9 @@
     <string name="studio_brush_write_failed">A mudança do pincel não pôde ser salva. Os últimos traços salvos foram mantidos.</string>
     <string name="studio_layer_showing_instead">Ainda não está pronto. Mostrando %1$s.</string>
     <string name="studio_apply_drawable_fills">Todos os balões de texto traduzidos</string>
+    <string name="studio_trash_restore_page_files_gone">Faltam alguns arquivos de página originais, então esta entrada não pode ser restaurada.</string>
+    <string name="studio_trash_delete_files_stuck">Não foi possível remover alguns arquivos. A entrada continua na lixeira.</string>
+    <string name="studio_trash_delete_index_not_written">Os arquivos foram removidos, mas a lista da lixeira não pôde ser salva. Toque em Excluir de novo.</string>
     <string name="studio_previous_page">Página anterior</string>
     <string name="studio_next_page">Próxima página</string>
     <string name="studio_page_of">Página %1$d de %2$d</string>

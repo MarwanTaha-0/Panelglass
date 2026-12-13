@@ -386,6 +386,9 @@
     <string name="studio_brush_write_failed">Изменение кисти не удалось сохранить. Последние сохранённые штрихи остались.</string>
     <string name="studio_layer_showing_instead">Ещё не готово. Показан %1$s.</string>
     <string name="studio_apply_drawable_fills">Каждый переведённый текстовый пузырь</string>
+    <string name="studio_trash_restore_page_files_gone">Часть исходных файлов страниц отсутствует, поэтому эту запись нельзя восстановить.</string>
+    <string name="studio_trash_delete_files_stuck">Некоторые файлы не удалось удалить. Запись осталась в корзине.</string>
+    <string name="studio_trash_delete_index_not_written">Файлы удалены, но список корзины сохранить не удалось. Нажмите «Удалить» ещё раз.</string>
     <string name="studio_previous_page">Предыдущая страница</string>
     <string name="studio_next_page">Следующая страница</string>
     <string name="studio_page_of">Страница %1$d из %2$d</string>

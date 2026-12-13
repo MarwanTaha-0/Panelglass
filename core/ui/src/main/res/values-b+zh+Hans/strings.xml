@@ -365,6 +365,9 @@
     <string name="studio_brush_write_failed">画笔改动未能保存。上次保存的笔画已保留。</string>
     <string name="studio_layer_showing_instead">还没准备好。正在显示 %1$s。</string>
     <string name="studio_apply_drawable_fills">每个已翻译的文字气泡</string>
+    <string name="studio_trash_restore_page_files_gone">有些原始页面文件缺失，这条无法恢复。</string>
+    <string name="studio_trash_delete_files_stuck">有些文件无法删除。这条仍在回收站列表中。</string>
+    <string name="studio_trash_delete_index_not_written">文件已删除，但回收站列表未能保存。请重新点删除。</string>
     <string name="studio_previous_page">上一页</string>
     <string name="studio_next_page">下一页</string>
     <string name="studio_page_of">第 %1$d/%2$d 页</string>

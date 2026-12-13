@@ -365,6 +365,9 @@
     <string name="studio_brush_write_failed">붓 변경을 저장하지 못했습니다. 마지막으로 저장된 획은 그대로 두었습니다.</string>
     <string name="studio_layer_showing_instead">아직 준비되지 않았습니다. %1$s 표시 중입니다.</string>
     <string name="studio_apply_drawable_fills">번역된 모든 텍스트 말풍선</string>
+    <string name="studio_trash_restore_page_files_gone">원본 페이지 파일이 일부 없어서 이 항목은 복원할 수 없습니다.</string>
+    <string name="studio_trash_delete_files_stuck">일부 파일을 삭제하지 못했습니다. 항목은 휴지통에 남아 있습니다.</string>
+    <string name="studio_trash_delete_index_not_written">파일은 삭제했지만 휴지통 목록을 저장하지 못했습니다. 삭제를 다시 누르세요.</string>
     <string name="studio_previous_page">이전 페이지</string>
     <string name="studio_next_page">다음 페이지</string>
     <string name="studio_page_of">%1$d/%2$d페이지</string>

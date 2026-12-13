@@ -365,6 +365,9 @@
     <string name="studio_brush_write_failed">บันทึกการเปลี่ยนพู่กันไม่ได้ เก็บเส้นที่บันทึกไว้ครั้งล่าสุดไว้แล้ว</string>
     <string name="studio_layer_showing_instead">ยังไม่พร้อม กำลังแสดง %1$s</string>
     <string name="studio_apply_drawable_fills">บอลลูนข้อความที่แปลแล้วทุกอัน</string>
+    <string name="studio_trash_restore_page_files_gone">ไฟล์หน้าต้นฉบับบางส่วนหายไป จึงกู้คืนรายการนี้ไม่ได้</string>
+    <string name="studio_trash_delete_files_stuck">ลบบางไฟล์ไม่ได้ รายการนี้ยังอยู่ในถังขยะ</string>
+    <string name="studio_trash_delete_index_not_written">ลบไฟล์แล้ว แต่บันทึกรายการถังขยะไม่ได้ แตะลบอีกครั้ง</string>
     <string name="studio_previous_page">หน้าก่อนหน้า</string>
     <string name="studio_next_page">หน้าถัดไป</string>
     <string name="studio_page_of">หน้า %1$d จาก %2$d</string>

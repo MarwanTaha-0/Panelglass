@@ -8,6 +8,7 @@ import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.ImportTarget
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.data.repo.TrashDelete
 import com.smnexstudio.panelglass.core.data.repo.TrashRestore
 import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.Bubble
@@ -42,12 +43,15 @@ class StudioTrashTest {
     private lateinit var settings: SettingsRepository
     private lateinit var repo: StudioRepository
 
+    private var trashFileDelete: (File) -> Boolean = { it.deleteRecursively() }
+
     /** A day, for the trash's two limits: fifteen of them is what the app starts with. */
     private val day = 24L * 60L * 60L * 1000L
 
     @Before fun setUp() {
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
-        files = StudioFiles(File(context.filesDir, "studio-trash-test").apply { deleteRecursively() })
+        files = StudioFiles(File(context.filesDir, "studio-trash-test").apply { deleteRecursively() },
+            removeTrashDir = { dir -> trashFileDelete(dir) })
         settings = SettingsRepository(MemoryDataStore())
         repo = StudioRepository(db, files, settings)
     }
@@ -381,7 +385,7 @@ class StudioTrashTest {
         repo.deleteManga(dao.manga(mangaId)!!)
         val entry = repo.trashEntries.value.single()
 
-        repo.deleteTrashEntry(entry.id)
+        assertEquals(TrashDelete.DONE, repo.deleteTrashEntry(entry.id))
 
         assertEquals(emptyList<Any>(), repo.trashEntries.value)
         assertFalse(files.trashDir(entry.id).exists())
@@ -394,13 +398,55 @@ class StudioTrashTest {
         val entry = repo.trashEntries.value.single()
         val index = File(files.trashRoot(), "index.json").apply { writeText("{partial") }
         try {
-            assertFalse(repo.deleteTrashEntry(entry.id))
+            assertEquals(TrashDelete.INDEX_UNREADABLE, repo.deleteTrashEntry(entry.id))
             assertEquals(listOf(entry), repo.trashEntries.value)
             assertTrue(files.trashDir(entry.id).exists())
             assertEquals("{partial", index.readText())
         } finally {
             index.delete()
         }
+    }
+
+    @Test fun failedFileRemovalKeepsTheRowIndexedAndIsNotSuccess() = runBlocking<Unit> {
+        val dao = db.studio()
+        val mangaId = series("Fail file removal")
+        val pages = dao.pagesOfManga(mangaId)
+        repo.deleteManga(dao.manga(mangaId)!!)
+        val entry = repo.trashEntries.value.single()
+        trashFileDelete = { dir ->
+            assertTrue("fixture: removal deleted one original before failing", File(dir, pages.first().file).delete())
+            false
+        }
+
+        assertEquals(TrashDelete.FILES_STUCK, repo.deleteTrashEntry(entry.id))
+        assertTrue(files.trashDir(entry.id).isDirectory)
+        assertEquals(listOf(entry), StudioTrash(files).loadOrNull())
+        assertEquals(listOf(entry), repo.trashEntries.value)
+        assertTrue(File(files.trashDir(entry.id), pages.last().file).isFile)
+        assertEquals(TrashRestore.PAGE_FILES_GONE, repo.restoreTrashEntry(entry.id))
+        assertEquals(emptyList<Manga>(), dao.allMangas())
+        assertTrue("restore refusal does not move the surviving art", File(files.trashDir(entry.id), pages.last().file).isFile)
+    }
+
+    @Test fun failedIndexReplacementReportsThePartialDeleteAndCanBeRetried() = runBlocking<Unit> {
+        val dao = db.studio()
+        repo.deleteManga(dao.manga(series("Fail index write"))!!)
+        val entry = repo.trashEntries.value.single()
+        val tempPath = File(files.trashRoot(), "index.json.tmp")
+        assertTrue("a nonempty directory blocks writing the temporary index", tempPath.mkdir())
+        File(tempPath, "blocker").writeText("keep directory nonempty")
+
+        assertEquals(TrashDelete.INDEX_NOT_WRITTEN, repo.deleteTrashEntry(entry.id))
+        assertFalse(files.trashDir(entry.id).exists())
+        assertEquals(listOf(entry), StudioTrash(files).loadOrNull())
+        assertEquals(listOf(entry), repo.trashEntries.value)
+
+        assertEquals(TrashRestore.SNAPSHOT_GONE, repo.restoreTrashEntry(entry.id))
+        assertEquals(emptyList<Manga>(), dao.allMangas())
+        assertTrue(tempPath.deleteRecursively())
+        assertEquals(TrashDelete.DONE, repo.deleteTrashEntry(entry.id))
+        assertEquals(emptyList<TrashEntry>(), StudioTrash(files).loadOrNull())
+        assertEquals(emptyList<TrashEntry>(), repo.trashEntries.value)
     }
 
     @Test fun emptyingTheTrashTakesEveryEntry() = runBlocking {
