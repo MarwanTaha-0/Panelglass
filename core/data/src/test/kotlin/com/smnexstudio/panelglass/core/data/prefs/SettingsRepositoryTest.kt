@@ -155,6 +155,29 @@ class SettingsRepositoryTest {
         assertEquals("", repo.current().translationNotes)
     }
 
+    /** The new default fits the field it is typed in, with one character to spare. */
+    @Test fun theDefaultNotesFitTheField() {
+        assertEquals(499, TranslationNotes.DEFAULT.length)
+        assertTrue(TranslationNotes.DEFAULT.length < TranslationNotes.MAX_CHARS)
+    }
+
+    /** A phone that stored the old default as a value reads the new one; a note he wrote is left exactly as it is. */
+    @Test fun aStoredOldDefaultIsMovedToTheNewOneAndAnEditedNoteIsKept() = runBlocking {
+        raw("translationNotes", TranslationNotes.PREVIOUS_DEFAULT)
+        assertEquals(TranslationNotes.DEFAULT, repo.current().translationNotes)
+        val mine = "Keep honorifics.\nNever soften a threat."
+        raw("translationNotes", mine)
+        assertEquals(mine, repo.current().translationNotes)
+    }
+
+    /** What he types comes back byte for byte: apostrophes, newlines and all. */
+    @Test fun notesRoundTripThroughTheStoreUnchanged() = runBlocking {
+        val mine = "Don't soften it; keep the speaker's gender fixed.\nSecond line, with a comma, and a colon: done."
+        repo.setTranslationNotes(mine)
+        assertEquals(mine, repo.current().translationNotes)
+        assertEquals(mine.length, repo.current().translationNotes.length)
+    }
+
     /** The Studio's default export folder is Downloads (null) until one is picked; null or blank goes back. */
     @Test fun studioExportFolder() = runBlocking {
         assertNull(repo.current().studioExportFolder)

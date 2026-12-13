@@ -239,7 +239,8 @@ class SettingsRepository @Inject constructor(
             themeChosen = p[K.themeChosen] ?: (p[K.theme] != null),
             qwenBackend = p[K.qwenBackend]?.let { enumOrNull<QwenBackend>(it) } ?: d.qwenBackend,
             localCpuThreads = CpuThreads.stored(p[K.localCpuThreads]),
-            translationNotes = p[K.translationNotes] ?: d.translationNotes,
+            // A phone that stored the old default as a value is moved to the new one; a note he wrote himself is his.
+            translationNotes = TranslationNotes.current(p[K.translationNotes]),
             autoUpdateCheck = p[K.autoUpdateCheck] ?: d.autoUpdateCheck,
             studioOnlyWhileCharging = p[K.studioOnlyWhileCharging] ?: d.studioOnlyWhileCharging,
             studioPageGapSeconds = (p[K.studioPageGap] ?: d.studioPageGapSeconds).coerceIn(STUDIO_PAGE_GAP_SECONDS),

@@ -186,9 +186,33 @@ object TranslationNotes {
      * Settings' notes until the user writes their own (docs/TRANSLATION_QUALITY.md › Translation notes). Notes the user
      * cleared stay empty: only a value never saved reads as this.
      */
-    const val DEFAULT = "Natural, casual English dialogue. Keep honorifics (-san, -sama, senpai).\n" +
+    const val DEFAULT = "Translate each line into the target language as a native would say it. Add nothing; omit " +
+        "nothing. Infer each speaker's gender from the art and keep it fixed; verbs and adjectives must agree. Keep names " +
+        "exactly as written, spelled consistently. Preserve each character's formality and voice. Keep profanity and " +
+        "harsh tone; never soften. Match the original line breaks; keep lines short enough for a speech bubble. Keep " +
+        "sound effects natural. Output only the translation: no notes, brackets or labels."
+
+    /**
+     * The default this app shipped before [DEFAULT], kept only so a phone that stored it can be moved to the new one.
+     *
+     * A build that saved the old text as a value would otherwise leave him reading the old instructions for good: the
+     * default is only what a value never saved reads as, and his is saved.
+     */
+    const val PREVIOUS_DEFAULT = "Natural, casual English dialogue. Keep honorifics (-san, -sama, senpai).\n" +
         "Never add a pronoun or object that isn't in the original; if the subject is unclear, rephrase without one.\n" +
         "Short lines that fit a speech bubble."
+
+    /**
+     * What [saved] should read as: the new default when nothing was saved, the new default when what was saved is only
+     * the previous default, and otherwise exactly what he wrote.
+     *
+     * A note he edited is his, including one he emptied: only the two values this app itself wrote are replaced.
+     */
+    fun current(saved: String?): String = when (saved) {
+        null -> DEFAULT
+        PREVIOUS_DEFAULT -> DEFAULT
+        else -> saved
+    }
 
     fun compose(entries: List<GlossaryEntry>, series: String, global: String): String {
         val characters = entries.filter { it.pronoun != null && it.source.isNotBlank() }.joinToString("\n") { e ->
