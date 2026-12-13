@@ -23,6 +23,7 @@ import com.smnexstudio.panelglass.core.engine.EngineResolver
 import com.smnexstudio.panelglass.core.model.BrushMode
 import com.smnexstudio.panelglass.core.model.BrushStroke
 import com.smnexstudio.panelglass.core.model.Bubble
+import com.smnexstudio.panelglass.core.model.BubbleStyle
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.ContextPair
 import com.smnexstudio.panelglass.core.model.EngineFailure
