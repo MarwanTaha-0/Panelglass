@@ -45,6 +45,7 @@ import com.smnexstudio.panelglass.feature.studio.translate.LoadedPage
 import com.smnexstudio.panelglass.feature.studio.translate.PageLoader
 import com.smnexstudio.panelglass.feature.studio.translate.StrokeStore
 import com.smnexstudio.panelglass.feature.studio.translate.StudioStages
+import com.smnexstudio.panelglass.feature.studio.translate.StrokeStore
 import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

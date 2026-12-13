@@ -235,6 +235,12 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
     // A tool for the selected bubble closes when nothing is selected any more.
     LaunchedEffect(selected == null) { if (selected == null && tool in BUBBLE_TOOLS) tool = Tool.NONE }
 
+    val drawnLayer = reviewDrawnLayer(layer, hasClean = clean != null, hasFinal = final != null)
+    val selectLayer: (Layer) -> Unit = { requested ->
+        tool = toolForRequestedLayer(tool, requested)
+        vm.setLayer(requested)
+    }
+
     val width = widthClass()
     // Tablets and laptops lay the editor out side by side; focus mode is the page alone on any screen.
     val wideLayout = width.wide && !focus
@@ -278,19 +284,7 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
             }
             if (tool == Tool.ADD) AddHint(boxTooSmall, Modifier.align(Alignment.TopCenter))
             else if (layerOnCanvas) Box(Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(50)).background(Tokens.Card)) {
-                Segmented(
-                    Layer.entries, layer,
-                    label = {
-                        stringResource(
-                            when (it) {
-                                Layer.ORIGINAL -> UiR.string.studio_layer_original
-                                Layer.CLEAN -> UiR.string.studio_layer_clean
-                                Layer.FINAL -> UiR.string.studio_layer_final
-                            },
-                        )
-                    },
-                    onSelect = vm::setLayer,
-                )
+                ReviewLayerSwitch(layer, drawnLayer, selectLayer)
             }
             ZoomControls(canvas, Modifier.align(Alignment.BottomEnd).padding(10.dp))
             if (busy != null || cleaning) Row(
@@ -400,7 +394,7 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
             onBack = onBack,
             onFit = { canvas.fit() }, onFocus = { setFocusMode(!focus) }, focus = focus,
             canUndo = canUndo, canRedo = canRedo, onUndo = vm::undo, onRedo = vm::redo,
-            wide = if (wideLayout) WideTop(layer, vm::setLayer, reviewed = page?.reviewed == true, last = pageIndex >= pages.size - 1, onMarkReviewed = { vm.markReviewedAndNext() }) else null,
+            wide = if (wideLayout) WideTop(layer, drawnLayer, selectLayer, reviewed = page?.reviewed == true, last = pageIndex >= pages.size - 1, onMarkReviewed = { vm.markReviewedAndNext() }) else null,
         )
         if (wideLayout) {
             Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -557,19 +551,7 @@ private fun TopBar(
             )
         }
         wide?.let { w ->
-            Segmented(
-                Layer.entries, w.layer,
-                label = {
-                    stringResource(
-                        when (it) {
-                            Layer.ORIGINAL -> UiR.string.studio_layer_original
-                            Layer.CLEAN -> UiR.string.studio_layer_clean
-                            Layer.FINAL -> UiR.string.studio_layer_final
-                        },
-                    )
-                },
-                onSelect = w.onLayer, modifier = Modifier.padding(end = 8.dp),
-            )
+            ReviewLayerSwitch(w.layer, w.drawnLayer, w.onLayer, Modifier.padding(end = 8.dp))
         }
         IconButton(onClick = onUndo, enabled = canUndo) {
             Icon(Icons.AutoMirrored.Filled.Undo, stringResource(UiR.string.studio_undo), tint = if (canUndo) Tokens.Ink else Tokens.InkFaint)
@@ -774,9 +756,39 @@ private fun PageBar(index: Int, count: Int, reviewed: Boolean, onPrev: () -> Uni
     }
 }
 
+internal fun reviewDrawnLayer(requested: Layer, hasClean: Boolean, hasFinal: Boolean): Layer = when (requested) {
+    Layer.ORIGINAL -> Layer.ORIGINAL
+    Layer.CLEAN -> if (hasClean) Layer.CLEAN else Layer.ORIGINAL
+    Layer.FINAL -> when { hasFinal -> Layer.FINAL; hasClean -> Layer.CLEAN; else -> Layer.ORIGINAL }
+}
+
+/** Changing the layer by hand exits a tool whose work is meant to be previewed on another layer. */
+internal fun toolForRequestedLayer(tool: Tool, layer: Layer): Tool = when (tool) {
+    Tool.BRUSH -> if (layer == Layer.CLEAN) tool else Tool.NONE
+    Tool.TEXT, Tool.FILL, Tool.RESHAPE -> if (layer == Layer.FINAL) tool else Tool.NONE
+    else -> tool
+}
+
+@Composable
+internal fun ReviewLayerSwitch(requested: Layer, drawn: Layer, onSelect: (Layer) -> Unit, modifier: Modifier = Modifier) {
+    val labels = mapOf(
+        Layer.ORIGINAL to stringResource(UiR.string.studio_layer_original),
+        Layer.CLEAN to stringResource(UiR.string.studio_layer_clean),
+        Layer.FINAL to stringResource(UiR.string.studio_layer_final),
+    )
+    Column(modifier) {
+        Segmented(Layer.entries, requested, label = { labels.getValue(it) }, onSelect = onSelect)
+        if (requested != drawn) Text(
+            stringResource(UiR.string.studio_layer_showing_instead, labels.getValue(drawn)),
+            style = MaterialTheme.typography.labelSmall, color = Tokens.InkSoft,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+    }
+}
+
 /** What the top bar adds on a wide screen: the layer switch and the page's Mark reviewed. */
 private class WideTop(
-    val layer: Layer, val onLayer: (Layer) -> Unit, val reviewed: Boolean, val last: Boolean, val onMarkReviewed: () -> Unit,
+    val layer: Layer, val drawnLayer: Layer, val onLayer: (Layer) -> Unit, val reviewed: Boolean, val last: Boolean, val onMarkReviewed: () -> Unit,
 )
 
 /** The editor's keyboard shortcuts; true when the key was one of them. */

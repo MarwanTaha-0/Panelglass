@@ -84,6 +84,16 @@ class ReviewPanelsTest {
         assertEquals(ltr.top, rtl.top, 1f)
     }
 
+    @Test fun missingReviewLayerSaysWhatItShowsAndLayerSwitchClosesIncompatibleTools() {
+        assertEquals(Layer.ORIGINAL, reviewDrawnLayer(Layer.CLEAN, hasClean = false, hasFinal = true))
+        assertEquals(Layer.CLEAN, reviewDrawnLayer(Layer.FINAL, hasClean = true, hasFinal = false))
+        assertEquals(Tool.NONE, toolForRequestedLayer(Tool.BRUSH, Layer.FINAL))
+        assertEquals(Tool.BRUSH, toolForRequestedLayer(Tool.BRUSH, Layer.CLEAN))
+        assertEquals(Tool.NONE, toolForRequestedLayer(Tool.FILL, Layer.ORIGINAL))
+        compose.setContent { ReviewLayerSwitch(Layer.FINAL, Layer.CLEAN, onSelect = {}) }
+        text(s(UiR.string.studio_layer_showing_instead, s(UiR.string.studio_layer_clean))).assertExists()
+    }
+
     @Test fun focusModeNeverLeavesAHiddenCanvasToolActive() {
         val editing = mapOf(Tool.BRUSH to CanvasMode.BRUSH, Tool.ADD to CanvasMode.DRAW_BOX,
             Tool.RESHAPE to CanvasMode.RESHAPE, Tool.TEXT to CanvasMode.SFX)

@@ -369,6 +369,7 @@
     <string name="studio_draw_box_hint">Tracez un cadre autour du texte oublié.</string>
     <string name="studio_draw_box_too_small">Ce cadre est trop petit. Tracez-en un plus grand autour du texte.</string>
     <string name="studio_brush_write_failed">La modification du pinceau n\'a pas pu être enregistrée. Les derniers tracés enregistrés sont conservés.</string>
+    <string name="studio_layer_showing_instead">Pas encore prêt. Affichage de %1$s.</string>
     <string name="studio_previous_page">Page précédente</string>
     <string name="studio_next_page">Page suivante</string>
     <string name="studio_page_of">Page %1$d sur %2$d</string>

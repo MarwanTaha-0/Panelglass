@@ -314,10 +314,10 @@ class ReviewViewModel @Inject constructor(
     }
 
     /** The pixels the canvas draws for [layer]: a missing clean layer shows the original until it is built. */
-    fun tilesFor(layer: Layer, original: PageTiles?, clean: PageTiles?, final: PageTiles?): PageTiles? = when (layer) {
+    fun tilesFor(layer: Layer, original: PageTiles?, clean: PageTiles?, final: PageTiles?): PageTiles? = when (reviewDrawnLayer(layer, hasClean = clean != null, hasFinal = final != null)) {
         Layer.ORIGINAL -> original
-        Layer.CLEAN -> clean ?: original
-        Layer.FINAL -> final ?: clean ?: original
+        Layer.CLEAN -> clean
+        Layer.FINAL -> final
     }
 
     fun setLayer(l: Layer) { layer.value = l }

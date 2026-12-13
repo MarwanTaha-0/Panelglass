@@ -362,6 +362,7 @@
     <string name="studio_draw_box_hint">빠진 글자 주위로 드래그해 상자를 그리세요.</string>
     <string name="studio_draw_box_too_small">상자가 너무 작습니다. 글자 주위에 더 크게 그려 주세요.</string>
     <string name="studio_brush_write_failed">붓 변경을 저장하지 못했습니다. 마지막으로 저장된 획은 그대로 두었습니다.</string>
+    <string name="studio_layer_showing_instead">아직 준비되지 않았습니다. %1$s 표시 중입니다.</string>
     <string name="studio_previous_page">이전 페이지</string>
     <string name="studio_next_page">다음 페이지</string>
     <string name="studio_page_of">%1$d/%2$d페이지</string>
