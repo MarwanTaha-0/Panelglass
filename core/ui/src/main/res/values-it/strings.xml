@@ -368,6 +368,7 @@
     <string name="studio_add_bubble">Aggiungi nuvoletta</string>
     <string name="studio_draw_box_hint">Trascina un riquadro attorno al testo mancato.</string>
     <string name="studio_draw_box_too_small">Quel riquadro è troppo piccolo. Trascinane uno più grande attorno al testo.</string>
+    <string name="studio_brush_write_failed">La modifica del pennello non è stata salvata. I tratti salvati l\'ultima volta sono stati mantenuti.</string>
     <string name="studio_previous_page">Pagina precedente</string>
     <string name="studio_next_page">Pagina successiva</string>
     <string name="studio_page_of">Pagina %1$d di %2$d</string>

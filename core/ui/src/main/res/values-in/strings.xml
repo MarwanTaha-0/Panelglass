@@ -361,6 +361,7 @@
     <string name="studio_add_bubble">Tambah balon</string>
     <string name="studio_draw_box_hint">Seret kotak di sekitar teks yang terlewat.</string>
     <string name="studio_draw_box_too_small">Kotak itu terlalu kecil. Seret kotak yang lebih besar di sekitar teks.</string>
+    <string name="studio_brush_write_failed">Perubahan kuas tidak dapat disimpan. Goresan yang terakhir disimpan tetap ada.</string>
     <string name="studio_previous_page">Halaman sebelumnya</string>
     <string name="studio_next_page">Halaman berikutnya</string>
     <string name="studio_page_of">Halaman %1$d dari %2$d</string>

@@ -421,6 +421,7 @@
     <string name="studio_tool_fill">تعبئة الفقاعة</string>
     <string name="studio_tool_reshape">تغيير الشكل</string>
     <string name="studio_tool_brush">فرشاة</string>
+    <string name="studio_brush_write_failed">تعديل الفرشة ما اتحفظش. ضربات الفرشة اللي كانت محفوظة فضلت زي ما هي.</string>
     <string name="studio_undo">تراجع</string>
     <string name="studio_redo">إعادة</string>
     <string name="studio_cleaning">جارٍ التنظيف…</string>

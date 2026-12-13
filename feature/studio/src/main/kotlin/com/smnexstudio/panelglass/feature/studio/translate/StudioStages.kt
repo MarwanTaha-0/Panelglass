@@ -169,7 +169,7 @@ object StrokeStore {
      */
     fun write(file: File, strokes: List<BrushStroke>): Boolean = runCatching {
         if (strokes.isEmpty()) {
-            file.delete()
+            !file.exists() || file.delete()
         } else {
             // One temp name per write: two strokes added in a row are each saved on their own coroutine, and a name they
             // shared let the second writer fill the file the first was about to rename away.
@@ -184,8 +184,8 @@ object StrokeStore {
             } finally {
                 tmp.delete()
             }
+            true
         }
-        true
     }.getOrDefault(false)
 
     /** Strokes in another pixel space ([f] × page pixels). */

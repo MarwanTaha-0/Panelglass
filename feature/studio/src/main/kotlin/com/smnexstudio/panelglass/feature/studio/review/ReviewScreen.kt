@@ -180,9 +180,10 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
     val runPaused by vm.runPaused.collectAsStateWithLifecycle()
     val failure by vm.failure.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailure.collectAsStateWithLifecycle()
+    val brushWriteFailed by vm.brushWriteFailed.collectAsStateWithLifecycle()
     val draftSource by vm.draftSource.collectAsStateWithLifecycle()
     val draftTranslation by vm.draftTranslation.collectAsStateWithLifecycle()
-    val strokes by vm.strokes.collectAsStateWithLifecycle()
+    val brushInk by vm.brushInk.collectAsStateWithLifecycle()
     val draftSfx by vm.draftSfx.collectAsStateWithLifecycle()
     val canUndo by vm.canUndo.collectAsStateWithLifecycle()
     val canRedo by vm.canRedo.collectAsStateWithLifecycle()
@@ -258,7 +259,8 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
                     }
                 },
                 showOutlines = layer != Layer.FINAL || tool == Tool.ADD || tool == Tool.RESHAPE || tool == Tool.BRUSH,
-                strokes = strokes, brushRadius = brushRadius, brushMode = brushMode,
+                strokes = brushInk.saved + brushInk.pending.filter { it.pageId == page?.id }.map { it.stroke },
+                brushRadius = brushRadius, brushMode = brushMode,
                 onPolygonChanged = { id, poly -> vm.setPolygon(id, poly) },
                 onPolygonPreview = { id, poly -> vm.previewPolygon(id, poly) },
                 onStroke = { vm.addStroke(it) },
@@ -309,16 +311,17 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
                     )
                 }
             }
-            // One banner for both kinds of bad news: a translation that failed, and an edit the database refused to
-            // write. The save one is its own state, so its words can say a save did not happen.
-            val banner = failure?.let { failureText(it) } ?: if (saveFailed) stringResource(UiR.string.studio_save_failed) else null
+            // One banner for every kind of bad news: a translation that failed, a brush stroke the storage refused,
+            // and an edit the database refused to write. Each has its own state, so its words can say what did not happen.
+            val banner = if (brushWriteFailed) stringResource(UiR.string.studio_brush_write_failed)
+            else failure?.let { failureText(it) } ?: if (saveFailed) stringResource(UiR.string.studio_save_failed) else null
             banner?.let { message ->
                 Row(
                     Modifier.align(Alignment.BottomCenter).padding(8.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xE6202024)).padding(start = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(message, color = Color.White, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f, fill = false))
-                    IconButton(onClick = vm::clearFailure) { Icon(Icons.Filled.Close, stringResource(UiR.string.cd_dismiss), tint = Color.White) }
+                    IconButton(onClick = { if (brushWriteFailed) vm.brushWriteFailed.value = false else vm.clearFailure() }) { Icon(Icons.Filled.Close, stringResource(UiR.string.cd_dismiss), tint = Color.White) }
                 }
             }
             if (focus && floating && selected != null) {

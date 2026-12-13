@@ -20,6 +20,7 @@ import com.smnexstudio.panelglass.core.data.repo.UserFontRepository
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.engine.EngineResolution
 import com.smnexstudio.panelglass.core.engine.EngineResolver
+import com.smnexstudio.panelglass.core.model.BrushMode
 import com.smnexstudio.panelglass.core.model.BrushStroke
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.Chapter
@@ -43,6 +44,7 @@ import com.smnexstudio.panelglass.feature.studio.fonts.UserFontStore
 import com.smnexstudio.panelglass.feature.studio.translate.LoadedPage
 import com.smnexstudio.panelglass.feature.studio.translate.PageLoader
 import com.smnexstudio.panelglass.feature.studio.translate.StudioStages
+import com.smnexstudio.panelglass.feature.studio.translate.StrokeStore
 import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -197,6 +199,29 @@ class ReviewSavingTest {
         val pair = GlossaryRepository(db).entries(StudioTranslator.seriesKey(manga.id)).single()
         assertEquals("visible source", pair.source)
         assertEquals("visible target", pair.target)
+    }
+
+    @Test fun aRefusedBrushWriteDoesNotLeaveFakeInkOrAnUndoItem() = runBlocking<Unit> {
+        val chapterId = chapter(1)
+        val vm = vm(chapterId)
+        val page = withTimeout(10_000) { vm.page.first { it != null } }!!
+        withTimeout(10_000) { vm.tiles.first { it != null } }
+        val path = repo.files.file(StudioFiles.layer(page.file, StudioFiles.STROKES))
+        assertTrue(path.mkdir())
+        File(path, "blocker").writeText("cannot replace the directory")
+        // The precondition that makes the failure observable: the store really refuses a write right now. Without this
+        // the setup only proves the path is a non-empty directory, and a store that gained a fallback would fail the
+        // assertion below for the wrong reason.
+        val probe = BrushStroke(BrushMode.CLEAN, 10f, listOf(Pt(10f, 10f), Pt(15f, 10f)))
+        assertTrue("the stroke store refuses the write", !StrokeStore.write(path, listOf(probe)))
+
+        vm.addStroke(BrushStroke(BrushMode.CLEAN, 10f, listOf(Pt(10f, 10f), Pt(15f, 10f)))).join()
+
+        assertTrue(vm.brushWriteFailed.value)
+        assertTrue(vm.brushInk.value.pending.isEmpty())
+        assertEquals(emptyList<BrushStroke>(), vm.strokes.value)
+        assertTrue(!vm.canUndo.value)
+        assertTrue(File(path, "blocker").isFile)
     }
 
     @Test fun typingIsSavedWhenItPausesNotBefore() = runBlocking<Unit> {

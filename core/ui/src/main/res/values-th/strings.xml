@@ -361,6 +361,7 @@
     <string name="studio_add_bubble">เพิ่มบอลลูน</string>
     <string name="studio_draw_box_hint">ลากกรอบรอบข้อความที่ตกหล่น</string>
     <string name="studio_draw_box_too_small">กรอบเล็กเกินไป ลากกรอบที่ใหญ่ขึ้นรอบข้อความ</string>
+    <string name="studio_brush_write_failed">บันทึกการเปลี่ยนพู่กันไม่ได้ เก็บเส้นที่บันทึกไว้ครั้งล่าสุดไว้แล้ว</string>
     <string name="studio_previous_page">หน้าก่อนหน้า</string>
     <string name="studio_next_page">หน้าถัดไป</string>
     <string name="studio_page_of">หน้า %1$d จาก %2$d</string>

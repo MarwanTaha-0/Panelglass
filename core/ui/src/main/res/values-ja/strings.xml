@@ -361,6 +361,7 @@
     <string name="studio_add_bubble">吹き出しを追加</string>
     <string name="studio_draw_box_hint">見落とされた文字を囲むようにドラッグしてください。</string>
     <string name="studio_draw_box_too_small">この枠は小さすぎます。文字の周りにもっと大きい枠を描いてください。</string>
+    <string name="studio_brush_write_failed">ブラシの変更を保存できませんでした。最後に保存したストロークは残しています。</string>
     <string name="studio_previous_page">前のページ</string>
     <string name="studio_next_page">次のページ</string>
     <string name="studio_page_of">%1$d / %2$d ページ</string>
