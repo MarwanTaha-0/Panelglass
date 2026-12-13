@@ -171,6 +171,7 @@ class ReviewViewModel @Inject constructor(
      * the Final layer previews them at once, and a style is saved as one undo step when the changes pause.
      */
     val draftStyle = MutableStateFlow<Map<Long, BubbleStyle>>(emptyMap())
+    val previewFill = MutableStateFlow<Pair<Long, Int>?>(null)
     val draftPolygon = MutableStateFlow<Map<Long, List<Pt>>>(emptyMap())
     private val styleSaves = HashMap<Long, Job>()
     /** A sound effect's mode, look or transform being changed, previewed and saved like a style. */
@@ -265,7 +266,14 @@ class ReviewViewModel @Inject constructor(
         }
         // The Final layer follows every change: bubbles, unsaved text, style and shape, the clean layer, the target language.
         viewModelScope.launch {
-            val previewed = combine(bubbles, draftTranslation, draftStyle, draftPolygon, draftSfx) { b, text, style, poly, sfx ->
+            val stylesWithFill = combine(draftStyle, previewFill, bubbles) { styles, fill, rows ->
+                if (fill == null) styles else {
+                    val (id, color) = fill
+                    val base = styles[id] ?: rows.firstOrNull { it.id == id }?.style
+                    if (base == null) styles else styles + (id to base.copy(fillColor = color))
+                }
+            }
+            val previewed = combine(bubbles, draftTranslation, stylesWithFill, draftPolygon, draftSfx) { b, text, style, poly, sfx ->
                 b.map { x ->
                     if (x.id !in text && x.id !in style && x.id !in poly && x.id !in sfx) x
                     else x.copy(

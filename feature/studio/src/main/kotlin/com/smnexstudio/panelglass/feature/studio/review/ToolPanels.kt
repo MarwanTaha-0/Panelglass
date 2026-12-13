@@ -194,7 +194,10 @@ internal fun TextStylePanel(
 
 /** The bubble's fill under its text (design canvas, step 10): none (keep the art) or a colour, with an opacity. */
 @Composable
-internal fun FillPanel(style: BubbleStyle, onStyle: (BubbleStyle) -> Unit, onApplyAll: (BubbleStyle) -> Unit, pageColours: List<Int> = emptyList()) {
+internal fun FillPanel(
+    style: BubbleStyle, onStyle: (BubbleStyle) -> Unit, onApplyAll: (BubbleStyle) -> Unit,
+    pageColours: List<Int> = emptyList(), onPreviewFill: (Int?) -> Unit = {},
+) {
     var everyBubble by rememberSaveable { mutableStateOf(false) }
     val change: (BubbleStyle) -> Unit = { s -> onStyle(s); if (everyBubble) onApplyAll(s) }
     val alpha = style.fillColor ushr 24
@@ -212,10 +215,13 @@ internal fun FillPanel(style: BubbleStyle, onStyle: (BubbleStyle) -> Unit, onApp
     )
     if (filled) {
         ColorRow(
-            stringResource(UiR.string.studio_fill_color), style.fillColor, FILL_COLOURS.filter { it ushr 24 != 0 }, auto = false, withAlpha = true,
-            // A new colour keeps the opacity chosen.
-            onColor = { c -> c?.let { change(style.copy(fillColor = (it and 0xFFFFFF) or ((if (it ushr 24 == 0xFF) alpha else it ushr 24).coerceAtLeast(1) shl 24))) } },
+            stringResource(UiR.string.studio_fill_color), style.fillColor,
+            FILL_COLOURS.filter { it ushr 24 != 0 },
+            auto = false, withAlpha = true,
+            onColor = { c -> c?.let { change(style.copy(fillColor = it)) } },
             recent = pageColours,
+            onPickerPreview = onPreviewFill,
+            onPreset = { color -> change(style.copy(fillColor = (color and 0xFFFFFF) or (alpha shl 24))) },
         )
         ValueSlider(
             stringResource(UiR.string.studio_opacity), "${(alpha * 100 / 255f).roundToInt()}%", alpha / 255f, 0.05f..1f,
