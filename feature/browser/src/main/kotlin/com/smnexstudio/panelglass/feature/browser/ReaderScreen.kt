@@ -93,6 +93,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.SeriesMemorySheet
@@ -144,7 +146,17 @@ private fun prefetchWhyText(why: PrefetchWhy): Int = when (why) {
     PrefetchWhy.UNCHECKED -> UiR.string.prefetch_why_unchecked
     PrefetchWhy.REJECTED -> UiR.string.prefetch_why_rejected
     PrefetchWhy.CANNOT_FETCH -> UiR.string.prefetch_why_cannot_fetch
-    PrefetchWhy.PREPARING -> UiR.string.prefetch_why_off
+    PrefetchWhy.PREPARING -> UiR.string.prefetch_live_work
+    PrefetchWhy.START_TRANSLATION -> UiR.string.prefetch_live_start
+    PrefetchWhy.CHECK_PENDING -> UiR.string.prefetch_live_check
+    PrefetchWhy.READING_CHAPTER -> UiR.string.prefetch_live_read
+    PrefetchWhy.NO_CHAPTER_IMAGES -> UiR.string.prefetch_live_no_images
+    PrefetchWhy.NO_CURRENT_IMAGE -> UiR.string.prefetch_live_no_current
+    PrefetchWhy.NO_PAGES_LEFT -> UiR.string.prefetch_live_end
+    PrefetchWhy.WAITING_FOR_SCROLL -> UiR.string.prefetch_live_wait
+    PrefetchWhy.HIDDEN_FAILED -> UiR.string.prefetch_live_hidden_failed
+    PrefetchWhy.PAGE_FAILED -> UiR.string.prefetch_live_failed
+    PrefetchWhy.READY -> UiR.string.prefetch_live_ready
 }
 
 @Composable
@@ -287,6 +299,14 @@ fun ReaderScreen(
     // for, and each round is a script evaluation plus a wake-up, so the loop stops with the reader and starts again
     // when it comes back.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, initialPrivate) {
+        if (!initialPrivate) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                vm.refreshPrefetchNetwork()
+                delay(2_000)
+            }
+        }
+    }
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -592,10 +612,10 @@ fun ReaderScreen(
 
         // Prepare-ahead that is on but not preparing says which gate is holding it. A feature that does nothing and
         // says nothing is indistinguishable from one that is broken, which is how it was reported.
-        prefetchWhy?.takeIf { it != PrefetchWhy.PREPARING }?.let { why ->
+        prefetchWhy?.takeUnless { initialPrivate }?.let { why ->
             Text(
                 stringResource(prefetchWhyText(why)),
-                fontSize = 11.5.sp, color = Tokens.InkSoft,
+                fontSize = 11.5.sp, color = Tokens.Bg,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }

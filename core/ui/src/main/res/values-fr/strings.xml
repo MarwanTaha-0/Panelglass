@@ -904,6 +904,17 @@
     <string name="prefetch_why_unchecked">La préparation à l’avance commence après avoir vérifié ce site à ce zoom. Il n’a pas encore été vérifié.</string>
     <string name="prefetch_why_rejected">La préparation à l’avance est désactivée sur ce site : ses images ne correspondaient pas à l’écran à ce zoom.</string>
     <string name="prefetch_why_cannot_fetch">La préparation à l’avance ne peut pas fonctionner sur ce site : ses pages n’ont aucune image à récupérer.</string>
+    <string name="prefetch_live_work">Préparation des pages suivantes.</string>
+    <string name="prefetch_live_start">Lance la traduction pour préparer les pages suivantes.</string>
+    <string name="prefetch_live_check">Vérification de la préparation sur ce site…</string>
+    <string name="prefetch_live_read">Recherche des pages de ce chapitre…</string>
+    <string name="prefetch_live_no_images">Aucune image de chapitre trouvée à préparer.</string>
+    <string name="prefetch_live_no_current">Impossible de reconnaître l’image de la page actuelle.</string>
+    <string name="prefetch_live_end">Il ne reste plus de pages dans ce chapitre.</string>
+    <string name="prefetch_live_wait">En attente de la fin du défilement et de la traduction…</string>
+    <string name="prefetch_live_hidden_failed">La fenêtre masquée n’a pas pu préparer les images de ce site.</string>
+    <string name="prefetch_live_failed">La page n’a pas pu être préparée.</string>
+    <string name="prefetch_live_ready">Les pages suivantes sont prêtes.</string>
     <string name="mihon_empty">Aucune série dans ce dossier. Choisissez celui qui contient local/ et downloads/.</string>
     <string name="mihon_refresh">Analyser à nouveau</string>
     <string name="mihon_no_number">Sans numéro</string>

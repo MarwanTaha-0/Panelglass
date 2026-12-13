@@ -89,7 +89,10 @@ class OffscreenRenderer(private val context: Context) {
                 if (!loaded) return@withContext null
                 // The page's own answers first: whether it is visible decides whether its pixels mean anything.
                 val visibility = evaluate(web, "document.visibilityState") ?: ""
-                val text = evaluate(web, "(document.body && document.body.innerText) || ''") ?: ""
+                // Chromium's standalone image document has no body text. A decoded image is evidence
+                // the document painted something; the reader still checks the actual translated pixels before trust.
+                val text = evaluate(web, "(document.body && document.body.innerText) || " +
+                    "(Array.from(document.images).some(i => i.complete && i.naturalWidth > 0) ? 'image' : '')") ?: ""
                 val bitmap = capture(surface, width, height) ?: return@withContext null
                 OffscreenRender(bitmap, visibility, text)
             } finally {

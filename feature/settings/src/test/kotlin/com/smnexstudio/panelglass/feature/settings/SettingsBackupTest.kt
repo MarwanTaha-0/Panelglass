@@ -100,8 +100,9 @@ class SettingsBackupTest {
         // His own tap is not the phone refusing the write. The stop lands while the file is being built, before the
         // target is opened, so nothing is written at all - and the answer says stopped, not failed.
         val vm = rig.vm()
+        // Make the checkpoint deterministic instead of racing a save that can finish before the test cancels.
+        vm.newStop = { StopSignal().apply { ask() } }
         vm.saveBackup(Uri.fromFile(file))
-        vm.cancelBackup()
         assertEquals(BackupUi.Stopped, vm.settled())
         assertTrue("no backup content was written", !file.exists() || file.readText().isEmpty())
     }

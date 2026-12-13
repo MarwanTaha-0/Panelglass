@@ -904,6 +904,17 @@
     <string name="prefetch_why_unchecked">Vorbereiten beginnt, nachdem diese Seite in dieser Zoomstufe geprüft wurde. Das ist noch nicht geschehen.</string>
     <string name="prefetch_why_rejected">Vorbereiten ist auf dieser Seite aus: Die Bilder passten in dieser Zoomstufe nicht zum Bildschirm.</string>
     <string name="prefetch_why_cannot_fetch">Vorbereiten kann auf dieser Seite nicht laufen: Ihre Seiten haben kein Bild zum Abrufen.</string>
+    <string name="prefetch_live_work">Weitere Seiten werden vorbereitet.</string>
+    <string name="prefetch_live_start">Starte die Übersetzung, um weitere Seiten vorzubereiten.</string>
+    <string name="prefetch_live_check">Vorbereitung für diese Website wird geprüft…</string>
+    <string name="prefetch_live_read">Kapitelseiten werden gesucht…</string>
+    <string name="prefetch_live_no_images">Keine Kapitelbilder zum Vorbereiten gefunden.</string>
+    <string name="prefetch_live_no_current">Das aktuelle Seitenbild konnte nicht erkannt werden.</string>
+    <string name="prefetch_live_end">In diesem Kapitel folgen keine weiteren Seiten.</string>
+    <string name="prefetch_live_wait">Warte, bis Scrollen und Übersetzung beendet sind…</string>
+    <string name="prefetch_live_hidden_failed">Das versteckte Fenster konnte hier keine Bilder vorbereiten.</string>
+    <string name="prefetch_live_failed">Die Seite konnte nicht vorbereitet werden.</string>
+    <string name="prefetch_live_ready">Die nächsten Seiten sind bereit.</string>
     <string name="mihon_empty">Keine Serien in diesem Ordner. Wähle den mit local/ und downloads/.</string>
     <string name="mihon_refresh">Erneut scannen</string>
     <string name="mihon_no_number">Ohne Nummer</string>

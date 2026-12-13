@@ -994,6 +994,17 @@
     <string name="prefetch_why_unchecked">التحضير المسبق يبدأ بعد فحص الموقع عند هذا التقريب. لم يُفحص بعد.</string>
     <string name="prefetch_why_rejected">التحضير المسبق متوقف على هذا الموقع: صوره لا تطابق ما على الشاشة عند هذا التقريب.</string>
     <string name="prefetch_why_cannot_fetch">التحضير المسبق لا يعمل على هذا الموقع: لا توجد صورة يمكن جلبها في صفحاته.</string>
+    <string name="prefetch_live_work">جارٍ تحضير الصفحات التالية.</string>
+    <string name="prefetch_live_start">ابدأ الترجمة لتحضير الصفحات التالية.</string>
+    <string name="prefetch_live_check">جارٍ التحقق من التحضير المسبق لهذا الموقع…</string>
+    <string name="prefetch_live_read">جارٍ البحث عن صفحات هذا الفصل…</string>
+    <string name="prefetch_live_no_images">لم يُعثر على صور لهذا الفصل لتحضيرها.</string>
+    <string name="prefetch_live_no_current">تعذّر تحديد صورة الصفحة الحالية.</string>
+    <string name="prefetch_live_end">لا توجد صفحات أخرى بعد هذه الصفحة في الفصل.</string>
+    <string name="prefetch_live_wait">بانتظار انتهاء التمرير والترجمة…</string>
+    <string name="prefetch_live_hidden_failed">تعذّر على النافذة المخفية تحضير الصور في هذا الموقع.</string>
+    <string name="prefetch_live_failed">تعذّر تحضير الصفحة بشكل يمكن استخدامه.</string>
+    <string name="prefetch_live_ready">الصفحات التالية جاهزة.</string>
     <string name="mihon_empty">لا سلاسل في هذا المجلد. اختر المجلد الذي يضم local/ وdownloads/.</string>
     <string name="mihon_refresh">إعادة المسح</string>
     <string name="mihon_no_number">بلا رقم</string>

@@ -1030,6 +1030,17 @@
     <string name="prefetch_why_unchecked">Prepare ahead starts after it checks this site at this zoom. It has not checked this one yet.</string>
     <string name="prefetch_why_rejected">Prepare ahead is off on this site: its images did not match what is on screen at this zoom.</string>
     <string name="prefetch_why_cannot_fetch">Prepare ahead cannot run on this site: its pages have no image to fetch.</string>
+    <string name="prefetch_live_work">Preparing pages ahead.</string>
+    <string name="prefetch_live_start">Start translation to prepare pages ahead.</string>
+    <string name="prefetch_live_check">Checking prepare-ahead for this site…</string>
+    <string name="prefetch_live_read">Finding this chapter’s pages…</string>
+    <string name="prefetch_live_no_images">No chapter images found to prepare.</string>
+    <string name="prefetch_live_no_current">Could not identify the current page image.</string>
+    <string name="prefetch_live_end">No more pages ahead in this chapter.</string>
+    <string name="prefetch_live_wait">Waiting for scrolling and translation to settle…</string>
+    <string name="prefetch_live_hidden_failed">The hidden window could not prepare images on this site.</string>
+    <string name="prefetch_live_failed">Could not prepare enough of the page to use it.</string>
+    <string name="prefetch_live_ready">Pages ahead are ready.</string>
     <string name="mihon_empty">No series in this folder. Pick the one that holds local/ and downloads/.</string>
     <string name="mihon_refresh">Scan again</string>
     <string name="mihon_no_number">No number</string>

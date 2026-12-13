@@ -888,6 +888,17 @@
     <string name="prefetch_why_unchecked">การเตรียมล่วงหน้าจะเริ่มหลังตรวจสอบไซต์นี้ที่ซูมนี้ ยังไม่ได้ตรวจสอบ</string>
     <string name="prefetch_why_rejected">การเตรียมล่วงหน้าปิดบนไซต์นี้: รูปภาพไม่ตรงกับหน้าจอที่ซูมนี้</string>
     <string name="prefetch_why_cannot_fetch">การเตรียมล่วงหน้าใช้บนไซต์นี้ไม่ได้: หน้าเว็บไม่มีรูปให้ดึงมา</string>
+    <string name="prefetch_live_work">กำลังเตรียมหน้าถัดไป</string>
+    <string name="prefetch_live_start">เริ่มแปลเพื่อเตรียมหน้าถัดไป</string>
+    <string name="prefetch_live_check">กำลังตรวจสอบการเตรียมล่วงหน้าสำหรับเว็บไซต์นี้…</string>
+    <string name="prefetch_live_read">กำลังค้นหาหน้าของบทนี้…</string>
+    <string name="prefetch_live_no_images">ไม่พบรูปภาพของบทนี้ให้เตรียม</string>
+    <string name="prefetch_live_no_current">ระบุรูปภาพของหน้าปัจจุบันไม่ได้</string>
+    <string name="prefetch_live_end">ไม่มีหน้าเหลือในบทนี้</string>
+    <string name="prefetch_live_wait">กำลังรอให้การเลื่อนและการแปลเสร็จ…</string>
+    <string name="prefetch_live_hidden_failed">หน้าต่างที่ซ่อนไม่สามารถเตรียมรูปภาพในเว็บไซต์นี้ได้</string>
+    <string name="prefetch_live_failed">ไม่สามารถเตรียมหน้าให้พร้อมใช้ได้</string>
+    <string name="prefetch_live_ready">หน้าถัดไปพร้อมแล้ว</string>
     <string name="mihon_empty">โฟลเดอร์นี้ไม่มีซีรีส์ โปรดเลือกโฟลเดอร์ที่มี local/ และ downloads/</string>
     <string name="mihon_refresh">อ่านใหม่</string>
     <string name="mihon_no_number">ไม่มีหมายเลข</string>

@@ -888,6 +888,17 @@
     <string name="prefetch_why_unchecked">Chuẩn bị trước bắt đầu sau khi kiểm tra trang này ở mức thu phóng này. Chưa kiểm tra.</string>
     <string name="prefetch_why_rejected">Chuẩn bị trước đang tắt trên trang này: hình ảnh không khớp với màn hình ở mức thu phóng này.</string>
     <string name="prefetch_why_cannot_fetch">Chuẩn bị trước không chạy được trên trang này: các trang không có hình để tải.</string>
+    <string name="prefetch_live_work">Đang chuẩn bị các trang tiếp theo.</string>
+    <string name="prefetch_live_start">Bắt đầu dịch để chuẩn bị các trang tiếp theo.</string>
+    <string name="prefetch_live_check">Đang kiểm tra khả năng chuẩn bị trước trên trang web này…</string>
+    <string name="prefetch_live_read">Đang tìm các trang của chương này…</string>
+    <string name="prefetch_live_no_images">Không tìm thấy ảnh của chương để chuẩn bị.</string>
+    <string name="prefetch_live_no_current">Không nhận diện được ảnh của trang hiện tại.</string>
+    <string name="prefetch_live_end">Chương này không còn trang nào phía sau.</string>
+    <string name="prefetch_live_wait">Đang chờ cuộn và dịch xong…</string>
+    <string name="prefetch_live_hidden_failed">Cửa sổ ẩn không thể chuẩn bị ảnh trên trang web này.</string>
+    <string name="prefetch_live_failed">Không thể chuẩn bị trang để sử dụng.</string>
+    <string name="prefetch_live_ready">Các trang tiếp theo đã sẵn sàng.</string>
     <string name="mihon_empty">Thư mục này không có bộ truyện nào. Hãy chọn thư mục có local/ và downloads/.</string>
     <string name="mihon_refresh">Đọc lại</string>
     <string name="mihon_no_number">Không số</string>

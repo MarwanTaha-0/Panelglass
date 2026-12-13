@@ -10,7 +10,11 @@ import com.smnexstudio.panelglass.core.model.PrefetchVerdict
  * a site whose images disagreed with the screen. A reader with all of them shut looked exactly like a broken feature,
  * which is what it was reported as. [PREPARING] is the only answer that is not a reason.
  */
-enum class PrefetchWhy { PREPARING, OFF_IN_SETTINGS, NETWORK, UNCHECKED, REJECTED, CANNOT_FETCH }
+enum class PrefetchWhy {
+    PREPARING, OFF_IN_SETTINGS, NETWORK, UNCHECKED, REJECTED, CANNOT_FETCH,
+    START_TRANSLATION, CHECK_PENDING, READING_CHAPTER, NO_CHAPTER_IMAGES, NO_CURRENT_IMAGE,
+    NO_PAGES_LEFT, WAITING_FOR_SCROLL, HIDDEN_FAILED, PAGE_FAILED, READY,
+}
 
 /**
  * The one gate that is holding prepare-ahead back, in the order the reader passes them.

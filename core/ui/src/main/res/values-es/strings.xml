@@ -904,6 +904,17 @@
     <string name="prefetch_why_unchecked">La preparación anticipada empieza tras comprobar este sitio con este zoom. Aún no se ha comprobado.</string>
     <string name="prefetch_why_rejected">La preparación anticipada está desactivada en este sitio: sus imágenes no coincidían con la pantalla con este zoom.</string>
     <string name="prefetch_why_cannot_fetch">La preparación anticipada no puede funcionar en este sitio: sus páginas no tienen imagen que descargar.</string>
+    <string name="prefetch_live_work">Preparando las páginas siguientes.</string>
+    <string name="prefetch_live_start">Inicia la traducción para preparar las páginas siguientes.</string>
+    <string name="prefetch_live_check">Comprobando la preparación anticipada en este sitio…</string>
+    <string name="prefetch_live_read">Buscando las páginas del capítulo…</string>
+    <string name="prefetch_live_no_images">No se encontraron imágenes del capítulo para preparar.</string>
+    <string name="prefetch_live_no_current">No se pudo identificar la imagen de la página actual.</string>
+    <string name="prefetch_live_end">No quedan más páginas en este capítulo.</string>
+    <string name="prefetch_live_wait">Esperando a que terminen el desplazamiento y la traducción…</string>
+    <string name="prefetch_live_hidden_failed">La ventana oculta no pudo preparar imágenes de este sitio.</string>
+    <string name="prefetch_live_failed">No se pudo preparar una página utilizable.</string>
+    <string name="prefetch_live_ready">Las páginas siguientes están listas.</string>
     <string name="mihon_empty">No hay series en esta carpeta. Elige la que contiene local/ y downloads/.</string>
     <string name="mihon_refresh">Escanear otra vez</string>
     <string name="mihon_no_number">Sin número</string>
