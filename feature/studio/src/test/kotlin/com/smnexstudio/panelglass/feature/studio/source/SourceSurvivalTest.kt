@@ -127,6 +127,6 @@ class SourceSurvivalTest {
         // The list does not open archives, so the archive's count is not read yet; the folder chapters' are.
         assertEquals(listOf(1, -1, 1), series.chapters.map { it.pages })
         // Read in full, the refused archive is one row with no page count and the rest still lists.
-        assertEquals(listOf(1, 0, 1), MihonScan(tree).detail(series).chapters.map { it.pages })
+        assertEquals(listOf(1, 0, 1), runBlocking { MihonScan(tree).detail(series) }.chapters.map { it.pages })
     }
 }

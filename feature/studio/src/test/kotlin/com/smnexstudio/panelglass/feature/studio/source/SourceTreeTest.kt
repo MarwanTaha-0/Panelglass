@@ -117,7 +117,7 @@ class SourceTreeTest {
         assertEquals(3, series.pages)
         assertEquals(false, series.pagesKnown)
         // Read in full, the archive is indexed and the totals are the whole series.
-        val full = MihonScan(tree).detail(series)
+        val full = runBlocking { MihonScan(tree).detail(series) }
         assertEquals(listOf(3, 18), full.chapters.map { it.pages })
         assertEquals(21, full.pages)
         assertEquals(true, full.pagesKnown)
