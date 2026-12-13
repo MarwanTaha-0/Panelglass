@@ -274,7 +274,11 @@ class AppBackup @Inject constructor(
             // leaves every setting exactly as it was.
             settings.restoreSettings(backup.settings)
         }
-        return BackupSummary(sites, terms, series.size, backup.translationNotes != null)
+        // The folders are named back, not restored: their grants are this phone's, and the screen says which to pick.
+        return BackupSummary(
+            sites, terms, series.size, backup.translationNotes != null,
+            mihonFolder = backup.mihonFolder, saveFolder = backup.saveFolder,
+        )
     }
 
     /**
