@@ -633,6 +633,26 @@ class StudioTranslatorTest {
         assertTrue(stages.cleaned.isEmpty())
     }
 
+    @Test fun aManualRectangleStaysProtectedAfterRoomRoundTripAndCleanup() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val t = translator()
+        t.run(ch)
+        val p = pages(ch).single()
+        val automatic = bubbles(p).first()
+        val polygon = StudioTranslator.rect(IntRect(10, 10, 90, 60))
+        val rect = automatic.copy(polygon = polygon)
+        assertTrue("an untagged detected rectangle is still eligible", mayTraceBalloon(rect))
+        db.studio().updateBubble(rect.copy(region = rect.region!!.copy(preserveStudioPolygon = true)))
+
+        val loaded = repo.bubble(rect.id)!!
+        assertFalse("the saved marker protects the same rectangle", mayTraceBalloon(loaded))
+        repo.applyTracedBalloon(rect.id, polygon, polygon.dropLast(1))
+        assertEquals("an outline that was already running also respects the marker", polygon, repo.bubble(rect.id)?.polygon)
+        assertTrue(t.cleanPage(p.id))
+        assertEquals(polygon, repo.bubble(rect.id)?.polygon)
+        assertEquals(true, repo.bubble(rect.id)?.region?.preserveStudioPolygon)
+    }
+
     @Test fun cleaningAPageUsesItsBubblesAndStrokes() = runBlocking {
         val ch = chapter(1)
         val t = translator()

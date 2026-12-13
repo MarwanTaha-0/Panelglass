@@ -263,7 +263,7 @@ class ReviewViewModel @Inject constructor(
                 if (p == null || StudioStage.DETECTED !in p.stages) return@collect
                 // A page cleaned before balloons were traced (their shape still the detected rectangle) is cleaned again
                 // once, which traces them: fill, border and text then follow each balloon.
-                val untraced = repo.bubbleList(p.id).any { it.kind == com.smnexstudio.panelglass.core.model.RegionKind.ENCLOSED && com.smnexstudio.panelglass.feature.studio.translate.isBox(it.polygon) }
+                val untraced = repo.bubbleList(p.id).any { com.smnexstudio.panelglass.feature.studio.translate.mayTraceBalloon(it) }
                 if (StudioStage.CLEANED !in p.stages || untraced) scheduleClean(p.id)
             }
         }
@@ -638,7 +638,10 @@ class ReviewViewModel @Inject constructor(
 
     fun setPolygon(id: Long, polygon: List<Pt>) = viewModelScope.launch {
         val b = current(id)
-        if (b != null && polygon.size >= 3 && b.polygon != polygon) change(b, b.copy(polygon = polygon), cleanInput = true)
+        if (b != null && polygon.size >= 3) {
+            val edited = b.copy(polygon = polygon, region = b.region?.copy(preserveStudioPolygon = true))
+            if (b != edited) change(b, edited, cleanInput = true)
+        }
         draftPolygon.update { it - id }
     }
 
