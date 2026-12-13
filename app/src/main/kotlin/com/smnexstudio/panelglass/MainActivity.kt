@@ -508,20 +508,6 @@ private fun PanelglassMain(
     preparePrivateWindow: suspend () -> Unit = {},
 ) {
     val openScope = rememberCoroutineScope()
-    /**
-     * The tab the private window was opened from, so leaving it returns there rather than wherever the stack happens to
-     * end. Recorded where the window is opened, because by the time it closes the reader is the top of the stack and the
-     * screen underneath is not the one it was opened from.
-     */
-    var privateOrigin by remember { mutableStateOf<String?>(null) }
-    /** Leaving the private window: back to the tab it was opened from, or a plain pop when that tab is not on the stack. */
-    val leavePrivate: () -> Unit = {
-        val origin = privateOrigin
-        val entry = origin?.let { o -> nav.currentBackStack.value.lastOrNull { it.destination.route == o } }
-        if (entry != null) nav.popBackStack(entry.destination.id, inclusive = false) else nav.popBackStack()
-        privateOrigin = null
-    }
-
     // One private open at a time. The button that opens the window sits on a list row, and a second tap lands before the
     // first open has finished clearing the store and navigating: the two then clear it under the window the first tap
     // opened, which is the clear that logs him out of the page he came back to, and push the same screen twice.
@@ -558,6 +544,20 @@ private fun PanelglassMain(
         NavTab("settings", stringResource(UiR.string.nav_settings), Icons.Filled.Settings),
     )
     val selectedTab = if (route?.startsWith(Routes.STUDIO) == true) Routes.STUDIO else route?.substringBefore('?')
+    /**
+     * The tab the private window was opened from, so leaving it returns there rather than wherever the stack happens to
+     * end. Recorded where the window is opened, because by the time it closes the reader is the top of the stack and the
+     * screen underneath is not the one it was opened from.
+     */
+    var privateOrigin by remember { mutableStateOf<String?>(null) }
+    /** Leaving the private window: back to the tab it was opened from, or a plain pop when that tab is not on the stack. */
+    val leavePrivate: () -> Unit = {
+        val origin = privateOrigin
+        val entry = origin?.let { o -> nav.currentBackStack.value.lastOrNull { it.destination.route == o } }
+        if (entry != null) nav.popBackStack(entry.destination.id, inclusive = false) else nav.popBackStack()
+        privateOrigin = null
+    }
+
     val stackRoutes: () -> List<String> = { nav.currentBackStack.value.mapNotNull { it.destination.route } }
     val onTab: (String) -> Unit = { r ->
         // Answered by [tabTap], so the three cases are the same ones the test covers: already there is nothing, a tab
