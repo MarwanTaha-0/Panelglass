@@ -819,6 +819,11 @@ private fun ReaderBottomBar(
     val hiddenWindowTesting by vm.hiddenWindowTesting.collectAsStateWithLifecycle()
     val hiddenWindowOff by vm.hiddenWindowOff.collectAsStateWithLifecycle()
     val hiddenWindowAsked by vm.hiddenWindowAsked.collectAsStateWithLifecycle()
+    // A stored answer about this site - its image could not be fetched, two translations disagreed, the hidden window
+    // failed - is the one thing on this bar the reader can do something about, so it gets the action that asks again.
+    val prefetchWhy by vm.prefetchWhy.collectAsStateWithLifecycle()
+    val canCheckAgain = prefetchWhy == PrefetchWhy.REJECTED || prefetchWhy == PrefetchWhy.CANNOT_FETCH ||
+        prefetchWhy == PrefetchWhy.HIDDEN_FAILED
     HorizontalDivider(thickness = 1.dp, color = Tokens.InkRaised)
     Column(Modifier.fillMaxWidth().background(Tokens.Ink).navigationBarsPadding()) {
         val failure = screen.failure
@@ -875,6 +880,7 @@ private fun ReaderBottomBar(
                 hiddenWindow = vm.hiddenWindowOffer(served = hiddenServed, testingKey = hiddenWindowTesting, off = hiddenWindowOff, asked = hiddenWindowAsked),
                 onHiddenWindow = { vm.askHiddenWindow() },
                 onCancelScan = { vm.cancelScan() },
+                onCheckAgain = if (canCheckAgain) ({ vm.checkAgain() }) else null,
                 onStop = { vm.stopScreen() },
             )
         } else {

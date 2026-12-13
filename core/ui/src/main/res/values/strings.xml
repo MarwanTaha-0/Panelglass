@@ -104,6 +104,7 @@
     </plurals>
     <string name="reader_start">Start</string>
     <string name="reader_stop">Stop</string>
+    <string name="reader_check_again">Check again</string>
     <string name="reader_screen_translated">Screen translated</string>
     <string name="reader_capture_failed">Could not capture the page</string>
 

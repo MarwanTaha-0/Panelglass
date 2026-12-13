@@ -15,11 +15,25 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/**
+ * The abort handle of the read in flight, carried on the coroutine that does it.
+ *
+ * A DocumentsProvider query takes a [android.os.CancellationSignal] and nothing else about it is cancellable, so the
+ * handle rides the coroutine context instead of a parameter through every step of the walk: [MihonFolderScan] puts one
+ * on the read, and [SystemSourceTree] hands it to the provider. Cancelling it is what stops a query on a card that has
+ * gone quiet from holding the scan open after the screen has given up on it.
+ */
+class ScanSignal(val signal: android.os.CancellationSignal) : kotlin.coroutines.CoroutineContext.Element {
+    companion object Key : kotlin.coroutines.CoroutineContext.Key<ScanSignal>
+    override val key: kotlin.coroutines.CoroutineContext.Key<*> get() = Key
+}
 
 /** One entry of a Mihon folder: a folder, or a file inside one. [size] is 0 when the provider does not say. */
 data class SourceEntry(val name: String, val uri: Uri, val directory: Boolean, val size: Long = 0)
@@ -90,8 +104,12 @@ class SystemSourceTree @Inject constructor(@ApplicationContext private val conte
         val children = runCatching {
             DocumentsContract.buildChildDocumentsUriUsingTree(document, DocumentsContract.getDocumentId(document))
         }.getOrElse { throw SourceGone("the folder cannot be listed", it) }
+        val signal = currentCoroutineContext()[ScanSignal]?.signal
         val cursor = try {
-            resolver.query(children, PROJECTION, null, null, null)
+            resolver.query(children, PROJECTION, null, null, null, signal)
+        } catch (cancelled: android.os.OperationCanceledException) {
+            // The screen gave up on this scan: that is a cancelled read, not a folder that went away.
+            throw kotlinx.coroutines.CancellationException("the folder read was cancelled")
         } catch (e: SecurityException) {
             throw SourceGone("the folder's permission is gone", e)
         } catch (e: IllegalArgumentException) {

@@ -82,6 +82,7 @@
     </plurals>
     <string name="reader_start">เริ่ม</string>
     <string name="reader_stop">หยุด</string>
+    <string name="reader_check_again">ตรวจสอบอีกครั้ง</string>
     <string name="reader_screen_translated">แปลหน้าจอแล้ว</string>
     <string name="reader_capture_failed">จับภาพหน้าเว็บไม่ได้</string>
 

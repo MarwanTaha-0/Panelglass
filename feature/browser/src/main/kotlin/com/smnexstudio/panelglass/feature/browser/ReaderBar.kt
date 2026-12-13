@@ -54,6 +54,8 @@ internal fun ReaderBarActive(
     hiddenWindow: HiddenWindowOffer = HiddenWindowOffer.NONE,
     onHiddenWindow: () -> Unit = {},
     onCancelScan: () -> Unit,
+    /** Asks the site's question again; null when no stored answer is holding prepare-ahead back. */
+    onCheckAgain: (() -> Unit)? = null,
     onStop: () -> Unit,
 ) {
     Row(
@@ -140,6 +142,11 @@ internal fun ReaderBarActive(
                     )
                 }
             }
+        }
+        // A site whose check said no keeps that answer until something asks again. This is the asking: the check runs on
+        // the page in front of him instead of being read off a page that has since changed.
+        if (onCheckAgain != null && scanStep == null) {
+            TextAction(stringResource(UiR.string.reader_check_again), Tokens.Yellow, onCheckAgain)
         }
         // A running scan has its own action: Cancel scan keeps the session and the patches, and scrolls the page back to
         // where the scan started. Without a scan the action is the plain Stop.

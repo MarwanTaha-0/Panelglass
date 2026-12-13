@@ -496,6 +496,25 @@ class SettingsRepository @Inject constructor(
     }
 
     /**
+     * Forgets every prepare-ahead answer recorded for one site on one engine at one zoom, so the reader can ask the
+     * question again instead of living with an answer about a page that has since changed.
+     *
+     * All three families go, because they are the same question asked three ways - can the page image be fetched, do
+     * the two translations agree, does the hidden window work here - and a reader who asks again is asking about the
+     * page in front of him, not about one of the three.
+     */
+    suspend fun forgetVerdictsHere(host: String, engineId: String, scale: Float) {
+        if (host.isBlank()) return
+        val stale = "$host|$engineId|" + prefetchScaleKey(scale) + "|"
+        dataStore.edit { p ->
+            val checks = p[K.prefetchChecks] ?: return@edit
+            val kept = checks.filterNot { it.startsWith(stale) }.toSet()
+            if (kept.size == checks.size) return@edit
+            if (kept.isEmpty()) p.remove(K.prefetchChecks) else p[K.prefetchChecks] = kept
+        }
+    }
+
+    /**
      * Forgets every prepare-ahead verdict recorded for [host], because the site it was about is gone.
      *
      * The verdicts are answers about one host's pages - "can prepare-ahead work here?" - kept as one set of strings

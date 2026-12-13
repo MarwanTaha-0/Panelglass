@@ -84,6 +84,7 @@
     </plurals>
     <string name="reader_start">Avvia</string>
     <string name="reader_stop">Ferma</string>
+    <string name="reader_check_again">Controlla di nuovo</string>
     <string name="reader_screen_translated">Schermo tradotto</string>
     <string name="reader_capture_failed">Impossibile acquisire la pagina</string>
 

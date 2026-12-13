@@ -1,11 +1,13 @@
 package com.smnexstudio.panelglass.feature.studio.source
 
+import android.os.CancellationSignal
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -34,12 +36,16 @@ internal class MihonFolderScan(private val idleMs: Long = 90_000L) {
     suspend fun <T : Any> read(scope: CoroutineScope, side: MihonSide, scan: suspend (step: () -> Unit) -> T): T? {
         val gate = if (side == MihonSide.SAVE) save else source
         val steps = AtomicInteger()
+        // The one thing a provider query listens to. Cancelled when the screen stops waiting for the read. Absent where
+        // there is no device under the class - a JVM test builds no framework object - and then the read is as it was.
+        val signal = runCatching { CancellationSignal() }.getOrNull()
         val worker = scope.async(Dispatchers.IO) {
             gate.withPermit {
                 // Nothing the folder does may cancel the screen's own scope: a provider refusing one folder is a scan
                 // that failed, which the refresh reports, not a screen that stops working.
                 try {
-                    Result.success(scan { steps.incrementAndGet() })
+                    val context = signal?.let { ScanSignal(it) } ?: kotlin.coroutines.EmptyCoroutineContext
+                    Result.success(withContext(context) { scan { steps.incrementAndGet() } })
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
                 } catch (failure: Throwable) {
@@ -56,6 +62,7 @@ internal class MihonFolderScan(private val idleMs: Long = 90_000L) {
                 seen = steps.get()
             }
         } finally {
+            signal?.cancel()
             worker.cancel()
         }
     }

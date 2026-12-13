@@ -82,6 +82,7 @@
     </plurals>
     <string name="reader_start">Mulai</string>
     <string name="reader_stop">Berhenti</string>
+    <string name="reader_check_again">Periksa lagi</string>
     <string name="reader_screen_translated">Layar diterjemahkan</string>
     <string name="reader_capture_failed">Tidak dapat mengambil gambar halaman</string>
 

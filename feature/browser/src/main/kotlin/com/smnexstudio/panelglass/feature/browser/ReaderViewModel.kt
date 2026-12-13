@@ -662,6 +662,38 @@ class ReaderViewModel @Inject constructor(
         return context.getString(UiR.string.reader_prefetch_off_here)
     }
 
+    /**
+     * Asks this site's question again now, instead of living with the answer on record.
+     *
+     * Everything prepare-ahead knows about a site is a measurement of a page: that its image could not be fetched, that
+     * two translations disagreed, that the hidden window did not work. Each is true of one moment, and each was being
+     * read as true for good. The reader is offered this action exactly while one of those answers is what is holding
+     * prepare-ahead back here; it forgets this config's answers and runs the check again on the page in front of him.
+     */
+    fun checkAgain() {
+        val host = runCatching { java.net.URI(_ui.value.url).host.orEmpty() }.getOrDefault("")
+        val engine = _ui.value.config?.engineId?.name
+        if (host.isBlank() || engine == null) return
+        val scale = _zoom.value
+        val key = hiddenWindowKey(host, engine, scale)
+        // The session's one automatic re-check is spent by hand here, and a refused hidden window is offered again: the
+        // action exists to ask a second time, so nothing it would re-ask may stay shut.
+        checkedThisSession.remove(key)
+        hiddenWindowOff.update { it - key }
+        prefetchDetail.value = null
+        val sample = prefetchSample
+        if (sample == null) {
+            // Nothing measured on this page yet, so nothing to re-measure: the next capture asks the question anyway.
+            prefetchWork.value = PrefetchWhy.UNCHECKED
+            return
+        }
+        prefetchWork.value = PrefetchWhy.CHECK_PENDING
+        viewModelScope.launch {
+            if (!privateWindow) settingsRepo.forgetVerdictsHere(host, engine, scale)
+            prepareAfterViewport(sample.cfg, sample.identity, sample.scale, sample.text)
+        }
+    }
+
     /** The identity of the page image under the middle of the screen, or null when no image is there. */
     private fun identityAtViewportCentre(c: ViewportCapture): String? {
         val cx = c.bitmap.width / 2

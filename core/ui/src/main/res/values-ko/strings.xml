@@ -82,6 +82,7 @@
     </plurals>
     <string name="reader_start">시작</string>
     <string name="reader_stop">중지</string>
+    <string name="reader_check_again">다시 확인</string>
     <string name="reader_screen_translated">화면 번역 완료</string>
     <string name="reader_capture_failed">페이지를 캡처할 수 없습니다</string>
 
