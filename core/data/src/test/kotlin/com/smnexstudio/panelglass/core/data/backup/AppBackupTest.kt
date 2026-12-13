@@ -119,7 +119,8 @@ class AppBackupTest {
         assertEquals(7, after.readerPrefetch)
         assertFalse(after.prefetchWifiOnly)
         assertEquals(EngineId.GEMINI, after.readerEngineId)
-        assertEquals(30, after.studioTrashDays)
+        // The trash limits are stored but not on the Settings value object, so the round trip is read where it lives.
+        assertEquals("30", new.settings.backupSettings()["studioTrashDays"])
         // The folders are named back to him, not written: a grant is this phone's.
         assertEquals("Mihon", summary.mihonFolder)
         assertEquals("Downloads", summary.saveFolder)
