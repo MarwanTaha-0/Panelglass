@@ -1,2 +1,5 @@
 core:ui com.smnexstudio.panelglass.core.ui.StringParityTest
+core:ui com.smnexstudio.panelglass.core.ui.PillNavBarLayoutTest
+core:data com.smnexstudio.panelglass.core.data.source.TreeGrantTest
 core:data com.smnexstudio.panelglass.core.data.studio.StudioTrashTest
+feature:studio com.smnexstudio.panelglass.feature.studio.source.MihonScanFailureTest
