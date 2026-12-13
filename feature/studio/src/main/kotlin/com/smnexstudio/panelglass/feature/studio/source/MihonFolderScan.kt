@@ -37,7 +37,8 @@ internal class MihonFolderScan(private val idleMs: Long = 90_000L) {
         val gate = if (side == MihonSide.SAVE) save else source
         val steps = AtomicInteger()
         // The one thing a provider query listens to. Cancelled when the screen stops waiting for the read. Absent where
-        // there is no device under the class - a JVM test builds no framework object - and then the read is as it was.
+        // there is no device under the class: a unit test runs against the framework's stubs, which answer nothing, so
+        // both building the handle and cancelling it are attempted and a stub leaves the read exactly as it was.
         val signal = runCatching { CancellationSignal() }.getOrNull()
         val worker = scope.async(Dispatchers.IO) {
             gate.withPermit {
@@ -62,7 +63,7 @@ internal class MihonFolderScan(private val idleMs: Long = 90_000L) {
                 seen = steps.get()
             }
         } finally {
-            signal?.cancel()
+            runCatching { signal?.cancel() }
             worker.cancel()
         }
     }
