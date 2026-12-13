@@ -127,6 +127,41 @@ class AppBackupTest {
         assertNull(new.settings.current().mihonTreeUri)
     }
 
+    /** Stands in for the app language and the allow list, which live in their own files above this layer. */
+    private class Extras(var language: String = "ar", var hosts: Set<String> = setOf("one.example")) : ExtraSettings {
+        var written: Map<String, String>? = null
+        override fun read(): Map<String, String> = buildMap {
+            put(ExtraSettings.APP_LANGUAGE, language)
+            if (hosts.isNotEmpty()) put(ExtraSettings.ALLOWED_HOSTS, hosts.sorted().joinToString("\n"))
+        }
+        override suspend fun write(values: Map<String, String>) {
+            written = values
+            values[ExtraSettings.APP_LANGUAGE]?.let { language = it }
+            values[ExtraSettings.ALLOWED_HOSTS]?.let { raw -> hosts = raw.split('\n').filter { it.isNotBlank() }.toSet() }
+        }
+    }
+
+    @Test fun theLanguageAndTheAllowListTravelToo() = runBlocking {
+        val old = phone().let { it to it.backup }
+        val extras = Extras(language = "ja", hosts = setOf("two.example", "three.example"))
+        val backup = AppBackup(old.first.db, old.first.settings, extras)
+        val file = backup.create("1.0.0")
+        assertEquals("ja", file.settings[ExtraSettings.APP_LANGUAGE])
+        assertEquals("three.example\ntwo.example", file.settings[ExtraSettings.ALLOWED_HOSTS])
+
+        val new = phone()
+        val fresh = Extras(language = "en", hosts = emptySet())
+        AppBackup(new.db, new.settings, fresh).restore(AppBackup(new.db, new.settings, fresh).read(ByteArrayInputStream(bytes(old.first, file))))
+        assertEquals("ja", fresh.language)
+        assertEquals(setOf("two.example", "three.example"), fresh.hosts)
+        // A version 1 file has neither, so both are left exactly as they were.
+        val quiet = Extras(language = "de", hosts = setOf("kept.example"))
+        val v1 = """{"format":"panelglass-backup","version":1,"sites":[]}"""
+        AppBackup(new.db, new.settings, quiet).restore(AppBackup(new.db, new.settings, quiet).read(ByteArrayInputStream(v1.toByteArray())))
+        assertEquals("de", quiet.language)
+        assertEquals(setOf("kept.example"), quiet.hosts)
+    }
+
     @Test fun aVersionOneFileLeavesTheSettingsAlone() = runBlocking {
         val p = phone()
         p.settings.setReaderPrefetch(2)

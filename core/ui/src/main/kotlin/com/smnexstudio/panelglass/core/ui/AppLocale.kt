@@ -54,6 +54,18 @@ object AppLocale {
         activity.recreate()
     }
 
+    /**
+     * Saves [tag] as the UI language with no activity to recreate: what a restored backup does, so the next start comes
+     * back in the language the file was made in. Android 13 and later applies it to the running app as well.
+     */
+    fun remember(context: Context, tag: String) {
+        val picked = tag.takeIf { it in tags } ?: return
+        save(context, picked)
+        if (Build.VERSION.SDK_INT >= 33) {
+            context.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags(picked)
+        }
+    }
+
     /** For `attachBaseContext` before Android 13: [base] in the saved language. */
     fun wrap(base: Context): Context {
         if (Build.VERSION.SDK_INT >= 33) return base

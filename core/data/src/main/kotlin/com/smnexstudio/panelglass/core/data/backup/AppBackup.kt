@@ -120,6 +120,8 @@ class BackupStopped : Exception()
 class AppBackup @Inject constructor(
     private val db: PanelglassDb,
     private val settings: SettingsRepository,
+    /** The two settings that live in their own preference files; see [ExtraSettings]. */
+    private val extra: ExtraSettings = ExtraSettings.None,
 ) {
     /** The clock of [create]; swapped in tests. */
     internal var now: () -> Long = System::currentTimeMillis
@@ -142,7 +144,8 @@ class AppBackup @Inject constructor(
         glossary = db.glossary().all().filterNot { it.seriesKey.isStudioKey() }.map { BackupTerm(it.seriesKey, it.source, it.target, it.pronoun?.name) },
         seriesNotes = db.seriesNotes().all().filterNot { it.seriesKey.isStudioKey() }.map { BackupNotes(it.seriesKey, it.notes) },
         translationNotes = settings.current().translationNotes,
-        settings = settings.backupSettings(),
+        // The two settings outside the DataStore go in beside the rest, under the file's own keys.
+        settings = settings.backupSettings() + extra.read(),
         mihonFolder = mihonFolder,
         saveFolder = saveFolder,
     ).also { encoded(it) }
@@ -274,6 +277,9 @@ class AppBackup @Inject constructor(
             // leaves every setting exactly as it was.
             settings.restoreSettings(backup.settings)
         }
+        // The two that live outside the DataStore, after the transaction for the same reason the notes and the settings
+        // are: they cannot be rolled back, so they go where a failure before them leaves nothing written.
+        extra.write(backup.settings)
         // The folders are named back, not restored: their grants are this phone's, and the screen says which to pick.
         return BackupSummary(
             sites, terms, series.size, backup.translationNotes != null,
