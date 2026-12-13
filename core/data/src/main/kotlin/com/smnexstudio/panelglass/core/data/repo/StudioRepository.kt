@@ -24,6 +24,7 @@ import com.smnexstudio.panelglass.core.model.LegacyTranslations
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.SfxCacheEntry
+import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.TextNorm
 import kotlinx.coroutines.Dispatchers
@@ -578,6 +579,14 @@ class StudioRepository @Inject constructor(
     suspend fun saveTranslation(page: StudioPage, bubbles: List<Bubble>) = db.withTransaction {
         bubbles.forEach { dao.updateBubble(it) }
         dao.updatePage(page)
+    }
+
+    /** Do not let an outline computed off-thread replace a later hand edit. */
+    suspend fun applyTracedBalloon(id: Long, input: List<Pt>, outline: List<Pt>) = db.withTransaction {
+        val current = dao.bubble(id) ?: return@withTransaction
+        if (current.polygon == input && current.region?.preserveStudioPolygon == false) {
+            dao.updateBubble(current.copy(polygon = outline))
+        }
     }
 
     /** Applies only translated fields, preserving the latest layout and styling for the same text input. */

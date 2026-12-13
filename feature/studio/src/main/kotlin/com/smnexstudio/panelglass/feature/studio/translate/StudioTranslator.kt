@@ -389,7 +389,7 @@ class StudioTranslator @Inject constructor(
             val order = (repo.bubbleList(pageId).maxOfOrNull { it.order } ?: -1) + 1
             val bubble = Bubble(
                 pageId = pageId, order = order, kind = kind, polygon = rect(rect),
-                sourceText = if (region.unread) "" else region.text, region = region.copy(mask = null),
+                sourceText = if (region.unread) "" else region.text, region = region.copy(mask = null, preserveStudioPolygon = true),
             ).let { if (it.kind == RegionKind.SFX) it.copy(sfx = SfxRenderer.initial(it, SfxRenderer.modeOf(cfg.sfxMode))) else it }
             val id = repo.addBubble(bubble)
             val saved = bubble.copy(id = id)
@@ -427,7 +427,7 @@ class StudioTranslator @Inject constructor(
         return b.copy(
             translatedText = out.translations.getOrNull(i).orEmpty(),
             sourceText = if (readNow) region?.text.orEmpty() else b.sourceText,
-            region = if (readNow) region?.copy(mask = null) ?: b.region else b.region,
+            region = if (readNow) region?.copy(mask = null, preserveStudioPolygon = b.region?.preserveStudioPolygon == true) ?: b.region else b.region,
             sourceFromCrop = readNow || b.sourceFromCrop,
         )
     }
@@ -682,12 +682,11 @@ class StudioTranslator @Inject constructor(
      * text and sound effects keep their rectangle, as does any balloon whose paper cannot be found, and a bubble saved
      * without a region (a box drawn where nothing could be read) is left exactly as it is.
      *
-     * A rectangle the user drew that was read cannot be told apart here: it is four points with a region, like a
-     * detected one. Telling the two apart needs a flag kept on the bubble, not a guess made from its shape.
+     * Explicit Studio rectangles are tagged in their saved region. Older untagged rectangles cannot be distinguished.
      */
     private suspend fun traceBalloons(bubbles: List<Bubble>, bitmap: Bitmap, scale: Float) {
         for (b in bubbles) {
-            if (b.kind != RegionKind.ENCLOSED || b.region == null || !isBox(b.polygon)) continue
+            if (!mayTraceBalloon(b)) continue
             val l = (b.polygon.minOf { it.x } * scale).toInt().coerceIn(0, bitmap.width - 1)
             val t = (b.polygon.minOf { it.y } * scale).toInt().coerceIn(0, bitmap.height - 1)
             val r = (b.polygon.maxOf { it.x } * scale).toInt().coerceIn(l + 1, bitmap.width)
@@ -700,7 +699,8 @@ class StudioTranslator @Inject constructor(
             val px = try { IntArray(w * h) } catch (e: OutOfMemoryError) { continue }
             bitmap.getPixels(px, 0, w, l, t, w, h)
             val outline = BalloonFit.outline(px, w, h) ?: continue
-            repo.updateBubble(b.copy(polygon = outline.map { (x, y) -> Pt((x + l) / scale, (y + t) / scale) }))
+            val polygon = outline.map { (x, y) -> Pt((x + l) / scale, (y + t) / scale) }
+            repo.applyTracedBalloon(b.id, b.polygon, polygon)
         }
     }
 
@@ -970,3 +970,6 @@ class StudioTranslator @Inject constructor(
 
 /** An axis-aligned rectangle: the detected box, not a shape someone drew or traced. */
 internal fun isBox(p: List<Pt>): Boolean = p.size == 4 && p.all { a -> p.count { it.x == a.x } == 2 && p.count { it.y == a.y } == 2 }
+
+internal fun mayTraceBalloon(bubble: Bubble): Boolean =
+    bubble.kind == RegionKind.ENCLOSED && bubble.region?.preserveStudioPolygon == false && isBox(bubble.polygon)

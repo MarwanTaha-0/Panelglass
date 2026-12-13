@@ -66,6 +66,8 @@ data class TextRegion(
     /** The balloon around this text when a detector found one: the space the translation may use, in page pixels. */
     val container: IntRect? = null,
     val state: ReadState = ReadState.READ,
+    /** A Studio polygon explicitly set by the user; cleanup must not replace it with an inferred outline. */
+    val preserveStudioPolygon: Boolean = false,
 ) {
     /** Built from [ReadState.UNREAD] lines: the engine reads this region from its crop. */
     val unread: Boolean get() = state == ReadState.UNREAD
