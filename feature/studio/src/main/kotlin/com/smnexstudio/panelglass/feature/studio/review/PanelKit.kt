@@ -257,6 +257,8 @@ private fun Swatch(color: Int?, selected: Boolean, description: String? = null, 
 internal fun ColorRow(
     label: String, color: Int?, presets: List<Int>, auto: Boolean, withAlpha: Boolean, onColor: (Int?) -> Unit,
     recent: List<Int> = emptyList(),
+    onPickerPreview: ((Int?) -> Unit)? = null,
+    onPreset: (Int) -> Unit = { onColor(it) },
 ) {
     var picking by remember { mutableStateOf(false) }
     // The colour when the picker opened: what Cancel puts back (the picker previews every change on the page).
@@ -268,12 +270,20 @@ internal fun ColorRow(
     val custom = color != null && presets.none { same(it, color) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (auto) Swatch(null, color == null, stringResource(UiR.string.studio_color_auto)) { onColor(null) }
-        for (c in presets) Swatch(c, same(c, color), hex(c)) { onColor(c) }
+        for (c in presets) Swatch(c, same(c, color), hex(c)) { onPreset(c) }
         RainbowSwatch(if (custom) color else null, custom, stringResource(UiR.string.studio_color_custom)) { openedWith = color; picking = true }
     }
     if (picking) ColorPickerPopup(
         initial = openedWith?.takeIf { it ushr 24 != 0 } ?: (0xFF shl 24), withAlpha = withAlpha, recent = recent,
-        onPreview = { onColor(it) }, onCancel = { onColor(openedWith) }, onClose = { picking = false },
+        onPreview = { if (onPickerPreview != null) onPickerPreview(it) else onColor(it) },
+        onCancel = { if (onPickerPreview != null) onPickerPreview(null) else onColor(openedWith) },
+        onClose = { picking = false },
+        onUse = { value ->
+            if (onPickerPreview != null) {
+                onPickerPreview(null)
+                if (value != openedWith) onColor(value)
+            }
+        },
     )
 }
 
@@ -284,7 +294,10 @@ internal fun ColorRow(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ColorPickerPopup(initial: Int, withAlpha: Boolean, recent: List<Int>, onPreview: (Int) -> Unit, onCancel: () -> Unit, onClose: () -> Unit) {
+internal fun ColorPickerPopup(
+    initial: Int, withAlpha: Boolean, recent: List<Int>, onPreview: (Int) -> Unit, onCancel: () -> Unit,
+    onClose: () -> Unit, onUse: (Int) -> Unit = {},
+) {
     val start = remember { initial }
     var current by remember { mutableIntStateOf(initial) }
     val set: (Int) -> Unit = { current = it; onPreview(it) }
@@ -311,7 +324,7 @@ internal fun ColorPickerPopup(initial: Int, withAlpha: Boolean, recent: List<Int
                 Spacer(Modifier.weight(1f))
                 TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, cancel)
                 Spacer(Modifier.width(4.dp))
-                PrimaryPill(stringResource(UiR.string.studio_color_use).uppercase(), letterSpaced = true, onClick = onClose)
+                PrimaryPill(stringResource(UiR.string.studio_color_use).uppercase(), letterSpaced = true, onClick = { onUse(current); onClose() })
             }
         }
     }

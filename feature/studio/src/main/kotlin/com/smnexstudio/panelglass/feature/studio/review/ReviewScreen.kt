@@ -78,6 +78,8 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -484,7 +486,16 @@ private fun ToolOptions(
             })
         }
         Tool.FILL -> if (selected != null && style != null) ToolPanel(stringResource(UiR.string.studio_tool_fill), onDone) {
-            FillPanel(style, pageColours = pageColours, onStyle = { vm.setStyle(selected.id, it) }, onApplyAll = { s -> vm.setStyleForAll { it.copy(fillColor = s.fillColor) } })
+            key(selected.id) {
+                DisposableEffect(selected.id) {
+                    onDispose { if (vm.previewFill.value?.first == selected.id) vm.previewFill.value = null }
+                }
+                FillPanel(
+                    style, pageColours = pageColours, onStyle = { vm.setStyle(selected.id, it) },
+                    onApplyAll = { s -> vm.setStyleForAll { it.copy(fillColor = s.fillColor) } },
+                    onPreviewFill = { color -> vm.previewFill.value = color?.let { selected.id to it } },
+                )
+            }
         }
         Tool.RESHAPE -> ToolPanel(stringResource(UiR.string.studio_tool_reshape), onDone) {
             ReshapePanel(

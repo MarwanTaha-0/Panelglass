@@ -220,6 +220,25 @@ class ReviewPanelsTest {
         }
     }
 
+    @Test fun fillPickerPreviewsWithoutWritingAndUseKeepsTheExactOpacity() {
+        var value by mutableStateOf(BubbleStyle(fillColor = 0x80ABCDEF.toInt()))
+        var preview: Int? = null
+        val writes = mutableListOf<Int>()
+        compose.setContent {
+            FillPanel(value, onStyle = { value = it; writes += it.fillColor }, onApplyAll = {}, onPreviewFill = { preview = it })
+        }
+        val custom = labelled(s(UiR.string.studio_color_custom))
+        custom.tap()
+        hexField("80ABCDEF").performTextReplacement("FFAABBCC")
+        compose.runOnIdle { assertEquals(0xFFAABBCC.toInt(), preview); assertTrue(writes.isEmpty()) }
+        text(s(UiR.string.action_cancel)).tap()
+        compose.runOnIdle { assertNull(preview); assertEquals(0x80ABCDEF.toInt(), value.fillColor); assertTrue(writes.isEmpty()) }
+        custom.tap()
+        hexField("80ABCDEF").performTextReplacement("FFAABBCC")
+        text(s(UiR.string.studio_color_use).uppercase()).tap()
+        compose.runOnIdle { assertNull(preview); assertEquals(listOf(0xFFAABBCC.toInt()), writes) }
+    }
+
     @Test fun aFillStartsOpaqueWhiteAndNoFillClearsIt() {
         compose.setContent { Column { FillPanel(style, onStyle = { style = it }, onApplyAll = { appliedToAll += it }) } }
         text(s(UiR.string.studio_fill_mode_colour)).tap()
