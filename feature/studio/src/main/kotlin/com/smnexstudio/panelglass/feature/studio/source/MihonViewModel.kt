@@ -62,6 +62,13 @@ sealed interface MihonUi {
      */
     data class ScanFailed(val reason: String?) : MihonUi
 
+    /**
+     * The folder stopped answering part way through the read: a provider query or an archive read that has not come back
+     * for a whole window. Its own state rather than a spinner, because the screen has to be able to say something and
+     * offer the scan again instead of waiting on a call that may never return.
+     */
+    data object ScanStalled : MihonUi
+
     data object Scanning : MihonUi
 
     /** Every series the picked folder holds. */
@@ -686,6 +693,7 @@ class MihonViewModel @Inject constructor(
     private var library: List<SourceSeries> = emptyList()
     private var uri: String? = null
     private var job: Job? = null
+    private val folderScan = MihonFolderScan()
 
     private val batchEnd = BatchEndWatch(side = { side.value }, rescan = { refresh() })
 
@@ -788,11 +796,12 @@ class MihonViewModel @Inject constructor(
     /** Scans the remembered folder again; a scan already running is replaced by this one. */
     fun refresh() {
         job?.cancel()
+        val pickedSide = side.value
         job = viewModelScope.launch {
             val now = settings.settings.first()
             sourceName.value = now.mihonTreeUri?.let { withContext(Dispatchers.IO) { folders.name(it) } }
             saveName.value = now.studioSaveTreeUri?.let { withContext(Dispatchers.IO) { folders.name(it) } }
-            val saved = rootFor(side.value, mihonTree = now.mihonTreeUri, saveTree = now.studioSaveTreeUri)
+            val saved = rootFor(pickedSide, mihonTree = now.mihonTreeUri, saveTree = now.studioSaveTreeUri)
             uri = saved
             if (saved == null) {
                 folder.value = null
@@ -807,12 +816,18 @@ class MihonViewModel @Inject constructor(
             beforeScan = ui.value.takeIf { it !is MihonUi.Scanning && it !is MihonUi.Loading }
             ui.value = MihonUi.Scanning
             ui.value = try {
-                val found = scan.library(Uri.parse(saved))
-                library = found
-                if (found.isEmpty()) MihonUi.Empty else MihonUi.Library(found)
+                val found = folderScan.read(viewModelScope, pickedSide) { step -> scan.library(Uri.parse(saved), step) }
+                if (found == null) {
+                    MihonUi.ScanStalled
+                } else {
+                    library = found
+                    if (found.isEmpty()) MihonUi.Empty else MihonUi.Library(found)
+                }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // Throwable, not Exception: an archive the scan reads can take the heap with it, and an Error that
+                // nothing here caught left the screen on Scanning with no way out and nothing to report.
                 // "The grant is gone" and "the read failed" are different answers, and the screen says which.
                 uiForScanFailure(e)
             }

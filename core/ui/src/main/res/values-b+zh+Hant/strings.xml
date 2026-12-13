@@ -882,6 +882,7 @@
     <string name="mihon_no_save_folder">還沒有儲存資料夾。選取一個，批次處理會把章節寫在那裡。</string>
     <string name="mihon_gone">已無法讀取這個資料夾，請重新選取。</string>
     <string name="mihon_scan_failed">資料夾還在，但讀取失敗了。</string>
+    <string name="mihon_scan_stalled">讀取此資料夾時它停止回應了。請重新掃描。</string>
     <string name="mihon_grant_not_kept">重新啟動後 Android 沒有保留對這個資料夾的存取權。請重新選擇以恢復。</string>
     <string name="prefetch_why_off">提前準備已關閉：請在設定中把「提前頁數」設為大於 0。</string>
     <string name="prefetch_why_network">提前準備正在等待 Wi-Fi：設定為「僅 Wi-Fi」，目前是行動數據。</string>

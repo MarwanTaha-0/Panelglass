@@ -88,24 +88,25 @@ data class SourceSeries(
 class MihonScan @Inject constructor(private val tree: SourceTree) {
 
     /** Every series under [root], by name; empty when it holds none. Throws [SourceGone] when it cannot be read. */
-    suspend fun library(root: Uri): List<SourceSeries> = withContext(Dispatchers.IO) {
+    suspend fun library(root: Uri, step: () -> Unit = {}): List<SourceSeries> = withContext(Dispatchers.IO) {
         val found = ArrayList<SourceSeries>()
         val children = visible(tree.children(root))
-        when (classify(children)) {
-            Kind.SERIES -> found += series(tree.name(root), root, children, tree.name(root))
-            Kind.SOURCE -> children.filter { it.directory }.forEach { walk(it, it.name, 1, found) }
+        when (classify(children, step)) {
+            Kind.SERIES -> found += series(tree.name(root), root, children, tree.name(root), step)
+            Kind.SOURCE -> children.filter { it.directory }.forEach { walk(it, it.name, 1, found, step) }
             Kind.OTHER -> Unit
         }
         found.sortedWith(Comparator { a, b -> NaturalOrder.compare(a.name, b.name) })
     }
 
-    private suspend fun walk(dir: SourceEntry, key: String, depth: Int, into: MutableList<SourceSeries>) {
+    private suspend fun walk(dir: SourceEntry, key: String, depth: Int, into: MutableList<SourceSeries>, step: () -> Unit) {
         currentCoroutineContext().ensureActive()
         if (depth > MAX_DEPTH) return
+        step()
         val children = visible(tree.children(dir.uri))
-        when (classify(children)) {
-            Kind.SERIES -> into += series(dir.name, dir.uri, children, key)
-            Kind.SOURCE -> children.filter { it.directory }.forEach { walk(it, "$key/${it.name}", depth + 1, into) }
+        when (classify(children, step)) {
+            Kind.SERIES -> into += series(dir.name, dir.uri, children, key, step)
+            Kind.SOURCE -> children.filter { it.directory }.forEach { walk(it, "$key/${it.name}", depth + 1, into, step) }
             Kind.OTHER -> Unit
         }
     }
@@ -116,11 +117,12 @@ class MihonScan @Inject constructor(private val tree: SourceTree) {
      * pages (so they are chapters, and this folder is a series) or hold folders or archives (so they are series, and
      * this one is the source level Mihon puts above them).
      */
-    private suspend fun classify(children: List<SourceEntry>): Kind {
+    private suspend fun classify(children: List<SourceEntry>, step: () -> Unit = {}): Kind {
         if (children.isEmpty()) return Kind.OTHER
         val folders = children.filter { it.directory }
         if (folders.isEmpty()) return if (children.any { archiveFormat(it.name) != null }) Kind.SERIES else Kind.OTHER
         for (folder in folders.take(EVIDENCE)) {
+            step()
             val inner = visible(tree.children(folder.uri))
             // A folder holding folders or archives holds series: a chapter is a folder of pages or one archive file.
             if (inner.any { it.directory || archiveFormat(it.name) != null }) return Kind.SOURCE
@@ -142,9 +144,9 @@ class MihonScan @Inject constructor(private val tree: SourceTree) {
         return tree.read(own.uri, ComicInfo.MAX_BYTES)
     }
 
-    private suspend fun series(name: String, uri: Uri, children: List<SourceEntry>, key: String): SourceSeries {
+    private suspend fun series(name: String, uri: Uri, children: List<SourceEntry>, key: String, step: () -> Unit): SourceSeries {
         val chapters = children.filter { isChapter(it) }
-            .map { chapter(it) }
+            .map { chapter(it, step) }
             .sortedWith(Comparator { a, b -> ChapterNumber.compare(a.number, a.name, b.number, b.name) })
         val own = children.firstOrNull { !it.directory && it.name.equals(COMIC_INFO, ignoreCase = true) }
         val info = own?.let { tree.read(it.uri, ComicInfo.MAX_BYTES) }?.let(ComicInfo::parse)
@@ -154,7 +156,8 @@ class MihonScan @Inject constructor(private val tree: SourceTree) {
         return SourceSeries(name, uri, key, info, chapters, cover)
     }
 
-    private suspend fun chapter(entry: SourceEntry): SourceChapter {
+    private suspend fun chapter(entry: SourceEntry, step: () -> Unit): SourceChapter {
+        step()
         val name = if (entry.directory) entry.name else entry.name.substringBeforeLast('.', entry.name)
         if (!entry.directory) {
             val format = archiveFormat(entry.name) ?: ChapterFormat.OTHER

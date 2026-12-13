@@ -882,6 +882,7 @@
     <string name="mihon_no_save_folder">아직 저장 폴더가 없습니다. 하나 선택하면 일괄 작업이 그곳에 장을 씁니다.</string>
     <string name="mihon_gone">이 폴더를 더 이상 읽을 수 없습니다. 다시 선택하세요.</string>
     <string name="mihon_scan_failed">폴더는 있지만 읽지 못했습니다.</string>
+    <string name="mihon_scan_stalled">읽는 동안 폴더가 응답하지 않았습니다. 다시 스캔하세요.</string>
     <string name="mihon_grant_not_kept">다시 시작한 뒤 Android가 이 폴더에 대한 접근 권한을 유지하지 않았습니다. 다시 선택해 복원하세요.</string>
     <string name="prefetch_why_off">미리 준비가 꺼져 있습니다: 설정에서 ’미리 불러올 페이지’를 0보다 크게 하세요.</string>
     <string name="prefetch_why_network">미리 준비가 Wi-Fi를 기다립니다: ’Wi-Fi 전용’으로 설정되어 있고 지금은 모바일 데이터입니다.</string>

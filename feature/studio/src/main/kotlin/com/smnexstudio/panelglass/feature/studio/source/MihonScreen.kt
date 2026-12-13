@@ -172,9 +172,10 @@ fun MihonScreen(
     // over whatever screen he was on. The flag goes when the list does.
     LaunchedEffect(problems.isEmpty()) { if (problems.isEmpty()) vm.closeProblems() }
 
-    Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current)) {
+    Box(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current).hiddenBehindSheet(sheetUp)) {
         Row(
-            Modifier.fillMaxWidth().hiddenBehindSheet(sheetUp)
+            Modifier.fillMaxWidth()
                 .padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -222,7 +223,7 @@ fun MihonScreen(
             )
         }
 
-        Box(Modifier.hiddenBehindSheet(sheetUp)) {
+        Box(Modifier.weight(1f)) {
             when (state) {
                 MihonUi.Loading -> Note(stringResource(UiR.string.mihon_scanning))
                 // A scan of a big folder runs for minutes: it says so and it can be stopped.
@@ -233,6 +234,11 @@ fun MihonScreen(
                     onPick = pickShown,
                 )
                 is MihonUi.ScanFailed -> ScanFailedNote(state.reason, onRetry = vm::refresh)
+                // The folder stopped answering part way through the read: not a failure of the folder and not his, and
+                // the scan is worth running again. Its own line rather than a spinner with nothing under it.
+                MihonUi.ScanStalled -> ScanFailedNote(
+                    stringResource(UiR.string.mihon_scan_stalled), onRetry = vm::refresh,
+                )
                 MihonUi.Empty -> Note(stringResource(UiR.string.mihon_empty))
                 is MihonUi.Library -> SeriesList(state.series, onOpen = vm::open)
                 is MihonUi.Chapters -> ChapterList(state.series)
@@ -298,6 +304,7 @@ fun MihonScreen(
         // A Start refused because those chapters are already in a batch: the press did nothing, and this is the only
         // place that says why rather than leaving the button looking broken.
         if (startBlocked) StartBlockedNote(onDismiss = vm::clearStartBlocked)
+    }
 
         // The folder choice opens the gate on its own when there is nothing else to ask: it is a real question about
         // this batch, not a note on someone else's.

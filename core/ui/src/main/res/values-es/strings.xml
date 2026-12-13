@@ -898,6 +898,7 @@
     <string name="mihon_no_save_folder">Aún no hay carpeta de guardado. Elige una, y un lote escribirá ahí sus capítulos.</string>
     <string name="mihon_gone">Esta carpeta ya no se puede leer. Vuelve a elegirla.</string>
     <string name="mihon_scan_failed">La carpeta está ahí, pero la lectura falló.</string>
+    <string name="mihon_scan_stalled">La carpeta dejó de responder mientras se leía. Vuelve a escanearla.</string>
     <string name="mihon_grant_not_kept">Android no conservó el acceso a esta carpeta tras reiniciar. Vuelve a elegirla para recuperarlo.</string>
     <string name="prefetch_why_off">La preparación anticipada está desactivada: pon «Páginas por adelantado» por encima de 0 en Ajustes.</string>
     <string name="prefetch_why_network">La preparación anticipada espera Wi-Fi: está en «solo Wi-Fi» y esto son datos móviles.</string>

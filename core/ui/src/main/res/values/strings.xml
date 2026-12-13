@@ -1024,6 +1024,7 @@
     <string name="mihon_no_save_folder">No save folder yet. Pick one, and a batch writes its chapters there.</string>
     <string name="mihon_gone">This folder can no longer be read. Pick it again.</string>
     <string name="mihon_scan_failed">The folder is there, but reading it failed.</string>
+    <string name="mihon_scan_stalled">The folder stopped responding while it was being read. Try scanning again.</string>
     <string name="mihon_grant_not_kept">Android did not keep access to this folder after a restart. Pick it again to restore it.</string>
     <string name="prefetch_why_off">Prepare ahead is off: set Pages ahead above 0 in Settings.</string>
     <string name="prefetch_why_network">Prepare ahead is waiting for Wi-Fi: it is set to Wi-Fi only, and this is mobile data.</string>

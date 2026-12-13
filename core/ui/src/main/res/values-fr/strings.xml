@@ -898,6 +898,7 @@
     <string name="mihon_no_save_folder">Aucun dossier d\'enregistrement pour l\'instant. Choisissez-en un, et un lot y écrira ses chapitres.</string>
     <string name="mihon_gone">Ce dossier n\'est plus lisible. Choisissez-le à nouveau.</string>
     <string name="mihon_scan_failed">Le dossier est là, mais la lecture a échoué.</string>
+    <string name="mihon_scan_stalled">Le dossier a cessé de répondre pendant sa lecture. Essaie de le scanner à nouveau.</string>
     <string name="mihon_grant_not_kept">Android n’a pas conservé l’accès à ce dossier après un redémarrage. Choisis-le à nouveau pour le rétablir.</string>
     <string name="prefetch_why_off">La préparation à l’avance est désactivée : mets « Pages à l’avance » au-dessus de 0 dans les réglages.</string>
     <string name="prefetch_why_network">La préparation à l’avance attend le Wi-Fi : elle est réglée sur « Wi-Fi uniquement », et tu es en données mobiles.</string>

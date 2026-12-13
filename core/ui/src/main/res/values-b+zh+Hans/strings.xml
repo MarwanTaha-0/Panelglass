@@ -882,6 +882,7 @@
     <string name="mihon_no_save_folder">还没有保存文件夹。选择一个，批处理会把章节写在那里。</string>
     <string name="mihon_gone">已无法读取该文件夹，请重新选择。</string>
     <string name="mihon_scan_failed">文件夹还在，但读取失败了。</string>
+    <string name="mihon_scan_stalled">读取此文件夹时它停止响应了。请重试扫描。</string>
     <string name="mihon_grant_not_kept">重启后安卓没有保留对这个文件夹的访问权限。请重新选择以恢复。</string>
     <string name="prefetch_why_off">提前准备已关闭：请在设置中把「提前页数」设为大于 0。</string>
     <string name="prefetch_why_network">提前准备正在等待 Wi-Fi：设置为「仅 Wi-Fi」，当前是移动数据。</string>

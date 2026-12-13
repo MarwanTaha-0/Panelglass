@@ -318,6 +318,13 @@ class ReaderViewModel @Inject constructor(
      * prepares nothing by design and needs no explanation.
      */
     private val prefetchWork = MutableStateFlow(PrefetchWhy.START_TRANSLATION)
+
+    /**
+     * The measured reason behind the status line, when there is one: `blob` or `data` for a page image the site hands
+     * only its own scripts, `canvas` for one it draws, `HTTP 403` for a fetch it refused. Null until something has been
+     * measured. Shown beside the sentence the reader already says, because that sentence is the same for all of them.
+     */
+    val prefetchDetail = MutableStateFlow<String?>(null)
     private val prefetchNetworkAllowed = MutableStateFlow(true)
     val prefetchWhy: StateFlow<PrefetchWhy?> = combine(settings, prefetchNetworkAllowed, prefetchWork, _ui) { s, allowed, work, ui ->
         when {
@@ -363,11 +370,27 @@ class ReaderViewModel @Inject constructor(
     /** What the image fetcher would be handed for [url]; the test's way in without building a whole view model. */
     internal fun cookieSourceFor(url: String): String? = cookieSource(url)
 
+    /**
+     * The document the WebView has at this moment: what a fetch carries as `Referer`.
+     *
+     * Kept here rather than read off the WebView from the fetch's own thread, which is not the thread a WebView may be
+     * touched from. [onProgressUrl] is the same call that moves the address bar, and it fires for a single-page reader's
+     * chapter change as well as for a page load, so this is the document and not the address the app opened.
+     */
+    @Volatile
+    private var documentUrl: String? = null
+
+    /** The WebView's own User-Agent, read where the window is attached: the page's, not OkHttp's. */
+    @Volatile
+    private var pageUserAgent: String? = null
+
     private val pageImages = PageImageFetcher(
         // A page image has to arrive or fail on its own. Without a deadline a site that drips a byte at a time holds
         // the fetch open for as long as it likes, and the page behind it is never prepared and never given up on.
         client = OkHttpClient.Builder().callTimeout(IMAGE_CALL_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS).build(),
         cookiesFor = { url -> cookieSource(url) },
+        refererFor = { documentUrl?.takeIf { it.isNotBlank() } },
+        userAgent = { pageUserAgent?.takeIf { it.isNotBlank() } },
     )
 
     private var fetchPreparedBitmap: suspend (String) -> Bitmap? = pageImages::fetch
@@ -477,6 +500,7 @@ class ReaderViewModel @Inject constructor(
         refreshPrefetchNetwork()
         if (settings.value.readerPrefetch <= 0 || !prefetchNetworkAllowed.value) return
         val view = web ?: return
+        prefetchDetail.value = null
         val chapter = _ui.value.url
         val host = runCatching { java.net.URI(chapter).host.orEmpty() }.getOrDefault("")
         if (host.isBlank()) { prefetchWork.value = PrefetchWhy.NO_CHAPTER_IMAGES; return }
@@ -502,6 +526,7 @@ class ReaderViewModel @Inject constructor(
         if (hiddenRequested || (identity == PrefetchVerdict.UNCHECKED && !useHidden)) {
             if (current == null) { prefetchWork.value = PrefetchWhy.NO_CURRENT_IMAGE; return }
             if (pageImageUrl(current) == null) {
+                prefetchDetail.value = identityScheme(current)
                 prefetchWork.value = PrefetchWhy.CANNOT_FETCH
                 return
             }
@@ -676,7 +701,10 @@ class ReaderViewModel @Inject constructor(
      * his: on a site where the hidden window does not help, the reader is what it is today.
      */
     private suspend fun hiddenPageImage(identity: String): PageImage? {
-        val url = pageImageUrl(identity) ?: return null
+        val url = pageImageUrl(identity) ?: run {
+            prefetchDetail.value = identityScheme(identity)
+            return null
+        }
         val size = lastViewport.takeIf { it.first > 0 && it.second > 0 }
             ?: withContext(Dispatchers.Main) { web?.let { it.width to it.height } } ?: return null
         if (size.first <= 0 || size.second <= 0) return null
@@ -688,7 +716,9 @@ class ReaderViewModel @Inject constructor(
 
     private suspend fun pageImage(identity: String): PageImage? {
         if (offscreenProvenHere()) hiddenPageImage(identity)?.let { return it }
-        return fetchPreparedBitmap(identity)?.let { PageImage(it, drawnHidden = false) }
+        val bitmap = fetchPreparedBitmap(identity)
+        if (bitmap == null) prefetchDetail.value = pageImages.refusal ?: "fetch-failed"
+        return bitmap?.let { PageImage(it, drawnHidden = false) }
     }
 
     /**
@@ -1776,6 +1806,9 @@ class ReaderViewModel @Inject constructor(
         pinnedSiteId = siteId
         web?.takeIf { it !== webView }?.destroy()
         web = webView
+        // The page's own identity for the requests this reader makes on its behalf: read here, on the thread a WebView
+        // may be read from, because the fetch that needs it runs on another.
+        pageUserAgent = runCatching { webView.settings.userAgentString }.getOrNull()
         // Ordinary windows remember an allowed host on disk; a private window's list lives in this view model only, so
         // "allow always" dies with the window and never reaches the phone.
         allowedHosts = if (privateWindow) NavigationAllowList.none() else NavigationAllowList.onDisk(context)
@@ -1793,7 +1826,10 @@ class ReaderViewModel @Inject constructor(
 
         // The URL can come from another app's intent: https pages only (http upgraded), never javascript:, file: or content:.
         val initialUrl = WebUrl.https(requestedUrl).orEmpty()
-        if (initialUrl.isNotEmpty()) _ui.update { it.copy(url = initialUrl) }
+        if (initialUrl.isNotEmpty()) {
+            documentUrl = initialUrl
+            _ui.update { it.copy(url = initialUrl) }
+        }
 
         viewModelScope.launch {
             // Main.immediate runs this inline until the first suspension: keep the DataStore/Room reads off the
@@ -1996,6 +2032,7 @@ class ReaderViewModel @Inject constructor(
     fun onProgress(percent: Int) = _ui.update { it.copy(progress = percent.coerceIn(0, 100)) }
 
     override fun onProgressUrl(url: String) {
+        documentUrl = url
         // A single-page-app chapter change with no page load: the patches of the old chapter are void.
         if (holdPage && PageScanPlan.pageKey(url) != scanPageKey) clearScreenPatches()
         // The page moved, so whatever was waiting to move it is moot.

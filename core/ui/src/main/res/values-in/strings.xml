@@ -882,6 +882,7 @@
     <string name="mihon_no_save_folder">Belum ada folder simpanan. Pilih satu, dan batch menulis babnya di sana.</string>
     <string name="mihon_gone">Folder ini tidak bisa dibaca lagi. Pilih lagi.</string>
     <string name="mihon_scan_failed">Folder itu ada, tetapi membacanya gagal.</string>
+    <string name="mihon_scan_stalled">Folder berhenti merespons saat dibaca. Coba pindai lagi.</string>
     <string name="mihon_grant_not_kept">Android tidak menyimpan akses ke folder ini setelah mulai ulang. Pilih lagi untuk memulihkannya.</string>
     <string name="prefetch_why_off">Persiapan awal nonaktif: atur «Halaman ke depan» di atas 0 di Pengaturan.</string>
     <string name="prefetch_why_network">Persiapan awal menunggu Wi-Fi: pengaturannya «hanya Wi-Fi», dan ini data seluler.</string>

@@ -898,6 +898,7 @@
     <string name="mihon_no_save_folder">अभी कोई सहेजने का फ़ोल्डर नहीं। एक चुनें, और बैच अपने अध्याय वहाँ लिखेगा।</string>
     <string name="mihon_gone">यह फ़ोल्डर अब पढ़ा नहीं जा सकता। इसे फिर से चुनें।</string>
     <string name="mihon_scan_failed">फ़ोल्डर मौजूद है, पर पढ़ा नहीं जा सका।</string>
+    <string name="mihon_scan_stalled">पढ़े जाने के दौरान फ़ोल्डर ने जवाब देना बंद कर दिया। फिर से स्कैन करके देखें।</string>
     <string name="mihon_grant_not_kept">रीस्टार्ट के बाद Android ने इस फ़ोल्डर तक पहुँच नहीं रखी। इसे फिर से चुनें ताकि पहुँच बहाल हो जाए।</string>
     <string name="prefetch_why_off">अग्रिम तैयारी बंद है: सेटिंग्स में «आगे की पृष्ठ» को 0 से बड़ा करें।</string>
     <string name="prefetch_why_network">अग्रिम तैयारी Wi-Fi की प्रतीक्षा में है: यह «केवल Wi-Fi» पर सेट है, और यह मोबाइल डेटा है।</string>

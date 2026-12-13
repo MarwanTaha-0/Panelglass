@@ -270,6 +270,9 @@ fun ReaderScreen(
     // at the top of the screen recomposed the whole reader on every one of them. The patch layer reads them itself.
     val hiddenServed by vm.hiddenServed.collectAsStateWithLifecycle()
     val prefetchWhy by vm.prefetchWhy.collectAsStateWithLifecycle()
+    // The measured reason behind that sentence when there is one: the identity's scheme, or the status a refused fetch
+    // came back with. The sentence is the same for all of them, and they need different fixes.
+    val prefetchDetail by vm.prefetchDetail.collectAsStateWithLifecycle()
     val autoStart by vm.autoStart.collectAsStateWithLifecycle()
     val pageText by vm.pageText.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -614,7 +617,7 @@ fun ReaderScreen(
         // says nothing is indistinguishable from one that is broken, which is how it was reported.
         prefetchWhy?.takeUnless { initialPrivate }?.let { why ->
             Text(
-                stringResource(prefetchWhyText(why)),
+                stringResource(prefetchWhyText(why)) + (prefetchDetail?.let { " ($it)" } ?: ""),
                 fontSize = 11.5.sp, color = Tokens.Bg,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
             )

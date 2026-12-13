@@ -930,6 +930,7 @@
     <string name="mihon_no_save_folder">Папки сохранения пока нет. Выберите её, и пакет будет писать главы туда.</string>
     <string name="mihon_gone">Эту папку больше нельзя прочитать. Выберите её снова.</string>
     <string name="mihon_scan_failed">Папка на месте, но прочитать её не удалось.</string>
+    <string name="mihon_scan_stalled">Папка перестала отвечать во время чтения. Попробуйте просканировать её ещё раз.</string>
     <string name="mihon_grant_not_kept">Android не сохранил доступ к этой папке после перезапуска. Выберите её снова, чтобы восстановить доступ.</string>
     <string name="prefetch_why_off">Предварительная подготовка выключена: задайте «Страниц заранее» больше 0 в настройках.</string>
     <string name="prefetch_why_network">Предварительная подготовка ждёт Wi-Fi: включено «только Wi-Fi», а сейчас мобильные данные.</string>

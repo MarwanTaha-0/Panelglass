@@ -898,6 +898,7 @@
     <string name="mihon_no_save_folder">Nessuna cartella di salvataggio. Scegline una e un lotto scriverà lì i suoi capitoli.</string>
     <string name="mihon_gone">Questa cartella non è più leggibile. Sceglila di nuovo.</string>
     <string name="mihon_scan_failed">La cartella esiste, ma non è stato possibile leggerla.</string>
+    <string name="mihon_scan_stalled">La cartella ha smesso di rispondere durante la lettura. Riprova a scansionarla.</string>
     <string name="mihon_grant_not_kept">Android non ha mantenuto i permessi su questa cartella dopo un riavvio. Sceglila di nuovo per ripristinarli.</string>
     <string name="prefetch_why_off">La preparazione anticipata è disattivata: imposta «Pagine in anticipo» sopra 0 nelle impostazioni.</string>
     <string name="prefetch_why_network">La preparazione anticipata aspetta il Wi-Fi: è impostata su «solo Wi-Fi» e questa è rete mobile.</string>

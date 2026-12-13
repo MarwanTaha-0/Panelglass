@@ -898,6 +898,7 @@
     <string name="mihon_no_save_folder">Noch kein Speicherordner. Wähle einen, und ein Stapel schreibt seine Kapitel dorthin.</string>
     <string name="mihon_gone">Dieser Ordner kann nicht mehr gelesen werden. Wähle ihn erneut.</string>
     <string name="mihon_scan_failed">Der Ordner ist da, aber das Lesen ist fehlgeschlagen.</string>
+    <string name="mihon_scan_stalled">Der Ordner hat beim Lesen nicht mehr geantwortet. Scanne ihn erneut.</string>
     <string name="mihon_grant_not_kept">Android hat den Zugriff auf diesen Ordner nach einem Neustart nicht behalten. Wähle ihn erneut, um ihn wiederherzustellen.</string>
     <string name="prefetch_why_off">Vorbereiten ist aus: Stelle „Seiten im Voraus“ in den Einstellungen über 0.</string>
     <string name="prefetch_why_network">Vorbereiten wartet auf WLAN: Es ist auf „nur WLAN“ gestellt, und das hier sind mobile Daten.</string>

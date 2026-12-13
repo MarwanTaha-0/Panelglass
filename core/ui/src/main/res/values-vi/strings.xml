@@ -882,6 +882,7 @@
     <string name="mihon_no_save_folder">Chưa có thư mục lưu. Hãy chọn một, và lô chạy sẽ ghi chương vào đó.</string>
     <string name="mihon_gone">Không thể đọc thư mục này nữa. Hãy chọn lại.</string>
     <string name="mihon_scan_failed">Thư mục vẫn còn, nhưng không đọc được.</string>
+    <string name="mihon_scan_stalled">Thư mục ngừng phản hồi trong khi đọc. Hãy thử quét lại.</string>
     <string name="mihon_grant_not_kept">Android không giữ quyền truy cập thư mục này sau khi khởi động lại. Chọn lại thư mục để khôi phục.</string>
     <string name="prefetch_why_off">Chuẩn bị trước đang tắt: đặt «Số trang trước» lớn hơn 0 trong Cài đặt.</string>
     <string name="prefetch_why_network">Chuẩn bị trước đang chờ Wi-Fi: mục này đặt «chỉ Wi-Fi», còn đây là dữ liệu di động.</string>

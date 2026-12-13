@@ -898,6 +898,7 @@
     <string name="mihon_no_save_folder">Ainda não há pasta de gravação. Escolha uma, e um lote escreverá aí os seus capítulos.</string>
     <string name="mihon_gone">Esta pasta já não pode ser lida. Escolha-a de novo.</string>
     <string name="mihon_scan_failed">A pasta está lá, mas a leitura falhou.</string>
+    <string name="mihon_scan_stalled">A pasta deixou de responder durante a leitura. Tenta analisar novamente.</string>
     <string name="mihon_grant_not_kept">O Android não manteve o acesso a esta pasta após reiniciar. Escolha-a de novo para restaurar.</string>
     <string name="prefetch_why_off">A preparação antecipada está desligada: põe «Páginas adiantadas» acima de 0 nas definições.</string>
     <string name="prefetch_why_network">A preparação antecipada está à espera de Wi-Fi: está em «apenas Wi-Fi» e isto são dados móveis.</string>

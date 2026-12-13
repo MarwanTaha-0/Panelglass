@@ -33,6 +33,16 @@ class PageImageFetcher(
     client: OkHttpClient,
     /** The cookies this WebView session would send to [url], or null when there are none. */
     private val cookiesFor: (String) -> String?,
+    /**
+     * The URL of the document the image is on, as the WebView has it at the moment of the fetch.
+     *
+     * A browser sends it as `Referer`, and image hosts that hotlink-protect their art check it before serving a page.
+     * Read from the renderer rather than from the address the app opened: a single-page reader changes chapter without a
+     * page load, and the address the app typed is not the document the images belong to.
+     */
+    private val refererFor: () -> String? = { null },
+    /** The WebView's own User-Agent: an image host that only serves a browser refuses OkHttp's own. */
+    private val userAgent: () -> String? = { null },
     /** The largest side a page image may decode to, so a deliberately huge file cannot exhaust the phone. */
     private val maxSide: Int = MAX_SIDE,
     /** The most bytes one response may carry, so a page that never ends cannot fill the heap before it is decoded. */
@@ -48,7 +58,17 @@ class PageImageFetcher(
      */
     private val client = client.newBuilder().followRedirects(false).followSslRedirects(false).build()
 
+    /**
+     * Why the last fetch came back with nothing, in a word the status line can show: `HTTP 403` for a refusal, the
+     * exception's name for a connection that never answered. The reader says "its pages have no image to fetch" for
+     * every one of these, and that sentence cannot tell a site with no image from a site that refused ours.
+     */
+    @Volatile
+    var refusal: String? = null
+        private set
+
     suspend fun fetch(identity: String): Bitmap? {
+        refusal = null
         val url = pageImageUrl(identity) ?: return null
         return withContext(Dispatchers.IO) {
             // A cancellation is the reader being left, not a page that could not be fetched: reported as a failed fetch
@@ -58,6 +78,7 @@ class PageImageFetcher(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                refusal = e.javaClass.simpleName
                 Log.i(PREFETCH_LOG_TAG, "prefetch image failed=${e.javaClass.simpleName}")
                 null
             }
@@ -78,6 +99,10 @@ class PageImageFetcher(
             val request = Request.Builder().url(target).apply {
                 if (credentialed) {
                     cookiesFor(target.toString())?.takeIf { it.isNotBlank() }?.let { header("Cookie", it) }
+                    // What the page's own browser sends, and what a hotlink-protected image host checks before it serves
+                    // a page of art. Without them the request reads as somebody else's, and the answer is a refusal.
+                    refererFor()?.takeIf { it.isNotBlank() }?.let { header("Referer", it) }
+                    userAgent()?.takeIf { it.isNotBlank() }?.let { header("User-Agent", it) }
                 }
             }.build()
             client.newCall(request).execute().use { response ->
@@ -85,6 +110,7 @@ class PageImageFetcher(
                     val next = response.header("Location")?.let { target.resolve(it) } ?: return null
                     when (redirectHop(target, next)) {
                         RedirectHop.DOWNGRADE -> {
+                            refusal = "redirect-to-http"
                             Log.i(PREFETCH_LOG_TAG, "prefetch image refused=redirect-to-http")
                             return null
                         }
@@ -98,6 +124,7 @@ class PageImageFetcher(
                     return@use
                 }
                 if (!response.isSuccessful) {
+                    refusal = "HTTP ${response.code}"
                     Log.i(PREFETCH_LOG_TAG, "prefetch image status=${response.code}")
                     return null
                 }
@@ -105,6 +132,7 @@ class PageImageFetcher(
                 return decodeWithin(bytes, maxSide)
             }
         }
+        refusal = "too-many-redirects"
         Log.i(PREFETCH_LOG_TAG, "prefetch image too-many-redirects")
         return null
     }
@@ -121,6 +149,7 @@ class PageImageFetcher(
         val body = response.body ?: return null
         val declared = body.contentLength()
         if (declared > maxBytes) {
+            refusal = "too-large"
             Log.i(PREFETCH_LOG_TAG, "prefetch image refused=too-large")
             return null
         }
@@ -202,6 +231,24 @@ fun pageImageUrl(identity: String): String? {
     if (trimmed.isEmpty()) return null
     if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) return null
     return trimmed
+}
+
+/**
+ * What a page image's identity is, in one word for the status line: `http` when it can be fetched, `blob` or `data`
+ * when the site hands the page a URL only its own scripts can read, `canvas` when the site draws the page itself, and
+ * `no-scheme` when it named nothing at all. The reader says the same sentence for all of them, and they need different
+ * fixes, so the measured one is shown beside it.
+ */
+internal fun identityScheme(identity: String): String {
+    val trimmed = identity.trim()
+    return when {
+        trimmed.startsWith("http://") || trimmed.startsWith("https://") -> "http"
+        trimmed.startsWith("canvas#") -> "canvas"
+        else -> {
+            val colon = trimmed.indexOf(':')
+            if (colon > 0) trimmed.substring(0, colon).take(12) else "no-scheme"
+        }
+    }
 }
 
 /** What a redirect hop means for the request that carries this site's cookies. */
