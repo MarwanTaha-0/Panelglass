@@ -10,8 +10,9 @@ permissions:
   contents: write
 
 concurrency:
+  # The same tag pushed again supersedes its own run; a different tag is a different group and never waits.
   group: release-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   release:
@@ -52,6 +53,8 @@ jobs:
       # in the v0.7.1 run, the way the plugin portal answered "not found" for the KSP marker in the debug runs. A re-run
       # costs more than waiting does. The job's own 90-minute timeout still bounds it.
       - name: Unit tests
+        # Network-bound: a stalled dependency fetch must die here rather than hold the release slot.
+        timeout-minutes: 20
         run: |
           log="$RUNNER_TEMP/unit-tests.log"
           for attempt in 1 2 3 4 5 6; do
@@ -81,6 +84,8 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.p12"
 
       - name: Build the signed release APK
+        # Network-bound: a stalled dependency fetch must die here rather than hold the release slot.
+        timeout-minutes: 20
         env:
           PANELGLASS_KEYSTORE_FILE: ${{ runner.temp }}/release.p12
           PANELGLASS_KEYSTORE_PASSWORD: ${{ secrets.PG_SIGNING_STORE_PASS }}

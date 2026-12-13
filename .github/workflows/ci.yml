@@ -44,6 +44,8 @@ jobs:
       # downloader knew nothing about Gradle's retry, and a 429 there arrived as an AssertionError inside
       # MavenArtifactFetcher, which reads like a broken test rather than a rate limit.
       - name: Unit tests
+        # Network-bound: a stalled dependency fetch must die here rather than hold the runner.
+        timeout-minutes: 20
         id: tests
         continue-on-error: true
         run: >
@@ -109,6 +111,8 @@ jobs:
           retention-days: 7
 
       - name: Debug build
+        # Network-bound: a stalled dependency fetch must die here rather than hold the runner.
+        timeout-minutes: 20
         if: steps.tests.outcome == 'success'
         run: ./gradlew assembleDebug --no-configuration-cache
 
