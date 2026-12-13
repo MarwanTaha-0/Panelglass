@@ -587,7 +587,9 @@ internal fun SeriesList(series: List<SourceSeries>, onOpen: (SourceSeries) -> Un
 @Composable
 private fun seriesLine(series: SourceSeries): String =
     numberedPlural(UiR.plurals.mihon_chapters, series.chapters.size, series.chapters.size) + " · " +
-        numberedPlural(UiR.plurals.mihon_pages, series.pages, series.pages) + " · " + shortSize(series.size)
+        // A series of archives has no page count until it is opened: saying zero would be a lie about a full folder.
+        (if (series.pagesKnown) numberedPlural(UiR.plurals.mihon_pages, series.pages, series.pages) else "—") +
+        " · " + shortSize(series.size)
 
 @Composable
 internal fun ChapterList(series: SourceSeries) {
@@ -620,7 +622,13 @@ internal fun ChapterList(series: SourceSeries) {
 
 @Composable
 private fun chapterLine(chapter: SourceChapter): String {
-    val pages = numberedPlural(UiR.plurals.mihon_pages, chapter.pages, chapter.pages)
+    val pages = if (chapter.pagesKnown) {
+        numberedPlural(UiR.plurals.mihon_pages, chapter.pages, chapter.pages)
+    } else {
+        // An archive the list did not open: its count is read when the series is opened, and a zero here would say the
+        // chapter is empty.
+        "—"
+    }
     val format = if (chapter.readable) formatName(chapter.format) else formatName(chapter.format) + " · " + stringResource(UiR.string.mihon_not_readable)
     return pages + " · " + format + " · " + shortSize(chapter.size)
 }

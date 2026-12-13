@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.LinkedHashMap
 import javax.inject.Inject
 import kotlin.coroutines.coroutineContext
 
@@ -840,7 +841,18 @@ class MihonViewModel @Inject constructor(
             beforeScan = ui.value.takeIf { it !is MihonUi.Scanning && it !is MihonUi.Loading }
             ui.value = MihonUi.Scanning
             ui.value = try {
-                val found = folderScan.read(viewModelScope, pickedSide) { step -> scan.library(Uri.parse(saved), step) }
+                // Each series is shown the moment the scan reaches it: a folder of many gigabytes is useful in the first
+                // seconds rather than after the last folder has been read. What is published here is what has been found,
+                // and the finished list replaces it when the walk ends.
+                val streamed = LinkedHashMap<String, SourceSeries>()
+                fun publish() {
+                    if (ui.value !is MihonUi.Scanning) return
+                    val soFar = streamed.values.sortedWith(Comparator { a, b -> NaturalOrder.compare(a.name, b.name) })
+                    if (soFar.isNotEmpty()) ui.value = MihonUi.Library(soFar)
+                }
+                val found = folderScan.read(viewModelScope, pickedSide) { step ->
+                    scan.library(Uri.parse(saved), step) { one -> streamed[one.key] = one; publish() }
+                }
                 if (found == null) {
                     MihonUi.ScanStalled
                 } else {
@@ -862,12 +874,30 @@ class MihonViewModel @Inject constructor(
     /** The read of [translatedIn] for the series on screen, so the next series can stop it rather than race it. */
     private var translatedJob: Job? = null
 
+    /** The read of a series' archive counts and ComicInfo files, stopped the same way. */
+    private var detailJob: Job? = null
+
     fun open(series: SourceSeries) {
         // The set the last series left is not this one's: a query that answered after the screen had moved on left another
         // series' chapters unticked in this one's sheet, so the batch either skipped them or translated them twice.
         translatedJob?.cancel()
         batchTranslated.value = null
         ui.value = MihonUi.Chapters(series)
+        // The list pass does not open archives, so a series of them has no page counts yet: they are read here, for this
+        // one series, and the chapter list fills in behind the names it already shows.
+        detailJob?.cancel()
+        if (!series.pagesKnown) detailJob = viewModelScope.launch {
+            val full = try {
+                scan.detail(series)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // A series whose archives cannot be indexed still lists: the counts stay unread rather than the screen
+                // failing on a folder the user can see.
+                series
+            }
+            if ((ui.value as? MihonUi.Chapters)?.series?.uri == series.uri) ui.value = MihonUi.Chapters(full)
+        }
         translatedJob = viewModelScope.launch {
             val found = try {
                 translatedIn(series)
@@ -912,6 +942,8 @@ class MihonViewModel @Inject constructor(
         // left to write over the next series' answer.
         translatedJob?.cancel()
         translatedJob = null
+        detailJob?.cancel()
+        detailJob = null
         ui.value = if (library.isEmpty()) MihonUi.Empty else MihonUi.Library(library)
     }
 

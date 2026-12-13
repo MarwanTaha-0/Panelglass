@@ -48,6 +48,9 @@ data class SourceChapter(
     val numberLabel: String? get() = ChapterNumber.label(number)
 
     val readable: Boolean get() = format.readable
+
+    /** Whether [pages] has been read yet: an archive is counted when the series is opened, not while the list is read. */
+    val pagesKnown: Boolean get() = pages >= 0
 }
 
 /**
@@ -64,7 +67,10 @@ data class SourceSeries(
     /** The series' `cover.*` file when it has one, else the first page of the first folder chapter. */
     val cover: Uri? = null,
 ) {
-    val pages: Int get() = chapters.sumOf { it.pages }
+    val pages: Int get() = chapters.sumOf { if (it.pages > 0) it.pages else 0 }
+
+    /** Whether every chapter's page count is in: a series of archives says so only once it has been opened. */
+    val pagesKnown: Boolean get() = chapters.all { it.pagesKnown }
 
     val size: Long get() = chapters.sumOf { it.size }
 
@@ -88,25 +94,37 @@ data class SourceSeries(
 class MihonScan @Inject constructor(private val tree: SourceTree) {
 
     /** Every series under [root], by name; empty when it holds none. Throws [SourceGone] when it cannot be read. */
-    suspend fun library(root: Uri, step: () -> Unit = {}): List<SourceSeries> = withContext(Dispatchers.IO) {
+    suspend fun library(
+        root: Uri,
+        step: () -> Unit = {},
+        /** Each series the moment it is found, so a folder of many gigabytes is useful before it is finished. */
+        emit: (SourceSeries) -> Unit = {},
+    ): List<SourceSeries> = withContext(Dispatchers.IO) {
         val found = ArrayList<SourceSeries>()
         val children = visible(tree.children(root))
         when (classify(children, step)) {
-            Kind.SERIES -> found += series(tree.name(root), root, children, tree.name(root), step)
-            Kind.SOURCE -> children.filter { it.directory }.forEach { walk(it, it.name, 1, found, step) }
+            Kind.SERIES -> found += series(tree.name(root), root, children, tree.name(root), step).also(emit)
+            Kind.SOURCE -> children.filter { it.directory }.forEach { walk(it, it.name, 1, found, step, emit) }
             Kind.OTHER -> Unit
         }
         found.sortedWith(Comparator { a, b -> NaturalOrder.compare(a.name, b.name) })
     }
 
-    private suspend fun walk(dir: SourceEntry, key: String, depth: Int, into: MutableList<SourceSeries>, step: () -> Unit) {
+    private suspend fun walk(
+        dir: SourceEntry,
+        key: String,
+        depth: Int,
+        into: MutableList<SourceSeries>,
+        step: () -> Unit,
+        emit: (SourceSeries) -> Unit,
+    ) {
         currentCoroutineContext().ensureActive()
         if (depth > MAX_DEPTH) return
         step()
         val children = visible(tree.children(dir.uri))
         when (classify(children, step)) {
-            Kind.SERIES -> into += series(dir.name, dir.uri, children, key, step)
-            Kind.SOURCE -> children.filter { it.directory }.forEach { walk(it, "$key/${it.name}", depth + 1, into, step) }
+            Kind.SERIES -> into += series(dir.name, dir.uri, children, key, step).also(emit)
+            Kind.SOURCE -> children.filter { it.directory }.forEach { walk(it, "$key/${it.name}", depth + 1, into, step, emit) }
             Kind.OTHER -> Unit
         }
     }
@@ -160,36 +178,64 @@ class MihonScan @Inject constructor(private val tree: SourceTree) {
         step()
         val name = if (entry.directory) entry.name else entry.name.substringBeforeLast('.', entry.name)
         if (!entry.directory) {
+            // An archive is not opened here. Indexing one costs as much as reading the rest of the folder put together -
+            // a library of 6 GB of archives is minutes of work - and the list needs only its name, its size and its
+            // format. Its page count and its ComicInfo arrive from [detail] when the series is opened.
             val format = archiveFormat(entry.name) ?: ChapterFormat.OTHER
-            if (!format.readable) return SourceChapter(name, entry.uri, format, ChapterNumber.parse(null, name), title(name), 0, entry.size, null)
-            val archive = tree.archive(entry.uri)
-            val info = archive?.info
             return SourceChapter(
                 name = name,
                 uri = entry.uri,
                 format = format,
-                number = ChapterNumber.parse(info?.number, name),
-                title = info?.title?.trim().orEmpty().ifEmpty { title(name) },
-                pages = archive?.names?.count { isPage(it) } ?: 0,
+                number = ChapterNumber.parse(null, name),
+                title = title(name),
+                pages = PAGES_UNKNOWN,
                 size = entry.size,
-                info = info,
+                info = null,
             )
         }
         val children = visible(tree.children(entry.uri))
         val pages = children.filter { !it.directory && isPage(it.name) }.sortedWith(Comparator { a, b -> NaturalOrder.compare(a.name, b.name) })
-        val info = children.firstOrNull { !it.directory && it.name.equals(COMIC_INFO, ignoreCase = true) }
-            ?.let { tree.read(it.uri, ComicInfo.MAX_BYTES) }?.let(ComicInfo::parse)
         return SourceChapter(
             name = name,
             uri = entry.uri,
             format = ChapterFormat.FOLDER,
-            number = ChapterNumber.parse(info?.number, name),
-            title = info?.title?.trim().orEmpty().ifEmpty { title(name) },
+            number = ChapterNumber.parse(null, name),
+            title = title(name),
             pages = pages.size,
             size = children.sumOf { it.size },
-            info = info,
+            info = null,
             cover = pages.firstOrNull()?.uri,
         )
+    }
+
+    /**
+     * One series read in full: each archive indexed for its page count and its `ComicInfo.xml`, and each folder's own
+     * `ComicInfo.xml` read.
+     *
+     * This is the work the list no longer does. It is asked for one series at a time, when that series is opened, so a
+     * folder of many gigabytes costs nothing until he looks inside one series, and the chapters keep the order the list
+     * gave them so nothing that points at a chapter by its place moves under it.
+     */
+    suspend fun detail(series: SourceSeries, step: () -> Unit = {}): SourceSeries = withContext(Dispatchers.IO) {
+        val filled = series.chapters.map { chapter ->
+            step()
+            when {
+                chapter.format == ChapterFormat.FOLDER -> comicInfo(chapter.uri)?.let { chapter.copy(info = it) } ?: chapter
+                !chapter.format.readable -> chapter.copy(pages = 0)
+                else -> {
+                    val archive = tree.archive(chapter.uri)
+                    chapter.copy(pages = archive?.names?.count { isPage(it) } ?: 0, info = archive?.info)
+                }
+            }
+        }
+        series.copy(chapters = filled)
+    }
+
+    /** A folder's own `ComicInfo.xml`, or null when it has none it can read. */
+    private suspend fun comicInfo(directory: Uri): ComicInfo? {
+        val children = runCatching { tree.children(directory) }.getOrNull() ?: return null
+        val own = children.firstOrNull { !it.directory && it.name.equals(COMIC_INFO, ignoreCase = true) } ?: return null
+        return tree.read(own.uri, ComicInfo.MAX_BYTES)?.let(ComicInfo::parse)
     }
 
     /**
@@ -222,6 +268,9 @@ class MihonScan @Inject constructor(private val tree: SourceTree) {
 
     companion object {
         private const val COMIC_INFO = "ComicInfo.xml"
+
+        /** A chapter whose page count has not been read yet: an archive the list pass deliberately does not open. */
+        const val PAGES_UNKNOWN = -1
 
         /** How far below the picked folder a series can sit: `downloads/<source>/<series>` is three. */
         private const val MAX_DEPTH = 4
