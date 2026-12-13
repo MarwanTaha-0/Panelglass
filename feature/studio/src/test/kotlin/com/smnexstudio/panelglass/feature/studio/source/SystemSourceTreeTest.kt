@@ -35,8 +35,7 @@ class SystemSourceTreeTest {
     private lateinit var tree: SystemSourceTree
     private val context: Context = ApplicationProvider.getApplicationContext()
     /**
-     * The picked folder as the scan addresses it: a document inside its tree, which is the shape [SourceEntry.uri] hands
-     * back and the shape [SystemSourceTree.children] is called with for everything below the root.
+     * A picker returns a bare tree grant. Entries below it are document URIs within that tree.
      */
     private val treeUri: Uri = DocumentsContract.buildTreeDocumentUri(AUTHORITY, "primary:Mihon")
     private val root: Uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, "primary:Mihon")
@@ -53,7 +52,7 @@ class SystemSourceTreeTest {
     @Test
     fun aFolderThatIsReallyEmptyListsAsEmpty() = runBlocking<Unit> {
         provider.folder("primary:Mihon", "Mihon")
-        assertEquals(emptyList<SourceEntry>(), tree.children(root))
+        assertEquals(emptyList<SourceEntry>(), tree.children(treeUri))
     }
 
     /** A folder deleted (or moved out of the grant) answers with no rows: that is gone, and the screen asks for it again. */
@@ -62,7 +61,7 @@ class SystemSourceTreeTest {
         // The provider still answers the children query, it just holds nothing: exactly what a deleted folder looks like
         // from the app's side, and what used to read as an empty library.
         val gone = try {
-            runBlocking { tree.children(root) }
+            runBlocking { tree.children(treeUri) }
             null
         } catch (e: SourceGone) {
             e
@@ -75,7 +74,7 @@ class SystemSourceTreeTest {
     fun aRevokedGrantReadsAsGone() {
         provider.refuse = true
         val refused = try {
-            runBlocking { tree.children(root) }
+            runBlocking { tree.children(treeUri) }
             null
         } catch (e: SourceGone) {
             e
@@ -93,6 +92,31 @@ class SystemSourceTreeTest {
         assertEquals(listOf("Blue Box", "cover.jpg"), children.map { it.name })
         assertEquals(listOf(true, false), children.map { it.directory })
         assertEquals(120L, children.last().size)
+    }
+
+    @Test
+    fun bothPickerRootsListAndScanThroughTheContentResolver() = runBlocking<Unit> {
+        val roots = listOf(MihonSide.SOURCE to "primary:Mihon", MihonSide.SAVE to "primary:Download/Translated")
+        val source = DocumentsContract.buildTreeDocumentUri(AUTHORITY, roots[0].second)
+        val save = DocumentsContract.buildTreeDocumentUri(AUTHORITY, roots[1].second)
+        for ((side, id) in roots) {
+            val series = "$id/Blue Box"
+            val chapter = "$series/Chapter 1"
+            provider.folder(id, "Picked folder")
+            provider.folder(series, "Blue Box", id)
+            provider.folder(chapter, "Chapter 1", series)
+            provider.file("$chapter/001.jpg", "001.jpg", "image/jpeg", chapter, size = 120)
+
+            val picked = Uri.parse(checkNotNull(rootFor(side, source.toString(), save.toString())))
+            assertEquals(2, picked.pathSegments.size)
+            assertEquals("Picked folder", tree.name(picked))
+            val child = tree.children(picked).single()
+            assertEquals(series, DocumentsContract.getDocumentId(child.uri))
+            val found = MihonScan(tree).library(picked).single()
+            assertEquals("Blue Box", found.name)
+            assertEquals("Chapter 1", found.chapters.single().name)
+            assertEquals(1, found.pages)
+        }
     }
 
     /** The series' own ComicInfo is read through the same provider, so the tree's read path is exercised too. */
@@ -133,8 +157,9 @@ class SystemSourceTreeTest {
             if (refuse) throw SecurityException("permission denied for $uri")
             val columns = projection ?: arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
             val segments = uri.pathSegments
+            require(segments.size in 4..5 && segments[0] == "tree" && segments[2] == "document")
             // content://auth/tree/<tree>/document/<id>/children lists <id>'s children.
-            if (segments.size >= 2 && segments.last() == "children") {
+            if (segments.size == 5 && segments.last() == "children") {
                 val parent = segments[segments.size - 2]
                 val cursor = MatrixCursor(columns)
                 docs.forEach { (id, doc) ->

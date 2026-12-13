@@ -8,3 +8,4 @@ core:data com.smnexstudio.panelglass.core.data.studio.StudioTrashTest
 feature:browser com.smnexstudio.panelglass.feature.browser.PrefetchWhyTest
 feature:settings com.smnexstudio.panelglass.feature.settings.SettingsBackupTest
 feature:studio com.smnexstudio.panelglass.feature.studio.source.MihonScanFailureTest
+feature:studio com.smnexstudio.panelglass.feature.studio.source.SystemSourceTreeTest
