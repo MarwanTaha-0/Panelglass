@@ -116,7 +116,15 @@ jobs:
           APK="app/build/outputs/apk/release/panelglass-$VERSION-release.apk"
           BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           "$BUILD_TOOLS/apksigner" verify "$APK"
-          if [ "$VERSION" = 0.8.3 ]; then
+          # The version the manifest has to say, for the versions that gate on it: 0.8.3 and 0.8.4 are the releases
+          # whose APK was checked against the one before it. versionCode is derived from the version name
+          # (major*10000 + minor*100 + patch), so it is written here rather than read back from the build.
+          case "$VERSION" in
+            0.8.3) EXPECTED_CODE=803 ;;
+            0.8.4) EXPECTED_CODE=804 ;;
+            *) EXPECTED_CODE="" ;;
+          esac
+          if [ -n "$EXPECTED_CODE" ]; then
             report=$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")
             digest=$(printf '%s\n' "$report" | awk '/certificate SHA-256 digest:/ && !/Source Stamp/ {print tolower($NF)}' | tr -d '\r: ' | sort -u)
             if [ "$digest" != 'b38debd5d11134e3f85da4981c3e4540d0391d32bdd8cdced880636807fddc17' ]; then
@@ -133,9 +141,9 @@ jobs:
             fi
             package_line=$(awk '/^package: / {print; exit}' <<< "$manifest")
             if [[ "$package_line" != *" name='com.smnexstudio.panelglass'"* ||
-                  "$package_line" != *" versionCode='803'"* ||
-                  "$package_line" != *" versionName='0.8.3'"* ]]; then
-              echo "::error::Expected Panelglass 0.8.3 with versionCode 803; got: $package_line"
+                  "$package_line" != *" versionCode='$EXPECTED_CODE'"* ||
+                  "$package_line" != *" versionName='$VERSION'"* ]]; then
+              echo "::error::Expected Panelglass $VERSION with versionCode $EXPECTED_CODE; got: $package_line"
               exit 1
             fi
           fi
@@ -153,12 +161,14 @@ jobs:
             /^## \[/ { p = (index($0, head) == 1); next }
             p
           ' CHANGELOG.md > dist/notes.md
-          if [ "$VERSION" = 0.8.3 ]; then
+          # A version with its own page under docs/releases/ publishes that page, with the three facts only the build
+          # knows filled in: the APK's byte count and checksum, and the signer certificate's fingerprint.
+          if [ -f "docs/releases/v$VERSION.md" ]; then
             size=$(stat -c %s "dist/panelglass-$VERSION.apk")
             hash=$(cut -d ' ' -f 1 "dist/panelglass-$VERSION.apk.sha256")
             sed -e "s/APK_SIZE_BYTES/$size/" -e "s/APK_FILE_SHA256/$hash/" \
                 -e 's/APK_CERT_SHA256/B3:8D:EB:D5:D1:11:34:E3:F8:5D:A4:98:1C:3E:45:40:D0:39:1D:32:BD:D8:CD:CE:D8:80:63:68:07:FD:DC:17/' \
-                docs/releases/v0.8.3.md > dist/notes.md
+                "docs/releases/v$VERSION.md" > dist/notes.md
             NOTES=(--notes-file dist/notes.md)
           elif grep -q '[^[:space:]]' dist/notes.md; then
             NOTES=(--notes-file dist/notes.md)
