@@ -495,7 +495,14 @@ class ReaderViewModel @Inject constructor(
         prefetchAllowed(settings.value.prefetchWifiOnly, currentPrefetchNetwork(context))
 
     /** Run the requested hidden proof independently of identity trust; never prove it using a direct fetch. */
-    private fun prepareAfterViewport(cfg: TranslateConfig, current: String?, scale: Float, viewportText: String? = null) {
+    private fun prepareAfterViewport(
+        cfg: TranslateConfig,
+        current: String?,
+        scale: Float,
+        viewportText: String? = null,
+        /** On-screen images still downloading when this capture was taken: a fetch of one of those proves nothing. */
+        pending: Int = 0,
+    ) {
         if (privateWindow || scanRunning || pageText.hidden.value) return
         refreshPrefetchNetwork()
         if (settings.value.readerPrefetch <= 0 || !prefetchNetworkAllowed.value) return
@@ -523,7 +530,11 @@ class ReaderViewModel @Inject constructor(
             prefetchWork.value = PrefetchWhy.CHECK_PENDING
             return
         }
-        if (hiddenRequested || (identity == PrefetchVerdict.UNCHECKED && !useHidden)) {
+        // A stored "nothing to fetch" is not an answer about the page in front of him: it is what one earlier attempt
+        // found. Read as a refusal it skipped the check for good, so the line repeated an old verdict as though it were
+        // live. It is checked again here, and the live answer replaces it.
+        val unchecked = identity == PrefetchVerdict.UNCHECKED || (noFetch && hidden != PrefetchVerdict.TRUSTED)
+        if (hiddenRequested || (unchecked && !useHidden)) {
             if (current == null) { prefetchWork.value = PrefetchWhy.NO_CURRENT_IMAGE; return }
             if (pageImageUrl(current) == null) {
                 prefetchDetail.value = identityScheme(current)
@@ -543,9 +554,15 @@ class ReaderViewModel @Inject constructor(
                     ).run(host, current, viewportText)
                     if (!stillHere()) return@launch
                     if (hiddenRequested) {
-                        prefetchRecord.recordOffscreen(host, engine, scale, proof.agrees)
+                        // A renderer fault is not the site's answer: nothing is filed against the host for it.
+                        if (prefetchDetail.value != "render-failed") {
+                            prefetchRecord.recordOffscreen(host, engine, scale, proof.agrees)
+                        }
                         _hiddenWindowAsked.update { it - key }
-                    } else if (proof.reason == "no-image" || proof.reason == "fetch-failed") {
+                    } else if ((proof.reason == "no-image" || proof.reason == "fetch-failed") && pending == 0) {
+                        // Only a page whose images had finished says anything about the site. A fetch that failed while
+                        // its image was still arriving is a fact about this second, and written down it would stand for
+                        // the site for good.
                         prefetchRecord.recordNoFetch(host, engine, scale)
                     } else {
                         prefetchRecord.record(host, engine, scale, proof.agrees)
@@ -574,7 +591,6 @@ class ReaderViewModel @Inject constructor(
         }
         prefetchWork.value = when {
             noFetch && hidden == PrefetchVerdict.REJECTED -> PrefetchWhy.HIDDEN_FAILED
-            noFetch -> PrefetchWhy.CANNOT_FETCH
             else -> PrefetchWhy.REJECTED
         }
     }
@@ -708,7 +724,11 @@ class ReaderViewModel @Inject constructor(
         val size = lastViewport.takeIf { it.first > 0 && it.second > 0 }
             ?: withContext(Dispatchers.Main) { web?.let { it.width to it.height } } ?: return null
         if (size.first <= 0 || size.second <= 0) return null
-        val render = renderPrepared(url, size.first, size.second) ?: return null
+        val render = renderPrepared(url, size.first, size.second) ?: run {
+            // The window never drew anything: a fault here, not a fact about the site, and it is named as one.
+            prefetchDetail.value = "render-failed"
+            return null
+        }
         if (offscreenRenderUsable(identity, render.visibility, render.text)) return PageImage(render.bitmap, drawnHidden = true)
         render.bitmap.recycle()
         return null
@@ -1070,7 +1090,7 @@ class ReaderViewModel @Inject constructor(
             layoutNow = c.layoutNow ?: layoutNow
             if (followUps && followUpWanted(c.pending, c.unpatched)) recaptureWhenLoaded(c)
             // The queue carries on from here: the page it just served is cached, so it moves to the next one.
-            prepareAfterViewport(cfg, identity, c.scale)
+            prepareAfterViewport(cfg, identity, c.scale, pending = c.pending)
             return StepOutcome(captured = true, pending = c.pending, pendingNow = c.pendingNow)
         }
         _screen.update { it.copy(working = true, error = null, failure = null) }
@@ -1137,7 +1157,7 @@ class ReaderViewModel @Inject constructor(
                         hiddenServed.value = true
                     }
                     prepareAfterViewport(cfg, identityAtViewportCentre(c), c.scale,
-                        page.contextPairs.joinToString(" ") { it.translation })
+                        page.contextPairs.joinToString(" ") { it.translation }, pending = c.pending)
                 },
                 onFailure = { e ->
                     val f = (e as? EngineException)?.failure

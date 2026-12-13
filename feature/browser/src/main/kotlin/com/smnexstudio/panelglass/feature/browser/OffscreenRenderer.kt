@@ -67,7 +67,20 @@ class OffscreenRenderer(private val context: Context) {
                         view.settings.javaScriptEnabled = true
                         web = view
                         p.setContentView(view, ViewGroup.LayoutParams(width, height))
-                        runCatching { p.show() }
+                        // A window that never reached the display draws nothing, and its page reports itself hidden. Read
+                        // as a render of the site that would be a verdict about the site for something this phone did,
+                        // so a show that failed is reported as a renderer fault and nothing is filed against the host.
+                        val shown = runCatching { p.show() }
+                        if (shown.isFailure) {
+                            android.util.Log.w(
+                                "PanelglassPrefetch",
+                                "offscreen render failed=show ${shown.exceptionOrNull()?.javaClass?.simpleName}",
+                            )
+                            runCatching { p.dismiss() }
+                            web = null
+                            cont.resume(null)
+                            return@post
+                        }
                         cont.resume(p)
                     }
                 } ?: return@withContext null
