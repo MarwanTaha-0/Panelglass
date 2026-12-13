@@ -371,6 +371,7 @@
     <string name="studio_draw_box_too_small">यह बॉक्स बहुत छोटा है। टेक्स्ट के चारों ओर बड़ा बॉक्स बनाएँ।</string>
     <string name="studio_brush_write_failed">ब्रश बदलाव सहेजा नहीं जा सका। पिछले सहेजे गए स्ट्रोक रखे गए हैं।</string>
     <string name="studio_layer_showing_instead">अभी तैयार नहीं। %1$s दिख रहा है।</string>
+    <string name="studio_apply_drawable_fills">हर अनुवादित टेक्स्ट बुलबुला</string>
     <string name="studio_previous_page">पिछला पेज</string>
     <string name="studio_next_page">अगला पेज</string>
     <string name="studio_page_of">%2$d में से पेज %1$d</string>

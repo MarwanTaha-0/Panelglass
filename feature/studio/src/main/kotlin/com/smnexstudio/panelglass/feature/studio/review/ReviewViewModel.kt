@@ -621,23 +621,43 @@ class ReviewViewModel @Inject constructor(
         draftPolygon.update { if (polygon == null) it - id else it + (id to polygon) }
     }
 
-    /** [update] applied to every live bubble of the page, as one undo step. */
-    fun setStyleForAll(update: (BubbleStyle) -> BubbleStyle) = viewModelScope.launch {
+    /** Bulk edits use one write path and preserve the other fields on each freshly read row. */
+    fun setStyleForAll(
+        includeEffects: Boolean = false, fillOnly: Boolean = false, mergeKey: Any? = STYLE_FOR_ALL,
+        update: (BubbleStyle) -> BubbleStyle,
+    ) = viewModelScope.launch {
         saveStyles()
-        // The renderer's flow may still show rows from before typing. Build this whole-page change and its undo
-        // snapshot from the committed page; do not write an earlier copy of the text back with the new style.
         val pageId = page.value?.id ?: bubbles.value.firstOrNull()?.pageId ?: return@launch
         val before = repo.bubbleList(pageId).filter { !it.ignored }
-        val after = before.map { it.copy(style = update(it.style)) }.filterIndexed { i, b -> b.style != before[i].style }
-        if (after.isEmpty()) return@launch
-        val ids = after.map { it.id }.toSet()
-        val was = before.filter { it.id in ids }
-        after.forEach { b -> current(b.id)?.let { repo.updateBubble(it.copy(style = b.style)) } }
-        record(Edit(
-            undo = { was.forEach { b -> current(b.id)?.let { repo.updateBubble(it.copy(style = b.style)) } } },
-            redo = { after.forEach { b -> current(b.id)?.let { repo.updateBubble(it.copy(style = b.style)) } } },
-            mergeKey = STYLE_FOR_ALL,
-        ))
+        val pairs = before.mapNotNull { row ->
+            val visibleText = draftTranslation.value[row.id] ?: row.translatedText
+            val after = when {
+                SfxRenderer.handles(row) -> {
+                    val effect = row.sfx ?: return@mapNotNull null
+                    if (!includeEffects || !row.copy(translatedText = visibleText).replacesSfxArt) return@mapNotNull null
+                    row.copy(sfx = effect.copy(style = update(effect.style).copy(
+                        fontId = effect.style.fontId, sizePx = effect.style.sizePx,
+                    )))
+                }
+                fillOnly && !StudioRenderer.hasLettering(row, visibleText) -> return@mapNotNull null
+                else -> row.copy(style = update(row.style))
+            }
+            if (after == row) null else row to after
+        }
+        if (pairs.isEmpty()) return@launch
+        suspend fun applyStyles(rows: List<Bubble>) {
+            rows.forEach { row ->
+                val latest = current(row.id) ?: return@forEach
+                val effect = latest.sfx
+                repo.updateBubble(if (SfxRenderer.handles(row) && effect != null && row.sfx != null) {
+                    latest.copy(sfx = effect.copy(style = row.sfx!!.style))
+                } else latest.copy(style = row.style))
+            }
+        }
+        val beforeRows = pairs.map { it.first }
+        val afterRows = pairs.map { it.second }
+        applyStyles(afterRows)
+        record(Edit(undo = { applyStyles(beforeRows) }, redo = { applyStyles(afterRows) }, mergeKey = mergeKey))
     }
 
     fun setPolygon(id: Long, polygon: List<Pt>) = viewModelScope.launch {

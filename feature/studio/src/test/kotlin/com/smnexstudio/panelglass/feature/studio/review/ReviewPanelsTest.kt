@@ -127,9 +127,10 @@ class ReviewPanelsTest {
 
     private var style by mutableStateOf(BubbleStyle())
     private val appliedToAll = mutableListOf<BubbleStyle>()
+    private val appliedToOne = mutableListOf<BubbleStyle>()
 
     private fun textPanel() = compose.setContent {
-        Column { TextStylePanel(style, Lang.EN, choices, onStyle = { style = it }, onApplyAll = { appliedToAll += it }) }
+        Column { TextStylePanel(style, Lang.EN, choices, onStyle = { style = it; appliedToOne += it }, onApplyAll = { appliedToAll += it; style = it }) }
     }
 
     @Test fun boldItalicAndCapitalsAreSwitchesOfTheirOwn() {
@@ -181,6 +182,7 @@ class ReviewPanelsTest {
         glyphSwitch(s(UiR.string.studio_italic)).tap()
         compose.waitForIdle()
         assertEquals(BubbleStyle(bold = true, italic = true), appliedToAll.last())
+        assertEquals("the same gesture must not also write the selected bubble", listOf(BubbleStyle(bold = true)), appliedToOne)
     }
 
     /** Auto text colour is null (ink chosen from what is under the text); a preset sets it. */

@@ -122,6 +122,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smnexstudio.panelglass.core.model.BrushMode
 import com.smnexstudio.panelglass.core.model.Bubble
+import com.smnexstudio.panelglass.core.model.BubbleStyle
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
@@ -472,14 +473,17 @@ private fun ToolOptions(
                 SfxPanel(selected, edit, tgt, choices, remembered == selected.id, onEdit = { vm.setSfx(selected.id, it) }, onRemember = { vm.rememberEffect(selected) }, texts = sfxText, lamaHint = !vm.lamaAvailable)
             }
         } else if (selected != null && style != null) ToolPanel(stringResource(UiR.string.studio_tool_text), onDone) {
-            TextStylePanel(style, tgt, choices, pageColours = pageColours, onStyle = { vm.setStyle(selected.id, it) }, onApplyAll = { s ->
-                vm.setStyleForAll {
+            fun applyAll(s: BubbleStyle, gesture: Any?) {
+                vm.setStyleForAll(includeEffects = true, mergeKey = gesture) {
                     it.copy(
                         fontId = s.fontId, bold = s.bold, italic = s.italic, uppercase = s.uppercase, sizePx = s.sizePx,
                         textColor = s.textColor, outlineWidthPx = s.outlineWidthPx, outlineColor = s.outlineColor,
                     )
                 }
-            })
+            }
+            TextStylePanel(style, tgt, choices, pageColours = pageColours, onStyle = { vm.setStyle(selected.id, it) },
+                onApplyAll = { applyAll(it, null) }, onApplyAllTick = ::applyAll)
+
         }
         Tool.FILL -> if (selected != null && style != null) ToolPanel(stringResource(UiR.string.studio_tool_fill), onDone) {
             key(selected.id) {
@@ -488,7 +492,8 @@ private fun ToolOptions(
                 }
                 FillPanel(
                     style, pageColours = pageColours, onStyle = { vm.setStyle(selected.id, it) },
-                    onApplyAll = { s -> vm.setStyleForAll { it.copy(fillColor = s.fillColor) } },
+                    onApplyAll = { s -> vm.setStyleForAll(fillOnly = true, mergeKey = null) { it.copy(fillColor = s.fillColor) } },
+                    onApplyAllTick = { s, key -> vm.setStyleForAll(fillOnly = true, mergeKey = key) { it.copy(fillColor = s.fillColor) } },
                     onPreviewFill = { color -> vm.previewFill.value = color?.let { selected.id to it } },
                 )
             }

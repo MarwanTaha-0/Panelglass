@@ -732,6 +732,7 @@
     <string name="studio_apply_to">Apply to</string>
     <string name="studio_apply_this">This bubble</string>
     <string name="studio_apply_every">Every bubble on the page</string>
+    <string name="studio_apply_drawable_fills">Every translated text bubble</string>
     <string name="studio_fill_mode_none">No fill</string>
     <string name="studio_fill_mode_colour">Colour</string>
     <string name="studio_fill_note">The fill covers the bubble inside its outline, under the text. Use it where the cleanup left a mark.</string>

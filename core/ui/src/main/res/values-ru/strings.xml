@@ -385,6 +385,7 @@
     <string name="studio_draw_box_too_small">Рамка слишком маленькая. Обведите текст рамкой побольше.</string>
     <string name="studio_brush_write_failed">Изменение кисти не удалось сохранить. Последние сохранённые штрихи остались.</string>
     <string name="studio_layer_showing_instead">Ещё не готово. Показан %1$s.</string>
+    <string name="studio_apply_drawable_fills">Каждый переведённый текстовый пузырь</string>
     <string name="studio_previous_page">Предыдущая страница</string>
     <string name="studio_next_page">Следующая страница</string>
     <string name="studio_page_of">Страница %1$d из %2$d</string>

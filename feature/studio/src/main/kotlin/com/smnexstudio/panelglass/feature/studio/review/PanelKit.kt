@@ -142,7 +142,7 @@ internal fun ToggleGroup(items: List<ToggleItem>, modifier: Modifier = Modifier)
 @Composable
 internal fun ValueSlider(
     label: String, shown: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit,
-    enabled: Boolean = true, trailing: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true, trailing: (@Composable () -> Unit)? = null, onFinished: (() -> Unit)? = null,
 ) {
     Column {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -152,6 +152,7 @@ internal fun ValueSlider(
         }
         Slider(
             value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range, enabled = enabled,
+            onValueChangeFinished = onFinished,
             colors = SliderDefaults.colors(thumbColor = Tokens.Ink, activeTrackColor = Tokens.Ink, inactiveTrackColor = Tokens.Ink.copy(alpha = 0.1f)),
         )
     }
@@ -192,9 +193,9 @@ internal fun PanelSwitch(label: String, note: String, checked: Boolean, enabled:
 
 /** "This bubble / Every bubble on the page": where the panel's changes go. */
 @Composable
-internal fun ApplyTo(everyBubble: Boolean, onChange: (Boolean) -> Unit) {
+internal fun ApplyTo(everyBubble: Boolean, fillOnly: Boolean = false, onChange: (Boolean) -> Unit) {
     val this1 = stringResource(UiR.string.studio_apply_this)
-    val every = stringResource(UiR.string.studio_apply_every)
+    val every = stringResource(if (fillOnly) UiR.string.studio_apply_drawable_fills else UiR.string.studio_apply_every)
     PanelLabel(stringResource(UiR.string.studio_apply_to))
     OptionGroup(listOf(false, true), everyBubble, label = { if (it) every else this1 }, onSelect = onChange)
 }
