@@ -111,8 +111,16 @@ class SourceTreeTest {
         tree.text("local/Blue Box/Chapter 1/ComicInfo.xml", ComicInfo(number = "1").toXml())
         tree.archive("local/Blue Box/Chapter 2.cbz", pages = 18)
         val series = scan().single()
-        assertEquals(listOf(3, 18), series.chapters.map { it.pages })
-        assertEquals(21, series.pages)
+        // The list counts what it can see without opening an archive: the folder chapter's pages are known, the
+        // archive's are not yet, and the series says so rather than reporting a total that leaves a chapter out.
+        assertEquals(listOf(3, -1), series.chapters.map { it.pages })
+        assertEquals(3, series.pages)
+        assertEquals(false, series.pagesKnown)
+        // Read in full, the archive is indexed and the totals are the whole series.
+        val full = MihonScan(tree).detail(series)
+        assertEquals(listOf(3, 18), full.chapters.map { it.pages })
+        assertEquals(21, full.pages)
+        assertEquals(true, full.pagesKnown)
         assertEquals(ChapterFormat.FOLDER, series.chapters.first().format)
         assertEquals(ChapterFormat.CBZ, series.chapters.last().format)
     }

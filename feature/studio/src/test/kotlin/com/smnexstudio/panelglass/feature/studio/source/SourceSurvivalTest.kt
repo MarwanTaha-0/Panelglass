@@ -124,6 +124,9 @@ class SourceSurvivalTest {
         tree.folder("local/Blue Box/Chapter 3").image("local/Blue Box/Chapter 3/001.jpg")
         val series = scan().single()
         assertEquals(listOf(1f, 2f, 3f), series.chapters.map { it.number })
-        assertEquals(listOf(1, 0, 1), series.chapters.map { it.pages })
+        // The list does not open archives, so the archive's count is not read yet; the folder chapters' are.
+        assertEquals(listOf(1, -1, 1), series.chapters.map { it.pages })
+        // Read in full, the refused archive is one row with no page count and the rest still lists.
+        assertEquals(listOf(1, 0, 1), MihonScan(tree).detail(series).chapters.map { it.pages })
     }
 }

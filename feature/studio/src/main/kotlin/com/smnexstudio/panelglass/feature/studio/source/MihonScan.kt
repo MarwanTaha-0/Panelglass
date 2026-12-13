@@ -195,15 +195,19 @@ class MihonScan @Inject constructor(private val tree: SourceTree) {
         }
         val children = visible(tree.children(entry.uri))
         val pages = children.filter { !it.directory && isPage(it.name) }.sortedWith(Comparator { a, b -> NaturalOrder.compare(a.name, b.name) })
+        // A folder chapter's own ComicInfo is one small file, and it carries the number and title the library was built
+        // with. Only the archives are left unread here: indexing one is what a big folder costs.
+        val info = children.firstOrNull { !it.directory && it.name.equals(COMIC_INFO, ignoreCase = true) }
+            ?.let { tree.read(it.uri, ComicInfo.MAX_BYTES) }?.let(ComicInfo::parse)
         return SourceChapter(
             name = name,
             uri = entry.uri,
             format = ChapterFormat.FOLDER,
-            number = ChapterNumber.parse(null, name),
-            title = title(name),
+            number = ChapterNumber.parse(info?.number, name),
+            title = info?.title?.trim().orEmpty().ifEmpty { title(name) },
             pages = pages.size,
             size = children.sumOf { it.size },
-            info = null,
+            info = info,
             cover = pages.firstOrNull()?.uri,
         )
     }
