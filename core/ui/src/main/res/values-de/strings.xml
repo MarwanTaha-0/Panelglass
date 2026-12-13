@@ -899,6 +899,11 @@
     <string name="mihon_gone">Dieser Ordner kann nicht mehr gelesen werden. Wähle ihn erneut.</string>
     <string name="mihon_scan_failed">Der Ordner ist da, aber das Lesen ist fehlgeschlagen.</string>
     <string name="mihon_grant_not_kept">Android hat den Zugriff auf diesen Ordner nach einem Neustart nicht behalten. Wähle ihn erneut, um ihn wiederherzustellen.</string>
+    <string name="prefetch_why_off">Vorbereiten ist aus: Stelle „Seiten im Voraus“ in den Einstellungen über 0.</string>
+    <string name="prefetch_why_network">Vorbereiten wartet auf WLAN: Es ist auf „nur WLAN“ gestellt, und das hier sind mobile Daten.</string>
+    <string name="prefetch_why_unchecked">Vorbereiten beginnt, nachdem diese Seite in dieser Zoomstufe geprüft wurde. Das ist noch nicht geschehen.</string>
+    <string name="prefetch_why_rejected">Vorbereiten ist auf dieser Seite aus: Die Bilder passten in dieser Zoomstufe nicht zum Bildschirm.</string>
+    <string name="prefetch_why_cannot_fetch">Vorbereiten kann auf dieser Seite nicht laufen: Ihre Seiten haben kein Bild zum Abrufen.</string>
     <string name="mihon_empty">Keine Serien in diesem Ordner. Wähle den mit local/ und downloads/.</string>
     <string name="mihon_refresh">Erneut scannen</string>
     <string name="mihon_no_number">Ohne Nummer</string>

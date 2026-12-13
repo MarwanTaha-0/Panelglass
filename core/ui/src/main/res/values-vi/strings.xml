@@ -883,6 +883,11 @@
     <string name="mihon_gone">Không thể đọc thư mục này nữa. Hãy chọn lại.</string>
     <string name="mihon_scan_failed">Thư mục vẫn còn, nhưng không đọc được.</string>
     <string name="mihon_grant_not_kept">Android không giữ quyền truy cập thư mục này sau khi khởi động lại. Chọn lại thư mục để khôi phục.</string>
+    <string name="prefetch_why_off">Chuẩn bị trước đang tắt: đặt «Số trang trước» lớn hơn 0 trong Cài đặt.</string>
+    <string name="prefetch_why_network">Chuẩn bị trước đang chờ Wi-Fi: mục này đặt «chỉ Wi-Fi», còn đây là dữ liệu di động.</string>
+    <string name="prefetch_why_unchecked">Chuẩn bị trước bắt đầu sau khi kiểm tra trang này ở mức thu phóng này. Chưa kiểm tra.</string>
+    <string name="prefetch_why_rejected">Chuẩn bị trước đang tắt trên trang này: hình ảnh không khớp với màn hình ở mức thu phóng này.</string>
+    <string name="prefetch_why_cannot_fetch">Chuẩn bị trước không chạy được trên trang này: các trang không có hình để tải.</string>
     <string name="mihon_empty">Thư mục này không có bộ truyện nào. Hãy chọn thư mục có local/ và downloads/.</string>
     <string name="mihon_refresh">Đọc lại</string>
     <string name="mihon_no_number">Không số</string>

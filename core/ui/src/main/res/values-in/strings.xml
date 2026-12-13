@@ -883,6 +883,11 @@
     <string name="mihon_gone">Folder ini tidak bisa dibaca lagi. Pilih lagi.</string>
     <string name="mihon_scan_failed">Folder itu ada, tetapi membacanya gagal.</string>
     <string name="mihon_grant_not_kept">Android tidak menyimpan akses ke folder ini setelah mulai ulang. Pilih lagi untuk memulihkannya.</string>
+    <string name="prefetch_why_off">Persiapan awal nonaktif: atur «Halaman ke depan» di atas 0 di Pengaturan.</string>
+    <string name="prefetch_why_network">Persiapan awal menunggu Wi-Fi: pengaturannya «hanya Wi-Fi», dan ini data seluler.</string>
+    <string name="prefetch_why_unchecked">Persiapan awal dimulai setelah situs ini diperiksa pada zoom ini. Belum diperiksa.</string>
+    <string name="prefetch_why_rejected">Persiapan awal nonaktif di situs ini: gambarnya tidak cocok dengan layar pada zoom ini.</string>
+    <string name="prefetch_why_cannot_fetch">Persiapan awal tidak bisa berjalan di situs ini: halamannya tidak punya gambar untuk diambil.</string>
     <string name="mihon_empty">Tidak ada seri di folder ini. Pilih folder yang berisi local/ dan downloads/.</string>
     <string name="mihon_refresh">Baca ulang</string>
     <string name="mihon_no_number">Tanpa nomor</string>

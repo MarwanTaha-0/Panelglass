@@ -931,6 +931,11 @@
     <string name="mihon_gone">Эту папку больше нельзя прочитать. Выберите её снова.</string>
     <string name="mihon_scan_failed">Папка на месте, но прочитать её не удалось.</string>
     <string name="mihon_grant_not_kept">Android не сохранил доступ к этой папке после перезапуска. Выберите её снова, чтобы восстановить доступ.</string>
+    <string name="prefetch_why_off">Предварительная подготовка выключена: задайте «Страниц заранее» больше 0 в настройках.</string>
+    <string name="prefetch_why_network">Предварительная подготовка ждёт Wi-Fi: включено «только Wi-Fi», а сейчас мобильные данные.</string>
+    <string name="prefetch_why_unchecked">Предварительная подготовка начинается после проверки сайта при этом масштабе. Проверки ещё не было.</string>
+    <string name="prefetch_why_rejected">На этом сайте предварительная подготовка выключена: изображения не совпали с экраном при этом масштабе.</string>
+    <string name="prefetch_why_cannot_fetch">На этом сайте предварительная подготовка невозможна: на страницах нет изображений для загрузки.</string>
     <string name="mihon_empty">В этой папке нет серий. Выберите ту, в которой есть local/ и downloads/.</string>
     <string name="mihon_refresh">Сканировать снова</string>
     <string name="mihon_no_number">Без номера</string>

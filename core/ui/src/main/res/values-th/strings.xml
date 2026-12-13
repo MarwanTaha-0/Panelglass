@@ -883,6 +883,11 @@
     <string name="mihon_gone">อ่านโฟลเดอร์นี้ไม่ได้อีกต่อไป โปรดเลือกอีกครั้ง</string>
     <string name="mihon_scan_failed">โฟลเดอร์ยังอยู่ แต่การอ่านล้มเหลว</string>
     <string name="mihon_grant_not_kept">Android ไม่ได้เก็บสิทธิ์เข้าถึงโฟลเดอร์นี้ไว้หลังรีสตาร์ท เลือกโฟลเดอร์อีกครั้งเพื่อกู้คืน</string>
+    <string name="prefetch_why_off">การเตรียมล่วงหน้าปิดอยู่: ตั้ง «จำนวนหน้าล่วงหน้า» ให้มากกว่า 0 ในการตั้งค่า</string>
+    <string name="prefetch_why_network">การเตรียมล่วงหน้ากำลังรอ Wi-Fi: ตั้งเป็น «Wi-Fi เท่านั้น» และตอนนี้ใช้ข้อมูลมือถือ</string>
+    <string name="prefetch_why_unchecked">การเตรียมล่วงหน้าจะเริ่มหลังตรวจสอบไซต์นี้ที่ซูมนี้ ยังไม่ได้ตรวจสอบ</string>
+    <string name="prefetch_why_rejected">การเตรียมล่วงหน้าปิดบนไซต์นี้: รูปภาพไม่ตรงกับหน้าจอที่ซูมนี้</string>
+    <string name="prefetch_why_cannot_fetch">การเตรียมล่วงหน้าใช้บนไซต์นี้ไม่ได้: หน้าเว็บไม่มีรูปให้ดึงมา</string>
     <string name="mihon_empty">โฟลเดอร์นี้ไม่มีซีรีส์ โปรดเลือกโฟลเดอร์ที่มี local/ และ downloads/</string>
     <string name="mihon_refresh">อ่านใหม่</string>
     <string name="mihon_no_number">ไม่มีหมายเลข</string>

@@ -313,6 +313,12 @@ class ReaderViewModel @Inject constructor(
         },
     )
 
+    /**
+     * Why prepare-ahead is not preparing anything, for the line under the reader's bar; null in a private window, which
+     * prepares nothing by design and needs no explanation.
+     */
+    val prefetchWhy = MutableStateFlow<PrefetchWhy?>(null)
+
     /** Fetches a page image by its own identity, with the cookies this WebView session would send. */
     /** Built on first use only: with the switch off, no second WebView is ever created. */
     private val offscreen by lazy { OffscreenRenderer(context) }
@@ -517,13 +523,19 @@ class ReaderViewModel @Inject constructor(
      */
     private fun prepareAheadIfTrusted(cfg: TranslateConfig, c: ViewportCapture) {
         // The same rule as the check: a private window translates what is on screen and nothing else.
-        if (privateWindow) return
+        if (privateWindow) {
+            prefetchWhy.value = null
+            return
+        }
         val limit = settings.value.readerPrefetch
-        if (limit <= 0) return
-        if (!prefetchMayRunNow()) return
         val host = runCatching { java.net.URI(_ui.value.url).host.orEmpty() }.getOrDefault("")
-        if (host.isBlank()) return
-        if (prefetchRecord.verdict(host, cfg.engineId.name, c.scale) != PrefetchVerdict.TRUSTED) return
+        val verdict = if (host.isBlank()) PrefetchVerdict.UNCHECKED
+        else prefetchRecord.verdict(host, cfg.engineId.name, c.scale)
+        val cannotFetch = host.isNotBlank() &&
+            com.smnexstudio.panelglass.core.model.prefetchCannotFetch(settings.value.prefetchChecks, host, cfg.engineId.name, c.scale)
+        val why = prefetchReason(limit, prefetchMayRunNow(), verdict, cannotFetch)
+        prefetchWhy.value = why
+        if (why != PrefetchWhy.PREPARING) return
         val current = identityAtViewportCentre(c) ?: return
         val view = web ?: return
         viewModelScope.launch {

@@ -989,6 +989,11 @@
     <string name="mihon_gone">لم يعد بالإمكان قراءة هذا المجلد. اختره مرة أخرى.</string>
     <string name="mihon_scan_failed">المجلد موجود، لكن قراءته فشلت.</string>
     <string name="mihon_grant_not_kept">لم يحتفظ أندرويد بالوصول إلى هذا المجلد بعد إعادة التشغيل. اختره مرة أخرى لاستعادته.</string>
+    <string name="prefetch_why_off">التحضير المسبق متوقف: اجعل «الصفحات مسبقًا» أكبر من 0 في الإعدادات.</string>
+    <string name="prefetch_why_network">التحضير المسبق ينتظر Wi-Fi: الخيار على «Wi-Fi فقط»، وهذه بيانات الجوال.</string>
+    <string name="prefetch_why_unchecked">التحضير المسبق يبدأ بعد فحص الموقع عند هذا التقريب. لم يُفحص بعد.</string>
+    <string name="prefetch_why_rejected">التحضير المسبق متوقف على هذا الموقع: صوره لا تطابق ما على الشاشة عند هذا التقريب.</string>
+    <string name="prefetch_why_cannot_fetch">التحضير المسبق لا يعمل على هذا الموقع: لا توجد صورة يمكن جلبها في صفحاته.</string>
     <string name="mihon_empty">لا سلاسل في هذا المجلد. اختر المجلد الذي يضم local/ وdownloads/.</string>
     <string name="mihon_refresh">إعادة المسح</string>
     <string name="mihon_no_number">بلا رقم</string>

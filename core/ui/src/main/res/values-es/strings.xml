@@ -899,6 +899,11 @@
     <string name="mihon_gone">Esta carpeta ya no se puede leer. Vuelve a elegirla.</string>
     <string name="mihon_scan_failed">La carpeta está ahí, pero la lectura falló.</string>
     <string name="mihon_grant_not_kept">Android no conservó el acceso a esta carpeta tras reiniciar. Vuelve a elegirla para recuperarlo.</string>
+    <string name="prefetch_why_off">La preparación anticipada está desactivada: pon «Páginas por adelantado» por encima de 0 en Ajustes.</string>
+    <string name="prefetch_why_network">La preparación anticipada espera Wi-Fi: está en «solo Wi-Fi» y esto son datos móviles.</string>
+    <string name="prefetch_why_unchecked">La preparación anticipada empieza tras comprobar este sitio con este zoom. Aún no se ha comprobado.</string>
+    <string name="prefetch_why_rejected">La preparación anticipada está desactivada en este sitio: sus imágenes no coincidían con la pantalla con este zoom.</string>
+    <string name="prefetch_why_cannot_fetch">La preparación anticipada no puede funcionar en este sitio: sus páginas no tienen imagen que descargar.</string>
     <string name="mihon_empty">No hay series en esta carpeta. Elige la que contiene local/ y downloads/.</string>
     <string name="mihon_refresh">Escanear otra vez</string>
     <string name="mihon_no_number">Sin número</string>

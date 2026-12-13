@@ -899,6 +899,11 @@
     <string name="mihon_gone">यह फ़ोल्डर अब पढ़ा नहीं जा सकता। इसे फिर से चुनें।</string>
     <string name="mihon_scan_failed">फ़ोल्डर मौजूद है, पर पढ़ा नहीं जा सका।</string>
     <string name="mihon_grant_not_kept">रीस्टार्ट के बाद Android ने इस फ़ोल्डर तक पहुँच नहीं रखी। इसे फिर से चुनें ताकि पहुँच बहाल हो जाए।</string>
+    <string name="prefetch_why_off">अग्रिम तैयारी बंद है: सेटिंग्स में «आगे की पृष्ठ» को 0 से बड़ा करें।</string>
+    <string name="prefetch_why_network">अग्रिम तैयारी Wi-Fi की प्रतीक्षा में है: यह «केवल Wi-Fi» पर सेट है, और यह मोबाइल डेटा है।</string>
+    <string name="prefetch_why_unchecked">अग्रिम तैयारी इस ज़ूम पर साइट की जाँच के बाद शुरू होती है। अभी जाँच नहीं हुई।</string>
+    <string name="prefetch_why_rejected">इस साइट पर अग्रिम तैयारी बंद है: इस ज़ूम पर इसकी तस्वीरें स्क्रीन से मेल नहीं खातीं।</string>
+    <string name="prefetch_why_cannot_fetch">इस साइट पर अग्रिम तैयारी नहीं चल सकती: इसके पृष्ठों में लाने के लिए कोई तस्वीर नहीं है।</string>
     <string name="mihon_empty">इस फ़ोल्डर में कोई सीरीज़ नहीं है। वह फ़ोल्डर चुनें जिसमें local/ और downloads/ हों।</string>
     <string name="mihon_refresh">फिर से पढ़ें</string>
     <string name="mihon_no_number">बिना नंबर</string>
