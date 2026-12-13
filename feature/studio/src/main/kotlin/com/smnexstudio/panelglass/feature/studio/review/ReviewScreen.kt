@@ -505,7 +505,7 @@ private fun ToolOptions(
             )
         }
         Tool.BRUSH -> ToolPanel(stringResource(UiR.string.studio_tool_brush), onDone) {
-            BrushPanel(brushMode, brushRadius, onBrushMode, onBrushRadius, lamaHint = !vm.lamaAvailable, strokes = strokes.size, onUndo = vm::undo)
+            BrushPanel(brushMode, brushRadius, onBrushMode, onBrushRadius, lamaHint = !vm.lamaAvailable, strokes = strokes.size, onUndo = vm::undoLastStroke)
         }
         Tool.NONE, Tool.ADD -> Unit
     }
