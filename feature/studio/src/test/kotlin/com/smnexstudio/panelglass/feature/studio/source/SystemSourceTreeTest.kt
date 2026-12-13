@@ -9,6 +9,8 @@ import android.database.MatrixCursor
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.data.source.SystemSourceFolders
+import com.smnexstudio.panelglass.feature.studio.export.SystemExportTargets
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -99,6 +101,17 @@ class SystemSourceTreeTest {
         val roots = listOf(MihonSide.SOURCE to "primary:Mihon", MihonSide.SAVE to "primary:Download/Translated")
         val source = DocumentsContract.buildTreeDocumentUri(AUTHORITY, roots[0].second)
         val save = DocumentsContract.buildTreeDocumentUri(AUTHORITY, roots[1].second)
+        // These are the production adoption calls used by the two picker callbacks. Robolectric persists the modes
+        // actually passed to ContentResolver; it does not emulate the device picker's temporary grant or OEM policy.
+        val folders = SystemSourceFolders(context)
+        assertTrue(folders.adopt(source).kept)
+        assertTrue(SaveDestination(SystemExportTargets(context)).choose(save.toString()))
+        val persisted = context.contentResolver.persistedUriPermissions.associateBy { it.uri }
+        assertEquals(true, persisted[source]?.isReadPermission)
+        assertEquals(false, persisted[source]?.isWritePermission)
+        assertEquals(true, persisted[save]?.isReadPermission)
+        assertEquals(true, persisted[save]?.isWritePermission)
+
         for ((side, id) in roots) {
             val series = "$id/Blue Box"
             val chapter = "$series/Chapter 1"
@@ -109,6 +122,7 @@ class SystemSourceTreeTest {
 
             val picked = Uri.parse(checkNotNull(rootFor(side, source.toString(), save.toString())))
             assertEquals(2, picked.pathSegments.size)
+            assertTrue("$side must pass the read grant gate before scanning", folders.granted(picked.toString()))
             assertEquals("Picked folder", tree.name(picked))
             val child = tree.children(picked).single()
             assertEquals(series, DocumentsContract.getDocumentId(child.uri))
