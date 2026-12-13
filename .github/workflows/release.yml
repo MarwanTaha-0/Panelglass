@@ -111,6 +111,13 @@ jobs:
           APK="app/build/outputs/apk/release/panelglass-$VERSION-release.apk"
           BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           "$BUILD_TOOLS/apksigner" verify "$APK"
+          if [ "$VERSION" = 0.8.3 ]; then
+            report=$("$BUILD_TOOLS/apksigner" verify --print-certs "$APK")
+            digest=$(printf '%s\n' "$report" | awk -F ': ' '/Signer #1 certificate SHA-256 digest:/ {print $2}')
+            test "${digest,,}" = 'b38debd5d11134e3f85da4981c3e4540d0391d32bdd8cdced880636807fddc17'
+            manifest=$("$BUILD_TOOLS/aapt" dump badging "$APK")
+            grep -qF "package: name='com.smnexstudio.panelglass' versionCode='803' versionName='0.8.3'" <<< "$manifest"
+          fi
           mkdir -p dist
           cp "$APK" "dist/panelglass-$VERSION.apk"
           (cd dist && sha256sum "panelglass-$VERSION.apk" > "panelglass-$VERSION.apk.sha256")
@@ -125,7 +132,14 @@ jobs:
             /^## \[/ { p = (index($0, head) == 1); next }
             p
           ' CHANGELOG.md > dist/notes.md
-          if grep -q '[^[:space:]]' dist/notes.md; then
+          if [ "$VERSION" = 0.8.3 ]; then
+            size=$(stat -c %s "dist/panelglass-$VERSION.apk")
+            hash=$(cut -d ' ' -f 1 "dist/panelglass-$VERSION.apk.sha256")
+            sed -e "s/APK_SIZE_BYTES/$size/" -e "s/APK_FILE_SHA256/$hash/" \
+                -e 's/APK_CERT_SHA256/B3:8D:EB:D5:D1:11:34:E3:F8:5D:A4:98:1C:3E:45:40:D0:39:1D:32:BD:D8:CD:CE:D8:80:63:68:07:FD:DC:17/' \
+                docs/releases/v0.8.3.md > dist/notes.md
+            NOTES=(--notes-file dist/notes.md)
+          elif grep -q '[^[:space:]]' dist/notes.md; then
             NOTES=(--notes-file dist/notes.md)
           else
             echo "::warning::CHANGELOG.md has no section for $VERSION; using generated notes."
