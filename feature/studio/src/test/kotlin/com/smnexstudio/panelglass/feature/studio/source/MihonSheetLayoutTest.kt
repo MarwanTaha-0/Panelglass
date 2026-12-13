@@ -74,8 +74,9 @@ class MihonSheetLayoutTest {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 PanelglassTheme(AppTheme.DEFAULT) {
                     MihonScreenLayout(
-                        sheetUp = true,
-                        content = { ChapterList(series()) },
+                        content = {
+                            Column(Modifier.fillMaxSize()) { ChapterList(series()) }
+                        },
                         sheets = {
                             BatchSheet(
                                 series = series(),
@@ -100,7 +101,8 @@ class MihonSheetLayoutTest {
         // finding the sheet on screen.
         val name = compose.onNodeWithText("Tomb Raider King")
         name.assertIsDisplayed()
-        assertTrue("the sheet has real height", name.getUnclippedBoundsInRoot().height > 0.dp)
+        val bounds = name.getUnclippedBoundsInRoot()
+        assertTrue("the sheet has real height", bounds.bottom - bounds.top > 0.dp)
     }
 
     @Test
@@ -117,7 +119,7 @@ class MihonSheetLayoutTest {
             }
         }
         val probe = compose.onNodeWithTag(PROBE).getUnclippedBoundsInRoot()
-        assertEquals("nothing after a list that fills its column gets height", 0.dp, probe.height)
+        assertEquals("nothing after a list that fills its column gets height", 0.dp, probe.bottom - probe.top)
     }
 
     private companion object {

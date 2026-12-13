@@ -177,7 +177,10 @@ class ReaderPrepareAheadStopsOnStopTest {
         pumpUntil("the next page to be prepared without scrolling again") {
             rendered == pages && vm.prefetchWhy.value == PrefetchWhy.READY
         }
-        assertEquals(0, directFetches)
+        // One direct fetch, and it is the live check the reader owes a site that carries a stored "nothing to fetch":
+        // that record no longer stands in for a measurement. The preparation itself uses none, which is what this test
+        // is about: the page after this one is drawn in the hidden window, not fetched.
+        assertEquals(1, directFetches)
         assertTrue(vm.settings.value.prefetchChecks.any { it.endsWith("|offscreen-pass") })
     }
 

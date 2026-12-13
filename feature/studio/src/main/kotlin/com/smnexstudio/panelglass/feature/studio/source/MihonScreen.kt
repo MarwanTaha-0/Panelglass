@@ -89,6 +89,25 @@ internal fun showMihonProgressSheet(hasProgress: Boolean, open: Boolean, cancelA
 internal fun canOpenMihonBatchPicker(translated: Set<Int>?): Boolean = translated != null
 
 /**
+ * The screen and its sheets: the content, and the sheets drawn over it.
+ *
+ * A sheet is a full-screen overlay drawn inside its host rather than in a window of its own. Drawn as a later child of
+ * the same column as the list it gets no height at all, because a column gives what is left to what comes after it: the
+ * control is pressed and nothing happens, with no sheet and no dim. That is exactly what the chapter picker did. Every
+ * sheet on this screen is drawn in [sheets], beside the content rather than inside it, where it has the whole screen.
+ */
+@Composable
+internal fun MihonScreenLayout(
+    content: @Composable () -> Unit,
+    sheets: @Composable () -> Unit,
+) {
+    Box(Modifier.fillMaxSize()) {
+        content()
+        sheets()
+    }
+}
+
+/**
  * The Mihon folder: pick it once, then see the series it holds and, inside a series, its chapters in the order they
  * are read. Read-only throughout — the screen names the folder, rescans it, and can forget it, and the grant it holds
  * is read-only, so nothing here can change a file.
@@ -172,7 +191,8 @@ fun MihonScreen(
     // over whatever screen he was on. The flag goes when the list does.
     LaunchedEffect(problems.isEmpty()) { if (problems.isEmpty()) vm.closeProblems() }
 
-    Box(Modifier.fillMaxSize()) {
+    MihonScreenLayout(
+        content = {
     Column(Modifier.fillMaxSize().themeBackground(LocalAppTheme.current).hiddenBehindSheet(sheetUp)) {
         Row(
             Modifier.fillMaxWidth()
@@ -305,7 +325,8 @@ fun MihonScreen(
         // place that says why rather than leaving the button looking broken.
         if (startBlocked) StartBlockedNote(onDismiss = vm::clearStartBlocked)
     }
-
+        },
+        sheets = {
         // The folder choice opens the gate on its own when there is nothing else to ask: it is a real question about
         // this batch, not a note on someone else's.
         if (gate.isNotEmpty() || folderChoice != null) {
@@ -370,7 +391,8 @@ fun MihonScreen(
                 onDismiss = { batching = false },
             )
         }
-    }
+        },
+    )
 }
 
 /** The Studio home's way in: a tile beside the new-manga one, saying what it does and that it changes nothing. */
