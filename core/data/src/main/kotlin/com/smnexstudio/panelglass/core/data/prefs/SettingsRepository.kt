@@ -835,6 +835,7 @@ class SettingsRepository @Inject constructor(
         for (key in BACKUP_STRINGS) p[key]?.let { out[key.name] = it }
         for (key in BACKUP_INTS) p[key]?.let { out[key.name] = it.toString() }
         for (key in BACKUP_BOOLS) p[key]?.let { out[key.name] = it.toString() }
+        for (key in BACKUP_CLAMPED) p[key]?.let { out[key.name] = it.toString() }
         return out
     }
 
@@ -897,5 +898,8 @@ class SettingsRepository @Inject constructor(
             K.adBlock, K.hideAdBoxes, K.themeChosen, K.prefetchWifiOnly, K.translateOnOpen, K.autoUpdateCheck,
             K.downloadWifiOnly, K.studioOnlyWhileCharging, K.studioAutoPause,
         )
+        /** The four with a range of their own: written back through the same clamp each setting's own setter applies. */
+        private val BACKUP_CLAMPED: List<Preferences.Key<Int>> =
+            listOf(K.pageCacheMb, K.readerPrefetch, K.studioTrashDays, K.studioTrashCapMb)
     }
 }
