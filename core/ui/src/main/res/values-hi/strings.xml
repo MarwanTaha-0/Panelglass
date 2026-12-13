@@ -372,6 +372,9 @@
     <string name="studio_brush_write_failed">ब्रश बदलाव सहेजा नहीं जा सका। पिछले सहेजे गए स्ट्रोक रखे गए हैं।</string>
     <string name="studio_layer_showing_instead">अभी तैयार नहीं। %1$s दिख रहा है।</string>
     <string name="studio_apply_drawable_fills">हर अनुवादित टेक्स्ट बुलबुला</string>
+    <string name="studio_trash_restore_page_files_gone">कुछ मूल पेज फ़ाइलें गायब हैं, इसलिए यह एंट्री बहाल नहीं हो सकती।</string>
+    <string name="studio_trash_delete_files_stuck">कुछ फ़ाइलें हटाई नहीं जा सकीं। एंट्री अब भी ट्रैश में है।</string>
+    <string name="studio_trash_delete_index_not_written">फ़ाइलें हट गईं, लेकिन ट्रैश सूची सहेजी नहीं जा सकी। फिर से हटाएँ दबाएँ।</string>
     <string name="studio_previous_page">पिछला पेज</string>
     <string name="studio_next_page">अगला पेज</string>
     <string name="studio_page_of">%2$d में से पेज %1$d</string>

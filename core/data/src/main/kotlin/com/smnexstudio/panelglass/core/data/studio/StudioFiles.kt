@@ -18,6 +18,7 @@ class StudioFiles(
      * way a phone does. Everything else here either works or throws.
      */
     private val move: (File, File) -> Boolean = { from, to -> from.renameTo(to) },
+    private val removeTrashDir: (File) -> Boolean = { it.deleteRecursively() },
 ) {
     /** Directories an import is still writing: not in the database yet, and not orphans. */
     private val pending = java.util.Collections.synchronizedSet(HashSet<String>())
@@ -128,6 +129,27 @@ class StudioFiles(
     }
 
     /**
+     * Moves page directories out of one entry's trash directory into another, keeping the path they had inside it.
+     *
+     * A merge does this before the entry it came from is dropped. Moving them from the library root, as a fresh delete
+     * does, found nothing there - the folders were already in the other entry - and dropping that entry then took the
+     * only copy of those pages with it.
+     */
+    fun adoptFromTrash(entryId: String, fromEntryId: String, rels: List<String>): TrashMove {
+        val moved = ArrayList<String>(rels.size)
+        val failed = ArrayList<String>()
+        for (rel in rels.distinct()) {
+            if (!rel.startsWith("$PAGES/")) continue
+            val from = File(trashDir(fromEntryId), rel)
+            if (!from.exists()) continue
+            val to = File(trashDir(entryId), rel)
+            to.parentFile?.mkdirs()
+            if (move(from, to)) moved += rel else failed += rel
+        }
+        return TrashMove(moved, failed)
+    }
+
+    /**
      * Moves an entry's page directories back to `pages/<key>`, and answers which of them are still in the trash.
      *
      * A page whose files were already gone is not one of them: there is nothing left to lose. A move the file system
@@ -178,9 +200,10 @@ class StudioFiles(
     fun trashBytes(entryId: String): Long =
         runCatching { trashDir(entryId).walkTopDown().filter { it.isFile }.sumOf { it.length() } }.getOrDefault(0)
 
-    fun deleteTrashEntry(entryId: String) {
-        runCatching { trashDir(entryId).deleteRecursively() }
-    }
+    fun deleteTrashEntry(entryId: String): Boolean = runCatching {
+        val dir = trashDir(entryId)
+        !dir.exists() || (removeTrashDir(dir) && !dir.exists())
+    }.getOrDefault(false)
 
     /**
      * Removes page directories no page row points at: what a killed import left behind. [known] are the page rows'

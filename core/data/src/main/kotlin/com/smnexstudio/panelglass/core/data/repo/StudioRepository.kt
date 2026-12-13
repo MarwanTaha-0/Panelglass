@@ -38,6 +38,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -51,12 +52,16 @@ sealed interface ImportTarget {
     data class AppendTo(val chapterId: Long) : ImportTarget
 }
 
+/** Permanent deletion is complete only after both the files and the index row are gone. */
+enum class TrashDelete { DONE, INDEX_UNREADABLE, FILES_STUCK, INDEX_NOT_WRITTEN }
+
 /** How a restore ended: [DONE], or the reason it could not put anything back. */
 enum class TrashRestore {
     DONE,
     SERIES_GONE,
     CHAPTER_GONE,
     SNAPSHOT_GONE,
+    PAGE_FILES_GONE,
 
     /**
      * Its files could not all be moved back out of the trash, so nothing was put back at all and the entry is still
@@ -221,7 +226,20 @@ class StudioRepository @Inject constructor(
             // belongs to this series only if all of them do, and folding in an entry that also holds another series'
             // pages would restore those into this one.
             .filter { (_, other) -> other.chapters.isNotEmpty() && other.chapters.all { it.chapter.mangaId == manga.id } }
-        for ((e, _) in merges) moveIn(e.dirs)
+        // Their folders are already inside the other entry's trash directory, so they are adopted from there rather
+        // than moved from the library: a move that looked in the library found nothing, and dropping the other entry
+        // then destroyed the only copy of those pages.
+        val adopted = ArrayList<String>()
+        for ((e, _) in merges) {
+            val step = files.adoptFromTrash(id, e.id, e.dirs)
+            adopted += step.moved
+            if (!step.complete) {
+                // Put what did move back where it came from before refusing: this entry's directory may be deleted by
+                // the refusal, and the other entry is the one that still lists these pages.
+                files.adoptFromTrash(e.id, id, adopted)
+                refuseDelete(id, moved, step.failed)
+            }
+        }
         for ((e, other) in merges) {
             snapshot = snapshot.merge(other)
             trash.delete(e.id)
@@ -265,7 +283,7 @@ class StudioRepository @Inject constructor(
         // larger than it said - tens of megabytes larger on a library's worth of entries.
         index += TrashEntry(
             id = id, kind = TrashKind.MANGA, title = manga.title, deletedAt = now, bytes = files.trashBytes(id),
-            pages = pageCount, chapters = snapshot.chapters.size, dirs = moved, cover = cover,
+            pages = pageCount, chapters = snapshot.chapters.size, dirs = (moved + adopted).distinct(), cover = cover,
         )
         settle(index)
     }
@@ -317,7 +335,20 @@ class StudioRepository @Inject constructor(
             // Every chapter it holds, as in [deleteMangaLocked]: an entry of pages taken from two chapters is this
             // chapter's only if it holds nothing else.
             .filter { (_, other) -> other.chapters.isNotEmpty() && other.chapters.all { it.chapter.id == chapter.id } }
-        for ((e, _) in merges) moveIn(e.dirs)
+        // Their folders are already inside the other entry's trash directory, so they are adopted from there rather
+        // than moved from the library: a move that looked in the library found nothing, and dropping the other entry
+        // then destroyed the only copy of those pages.
+        val adopted = ArrayList<String>()
+        for ((e, _) in merges) {
+            val step = files.adoptFromTrash(id, e.id, e.dirs)
+            adopted += step.moved
+            if (!step.complete) {
+                // Put what did move back where it came from before refusing: this entry's directory may be deleted by
+                // the refusal, and the other entry is the one that still lists these pages.
+                files.adoptFromTrash(e.id, id, adopted)
+                refuseDelete(id, moved, step.failed)
+            }
+        }
         for ((e, other) in merges) {
             snapshot = snapshot.merge(other)
             trash.delete(e.id)
@@ -336,7 +367,7 @@ class StudioRepository @Inject constructor(
         index += TrashEntry(
             id = id, kind = TrashKind.CHAPTER, title = dao.manga(chapter.mangaId)?.title.orEmpty(),
             number = chapter.number, chapterTitle = chapter.title, deletedAt = now, bytes = files.trashBytes(id),
-            pages = pageCount, dirs = moved, fromSweep = fromSweep,
+            pages = pageCount, dirs = (moved + adopted).distinct(), fromSweep = fromSweep,
         )
         settle(index)
     }
@@ -728,6 +759,12 @@ class StudioRepository @Inject constructor(
         withContext(Dispatchers.IO) {
             val entry = trash.load().firstOrNull { it.id == id } ?: return@withContext TrashRestore.SNAPSHOT_GONE
             val snapshot = trash.readSnapshot(id) ?: return@withContext TrashRestore.SNAPSHOT_GONE
+            // A partial permanent delete can leave rows.json and a page directory even after removing its original.
+            // Refuse before moving anything or writing rows that would point to missing art.
+            val trashDir = files.trashDir(id)
+            if (snapshot.chapters.any { c -> c.pages.any { !File(trashDir, it.page.file).isFile } }) {
+                return@withContext TrashRestore.PAGE_FILES_GONE
+            }
             val result = when (entry.kind) {
                 TrashKind.MANGA -> restoreSeries(entry, snapshot)
                 TrashKind.CHAPTER, TrashKind.PAGES -> restoreIntoChapter(entry, snapshot)
@@ -742,17 +779,18 @@ class StudioRepository @Inject constructor(
         }
     }
 
-    /** Destroys one entry for good: its files and the rows it was holding. False means the index was unreadable. */
+    /** Destroys one entry for good: its files and the rows it was holding. */
     suspend fun deleteTrashEntry(id: String) = trashLock.withLock {
         withContext(Dispatchers.IO) {
             // With an unreadable index there is no list to take this entry out of, and writing one built from the
             // empty read would drop every other entry's line - which the next sweep turns into deleted files.
-            val index = trash.loadOrNull() ?: return@withContext false
-            trash.delete(id)
+            val index = trash.loadOrNull() ?: return@withContext TrashDelete.INDEX_UNREADABLE
+            // Keep a directory that could not be removed indexed, rather than handing it to the orphan sweep.
+            if (!trash.delete(id)) return@withContext TrashDelete.FILES_STUCK
             val left = index.filterNot { it.id == id }
-            trash.save(left)
+            if (!trash.save(left)) return@withContext TrashDelete.INDEX_NOT_WRITTEN
             _trashEntries.value = left
-            true
+            TrashDelete.DONE
         }
     }
 

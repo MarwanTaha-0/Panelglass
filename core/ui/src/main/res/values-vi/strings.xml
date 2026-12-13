@@ -365,6 +365,9 @@
     <string name="studio_brush_write_failed">Không lưu được thay đổi cọ. Nét đã lưu lần trước vẫn được giữ.</string>
     <string name="studio_layer_showing_instead">Chưa sẵn sàng. Đang hiển thị %1$s.</string>
     <string name="studio_apply_drawable_fills">Mọi bong bóng chữ đã dịch</string>
+    <string name="studio_trash_restore_page_files_gone">Thiếu một số tệp trang gốc nên không thể khôi phục mục này.</string>
+    <string name="studio_trash_delete_files_stuck">Không xoá được một số tệp. Mục này vẫn còn trong thùng rác.</string>
+    <string name="studio_trash_delete_index_not_written">Đã xoá tệp nhưng không lưu được danh sách thùng rác. Hãy nhấn Xoá lần nữa.</string>
     <string name="studio_previous_page">Trang trước</string>
     <string name="studio_next_page">Trang sau</string>
     <string name="studio_page_of">Trang %1$d/%2$d</string>

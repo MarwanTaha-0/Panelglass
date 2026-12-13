@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.data.repo.TrashDelete
 import com.smnexstudio.panelglass.core.data.repo.TrashRestore
 import com.smnexstudio.panelglass.core.model.Settings
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,7 +24,10 @@ sealed interface TrashNotice {
     data object SeriesGone : TrashNotice
     data object ChapterGone : TrashNotice
     data object SnapshotGone : TrashNotice
+    data object PageFilesGone : TrashNotice
     data object DeleteIndexUnreadable : TrashNotice
+    data object DeleteFilesStuck : TrashNotice
+    data object DeleteIndexNotWritten : TrashNotice
 
     /** Its files could not be moved back, so nothing was put back and it is still in the trash. */
     data object FilesStuck : TrashNotice
@@ -69,12 +73,18 @@ class TrashViewModel @Inject constructor(
             TrashRestore.SERIES_GONE -> TrashNotice.SeriesGone
             TrashRestore.CHAPTER_GONE -> TrashNotice.ChapterGone
             TrashRestore.SNAPSHOT_GONE -> TrashNotice.SnapshotGone
+            TrashRestore.PAGE_FILES_GONE -> TrashNotice.PageFilesGone
             TrashRestore.FILES_STUCK -> TrashNotice.FilesStuck
         }
     }
 
     fun deleteForever(id: String) = viewModelScope.launch {
-        _notice.value = if (repo.deleteTrashEntry(id)) null else TrashNotice.DeleteIndexUnreadable
+        _notice.value = when (repo.deleteTrashEntry(id)) {
+            TrashDelete.DONE -> null
+            TrashDelete.INDEX_UNREADABLE -> TrashNotice.DeleteIndexUnreadable
+            TrashDelete.FILES_STUCK -> TrashNotice.DeleteFilesStuck
+            TrashDelete.INDEX_NOT_WRITTEN -> TrashNotice.DeleteIndexNotWritten
+        }
     }
 
     fun empty() = viewModelScope.launch {

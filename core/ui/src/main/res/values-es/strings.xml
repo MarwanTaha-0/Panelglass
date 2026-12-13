@@ -372,6 +372,9 @@
     <string name="studio_brush_write_failed">No se pudo guardar el cambio de pincel. Se mantienen los trazos guardados por última vez.</string>
     <string name="studio_layer_showing_instead">Aún no está listo. Se muestra %1$s.</string>
     <string name="studio_apply_drawable_fills">Todos los bocadillos de texto traducidos</string>
+    <string name="studio_trash_restore_page_files_gone">Faltan algunos archivos de página originales, así que esta entrada no se puede restaurar.</string>
+    <string name="studio_trash_delete_files_stuck">No se pudieron quitar algunos archivos. La entrada sigue en la papelera.</string>
+    <string name="studio_trash_delete_index_not_written">Los archivos se quitaron, pero no se pudo guardar la lista de la papelera. Toca Eliminar otra vez.</string>
     <string name="studio_previous_page">Página anterior</string>
     <string name="studio_next_page">Página siguiente</string>
     <string name="studio_page_of">Página %1$d de %2$d</string>
