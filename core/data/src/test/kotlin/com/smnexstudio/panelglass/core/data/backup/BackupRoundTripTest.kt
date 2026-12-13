@@ -1,11 +1,10 @@
 package com.smnexstudio.panelglass.core.data.backup
 
 import android.content.Context
-import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.core.toMutablePreferences
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.data.MemoryDataStore
@@ -59,9 +58,10 @@ class BackupRoundTripTest {
         }
     }
 
+    /** The store the app reads, with every setting the file carries set to something that is not its default. */
     private suspend fun seed(store: MemoryDataStore) {
-        store.updateData { prefs ->
-            val p: MutablePreferences = prefs.toMutablePreferences()
+        store.updateData {
+            val p = mutablePreferencesOf()
             for ((key, value) in STRINGS) p[stringPreferencesKey(key)] = value
             for ((key, value) in INTS) p[intPreferencesKey(key)] = value
             for ((key, value) in BOOLS) p[booleanPreferencesKey(key)] = value
