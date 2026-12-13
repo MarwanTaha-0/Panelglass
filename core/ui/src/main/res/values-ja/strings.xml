@@ -772,6 +772,7 @@
     <string name="backup_failed_restore">バックアップを復元できませんでした。もう一度お試しください。</string>
     <string name="backup_confirm_action">復元</string>
     <string name="backup_note">バックアップは好きな場所に保存するファイルです。API キー、その他の設定、ダウンロードしたモデル、スタジオのファイルは含まれません。</string>
+    <string name="backup_pick_folders">この端末でこれらのフォルダをもう一度選んでください：%1$s。</string>
     <string name="set_engines_device">この端末で・無料</string>
     <string name="set_engines_cloud">クラウド・自分のキー</string>
     <string name="set_engine_gemini_sub">吹き出しを自分で読む</string>

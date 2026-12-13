@@ -22,10 +22,14 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * A backup (Settings › Backup & restore): the user's sites, every series' glossary and notes, and the translation
- * notes from Settings. Nothing else: no other settings, no API keys, models or Studio files. Languages, engines and
- * pronouns are kept as names, so a file from another version opens, and a value this version does not know falls
- * back to the default instead of failing the file.
+ * A backup (Settings › Backup & restore): the user's sites, every series' glossary and notes, the translation notes,
+ * and the app's settings. Not API keys, downloaded models, Studio files, history, saved pages, or the two folders as
+ * permissions - a tree URI is a grant this phone made, so the file keeps their names as a hint and restore asks for
+ * them again. Languages, engines and pronouns are kept as names, so a file from another version opens, and a value
+ * this version does not know falls back to the default instead of failing the file.
+ *
+ * [version] 2 added [settings] and the two folder names. A version 1 file still restores exactly what it holds, with
+ * the settings it never had left alone; a file from a newer version is refused before anything is written.
  */
 @Serializable
 data class BackupFile(
@@ -38,10 +42,18 @@ data class BackupFile(
     val seriesNotes: List<BackupNotes> = emptyList(),
     /** Settings › Languages & notes › Translation notes; null in a file that has none. */
     val translationNotes: String? = null,
+    /** Every setting a user would name, by the key the app stores it under; empty in a version 1 file. */
+    val settings: Map<String, String> = emptyMap(),
+    /**
+     * The two folders' own names, as a hint only: the grant behind them is this phone's, so a restore cannot bring it
+     * back and says which folder to pick again instead.
+     */
+    val mihonFolder: String? = null,
+    val saveFolder: String? = null,
 ) {
     companion object {
         const val FORMAT = "panelglass-backup"
-        const val VERSION = 1
+        const val VERSION = 2
     }
 }
 
@@ -66,8 +78,20 @@ data class BackupTerm(val seriesKey: String, val source: String, val target: Str
 @Serializable
 data class BackupNotes(val seriesKey: String, val notes: String)
 
-/** What a backup holds, or what a restore wrote: counted for the screen. */
-data class BackupSummary(val sites: Int, val terms: Int, val series: Int, val translationNotes: Boolean)
+/**
+ * What a backup holds, or what a restore wrote: counted for the screen.
+ *
+ * [mihonFolder] and [saveFolder] are the names the file remembers and the restore cannot bring back, because the grant
+ * behind them belongs to the phone that made the file. The screen names them so he knows which folder to pick again.
+ */
+data class BackupSummary(
+    val sites: Int,
+    val terms: Int,
+    val series: Int,
+    val translationNotes: Boolean,
+    val mihonFolder: String? = null,
+    val saveFolder: String? = null,
+)
 
 /** Why a file could not be read as a backup. */
 enum class BackupProblem {
@@ -109,7 +133,7 @@ class AppBackup @Inject constructor(
      * than useless: the id belongs to whatever manga that install numbered the same way, and the effects would be
      * handed to it as its own.
      */
-    suspend fun create(appVersion: String): BackupFile = BackupFile(
+    suspend fun create(appVersion: String, mihonFolder: String? = null, saveFolder: String? = null): BackupFile = BackupFile(
         createdAt = now(),
         appVersion = appVersion,
         sites = db.sites().all().sortedBy { it.sortOrder }.map { s ->
@@ -118,6 +142,9 @@ class AppBackup @Inject constructor(
         glossary = db.glossary().all().filterNot { it.seriesKey.isStudioKey() }.map { BackupTerm(it.seriesKey, it.source, it.target, it.pronoun?.name) },
         seriesNotes = db.seriesNotes().all().filterNot { it.seriesKey.isStudioKey() }.map { BackupNotes(it.seriesKey, it.notes) },
         translationNotes = settings.current().translationNotes,
+        settings = settings.backupSettings(),
+        mihonFolder = mihonFolder,
+        saveFolder = saveFolder,
     ).also { encoded(it) }
 
     /** Whether [this] is a scope the Studio files a series' remembered effects under, rather than one a site does. */
@@ -163,6 +190,8 @@ class AppBackup @Inject constructor(
         terms = backup.glossary.size,
         series = (backup.glossary.map { it.seriesKey } + backup.seriesNotes.map { it.seriesKey }).distinct().size,
         translationNotes = backup.translationNotes != null,
+        mihonFolder = backup.mihonFolder,
+        saveFolder = backup.saveFolder,
     )
 
     /**
@@ -240,6 +269,10 @@ class AppBackup @Inject constructor(
             // neither. The preferences write cannot be rolled back, so it goes as late as possible - a failure before
             // it takes the whole transaction with it, and a failure after it has nothing left to undo.
             backup.translationNotes?.let { settings.setTranslationNotes(it) }
+            // The settings, last for the same reason the notes are: a preferences write cannot be rolled back, so it
+            // goes where a failure before it takes the whole transaction with it. A version 1 file has none, which
+            // leaves every setting exactly as it was.
+            settings.restoreSettings(backup.settings)
         }
         return BackupSummary(sites, terms, series.size, backup.translationNotes != null)
     }

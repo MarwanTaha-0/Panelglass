@@ -857,6 +857,7 @@
     <string name="backup_failed_restore">The backup could not be restored. Try again.</string>
     <string name="backup_confirm_action">Restore</string>
     <string name="backup_note">A backup is a file you keep wherever you choose. It never holds API keys, other settings, downloaded models or Studio files.</string>
+    <string name="backup_pick_folders">Pick these folders again on this phone: %1$s.</string>
     <string name="set_engines_device">On this phone · free</string>
     <string name="set_engines_cloud">Cloud · your own key</string>
     <string name="set_engine_gemini_sub">Reads the bubbles itself</string>

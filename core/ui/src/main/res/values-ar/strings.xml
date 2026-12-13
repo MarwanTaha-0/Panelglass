@@ -870,6 +870,7 @@
     <string name="backup_failed_restore">تعذّرت استعادة النسخة الاحتياطية. حاول مرة أخرى.</string>
     <string name="backup_confirm_action">استعادة</string>
     <string name="backup_note">النسخة الاحتياطية ملف تحتفظ به أينما شئت. لا تحتوي أبدًا على مفاتيح API أو إعدادات أخرى أو نماذج منزّلة أو ملفات الاستوديو.</string>
+    <string name="backup_pick_folders">اختر هذه المجلدات مرة أخرى على هذا الهاتف: %1$s.</string>
     <string name="set_engines_device">على هذا الهاتف · مجانًا</string>
     <string name="set_engines_cloud">السحابة · مفتاحك الخاص</string>
     <string name="set_engine_gemini_sub">يقرأ الفقاعات بنفسه</string>

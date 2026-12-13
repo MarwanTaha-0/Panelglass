@@ -788,6 +788,7 @@
     <string name="backup_failed_restore">बैकअप रीस्टोर नहीं हो सका। फिर से कोशिश करें।</string>
     <string name="backup_confirm_action">रीस्टोर करें</string>
     <string name="backup_note">बैकअप एक फ़ाइल है जिसे आप कहीं भी रख सकते हैं। इसमें कभी API कुंजियाँ, अन्य सेटिंग्स, डाउनलोड किए मॉडल या स्टूडियो फ़ाइलें नहीं होतीं।</string>
+    <string name="backup_pick_folders">इस फ़ोन पर ये फ़ोल्डर फिर से चुनें: %1$s।</string>
     <string name="set_engines_device">इस फ़ोन पर · मुफ़्त</string>
     <string name="set_engines_cloud">क्लाउड · आपकी अपनी कुंजी</string>
     <string name="set_engine_gemini_sub">बबल ख़ुद पढ़ता है</string>

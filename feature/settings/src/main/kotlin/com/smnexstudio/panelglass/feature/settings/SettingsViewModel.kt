@@ -205,6 +205,8 @@ class SettingsViewModel @Inject constructor(
     private val browsing: BrowsingData,
     /** The hosts the reader may move to by itself: the row on the Reader page is the way to take them all back. */
     private val allowedHosts: NavigationAllowList,
+    /** Reads the two folders' own names for the backup's hint; the grants themselves never travel. */
+    private val folders: com.smnexstudio.panelglass.core.data.source.SourceFolders,
 ) : ViewModel() {
     val settings: StateFlow<Settings> = repo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
     val keys: StateFlow<Set<EngineId>> = registry.observeKeys().stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
@@ -323,7 +325,14 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             show(run, BackupUi.Working)
             val result = try {
-                val file = backups.create(appVersion)
+                // The two folders travel as names: their grants are this phone's, so the file keeps what they were
+                // called and restore asks for them again rather than writing a permission that does not exist.
+                val now = repo.current()
+                val file = backups.create(
+                    appVersion,
+                    mihonFolder = now.mihonTreeUri?.let { runCatching { folders.name(it) }.getOrNull() },
+                    saveFolder = now.studioSaveTreeUri?.let { runCatching { folders.name(it) }.getOrNull() },
+                )
                 // Asked once the file is built and before the target is opened: a stop here writes nothing at all,
                 // where one landing between two chunks leaves a partial file that has to be deleted again.
                 if (stop.asked()) {

@@ -788,6 +788,7 @@
     <string name="backup_failed_restore">La sauvegarde n’a pas pu être restaurée. Réessayez.</string>
     <string name="backup_confirm_action">Restaurer</string>
     <string name="backup_note">Une sauvegarde est un fichier que vous gardez où vous voulez. Elle ne contient jamais de clés d’API, d’autres réglages, de modèles téléchargés ni de fichiers du Studio.</string>
+    <string name="backup_pick_folders">Choisis à nouveau ces dossiers sur ce téléphone : %1$s.</string>
     <string name="set_engines_device">Sur ce téléphone · gratuit</string>
     <string name="set_engines_cloud">Cloud · votre propre clé</string>
     <string name="set_engine_gemini_sub">Lit lui-même les bulles</string>

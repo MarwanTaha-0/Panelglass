@@ -788,6 +788,7 @@
     <string name="backup_failed_restore">No se pudo restaurar la copia. Inténtalo de nuevo.</string>
     <string name="backup_confirm_action">Restaurar</string>
     <string name="backup_note">Una copia es un archivo que guardas donde quieras. Nunca incluye claves de API, otros ajustes, modelos descargados ni archivos del Estudio.</string>
+    <string name="backup_pick_folders">Vuelve a elegir estas carpetas en este teléfono: %1$s.</string>
     <string name="set_engines_device">En este teléfono · gratis</string>
     <string name="set_engines_cloud">Nube · tu propia clave</string>
     <string name="set_engine_gemini_sub">Lee los bocadillos por sí mismo</string>

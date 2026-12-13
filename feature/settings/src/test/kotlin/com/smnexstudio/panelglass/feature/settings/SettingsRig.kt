@@ -132,6 +132,8 @@ internal class SettingsRig(private val context: Context) {
             },
             // The stored answer to the reader's "always allow" bar: the same file the real app reads.
             NavigationAllowList.onDisk(context),
+            // The folders' own names for a backup's hint: the real reader, as the studio tests use it.
+            com.smnexstudio.panelglass.core.data.source.SystemSourceFolders(context),
         ))
     }
 

@@ -788,6 +788,7 @@
     <string name="backup_failed_restore">Não foi possível restaurar o backup. Tente de novo.</string>
     <string name="backup_confirm_action">Restaurar</string>
     <string name="backup_note">Um backup é um arquivo que você guarda onde quiser. Ele nunca contém chaves de API, outras configurações, modelos baixados nem arquivos do Studio.</string>
+    <string name="backup_pick_folders">Escolhe outra vez estas pastas neste telemóvel: %1$s.</string>
     <string name="set_engines_device">Neste telemóvel · grátis</string>
     <string name="set_engines_cloud">Nuvem · a sua chave</string>
     <string name="set_engine_gemini_sub">Lê os balões sozinho</string>

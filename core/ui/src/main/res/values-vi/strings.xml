@@ -772,6 +772,7 @@
     <string name="backup_failed_restore">Không thể khôi phục bản sao lưu. Hãy thử lại.</string>
     <string name="backup_confirm_action">Khôi phục</string>
     <string name="backup_note">Bản sao lưu là một tệp bạn giữ ở bất kỳ đâu. Nó không bao giờ chứa khóa API, cài đặt khác, mô hình đã tải hay tệp Studio.</string>
+    <string name="backup_pick_folders">Chọn lại các thư mục này trên điện thoại này: %1$s.</string>
     <string name="set_engines_device">Trên điện thoại này · miễn phí</string>
     <string name="set_engines_cloud">Đám mây · khóa của bạn</string>
     <string name="set_engine_gemini_sub">Tự đọc bong bóng thoại</string>
