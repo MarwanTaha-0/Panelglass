@@ -887,14 +887,14 @@ class SettingsRepository @Inject constructor(
         private val BACKUP_STRINGS: List<Preferences.Key<String>> = listOf(
             K.src, K.tgt, K.readerEngine, K.batchEngine,
             K.readerFont, K.fontDialogue, K.fontCaption, K.fontSfx, K.sfx, K.free,
-            K.contextMode, K.theme, K.themeChosen, K.privateTint, K.pageTarget,
+            K.contextMode, K.theme, K.privateTint, K.pageTarget,
             K.studioExportFormat, K.studioExportQuality, K.studioExportContent, K.studioSaveFormat,
             K.qwenBackend, K.customBaseUrl, K.fontFavourites,
         )
         private val BACKUP_INTS: List<Preferences.Key<Int>> =
             listOf(K.quality, K.pageBudget, K.localCpuThreads, K.studioPageGap, K.studioPageGapPages)
         private val BACKUP_BOOLS: List<Preferences.Key<Boolean>> = listOf(
-            K.adBlock, K.hideAdBoxes, K.prefetchWifiOnly, K.translateOnOpen, K.autoUpdateCheck,
+            K.adBlock, K.hideAdBoxes, K.themeChosen, K.prefetchWifiOnly, K.translateOnOpen, K.autoUpdateCheck,
             K.downloadWifiOnly, K.studioOnlyWhileCharging, K.studioAutoPause,
         )
     }
