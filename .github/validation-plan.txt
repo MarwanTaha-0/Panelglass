@@ -1,3 +1,4 @@
+app com.smnexstudio.panelglass.TabTapTest
 core:ui com.smnexstudio.panelglass.core.ui.StringParityTest
 core:ui com.smnexstudio.panelglass.core.ui.PillNavBarLayoutTest
 core:data com.smnexstudio.panelglass.core.data.source.TreeGrantTest

@@ -508,6 +508,20 @@ private fun PanelglassMain(
     preparePrivateWindow: suspend () -> Unit = {},
 ) {
     val openScope = rememberCoroutineScope()
+    /**
+     * The tab the private window was opened from, so leaving it returns there rather than wherever the stack happens to
+     * end. Recorded where the window is opened, because by the time it closes the reader is the top of the stack and the
+     * screen underneath is not the one it was opened from.
+     */
+    var privateOrigin by remember { mutableStateOf<String?>(null) }
+    /** Leaving the private window: back to the tab it was opened from, or a plain pop when that tab is not on the stack. */
+    val leavePrivate: () -> Unit = {
+        val origin = privateOrigin
+        val entry = origin?.let { o -> nav.currentBackStack.value.lastOrNull { it.destination.route == o } }
+        if (entry != null) nav.popBackStack(entry.destination.id, inclusive = false) else nav.popBackStack()
+        privateOrigin = null
+    }
+
     // One private open at a time. The button that opens the window sits on a list row, and a second tap lands before the
     // first open has finished clearing the store and navigating: the two then clear it under the window the first tap
     // opened, which is the clear that logs him out of the page he came back to, and push the same screen twice.
@@ -544,12 +558,22 @@ private fun PanelglassMain(
         NavTab("settings", stringResource(UiR.string.nav_settings), Icons.Filled.Settings),
     )
     val selectedTab = if (route?.startsWith(Routes.STUDIO) == true) Routes.STUDIO else route?.substringBefore('?')
+    val stackRoutes: () -> List<String> = { nav.currentBackStack.value.mapNotNull { it.destination.route } }
     val onTab: (String) -> Unit = { r ->
-        // A tab whose screens are already under this one (Settings opened from a Studio chapter's "Change") is gone
-        // back to, where it was: the usual tab switch would save that very stack away and leave Settings in place.
-        val below = nav.currentBackStack.value.dropLast(1).lastOrNull { e -> e.destination.route?.let { it == r || it.startsWith("$r/") } == true }
-        if (below != null && route?.startsWith(r) != true) nav.popBackStack(below.destination.id, inclusive = false)
-        else nav.navigate(if (r == "settings") Routes.settings() else r) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true }
+        // Answered by [tabTap], so the three cases are the same ones the test covers: already there is nothing, a tab
+        // whose screen is under the top is gone back to (Settings opened from a Studio chapter's "Change"), and
+        // anything else is opened. A tab already on top used to be opened again, and a re-open of the tab showing does
+        // nothing visible: that was the tap the bar swallowed.
+        when (val tap = tabTap(stackRoutes(), r)) {
+            TabTap.AlreadyThere -> Unit
+            is TabTap.BackTo -> {
+                val entry = nav.currentBackStack.value.lastOrNull { it.destination.route == tap.route }
+                if (entry != null) nav.popBackStack(entry.destination.id, inclusive = false)
+            }
+            TabTap.Open -> nav.navigate(if (r == "settings") Routes.settings() else r) {
+                popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true
+            }
+        }
     }
 
     Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -619,6 +643,7 @@ private fun PanelglassMain(
                                     openScope.launch {
                                         try {
                                             if (!PrivateWindowSession.open(url)) preparePrivateWindow()
+                                            privateOrigin = Routes.SITES
                                             nav.navigate(Routes.privateWindow()) { launchSingleTop = true }
                                         } finally {
                                             openingPrivate.set(false)
@@ -775,7 +800,7 @@ private fun PanelglassMain(
                         initialExternal = entry.arguments?.getString("ext") == "true",
                         initialPrivate = privateWindow,
                         initialResume = resuming,
-                        onBack = { nav.popBackStack() },
+                        onBack = { if (privateWindow) leavePrivate() else nav.popBackStack() },
                         onOpenKeySheet = { engine -> nav.navigate(Routes.settings(engine)) },
                     )
                     }
