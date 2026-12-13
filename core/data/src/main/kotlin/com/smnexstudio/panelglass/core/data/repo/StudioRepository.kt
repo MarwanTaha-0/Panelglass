@@ -226,7 +226,20 @@ class StudioRepository @Inject constructor(
             // belongs to this series only if all of them do, and folding in an entry that also holds another series'
             // pages would restore those into this one.
             .filter { (_, other) -> other.chapters.isNotEmpty() && other.chapters.all { it.chapter.mangaId == manga.id } }
-        for ((e, _) in merges) moveIn(e.dirs)
+        // Their folders are already inside the other entry's trash directory, so they are adopted from there rather
+        // than moved from the library: a move that looked in the library found nothing, and dropping the other entry
+        // then destroyed the only copy of those pages.
+        val adopted = ArrayList<String>()
+        for ((e, _) in merges) {
+            val step = files.adoptFromTrash(id, e.id, e.dirs)
+            adopted += step.moved
+            if (!step.complete) {
+                // Put what did move back where it came from before refusing: this entry's directory may be deleted by
+                // the refusal, and the other entry is the one that still lists these pages.
+                files.adoptFromTrash(e.id, id, adopted)
+                refuseDelete(id, moved, step.failed)
+            }
+        }
         for ((e, other) in merges) {
             snapshot = snapshot.merge(other)
             trash.delete(e.id)
@@ -270,7 +283,7 @@ class StudioRepository @Inject constructor(
         // larger than it said - tens of megabytes larger on a library's worth of entries.
         index += TrashEntry(
             id = id, kind = TrashKind.MANGA, title = manga.title, deletedAt = now, bytes = files.trashBytes(id),
-            pages = pageCount, chapters = snapshot.chapters.size, dirs = moved, cover = cover,
+            pages = pageCount, chapters = snapshot.chapters.size, dirs = (moved + adopted).distinct(), cover = cover,
         )
         settle(index)
     }
@@ -322,7 +335,20 @@ class StudioRepository @Inject constructor(
             // Every chapter it holds, as in [deleteMangaLocked]: an entry of pages taken from two chapters is this
             // chapter's only if it holds nothing else.
             .filter { (_, other) -> other.chapters.isNotEmpty() && other.chapters.all { it.chapter.id == chapter.id } }
-        for ((e, _) in merges) moveIn(e.dirs)
+        // Their folders are already inside the other entry's trash directory, so they are adopted from there rather
+        // than moved from the library: a move that looked in the library found nothing, and dropping the other entry
+        // then destroyed the only copy of those pages.
+        val adopted = ArrayList<String>()
+        for ((e, _) in merges) {
+            val step = files.adoptFromTrash(id, e.id, e.dirs)
+            adopted += step.moved
+            if (!step.complete) {
+                // Put what did move back where it came from before refusing: this entry's directory may be deleted by
+                // the refusal, and the other entry is the one that still lists these pages.
+                files.adoptFromTrash(e.id, id, adopted)
+                refuseDelete(id, moved, step.failed)
+            }
+        }
         for ((e, other) in merges) {
             snapshot = snapshot.merge(other)
             trash.delete(e.id)
@@ -341,7 +367,7 @@ class StudioRepository @Inject constructor(
         index += TrashEntry(
             id = id, kind = TrashKind.CHAPTER, title = dao.manga(chapter.mangaId)?.title.orEmpty(),
             number = chapter.number, chapterTitle = chapter.title, deletedAt = now, bytes = files.trashBytes(id),
-            pages = pageCount, dirs = moved, fromSweep = fromSweep,
+            pages = pageCount, dirs = (moved + adopted).distinct(), fromSweep = fromSweep,
         )
         settle(index)
     }
