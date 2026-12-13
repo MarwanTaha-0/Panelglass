@@ -888,6 +888,17 @@
     <string name="prefetch_why_unchecked">提前準備會先在此縮放比例下檢查該站點，目前尚未檢查。</string>
     <string name="prefetch_why_rejected">此站點已停用提前準備：在此縮放比例下，圖片與螢幕內容不一致。</string>
     <string name="prefetch_why_cannot_fetch">此站點無法提前準備：其頁面沒有可取得的圖片。</string>
+    <string name="prefetch_live_work">正在提前準備頁面。</string>
+    <string name="prefetch_live_start">開始翻譯後即可提前準備頁面。</string>
+    <string name="prefetch_live_check">正在檢查此網站能否提前準備…</string>
+    <string name="prefetch_live_read">正在尋找本章頁面…</string>
+    <string name="prefetch_live_no_images">找不到可準備的章節圖片。</string>
+    <string name="prefetch_live_no_current">無法辨識目前頁面的圖片。</string>
+    <string name="prefetch_live_end">本章沒有更多後續頁面。</string>
+    <string name="prefetch_live_wait">正在等待捲動和翻譯結束…</string>
+    <string name="prefetch_live_hidden_failed">隱藏視窗無法準備此網站的圖片。</string>
+    <string name="prefetch_live_failed">未能準備可用的頁面。</string>
+    <string name="prefetch_live_ready">後續頁面已準備好。</string>
     <string name="mihon_empty">這個資料夾裡沒有系列。請選取含有 local/ 和 downloads/ 的資料夾。</string>
     <string name="mihon_refresh">重新讀取</string>
     <string name="mihon_no_number">無編號</string>

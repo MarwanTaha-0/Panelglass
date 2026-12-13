@@ -317,7 +317,24 @@ class ReaderViewModel @Inject constructor(
      * Why prepare-ahead is not preparing anything, for the line under the reader's bar; null in a private window, which
      * prepares nothing by design and needs no explanation.
      */
-    val prefetchWhy = MutableStateFlow<PrefetchWhy?>(null)
+    private val prefetchWork = MutableStateFlow(PrefetchWhy.START_TRANSLATION)
+    private val prefetchNetworkAllowed = MutableStateFlow(true)
+    val prefetchWhy: StateFlow<PrefetchWhy?> = combine(settings, prefetchNetworkAllowed, prefetchWork, _ui) { s, allowed, work, ui ->
+        when {
+            privateWindow || ui.url.isBlank() -> null
+            s.readerPrefetch <= 0 -> PrefetchWhy.OFF_IN_SETTINGS
+            !allowed -> PrefetchWhy.NETWORK
+            else -> work
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private var prefetchPlan: Job? = null
+    private var prefetchProof: Job? = null
+    private data class PrefetchSample(val chapter: String, val cfg: TranslateConfig, val identity: String, val scale: Float, val text: String)
+    private var prefetchSample: PrefetchSample? = null
+
+    /** Local connectivity snapshot only; no network request. The UI calls it while the reader is visible. */
+    fun refreshPrefetchNetwork() { prefetchNetworkAllowed.value = prefetchMayRunNow() }
 
     /** Fetches a page image by its own identity, with the cookies this WebView session would send. */
     /** Built on first use only: with the switch off, no second WebView is ever created. */
@@ -354,6 +371,12 @@ class ReaderViewModel @Inject constructor(
     )
 
     private var fetchPreparedBitmap: suspend (String) -> Bitmap? = pageImages::fetch
+    private var renderPrepared: suspend (String, Int, Int) -> OffscreenRender? = { url, w, h -> offscreen.render(url, w, h) }
+
+    @VisibleForTesting
+    internal fun setPreparedRendererForTest(render: suspend (String, Int, Int) -> OffscreenRender?) {
+        renderPrepared = render
+    }
 
     @VisibleForTesting
     internal fun setPreparedBitmapFetcherForTest(fetch: suspend (String) -> Bitmap?) {
@@ -361,7 +384,6 @@ class ReaderViewModel @Inject constructor(
     }
 
     /** Set while a first-page check runs, so one page cannot start two of them. */
-    private var prefetchCheckRunning = false
 
     /**
      * The pages already prepared in this window, so a page is not translated twice while he scrolls back and forth.
@@ -411,29 +433,30 @@ class ReaderViewModel @Inject constructor(
      */
     val hiddenWindowOff = kotlinx.coroutines.flow.MutableStateFlow<Set<String>>(emptySet())
 
-    /** The config the queue translates with, set when a run starts. */
+    /** The queue starts with a validated image source and engine for this viewport. */
     private var prepareAheadCfg: TranslateConfig? = null
-
+    private var prepareAheadHiddenOnly = false
     private val prepareAhead = PrepareAheadQueue(
-        cached = { identity -> preparedPages.contains(identity) },
-        allowed = { prefetchMayRunNow() },
+        cached = { it in preparedPages },
+        allowed = {
+            val allowed = prefetchMayRunNow() && settings.value.readerPrefetch > 0
+            if (!allowed) refreshPrefetchNetwork()
+            allowed
+        },
         translate = { identity ->
-            val cfg = prepareAheadCfg
-            if (cfg != null) {
-                // His page first: a page prepared ahead waits while a viewport is being translated, and for a few
-                // seconds after a scroll, so it never holds the OCR recognizer the page he is reading is waiting on.
-                awaitViewportQuiet()
-                val whole = translateWholePageWithSource(identity, cfg)
-                // Marked once the page really came back, never before the call: the mark is what tells the queue there
-                // is nothing to do for this page, so a page that failed - or was cancelled halfway - was skipped for
-                // the rest of the session while the work it was marked for had been thrown away.
-                preparedPages += identity
-                // Kept by identity so the capture can recognise the page when he scrolls to it.
-                if (whole.drewHidden) hiddenPrepared += identity
-                // The patches are kept for the screen, not only written to the cache: a page that failed prepared
-                // nothing, and is left to the viewport path to translate as it always did.
-                if (whole.translated) preparedPatches.put(identity, whole.patches)
-                whole.lines
+            val cfg = checkNotNull(prepareAheadCfg)
+            awaitViewportQuiet()
+            if (prefetchMayRunNow() && settings.value.readerPrefetch > 0) {
+                prefetchWork.value = PrefetchWhy.PREPARING
+                val whole = translateWholePageWithSource(identity, cfg, hiddenOnly = prepareAheadHiddenOnly)
+                if (whole.translated) {
+                    preparedPages += identity
+                    if (whole.drewHidden) hiddenPrepared += identity
+                    preparedPatches.put(identity, whole.patches)
+                }
+                prefetchWork.value = if (whole.translated) PrefetchWhy.READY else PrefetchWhy.PAGE_FAILED
+            } else {
+                refreshPrefetchNetwork()
             }
         },
     )
@@ -448,102 +471,121 @@ class ReaderViewModel @Inject constructor(
     private fun prefetchMayRunNow(): Boolean =
         prefetchAllowed(settings.value.prefetchWifiOnly, currentPrefetchNetwork(context))
 
-    /**
-     * Checks, once per site, engine and zoom, whether this site's pages may be prepared ahead.
-     *
-     * Until the check agrees, the reader behaves exactly as it does today, so the first page of a site he has never
-     * read still shows the spinner once. That is the point of it: nothing unverified is ever drawn over his art.
-     */
-    private fun checkPrepareAheadOnce(cfg: TranslateConfig, c: ViewportCapture, page: PageResult) {
-        val host = runCatching { java.net.URI(_ui.value.url).host.orEmpty() }.getOrDefault("")
-        if (host.isBlank()) return
-        val key = hiddenWindowKey(host, cfg.engineId.name, c.scale)
-        fun dropAsk() { _hiddenWindowAsked.update { it - key } }
-        // A private window prepares nothing ahead. An existing check is different: it can finish, so keep the ask.
-        if (prefetchCheckRunning) return
-        // The proof waits for the same connection and setting as prepare-ahead itself.
-        if (privateWindow || settings.value.readerPrefetch <= 0 || !prefetchMayRunNow()) return dropAsk()
-        val identityVerdict = prefetchRecord.verdict(host, cfg.engineId.name, c.scale)
-        // A site already refused by the identity check never prefetches, so there is nothing left to prove for it.
-        if (identityVerdict == PrefetchVerdict.REJECTED) return dropAsk()
-        // The hidden-window path needs its own proof, once per site, engine and zoom.
-        val offscreenProofNeeded = key in hiddenWindowAsked.value &&
-            prefetchRecord.offscreenVerdict(host, cfg.engineId.name, c.scale) == PrefetchVerdict.UNCHECKED
-        if (identityVerdict != PrefetchVerdict.UNCHECKED && !offscreenProofNeeded) return dropAsk()
-        val identity = identityAtViewportCentre(c) ?: return dropAsk()
-        if (pageImageUrl(identity) == null) return dropAsk()
-        val viewportText = page.contextPairs.joinToString(" ") { it.translation }
-        if (viewportText.isBlank()) return dropAsk()
-        prefetchCheckRunning = true
-        if (offscreenProofNeeded) hiddenWindowTesting.value = key
-        viewModelScope.launch {
-            try {
-                var drewHidden = false
-                val result = PrefetchCheck(
-                    // With the switch on, the hidden window is what supplies the image, so a fetch that would fail says
-                    // nothing about whether this path works; the render reports for itself.
-                    fetch = { id -> if (offscreenProofNeeded) true else pageImages.fetch(id) != null },
-                    translateWhole = { id ->
-                        val whole = translateWholePageWithSource(id, cfg)
-                        drewHidden = whole.drewHidden
-                        whole.lines
-                    },
-                ).run(host, identity, viewportText)
-                if (identityVerdict == PrefetchVerdict.UNCHECKED) {
-                    // "There is nothing here to fetch" is its own answer: it is the one case where the reader can
-                    // offer to draw the page in a hidden window, so it must not be filed as a disagreement.
-                    if (result.reason == "no-image") {
-                        prefetchRecord.recordNoFetch(host, cfg.engineId.name, c.scale)
+    /** Run the requested hidden proof independently of identity trust; never prove it using a direct fetch. */
+    private fun prepareAfterViewport(cfg: TranslateConfig, current: String?, scale: Float, viewportText: String? = null) {
+        if (privateWindow || scanRunning || pageText.hidden.value) return
+        refreshPrefetchNetwork()
+        if (settings.value.readerPrefetch <= 0 || !prefetchNetworkAllowed.value) return
+        val view = web ?: return
+        val chapter = _ui.value.url
+        val host = runCatching { java.net.URI(chapter).host.orEmpty() }.getOrDefault("")
+        if (host.isBlank()) { prefetchWork.value = PrefetchWhy.NO_CHAPTER_IMAGES; return }
+        val engine = cfg.engineId.name
+        val scaleKey = prefetchScaleKey(scale)
+        val key = hiddenWindowKey(host, engine, scale)
+        val identity = prefetchRecord.verdict(host, engine, scale)
+        val noFetch = prefetchCannotFetch(settings.value.prefetchChecks, host, engine, scale)
+        val hidden = prefetchRecord.offscreenVerdict(host, engine, scale)
+        val hiddenReady = hidden == PrefetchVerdict.TRUSTED && key !in hiddenWindowOff.value
+        val hiddenRequested = key in hiddenWindowAsked.value && hidden == PrefetchVerdict.UNCHECKED
+        val useHidden = hiddenReady && noFetch
+        if (current != null && !viewportText.isNullOrBlank()) {
+            prefetchSample = PrefetchSample(chapter, cfg, current, scale, viewportText)
+        }
+        fun stillHere() = web === view && _ui.value.url == chapter && _ui.value.config == cfg &&
+            prefetchScaleKey(_zoom.value) == scaleKey && _screen.value.active && !pageText.hidden.value
+
+        if (prefetchProof?.isActive == true) {
+            prefetchWork.value = PrefetchWhy.CHECK_PENDING
+            return
+        }
+        if (hiddenRequested || (identity == PrefetchVerdict.UNCHECKED && !useHidden)) {
+            if (current == null) { prefetchWork.value = PrefetchWhy.NO_CURRENT_IMAGE; return }
+            if (pageImageUrl(current) == null) {
+                prefetchWork.value = PrefetchWhy.CANNOT_FETCH
+                return
+            }
+            if (viewportText.isNullOrBlank()) { prefetchWork.value = PrefetchWhy.UNCHECKED; return }
+            prefetchWork.value = PrefetchWhy.CHECK_PENDING
+            if (hiddenRequested) hiddenWindowTesting.value = key
+            prefetchProof = viewModelScope.launch {
+                try {
+                    val proof = PrefetchCheck(
+                        fetch = { id ->
+                            if (hiddenRequested) true else fetchPreparedBitmap(id)?.let { it.recycle(); true } ?: false
+                        },
+                        translateWhole = { id -> translateWholePageWithSource(id, cfg, hiddenOnly = hiddenRequested, directOnly = !hiddenRequested).lines },
+                    ).run(host, current, viewportText)
+                    if (!stillHere()) return@launch
+                    if (hiddenRequested) {
+                        prefetchRecord.recordOffscreen(host, engine, scale, proof.agrees)
+                        _hiddenWindowAsked.update { it - key }
+                    } else if (proof.reason == "no-image" || proof.reason == "fetch-failed") {
+                        prefetchRecord.recordNoFetch(host, engine, scale)
                     } else {
-                        prefetchRecord.record(host, cfg.engineId.name, c.scale, result.agrees)
+                        prefetchRecord.record(host, engine, scale, proof.agrees)
                     }
+                    logPrefetchVerdict(host, engine, scale, proof.agrees, proof.agreement, 1)
+                    if (!stillHere()) return@launch
+                    if (proof.agrees) {
+                        planAhead(view, chapter, cfg, current, hiddenOnly = hiddenRequested)
+                    } else {
+                        prefetchWork.value = when {
+                            hiddenRequested -> PrefetchWhy.HIDDEN_FAILED
+                            proof.reason == "no-image" || proof.reason == "fetch-failed" -> PrefetchWhy.CANNOT_FETCH
+                            else -> PrefetchWhy.REJECTED
+                        }
+                    }
+                } finally {
+                    if (hiddenRequested) hiddenWindowTesting.value = null
                 }
-                // The proof runs once per site and config, so a path that could not even produce an image for it is
-                // answered here too: otherwise every page below the screen would pay for another hidden render that
-                // never helps, and the fetch is what he already has.
-                if (drewHidden) {
-                    prefetchRecord.recordOffscreen(host, cfg.engineId.name, c.scale, result.agrees)
-                } else if (offscreenProofNeeded) {
-                    prefetchRecord.recordOffscreen(host, cfg.engineId.name, c.scale, agrees = false)
-                }
-                logPrefetchVerdict(host, cfg.engineId.name, c.scale, result.agrees, result.agreement, 1)
-            } finally {
-                prefetchCheckRunning = false
-                hiddenWindowTesting.value = null
+            }
+            return
+        }
+        if (identity == PrefetchVerdict.TRUSTED || useHidden) {
+            if (current == null) { prefetchWork.value = PrefetchWhy.NO_CURRENT_IMAGE; return }
+            planAhead(view, chapter, cfg, current, hiddenOnly = useHidden)
+            return
+        }
+        prefetchWork.value = when {
+            noFetch && hidden == PrefetchVerdict.REJECTED -> PrefetchWhy.HIDDEN_FAILED
+            noFetch -> PrefetchWhy.CANNOT_FETCH
+            else -> PrefetchWhy.REJECTED
+        }
+    }
+
+    private fun planAhead(view: WebView, chapter: String, cfg: TranslateConfig, current: String, hiddenOnly: Boolean) {
+        prefetchPlan?.cancel()
+        val scrollAt = lastScrollAt
+        prefetchWork.value = PrefetchWhy.READING_CHAPTER
+        prefetchPlan = viewModelScope.launch {
+            val pages = chapterPageKeysFor(view)
+            if (web !== view || _ui.value.url != chapter || _ui.value.config != cfg || lastScrollAt != scrollAt ||
+                !_screen.value.active || pageText.hidden.value) return@launch
+            refreshPrefetchNetwork()
+            val limit = settings.value.readerPrefetch
+            if (limit <= 0 || !prefetchNetworkAllowed.value) return@launch
+            val at = pages.indexOf(current)
+            prefetchWork.value = when {
+                pages.isEmpty() -> PrefetchWhy.NO_CHAPTER_IMAGES
+                at < 0 -> PrefetchWhy.NO_CURRENT_IMAGE
+                at == pages.lastIndex -> PrefetchWhy.NO_PAGES_LEFT
+                prepareAhead.pagesBelow(pages, current, limit).isEmpty() -> PrefetchWhy.READY
+                else -> PrefetchWhy.WAITING_FOR_SCROLL
+            }
+            if (prefetchWork.value == PrefetchWhy.WAITING_FOR_SCROLL) {
+                prepareAheadCfg = cfg
+                prepareAheadHiddenOnly = hiddenOnly
+                prepareAhead.start(viewModelScope, chapter, pages, current, limit)
             }
         }
     }
 
-    /**
-     * Prepares the pages below the screen, but only for a site whose check agreed.
-     *
-     * A site that has not passed, or that failed, gets nothing from here: its reader is exactly what it is today. The
-     * run is re-aimed at what is below the screen on every translation and cancelled when he leaves the chapter or the
-     * site, so it can never be working on pages he has moved away from.
-     */
-    private fun prepareAheadIfTrusted(cfg: TranslateConfig, c: ViewportCapture) {
-        // The same rule as the check: a private window translates what is on screen and nothing else.
-        if (privateWindow) {
-            prefetchWhy.value = null
-            return
-        }
-        val limit = settings.value.readerPrefetch
-        val host = runCatching { java.net.URI(_ui.value.url).host.orEmpty() }.getOrDefault("")
-        val verdict = if (host.isBlank()) PrefetchVerdict.UNCHECKED
-        else prefetchRecord.verdict(host, cfg.engineId.name, c.scale)
-        val cannotFetch = host.isNotBlank() &&
-            com.smnexstudio.panelglass.core.model.prefetchCannotFetch(settings.value.prefetchChecks, host, cfg.engineId.name, c.scale)
-        val why = prefetchReason(limit, prefetchMayRunNow(), verdict, cannotFetch)
-        prefetchWhy.value = why
-        if (why != PrefetchWhy.PREPARING) return
-        val current = identityAtViewportCentre(c) ?: return
-        val view = web ?: return
-        viewModelScope.launch {
-            val pages = chapterPageKeysFor(view)
-            if (pages.isEmpty()) return@launch
-            prepareAheadCfg = cfg
-            prepareAhead.start(viewModelScope, chapter = _ui.value.url, pages = pages, current = current, limit = limit)
-        }
+    private fun cancelPrefetch() {
+        prepareAhead.cancel()
+        prefetchPlan?.cancel(); prefetchPlan = null
+        prefetchProof?.cancel(); prefetchProof = null
+        prefetchSample = null
     }
 
     /**
@@ -554,7 +596,7 @@ class ReaderViewModel @Inject constructor(
         val url = _ui.value.url
         chapterKeys.get(url, now())?.let { return it }
         val keys = chapterPageKeys(view)
-        chapterKeys.put(url, keys, now())
+        if (keys.isNotEmpty()) chapterKeys.put(url, keys, now())
         return keys
     }
 
@@ -598,8 +640,14 @@ class ReaderViewModel @Inject constructor(
         translateWholePageWithSource(identity, cfg).lines
 
     /** [translateWholePage], with what the run produced: whether the image was drawn in a hidden window, its patches. */
-    private suspend fun translateWholePageWithSource(identity: String, cfg: TranslateConfig): WholePage {
-        val image = pageImage(identity) ?: return WholePage(emptyList(), false, emptyList(), false)
+    private suspend fun translateWholePageWithSource(
+        identity: String, cfg: TranslateConfig, hiddenOnly: Boolean = false, directOnly: Boolean = false,
+    ): WholePage {
+        val image = when {
+            hiddenOnly -> hiddenPageImage(identity)
+            directOnly -> fetchPreparedBitmap(identity)?.let { PageImage(it, drawnHidden = false) }
+            else -> pageImage(identity)
+        } ?: return WholePage(emptyList(), false, emptyList(), false)
         val bitmap = image.bitmap
         return try {
             // The reader keeps the setting's own answer (Settings › Languages & notes › Sound effects). A private
@@ -627,17 +675,18 @@ class ReaderViewModel @Inject constructor(
      * A render that cannot be used costs one fallback and nothing else, which is the whole point of the switch being
      * his: on a site where the hidden window does not help, the reader is what it is today.
      */
+    private suspend fun hiddenPageImage(identity: String): PageImage? {
+        val url = pageImageUrl(identity) ?: return null
+        val size = withContext(Dispatchers.Main) { web?.let { it.width to it.height } } ?: return null
+        if (size.first <= 0 || size.second <= 0) return null
+        val render = renderPrepared(url, size.first, size.second) ?: return null
+        if (offscreenRenderUsable(identity, render.visibility, render.text)) return PageImage(render.bitmap, drawnHidden = true)
+        render.bitmap.recycle()
+        return null
+    }
+
     private suspend fun pageImage(identity: String): PageImage? {
-        if (offscreenProvenHere()) {
-            val size = withContext(Dispatchers.Main) { web?.let { it.width to it.height } }
-            if (size != null && size.first > 0 && size.second > 0) {
-                val render = offscreen.render(identity, size.first, size.second)
-                if (render != null && offscreenRenderUsable(identity, render.visibility, render.text)) {
-                    return PageImage(render.bitmap, drawnHidden = true)
-                }
-                render?.bitmap?.recycle()
-            }
-        }
+        if (offscreenProvenHere()) hiddenPageImage(identity)?.let { return it }
         return fetchPreparedBitmap(identity)?.let { PageImage(it, drawnHidden = false) }
     }
 
@@ -707,7 +756,16 @@ class ReaderViewModel @Inject constructor(
             // Proven and off: back on with no second proof, because this site, engine and zoom already passed it.
             proven && off -> hiddenWindowOff.value = hiddenWindowOff.value - key
             // Nothing proven here yet: the tap is the ask, and the proof runs on the next translation.
-            else -> _hiddenWindowAsked.update { it + key }
+            else -> {
+                _hiddenWindowAsked.update { it + key }
+                prefetchWork.value = PrefetchWhy.CHECK_PENDING
+                val sample = prefetchSample?.takeIf {
+                    it.chapter == _ui.value.url && it.cfg == _ui.value.config &&
+                        prefetchScaleKey(it.scale) == prefetchScaleKey(_zoom.value)
+                }
+                if (sample != null) prepareAfterViewport(sample.cfg, sample.identity, sample.scale, sample.text)
+                else if (_screen.value.active) translateViewport()
+            }
         }
     }
 
@@ -835,7 +893,8 @@ class ReaderViewModel @Inject constructor(
     }
 
     fun stopScreen() {
-        prepareAhead.cancel()
+        cancelPrefetch()
+        prefetchWork.value = PrefetchWhy.START_TRANSLATION
         forgetPrepared()
         cancelScan(restore = false)
         holdPage = false
@@ -853,6 +912,7 @@ class ReaderViewModel @Inject constructor(
      * kept in CSS pixels); a settled new viewport is translated.
      */
     fun onScroll(x: Int, y: Int, scale: Float) {
+        if (_scroll.value != Pair(x, y) || _zoom.value != scale) prefetchSample = null
         _scroll.value = Pair(x, y)
         lastScrollAt = now()
         val zoomed = abs(scale - _zoom.value) > ZOOM_EPSILON
@@ -919,9 +979,10 @@ class ReaderViewModel @Inject constructor(
     private fun translateViewport() {
         val cfg = _ui.value.config ?: return
         val cap = capture ?: return
-        // His page comes first: a page prepared ahead that is in flight is stopped here, so it cannot hold the OCR
-        // recognizer this viewport is about to need. prepareAheadIfTrusted starts it again when this one is done.
+        // Give the visible page first use of OCR and discard the old attempt to list chapter images.
         prepareAhead.cancel()
+        prefetchPlan?.cancel()
+        prefetchWork.value = if (prefetchProof?.isActive == true) PrefetchWhy.CHECK_PENDING else PrefetchWhy.WAITING_FOR_SCROLL
         screenJob?.cancel()
         screenJob = viewModelScope.launch { translateViewportOnce(followUps = true) }
     }
@@ -950,6 +1011,7 @@ class ReaderViewModel @Inject constructor(
         _screen.update { it.copy(working = true, error = null, failure = null) }
         val c = cap()
         if (c == null) {
+            prefetchWork.value = PrefetchWhy.PAGE_FAILED
             _screen.update { it.copy(working = false, error = context.getString(UiR.string.reader_capture_failed)) }
             return StepOutcome(false)
         }
@@ -965,6 +1027,7 @@ class ReaderViewModel @Inject constructor(
         // Everything on screen was translated ahead of him: draw what the queue kept, and pay for nothing.
         val prepared = drawPrepared(c, cfg.engineId)
         if (prepared.complete) {
+            val identity = identityAtViewportCentre(c)
             c.bitmap.recycle()
             _screen.update { it.copy(working = false, error = null, failure = null) }
             // The prepared page covers the whole viewport, so nothing is waiting at its edge to be read later.
@@ -972,7 +1035,7 @@ class ReaderViewModel @Inject constructor(
             layoutNow = c.layoutNow ?: layoutNow
             if (followUps && followUpWanted(c.pending, c.unpatched)) recaptureWhenLoaded(c)
             // The queue carries on from here: the page it just served is cached, so it moves to the next one.
-            prepareAheadIfTrusted(cfg, c)
+            prepareAfterViewport(cfg, identity, c.scale)
             return StepOutcome(captured = true, pending = c.pending, pendingNow = c.pendingNow)
         }
         _screen.update { it.copy(working = true, error = null, failure = null) }
@@ -1038,12 +1101,13 @@ class ReaderViewModel @Inject constructor(
                     if (!hiddenServed.value && c.imageKeys.any { it.isNotBlank() && hiddenPrepared.contains(it) }) {
                         hiddenServed.value = true
                     }
-                    checkPrepareAheadOnce(cfg, c, page)
-                    prepareAheadIfTrusted(cfg, c)
+                    prepareAfterViewport(cfg, identityAtViewportCentre(c), c.scale,
+                        page.contextPairs.joinToString(" ") { it.translation })
                 },
                 onFailure = { e ->
                     val f = (e as? EngineException)?.failure
                     failure = f
+                    prefetchWork.value = PrefetchWhy.PAGE_FAILED
                     _screen.update { it.copy(working = false, error = screenError(f), failure = f) }
                 },
             )
@@ -1299,7 +1363,7 @@ class ReaderViewModel @Inject constructor(
                 if (!hidden) return@collect
                 loadedJob?.cancel()
                 loadedJob = null
-                prepareAhead.cancel()
+                cancelPrefetch()
             }
         }
     }
@@ -1534,6 +1598,8 @@ class ReaderViewModel @Inject constructor(
 
     /** Layout changed underneath (new page): forget page-space patches; the next settle re-translates. */
     fun clearScreenPatches() {
+        cancelPrefetch()
+        prefetchWork.value = PrefetchWhy.START_TRANSLATION
         cancelScan(restore = false)
         holdPage = false
         screenJob?.cancel()
@@ -1701,6 +1767,7 @@ class ReaderViewModel @Inject constructor(
         privateWindow: Boolean = false,
     ) {
         this.privateWindow = privateWindow
+        refreshPrefetchNetwork()
         pinnedSiteId = siteId
         web?.takeIf { it !== webView }?.destroy()
         web = webView

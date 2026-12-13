@@ -936,6 +936,17 @@
     <string name="prefetch_why_unchecked">Предварительная подготовка начинается после проверки сайта при этом масштабе. Проверки ещё не было.</string>
     <string name="prefetch_why_rejected">На этом сайте предварительная подготовка выключена: изображения не совпали с экраном при этом масштабе.</string>
     <string name="prefetch_why_cannot_fetch">На этом сайте предварительная подготовка невозможна: на страницах нет изображений для загрузки.</string>
+    <string name="prefetch_live_work">Подготовка следующих страниц.</string>
+    <string name="prefetch_live_start">Запустите перевод, чтобы подготовить следующие страницы.</string>
+    <string name="prefetch_live_check">Проверяем возможность подготовки на этом сайте…</string>
+    <string name="prefetch_live_read">Ищем страницы этой главы…</string>
+    <string name="prefetch_live_no_images">В главе не найдены изображения для подготовки.</string>
+    <string name="prefetch_live_no_current">Не удалось определить изображение текущей страницы.</string>
+    <string name="prefetch_live_end">В этой главе больше нет страниц.</string>
+    <string name="prefetch_live_wait">Ждём завершения прокрутки и перевода…</string>
+    <string name="prefetch_live_hidden_failed">Скрытое окно не смогло подготовить изображения этого сайта.</string>
+    <string name="prefetch_live_failed">Не удалось подготовить страницу для показа.</string>
+    <string name="prefetch_live_ready">Следующие страницы готовы.</string>
     <string name="mihon_empty">В этой папке нет серий. Выберите ту, в которой есть local/ и downloads/.</string>
     <string name="mihon_refresh">Сканировать снова</string>
     <string name="mihon_no_number">Без номера</string>

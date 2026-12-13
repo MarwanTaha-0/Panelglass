@@ -138,6 +138,64 @@ class ReaderPrepareAheadStopsOnStopTest {
         )
     }
 
+    @Test
+    fun aNoFetchSiteCanProveTheRequestedHiddenRendererAndPrepareItsNextPage() {
+        val url = "https://comics.example/series/chapter"
+        val pages = listOf("https://comics.example/one.png", "https://comics.example/two.png")
+        runBlocking {
+            rig.settings.setLanguages(Lang.JA, Lang.EN)
+            rig.settings.setReaderEngine(EngineId.QWEN15_LOCAL)
+            rig.settings.setPrefetchWifiOnly(false)
+            rig.settings.setReaderPrefetch(1)
+            rig.settings.setNoFetchVerdict("comics.example", EngineId.QWEN15_LOCAL.name, 1f)
+        }
+        val vm = rig.vm()
+        vm.now = { main.scheduler.currentTime }
+        val rendered = mutableListOf<String>()
+        var directFetches = 0
+        val letProofFinish = CompletableDeferred<Unit>()
+        vm.setPreparedBitmapFetcherForTest { directFetches++; null }
+        vm.setPreparedRendererForTest { address, _, _ ->
+            rendered += address
+            if (address == pages[0]) letProofFinish.await()
+            OffscreenRender(readerBubblePage(600, 900, Color.rgb(160, 160, 160)), "visible", "image")
+        }
+        val view = ChapterPagesWebView(context, pages).apply { layout(0, 0, 600, 900) }
+        vm.attach(view, url)
+        pumpUntil("reader configuration") { vm.ui.value.config?.engineId == EngineId.QWEN15_LOCAL }
+        vm.startScreen { capture(pages[0]) }
+        pumpUntil("the offer for the no-fetch site") { vm.prefetchWhy.value == PrefetchWhy.CANNOT_FETCH }
+        vm.askHiddenWindow()
+        pumpUntil("the first hidden render to enter its proof") { rendered == listOf(pages[0]) }
+        assertEquals(PrefetchWhy.CHECK_PENDING, vm.prefetchWhy.value)
+        letProofFinish.complete(Unit)
+        pumpUntil("the next page to be prepared without scrolling again") {
+            rendered == pages && vm.prefetchWhy.value == PrefetchWhy.READY
+        }
+        assertEquals(0, directFetches)
+        assertTrue(vm.settings.value.prefetchChecks.any { it.endsWith("|offscreen-pass") })
+    }
+
+    @Test
+    fun chapterImagesMissingAndLastPageGetDifferentStatus() {
+        runBlocking {
+            rig.settings.setLanguages(Lang.JA, Lang.EN)
+            rig.settings.setReaderEngine(EngineId.QWEN15_LOCAL)
+            rig.settings.setPrefetchWifiOnly(false)
+            rig.settings.setPrefetchVerdict("comics.example", EngineId.QWEN15_LOCAL.name, 1f, agrees = true)
+        }
+        val vm = rig.vm()
+        val last = "https://comics.example/last.png"
+        val view = ChapterPagesWebView(context, emptyList())
+        vm.attach(view, "https://comics.example/chapter")
+        pumpUntil("reader configuration") { vm.ui.value.config?.engineId == EngineId.QWEN15_LOCAL }
+        vm.startScreen { capture(last) }
+        pumpUntil("the no-images explanation") { vm.prefetchWhy.value == PrefetchWhy.NO_CHAPTER_IMAGES }
+        view.pages = listOf(last)
+        vm.startScreen { capture(last) }
+        pumpUntil("the last-page explanation") { vm.prefetchWhy.value == PrefetchWhy.NO_PAGES_LEFT }
+    }
+
     /** The screen's snapshot of the viewport: one page image filling it, and the address that image has on the page. */
     private fun capture(identity: String) = ViewportCapture(
         bitmap = readerBubblePage(600, 900),
@@ -171,7 +229,7 @@ class ReaderPrepareAheadStopsOnStopTest {
      * The queue asks the page for the chapter's image addresses (`__mt.chapterPages()`) and reads the reply as the JSON
      * string literal of a JSON array, which is what a WebView hands back; this answers the same way.
      */
-    private class ChapterPagesWebView(context: Context, private val pages: List<String>) : WebView(context) {
+    private class ChapterPagesWebView(context: Context, var pages: List<String>) : WebView(context) {
         override fun evaluateJavascript(script: String, callback: ValueCallback<String>?) {
             if (script.contains("chapterPages")) {
                 callback?.onReceiveValue(JSONObject.quote(JSONArray(pages).toString()))

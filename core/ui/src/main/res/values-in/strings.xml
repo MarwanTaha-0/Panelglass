@@ -888,6 +888,17 @@
     <string name="prefetch_why_unchecked">Persiapan awal dimulai setelah situs ini diperiksa pada zoom ini. Belum diperiksa.</string>
     <string name="prefetch_why_rejected">Persiapan awal nonaktif di situs ini: gambarnya tidak cocok dengan layar pada zoom ini.</string>
     <string name="prefetch_why_cannot_fetch">Persiapan awal tidak bisa berjalan di situs ini: halamannya tidak punya gambar untuk diambil.</string>
+    <string name="prefetch_live_work">Menyiapkan halaman berikutnya.</string>
+    <string name="prefetch_live_start">Mulai terjemahan untuk menyiapkan halaman berikutnya.</string>
+    <string name="prefetch_live_check">Memeriksa persiapan halaman di situs ini…</string>
+    <string name="prefetch_live_read">Mencari halaman bab ini…</string>
+    <string name="prefetch_live_no_images">Tidak ada gambar bab yang dapat disiapkan.</string>
+    <string name="prefetch_live_no_current">Gambar halaman saat ini tidak dapat dikenali.</string>
+    <string name="prefetch_live_end">Tidak ada halaman lagi dalam bab ini.</string>
+    <string name="prefetch_live_wait">Menunggu guliran dan terjemahan selesai…</string>
+    <string name="prefetch_live_hidden_failed">Jendela tersembunyi tidak dapat menyiapkan gambar di situs ini.</string>
+    <string name="prefetch_live_failed">Halaman tidak dapat disiapkan untuk digunakan.</string>
+    <string name="prefetch_live_ready">Halaman berikutnya sudah siap.</string>
     <string name="mihon_empty">Tidak ada seri di folder ini. Pilih folder yang berisi local/ dan downloads/.</string>
     <string name="mihon_refresh">Baca ulang</string>
     <string name="mihon_no_number">Tanpa nomor</string>

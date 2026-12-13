@@ -888,6 +888,17 @@
     <string name="prefetch_why_unchecked">先読みの準備は、このズームでこのサイトを確認したあとに始まります。まだ確認していません。</string>
     <string name="prefetch_why_rejected">このサイトでは先読みの準備はオフです：このズームでは画像が画面と一致しませんでした。</string>
     <string name="prefetch_why_cannot_fetch">このサイトでは先読みの準備を実行できません：ページに取得できる画像がありません。</string>
+    <string name="prefetch_live_work">次のページを準備中です。</string>
+    <string name="prefetch_live_start">次のページを準備するには翻訳を開始してください。</string>
+    <string name="prefetch_live_check">このサイトで先読み準備ができるか確認中…</string>
+    <string name="prefetch_live_read">この章のページを検索中…</string>
+    <string name="prefetch_live_no_images">準備できる章の画像が見つかりません。</string>
+    <string name="prefetch_live_no_current">現在のページ画像を特定できませんでした。</string>
+    <string name="prefetch_live_end">この章には次のページがありません。</string>
+    <string name="prefetch_live_wait">スクロールと翻訳の終了を待っています…</string>
+    <string name="prefetch_live_hidden_failed">非表示ウィンドウでこのサイトの画像を準備できませんでした。</string>
+    <string name="prefetch_live_failed">ページを利用できる状態まで準備できませんでした。</string>
+    <string name="prefetch_live_ready">次のページの準備ができました。</string>
     <string name="mihon_empty">このフォルダにシリーズはありません。local/ と downloads/ があるフォルダを選んでください。</string>
     <string name="mihon_refresh">再読み取り</string>
     <string name="mihon_no_number">番号なし</string>

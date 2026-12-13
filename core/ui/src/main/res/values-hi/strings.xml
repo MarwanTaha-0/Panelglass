@@ -904,6 +904,17 @@
     <string name="prefetch_why_unchecked">अग्रिम तैयारी इस ज़ूम पर साइट की जाँच के बाद शुरू होती है। अभी जाँच नहीं हुई।</string>
     <string name="prefetch_why_rejected">इस साइट पर अग्रिम तैयारी बंद है: इस ज़ूम पर इसकी तस्वीरें स्क्रीन से मेल नहीं खातीं।</string>
     <string name="prefetch_why_cannot_fetch">इस साइट पर अग्रिम तैयारी नहीं चल सकती: इसके पृष्ठों में लाने के लिए कोई तस्वीर नहीं है।</string>
+    <string name="prefetch_live_work">आगे के पन्ने तैयार हो रहे हैं।</string>
+    <string name="prefetch_live_start">आगे के पन्ने तैयार करने के लिए अनुवाद शुरू करें।</string>
+    <string name="prefetch_live_check">इस साइट के लिए अग्रिम तैयारी की जाँच हो रही है…</string>
+    <string name="prefetch_live_read">इस अध्याय के पन्ने खोजे जा रहे हैं…</string>
+    <string name="prefetch_live_no_images">तैयारी के लिए अध्याय की कोई तस्वीर नहीं मिली।</string>
+    <string name="prefetch_live_no_current">मौजूदा पन्ने की तस्वीर पहचानी नहीं जा सकी।</string>
+    <string name="prefetch_live_end">इस अध्याय में आगे कोई पन्ना नहीं है।</string>
+    <string name="prefetch_live_wait">स्क्रॉल और अनुवाद रुकने का इंतज़ार है…</string>
+    <string name="prefetch_live_hidden_failed">छिपी विंडो इस साइट की तस्वीरें तैयार नहीं कर सकी।</string>
+    <string name="prefetch_live_failed">पन्ना इस्तेमाल के लिए तैयार नहीं हो सका।</string>
+    <string name="prefetch_live_ready">आगे के पन्ने तैयार हैं।</string>
     <string name="mihon_empty">इस फ़ोल्डर में कोई सीरीज़ नहीं है। वह फ़ोल्डर चुनें जिसमें local/ और downloads/ हों।</string>
     <string name="mihon_refresh">फिर से पढ़ें</string>
     <string name="mihon_no_number">बिना नंबर</string>

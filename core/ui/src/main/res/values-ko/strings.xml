@@ -888,6 +888,17 @@
     <string name="prefetch_why_unchecked">미리 준비는 이 배율에서 이 사이트를 확인한 뒤 시작합니다. 아직 확인하지 않았습니다.</string>
     <string name="prefetch_why_rejected">이 사이트에서는 미리 준비가 꺼져 있습니다: 이 배율에서 이미지가 화면과 일치하지 않았습니다.</string>
     <string name="prefetch_why_cannot_fetch">이 사이트에서는 미리 준비를 할 수 없습니다: 페이지에 가져올 이미지가 없습니다.</string>
+    <string name="prefetch_live_work">다음 페이지를 준비하는 중입니다.</string>
+    <string name="prefetch_live_start">다음 페이지를 준비하려면 번역을 시작하세요.</string>
+    <string name="prefetch_live_check">이 사이트에서 미리 준비할 수 있는지 확인 중…</string>
+    <string name="prefetch_live_read">이 챕터의 페이지를 찾는 중…</string>
+    <string name="prefetch_live_no_images">준비할 챕터 이미지가 없습니다.</string>
+    <string name="prefetch_live_no_current">현재 페이지 이미지를 찾을 수 없습니다.</string>
+    <string name="prefetch_live_end">이 챕터에 남은 페이지가 없습니다.</string>
+    <string name="prefetch_live_wait">스크롤과 번역이 끝나기를 기다리는 중…</string>
+    <string name="prefetch_live_hidden_failed">숨은 창에서 이 사이트의 이미지를 준비하지 못했습니다.</string>
+    <string name="prefetch_live_failed">사용할 수 있는 페이지를 준비하지 못했습니다.</string>
+    <string name="prefetch_live_ready">다음 페이지가 준비되었습니다.</string>
     <string name="mihon_empty">이 폴더에 시리즈가 없습니다. local/과 downloads/가 있는 폴더를 선택하세요.</string>
     <string name="mihon_refresh">다시 읽기</string>
     <string name="mihon_no_number">번호 없음</string>
