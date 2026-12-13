@@ -54,7 +54,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavOptionsBuilder
 import androidx.navigation.NavType
@@ -553,28 +552,11 @@ private fun PanelglassMain(
     /** Leaving the private window: back to the tab it was opened from, or a plain pop when that tab is not on the stack. */
     val leavePrivate: () -> Unit = {
         val origin = privateOrigin
-        val entry = origin?.let { o -> nav.currentBackStack.value.lastOrNull { it.destination.route == o } }
-        if (entry != null) nav.popBackStack(entry.destination.id, inclusive = false) else nav.popBackStack()
+        nav.exitPrivateWindow(origin)
         privateOrigin = null
     }
 
-    val stackRoutes: () -> List<String> = { nav.currentBackStack.value.mapNotNull { it.destination.route } }
-    val onTab: (String) -> Unit = { r ->
-        // Answered by [tabTap], so the three cases are the same ones the test covers: already there is nothing, a tab
-        // whose screen is under the top is gone back to (Settings opened from a Studio chapter's "Change"), and
-        // anything else is opened. A tab already on top used to be opened again, and a re-open of the tab showing does
-        // nothing visible: that was the tap the bar swallowed.
-        when (val tap = tabTap(stackRoutes(), r)) {
-            TabTap.AlreadyThere -> Unit
-            is TabTap.BackTo -> {
-                val entry = nav.currentBackStack.value.lastOrNull { it.destination.route == tap.route }
-                if (entry != null) nav.popBackStack(entry.destination.id, inclusive = false)
-            }
-            TabTap.Open -> nav.navigate(if (r == "settings") Routes.settings() else r) {
-                popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true
-            }
-        }
-    }
+    val onTab: (String) -> Unit = nav::selectPanelglassTab
 
     Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         AnimatedVisibility(
@@ -644,7 +626,7 @@ private fun PanelglassMain(
                                         try {
                                             if (!PrivateWindowSession.open(url)) preparePrivateWindow()
                                             privateOrigin = Routes.SITES
-                                            nav.navigate(Routes.privateWindow()) { launchSingleTop = true }
+                                            nav.openPrivateWindow()
                                         } finally {
                                             openingPrivate.set(false)
                                         }

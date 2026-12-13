@@ -1,4 +1,5 @@
 app com.smnexstudio.panelglass.TabTapTest
+app com.smnexstudio.panelglass.PrivateWindowNavigationTest
 core:ui com.smnexstudio.panelglass.core.ui.StringParityTest
 core:ui com.smnexstudio.panelglass.core.ui.PillNavBarLayoutTest
 core:data com.smnexstudio.panelglass.core.data.backup.AppBackupTest
@@ -6,6 +7,7 @@ core:data com.smnexstudio.panelglass.core.data.backup.BackupRoundTripTest
 core:data com.smnexstudio.panelglass.core.data.source.TreeGrantTest
 core:data com.smnexstudio.panelglass.core.data.studio.StudioTrashTest
 feature:browser com.smnexstudio.panelglass.feature.browser.PrefetchWhyTest
+feature:browser com.smnexstudio.panelglass.feature.browser.PrivateReaderHistoryTest
 feature:settings com.smnexstudio.panelglass.feature.settings.SettingsBackupTest
 feature:studio com.smnexstudio.panelglass.feature.studio.source.MihonScanFailureTest
 feature:studio com.smnexstudio.panelglass.feature.studio.source.SystemSourceTreeTest
