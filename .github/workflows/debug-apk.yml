@@ -21,10 +21,11 @@ permissions:
   contents: read
 
 concurrency:
-  # The validation branch shares this lock. Keep pending runs queued instead of replacing their verdicts.
+  # The validation branch shares this lock. A newer commit cancels the runs of the commits it superseded: their verdicts
+  # describe code that is no longer the tip, and waiting for them only delays the answer about the one that is. `queue`
+  # is deliberately gone, because it only applies while a run is allowed to wait.
   group: panelglass-mihon-validation
-  cancel-in-progress: false
-  queue: max
+  cancel-in-progress: true
 
 jobs:
   apk:
