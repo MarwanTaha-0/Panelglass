@@ -2,5 +2,8 @@
 <resources>
     <color name="window_bg">#F7F5EF</color>
     <color name="splash_bg">#F7F5EF</color>
+    <!-- The plate under the mark. The dark splash sets its own value; this one is the light splash's paper, and
+         it exists so the resource has a default in every configuration. -->
+    <color name="splash_plate">#F7F5EF</color>
     <color name="ic_launcher_background">#F7F5EF</color>
 </resources>

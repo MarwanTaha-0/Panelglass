@@ -61,6 +61,9 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // The release that gets installed on a phone ships the one ABI that phone uses. A universal APK carried four
+            // sets of the same onnxruntime / LiteRT / ML Kit libraries, and a phone loads exactly one of them.
+            ndk { abiFilters.clear(); abiFilters += "arm64-v8a" }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
