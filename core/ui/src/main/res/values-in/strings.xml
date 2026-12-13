@@ -1117,6 +1117,10 @@
     <string name="studio_trash_swept_age">%1$s dihapus: sudah %2$s.</string>
     <string name="studio_trash_swept_cap">%1$s dihapus: tempat sampah melewati %2$s.</string>
     <string name="studio_trash_unreadable">Tong sampah tidak bisa dibaca, jadi tidak ada yang dihapus. Halamanmu masih ada.</string>
+    <string name="studio_trash_empty_files_stuck">Beberapa berkas tidak bisa dihapus, jadi tempat sampah tidak kosong. Yang tersisa masih terdaftar di sini.</string>
+    <string name="studio_trash_empty_index_not_written">Berkas sudah dihapus, tetapi daftar tempat sampah tidak bisa disimpan, jadi daftar di sini mungkin sudah usang.</string>
+    <string name="studio_trash_sweep_files_stuck">Pembersihan tidak bisa menghapus beberapa berkas dari tempat sampah. Berkas itu masih ada di ponselmu dan masih terdaftar di sini.</string>
+    <string name="studio_trash_sweep_index_not_written">Pembersihan menghapus berkas tetapi tidak bisa menyimpan daftar tempat sampah, jadi daftar di sini mungkin sudah usang.</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d item</item>

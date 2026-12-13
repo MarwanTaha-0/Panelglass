@@ -1143,6 +1143,10 @@
     <string name="studio_trash_swept_age">%1$s è stato rimosso: erano passati %2$s.</string>
     <string name="studio_trash_swept_cap">%1$s è stato rimosso: il cestino superava %2$s.</string>
     <string name="studio_trash_unreadable">Non è stato possibile leggere il cestino, quindi non è stato rimosso nulla. Le tue pagine sono ancora lì.</string>
+    <string name="studio_trash_empty_files_stuck">Alcuni file non sono stati rimossi, quindi il cestino non è vuoto. Quello che resta è ancora elencato qui.</string>
+    <string name="studio_trash_empty_index_not_written">I file sono stati rimossi, ma l\'elenco del cestino non è stato salvato, quindi questo elenco potrebbe non essere aggiornato.</string>
+    <string name="studio_trash_sweep_files_stuck">La pulizia non ha rimosso alcuni file dal cestino. Sono ancora sul tuo telefono e ancora elencati qui.</string>
+    <string name="studio_trash_sweep_index_not_written">La pulizia ha rimosso dei file ma non ha salvato l\'elenco del cestino, quindi questo elenco potrebbe non essere aggiornato.</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementi</item>

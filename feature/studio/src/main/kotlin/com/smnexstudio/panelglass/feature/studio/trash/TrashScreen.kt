@@ -201,6 +201,25 @@ private fun SweptCard(sweep: TrashSweep, capBytes: Long, keepDays: Int) {
                 )
                 Spacer(Modifier.height(4.dp))
             }
+            // A file that would not go is not a removal, and the entry it belongs to is still listed below: saying so
+            // here is what stops the card reading as a clean sweep over a trash that still holds something.
+            if (sweep.filesStuck > 0) {
+                Text(
+                    stringResource(UiR.string.studio_trash_sweep_files_stuck),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Tokens.ErrorText,
+                )
+                Spacer(Modifier.height(4.dp))
+            }
+            // The list did not land, so what the screen lists may be older than the sweep that just ran.
+            if (sweep.indexNotWritten) {
+                Text(
+                    stringResource(UiR.string.studio_trash_sweep_index_not_written),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Tokens.ErrorText,
+                )
+                Spacer(Modifier.height(4.dp))
+            }
             sweep.byAge.forEach { e ->
                 Text(
                     numberedString(
@@ -233,6 +252,8 @@ private fun NoticeLine(n: TrashNotice) {
         TrashNotice.DeleteIndexUnreadable -> stringResource(UiR.string.studio_trash_unreadable)
         TrashNotice.DeleteFilesStuck -> stringResource(UiR.string.studio_trash_delete_files_stuck)
         TrashNotice.DeleteIndexNotWritten -> stringResource(UiR.string.studio_trash_delete_index_not_written)
+        TrashNotice.EmptyFilesStuck -> stringResource(UiR.string.studio_trash_empty_files_stuck)
+        TrashNotice.EmptyIndexNotWritten -> stringResource(UiR.string.studio_trash_empty_index_not_written)
         TrashNotice.FilesStuck -> stringResource(UiR.string.studio_trash_restore_files_stuck)
     }
     val color = if (n is TrashNotice.Restored) Tokens.Ink else Tokens.ErrorText

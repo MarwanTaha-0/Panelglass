@@ -1143,6 +1143,10 @@
     <string name="studio_trash_swept_age">%1$s wurde entfernt: %2$s waren vorbei.</string>
     <string name="studio_trash_swept_cap">%1$s wurde entfernt: der Papierkorb war über %2$s.</string>
     <string name="studio_trash_unreadable">Der Papierkorb konnte nicht gelesen werden, deshalb wurde nichts entfernt. Deine Seiten sind noch da.</string>
+    <string name="studio_trash_empty_files_stuck">Einige Dateien konnten nicht entfernt werden, der Papierkorb ist also nicht leer. Was übrig ist, steht weiter hier.</string>
+    <string name="studio_trash_empty_index_not_written">Die Dateien wurden entfernt, aber die Papierkorb-Liste konnte nicht gespeichert werden, die Liste hier ist vielleicht veraltet.</string>
+    <string name="studio_trash_sweep_files_stuck">Die Bereinigung konnte einige Dateien nicht aus dem Papierkorb entfernen. Sie sind noch auf dem Telefon und stehen weiter hier.</string>
+    <string name="studio_trash_sweep_index_not_written">Die Bereinigung hat Dateien entfernt, aber die Papierkorb-Liste nicht gespeichert, die Liste hier ist vielleicht veraltet.</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d Eintrag</item>
         <item quantity="other">%d Einträge</item>

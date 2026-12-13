@@ -1116,6 +1116,10 @@
     <string name="studio_trash_swept_age">%1$s을(를) 삭제했습니다. %2$s이 지났습니다.</string>
     <string name="studio_trash_swept_cap">%1$s을(를) 삭제했습니다. 휴지통이 %2$s을(를) 넘었습니다.</string>
     <string name="studio_trash_unreadable">휴지통을 읽을 수 없어 아무것도 삭제하지 않았습니다. 페이지는 그대로 있습니다.</string>
+    <string name="studio_trash_empty_files_stuck">일부 파일을 삭제하지 못해 휴지통이 비어 있지 않습니다. 남은 항목은 여기에 계속 표시됩니다.</string>
+    <string name="studio_trash_empty_index_not_written">파일은 삭제했지만 휴지통 목록을 저장하지 못해 이 목록이 오래되었을 수 있습니다.</string>
+    <string name="studio_trash_sweep_files_stuck">정리가 휴지통에서 일부 파일을 삭제하지 못했습니다. 휴대폰에 남아 있고 여기에도 표시됩니다.</string>
+    <string name="studio_trash_sweep_index_not_written">정리에서 파일은 삭제했지만 휴지통 목록을 저장하지 못해 이 목록이 오래되었을 수 있습니다.</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d개</item>
         <item quantity="other">%d개</item>

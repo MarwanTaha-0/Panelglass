@@ -1116,6 +1116,10 @@
     <string name="studio_trash_swept_age">已移除 %1$s：已滿 %2$s。</string>
     <string name="studio_trash_swept_cap">已移除 %1$s：回收筒超過 %2$s。</string>
     <string name="studio_trash_unreadable">無法讀取回收筒，因此沒有刪除任何內容。你的頁面還在。</string>
+    <string name="studio_trash_empty_files_stuck">有些檔案無法刪除，所以回收筒不是空的。剩下的內容仍列在這裡。</string>
+    <string name="studio_trash_empty_index_not_written">檔案已刪除，但回收筒清單無法儲存，所以這裡的清單可能已過時。</string>
+    <string name="studio_trash_sweep_files_stuck">清理無法從回收筒刪除部分檔案。它們仍在你的手機上，也仍列在這裡。</string>
+    <string name="studio_trash_sweep_index_not_written">清理刪除了檔案，但無法儲存回收筒清單，所以這裡的清單可能已過時。</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d 項</item>
         <item quantity="other">%d 項</item>

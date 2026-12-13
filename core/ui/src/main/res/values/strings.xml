@@ -1233,6 +1233,10 @@
     <string name="studio_trash_swept_age">%1$s was removed: it had been here %2$s.</string>
     <string name="studio_trash_swept_cap">%1$s was removed: the trash was over %2$s.</string>
     <string name="studio_trash_unreadable">The trash could not be read, so nothing was removed. Your pages are still there.</string>
+    <string name="studio_trash_empty_files_stuck">Some files could not be removed, so the trash is not empty. What is left is still listed here.</string>
+    <string name="studio_trash_empty_index_not_written">The files were removed, but the trash list could not be saved, so this list may be out of date.</string>
+    <string name="studio_trash_sweep_files_stuck">The cleanup could not remove some files from the trash. They are still on your phone, and still listed here.</string>
+    <string name="studio_trash_sweep_index_not_written">The cleanup removed files but could not save the trash list, so this list may be out of date.</string>
     <string name="studio_trash_delete_files_stuck">Some files could not be removed. The entry is still listed in the trash.</string>
     <string name="studio_trash_delete_index_not_written">The files were removed, but the trash list could not be saved. Try Delete forever again to remove the entry from the list.</string>
     <string name="studio_delete_refused_title">The delete did not happen</string>

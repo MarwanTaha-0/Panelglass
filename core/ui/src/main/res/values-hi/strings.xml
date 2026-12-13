@@ -1143,6 +1143,10 @@
     <string name="studio_trash_swept_age">%1$s हटाया गया: %2$s पूरे हो गए थे।</string>
     <string name="studio_trash_swept_cap">%1$s हटाया गया: बिन %2$s से बड़ा था।</string>
     <string name="studio_trash_unreadable">कचरा पढ़ा नहीं जा सका, इसलिए कुछ भी हटाया नहीं गया। आपके पेज अभी भी हैं।</string>
+    <string name="studio_trash_empty_files_stuck">कुछ फ़ाइलें हटाई नहीं जा सकीं, इसलिए बिन खाली नहीं है। जो बचा है वह अब भी यहाँ सूचीबद्ध है।</string>
+    <string name="studio_trash_empty_index_not_written">फ़ाइलें हट गईं, पर बिन की सूची सहेजी नहीं जा सकी, इसलिए यह सूची पुरानी हो सकती है।</string>
+    <string name="studio_trash_sweep_files_stuck">सफ़ाई कुछ फ़ाइलें बिन से नहीं हटा सकी। वे अब भी आपके फ़ोन पर हैं और यहाँ सूचीबद्ध हैं।</string>
+    <string name="studio_trash_sweep_index_not_written">सफ़ाई ने फ़ाइलें हटाईं पर बिन की सूची सहेज नहीं सकी, इसलिए यह सूची पुरानी हो सकती है।</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d आइटम</item>
         <item quantity="other">%d आइटम</item>

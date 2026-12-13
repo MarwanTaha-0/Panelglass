@@ -1116,6 +1116,10 @@
     <string name="studio_trash_swept_age">ลบ %1$s แล้ว: ครบ %2$s</string>
     <string name="studio_trash_swept_cap">ลบ %1$s แล้ว: ถังขยะเกิน %2$s</string>
     <string name="studio_trash_unreadable">อ่านถังขยะไม่ได้ จึงไม่ได้ลบอะไรเลย หน้าของคุณยังอยู่</string>
+    <string name="studio_trash_empty_files_stuck">ลบไฟล์บางไฟล์ไม่ได้ ถังขยะจึงไม่ว่าง สิ่งที่เหลือยังแสดงอยู่ในรายการนี้</string>
+    <string name="studio_trash_empty_index_not_written">ลบไฟล์แล้ว แต่บันทึกรายการถังขยะไม่ได้ รายการนี้อาจล้าสมัย</string>
+    <string name="studio_trash_sweep_files_stuck">การล้างข้อมูลลบไฟล์บางไฟล์ออกจากถังขยะไม่ได้ ไฟล์ยังอยู่ในเครื่องและยังแสดงอยู่ในรายการนี้</string>
+    <string name="studio_trash_sweep_index_not_written">การล้างข้อมูลลบไฟล์แล้ว แต่บันทึกรายการถังขยะไม่ได้ รายการนี้อาจล้าสมัย</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d รายการ</item>
         <item quantity="other">%d รายการ</item>

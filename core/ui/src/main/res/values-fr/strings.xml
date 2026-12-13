@@ -1143,6 +1143,10 @@
     <string name="studio_trash_swept_age">%1$s a été retiré : %2$s étaient passés.</string>
     <string name="studio_trash_swept_cap">%1$s a été retiré : la corbeille dépassait %2$s.</string>
     <string name="studio_trash_unreadable">La corbeille n\'a pas pu être lue, donc rien n\'a été supprimé. Tes pages sont toujours là.</string>
+    <string name="studio_trash_empty_files_stuck">Certains fichiers n\'ont pas pu être supprimés, la corbeille n\'est donc pas vide. Ce qui reste est toujours listé ici.</string>
+    <string name="studio_trash_empty_index_not_written">Les fichiers ont été supprimés, mais la liste de la corbeille n\'a pas pu être enregistrée, cette liste est peut-être périmée.</string>
+    <string name="studio_trash_sweep_files_stuck">Le nettoyage n\'a pas pu retirer certains fichiers de la corbeille. Ils sont toujours sur ton téléphone et toujours listés ici.</string>
+    <string name="studio_trash_sweep_index_not_written">Le nettoyage a supprimé des fichiers mais n\'a pas pu enregistrer la liste de la corbeille, cette liste est peut-être périmée.</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d élément</item>
         <item quantity="other">%d éléments</item>

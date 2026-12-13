@@ -29,6 +29,12 @@ sealed interface TrashNotice {
     data object DeleteFilesStuck : TrashNotice
     data object DeleteIndexNotWritten : TrashNotice
 
+    /** "Empty trash" left files on disk, so the trash is not empty and the screen must not say it is. */
+    data object EmptyFilesStuck : TrashNotice
+
+    /** "Empty trash" removed the files but could not save the list, so what the screen lists may be out of date. */
+    data object EmptyIndexNotWritten : TrashNotice
+
     /** Its files could not be moved back, so nothing was put back and it is still in the trash. */
     data object FilesStuck : TrashNotice
 }
@@ -87,9 +93,14 @@ class TrashViewModel @Inject constructor(
         }
     }
 
+    /** "Empty trash": the button says what it actually did, the way "Delete forever" does for one entry. */
     fun empty() = viewModelScope.launch {
-        repo.emptyTrash()
-        _notice.value = null
+        _notice.value = when (repo.emptyTrash()) {
+            TrashDelete.DONE -> null
+            TrashDelete.INDEX_UNREADABLE -> TrashNotice.DeleteIndexUnreadable
+            TrashDelete.FILES_STUCK -> TrashNotice.EmptyFilesStuck
+            TrashDelete.INDEX_NOT_WRITTEN -> TrashNotice.EmptyIndexNotWritten
+        }
     }
 
     fun dismiss() {

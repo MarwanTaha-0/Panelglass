@@ -1119,6 +1119,10 @@
     <string name="studio_trash_swept_age">Đã gỡ %1$s: đã qua %2$s.</string>
     <string name="studio_trash_swept_cap">Đã gỡ %1$s: thùng rác vượt %2$s.</string>
     <string name="studio_trash_unreadable">Không đọc được thùng rác nên chưa xoá gì. Các trang của bạn vẫn còn.</string>
+    <string name="studio_trash_empty_files_stuck">Không xoá được một số tệp nên thùng rác không trống. Những gì còn lại vẫn được liệt kê ở đây.</string>
+    <string name="studio_trash_empty_index_not_written">Các tệp đã bị xoá nhưng không lưu được danh sách thùng rác, nên danh sách này có thể đã cũ.</string>
+    <string name="studio_trash_sweep_files_stuck">Dọn dẹp không xoá được một số tệp khỏi thùng rác. Chúng vẫn còn trên máy và vẫn được liệt kê ở đây.</string>
+    <string name="studio_trash_sweep_index_not_written">Dọn dẹp đã xoá tệp nhưng không lưu được danh sách thùng rác, nên danh sách này có thể đã cũ.</string>
     <plurals name="studio_trash_items">
         <item quantity="one">%d mục</item>
         <item quantity="other">%d mục</item>
