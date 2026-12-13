@@ -858,6 +858,7 @@ class MihonViewModel @Inject constructor(
                 } else {
                     library = found
                     readLists[pickedSide] = ReadList(folder.value, found)
+                    backfill(pickedSide, found)
                     if (found.isEmpty()) MihonUi.Empty else MihonUi.Library(found)
                 }
             } catch (e: CancellationException) {
@@ -877,18 +878,64 @@ class MihonViewModel @Inject constructor(
     /** The read of a series' archive counts and ComicInfo files, stopped the same way. */
     private var detailJob: Job? = null
 
+    /** The same read for the whole list, a chapter at a time, so no row stays blank after a scan. */
+    private var backfillJob: Job? = null
+
+    /**
+     * Fills in the page counts the list pass deliberately left unread.
+     *
+     * The list is drawn from names and sizes in the first seconds, and then this walks the series behind it: each
+     * chapter is indexed one at a time and the list is redrawn as each one lands, so a row fills in rather than staying
+     * blank until the end. It stops when the folder is rescanned, when a series is opened (that read takes over for the
+     * one on screen) and when the screen goes.
+     */
+    private fun backfill(side: MihonSide, series: List<SourceSeries>) {
+        backfillJob?.cancel()
+        if (series.none { !it.pagesKnown }) return
+        backfillJob = viewModelScope.launch {
+            for (one in series) {
+                if (one.pagesKnown) continue
+                if ((ui.value as? MihonUi.Chapters)?.series?.key == one.key) continue
+                try {
+                    scan.detail(one, emit = { partial -> publishDetail(side, partial) })
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // One series whose archives cannot be indexed is one series without counts: the rest still fill in.
+                    continue
+                }
+            }
+        }
+    }
+
+    /** Puts a series' newly read counts into the list it belongs to, and into the screen when that list is on it. */
+    private fun publishDetail(side: MihonSide, series: SourceSeries) {
+        val read = readLists[side] ?: return
+        val updated = read.series.map { if (it.key == series.key) series else it }
+        readLists[side] = ReadList(read.folderName, updated)
+        if (this.side.value != side) return
+        library = updated
+        if (ui.value is MihonUi.Library) ui.value = MihonUi.Library(updated)
+    }
+
     fun open(series: SourceSeries) {
         // The set the last series left is not this one's: a query that answered after the screen had moved on left another
         // series' chapters unticked in this one's sheet, so the batch either skipped them or translated them twice.
         translatedJob?.cancel()
         batchTranslated.value = null
         ui.value = MihonUi.Chapters(series)
+        // The list's own backfill stops for this series: the read below is the same work, for the one on screen.
+        backfillJob?.cancel()
+        backfillJob = null
         // The list pass does not open archives, so a series of them has no page counts yet: they are read here, for this
         // one series, and the chapter list fills in behind the names it already shows.
         detailJob?.cancel()
         if (!series.pagesKnown) detailJob = viewModelScope.launch {
             val full = try {
-                scan.detail(series)
+                scan.detail(series, emit = { partial ->
+                    // The chapter list fills in under the names it already shows, one chapter at a time.
+                    if ((ui.value as? MihonUi.Chapters)?.series?.uri == series.uri) ui.value = MihonUi.Chapters(partial)
+                })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -944,6 +991,8 @@ class MihonViewModel @Inject constructor(
         translatedJob = null
         detailJob?.cancel()
         detailJob = null
+        // Back to the list: the counts it has not read yet are read again behind it.
+        if (library.any { !it.pagesKnown }) backfill(side.value, library)
         ui.value = if (library.isEmpty()) MihonUi.Empty else MihonUi.Library(library)
     }
 

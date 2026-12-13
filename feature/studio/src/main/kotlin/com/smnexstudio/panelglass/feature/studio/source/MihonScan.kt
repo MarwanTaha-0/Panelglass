@@ -216,10 +216,16 @@ class MihonScan @Inject constructor(private val tree: SourceTree) {
      * folder of many gigabytes costs nothing until he looks inside one series, and the chapters keep the order the list
      * gave them so nothing that points at a chapter by its place moves under it.
      */
-    suspend fun detail(series: SourceSeries, step: () -> Unit = {}): SourceSeries = withContext(Dispatchers.IO) {
-        val filled = series.chapters.map { chapter ->
+    suspend fun detail(
+        series: SourceSeries,
+        step: () -> Unit = {},
+        /** The series as each chapter is filled in, so a row's page count arrives without waiting for the whole series. */
+        emit: (SourceSeries) -> Unit = {},
+    ): SourceSeries = withContext(Dispatchers.IO) {
+        val filled = ArrayList<SourceChapter>(series.chapters.size)
+        for (chapter in series.chapters) {
             step()
-            when {
+            val done = when {
                 chapter.format == ChapterFormat.FOLDER -> comicInfo(chapter.uri)?.let { chapter.copy(info = it) } ?: chapter
                 !chapter.format.readable -> chapter.copy(pages = 0)
                 else -> {
@@ -227,6 +233,8 @@ class MihonScan @Inject constructor(private val tree: SourceTree) {
                     chapter.copy(pages = archive?.names?.count { isPage(it) } ?: 0, info = archive?.info)
                 }
             }
+            filled += done
+            if (done != chapter) emit(series.copy(chapters = filled + series.chapters.drop(filled.size)))
         }
         series.copy(chapters = filled)
     }
