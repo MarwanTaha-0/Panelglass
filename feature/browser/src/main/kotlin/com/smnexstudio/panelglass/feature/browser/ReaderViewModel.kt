@@ -494,6 +494,9 @@ class ReaderViewModel @Inject constructor(
     private fun prefetchMayRunNow(): Boolean =
         prefetchAllowed(settings.value.prefetchWifiOnly, currentPrefetchNetwork(context))
 
+    /** host, engine and zoom already checked again since this reader was opened, so a stored refusal is not final. */
+    private val checkedThisSession = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
     /** Run the requested hidden proof independently of identity trust; never prove it using a direct fetch. */
     private fun prepareAfterViewport(
         cfg: TranslateConfig,
@@ -533,7 +536,11 @@ class ReaderViewModel @Inject constructor(
         // A stored "nothing to fetch" is not an answer about the page in front of him: it is what one earlier attempt
         // found. Read as a refusal it skipped the check for good, so the line repeated an old verdict as though it were
         // live. It is checked again here, and the live answer replaces it.
-        val unchecked = identity == PrefetchVerdict.UNCHECKED || (noFetch && hidden != PrefetchVerdict.TRUSTED)
+        val unchecked = identity == PrefetchVerdict.UNCHECKED || (noFetch && hidden != PrefetchVerdict.TRUSTED) ||
+            // A refusal on record is a measurement too, and it can be wrong now: the page changed, the site fixed its
+            // images, the fetch was refused for a reason that is gone. Once per session and config it is checked again,
+            // so an old refusal can never be the last word; what it finds is written down and read from then on.
+            (identity == PrefetchVerdict.REJECTED && checkedThisSession.add(hiddenWindowKey(host, engine, scale)))
         if (hiddenRequested || (unchecked && !useHidden)) {
             if (current == null) { prefetchWork.value = PrefetchWhy.NO_CURRENT_IMAGE; return }
             if (pageImageUrl(current) == null) {
