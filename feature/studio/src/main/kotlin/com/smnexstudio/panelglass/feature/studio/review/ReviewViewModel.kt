@@ -518,8 +518,6 @@ class ReviewViewModel @Inject constructor(
                         }
                     }
                 }
-                    }
-                }
                 // The page left before its clean layer caught up with a Replace: it is cleaned the next time it opens.
                 if (replaceChanged) {
                     saved { repo.getPage(pageId)?.let { p -> repo.updatePage(p.copy(stages = StageRules.afterCleanInputChange(p.stages))) } }
