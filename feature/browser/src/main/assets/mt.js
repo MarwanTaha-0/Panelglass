@@ -21,6 +21,30 @@
     Object.defineProperty(window, 'open', { value: function () { return null; }, writable: false, configurable: false });
   } catch (e) { try { window.open = function () { return null; }; } catch (e2) {} }
 
+  // Every image and canvas the app can see, including those in a frame of the same site.
+  //
+  // A reader that lays its chapter inside a frame draws the art in that frame's own document, and a walk of the top
+  // document alone finds nothing there: prepare-ahead then had no image to name on every site that does it. A frame of
+  // another origin cannot be read from here at all (the browser forbids it), so those are still invisible; a frame of
+  // this site is read exactly as the top document is.
+  function allMedia() {
+    var out = [], seen = [];
+    function collect(doc) {
+      for (var i = 0; i < seen.length; i++) if (seen[i] === doc) return;
+      seen.push(doc);
+      var found = doc.querySelectorAll('img,canvas');
+      for (var k = 0; k < found.length; k++) out.push(found[k]);
+      var frames = doc.querySelectorAll('iframe');
+      for (var f = 0; f < frames.length; f++) {
+        var inner = null;
+        try { inner = frames[f].contentDocument; } catch (e) { inner = null; }
+        if (inner) collect(inner);
+      }
+    }
+    collect(document);
+    return out;
+  }
+
   // Whether el holds the comic itself: a large image or canvas of its own (not one inside an ad iframe). A reader
   // that shows its pages in a full-screen fixed layer must never be hidden as an "overlay".
   function holdsArt(el, vw, vh) {
@@ -178,14 +202,13 @@
     // scrolls to them. Same key as viewportMap uses (the image's URL, a canvas: its place among canvases), and the same
     // test for what counts as art: a large image or canvas of the reader's own, not an ad's.
     chapterPages: function () {
-      var out = [], canvases = 0, media = document.querySelectorAll('img,canvas');
+      var out = [], canvases = 0, media = allMedia();
       for (var i = 0; i < media.length; i++) {
         var el = media[i];
         if (el.tagName === 'CANVAS') canvases++;
         var r = el.getBoundingClientRect();
         // The same size test viewportMap uses, so a page prepared here is a page the map can name.
         if (r.width < 96 || r.height < 96) continue;
-        if (el.closest && el.closest('iframe')) continue;
         var k = el.tagName === 'IMG' ? (el.currentSrc || el.src || '') : 'canvas#' + (canvases - 1);
         if (!k) continue;
         out.push(k.length > 512 ? k.slice(0, 128) + '#' + k.length + '#' + k.slice(-256) : k);
@@ -264,7 +287,7 @@
         return !!hit && (hit === el || el.contains(hit));
       }
       try {
-        var media = document.querySelectorAll('img,canvas'), canvasN = 0;
+        var media = allMedia(), canvasN = 0;
         for (var i = 0; i < media.length; i++) {
           var r = media[i].getBoundingClientRect();
           var key = keyOf(media[i], media[i].tagName === 'CANVAS' ? canvasN++ : 0);

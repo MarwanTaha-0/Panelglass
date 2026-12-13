@@ -662,6 +662,7 @@ class MihonViewModel @Inject constructor(
      */
     fun repickSaveFolder(problem: BatchProblem, picked: Uri) = viewModelScope.launch {
         settings.setStudioSaveTreeUri(picked.toString())
+        readLists.remove(MihonSide.SAVE)
         retryProblem(problem)
     }
 
@@ -716,6 +717,8 @@ class MihonViewModel @Inject constructor(
         viewModelScope.launch {
             val grant = withContext(Dispatchers.IO) { folders.adopt(picked) }
             settings.setMihonTreeUri(picked.toString())
+            // A different folder is a different list: what the source side held before says nothing about this one.
+            readLists.remove(MihonSide.SOURCE)
             grantNotKept.value = !grant.kept
             refresh()
         }
@@ -730,8 +733,26 @@ class MihonViewModel @Inject constructor(
     fun showSide(next: MihonSide) {
         if (side.value == next) return
         side.value = next
+        // The list this side last read is shown at once: a tap on the bar is a look at the other folder, not a request to
+        // read it again, and the refresh control at the top is where reading again lives. The cache is dropped when the
+        // folder it was read from changes (a new pick, a forget, a batch that had to ask for a save folder) and replaced
+        // whenever a scan finishes, so it is never a list of a folder the bar no longer names.
+        val read = readLists[next]
+        if (read != null) {
+            job?.cancel()
+            library = read.series
+            folder.value = read.folderName
+            beforeScan = null
+            ui.value = if (read.series.isEmpty()) MihonUi.Empty else MihonUi.Library(read.series)
+            return
+        }
         refresh()
     }
+
+    /** What a side's folder held the last time it was read, and the folder that answer belongs to. */
+    private class ReadList(val folderName: String?, val series: List<SourceSeries>)
+
+    private val readLists = mutableMapOf<MihonSide, ReadList>()
 
     /** Keeps the save folder the system picker returned (read and write) and shows its list. */
     fun adoptSave(picked: Uri) {
@@ -742,6 +763,7 @@ class MihonViewModel @Inject constructor(
                 return@launch
             }
             settings.setStudioSaveTreeUri(picked.toString())
+            readLists.remove(MihonSide.SAVE)
             refresh()
         }
     }
@@ -754,6 +776,7 @@ class MihonViewModel @Inject constructor(
             withContext(Dispatchers.IO) { if (saved != null) folders.forget(saved) }
             settings.setMihonTreeUri(null)
             sourceName.value = null
+            readLists.remove(MihonSide.SOURCE)
             uri = null
             library = emptyList()
             folder.value = null
@@ -774,6 +797,7 @@ class MihonViewModel @Inject constructor(
             withContext(Dispatchers.IO) { if (saved != null) folders.forget(saved) }
             settings.setStudioSaveTreeUri(null)
             saveName.value = null
+            readLists.remove(MihonSide.SAVE)
             folder.value = null
             ui.value = MihonUi.NeedsFolder(lost = false)
         }
@@ -821,6 +845,7 @@ class MihonViewModel @Inject constructor(
                     MihonUi.ScanStalled
                 } else {
                     library = found
+                    readLists[pickedSide] = ReadList(folder.value, found)
                     if (found.isEmpty()) MihonUi.Empty else MihonUi.Library(found)
                 }
             } catch (e: CancellationException) {
@@ -1059,6 +1084,7 @@ class MihonViewModel @Inject constructor(
             return@launch
         }
         settings.setStudioSaveTreeUri(picked.toString())
+        readLists.remove(MihonSide.SAVE)
         refresh()
         runner.retry(ids)
     }
