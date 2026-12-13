@@ -835,8 +835,6 @@ class SettingsRepository @Inject constructor(
         for (key in BACKUP_STRINGS) p[key]?.let { out[key.name] = it }
         for (key in BACKUP_INTS) p[key]?.let { out[key.name] = it.toString() }
         for (key in BACKUP_BOOLS) p[key]?.let { out[key.name] = it.toString() }
-        for (key in BACKUP_CLAMPED) p[key]?.let { out[key.name] = it.toString() }
-        p[K.fontFavourites]?.let { out[K.fontFavourites.name] = it.joinToString(FAV_SEP) }
         return out
     }
 
@@ -854,14 +852,10 @@ class SettingsRepository @Inject constructor(
             for (key in BACKUP_STRINGS) values[key.name]?.let { p[key] = it.take(MAX_SETTING_CHARS) }
             for (key in BACKUP_INTS) values[key.name]?.toIntOrNull()?.takeIf { it >= 0 }?.let { p[key] = it }
             for (key in BACKUP_BOOLS) values[key.name]?.toBooleanStrictOrNull()?.let { p[key] = it }
-            for (key in BACKUP_CLAMPED) values[key.name]?.toIntOrNull()?.takeIf { it >= 0 }?.let { p[key] = it }
             values[K.pageCacheMb.name]?.toIntOrNull()?.let { p[K.pageCacheMb] = it.coerceIn(PAGE_CACHE_MB) }
             values[K.readerPrefetch.name]?.toIntOrNull()?.let { p[K.readerPrefetch] = it.coerceIn(0, READER_PREFETCH_MAX) }
             values[K.studioTrashDays.name]?.toIntOrNull()?.let { p[K.studioTrashDays] = it.coerceIn(TRASH_DAYS) }
             values[K.studioTrashCapMb.name]?.toIntOrNull()?.let { p[K.studioTrashCapMb] = it.coerceIn(TRASH_CAP_MB) }
-            values[K.fontFavourites.name]?.let { raw ->
-                p[K.fontFavourites] = raw.split(FAV_SEP).filter { it.isNotBlank() }.take(MAX_FAVOURITES).toSet()
-            }
         }
     }
 
@@ -885,24 +879,23 @@ class SettingsRepository @Inject constructor(
 
         /** Longest string a restored setting may be: an address or a font id, never a document. */
         const val MAX_SETTING_CHARS = 512
-        const val MAX_FAVOURITES = 200
 
         /**
          * What a backup carries, by type, because a value has to be written back as the type its setting is stored as.
-         * The four settings with a range of their own are listed apart from [BACKUP_INTS] so restore can clamp them.
+         * The four settings with a range of their own are handled apart from [BACKUP_INTS] so restore can clamp them.
          */
-        private val BACKUP_STRINGS = listOf(
+        private val BACKUP_STRINGS: List<Preferences.Key<String>> = listOf(
             K.src, K.tgt, K.readerEngine, K.batchEngine,
             K.readerFont, K.fontDialogue, K.fontCaption, K.fontSfx, K.sfx, K.free,
             K.contextMode, K.theme, K.themeChosen, K.privateTint, K.pageTarget,
             K.studioExportFormat, K.studioExportQuality, K.studioExportContent, K.studioSaveFormat,
-            K.qwenBackend, K.customBaseUrl,
+            K.qwenBackend, K.customBaseUrl, K.fontFavourites,
         )
-        private val BACKUP_INTS = listOf(K.quality, K.pageBudget, K.localCpuThreads, K.studioPageGap, K.studioPageGapPages)
-        private val BACKUP_BOOLS = listOf(
+        private val BACKUP_INTS: List<Preferences.Key<Int>> =
+            listOf(K.quality, K.pageBudget, K.localCpuThreads, K.studioPageGap, K.studioPageGapPages)
+        private val BACKUP_BOOLS: List<Preferences.Key<Boolean>> = listOf(
             K.adBlock, K.hideAdBoxes, K.prefetchWifiOnly, K.translateOnOpen, K.autoUpdateCheck,
             K.downloadWifiOnly, K.studioOnlyWhileCharging, K.studioAutoPause,
         )
-        private val BACKUP_CLAMPED = listOf(K.pageCacheMb, K.readerPrefetch, K.studioTrashDays, K.studioTrashCapMb)
     }
 }
