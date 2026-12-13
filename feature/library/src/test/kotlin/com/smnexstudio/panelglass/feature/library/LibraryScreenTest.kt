@@ -354,24 +354,22 @@ class LibraryScreenTest {
     }
 
     /**
-     * The keyboard's Go is the same door as the button. It used to open a second private window on the typed name,
-     * which took the parked page away without a word: the marker row vanished and the session he stepped out of was
-     * gone. Whichever way the field is used, a parked session is what opens.
+     * Keyboard Go opens the ordinary reader even with a private session parked.
      */
-    @Test fun theKeyboardGoReturnsToTheParkedSessionInsteadOfStartingASecondWindow() {
+    @Test fun theKeyboardGoLeavesTheParkedSessionAlone() {
         PrivateWindowSession.stepOut("https://parked.example/ch/9")
         library()
         compose.onNode(hasSetTextAction()).performTextInput("vinland saga")
         compose.onNode(hasSetTextAction()).performImeAction()
-        assertEquals(listOf("private https://parked.example/ch/9"), opened)
+        assertEquals(listOf("url " + searchUrl("vinland saga")), opened)
+        assertEquals("https://parked.example/ch/9", PrivateWindowSession.parkedUrl.value)
     }
 
-    @Test fun keyboardGoSaysItWillSearchTheWebPrivatelyBeforeOpeningIt() {
+    @Test fun keyboardGoSearchesTheWebInTheOrdinaryReader() {
         library()
         compose.onNode(hasSetTextAction()).performTextInput("vinland saga")
-        compose.onNodeWithText(s(UiR.string.library_search_private_go)).assertExists()
         compose.onNode(hasSetTextAction()).performImeAction()
-        assertEquals(listOf("private " + searchUrl("vinland saga")), opened)
+        assertEquals(listOf("url " + searchUrl("vinland saga")), opened)
     }
 
     @Test fun withNothingParkedTheEntryButtonStartsAFreshPrivateWindowOnTheTypedAddress() {

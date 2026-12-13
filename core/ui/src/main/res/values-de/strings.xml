@@ -50,7 +50,6 @@
     <string name="set_cpu_threads_note">Gilt nur, solange das Modell auf der CPU läuft: Qwen auf CPU gestellt, oder eine GPU, die nicht laden konnte. Weniger Threads laufen kühler, mehr schneller.</string>
 
     <string name="library_subtitle">Deine Leseliste</string>
-    <string name="library_search_private_go">Mit „Los“ suchst du im privaten Fenster im Web.</string>
     <string name="library_search">Websites suchen oder URL eingeben</string>
     <string name="library_pinned">Angeheftet</string>
     <string name="library_all_sites">Alle Websites</string>

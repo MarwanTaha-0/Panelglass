@@ -50,7 +50,6 @@
     <string name="set_cpu_threads_note">仅在模型使用 CPU 时生效：Qwen 设为 CPU，或 GPU 无法加载。线程越少越凉，越多越快。</string>
 
     <string name="library_subtitle">你的阅读列表</string>
-    <string name="library_search_private_go">点按“前往”会在隐私窗口中搜索网页。</string>
     <string name="library_search">搜索网站或输入网址</string>
     <string name="library_pinned">已置顶</string>
     <string name="library_all_sites">所有网站</string>

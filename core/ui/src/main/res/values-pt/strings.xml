@@ -50,7 +50,6 @@
     <string name="set_cpu_threads_note">Só se aplica enquanto o modelo corre na CPU: Qwen definido para CPU, ou uma GPU que não conseguiu carregar. Menos threads aquece menos; mais threads é mais rápido.</string>
 
     <string name="library_subtitle">Sua lista de leitura</string>
-    <string name="library_search_private_go">Ir pesquisa na web em uma janela privada.</string>
     <string name="library_search">Pesquise sites ou digite um URL</string>
     <string name="library_pinned">Fixados</string>
     <string name="library_all_sites">Todos os sites</string>

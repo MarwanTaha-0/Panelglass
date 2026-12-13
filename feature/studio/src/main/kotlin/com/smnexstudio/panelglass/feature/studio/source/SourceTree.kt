@@ -68,17 +68,27 @@ class SystemSourceTree @Inject constructor(@ApplicationContext private val conte
     /** Where an archive inside an archive is unpacked while it is read; the scan's own, so no import shares it. */
     private val scratch = StudioCaches.dir(context, StudioCaches.SOURCE_SCAN)
 
+    /** A picker returns the tree grant, not a URI for the root document itself. Nested documents already have an id. */
+    private fun asDocument(uri: Uri): Uri {
+        val segments = uri.pathSegments
+        return if (segments.size == 2 && segments.first() == "tree") {
+            DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri))
+        } else uri
+    }
+
     override suspend fun name(uri: Uri): String = withContext(Dispatchers.IO) {
         runCatching {
-            resolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
+            resolver.query(asDocument(uri), arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
                 if (c.moveToFirst()) c.getString(0) else null
             }
         }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast(':').orEmpty()
     }
 
     override suspend fun children(uri: Uri): List<SourceEntry> = withContext(Dispatchers.IO) {
+        val document = runCatching { asDocument(uri) }
+            .getOrElse { throw SourceGone("the folder cannot be listed", it) }
         val children = runCatching {
-            DocumentsContract.buildChildDocumentsUriUsingTree(uri, DocumentsContract.getDocumentId(uri))
+            DocumentsContract.buildChildDocumentsUriUsingTree(document, DocumentsContract.getDocumentId(document))
         }.getOrElse { throw SourceGone("the folder cannot be listed", it) }
         val cursor = try {
             resolver.query(children, PROJECTION, null, null, null)
@@ -93,7 +103,7 @@ class SystemSourceTree @Inject constructor(@ApplicationContext private val conte
                 val name = c.getString(1) ?: continue
                 entries += SourceEntry(
                     name = name,
-                    uri = DocumentsContract.buildDocumentUriUsingTree(uri, c.getString(0)),
+                    uri = DocumentsContract.buildDocumentUriUsingTree(document, c.getString(0)),
                     directory = c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR,
                     size = if (c.isNull(3)) 0L else c.getLong(3),
                 )
@@ -101,7 +111,7 @@ class SystemSourceTree @Inject constructor(@ApplicationContext private val conte
             // A provider can answer a folder that is no longer there with no rows, which is the same answer as an empty
             // folder - and "your library is empty" is the wrong thing to tell someone whose folder was deleted or moved
             // out of the grant. The folder's own row is asked for before an empty listing is believed.
-            if (entries.isEmpty() && !documentExists(uri)) throw SourceGone("the folder is gone")
+            if (entries.isEmpty() && !documentExists(document)) throw SourceGone("the folder is gone")
             entries
         }
     }
@@ -162,7 +172,7 @@ class SystemSourceTree @Inject constructor(@ApplicationContext private val conte
             // A name already taken is answered by the provider with a second file ("cover (1).jpg"), so the folder is
             // asked first: an existing cover.jpg is never replaced.
             if (children(directory).any { it.name.equals(COVER_NAME, ignoreCase = true) }) return@runCatching false
-            val doc = DocumentsContract.createDocument(resolver, directory, "image/jpeg", COVER_NAME)
+            val doc = DocumentsContract.createDocument(resolver, asDocument(directory), "image/jpeg", COVER_NAME)
                 ?: return@runCatching false
             // The document exists from the create onwards, so a write that fails used to leave an empty cover.jpg in the
             // user's own folder - and the check above then refused to replace it for good, leaving Mihon a blank cover.

@@ -50,7 +50,6 @@
     <string name="set_cpu_threads_note">Chỉ áp dụng khi mô hình chạy trên CPU: Qwen đặt về CPU, hoặc GPU không tải được. Ít luồng thì mát hơn, nhiều luồng thì nhanh hơn.</string>
 
     <string name="library_subtitle">Danh sách đọc của bạn</string>
-    <string name="library_search_private_go">Nút Đi sẽ tìm trên web trong cửa sổ riêng tư.</string>
     <string name="library_search">Tìm trang web hoặc nhập URL</string>
     <string name="library_pinned">Đã ghim</string>
     <string name="library_all_sites">Tất cả trang web</string>
