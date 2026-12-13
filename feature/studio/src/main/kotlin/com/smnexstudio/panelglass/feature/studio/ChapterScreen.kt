@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 // Unused today. Kept rather than deleted.
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -131,6 +132,8 @@ class ChapterViewModel @Inject constructor(
     val otherChapters = MutableStateFlow<List<Chapter>>(emptyList())
 
     fun file(rel: String): File = repo.files.file(rel)
+
+    suspend fun hasCurrentClean(page: StudioPage): Boolean = !translator.needsCurrentClean(page)
 
     fun move(from: Any, to: Any) {
         val ids = dragOrder.value ?: pages.value.map { it.id }
@@ -331,9 +334,14 @@ fun ChapterScreen(
                 Text(stringResource(UiR.string.studio_reorder_hint), style = MaterialTheme.typography.bodySmall, color = Tokens.MutedText, modifier = Modifier.padding(horizontal = 4.dp))
             }
             items(pages, key = { it.id }) { p ->
+                val hasCleanStage = StudioStage.CLEANED in p.stages
+                val cleanKey = p.file to hasCleanStage
+                val currentClean by produceState<Pair<String, Boolean>?>(null, cleanKey) {
+                    value = cleanKey.takeIf { vm.hasCurrentClean(p) }
+                }
                 Box(reorder.itemModifier(p.id)) {
                     PageTile(
-                        p, vm.file(p.file), selected = sel?.contains(p.id),
+                        p, vm.file(p.file), currentClean = hasCleanStage && currentClean == cleanKey, selected = sel?.contains(p.id),
                         onClick = { if (sel != null) vm.toggle(p.id) else onReview(c.id, p.index) },
                     )
                 }
@@ -382,12 +390,12 @@ fun ChapterScreen(
 }
 
 @Composable
-private fun stageLabel(p: StudioPage): Pair<String, Boolean>? {
+private fun stageLabel(p: StudioPage, currentClean: Boolean): Pair<String, Boolean>? {
     val failed = p.failed
     return when {
         failed != null -> pageFailureLabel(failed) to true
         StudioStage.REVIEWED in p.stages -> stringResource(UiR.string.studio_stage_reviewed) to true
-        StudioStage.CLEANED in p.stages -> stringResource(UiR.string.studio_stage_cleaned) to false
+        currentClean -> stringResource(UiR.string.studio_stage_cleaned) to false
         StudioStage.TRANSLATED in p.stages -> stringResource(UiR.string.studio_stage_translated) to false
         else -> null
     }
@@ -403,7 +411,7 @@ private fun pageFailureLabel(stored: String): String =
     StudioTranslator.decode(stored)?.let { failureText(it) } ?: stringResource(UiR.string.studio_stage_failed)
 
 @Composable
-private fun PageTile(p: StudioPage, file: File, selected: Boolean?, onClick: () -> Unit) {
+private fun PageTile(p: StudioPage, file: File, currentClean: Boolean, selected: Boolean?, onClick: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     Column {
         Box(
@@ -412,7 +420,7 @@ private fun PageTile(p: StudioPage, file: File, selected: Boolean?, onClick: () 
                 .clickable(onClick = onClick),
         ) {
             PageThumb(file, Modifier.matchParentSize())
-            stageLabel(p)?.let { (text, strong) -> Badge(text, Modifier.align(Alignment.BottomStart).padding(6.dp), strong) }
+            stageLabel(p, currentClean)?.let { (text, strong) -> Badge(text, Modifier.align(Alignment.BottomStart).padding(6.dp), strong) }
             if (selected == true) Icon(
                 Icons.Filled.CheckCircle, contentDescription = stringResource(UiR.string.cd_selected), tint = Tokens.Ink,
                 modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),

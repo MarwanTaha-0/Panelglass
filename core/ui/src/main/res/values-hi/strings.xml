@@ -365,6 +365,7 @@
     <string name="studio_not_read">अभी पढ़ा नहीं गया</string>
     <string name="studio_no_bubble_translation">कोई नया अनुवाद नहीं आया। मौजूदा टेक्स्ट रखा गया है।</string>
     <string name="studio_bubble_edit_changed">अनुवाद के दौरान बुलबुला बदल गया। आपके बदलाव रखे गए हैं।</string>
+    <string name="studio_clean_input_changed">इस पेज की सफाई के दौरान एक साउंड इफ़ेक्ट बदल गया। पेज को फिर से साफ़ करना होगा।</string>
     <string name="studio_add_bubble">बबल जोड़ें</string>
     <string name="studio_draw_box_hint">छूटे हुए टेक्स्ट के चारों ओर खींचकर बॉक्स बनाएँ।</string>
     <string name="studio_draw_box_too_small">यह बॉक्स बहुत छोटा है। टेक्स्ट के चारों ओर बड़ा बॉक्स बनाएँ।</string>

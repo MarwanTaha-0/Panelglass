@@ -6,6 +6,9 @@ import com.smnexstudio.panelglass.core.model.BrushStroke
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.RegionKind
+import com.smnexstudio.panelglass.core.model.SfxEdit
+import com.smnexstudio.panelglass.core.model.SfxEditMode
+import com.smnexstudio.panelglass.core.model.SfxTransform
 import com.smnexstudio.panelglass.core.model.TextLine
 import com.smnexstudio.panelglass.core.model.TextRegion
 import com.smnexstudio.panelglass.core.ocr.Inpainter
@@ -66,6 +69,15 @@ class PageCleanerTest {
         val original = page()
         assertTrue(cleaner.clean(original, listOf(bubble(ignored = true)), emptyList()).argb.contentEquals(original.argb))
         assertTrue(cleaner.clean(original, listOf(bubble(kind = RegionKind.SFX)), emptyList()).argb.contentEquals(original.argb))
+    }
+
+    @Test fun replacingABlankSoundEffectKeepsTheOriginalInk() {
+        val original = page()
+        val effect = bubble(kind = RegionKind.SFX).copy(
+            translatedText = " ", sfx = SfxEdit(mode = SfxEditMode.REPLACE, transform = SfxTransform(cx = 150f, cy = 150f)),
+        )
+        assertTrue(cleaner.clean(original, listOf(effect), emptyList()).argb.contentEquals(original.argb))
+        assertTrue(cleaner.cleans(effect.copy(translatedText = "Boom")))
     }
 
     @Test fun aCleanStrokeRemovesWhatItCoversOnly() {

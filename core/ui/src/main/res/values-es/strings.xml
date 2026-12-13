@@ -365,6 +365,7 @@
     <string name="studio_not_read">Aún sin leer</string>
     <string name="studio_no_bubble_translation">No llegó una nueva traducción. Se mantiene el texto actual.</string>
     <string name="studio_bubble_edit_changed">La burbuja cambió durante la traducción. Se mantuvieron tus cambios.</string>
+    <string name="studio_clean_input_changed">Un efecto de sonido cambió mientras se limpiaba esta página. Hay que limpiar la página otra vez.</string>
     <string name="studio_add_bubble">Añadir globo</string>
     <string name="studio_draw_box_hint">Arrastra un recuadro alrededor del texto que faltó.</string>
     <string name="studio_draw_box_too_small">Ese recuadro es muy pequeño. Dibuja uno más grande alrededor del texto.</string>

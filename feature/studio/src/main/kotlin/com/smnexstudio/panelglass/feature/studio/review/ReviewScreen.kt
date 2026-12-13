@@ -176,6 +176,7 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
     val original by vm.tiles.collectAsStateWithLifecycle()
     val clean by vm.cleanTiles.collectAsStateWithLifecycle()
     val final by vm.finalTiles.collectAsStateWithLifecycle()
+    val currentClean by vm.currentClean.collectAsStateWithLifecycle()
     val layer by vm.layer.collectAsStateWithLifecycle()
     val cleaning by vm.cleaning.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
@@ -391,6 +392,7 @@ fun ReviewScreen(onBack: () -> Unit, onOpenFonts: () -> Unit, vm: ReviewViewMode
     ) {
         TopBar(
             chapterNumber = chapter?.numberLabel, index = pageIndex, count = pages.size, page = page, bubbles = shown.size,
+            currentClean = page?.id != null && page?.id == currentClean,
             onBack = onBack,
             onFit = { canvas.fit() }, onFocus = { setFocusMode(!focus) }, focus = focus,
             canUndo = canUndo, canRedo = canRedo, onUndo = vm::undo, onRedo = vm::redo,
@@ -516,11 +518,11 @@ private fun bubbleInTopHalf(canvas: CanvasState, b: Bubble): Boolean {
 }
 
 @Composable
-private fun stageName(page: StudioPage?): String = stringResource(
+private fun stageName(page: StudioPage?, currentClean: Boolean): String = stringResource(
     when {
         page == null -> UiR.string.studio_stage_new
         page.reviewed -> UiR.string.studio_stage_reviewed
-        StudioStage.CLEANED in page.stages -> UiR.string.studio_stage_cleaned
+        currentClean -> UiR.string.studio_stage_cleaned
         StudioStage.TRANSLATED in page.stages -> UiR.string.studio_stage_translated
         else -> UiR.string.studio_stage_new
     },
@@ -528,7 +530,7 @@ private fun stageName(page: StudioPage?): String = stringResource(
 
 @Composable
 private fun TopBar(
-    chapterNumber: String?, index: Int, count: Int, page: StudioPage?, bubbles: Int, focus: Boolean,
+    chapterNumber: String?, index: Int, count: Int, page: StudioPage?, bubbles: Int, focus: Boolean, currentClean: Boolean,
     onBack: () -> Unit, onFit: () -> Unit, onFocus: () -> Unit,
     canUndo: Boolean, canRedo: Boolean, onUndo: () -> Unit, onRedo: () -> Unit,
     wide: WideTop? = null,
@@ -546,7 +548,7 @@ private fun TopBar(
                 fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 16.sp, color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Text(
-                stageName(page) + " · " + numberedPlural(UiR.plurals.studio_bubbles, bubbles, bubbles),
+                stageName(page, currentClean) + " · " + numberedPlural(UiR.plurals.studio_bubbles, bubbles, bubbles),
                 fontFamily = Jakarta, fontSize = 12.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }

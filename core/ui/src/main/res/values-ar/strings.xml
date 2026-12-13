@@ -353,6 +353,7 @@
     <string name="studio_error_no_pages">لا يوجد ما يمكن استيراده: لا يوجد بين الملفات صورة قابلة للقراءة.</string>
     <string name="studio_error_unreadable">تعذرت قراءة الملف.</string>
     <string name="studio_no_bubble_translation">الترجمة الجديدة ما رجعتش. النص الموجود فضل زي ما هو.</string>
+    <string name="studio_clean_input_changed">مؤثر صوتي اتغيّر وقت تنظيف الصفحة. الصفحة محتاجة تتنضف تاني.</string>
     <string name="studio_bubble_edit_changed">الفقاعة اتغيّرت وقت الترجمة. تعديلاتك فضلت زي ما هي.</string>
     <string name="studio_ok">حسنًا</string>
     <plurals name="studio_chapters">

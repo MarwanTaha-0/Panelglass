@@ -207,7 +207,8 @@ class StudioFiles(
         const val COVER_PART = ".part"
         const val ORIGINAL = "original"
         /** The page with the source text removed (rebuilt from the original, the bubbles and the strokes). */
-        const val CLEAN = "clean.png"
+        // Old layers may have erased an untranslated effect: do not reuse their pixels under the new cleanup rule.
+        const val CLEAN = "clean-v2.png"
         /** The page's brush strokes, as JSON (`PageStrokes`). */
         const val STROKES = "strokes.json"
 

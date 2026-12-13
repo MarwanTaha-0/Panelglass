@@ -633,6 +633,35 @@ class StudioTranslatorTest {
         assertTrue(stages.cleaned.isEmpty())
     }
 
+    @Test fun oldCleanFilesAreNotReusedAndReplacementTextInvalidatesTheNewLayer() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val t = translator()
+        t.run(ch)
+        val p = pages(ch).single()
+        val newClean = repo.files.file(StudioFiles.layer(p.file, StudioFiles.CLEAN))
+        val oldClean = repo.files.file(StudioFiles.layer(p.file, "clean.png"))
+        assertTrue(newClean.renameTo(oldClean))
+        assertTrue(t.needsCurrentClean(p))
+        assertTrue(t.cleanPage(p.id))
+        assertTrue(newClean.isFile)
+        assertTrue(oldClean.isFile)
+        val effect = bubbles(p).first().copy(
+            kind = RegionKind.SFX, translatedText = "", sfx = com.smnexstudio.panelglass.core.model.SfxEdit(
+                mode = SfxEditMode.REPLACE,
+                transform = com.smnexstudio.panelglass.core.model.SfxTransform(cx = 50f, cy = 30f),
+            ),
+        )
+        repo.updateBubble(effect)
+        assertFalse(t.needsCurrentClean(repo.getPage(p.id)!!))
+        repo.updateBubble(effect.copy(translatedText = "Boom"))
+        assertTrue(t.needsCurrentClean(repo.getPage(p.id)!!))
+        assertTrue(t.cleanPage(p.id))
+        repo.updateBubble(effect.copy(translatedText = " "))
+        assertTrue(t.needsCurrentClean(repo.getPage(p.id)!!))
+        assertFalse("a build based on the previous nonblank effect must not mark the page clean",
+            repo.markCleanIfSfxUnchanged(p.id, setOf(effect.id)))
+    }
+
     @Test fun aManualRectangleStaysProtectedAfterRoomRoundTripAndCleanup() = runBlocking<Unit> {
         val ch = chapter(1)
         val t = translator()
