@@ -382,6 +382,43 @@ class ReviewSavingTest {
     }
 
     /** Turning the page does not wait for the pause: the edit is written at once. */
+    @Test fun undoFlushesPendingTextAndStyleInGestureOrder() = runBlocking<Unit> {
+        val vm = vm(chapter(1))
+        val b = bubbleOf(vm)
+        vm.setStyle(b.id, b.style.copy(bold = true))
+        vm.editTranslation(b.id, "last gesture")
+        assertEquals("old 1", stored(b).translatedText)
+        assertTrue(!stored(b).style.bold)
+
+        vm.undo().join()
+
+        assertEquals("old 1", stored(b).translatedText)
+        assertTrue("the earlier style stays", stored(b).style.bold)
+        vm.undo().join()
+        assertTrue(!stored(b).style.bold)
+    }
+
+    @Test fun aPageTurnKeepsUndoWithThePageThatOwnsTheEdit() = runBlocking<Unit> {
+        val vm = vm(chapter(2))
+        val first = bubbleOf(vm)
+        vm.editTranslation(first.id, "kept on first page")
+        vm.goToPage(1)
+        storedBecomes(first, "kept on first page")
+        withTimeout(10_000) { while (vm.page.value?.id == first.pageId || vm.bubbles.value.firstOrNull()?.id == first.id) delay(10) }
+        val second = bubbleOf(vm)
+        assertTrue(!vm.canUndo.value)
+        vm.undo().join()
+        assertEquals("old 2", stored(second).translatedText)
+        assertEquals("kept on first page", stored(first).translatedText)
+
+        vm.goToPage(0)
+        withTimeout(10_000) { while (vm.page.value?.id != first.pageId || !vm.canUndo.value) delay(10) }
+        vm.undo().join()
+        assertEquals("old 1", stored(first).translatedText)
+        assertEquals("old 2", stored(second).translatedText)
+        assertTrue(vm.canRedo.value)
+    }
+
     @Test fun aPageTurnSavesPendingTypingAtOnce() = runBlocking<Unit> {
         val vm = vm(chapter(2))
         val b = bubbleOf(vm)

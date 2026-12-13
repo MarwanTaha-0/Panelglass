@@ -212,13 +212,14 @@ class ReviewViewModel @Inject constructor(
         val undo: suspend () -> Unit, val redo: suspend () -> Unit, val mergeKey: Any? = null,
         val brushChange: Boolean = false,
     )
-    private val undoStack = ArrayDeque<Edit>()
-    private val redoStack = ArrayDeque<Edit>()
+    private class PageHistory(val undo: ArrayDeque<Edit> = ArrayDeque(), val redo: ArrayDeque<Edit> = ArrayDeque())
+    private val history = HashMap<Long, PageHistory>()
+    private fun historyFor(pageId: Long): PageHistory = history.getOrPut(pageId) { PageHistory() }
     val canUndo = MutableStateFlow(false)
     val canRedo = MutableStateFlow(false)
 
     init {
-        // A new page: its tiles, strokes and an empty undo history.
+        // A new page opens its own tiles, strokes and in-session history.
         viewModelScope.launch {
             // collectLatest: a page left before it finished loading is dropped, never applied late. The clean layer is
             // not touched here: the collector below owns it.
@@ -231,7 +232,7 @@ class ReviewViewModel @Inject constructor(
                 brushInk.update { it.copy(saved = emptyList()) }
                 brushWriteFailed.value = false
                 selected.value = null
-                undoStack.clear(); redoStack.clear(); flags()
+                flags(id)
                 recycleLater(old)
                 if (id != null && file != null) {
                     val opened = withContext(Dispatchers.IO) {
@@ -364,6 +365,39 @@ class ReviewViewModel @Inject constructor(
         pageIndex.value = i.coerceIn(0, n - 1)
     }
 
+    private enum class DraftKind { TEXT, STYLE, EFFECT }
+    private data class PendingEdit(val kind: DraftKind, val id: Long)
+    private val pendingOrder = linkedSetOf<PendingEdit>()
+
+    private fun markPending(kind: DraftKind, id: Long) {
+        val edit = PendingEdit(kind, id)
+        pendingOrder.remove(edit)
+        pendingOrder.add(edit)
+    }
+
+    private suspend fun flushPendingBeforeUndo(on: Long) {
+        val ordered = pendingOrder.toList()
+        for (edit in ordered) {
+            when (edit.kind) {
+                DraftKind.TEXT -> {
+                    pendingOrder.remove(edit)
+                    val job = saves.remove(edit.id)
+                    job?.cancel()
+                    if (job != null) save(edit.id, on = on)
+                }
+                DraftKind.STYLE -> if (edit.id in draftStyle.value) {
+                    styleSaves.remove(edit.id)?.cancel()
+                    saveStyle(edit.id)
+                }
+                DraftKind.EFFECT -> if (edit.id in draftSfx.value) {
+                    sfxSaves.remove(edit.id)?.cancel()
+                    saveSfx(edit.id)
+                }
+            }
+            if (page.value?.id != on) return
+        }
+    }
+
     // ---- text ----------------------------------------------------------------------------------
 
     fun editSource(id: Long, text: String) {
@@ -381,11 +415,13 @@ class ReviewViewModel @Inject constructor(
      * save runs the page on screen may be another one, and a page id read then is the wrong page's.
      */
     private fun scheduleSave(id: Long) {
+        markPending(DraftKind.TEXT, id)
         val on = page.value?.id
         saves[id]?.cancel()
         saves[id] = viewModelScope.launch {
             delay(SAVE_DELAY_MS)
             saved { save(id, on = on) }
+            pendingOrder.remove(PendingEdit(DraftKind.TEXT, id))
         }
     }
 
@@ -406,7 +442,9 @@ class ReviewViewModel @Inject constructor(
         )
         repo.updateBubble(after)
         if (b.replacesSfxArt != after.replacesSfxArt && page.value?.id == b.pageId) scheduleClean(b.pageId)
-        if (record) record(Edit(undo = { putTexts(b) }, redo = { putTexts(after) }))
+        if (record) withContext(Dispatchers.Main.immediate) {
+            record(b.pageId, Edit(undo = { putTexts(b) }, redo = { putTexts(after) }))
+        }
     }
 
     /**
@@ -441,10 +479,11 @@ class ReviewViewModel @Inject constructor(
      * Saves every pending edit now (a page turn, leaving the screen). Runs on its own scope: when the screen is left,
      * [viewModelScope] is already cancelled.
      */
-    private fun flushAll() {
+    private fun flushAll(keepHistory: Boolean = true) {
         val ids = saves.keys.toList()
         saves.values.forEach { it.cancel() }
         saves.clear()
+        pendingOrder.clear()
         // Styles are taken now, with this page's id: by the time the flush runs, the page may have changed. They are
         // written after the text, onto the rows as saved, so neither overwrites the other.
         styleSaves.values.forEach { it.cancel() }
@@ -460,7 +499,7 @@ class ReviewViewModel @Inject constructor(
         if (ids.isEmpty() && ((styles.isEmpty() && effects.isEmpty()) || pageId == null)) return
         flushScope.launch(flushDispatcher) {
             // The screen is already gone when this runs, so nobody is left to catch a failed write: it is caught here.
-            saved { ids.forEach { save(it, on = pageId) } }
+            saved { ids.forEach { save(it, record = keepHistory, on = pageId) } }
             if (pageId != null && (styles.isNotEmpty() || effects.isNotEmpty())) {
                 var replaceChanged = false
                 saved {
@@ -468,7 +507,13 @@ class ReviewViewModel @Inject constructor(
                         val style = styles[b.id] ?: b.style
                         val sfx = effects[b.id] ?: b.sfx
                         if (style != b.style || sfx != b.sfx) {
-                            repo.updateBubble(b.copy(style = style, sfx = sfx))
+                            val after = b.copy(style = style, sfx = sfx)
+                            repo.updateBubble(after)
+                            if (keepHistory) withContext(Dispatchers.Main.immediate) {
+                                record(b.pageId, Edit(
+                                    undo = { writeSavedLook(b) }, redo = { writeSavedLook(after) },
+                                ))
+                            }
                             if (replaces(b.sfx) != replaces(sfx)) replaceChanged = true
                         }
                     }
@@ -479,6 +524,12 @@ class ReviewViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private suspend fun writeSavedLook(snapshot: Bubble) {
+        val latest = current(snapshot.id) ?: return
+        repo.updateBubble(latest.copy(style = snapshot.style, sfx = snapshot.sfx))
+        if (replaces(latest.sfx) != replaces(snapshot.sfx)) invalidateClean(snapshot.pageId)
     }
 
     // These reads are the base of database writes and undo snapshots, so the flow is only for display.
@@ -492,18 +543,18 @@ class ReviewViewModel @Inject constructor(
      */
     private suspend fun change(before: Bubble, after: Bubble, cleanInput: Boolean) {
         repo.updateBubble(after)
-        if (cleanInput) invalidateClean()
-        record(Edit(
-            undo = { current(before.id)?.let { repo.updateBubble(before) }; if (cleanInput) invalidateClean() },
-            redo = { current(after.id)?.let { repo.updateBubble(after) }; if (cleanInput) invalidateClean() },
+        if (cleanInput) invalidateClean(after.pageId)
+        record(after.pageId, Edit(
+            undo = { current(before.id)?.let { repo.updateBubble(before) }; if (cleanInput) invalidateClean(before.pageId) },
+            redo = { current(after.id)?.let { repo.updateBubble(after) }; if (cleanInput) invalidateClean(after.pageId) },
         ))
     }
 
-    private suspend fun invalidateClean() {
-        val p = page.value?.id?.let { repo.getPage(it) } ?: return
+    private suspend fun invalidateClean(pageId: Long) {
+        val p = repo.getPage(pageId) ?: return
         val next = StageRules.afterCleanInputChange(p.stages)
         if (next != p.stages) repo.updatePage(p.copy(stages = next))
-        scheduleClean(p.id)
+        if (page.value?.id == p.id) scheduleClean(p.id)
     }
 
     /** Dismisses or restores a bubble; it stays selected, so the same button brings it straight back. */
@@ -527,10 +578,10 @@ class ReviewViewModel @Inject constructor(
         repo.deleteBubble(b)
         draftTranslation.update { it - id }
         if (selected.value == id) selected.value = next?.id
-        invalidateClean()
-        record(Edit(
-            undo = { repo.restoreBubble(b); selected.value = b.id; invalidateClean() },
-            redo = { repo.bubble(b.id)?.let { repo.deleteBubble(it) }; if (selected.value == b.id) selected.value = null; invalidateClean() },
+        invalidateClean(b.pageId)
+        record(b.pageId, Edit(
+            undo = { repo.restoreBubble(b); if (page.value?.id == b.pageId) selected.value = b.id; invalidateClean(b.pageId) },
+            redo = { repo.bubble(b.id)?.let { repo.deleteBubble(it) }; if (selected.value == b.id) selected.value = null; invalidateClean(b.pageId) },
         ))
     }
 
@@ -540,6 +591,7 @@ class ReviewViewModel @Inject constructor(
 
     /** Previews [style] on the Final layer at once; saved (one undo step) when the changes pause. */
     fun setStyle(id: Long, style: BubbleStyle) {
+        markPending(DraftKind.STYLE, id)
         draftStyle.update { it + (id to style) }
         styleSaves[id]?.cancel()
         styleSaves[id] = viewModelScope.launch {
@@ -555,6 +607,7 @@ class ReviewViewModel @Inject constructor(
         if (b != null && b.style != style) change(b, b.copy(style = style), cleanInput = false)
         // Dropped only if no newer change came in meanwhile.
         draftStyle.update { m -> if (m[id] == style) m - id else m }
+        if (id !in draftStyle.value) pendingOrder.remove(PendingEdit(DraftKind.STYLE, id))
     }
 
     /** Saves every style still waiting (before undo, a page turn, a whole-page style). */
@@ -572,6 +625,7 @@ class ReviewViewModel @Inject constructor(
      * affects the clean layer (the original effect is erased or comes back), so the page is cleaned again.
      */
     fun setSfx(id: Long, edit: SfxEdit) {
+        markPending(DraftKind.EFFECT, id)
         draftSfx.update { it + (id to edit) }
         sfxSaves[id]?.cancel()
         sfxSaves[id] = viewModelScope.launch {
@@ -586,11 +640,7 @@ class ReviewViewModel @Inject constructor(
         val b = current(id)
         if (b != null && b.sfx != edit) change(b, b.copy(sfx = edit), cleanInput = replaces(b.sfx) != replaces(edit))
         draftSfx.update { m -> if (m[id] == edit) m - id else m }
-    }
-
-    private suspend fun saveEffects() {
-        sfxSaves.keys.toList().forEach { sfxSaves.remove(it)?.cancel() }
-        draftSfx.value.keys.forEach { saveSfx(it) }
+        if (id !in draftSfx.value) pendingOrder.remove(PendingEdit(DraftKind.EFFECT, id))
     }
 
     private fun replaces(e: SfxEdit?): Boolean = e?.mode == SfxEditMode.REPLACE
@@ -657,7 +707,7 @@ class ReviewViewModel @Inject constructor(
         val beforeRows = pairs.map { it.first }
         val afterRows = pairs.map { it.second }
         applyStyles(afterRows)
-        record(Edit(undo = { applyStyles(beforeRows) }, redo = { applyStyles(afterRows) }, mergeKey = mergeKey))
+        record(pageId, Edit(undo = { applyStyles(beforeRows) }, redo = { applyStyles(afterRows) }, mergeKey = mergeKey))
     }
 
     fun setPolygon(id: Long, polygon: List<Pt>) = viewModelScope.launch {
@@ -679,7 +729,7 @@ class ReviewViewModel @Inject constructor(
                 val before = strokes.value
                 val after = before + stroke
                 if (putStrokes(on, after, pending) && page.value?.id == on.id) {
-                    record(Edit(
+                    record(on.id, Edit(
                         undo = { brushLock.withLock { checkBrushWrite(on, before) } },
                         redo = { brushLock.withLock { checkBrushWrite(on, after) } },
                         brushChange = true,
@@ -701,8 +751,8 @@ class ReviewViewModel @Inject constructor(
             val after = before.dropLast(1)
             if (!putStrokes(on, after) || page.value?.id != on.id) return@withLock
             // Brush steps store full lists. Old snapshots could bring this stroke back or undo a different one.
-            undoStack.removeAll { it.brushChange }
-            record(Edit(
+            historyFor(on.id).undo.removeAll { it.brushChange }
+            record(on.id, Edit(
                 undo = { brushLock.withLock { checkBrushWrite(on, before) } },
                 redo = { brushLock.withLock { checkBrushWrite(on, after) } },
                 brushChange = true,
@@ -742,7 +792,8 @@ class ReviewViewModel @Inject constructor(
 
     // ---- undo / redo ---------------------------------------------------------------------------
 
-    private fun record(e: Edit) {
+    private fun record(pageId: Long, e: Edit) {
+        val (undoStack, redoStack) = historyFor(pageId).let { it.undo to it.redo }
         val last = undoStack.lastOrNull()
         if (e.mergeKey != null && last?.mergeKey == e.mergeKey) {
             // The same change again: the step keeps the state it started from and takes the newest one to redo.
@@ -756,38 +807,42 @@ class ReviewViewModel @Inject constructor(
         flags()
     }
 
-    private fun flags() {
-        canUndo.value = undoStack.isNotEmpty()
-        canRedo.value = redoStack.isNotEmpty()
+    private fun flags(pageId: Long? = page.value?.id) {
+        val active = pageId?.let(history::get)
+        canUndo.value = active?.undo?.isNotEmpty() == true
+        canRedo.value = active?.redo?.isNotEmpty() == true
     }
 
     fun undo() = viewModelScope.launch {
-        // Typing waiting to be saved is a step of its own: save it first, so undo takes it back.
-        saves.keys.toList().forEach { saves.remove(it)?.cancel(); save(it) }
-        saveStyles()
-        saveEffects()
-        val e = undoStack.removeLastOrNull() ?: return@launch
+        val on = page.value?.id ?: return@launch
+        // Pending edits enter history in gesture order, not grouped by their kind.
+        flushPendingBeforeUndo(on)
+        if (page.value?.id != on) return@launch
+        val active = historyFor(on)
+        val e = active.undo.removeLastOrNull() ?: return@launch
         try {
             e.undo()
         } catch (_: BrushWriteRefused) {
-            undoStack.addLast(e)
+            active.undo.addLast(e)
             flags()
             return@launch
         }
-        redoStack.addLast(e)
+        active.redo.addLast(e)
         flags()
     }
 
     fun redo() = viewModelScope.launch {
-        val e = redoStack.removeLastOrNull() ?: return@launch
+        val on = page.value?.id ?: return@launch
+        val active = historyFor(on)
+        val e = active.redo.removeLastOrNull() ?: return@launch
         try {
             e.redo()
         } catch (_: BrushWriteRefused) {
-            redoStack.addLast(e)
+            active.redo.addLast(e)
             flags()
             return@launch
         }
-        undoStack.addLast(e)
+        active.undo.addLast(e)
         flags()
     }
 
@@ -812,7 +867,7 @@ class ReviewViewModel @Inject constructor(
             // A later draft always wins, even if it was typed just after the database committed the response.
             draftTranslation.update { if (it[id] == requestTarget) it - id else it }
             if (after.translatedText != before.translatedText) {
-                record(Edit(undo = { putTexts(before) }, redo = { putTexts(after) }))
+                record(before.pageId, Edit(undo = { putTexts(before) }, redo = { putTexts(after) }))
             }
         } finally {
             busy.value = null
@@ -831,12 +886,12 @@ class ReviewViewModel @Inject constructor(
             val (id, f) = translator.addBubble(p.id, rect, if (sfx) RegionKind.SFX else RegionKind.ENCLOSED)
             failure.value = f
             if (id != null) {
-                selected.value = id
-                invalidateClean()
+                if (page.value?.id == p.id) selected.value = id
+                invalidateClean(p.id)
                 val added = repo.bubble(id) ?: return@launch
-                record(Edit(
-                    undo = { repo.bubble(added.id)?.let { repo.deleteBubble(it) }; if (selected.value == added.id) selected.value = null; invalidateClean() },
-                    redo = { repo.restoreBubble(added); selected.value = added.id; invalidateClean() },
+                record(p.id, Edit(
+                    undo = { repo.bubble(added.id)?.let { repo.deleteBubble(it) }; if (selected.value == added.id) selected.value = null; invalidateClean(p.id) },
+                    redo = { repo.restoreBubble(added); if (page.value?.id == p.id) selected.value = added.id; invalidateClean(p.id) },
                 ))
             }
         } finally {
@@ -859,7 +914,7 @@ class ReviewViewModel @Inject constructor(
     }
 
     override fun onCleared() {
-        flushAll()
+        flushAll(keepHistory = false)
         val all = listOfNotNull(tiles.value, cleanTiles.value, finalTiles.value)
         flushScope.launch { delay(RECYCLE_DELAY_MS); all.forEach { it.close() } }
         // The pending saves and the recycle above are the last work this view model will ever ask for, so once they
