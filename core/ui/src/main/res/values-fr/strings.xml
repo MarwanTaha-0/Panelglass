@@ -788,6 +788,7 @@
     <string name="backup_failed_restore">La sauvegarde n’a pas pu être restaurée. Réessayez.</string>
     <string name="backup_confirm_action">Restaurer</string>
     <string name="backup_note">Une sauvegarde est un fichier que vous gardez où vous voulez. Elle ne contient jamais de clés d’API, d’autres réglages, de modèles téléchargés ni de fichiers du Studio.</string>
+    <string name="backup_pick_folders">Choisis à nouveau ces dossiers sur ce téléphone : %1$s.</string>
     <string name="set_engines_device">Sur ce téléphone · gratuit</string>
     <string name="set_engines_cloud">Cloud · votre propre clé</string>
     <string name="set_engine_gemini_sub">Lit lui-même les bulles</string>
@@ -897,6 +898,13 @@
     <string name="mihon_save_note">Accessible en écriture : un lot y écrit ses chapitres</string>
     <string name="mihon_no_save_folder">Aucun dossier d\'enregistrement pour l\'instant. Choisissez-en un, et un lot y écrira ses chapitres.</string>
     <string name="mihon_gone">Ce dossier n\'est plus lisible. Choisissez-le à nouveau.</string>
+    <string name="mihon_scan_failed">Le dossier est là, mais la lecture a échoué.</string>
+    <string name="mihon_grant_not_kept">Android n’a pas conservé l’accès à ce dossier après un redémarrage. Choisis-le à nouveau pour le rétablir.</string>
+    <string name="prefetch_why_off">La préparation à l’avance est désactivée : mets « Pages à l’avance » au-dessus de 0 dans les réglages.</string>
+    <string name="prefetch_why_network">La préparation à l’avance attend le Wi-Fi : elle est réglée sur « Wi-Fi uniquement », et tu es en données mobiles.</string>
+    <string name="prefetch_why_unchecked">La préparation à l’avance commence après avoir vérifié ce site à ce zoom. Il n’a pas encore été vérifié.</string>
+    <string name="prefetch_why_rejected">La préparation à l’avance est désactivée sur ce site : ses images ne correspondaient pas à l’écran à ce zoom.</string>
+    <string name="prefetch_why_cannot_fetch">La préparation à l’avance ne peut pas fonctionner sur ce site : ses pages n’ont aucune image à récupérer.</string>
     <string name="mihon_empty">Aucune série dans ce dossier. Choisissez celui qui contient local/ et downloads/.</string>
     <string name="mihon_refresh">Analyser à nouveau</string>
     <string name="mihon_no_number">Sans numéro</string>

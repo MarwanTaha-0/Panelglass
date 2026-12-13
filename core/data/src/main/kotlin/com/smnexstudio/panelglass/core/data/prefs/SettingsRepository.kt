@@ -818,6 +818,48 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { p -> v.trim().let { if (it.isEmpty()) p.remove(K.customBaseUrl) else p[K.customBaseUrl] = it } }
     }
 
+    /**
+     * The settings a backup carries: every setting a user would name, as the value the app stores, so a file from
+     * another version opens and a key this version does not know is ignored instead of failing the restore.
+     *
+     * Left out on purpose, each for its own reason: the translation notes (their own field in the file), the two
+     * folders (a tree URI is a permission this phone granted, so the file keeps their names as a hint and restore asks
+     * for them again), the API keys (SecureKeyStore), the app language and the navigation allow list (their own
+     * SharedPreferences files, which this layer cannot reach), the per-engine model and profile picks (the models are
+     * not in the file, so a restored pick would name one that is not on the phone), the prefetch verdicts (evidence
+     * about this phone's pages, not a preference), and the batch, trash-list, run and update bookkeeping.
+     */
+    suspend fun backupSettings(): Map<String, String> {
+        val p = dataStore.data.first()
+        val out = LinkedHashMap<String, String>()
+        for (key in BACKUP_STRINGS) p[key]?.let { out[key.name] = it }
+        for (key in BACKUP_INTS) p[key]?.let { out[key.name] = it.toString() }
+        for (key in BACKUP_BOOLS) p[key]?.let { out[key.name] = it.toString() }
+        for (key in BACKUP_CLAMPED) p[key]?.let { out[key.name] = it.toString() }
+        return out
+    }
+
+    /**
+     * Writes the settings a backup holds over the current ones.
+     *
+     * A key this version does not know is ignored, a value of the wrong shape is dropped rather than stored, and a
+     * number outside the range its setting allows is brought into it. That is the same rule the sites and the notes
+     * follow: a file from a newer version restores what this version understands and nothing else, and never leaves a
+     * value behind that no screen could have set.
+     */
+    suspend fun restoreSettings(values: Map<String, String>) {
+        if (values.isEmpty()) return
+        dataStore.edit { p ->
+            for (key in BACKUP_STRINGS) values[key.name]?.let { p[key] = it.take(MAX_SETTING_CHARS) }
+            for (key in BACKUP_INTS) values[key.name]?.toIntOrNull()?.takeIf { it >= 0 }?.let { p[key] = it }
+            for (key in BACKUP_BOOLS) values[key.name]?.toBooleanStrictOrNull()?.let { p[key] = it }
+            values[K.pageCacheMb.name]?.toIntOrNull()?.let { p[K.pageCacheMb] = it.coerceIn(PAGE_CACHE_MB) }
+            values[K.readerPrefetch.name]?.toIntOrNull()?.let { p[K.readerPrefetch] = it.coerceIn(0, READER_PREFETCH_MAX) }
+            values[K.studioTrashDays.name]?.toIntOrNull()?.let { p[K.studioTrashDays] = it.coerceIn(TRASH_DAYS) }
+            values[K.studioTrashCapMb.name]?.toIntOrNull()?.let { p[K.studioTrashCapMb] = it.coerceIn(TRASH_CAP_MB) }
+        }
+    }
+
     private val batchJson = Json { ignoreUnknownKeys = true }
 
     /** A batch record that cannot be read (an older or corrupt write) reads as no batch rather than failing the app. */
@@ -835,5 +877,29 @@ class SettingsRepository @Inject constructor(
         /** How long the Studio's trash may keep a deleted thing, in days, and how much room it may take, in MB. */
         val TRASH_DAYS = 1..60
         val TRASH_CAP_MB = 100..5120
+
+        /** Longest string a restored setting may be: an address or a font id, never a document. */
+        const val MAX_SETTING_CHARS = 512
+
+        /**
+         * What a backup carries, by type, because a value has to be written back as the type its setting is stored as.
+         * The four settings with a range of their own are handled apart from [BACKUP_INTS] so restore can clamp them.
+         */
+        private val BACKUP_STRINGS: List<Preferences.Key<String>> = listOf(
+            K.src, K.tgt, K.readerEngine, K.batchEngine,
+            K.readerFont, K.fontDialogue, K.fontCaption, K.fontSfx, K.sfx, K.free,
+            K.contextMode, K.theme, K.privateTint, K.pageTarget,
+            K.studioExportFormat, K.studioExportQuality, K.studioExportContent, K.studioSaveFormat,
+            K.qwenBackend, K.customBaseUrl, K.fontFavourites,
+        )
+        private val BACKUP_INTS: List<Preferences.Key<Int>> =
+            listOf(K.quality, K.pageBudget, K.localCpuThreads, K.studioPageGap, K.studioPageGapPages)
+        private val BACKUP_BOOLS: List<Preferences.Key<Boolean>> = listOf(
+            K.adBlock, K.hideAdBoxes, K.themeChosen, K.prefetchWifiOnly, K.translateOnOpen, K.autoUpdateCheck,
+            K.downloadWifiOnly, K.studioOnlyWhileCharging, K.studioAutoPause,
+        )
+        /** The four with a range of their own: written back through the same clamp each setting's own setter applies. */
+        private val BACKUP_CLAMPED: List<Preferences.Key<Int>> =
+            listOf(K.pageCacheMb, K.readerPrefetch, K.studioTrashDays, K.studioTrashCapMb)
     }
 }

@@ -772,6 +772,7 @@
     <string name="backup_failed_restore">無法還原備份。請再試一次。</string>
     <string name="backup_confirm_action">還原</string>
     <string name="backup_note">備份是存放在你所選位置的檔案。它不含 API 金鑰、其他設定、已下載的模型或工作室檔案。</string>
+    <string name="backup_pick_folders">請在這台手機上重新選擇這些資料夾：%1$s。</string>
     <string name="set_engines_device">在本機 · 免費</string>
     <string name="set_engines_cloud">雲端 · 使用你自己的金鑰</string>
     <string name="set_engine_gemini_sub">自行讀取對話框</string>
@@ -881,6 +882,13 @@
     <string name="mihon_save_note">可寫入：批次處理會把章節寫在這裡</string>
     <string name="mihon_no_save_folder">還沒有儲存資料夾。選取一個，批次處理會把章節寫在那裡。</string>
     <string name="mihon_gone">已無法讀取這個資料夾，請重新選取。</string>
+    <string name="mihon_scan_failed">資料夾還在，但讀取失敗了。</string>
+    <string name="mihon_grant_not_kept">重新啟動後 Android 沒有保留對這個資料夾的存取權。請重新選擇以恢復。</string>
+    <string name="prefetch_why_off">提前準備已關閉：請在設定中把「提前頁數」設為大於 0。</string>
+    <string name="prefetch_why_network">提前準備正在等待 Wi-Fi：設定為「僅 Wi-Fi」，目前是行動數據。</string>
+    <string name="prefetch_why_unchecked">提前準備會先在此縮放比例下檢查該站點，目前尚未檢查。</string>
+    <string name="prefetch_why_rejected">此站點已停用提前準備：在此縮放比例下，圖片與螢幕內容不一致。</string>
+    <string name="prefetch_why_cannot_fetch">此站點無法提前準備：其頁面沒有可取得的圖片。</string>
     <string name="mihon_empty">這個資料夾裡沒有系列。請選取含有 local/ 和 downloads/ 的資料夾。</string>
     <string name="mihon_refresh">重新讀取</string>
     <string name="mihon_no_number">無編號</string>

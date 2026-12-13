@@ -10,6 +10,8 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import com.smnexstudio.panelglass.core.data.export.ExportFolders
+import com.smnexstudio.panelglass.core.data.source.HeldGrant
+import com.smnexstudio.panelglass.core.data.source.treeGranted
 import com.smnexstudio.panelglass.feature.studio.StorageSpace
 import dagger.Binds
 import dagger.Module
@@ -99,8 +101,11 @@ class SystemExportTargets @Inject constructor(@ApplicationContext private val co
         true
     }.getOrDefault(false)
 
-    private fun granted(tree: Uri): Boolean =
-        resolver.persistedUriPermissions.any { it.uri == tree && it.isReadPermission && it.isWritePermission }
+    private fun granted(tree: Uri): Boolean = treeGranted(
+        tree.toString(),
+        resolver.persistedUriPermissions.map { HeldGrant(it.uri.toString(), it.isReadPermission, it.isWritePermission) },
+        needWrite = true,
+    )
 
     override fun open(uri: String?): ExportTarget? {
         if (uri == null) return DownloadsTarget()

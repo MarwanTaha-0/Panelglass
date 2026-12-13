@@ -788,6 +788,7 @@
     <string name="backup_failed_restore">Impossibile ripristinare il backup. Riprova.</string>
     <string name="backup_confirm_action">Ripristina</string>
     <string name="backup_note">Un backup è un file che conservi dove vuoi. Non contiene mai chiavi API, altre impostazioni, modelli scaricati o file dello Studio.</string>
+    <string name="backup_pick_folders">Scegli di nuovo queste cartelle su questo telefono: %1$s.</string>
     <string name="set_engines_device">Su questo telefono · gratis</string>
     <string name="set_engines_cloud">Cloud · la tua chiave</string>
     <string name="set_engine_gemini_sub">Legge da sé i balloon</string>
@@ -897,6 +898,13 @@
     <string name="mihon_save_note">Scrivibile: un lotto scrive qui i suoi capitoli</string>
     <string name="mihon_no_save_folder">Nessuna cartella di salvataggio. Scegline una e un lotto scriverà lì i suoi capitoli.</string>
     <string name="mihon_gone">Questa cartella non è più leggibile. Sceglila di nuovo.</string>
+    <string name="mihon_scan_failed">La cartella esiste, ma non è stato possibile leggerla.</string>
+    <string name="mihon_grant_not_kept">Android non ha mantenuto i permessi su questa cartella dopo un riavvio. Sceglila di nuovo per ripristinarli.</string>
+    <string name="prefetch_why_off">La preparazione anticipata è disattivata: imposta «Pagine in anticipo» sopra 0 nelle impostazioni.</string>
+    <string name="prefetch_why_network">La preparazione anticipata aspetta il Wi-Fi: è impostata su «solo Wi-Fi» e questa è rete mobile.</string>
+    <string name="prefetch_why_unchecked">La preparazione anticipata inizia dopo aver controllato questo sito a questo zoom. Non è ancora stato controllato.</string>
+    <string name="prefetch_why_rejected">La preparazione anticipata è disattivata su questo sito: le sue immagini non coincidevano con lo schermo a questo zoom.</string>
+    <string name="prefetch_why_cannot_fetch">La preparazione anticipata non può funzionare su questo sito: le sue pagine non hanno immagini da scaricare.</string>
     <string name="mihon_empty">Nessuna serie in questa cartella. Scegli quella che contiene local/ e downloads/.</string>
     <string name="mihon_refresh">Scansiona di nuovo</string>
     <string name="mihon_no_number">Senza numero</string>

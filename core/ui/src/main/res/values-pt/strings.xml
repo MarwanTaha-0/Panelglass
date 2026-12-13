@@ -788,6 +788,7 @@
     <string name="backup_failed_restore">Não foi possível restaurar o backup. Tente de novo.</string>
     <string name="backup_confirm_action">Restaurar</string>
     <string name="backup_note">Um backup é um arquivo que você guarda onde quiser. Ele nunca contém chaves de API, outras configurações, modelos baixados nem arquivos do Studio.</string>
+    <string name="backup_pick_folders">Escolhe outra vez estas pastas neste telemóvel: %1$s.</string>
     <string name="set_engines_device">Neste telemóvel · grátis</string>
     <string name="set_engines_cloud">Nuvem · a sua chave</string>
     <string name="set_engine_gemini_sub">Lê os balões sozinho</string>
@@ -897,6 +898,13 @@
     <string name="mihon_save_note">Gravável: um lote escreve aqui os seus capítulos</string>
     <string name="mihon_no_save_folder">Ainda não há pasta de gravação. Escolha uma, e um lote escreverá aí os seus capítulos.</string>
     <string name="mihon_gone">Esta pasta já não pode ser lida. Escolha-a de novo.</string>
+    <string name="mihon_scan_failed">A pasta está lá, mas a leitura falhou.</string>
+    <string name="mihon_grant_not_kept">O Android não manteve o acesso a esta pasta após reiniciar. Escolha-a de novo para restaurar.</string>
+    <string name="prefetch_why_off">A preparação antecipada está desligada: põe «Páginas adiantadas» acima de 0 nas definições.</string>
+    <string name="prefetch_why_network">A preparação antecipada está à espera de Wi-Fi: está em «apenas Wi-Fi» e isto são dados móveis.</string>
+    <string name="prefetch_why_unchecked">A preparação antecipada começa depois de verificar este site neste zoom. Ainda não foi verificado.</string>
+    <string name="prefetch_why_rejected">A preparação antecipada está desligada neste site: as imagens não correspondiam ao ecrã neste zoom.</string>
+    <string name="prefetch_why_cannot_fetch">A preparação antecipada não pode funcionar neste site: as páginas não têm imagem para obter.</string>
     <string name="mihon_empty">Nenhuma série nesta pasta. Escolha a que tem local/ e downloads/.</string>
     <string name="mihon_refresh">Varrer de novo</string>
     <string name="mihon_no_number">Sem número</string>

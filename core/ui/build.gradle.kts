@@ -29,6 +29,7 @@ dependencies {
     api(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
     api(project(":core:model"))
     // The Studio's fonts, for the font picker Settings and the Studio share (fonts/FontBrowser.kt).
     implementation(project(":core:render"))
@@ -37,5 +38,7 @@ dependencies {
     testImplementation(libs.junit.vintage)
     testRuntimeOnly(libs.junit.platform.launcher)
     testImplementation(libs.robolectric)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.test.core)
 }

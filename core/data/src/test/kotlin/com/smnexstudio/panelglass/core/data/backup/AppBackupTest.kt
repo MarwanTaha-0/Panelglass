@@ -16,6 +16,7 @@ import com.smnexstudio.panelglass.core.model.TranslationNotes
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -81,16 +82,102 @@ class AppBackupTest {
         assertEquals("Keep it short.", new.settings.current().translationNotes)
     }
 
-    @Test fun theFileHoldsNothingButItsFourParts() = runBlocking {
+    @Test fun theFileHoldsItsPartsAndTheSettings() = runBlocking {
         val p = phone()
         p.settings.setReaderEngine(EngineId.GEMINI)
         p.settings.setCustomBaseUrl("https://api.example.com/v1")
         val json = Json.parseToJsonElement(String(bytes(p, p.backup.create("1.0.0")))).jsonObject
         assertEquals(
-            setOf("format", "version", "createdAt", "appVersion", "sites", "glossary", "seriesNotes", "translationNotes"),
+            setOf(
+                "format", "version", "createdAt", "appVersion", "sites", "glossary", "seriesNotes", "translationNotes",
+                "settings", "mihonFolder", "saveFolder",
+            ),
             json.keys,
         )
-        assertFalse("other settings stay out", "api.example.com" in json.toString() || "GEMINI" in json.toString())
+        // A setting is a setting: the engine and the custom address travel, as names.
+        val settings = json["settings"]!!.jsonObject
+        assertEquals("GEMINI", settings["readerEngineId"]?.jsonPrimitive?.content)
+        assertEquals("https://api.example.com/v1", settings["customBaseUrl"]?.jsonPrimitive?.content)
+        // What must never be in a file he keeps anywhere: keys, verdicts about this phone's pages, and the folders as
+        // permissions. The folders travel as names only, and this phone has none.
+        assertFalse("no prefetch verdicts", "prefetchChecks" in settings)
+        assertFalse("no folder permission", "mihonTreeUri" in settings || "studioSaveTreeUri" in settings)
+        assertEquals("2", json["version"]?.jsonPrimitive?.content)
+    }
+
+    @Test fun theSettingsComeBackOnAnotherPhone() = runBlocking {
+        val old = phone()
+        old.settings.setReaderPrefetch(7)
+        old.settings.setPrefetchWifiOnly(false)
+        old.settings.setReaderEngine(EngineId.GEMINI)
+        old.settings.setStudioTrashDays(30)
+        val file = old.backup.create("1.0.0", mihonFolder = "Mihon", saveFolder = "Downloads")
+
+        val new = phone()
+        val summary = new.backup.restore(new.backup.read(ByteArrayInputStream(bytes(old, file))))
+        val after = new.settings.current()
+        assertEquals(7, after.readerPrefetch)
+        assertFalse(after.prefetchWifiOnly)
+        assertEquals(EngineId.GEMINI, after.readerEngineId)
+        // The trash limits are stored but not on the Settings value object, so the round trip is read where it lives.
+        assertEquals("30", new.settings.backupSettings()["studioTrashDays"])
+        // The folders are named back to him, not written: a grant is this phone's.
+        assertEquals("Mihon", summary.mihonFolder)
+        assertEquals("Downloads", summary.saveFolder)
+        assertNull(new.settings.current().mihonTreeUri)
+    }
+
+    /** Stands in for the app language and the allow list, which live in their own files above this layer. */
+    private class Extras(var language: String = "ar", var hosts: Set<String> = setOf("one.example")) : ExtraSettings {
+        var written: Map<String, String>? = null
+        override fun read(): Map<String, String> = buildMap {
+            put(ExtraSettings.APP_LANGUAGE, language)
+            if (hosts.isNotEmpty()) put(ExtraSettings.ALLOWED_HOSTS, hosts.sorted().joinToString("\n"))
+        }
+        override suspend fun write(values: Map<String, String>) {
+            written = values
+            values[ExtraSettings.APP_LANGUAGE]?.let { language = it }
+            values[ExtraSettings.ALLOWED_HOSTS]?.let { raw -> hosts = raw.split('\n').filter { it.isNotBlank() }.toSet() }
+        }
+    }
+
+    @Test fun theLanguageAndTheAllowListTravelToo() = runBlocking {
+        val old = phone().let { it to it.backup }
+        val extras = Extras(language = "ja", hosts = setOf("two.example", "three.example"))
+        val backup = AppBackup(old.first.db, old.first.settings, extras)
+        val file = backup.create("1.0.0")
+        assertEquals("ja", file.settings[ExtraSettings.APP_LANGUAGE])
+        assertEquals("three.example\ntwo.example", file.settings[ExtraSettings.ALLOWED_HOSTS])
+
+        val new = phone()
+        val fresh = Extras(language = "en", hosts = emptySet())
+        AppBackup(new.db, new.settings, fresh).restore(AppBackup(new.db, new.settings, fresh).read(ByteArrayInputStream(bytes(old.first, file))))
+        assertEquals("ja", fresh.language)
+        assertEquals(setOf("two.example", "three.example"), fresh.hosts)
+        // A version 1 file has neither, so both are left exactly as they were.
+        val quiet = Extras(language = "de", hosts = setOf("kept.example"))
+        val v1 = """{"format":"panelglass-backup","version":1,"sites":[]}"""
+        AppBackup(new.db, new.settings, quiet).restore(AppBackup(new.db, new.settings, quiet).read(ByteArrayInputStream(v1.toByteArray())))
+        assertEquals("de", quiet.language)
+        assertEquals(setOf("kept.example"), quiet.hosts)
+    }
+
+    @Test fun aVersionOneFileLeavesTheSettingsAlone() = runBlocking {
+        val p = phone()
+        p.settings.setReaderPrefetch(2)
+        val v1 = """{"format":"panelglass-backup","version":1,"createdAt":0,"appVersion":"0.8.1",""" +
+            """"sites":[],"glossary":[],"seriesNotes":[],"translationNotes":"Short."}"""
+        p.backup.restore(p.backup.read(ByteArrayInputStream(v1.toByteArray())))
+        assertEquals(2, p.settings.current().readerPrefetch)
+        assertEquals("Short.", p.settings.current().translationNotes)
+    }
+
+    @Test fun aFileFromANewerVersionIsRefusedBeforeAnythingIsWritten() = runBlocking {
+        val p = phone()
+        p.settings.setReaderPrefetch(2)
+        val newer = """{"format":"panelglass-backup","version":99,"sites":[],"glossary":[],"seriesNotes":[],"settings":{}}"""
+        assertEquals(BackupProblem.NEWER, problem { p.backup.read(ByteArrayInputStream(newer.toByteArray())) })
+        assertEquals(2, p.settings.current().readerPrefetch)
     }
 
     @Test fun aRestoreMergesSitesAndNeverDeletes() = runBlocking {

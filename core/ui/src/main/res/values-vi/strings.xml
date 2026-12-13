@@ -772,6 +772,7 @@
     <string name="backup_failed_restore">Không thể khôi phục bản sao lưu. Hãy thử lại.</string>
     <string name="backup_confirm_action">Khôi phục</string>
     <string name="backup_note">Bản sao lưu là một tệp bạn giữ ở bất kỳ đâu. Nó không bao giờ chứa khóa API, cài đặt khác, mô hình đã tải hay tệp Studio.</string>
+    <string name="backup_pick_folders">Chọn lại các thư mục này trên điện thoại này: %1$s.</string>
     <string name="set_engines_device">Trên điện thoại này · miễn phí</string>
     <string name="set_engines_cloud">Đám mây · khóa của bạn</string>
     <string name="set_engine_gemini_sub">Tự đọc bong bóng thoại</string>
@@ -881,6 +882,13 @@
     <string name="mihon_save_note">Ghi được: lô chạy sẽ ghi chương vào đây</string>
     <string name="mihon_no_save_folder">Chưa có thư mục lưu. Hãy chọn một, và lô chạy sẽ ghi chương vào đó.</string>
     <string name="mihon_gone">Không thể đọc thư mục này nữa. Hãy chọn lại.</string>
+    <string name="mihon_scan_failed">Thư mục vẫn còn, nhưng không đọc được.</string>
+    <string name="mihon_grant_not_kept">Android không giữ quyền truy cập thư mục này sau khi khởi động lại. Chọn lại thư mục để khôi phục.</string>
+    <string name="prefetch_why_off">Chuẩn bị trước đang tắt: đặt «Số trang trước» lớn hơn 0 trong Cài đặt.</string>
+    <string name="prefetch_why_network">Chuẩn bị trước đang chờ Wi-Fi: mục này đặt «chỉ Wi-Fi», còn đây là dữ liệu di động.</string>
+    <string name="prefetch_why_unchecked">Chuẩn bị trước bắt đầu sau khi kiểm tra trang này ở mức thu phóng này. Chưa kiểm tra.</string>
+    <string name="prefetch_why_rejected">Chuẩn bị trước đang tắt trên trang này: hình ảnh không khớp với màn hình ở mức thu phóng này.</string>
+    <string name="prefetch_why_cannot_fetch">Chuẩn bị trước không chạy được trên trang này: các trang không có hình để tải.</string>
     <string name="mihon_empty">Thư mục này không có bộ truyện nào. Hãy chọn thư mục có local/ và downloads/.</string>
     <string name="mihon_refresh">Đọc lại</string>
     <string name="mihon_no_number">Không số</string>

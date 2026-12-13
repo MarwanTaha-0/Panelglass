@@ -137,6 +137,16 @@ internal fun BlockedRequestsStrip(count: Int, onDismiss: () -> Unit) {
  * that leaves it, not a drawing of one. The menu's items stay with the screen, because they act on the screen's own
  * state; everything the row itself needs is here.
  */
+/** The reader's own words for each gate, one line under the bar. */
+private fun prefetchWhyText(why: PrefetchWhy): Int = when (why) {
+    PrefetchWhy.OFF_IN_SETTINGS -> UiR.string.prefetch_why_off
+    PrefetchWhy.NETWORK -> UiR.string.prefetch_why_network
+    PrefetchWhy.UNCHECKED -> UiR.string.prefetch_why_unchecked
+    PrefetchWhy.REJECTED -> UiR.string.prefetch_why_rejected
+    PrefetchWhy.CANNOT_FETCH -> UiR.string.prefetch_why_cannot_fetch
+    PrefetchWhy.PREPARING -> UiR.string.prefetch_why_off
+}
+
 @Composable
 internal fun ReaderTopBar(
     privateWindow: Boolean,
@@ -247,6 +257,7 @@ fun ReaderScreen(
     // The scroll offset and the zoom are not collected here: a WebView sends a scroll step per frame, and reading them
     // at the top of the screen recomposed the whole reader on every one of them. The patch layer reads them itself.
     val hiddenServed by vm.hiddenServed.collectAsStateWithLifecycle()
+    val prefetchWhy by vm.prefetchWhy.collectAsStateWithLifecycle()
     val autoStart by vm.autoStart.collectAsStateWithLifecycle()
     val pageText by vm.pageText.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -578,6 +589,16 @@ fun ReaderScreen(
             if (offersAddToSites(privateWindow = initialPrivate, hasSite = ui.site != null)) DropdownMenuItem(text = { Text(stringResource(UiR.string.reader_add_to_sites)) }, onClick = { menu = false; scope.launch { vm.addCurrentSite() } })
         }
         HorizontalDivider(thickness = 1.dp, color = Tokens.InkRaised)
+
+        // Prepare-ahead that is on but not preparing says which gate is holding it. A feature that does nothing and
+        // says nothing is indistinguishable from one that is broken, which is how it was reported.
+        prefetchWhy?.takeIf { it != PrefetchWhy.PREPARING }?.let { why ->
+            Text(
+                stringResource(prefetchWhyText(why)),
+                fontSize = 11.5.sp, color = Tokens.InkSoft,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        }
 
         // A window that had to fall back to the shared jar says so, once, where it cannot be missed, and offers the
         // update that would give it a profile of its own. It does not block the window: the fallback is a real one.

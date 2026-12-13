@@ -772,6 +772,7 @@
     <string name="backup_failed_restore">バックアップを復元できませんでした。もう一度お試しください。</string>
     <string name="backup_confirm_action">復元</string>
     <string name="backup_note">バックアップは好きな場所に保存するファイルです。API キー、その他の設定、ダウンロードしたモデル、スタジオのファイルは含まれません。</string>
+    <string name="backup_pick_folders">この端末でこれらのフォルダをもう一度選んでください：%1$s。</string>
     <string name="set_engines_device">この端末で・無料</string>
     <string name="set_engines_cloud">クラウド・自分のキー</string>
     <string name="set_engine_gemini_sub">吹き出しを自分で読む</string>
@@ -881,6 +882,13 @@
     <string name="mihon_save_note">書き込み可能: バッチはここに章を書き込みます</string>
     <string name="mihon_no_save_folder">保存フォルダがまだありません。1つ選ぶと、バッチはそこに章を書き込みます。</string>
     <string name="mihon_gone">このフォルダはもう読み取れません。もう一度選んでください。</string>
+    <string name="mihon_scan_failed">フォルダはありますが、読み取りに失敗しました。</string>
+    <string name="mihon_grant_not_kept">再起動後、Android がこのフォルダへのアクセスを保持していません。もう一度選んで復元してください。</string>
+    <string name="prefetch_why_off">先読みの準備はオフです：設定で「先読みページ数」を 0 より大きくしてください。</string>
+    <string name="prefetch_why_network">先読みの準備は Wi-Fi を待っています：「Wi-Fi のみ」設定で、現在はモバイルデータです。</string>
+    <string name="prefetch_why_unchecked">先読みの準備は、このズームでこのサイトを確認したあとに始まります。まだ確認していません。</string>
+    <string name="prefetch_why_rejected">このサイトでは先読みの準備はオフです：このズームでは画像が画面と一致しませんでした。</string>
+    <string name="prefetch_why_cannot_fetch">このサイトでは先読みの準備を実行できません：ページに取得できる画像がありません。</string>
     <string name="mihon_empty">このフォルダにシリーズはありません。local/ と downloads/ があるフォルダを選んでください。</string>
     <string name="mihon_refresh">再読み取り</string>
     <string name="mihon_no_number">番号なし</string>

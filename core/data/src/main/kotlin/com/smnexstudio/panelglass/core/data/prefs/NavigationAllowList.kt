@@ -44,6 +44,17 @@ class NavigationAllowList(
         if (left.size != now.size) write(left)
     }
 
+    /** Every host on the list, for a backup. */
+    fun hosts(): Set<String> = read()
+
+    /**
+     * Replaces the list with [hosts], for a restore: one write, so the list never sits half written, and each host is
+     * filed the way [allow] files it, so a backup cannot put a spelling on the list that no screen would show.
+     */
+    fun replace(hosts: Set<String>) {
+        write(hosts.map { siteOf(it) }.filter { it.isNotEmpty() }.toSet())
+    }
+
     /** Forgets every host on the list: each one asks again the next time it tries to move the page. */
     fun clear() {
         write(emptySet())

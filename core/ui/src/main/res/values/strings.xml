@@ -857,6 +857,7 @@
     <string name="backup_failed_restore">The backup could not be restored. Try again.</string>
     <string name="backup_confirm_action">Restore</string>
     <string name="backup_note">A backup is a file you keep wherever you choose. It never holds API keys, other settings, downloaded models or Studio files.</string>
+    <string name="backup_pick_folders">Pick these folders again on this phone: %1$s.</string>
     <string name="set_engines_device">On this phone · free</string>
     <string name="set_engines_cloud">Cloud · your own key</string>
     <string name="set_engine_gemini_sub">Reads the bubbles itself</string>
@@ -1023,6 +1024,13 @@
     <string name="mihon_save_note">Writable: a batch writes its chapters here</string>
     <string name="mihon_no_save_folder">No save folder yet. Pick one, and a batch writes its chapters there.</string>
     <string name="mihon_gone">This folder can no longer be read. Pick it again.</string>
+    <string name="mihon_scan_failed">The folder is there, but reading it failed.</string>
+    <string name="mihon_grant_not_kept">Android did not keep access to this folder after a restart. Pick it again to restore it.</string>
+    <string name="prefetch_why_off">Prepare ahead is off: set Pages ahead above 0 in Settings.</string>
+    <string name="prefetch_why_network">Prepare ahead is waiting for Wi-Fi: it is set to Wi-Fi only, and this is mobile data.</string>
+    <string name="prefetch_why_unchecked">Prepare ahead starts after it checks this site at this zoom. It has not checked this one yet.</string>
+    <string name="prefetch_why_rejected">Prepare ahead is off on this site: its images did not match what is on screen at this zoom.</string>
+    <string name="prefetch_why_cannot_fetch">Prepare ahead cannot run on this site: its pages have no image to fetch.</string>
     <string name="mihon_empty">No series in this folder. Pick the one that holds local/ and downloads/.</string>
     <string name="mihon_refresh">Scan again</string>
     <string name="mihon_no_number">No number</string>

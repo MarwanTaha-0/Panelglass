@@ -13,6 +13,14 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
+ * What keeping a picked folder's grant did.
+ *
+ * [failure] is what stopped it, in the platform's own words, so a screen or a log can say why instead of only that it
+ * did not work. A take that throws and a grant that is not listed are the same answer here, but not the same fact.
+ */
+data class GrantResult(val kept: Boolean, val failure: String? = null)
+
+/**
  * The grant on the folder the user picked as their Mihon library: kept across restarts and droppable on request. It is
  * the counterpart of the export destination's adoption with one difference: the first pick asks for reading alone, so
  * the scan cannot write inside the library by mistake.
@@ -22,8 +30,8 @@ import javax.inject.Singleton
  * invisible to them. Until they grant it, [canWrite] is false and the cover stays in the app's own storage.
  */
 interface SourceFolders {
-    /** Keeps read access to [uri] (a tree the system picker returned); false when it cannot be kept. */
-    fun adopt(uri: Uri): Boolean
+    /** Keeps read access to [uri] (a tree the system picker returned), and says what happened. */
+    fun adopt(uri: Uri): GrantResult
 
     /**
      * Keeps read **and** write access to [uri]; false when the folder is not writable or the grant cannot be kept, in
@@ -53,9 +61,14 @@ class SystemSourceFolders @Inject constructor(@ApplicationContext private val co
     private val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
     private val writing = flags or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
-    override fun adopt(uri: Uri): Boolean {
-        runCatching { resolver.takePersistableUriPermission(uri, flags) }
-        return granted(uri.toString())
+    override fun adopt(uri: Uri): GrantResult {
+        // Reported, not swallowed. A take that throws used to be indistinguishable from a grant that was never held, so
+        // the only thing a screen could say was "pick it again", for every folder, with nothing to go on.
+        val failure = runCatching { resolver.takePersistableUriPermission(uri, flags) }.exceptionOrNull()
+        if (granted(uri.toString())) return GrantResult(true)
+        val why = failure?.let { t -> t.message?.takeIf { it.isNotBlank() }?.let { "${t::class.java.simpleName}: $it" } ?: t::class.java.simpleName }
+        android.util.Log.w(GRANT_TAG, "the grant on $uri was not kept: ${why ?: "not listed"}")
+        return GrantResult(false, why)
     }
 
     override fun adoptWriting(uri: Uri): Boolean {
@@ -63,14 +76,13 @@ class SystemSourceFolders @Inject constructor(@ApplicationContext private val co
         return canWrite(uri.toString())
     }
 
-    override fun canWrite(uri: String): Boolean {
-        val tree = runCatching { Uri.parse(uri) }.getOrNull() ?: return false
-        return resolver.persistedUriPermissions.any { it.uri.toString() == tree.toString() && it.isWritePermission }
-    }
+    override fun canWrite(uri: String): Boolean = treeGranted(uri, held(), needWrite = true)
 
-    override fun granted(uri: String): Boolean {
-        val tree = runCatching { Uri.parse(uri) }.getOrNull() ?: return false
-        return resolver.persistedUriPermissions.any { it.uri.toString() == tree.toString() && it.isReadPermission }
+    override fun granted(uri: String): Boolean = treeGranted(uri, held())
+
+    /** The grants this app holds, as the comparison rule takes them. */
+    private fun held(): List<HeldGrant> = resolver.persistedUriPermissions.map {
+        HeldGrant(it.uri.toString(), it.isReadPermission, it.isWritePermission)
     }
 
     override fun forget(uri: String) {
@@ -91,6 +103,9 @@ class SystemSourceFolders @Inject constructor(@ApplicationContext private val co
     override fun name(uri: String): String =
         label(uri) ?: Uri.parse(uri).lastPathSegment?.substringAfterLast(':').orEmpty()
 }
+
+/** The line a run of a phone can be read back on when a folder's grant is not kept: `adb logcat -s PanelglassGrants`. */
+private const val GRANT_TAG = "PanelglassGrants"
 
 @Module
 @InstallIn(SingletonComponent::class)

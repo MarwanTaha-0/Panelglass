@@ -1215,7 +1215,14 @@ private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
             BackupUi.Idle, is BackupUi.Confirm -> null
             BackupUi.Working -> stringResource(UiR.string.backup_working) to Tokens.InkSoft
             is BackupUi.Saved -> stringResource(UiR.string.backup_saved) + "\n" + backupCounts(s.summary) to Tokens.Ink
-            is BackupUi.Restored -> stringResource(UiR.string.backup_restored) + "\n" + backupCounts(s.summary) to Tokens.Ink
+            is BackupUi.Restored -> {
+                // The two folders' grants belong to the phone that made the file, so the restore names them instead of
+                // writing a permission that does not exist here: he knows exactly which folder to pick again.
+                val again = listOfNotNull(s.summary.mihonFolder, s.summary.saveFolder)
+                val line = stringResource(UiR.string.backup_restored) + "\n" + backupCounts(s.summary) +
+                    if (again.isEmpty()) "" else "\n" + stringResource(UiR.string.backup_pick_folders, again.joinToString(", "))
+                line to Tokens.Ink
+            }
             BackupUi.Stopped -> stringResource(UiR.string.backup_stopped) to Tokens.InkSoft
             is BackupUi.Failed -> stringResource(
                 when (s.problem) {

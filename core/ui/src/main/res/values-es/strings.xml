@@ -788,6 +788,7 @@
     <string name="backup_failed_restore">No se pudo restaurar la copia. Inténtalo de nuevo.</string>
     <string name="backup_confirm_action">Restaurar</string>
     <string name="backup_note">Una copia es un archivo que guardas donde quieras. Nunca incluye claves de API, otros ajustes, modelos descargados ni archivos del Estudio.</string>
+    <string name="backup_pick_folders">Vuelve a elegir estas carpetas en este teléfono: %1$s.</string>
     <string name="set_engines_device">En este teléfono · gratis</string>
     <string name="set_engines_cloud">Nube · tu propia clave</string>
     <string name="set_engine_gemini_sub">Lee los bocadillos por sí mismo</string>
@@ -897,6 +898,13 @@
     <string name="mihon_save_note">Con escritura: un lote escribe aquí sus capítulos</string>
     <string name="mihon_no_save_folder">Aún no hay carpeta de guardado. Elige una, y un lote escribirá ahí sus capítulos.</string>
     <string name="mihon_gone">Esta carpeta ya no se puede leer. Vuelve a elegirla.</string>
+    <string name="mihon_scan_failed">La carpeta está ahí, pero la lectura falló.</string>
+    <string name="mihon_grant_not_kept">Android no conservó el acceso a esta carpeta tras reiniciar. Vuelve a elegirla para recuperarlo.</string>
+    <string name="prefetch_why_off">La preparación anticipada está desactivada: pon «Páginas por adelantado» por encima de 0 en Ajustes.</string>
+    <string name="prefetch_why_network">La preparación anticipada espera Wi-Fi: está en «solo Wi-Fi» y esto son datos móviles.</string>
+    <string name="prefetch_why_unchecked">La preparación anticipada empieza tras comprobar este sitio con este zoom. Aún no se ha comprobado.</string>
+    <string name="prefetch_why_rejected">La preparación anticipada está desactivada en este sitio: sus imágenes no coincidían con la pantalla con este zoom.</string>
+    <string name="prefetch_why_cannot_fetch">La preparación anticipada no puede funcionar en este sitio: sus páginas no tienen imagen que descargar.</string>
     <string name="mihon_empty">No hay series en esta carpeta. Elige la que contiene local/ y downloads/.</string>
     <string name="mihon_refresh">Escanear otra vez</string>
     <string name="mihon_no_number">Sin número</string>
