@@ -737,6 +737,7 @@
     <string name="studio_apply_to">تطبيق على</string>
     <string name="studio_apply_this">هذه الفقاعة</string>
     <string name="studio_apply_every">كل فقاعات الصفحة</string>
+    <string name="studio_apply_drawable_fills">كل فقاعات النص المترجم</string>
     <string name="studio_fill_mode_none">بلا تعبئة</string>
     <string name="studio_fill_mode_colour">لون</string>
     <string name="studio_fill_note">تغطي التعبئة الفقاعة داخل حدودها تحت النص. استخدمها حيث ترك التنظيف أثرًا.</string>

@@ -526,6 +526,48 @@ class ReviewSavingTest {
      * A slider dragged with "every bubble" on writes the page on every tick. That is one gesture, so it is one step of
      * the history: undo takes the whole drag back, and the hundred ticks it was made of do not fill the stack.
      */
+    @Test fun sharedTextStyleReachesTheVisibleSfxAndUndoesWithOtherBubbles() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val page = repo.pageList(ch).single()
+        val speech = repo.bubbleList(page.id).single()
+        val effect = speech.copy(id = 0, order = 1, kind = RegionKind.SFX, translatedText = "",
+            sfx = com.smnexstudio.panelglass.core.model.SfxEdit(
+                mode = com.smnexstudio.panelglass.core.model.SfxEditMode.REPLACE,
+                transform = com.smnexstudio.panelglass.core.model.SfxTransform(cx = 50f, cy = 30f),
+                style = BubbleStyle(fontId = "cat:bangers"),
+            ),
+        )
+        val id = repo.addBubble(effect)
+        val vm = vm(ch)
+        withTimeout(10_000) { vm.bubbles.first { it.size == 2 } }
+        vm.editTranslation(id, "effect draft")
+        vm.setStyleForAll(includeEffects = true) { it.copy(bold = true, fontId = "cat:comic_neue") }.join()
+        assertTrue(stored(speech).style.bold)
+        assertEquals("cat:comic_neue", stored(speech).style.fontId)
+        assertEquals("cat:bangers", repo.bubble(id)?.sfx?.style?.fontId)
+        assertTrue(repo.bubble(id)?.sfx?.style?.bold == true)
+        assertEquals(effect.sfx?.transform, repo.bubble(id)?.sfx?.transform)
+        // The existing draft flush is its own step, so Undo first takes back the text, then the shared style.
+        vm.undo().join()
+        assertTrue(stored(speech).style.bold)
+        vm.undo().join()
+        assertTrue(!stored(speech).style.bold)
+        assertTrue(repo.bubble(id)?.sfx?.style?.bold == false)
+        assertTrue(!vm.canUndo.value)
+    }
+
+    @Test fun twoDiscreteBulkActionsUndoOneAtATime() = runBlocking<Unit> {
+        val vm = vm(chapter(1))
+        val b = bubbleOf(vm)
+        vm.setStyleForAll(mergeKey = null) { it.copy(bold = true) }.join()
+        vm.setStyleForAll(mergeKey = null) { it.copy(italic = true) }.join()
+        vm.undo().join()
+        assertTrue(stored(b).style.bold)
+        assertTrue(!stored(b).style.italic)
+        vm.undo().join()
+        assertTrue(!stored(b).style.bold)
+    }
+
     @Test fun aDragOverEveryBubbleUndoesAsOneStep() = runBlocking<Unit> {
         val vm = vm(chapter(1))
         val b = bubbleOf(vm)

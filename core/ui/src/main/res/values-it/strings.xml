@@ -371,6 +371,7 @@
     <string name="studio_draw_box_too_small">Quel riquadro è troppo piccolo. Trascinane uno più grande attorno al testo.</string>
     <string name="studio_brush_write_failed">La modifica del pennello non è stata salvata. I tratti salvati l\'ultima volta sono stati mantenuti.</string>
     <string name="studio_layer_showing_instead">Non ancora pronto. Mostro %1$s.</string>
+    <string name="studio_apply_drawable_fills">Ogni fumetto di testo tradotto</string>
     <string name="studio_previous_page">Pagina precedente</string>
     <string name="studio_next_page">Pagina successiva</string>
     <string name="studio_page_of">Pagina %1$d di %2$d</string>

@@ -122,12 +122,14 @@ internal fun ToolPanel(title: String, onDone: () -> Unit, content: @Composable C
 internal fun TextStylePanel(
     style: BubbleStyle, tgt: Lang, choices: FontChoices, onStyle: (BubbleStyle) -> Unit, onApplyAll: (BubbleStyle) -> Unit,
     role: FontRole = FontRole.DIALOGUE, pageColours: List<Int> = emptyList(),
+    onApplyAllTick: (BubbleStyle, Any) -> Unit = { s, _ -> onApplyAll(s) },
 ) {
     // The font browser takes the panel's place on a wide screen and opens as a sheet on a phone; either way every font
     // tapped there shows on the page at once.
     var browsing by rememberSaveable { mutableStateOf(false) }
     var everyBubble by rememberSaveable { mutableStateOf(false) }
-    val change: (BubbleStyle) -> Unit = { s -> onStyle(s); if (everyBubble) onApplyAll(s) }
+    val change: (BubbleStyle) -> Unit = { s -> if (everyBubble) onApplyAll(s) else onStyle(s) }
+    var bulkGesture by remember { mutableStateOf(Any()) }
     val inSheet = fontBrowserInSheet()
     if (browsing && !inSheet) {
         BackHandler { browsing = false }
@@ -141,7 +143,11 @@ internal fun TextStylePanel(
         Box(Modifier.weight(1f)) {
             ValueSlider(
                 stringResource(UiR.string.studio_size), style.sizePx?.let { "${it.roundToInt()} px" } ?: "",
-                style.sizePx ?: 32f, 8f..120f, onChange = { change(style.copy(sizePx = it)) },
+                style.sizePx ?: 32f, 8f..120f, onChange = { size ->
+                    val next = style.copy(sizePx = size)
+                    if (everyBubble) onApplyAllTick(next, bulkGesture) else change(next)
+                },
+                onFinished = { bulkGesture = Any() },
                 trailing = {
                     Box(
                         Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
@@ -188,7 +194,7 @@ internal fun TextStylePanel(
         stringResource(UiR.string.studio_outline_color), style.outlineColor, TEXT_COLOURS, auto = true, withAlpha = false,
         onColor = { change(style.copy(outlineColor = it)) }, recent = pageColours,
     )
-    ApplyTo(everyBubble) { every -> everyBubble = every; if (every) onApplyAll(style) }
+    ApplyTo(everyBubble) { every -> if (every != everyBubble) { everyBubble = every; if (every) onApplyAll(style) } }
     Spacer(Modifier.height(8.dp))
 }
 
@@ -197,9 +203,11 @@ internal fun TextStylePanel(
 internal fun FillPanel(
     style: BubbleStyle, onStyle: (BubbleStyle) -> Unit, onApplyAll: (BubbleStyle) -> Unit,
     pageColours: List<Int> = emptyList(), onPreviewFill: (Int?) -> Unit = {},
+    onApplyAllTick: (BubbleStyle, Any) -> Unit = { s, _ -> onApplyAll(s) },
 ) {
     var everyBubble by rememberSaveable { mutableStateOf(false) }
-    val change: (BubbleStyle) -> Unit = { s -> onStyle(s); if (everyBubble) onApplyAll(s) }
+    val change: (BubbleStyle) -> Unit = { s -> if (everyBubble) onApplyAll(s) else onStyle(s) }
+    var bulkGesture by remember { mutableStateOf(Any()) }
     val alpha = style.fillColor ushr 24
     val rgb = style.fillColor and 0x00FFFFFF
     val filled = alpha > 0
@@ -225,10 +233,14 @@ internal fun FillPanel(
         )
         ValueSlider(
             stringResource(UiR.string.studio_opacity), "${(alpha * 100 / 255f).roundToInt()}%", alpha / 255f, 0.05f..1f,
-            onChange = { change(style.copy(fillColor = rgb or ((it * 255).roundToInt().coerceIn(1, 255) shl 24))) },
+            onChange = { opacity ->
+                val next = style.copy(fillColor = rgb or ((opacity * 255).roundToInt().coerceIn(1, 255) shl 24))
+                if (everyBubble) onApplyAllTick(next, bulkGesture) else change(next)
+            },
+            onFinished = { bulkGesture = Any() },
         )
     }
-    ApplyTo(everyBubble) { every -> everyBubble = every; if (every) onApplyAll(style) }
+    ApplyTo(everyBubble, fillOnly = true) { every -> if (every != everyBubble) { everyBubble = every; if (every) onApplyAll(style) } }
     PanelNote(stringResource(UiR.string.studio_fill_note))
     Spacer(Modifier.height(8.dp))
 }
