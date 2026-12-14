@@ -467,6 +467,14 @@ class ReaderViewModel @Inject constructor(
      */
     val hiddenWindowOff = kotlinx.coroutines.flow.MutableStateFlow<Set<String>>(emptySet())
 
+    /**
+     * Sites whose hidden-window proof failed in this window, so the control can say "not here" for the rest of the
+     * visit and nowhere longer. A refusal on record from an earlier version is a measurement of an earlier page, and it
+     * used to disable the control for good: an answer he cannot undo by tapping is not a verdict, it is a dead button.
+     * Only this session's own failure is drawn as a refusal.
+     */
+    private val hiddenWindowRefused = kotlinx.coroutines.flow.MutableStateFlow<Set<String>>(emptySet())
+
     /** The queue starts with a validated image source and engine for this viewport. */
     private var prepareAheadCfg: TranslateConfig? = null
     private var prepareAheadHiddenOnly = false
@@ -575,6 +583,8 @@ class ReaderViewModel @Inject constructor(
                         // A renderer fault is not the site's answer: nothing is filed against the host for it.
                         if (prefetchDetail.value != "render-failed") {
                             prefetchRecord.recordOffscreen(host, engine, scale, proof.agrees)
+                            // This window's own answer, drawn as the refusal and dropped when he asks again.
+                            if (!proof.agrees) hiddenWindowRefused.update { it + key }
                         }
                         _hiddenWindowAsked.update { it - key }
                     } else if ((proof.reason == "no-image" || proof.reason == "fetch-failed") && pending == 0) {
@@ -694,6 +704,7 @@ class ReaderViewModel @Inject constructor(
         // action exists to ask a second time, so nothing it would re-ask may stay shut.
         checkedThisSession.remove(key)
         hiddenWindowOff.update { it - key }
+        hiddenWindowRefused.update { it - key }
         prefetchDetail.value = null
         val sample = prefetchSample
         if (sample == null) {
@@ -814,20 +825,24 @@ class ReaderViewModel @Inject constructor(
 
     /** The offer this site, engine and zoom would get if the connection allowed prepare-ahead at all. */
     private fun hiddenWindowOfferFor(served: Boolean, testingKey: String?, off: Set<String>, asked: Set<String>): HiddenWindowOffer {
+        // A private window is told nothing about the sites the ordinary reader has visited: prepare-ahead does not run
+        // there at all, so there is no offer to make, and no stored answer is read to decide one.
+        if (privateWindow) return HiddenWindowOffer.NONE
         val host = runCatching { java.net.URI(_ui.value.url).host.orEmpty() }.getOrDefault("")
         val engine = _ui.value.config?.engineId?.name ?: return HiddenWindowOffer.NONE
         if (host.isBlank()) return HiddenWindowOffer.NONE
         if (!prefetchCannotFetch(settings.value.prefetchChecks, host, engine, _zoom.value)) return HiddenWindowOffer.NONE
         val verdict = prefetchRecord.offscreenVerdict(host, engine, _zoom.value)
-        // A proof that failed is the one state he cannot undo by tapping, so it answers before the switch does.
-        if (verdict == PrefetchVerdict.REJECTED) return HiddenWindowOffer.REFUSED
-        // Turned off after proving: the control goes back to the offer, and the proof is kept for the next tap.
         val key = hiddenWindowKey(host, engine, _zoom.value)
+        // A failure measured in this window is the only refusal, and asking again clears it.
+        if (key in hiddenWindowRefused.value) return HiddenWindowOffer.REFUSED
+        // Turned off after proving: the control goes back to the offer, and the proof is kept for the next tap.
         if (key in off) return HiddenWindowOffer.OFFERED
         return when (verdict) {
             // A proven path that has not served a page yet is still "off" to look at: the solid glyph is earned.
             PrefetchVerdict.TRUSTED -> if (served) HiddenWindowOffer.WORKING else HiddenWindowOffer.DRAWN
-            PrefetchVerdict.REJECTED -> HiddenWindowOffer.REFUSED
+            // A refusal on record draws the offer, not a dead control: a tap asks the question again.
+            PrefetchVerdict.REJECTED -> HiddenWindowOffer.OFFERED
             PrefetchVerdict.UNCHECKED -> when {
                 key == testingKey -> HiddenWindowOffer.TESTING
                 key in asked -> HiddenWindowOffer.QUEUED
@@ -894,7 +909,7 @@ class ReaderViewModel @Inject constructor(
      * has, the fetch is what prepares the page. That is what keeps a half-drawn render off his screen: the proof is a
      * whole translation of the hidden image compared with what he actually sees, at the same bar as the identity check.
      */
-    private fun offscreenProvenHere(): Boolean = offscreenProven() && !hiddenWindowOffHere()
+    private fun offscreenProvenHere(): Boolean = !privateWindow && offscreenProven() && !hiddenWindowOffHere()
 
     /** Whether the proof passed here, whatever the switch says: a proven site keeps its proof while it is off. */
     private fun offscreenProven(): Boolean {
