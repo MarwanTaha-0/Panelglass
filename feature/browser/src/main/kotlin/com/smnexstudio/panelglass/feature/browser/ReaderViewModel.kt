@@ -378,6 +378,11 @@ class ReaderViewModel @Inject constructor(
                             "ratio=${"%.3f".format(proof.agreement)} bar=${proof.bar} " +
                             "reason=${proof.reason} agrees=${proof.agrees}",
                     )
+                    // The three lines that separate every remaining possibility: a refused fetch (status or an HTML
+                    // body), a screen already rewritten to Arabic, or two sides of English that simply do not overlap.
+                    appendLine("fetch=${CompareDump.lastMeta.ifBlank { "none" }}")
+                    appendLine("fetchSaid=${CompareDump.lastSample}")
+                    appendLine("visibleSaid=$lastVisibleSample")
                     appendLine("hiddenSaid=${proof.hiddenSample}")
                 }
                 appendLine("regions=${regionNotes.size}")
@@ -411,6 +416,9 @@ class ReaderViewModel @Inject constructor(
 
     /** What the last containment check measured, kept for the page report after the status line has moved on. */
     private var lastProof: PrefetchCheckResult? = null
+
+    /** The first words the visible side read, so a report says what the screen actually held. */
+    private var lastVisibleSample: String = ""
 
     /** Marks a detail that belongs to an earlier verdict, so a line he reads is never mistaken for the current one. */
     private val lastDetail = "last: "
@@ -1409,6 +1417,8 @@ class ReaderViewModel @Inject constructor(
                     val onCentre = centre?.takeIf { page.regionSources.isNotEmpty() }?.let { ci ->
                         page.regionSources.filter { ci.rect.contains(it.box.centerX.toInt(), it.box.centerY.toInt()) }
                     }
+                    lastVisibleSample = (onCentre?.joinToString(" ") { it.source } ?: "")
+                        .split(Regex("\\s+")).filter { it.isNotBlank() }.take(12).joinToString(" ")
                     CompareDump.numbers(
                         "url=${_ui.value.url}\nidentity=${centre?.key ?: "none"}\n" +
                             "identityRect=" +
