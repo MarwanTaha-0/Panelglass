@@ -141,7 +141,7 @@ internal fun BlockedRequestsStrip(count: Int, onDismiss: () -> Unit) {
  */
 /** The reader's own words for each gate, one line under the bar. */
 private fun prefetchWhyText(why: PrefetchWhy): Int? = when (why) {
-    PrefetchWhy.IDLE -> null,
+    PrefetchWhy.IDLE -> null
     PrefetchWhy.OFF_IN_SETTINGS -> UiR.string.prefetch_why_off
     PrefetchWhy.NETWORK -> UiR.string.prefetch_why_network
     PrefetchWhy.UNCHECKED -> UiR.string.prefetch_why_unchecked
