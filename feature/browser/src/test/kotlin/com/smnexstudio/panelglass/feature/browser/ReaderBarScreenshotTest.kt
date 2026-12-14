@@ -7,6 +7,10 @@ import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -185,6 +189,22 @@ class ReaderBarEnglishScreenshotTest {
         compose.setContent { TheBar(note = offHere()) }
         compose.waitForIdle()
         save("reader-bar-off-en", compose.activity.window.decorView)
+    }
+
+    @Test
+    fun anIdleStatusStripTakesNoSpace() {
+        compose.setContent {
+            ReaderLocalizedFrame(AppTheme.DEFAULT) {
+                Column {
+                    PrefetchStatusStrip(PrefetchWhy.IDLE, true, 0, 0, "old detail")
+                    androidx.compose.material3.Text("content marker")
+                }
+            }
+        }
+        val marker = compose.onNodeWithText("content marker").assertIsDisplayed().fetchSemanticsNode()
+        assertEquals(Offset.Zero, marker.positionInRoot)
+        compose.onNodeWithText("old detail", substring = true).assertDoesNotExist()
+        save("reader-status-idle-en", compose.activity.window.decorView)
     }
 
     /** A site whose prepare-ahead is trusted: the engine label, no line, no icon. The common state. */
