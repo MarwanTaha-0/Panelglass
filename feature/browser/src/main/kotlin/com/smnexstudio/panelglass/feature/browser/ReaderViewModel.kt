@@ -833,7 +833,9 @@ class ReaderViewModel @Inject constructor(
     private suspend fun chapterPageKeysFor(view: WebView): List<String> {
         val url = _ui.value.url
         chapterKeys.get(url, now())?.let { return it }
-        val keys = chapterPageKeys(view)
+        // Waiting, not reading once: a chapter whose images arrive after the first paint used to answer with an empty
+        // list, and the gate said NO_CHAPTER_IMAGES for as long as he stayed on the page. See chapterPageKeysWaiting.
+        val keys = chapterPageKeysWaiting(view)
         if (keys.isNotEmpty()) chapterKeys.put(url, keys, now())
         return keys
     }

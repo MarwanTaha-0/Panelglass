@@ -187,15 +187,54 @@ internal suspend fun chapterPagesVerbose(webView: WebView): String? {
 }
 
 internal suspend fun chapterPageKeys(webView: WebView): List<String> {
-    val raw = evaluateInPage(webView, "window.__mt ? __mt.chapterPages() : null")?.takeIf { it.length <= MAX_BRIDGE_REPLY }
+    // Stringified like its two siblings (viewportMap and chapterPagesVerbose), so the bridge hands back the same shape
+    // for all three: a JSON string literal. Without this the reply was a bare array, JSONTokener read a JSONArray where
+    // the parser expected a String, and every chapter's page list came back empty.
+    val raw = evaluateInPage(webView, "window.__mt ? JSON.stringify(__mt.chapterPages()) : null")
+        ?.takeIf { it.length <= MAX_BRIDGE_REPLY }
         ?: return emptyList()
     return parseChapterPages(raw)
 }
 
+/** Longest a prepare-ahead pass waits for a chapter whose images have not arrived yet, and how often it looks. */
+internal const val CHAPTER_WAIT_MS = 4_000L
+internal const val CHAPTER_POLL_MS = 400L
+
+/**
+ * The chapter's page keys, waiting for the images when the first look finds none.
+ *
+ * The extractor reported 35 images, 28 of them large enough to be pages, while the gate said the chapter had none: the
+ * page list is read once, early, and a site that draws its pages after the first paint answered with an empty list that
+ * nothing ever re-read. A verdict taken before the images arrive is not a measurement of the chapter, so a pass that
+ * finds nothing looks again for a few seconds before it says so, and the extractor's account is taken after that wait
+ * rather than before it.
+ */
+internal suspend fun chapterPageKeysWaiting(
+    webView: WebView,
+    waitMs: Long = CHAPTER_WAIT_MS,
+    pollMs: Long = CHAPTER_POLL_MS,
+): List<String> {
+    val first = chapterPageKeys(webView)
+    if (first.isNotEmpty()) return first
+    val deadline = System.currentTimeMillis() + waitMs
+    while (System.currentTimeMillis() < deadline) {
+        delay(pollMs)
+        val again = chapterPageKeys(webView)
+        if (again.isNotEmpty()) return again
+    }
+    return emptyList()
+}
+
 /** The keys out of the bridge's reply to `chapterPages`, which arrives as a JSON string literal of a JSON array. */
 internal fun parseChapterPages(raw: String): List<String> {
-    val text = runCatching { JSONTokener(raw).nextValue() as? String }.getOrNull() ?: return emptyList()
-    val arr = runCatching { JSONArray(text) }.getOrNull() ?: return emptyList()
+    // Two shapes are the same answer: the quoted form the stringifying call produces, and the bare array a call that
+    // forgot to stringify hands back. Reading only the first is how a chapter full of images became a chapter with none.
+    val value = runCatching { JSONTokener(raw).nextValue() }.getOrNull()
+    val arr = when (value) {
+        is JSONArray -> value
+        is String -> runCatching { JSONArray(value) }.getOrNull()
+        else -> null
+    } ?: return emptyList()
     return (0 until arr.length()).mapNotNull { i -> arr.optString(i).takeIf { it.isNotBlank() } }
 }
 

@@ -30,6 +30,21 @@ class ChapterPagesTest {
         assertEquals(emptyList<String>(), parseChapterPages("\"{}\""))
     }
 
+    /**
+     * The bare array, which is what a call that does not stringify hands back.
+     *
+     * This is the shape the page-list call actually received in the published build: evaluateJavascript returns the
+     * array's own JSON text, the parser expected a quoted string, and every chapter read as one with no pages. The
+     * parser takes both shapes now, so the mistake cannot silence the page list again.
+     */
+    @Test fun theBareArrayIsReadToo() {
+        val reply = "[\"https://cdn.example/01.jpg\",\"canvas#0\"]"
+        assertEquals(
+            listOf("https://cdn.example/01.jpg", "canvas#0"),
+            parseChapterPages(reply),
+        )
+    }
+
     @Test fun blankEntriesAreDropped() {
         val reply = "\"[\\\"https://cdn.example/01.jpg\\\",\\\"\\\",\\\"  \\\"]\""
         assertEquals(listOf("https://cdn.example/01.jpg"), parseChapterPages(reply))
