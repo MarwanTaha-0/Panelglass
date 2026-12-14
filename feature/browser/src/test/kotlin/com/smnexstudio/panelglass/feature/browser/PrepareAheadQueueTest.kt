@@ -16,34 +16,34 @@ class PrepareAheadQueueTest {
 
     /** Marwan's requirement: preparation starts at the page he is standing on, not the one after it. */
     @Test fun thePageOnScreenIsTheFirstOnePrepared() {
-        val q = PrepareAheadQueue(cached = { false }, translate = {})
+        val q = PrepareAheadQueue(cached = { false }, translate = { 1f })
         assertEquals(listOf("p2", "p3", "p4"), q.pagesFrom(chapter, current = "p2", limit = 3))
     }
 
     @Test fun theRunCarriesOnForwardFromThere() {
-        val q = PrepareAheadQueue(cached = { false }, translate = {})
+        val q = PrepareAheadQueue(cached = { false }, translate = { 1f })
         assertEquals(listOf("p3", "p4", "p5"), q.pagesFrom(chapter, current = "p3", limit = 5))
     }
 
     @Test fun pagesAlreadyInTheCacheAreSkipped() {
-        val q = PrepareAheadQueue(cached = { it == "p4" }, translate = {})
+        val q = PrepareAheadQueue(cached = { it == "p4" }, translate = { 1f })
         assertEquals(listOf("p2", "p3", "p5"), q.pagesFrom(chapter, current = "p2", limit = 4))
     }
 
     @Test fun zeroMeansNothingIsPrepared() {
-        val q = PrepareAheadQueue(cached = { false }, translate = {})
+        val q = PrepareAheadQueue(cached = { false }, translate = { 1f })
         assertEquals(emptyList<String>(), q.pagesFrom(chapter, current = "p1", limit = 0))
     }
 
     @Test fun anUnknownCurrentPagePreparesNothing() {
-        val q = PrepareAheadQueue(cached = { false }, translate = {})
+        val q = PrepareAheadQueue(cached = { false }, translate = { 1f })
         assertEquals(emptyList<String>(), q.pagesFrom(chapter, current = null, limit = 3))
         assertEquals(emptyList<String>(), q.pagesFrom(chapter, current = "gone", limit = 3))
     }
 
     @Test fun theQueueWorksThroughThePagesOneAtATimeInOrder() = runBlocking {
         val seen = mutableListOf<String>()
-        val q = PrepareAheadQueue(cached = { false }, translate = { seen += it })
+        val q = PrepareAheadQueue(cached = { false }, translate = { seen += it; 1f })
         q.start(this, "chapter-1", chapter, current = "p2", limit = 2)
         yield()
         assertEquals(listOf("p2", "p3"), seen)
@@ -57,6 +57,7 @@ class PrepareAheadQueueTest {
             translate = { identity ->
                 seen += identity
                 if (identity == "p2") gate.await()
+                1f
             },
         )
         q.start(this, "chapter-1", chapter, current = "p2", limit = 3)
@@ -71,7 +72,7 @@ class PrepareAheadQueueTest {
 
     @Test fun aScrollReAimsTheRunInsteadOfFinishingPagesHePassed() = runBlocking {
         val seen = mutableListOf<String>()
-        val q = PrepareAheadQueue(cached = { false }, translate = { seen += it })
+        val q = PrepareAheadQueue(cached = { false }, translate = { seen += it; 1f })
         q.start(this, "chapter-1", chapter, current = "p1", limit = 3)
         yield()
         q.start(this, "chapter-1", chapter, current = "p4", limit = 3)
@@ -86,6 +87,7 @@ class PrepareAheadQueueTest {
             translate = { identity ->
                 seen += identity
                 if (identity == "p3") error("engine refused this page")
+                1f
             },
         )
         q.start(this, "chapter-1", chapter, current = "p2", limit = 3)
@@ -105,17 +107,18 @@ class PrepareAheadQueueTest {
             cached = { false },
             translate = { identity ->
                 seen += identity
-                if (identity == "p3") gate.await()
+                if (identity == "p2") gate.await()
+                1f
             },
         )
         q.start(this, "chapter-1", chapter, current = "p2", limit = 2)
         yield()
-        assertEquals(listOf("p3"), seen)
-        // The same viewport, the same work list, while p3 is still in flight.
+        assertEquals(listOf("p2"), seen)
+        // The same viewport, the same work list, while p2 is still in flight.
         q.start(this, "chapter-1", chapter, current = "p2", limit = 2)
         gate.complete(Unit)
         yield()
-        assertEquals("the page after it is still reached", listOf("p3", "p4"), seen)
+        assertEquals("the page after it is still reached", listOf("p2", "p3"), seen)
     }
 
     /** A scroll that moves the head of the work on is still a re-aim: the run it replaces is the one on an old page. */
@@ -127,6 +130,7 @@ class PrepareAheadQueueTest {
             translate = { identity ->
                 seen += identity
                 if (identity == "p2") gate.await()
+                1f
             },
         )
         q.start(this, "chapter-1", chapter, current = "p1", limit = 2)

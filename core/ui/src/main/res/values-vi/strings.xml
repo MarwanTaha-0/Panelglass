@@ -935,9 +935,9 @@
     <string name="set_page_budget_title">Giới hạn kích thước trang</string>
     <string name="set_page_budget_note">Trang lớn hơn giới hạn này được thu nhỏ trước khi đọc. Ở giới hạn thấp nhất, chữ rất nhỏ trong khung dài có thể bị mất. Thay đổi có hiệu lực từ chương sau.</string>
     <!-- The reader's prepare-ahead row: how many pages below the one on screen it translates before he gets there. -->
-    <string name="set_prefetch_title">Trang phía dưới</string>
-    <string name="set_prefetch_label">Chuẩn bị các trang bên dưới</string>
-    <string name="set_prefetch_note">Dịch các trang tiếp theo bên dưới trang bạn đang đọc trước khi bạn tới, để trang sẵn sàng thay vì chờ tải. Việc này tốn lượt dịch cho những trang bạn có thể không đọc. 0 là tắt.</string>
+    <string name="set_prefetch_title">Số màn hình phía trước</string>
+    <string name="set_prefetch_label">Chuẩn bị các màn hình bên dưới</string>
+    <string name="set_prefetch_note">Dịch trước các trang bên dưới trang đang đọc, tính theo màn hình: bốn màn hình là vài trang ngắn ở một trang web và một hai trang dài ở trang khác. Khi hết ngân sách, một trang có thể chỉ được chuẩn bị một nửa và sẽ tiếp tục từ chỗ dừng khi quay lại. Việc này tốn lượt dịch cho những trang bạn có thể không đọc. 0 là tắt.</string>
     <string name="set_prefetch_less">Chuẩn bị ít hơn</string>
     <string name="set_prefetch_more">Chuẩn bị nhiều hơn</string>
     <string name="set_prefetch_value">%1$d</string>

@@ -935,9 +935,9 @@
     <string name="set_page_budget_title">ページサイズの上限</string>
     <string name="set_page_budget_note">この上限より大きいページは読み取る前に縮小されます。上限が最も低いと、細長いコマの非常に小さい文字が失われることがあります。変更は次の章から反映されます。</string>
     <!-- The reader's prepare-ahead row: how many pages below the one on screen it translates before he gets there. -->
-    <string name="set_prefetch_title">先のページ</string>
-    <string name="set_prefetch_label">下のページを先に準備</string>
-    <string name="set_prefetch_note">読んでいるページの下の数ページを、たどり着く前に翻訳しておきます。読み込みの代わりに、すぐ表示されます。読まないページにも翻訳を使います。0 でオフ。</string>
+    <string name="set_prefetch_title">先読みする画面数</string>
+    <string name="set_prefetch_label">下の画面を準備</string>
+    <string name="set_prefetch_note">読んでいるページより下を先に翻訳します。画面数で数えます：4画面は、あるサイトでは短いページ数枚、別のサイトでは長いページ1〜2枚にあたります。予算を使い切るとページは途中までで止まり、再び来たときに続きから再開します。読まないかもしれないページに翻訳呼び出しを使います。0 でオフ。</string>
     <string name="set_prefetch_less">先読みを減らす</string>
     <string name="set_prefetch_more">先読みを増やす</string>
     <string name="set_prefetch_value">%1$d</string>

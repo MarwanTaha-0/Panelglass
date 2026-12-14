@@ -720,8 +720,11 @@ class ReaderViewModel @Inject constructor(
                     aheadDone.value >= aheadWanted.value -> PrefetchWhy.READY
                     else -> PrefetchWhy.QUEUED
                 }
+                // What the budget is spent on: the screens this page turned out to be.
+                whole.screens
             } else {
                 refreshPrefetchNetwork()
+                0f
             }
         },
     )
@@ -937,7 +940,13 @@ class ReaderViewModel @Inject constructor(
                 // was prepared further down is kept, and the number he sees is about the pages in front of him.
                 aheadWanted.value = prepareAhead.pagesFrom(pages, current, limit).size
                 aheadDone.value = 0
-                prepareAhead.start(viewModelScope, chapter, pages, current, limit)
+                // The setting is a budget in screens: four screens is several short pages on one site and one or two
+                // long ones on another. It gates starting a page, never finishing one.
+                prepareAhead.start(
+                    viewModelScope, chapter, pages, current, limit,
+                    budgetScreens = limit,
+                    onExhausted = { prefetchWork.value = PrefetchWhy.READY },
+                )
                 if (aheadWanted.value > 0) prefetchWork.value = PrefetchWhy.QUEUED
             }
         }
@@ -1054,6 +1063,8 @@ class ReaderViewModel @Inject constructor(
          * is looking then.
          */
         val complete: Boolean = true,
+        /** How many screens of this page were read: what the prepare-ahead budget is measured in. */
+        val screens: Float = 1f,
     )
 
     /**
@@ -1130,7 +1141,12 @@ class ReaderViewModel @Inject constructor(
             null
         }
         lastWholeStages = "tiles=" + tiles.size + " read=" + windowsDone.size + " total=" + timing
-        return WholePage(lines, sources, false, emptyList(), translated, complete = windowsDone.size >= tiles.size)
+        val viewportH = lastViewport.second.coerceAtLeast(1)
+        return WholePage(
+            lines, sources, false, emptyList(), translated,
+            complete = windowsDone.size >= tiles.size,
+            screens = pageH.toFloat() / viewportH,
+        )
     }
 
     /** The identity's own entry in the page's image sizes, as one line: what the page says it drew. */

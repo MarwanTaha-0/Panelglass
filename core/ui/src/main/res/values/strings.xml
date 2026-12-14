@@ -886,9 +886,9 @@
     <string name="set_page_budget_title">Page size limit</string>
     <string name="set_page_budget_note">A page bigger than this is shrunk before it is read. A lower limit can lose very small text on long strips. A change applies from the next chapter.</string>
     <!-- The reader's prepare-ahead row: how many pages below the one on screen it translates before he gets there. -->
-    <string name="set_prefetch_title">Pages ahead</string>
-    <string name="set_prefetch_label">Prepare the pages below</string>
-    <string name="set_prefetch_note">Translates the next pages below the one you are reading before you reach them, so a page is ready instead of a spinner. It spends translation calls on pages you may not read. 0 turns it off.</string>
+    <string name="set_prefetch_title">Screens ahead</string>
+    <string name="set_prefetch_label">Prepare the screens below</string>
+    <string name="set_prefetch_note">Prepares the pages below the one you are reading before you reach them, measured in screens: four screens is several short pages on one site and one or two long ones on another. A page may be left half prepared when the budget runs out, and it continues from where it stopped when it is reached again. It spends translation calls on pages you may not read. 0 turns it off.</string>
     <string name="set_prefetch_wifi_only">Wi-Fi only</string>
     <string name="set_prefetch_wifi_only_note">Prepares the pages below only on Wi-Fi. On mobile data the page you are reading still translates, and only the pages ahead wait. A phone that cannot say which network it is on is treated as Wi-Fi.</string>
     <string name="set_prefetch_less">Fewer pages ahead</string>

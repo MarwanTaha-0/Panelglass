@@ -24,8 +24,13 @@ class PrepareAheadQueue(
      * being read: a run that started on Wi-Fi stops where it is instead of finishing its list on mobile data.
      */
     private val allowed: () -> Boolean = { true },
-    /** Translates one page identity and stores the result. Called one page at a time, in order. */
-    private val translate: suspend (String) -> Unit,
+    /**
+     * Translates one page identity and stores the result, returning how many screens that page turned out to be.
+     *
+     * The budget is measured in screens, not pages: four screens is several short pages on one site and one long one on
+     * another, and a page whose windows run past the budget is left partly prepared rather than refused.
+     */
+    private val translate: suspend (String) -> Float,
 ) {
     private var chapter: String? = null
     private var job: Job? = null
@@ -61,7 +66,16 @@ class PrepareAheadQueue(
      * first page of that list, and cancelling it to rebuild the same list threw that page away after paying for it.
      * The run keeps its own list, which starts at the same page and is the same pages below it.
      */
-    fun start(scope: CoroutineScope, chapter: String, pages: List<String>, current: String?, limit: Int) {
+    fun start(
+        scope: CoroutineScope,
+        chapter: String,
+        pages: List<String>,
+        current: String?,
+        limit: Int,
+        budgetScreens: Int = Int.MAX_VALUE,
+        /** Called when the run stops because the screen budget is spent, so the bar is not left saying it is working. */
+        onExhausted: () -> Unit = {},
+    ) {
         val work = pagesFrom(pages, current, limit)
         if (job?.isActive == true && this.chapter == chapter && work.isNotEmpty() && pending.firstOrNull() == work.first()) return
         cancel()
@@ -69,13 +83,19 @@ class PrepareAheadQueue(
         if (work.isEmpty()) return
         pending = work
         job = scope.launch {
+            var screens = 0f
             for ((index, identity) in work.withIndex()) {
                 pending = work.subList(index, work.size)
                 ensureActive()
                 // Per page, not once at the start: the phone can drop off Wi-Fi in the middle of a chapter, and the
                 // pages he has not reached yet are the ones that would be paid for out of his mobile data.
                 if (!allowed()) return@launch
-                runCatching { translate(identity) }
+                // The budget gates starting a page, never finishing one: a page already begun is left as far as it got.
+                if (screens >= budgetScreens) {
+                    onExhausted()
+                    return@launch
+                }
+                screens += runCatching { translate(identity) }.getOrDefault(0f)
             }
         }
     }

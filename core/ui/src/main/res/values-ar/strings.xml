@@ -1050,9 +1050,9 @@
     <string name="set_page_budget_title">حدّ حجم الصفحة</string>
     <string name="set_page_budget_note">تُصغَّر الصفحة الأكبر من هذا قبل قراءتها. عند أدنى حدّ قد يضيع نص صغير جدًا في شريط طويل. يُطبَّق التغيير بدءًا من الفصل التالي.</string>
     <!-- The reader's prepare-ahead row: how many pages below the one on screen it translates before he gets there. -->
-    <string name="set_prefetch_title">الصفحات القادمة</string>
-    <string name="set_prefetch_label">تجهيز الصفحات القادمة</string>
-    <string name="set_prefetch_note">يترجم الصفحات القادمة تحت الصفحة التي تقرأها قبل أن تصل إليها، فتجدها جاهزة بدل التحميل. يستهلك ترجمات لصفحات قد لا تقرأها. 0 يوقفه.</string>
+    <string name="set_prefetch_title">شاشات قادمة</string>
+    <string name="set_prefetch_label">حضّر الشاشات التالية</string>
+    <string name="set_prefetch_note">يحضّر الصفحات التالية للتي تقرأها قبل أن تصل إليها، ويقاس بالمقدار الظاهر على الشاشة: أربع شاشات قد تكون عدّة صفحات قصيرة في موقع، وصفحة أو صفحتين طويلتين في موقع آخر. قد تبقى الصفحة نصف محضّرة إذا انتهت المهلة، وتُكمل من حيث توقّفت عند العودة إليها. ويصرف استدعاءات ترجمة على صفحات قد لا تقرأها. 0 يوقفه.</string>
     <string name="set_prefetch_wifi_only">الواي فاي بس</string>
     <string name="set_prefetch_wifi_only_note">يجهّز الصفحات القادمة على الواي فاي فقط. على بيانات الموبايل الصفحة التي تقرأها تُترجم عادي، والقادمة فقط تنتظر. الجهاز الذي لا يستطيع تحديد نوع الشبكة يُعامل كواي فاي.</string>
     <string name="set_prefetch_less">صفحات أقل</string>

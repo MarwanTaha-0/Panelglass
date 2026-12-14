@@ -952,9 +952,9 @@
     <string name="set_page_budget_title">Limite de taille des pages</string>
     <string name="set_page_budget_note">Une page plus grande que cette limite est réduite avant d\'être lue. À la limite la plus basse, un texte très petit dans une longue bande peut être perdu. Le changement s\'applique à partir du prochain chapitre.</string>
     <!-- The reader's prepare-ahead row: how many pages below the one on screen it translates before he gets there. -->
-    <string name="set_prefetch_title">Pages en avance</string>
-    <string name="set_prefetch_label">Préparer les pages du dessous</string>
-    <string name="set_prefetch_note">Traduit les pages suivantes sous celle que tu lis avant que tu y arrives : la page est prête au lieu d\'un chargement. Cela consomme des traductions pour des pages que tu ne liras peut-être pas. 0 désactive.</string>
+    <string name="set_prefetch_title">Écrans en avance</string>
+    <string name="set_prefetch_label">Préparer les écrans suivants</string>
+    <string name="set_prefetch_note">Prépare les pages suivantes avant que vous ne les atteigniez, mesuré en écrans : quatre écrans représentent plusieurs pages courtes sur un site et une ou deux pages longues sur un autre. Quand le budget est épuisé, une page peut rester à moitié préparée et reprend là où elle s'est arrêtée. Cela consomme des appels de traduction pour des pages que vous ne lirez peut-être pas. 0 le désactive.</string>
     <string name="set_prefetch_less">Moins de pages en avance</string>
     <string name="set_prefetch_more">Plus de pages en avance</string>
     <string name="set_prefetch_value">%1$d</string>

@@ -935,9 +935,9 @@
     <string name="set_page_budget_title">页面大小上限</string>
     <string name="set_page_budget_note">超过此上限的页面会在读取前缩小。上限最低时，长条格中很小的文字可能会丢失。更改从下一章起生效。</string>
     <!-- The reader's prepare-ahead row: how many pages below the one on screen it translates before he gets there. -->
-    <string name="set_prefetch_title">后面的页</string>
-    <string name="set_prefetch_label">提前准备下面的页</string>
-    <string name="set_prefetch_note">在你读到之前翻译下面几页，翻到那里时就是现成的，不用再等。会为可能读不到的页消耗翻译次数。0 表示关闭。</string>
+    <string name="set_prefetch_title">预先准备的屏数</string>
+    <string name="set_prefetch_label">准备下方屏数</string>
+    <string name="set_prefetch_note">在读到之前先翻译下面几屏，以屏为单位：四屏在一个站点是几页短页，在另一个站点是一两页长页。预算用尽时页面可能只准备了一半，再次到达时会从停下处继续。会花掉你可能不会读的页面的翻译调用。0 表示关闭。</string>
     <string name="set_prefetch_less">减少提前页数</string>
     <string name="set_prefetch_more">增加提前页数</string>
     <string name="set_prefetch_value">%1$d</string>

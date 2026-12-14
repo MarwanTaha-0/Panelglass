@@ -988,9 +988,9 @@
     <string name="set_page_budget_title">Предел размера страницы</string>
     <string name="set_page_budget_note">Страница больше этого предела уменьшается перед чтением. При самом низком пределе очень мелкий текст на длинной полосе может потеряться. Изменение действует со следующей главы.</string>
     <!-- The reader's prepare-ahead row: how many pages below the one on screen it translates before he gets there. -->
-    <string name="set_prefetch_title">Страницы вперёд</string>
-    <string name="set_prefetch_label">Готовить страницы ниже</string>
-    <string name="set_prefetch_note">Переводит следующие страницы под той, что вы читаете, заранее: страница будет готова, без ожидания. Тратит переводы на страницы, которые вы можете не прочитать. 0 отключает.</string>
+    <string name="set_prefetch_title">Экранов вперёд</string>
+    <string name="set_prefetch_label">Подготовить экраны ниже</string>
+    <string name="set_prefetch_note">Переводит страницы ниже читаемой заранее, в экранах: четыре экрана — это несколько коротких страниц на одном сайте и одна-две длинные на другом. Когда запас исчерпан, страница может остаться подготовленной наполовину и продолжается с места остановки. Тратит запросы перевода на страницы, которые вы можете не прочитать. 0 отключает.</string>
     <string name="set_prefetch_less">Меньше страниц вперёд</string>
     <string name="set_prefetch_more">Больше страниц вперёд</string>
     <string name="set_prefetch_value">%1$d</string>
