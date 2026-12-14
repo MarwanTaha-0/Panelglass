@@ -586,6 +586,14 @@ class ReaderViewModel @Inject constructor(
     /** The image under the middle of the screen at the last capture: the page he is standing on. */
     private var centreKey: String? = null
 
+    /**
+     * Where each image sits in the page, in content pixels at the last capture.
+     *
+     * A prepared page can then be drawn where it belongs before he reaches it: the overlay already positions patches by
+     * the live scroll offset, so all it needs is where the image is on the page.
+     */
+    private var imagePageRects: Map<String, IntRect> = emptyMap()
+
     /** Which windows of a long page have already been read, so a later pass from a new position does not pay twice. */
     private val tilesDone = HashMap<String, MutableSet<Int>>()
 
@@ -711,6 +719,7 @@ class ReaderViewModel @Inject constructor(
                     preparedPages += identity
                     if (whole.drewHidden) hiddenPrepared += identity
                     preparedPatches.put(identity, whole.patches)
+                    insertPrepared(identity)
                     aheadDone.value = aheadDone.value + 1
                 }
                 // A page only partly read - the windows from where he is looking downward - is left out of the prepared
@@ -1126,6 +1135,8 @@ class ReaderViewModel @Inject constructor(
                 // What this window produced is readable now: the top of a long page does not wait for its bottom.
                 if (kept.isNotEmpty()) {
                     preparedPatches.put(identity, kept.toList())
+                    // In place on the page now, if it is within the window he is heading into.
+                    insertPrepared(identity)
                     if (identity == centreKey && screenJob?.isActive != true) settleViewport()
                 }
             }
@@ -1632,6 +1643,16 @@ class ReaderViewModel @Inject constructor(
         // standing on, where on it he is looking, and redraw itself as its windows land.
         val centreImage = imageAtViewportCentre(c)
         centreKey = centreImage?.key
+        imagePageRects = c.imageKeys.mapIndexedNotNull { i, key ->
+            val r = c.images.getOrNull(i) ?: return@mapIndexedNotNull null
+            if (key.isBlank()) return@mapIndexedNotNull null
+            key to IntRect(
+                ((r.left + c.scrollX) / c.scale).roundToInt(),
+                ((r.top + c.scrollY) / c.scale).roundToInt(),
+                ((r.right + c.scrollX) / c.scale).roundToInt(),
+                ((r.bottom + c.scrollY) / c.scale).roundToInt(),
+            )
+        }.toMap()
         centreVisibleFrom = centreImage?.let { img ->
             val h = img.rect.height
             if (h <= 0) 0f else ((-img.rect.top).toFloat() / h).coerceIn(0f, 1f)
@@ -2165,15 +2186,38 @@ class ReaderViewModel @Inject constructor(
     }
 
     /**
+     * The part of the page whose patches may not be dropped for any reason: one screen behind him and two ahead.
+     *
+     * This is his hard rule. A patch inserted ahead of him has to still be there when he reaches it, so this range is
+     * exempt from distance pruning and from the memory budget alike; anything that has to go is taken from the far side.
+     */
+    private fun protectedRange(scrollY: Int, viewportH: Int): IntRect = IntRect(
+        left = 0,
+        top = scrollY - viewportH * AHEAD_BEHIND_SCREENS,
+        right = Int.MAX_VALUE,
+        bottom = scrollY + viewportH * (1 + AHEAD_SCREENS),
+    )
+
+    /** Whether [patch] lies inside the range he is about to read, which nothing may evict. */
+    private fun isProtected(patch: ScreenPatch, scrollY: Int, viewportH: Int, scale: Float): Boolean {
+        val r = patch.rectAt(scale)
+        val w = protectedRange(scrollY, viewportH)
+        return r.bottom >= w.top && r.top <= w.bottom
+    }
+
+    /**
      * Which patches to keep. While a page is held (a whole-page scan), they are kept whole under a memory budget:
      * the ones farthest from the viewport go first. Otherwise the usual few screens are kept and the rest are
      * re-made on return.
      */
     private fun keepPatches(patches: List<ScreenPatch>, scrollY: Int, viewportH: Int, scale: Float): List<ScreenPatch> {
-        if (!holdPage) return prune(patches, scrollY, viewportH, scale)
+        // The range he is heading into is kept whole, whatever the policy below would have done with it.
+        val protected = patches.filter { isProtected(it, scrollY, viewportH, scale) }
+        val rest = patches.filterNot { isProtected(it, scrollY, viewportH, scale) }
+        if (!holdPage) return protected + prune(rest, scrollY, viewportH, scale)
         val viewportCentre = scrollY + viewportH / 2
-        return PageScanPlan.evictFarthest(
-            patches,
+        return protected + PageScanPlan.evictFarthest(
+            rest,
             PAGE_PATCH_BUDGET_BYTES,
             bytes = { it.image.width.toLong() * it.image.height * 4L },
             distance = { p ->
@@ -2181,6 +2225,45 @@ class ReaderViewModel @Inject constructor(
                 abs((r.top + r.height / 2) - viewportCentre)
             },
         )
+    }
+
+    /**
+     * Draws a prepared page's patches where they belong on the page, before he reaches it.
+     *
+     * Only for content within the window he is heading into: two screens ahead and one behind. Anything further stays in
+     * the prepared store and is inserted when he comes near it, so the screen list holds a bounded window around him
+     * rather than every prepared page.
+     */
+    private suspend fun insertPrepared(identity: String) {
+        val rect = imagePageRects[identity] ?: return
+        val patches = preparedPatches.get(identity) ?: return
+        if (patches.isEmpty()) return
+        val (scrollX, scrollY) = _scroll.value
+        val viewportH = lastViewport.second
+        if (viewportH <= 0) return
+        val scale = _zoom.value
+        val w = protectedRange(scrollY, viewportH)
+        if (rect.bottom < w.top || rect.top > w.bottom) return
+        val added = withContext(Dispatchers.Default) {
+            patches.mapNotNull { patch ->
+                val pixels = decodePatch(patch) ?: return@mapNotNull null
+                val left = rect.left + patch.xPct * rect.width
+                val top = rect.top + patch.yPct * rect.height
+                val pw = patch.wPct * rect.width
+                val ph = patch.hPct * rect.height
+                ScreenPatch(
+                    pixels, left / scale, top / scale, pw / scale, ph / scale,
+                    anchor = Anchor(identity, left / scale - rect.left / scale, top / scale - rect.top / scale),
+                )
+            }
+        }
+        if (added.isEmpty()) return
+        _screen.update { s ->
+            val fresh = added.filter { a -> s.patches.none { it.duplicates(a, DUPLICATE_OVERLAP) } }
+            if (fresh.isEmpty()) s
+            else s.copy(patches = keepPatches(s.patches + fresh, scrollY, viewportH, scale))
+        }
+        android.util.Log.d("ScreenSession", "prepared page inserted ahead: ${added.size} patch(es)")
     }
 
     private var bypassCacheOnce = false
@@ -2732,6 +2815,12 @@ class ReaderViewModel @Inject constructor(
         const val RESIZE_SETTLE_MS = 1_200L
         /** How long after a scroll prepare-ahead leaves the page alone: his reading comes before the next page. */
         const val PREFETCH_QUIET_MS = 3_000L
+
+        /** Screens of the page ahead of him whose prepared patches are inserted and may never be evicted. */
+        const val AHEAD_SCREENS = 2
+
+        /** Screens behind him kept the same way, so scrolling back finds them. */
+        const val AHEAD_BEHIND_SCREENS = 1
         /** How often a prepared page asks whether the viewport is quiet again. */
         const val PREFETCH_QUIET_STEP_MS = 400L
         // ---- whole-page scan ---------------------------------------------------------------------
