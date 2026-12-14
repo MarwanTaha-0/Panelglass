@@ -633,6 +633,14 @@ class StudioTranslator @Inject constructor(
      * that is missing the stage), so a silent failure here comes out later as an export of untranslated pages.
      */
     private suspend fun cleanOff(page: StudioPage): String? {
+        // A page with nothing to remove is its own clean layer. Decoding it, running the pass over no bubbles and writing
+        // a whole page back out as PNG costs seconds for a layer that would be the original again; copying its bytes is
+        // exact and takes a moment. Every page of a chapter with no detected text takes this way out.
+        val nothingToRemove = withContext(Dispatchers.IO) {
+            repo.bubbleList(page.id).isEmpty() &&
+                StrokeStore.read(repo.files.file(StudioFiles.layer(page.file, StudioFiles.STROKES))).isEmpty()
+        }
+        if (nothingToRemove) return copyOriginalAsClean(page)
         val loaded = loadPage(repo.files.file(page.file), settings.current().pagePixelBudget) ?: return UNREADABLE_PAGE
         val replacedEffects: Set<Long>
         try {
@@ -682,6 +690,32 @@ class StudioTranslator @Inject constructor(
             return CLEAN_INPUT_CHANGED
         }
         return null
+    }
+
+    /** The clean layer of a page that has nothing to clean: the original's own bytes, moved in through a `.part` file. */
+    private suspend fun copyOriginalAsClean(page: StudioPage): String? = withContext(Dispatchers.IO) {
+        val original = repo.files.file(page.file)
+        val target = repo.files.file(StudioFiles.layer(page.file, StudioFiles.CLEAN))
+        val tmp = File(target.path + ".part")
+        try {
+            original.inputStream().buffered().use { input ->
+                tmp.outputStream().buffered().use { out -> input.copyTo(out) }
+            }
+        } catch (e: IOException) {
+            tmp.delete()
+            return@withContext if (StorageSpace.isFull(e)) STORAGE_FULL else CLEAN_WRITE_FAILED
+        }
+        if (!tmp.renameTo(target)) {
+            if (runCatching { Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING) }.isFailure) {
+                tmp.delete()
+                return@withContext CLEAN_WRITE_FAILED
+            }
+        }
+        if (!repo.markCleanIfSfxUnchanged(page.id, emptySet())) {
+            target.delete()
+            return@withContext CLEAN_INPUT_CHANGED
+        }
+        null
     }
 
     /**
