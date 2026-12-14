@@ -31,6 +31,7 @@ import com.smnexstudio.panelglass.core.model.Patch
 import androidx.annotation.VisibleForTesting
 import androidx.compose.ui.graphics.ImageBitmap
 import com.smnexstudio.panelglass.core.pipeline.RegionOfInterest
+import com.smnexstudio.panelglass.core.pipeline.Stage
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.Site
 import com.smnexstudio.panelglass.core.model.TranslateConfig
@@ -357,8 +358,35 @@ class ReaderViewModel @Inject constructor(
         file.writeText(
             buildString {
                 appendLine("panelglass page report")
+                // A fixed order, short names, one fact per line: two reports can then be read against each other.
+                // Nothing here is a credential. No cookie, no header, no token, no password: the address, the numbers
+                // and the text only, because he shares this over chat.
+                val metrics = context.resources.displayMetrics
+                val pkg = runCatching {
+                    context.packageManager.getPackageInfo(context.packageName, 0)
+                }.getOrNull()
+                val code = if (android.os.Build.VERSION.SDK_INT >= 28) pkg?.longVersionCode else pkg?.versionCode?.toLong()
+                appendLine(
+                    "app=" + (pkg?.versionName ?: "unknown") + " code=" + (code ?: 0) +
+                        " device=" + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL +
+                        " android=" + android.os.Build.VERSION.RELEASE + " sdk=" + android.os.Build.VERSION.SDK_INT +
+                        " screen=" + metrics.widthPixels + "x" + metrics.heightPixels +
+                        " density=" + "%.2f".format(metrics.density),
+                )
                 appendLine("url=${ui.url}")
-                appendLine("engine=${ui.config?.engineId?.name ?: "none"} private=$privateWindow zoom=${_zoom.value}")
+                appendLine("host=" + runCatching { java.net.URI(ui.url).host.orEmpty() }.getOrDefault(""))
+                appendLine(
+                    "engine=${ui.config?.engineId?.name ?: "none"} private=$privateWindow zoom=" + "%.2f".format(_zoom.value),
+                )
+                val screenState = _screen.value
+                appendLine(
+                    "reader active=" + screenState.active + " regions=" + screenState.regions +
+                        " patches=" + screenState.patches.size + " working=" + screenState.working,
+                )
+                appendLine(
+                    "prefetch pages=" + settings.value.readerPrefetch + " network=" + prefetchNetworkAllowed.value +
+                        " path=" + lastWholePath + " why=" + (prefetchWhy.value?.name ?: "null"),
+                )
                 appendLine("gate=${prefetchWhy.value?.name ?: "null"} detail=${prefetchDetail.value ?: "null"}")
                 // What the containment check actually compared. Without these lines a report said "gate=REJECTED,
                 // detail=null" and nothing else: the identity it fetched, the rect it aimed at and the words on each
@@ -380,7 +408,17 @@ class ReaderViewModel @Inject constructor(
                     )
                     // The three lines that separate every remaining possibility: a refused fetch (status or an HTML
                     // body), a screen already rewritten to Arabic, or two sides of English that simply do not overlap.
-                    appendLine("fetch=${CompareDump.lastMeta.ifBlank { "none" }}")
+                    val trace = pageImages.lastTrace
+                    appendLine(
+                        "fetch url=" + (trace?.url ?: "none") + " status=" + (trace?.status ?: 0) +
+                            " type=" + (trace?.contentType?.ifBlank { "none" } ?: "none") +
+                            " bytes=" + (trace?.bytes ?: 0) +
+                            " fetchMs=" + (trace?.fetchMs ?: 0) + " decodeMs=" + (trace?.decodeMs ?: 0) +
+                            " decoded=" + (trace?.width ?: 0) + "x" + (trace?.height ?: 0) +
+                            " refusal=" + (trace?.refusal ?: "none"),
+                    )
+                    // The fetcher's own account, flattened onto one line: a line per fact is the whole point of the order.
+                    appendLine("fetchMeta=" + CompareDump.lastMeta.ifBlank { "none" }.replace("\n", " "))
                     appendLine("fetchSaid=${CompareDump.lastSample}")
                     appendLine("visibleSaid=$lastVisibleSample")
                     appendLine("hiddenSaid=${proof.hiddenSample}")
@@ -390,7 +428,9 @@ class ReaderViewModel @Inject constructor(
                     // Always, when a whole-page run happened: what it was handed and what came back.
                     lastWholeRead?.let { appendLine("wholeRead=$it") }
                 }
-                if (extractorNotes.isNotBlank()) appendLine("extractor=$extractorNotes")
+                appendLine("extractor=" + extractorNotes.ifBlank { "none" })
+                appendLine("wholeStages=" + lastWholeStages)
+                appendLine("hiddenWindow=" + hiddenWindowOffer().name)
                 appendLine("regions=${regionNotes.size}")
                 regionNotes.forEach { appendLine(it) }
             },
@@ -523,6 +563,12 @@ class ReaderViewModel @Inject constructor(
      * recogniser answered at all. This is the sentence that separates those on the first report.
      */
     private var lastWholeRead: String? = null
+
+    /** Per-stage milliseconds of the last whole-page run, in the pipeline's own stage order. */
+    private var lastWholeStages: String = "none"
+
+    /** Which path the last whole-page run took, and the pipeline's own outcome for it. */
+    private var lastWholePath: String = "none"
     private var fetchPreparedBitmap: suspend (String) -> Bitmap? = pageImages::fetch
     private var renderPrepared: suspend (String, Int, Int) -> OffscreenRender? = { url, w, h ->
         // The same ad rules the page he is looking at runs under: a render that fetched what the visible page blocked
@@ -966,16 +1012,26 @@ class ReaderViewModel @Inject constructor(
         val bitmap = image.bitmap
         lastWholeCause = null
         lastWholeRead = "image " + bitmap.width + "x" + bitmap.height + (if (image.drawnHidden) " hidden" else " fetched")
+        lastWholePath = if (image.drawnHidden) "hidden-window" else "direct-fetch"
         return try {
             // The reader keeps the setting's own answer (Settings › Languages & notes › Sound effects). A private
             // window is forced to Skip inside the pipeline, so an effect is never rewritten on a page the user asked
             // not to keep.
             val kept = ArrayList<Patch>()
+            val stageMs = LinkedHashMap<String, Long>()
+            var lastTick = System.currentTimeMillis()
             pipeline.translate(
                 ImageSource.Native(bitmap), cfg, imageId = identity,
+                onStage = { stage ->
+                    val now = System.currentTimeMillis()
+                    stageMs[stage.name.lowercase()] = now - lastTick
+                    lastTick = now
+                },
                 privatePage = privateWindow,
             ) { patch -> kept += patch }.fold(
                 onSuccess = { result ->
+                    lastWholeStages = stageMs.entries.joinToString(" ") { it.key + "=" + it.value } +
+                        " total=" + result.timingMs
                     val chars = result.regionSources.sumOf { it.source.length }
                     lastWholeRead = lastWholeRead + " regions=" + result.regionCount + " chars=" + chars +
                         " skip=" + (result.skippedReason?.name ?: "none")
@@ -991,6 +1047,7 @@ class ReaderViewModel @Inject constructor(
                     )
                 },
                 onFailure = {
+                    lastWholeStages = stageMs.entries.joinToString(" ") { it.key + "=" + it.value } + " total=failed"
                     lastWholeRead = lastWholeRead + " engine=failed"
                     WholePage(emptyList(), emptyList(), image.drawnHidden, emptyList(), translated = false)
                 },

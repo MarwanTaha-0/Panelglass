@@ -67,6 +67,29 @@ class PageImageFetcher(
     var refusal: String? = null
         private set
 
+    /**
+     * What the last fetch was and what it cost, for the page report: the address, the status, the type, the bytes, how
+     * long the transfer took, how long the decode took, and the size it decoded to.
+     *
+     * No header, no cookie and no token goes in here. He shares the report over chat, so it carries the address and the
+     * numbers and nothing that would let anyone else in.
+     */
+    data class FetchTrace(
+        val url: String,
+        val status: Int,
+        val contentType: String,
+        val bytes: Int,
+        val fetchMs: Long,
+        val decodeMs: Long,
+        val width: Int,
+        val height: Int,
+        val refusal: String?,
+    )
+
+    @Volatile
+    var lastTrace: FetchTrace? = null
+        private set
+
     suspend fun fetch(identity: String): Bitmap? {
         refusal = null
         val url = pageImageUrl(identity) ?: return null
@@ -125,6 +148,9 @@ class PageImageFetcher(
                 }
                 if (!response.isSuccessful) {
                     refusal = "HTTP ${response.code}"
+                    lastTrace = FetchTrace(
+                        url, response.code, response.body?.contentType()?.toString().orEmpty(), 0, 0, 0, 0, 0, refusal,
+                    )
                     Log.i(PREFETCH_LOG_TAG, "prefetch image status=${response.code}")
                     // What a refusal actually was: the status, the type and whatever body came with it, kept so a site
                     // that answers a fetch with a challenge page can be seen rather than inferred.
@@ -136,13 +162,23 @@ class PageImageFetcher(
                     )
                     return null
                 }
+                val transferStart = System.currentTimeMillis()
                 val bytes = bytesWithin(response) ?: return null
+                val fetchMs = System.currentTimeMillis() - transferStart
+                val type = response.body?.contentType()?.toString().orEmpty()
                 CompareDump.fetched(
                     bytes,
-                    "url=$url\nstatus=${response.code}\ncontentType=${response.body?.contentType()}\n" +
-                        "bytes=${bytes.size}",
+                    "url=$url\nstatus=${response.code}\ncontentType=$type\nbytes=${bytes.size}",
                 )
-                return decodeWithin(bytes, maxSide)
+                val decodeStart = System.currentTimeMillis()
+                val decoded = decodeWithin(bytes, maxSide)
+                val decodeMs = System.currentTimeMillis() - decodeStart
+                if (decoded == null) refusal = "decode-failed"
+                lastTrace = FetchTrace(
+                    url, response.code, type, bytes.size, fetchMs, decodeMs,
+                    decoded?.width ?: 0, decoded?.height ?: 0, refusal,
+                )
+                return decoded
             }
         }
         refusal = "too-many-redirects"
