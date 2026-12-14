@@ -124,6 +124,7 @@ jobs:
             0.8.4) EXPECTED_CODE=804 ;;
             0.8.5) EXPECTED_CODE=805 ;;
             0.8.6) EXPECTED_CODE=806 ;;
+            0.8.7) EXPECTED_CODE=807 ;;
             *) EXPECTED_CODE="" ;;
           esac
           if [ -n "$EXPECTED_CODE" ]; then
