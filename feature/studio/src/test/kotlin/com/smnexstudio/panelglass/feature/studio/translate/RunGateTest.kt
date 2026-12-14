@@ -40,7 +40,7 @@ class RunGateTest {
 
     /** Battery Saver and a low battery pause a run, unless the phone is charging. */
     @Test fun aLowOrSavingBatteryWaitsUnlessCharging() {
-        assertEquals(PauseReason.BATTERY_SAVER, reason(DeviceState(batterySaver = true)))
+        assertNull("battery saver is not a pause: it turns on with the screen off", reason(DeviceState(batterySaver = true)))
         assertEquals(PauseReason.BATTERY_LOW, reason(DeviceState(batteryPercent = RunRules.LOW_BATTERY - 1)))
         assertNull(reason(DeviceState(batteryPercent = RunRules.LOW_BATTERY)), "at the threshold it runs")
         assertNull(reason(DeviceState(batterySaver = true, batteryPercent = 5, charging = true)))
@@ -141,12 +141,12 @@ class RunGateTest {
         device = DeviceState(severeThermal = true)
         val waiting = async(Dispatchers.Default) { gate.await(gemini, batch = true) { synchronized(seen) { seen += it } } }
         withTimeout(5_000) { while (synchronized(seen) { seen.isEmpty() }) delay(10) }
-        device = DeviceState(batterySaver = true)
-        withTimeout(5_000) { while (synchronized(seen) { PauseReason.BATTERY_SAVER !in seen }) delay(10) }
+        device = DeviceState(batteryPercent = 5)
+        withTimeout(5_000) { while (synchronized(seen) { PauseReason.BATTERY_LOW !in seen }) delay(10) }
         device = DeviceState()
         withTimeout(5_000) { waiting.await() }
         assertEquals(PauseReason.HOT, seen.first())
-        assertTrue(PauseReason.BATTERY_SAVER in seen)
+        assertTrue(PauseReason.BATTERY_LOW in seen)
         assertNull(seen.last())
     }
 

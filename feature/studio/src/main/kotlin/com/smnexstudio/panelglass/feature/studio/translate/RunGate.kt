@@ -93,8 +93,10 @@ object RunRules {
         userPaused -> PauseReason.USER
         autoPause && device.severeThermal -> PauseReason.HOT
         engine.isLocalLlm && onlyWhileCharging && !device.charging -> PauseReason.CHARGER
-        autoPause && device.batterySaver && !device.charging -> PauseReason.BATTERY_SAVER
         autoPause && device.batteryPercent < LOW_BATTERY && !device.charging -> PauseReason.BATTERY_LOW
+        // Battery Saver is not one of the pauses. It is the phone asking for less work, and it turns on with the screen
+        // off, so a batch he started and then left alone was stopping after a quarter of an hour and asking whether to
+        // carry on. What protects the phone is the heat, the level and his own charger setting, and those stay.
         // Gemini and the other cloud engines need the network; the on-device ones (ML Kit too) do not.
         engine.needsKey && !device.online -> PauseReason.OFFLINE
         engine.isLocalLlm && readerUsesModel -> PauseReason.READER
