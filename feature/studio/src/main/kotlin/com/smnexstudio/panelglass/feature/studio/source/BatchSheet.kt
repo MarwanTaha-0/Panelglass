@@ -1087,6 +1087,7 @@ internal fun GateSheetBody(
             coverPreview = coverPreview,
             pictures = pictures,
             pictureThumbs = pictureThumbs,
+            folderExists = folder != null,
         )
         return
     }
@@ -1356,6 +1357,8 @@ private fun GateCoverScreen(
     coverPreview: suspend (CoverCandidate, Int) -> Bitmap?,
     pictures: List<WebPicture> = emptyList(),
     pictureThumbs: Map<String, Bitmap> = emptyMap(),
+    /** Whether the folder this batch writes into already exists, and so may already hold something. */
+    folderExists: Boolean = false,
 ) {
     val webOptions = online.map { cover ->
         CoverOption(
@@ -1442,11 +1445,15 @@ private fun GateCoverScreen(
                     onClick = { onChoice(MihonViewModel.GateChoice.CANCEL) },
                 )
             }
-            Text(
-                stringResource(UiR.string.studio_cover_keep_note), fontSize = 12.sp, color = Tokens.MutedText,
-                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                textAlign = TextAlign.Center,
-            )
+            // Said only when there is a folder that could hold something. On a new folder the line was a statement
+            // about nothing, which reads as the app warning him about a folder that does not exist yet.
+            if (folderExists) {
+                Text(
+                    stringResource(UiR.string.studio_cover_keep_note), fontSize = 12.sp, color = Tokens.MutedText,
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }
