@@ -147,7 +147,7 @@ internal fun CoverScreen(
     val previewH = (LocalConfiguration.current.screenHeightDp * 0.17f).coerceIn(96f, 156f).dp
     val tight = previewH < 140.dp
 
-    StudioSheet(onDismiss = onDismiss) {
+    StudioSheet(onDismiss = onDismiss, closeOnlyByButton = true) {
         Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
             // The title and the preview sit above the scroll rather than inside it, so the preview can give height back
             // when the sheet reaches its cap. A weighted child is measured against what the pictures leave, which is a

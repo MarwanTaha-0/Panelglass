@@ -57,7 +57,7 @@ internal fun ChapterPickSheet(
     // missing holding their places: a list that closed the gaps would put the wrong number beside every chapter after
     // them, and he would be choosing chapter 6 while reading chapter 4.
     val places = remember(numbers) { ChapterSelection.places(numbers) }
-    StudioSheet(onDismiss = onDismiss) {
+    StudioSheet(onDismiss = onDismiss, closeOnlyByButton = true) {
         Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
             Text(
                 stringResource(UiR.string.studio_batch_chapters),

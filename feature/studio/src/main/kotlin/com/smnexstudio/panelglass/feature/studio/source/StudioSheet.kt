@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,6 +50,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
+import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
@@ -75,8 +78,17 @@ internal fun sheetCap(): Dp = (LocalConfiguration.current.screenHeightDp * SHEET
  * then scrolls inside it, with the button still at the foot of the sheet.
  */
 @Composable
-internal fun StudioSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    BackHandler(onBack = onDismiss)
+internal fun StudioSheet(
+    onDismiss: () -> Unit,
+    /**
+     * The sheet closes on its own Cancel button and on nothing else: a tap beside it and the back gesture are not ways
+     * out. A window that is a step in a flow, rather than a glance at something, loses its place on a stray tap.
+     */
+    closeOnlyByButton: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    // With a button of its own, back does not leave the screen behind the sheet either: the sheet is still the screen.
+    BackHandler(onBack = if (closeOnlyByButton) ({}) else onDismiss)
     // The scrim is a full-screen target, so it has to say what it does: unnamed it was a button with no name at all, and
     // the one control that closes the sheet was the one thing a reader could not identify.
     val dismiss = stringResource(UiR.string.cd_dismiss)
@@ -88,15 +100,25 @@ internal fun StudioSheet(onDismiss: () -> Unit, content: @Composable ColumnScope
                     contentDescription = dismiss
                     role = Role.Button
                 }
-                .clickable(onClick = onDismiss),
+                .clickable(enabled = !closeOnlyByButton, onClick = onDismiss),
         )
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                 .background(Tokens.Card)
                 .heightIn(max = cap),
-            content = content,
-        )
+        ) {
+            // The one way out of a sheet that closes only on its own button, at the top where it is looked for first.
+            if (closeOnlyByButton) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onDismiss)
+                }
+            }
+            content()
+        }
     }
 }
 
