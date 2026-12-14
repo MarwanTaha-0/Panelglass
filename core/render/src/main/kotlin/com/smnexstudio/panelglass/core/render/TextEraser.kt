@@ -159,7 +159,7 @@ class TextEraser(
      * Measured on the pixels the flood already accepted as paper, so glyphs and outline cannot raise it: a screentone
      * balloon scores high and keeps the mask, a flat white one scores near zero and can be filled whole.
      */
-    private fun paperIsSmooth(gray: IntArray, reached: GlyphMask, box: IntRect): Boolean {
+    private fun paperIsSmooth(gray: Gray, reached: GlyphMask, box: IntRect): Boolean {
         var n = 0
         var sum = 0.0
         var sumSq = 0.0
