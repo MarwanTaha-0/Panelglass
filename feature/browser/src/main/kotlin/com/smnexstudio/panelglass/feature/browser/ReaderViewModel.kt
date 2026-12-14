@@ -1066,7 +1066,14 @@ class ReaderViewModel @Inject constructor(
         // visible from inside it, so the "nothing to fetch" question is asked of an empty record there and the control
         // waits for this window's own proof, which it keeps to itself.
         val checks = if (privateWindow) emptySet() else settings.value.prefetchChecks
-        if (!prefetchCannotFetch(checks, host, engine, _zoom.value)) return HiddenWindowOffer.NONE
+        // His spec: the control belongs on the sites where normal prepare-ahead does not work, and that is not only a
+        // site with nothing to fetch. A site whose two translations disagreed, or that read no text, is exactly what the
+        // hidden window is for, and the control was missing on those - so the workaround could not be reached on the
+        // pages that needed it. The stored verdict is the site's answer; the live gate is this page's.
+        val cannotFetch = prefetchCannotFetch(checks, host, engine, _zoom.value)
+        val refusedHere = prefetchRecord.verdict(host, engine, _zoom.value) == PrefetchVerdict.REJECTED ||
+            prefetchWork.value == PrefetchWhy.REJECTED || prefetchWork.value == PrefetchWhy.CANNOT_FETCH
+        if (!cannotFetch && !refusedHere) return HiddenWindowOffer.NONE
         val verdict = prefetchRecord.offscreenVerdict(host, engine, _zoom.value)
         val key = hiddenWindowKey(host, engine, _zoom.value)
         // A failure measured in this window is the only refusal, and asking again clears it.
