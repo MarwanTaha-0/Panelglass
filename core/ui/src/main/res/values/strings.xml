@@ -1044,6 +1044,7 @@
     <string name="prefetch_live_wait">Waiting for scrolling and translation to settle…</string>
     <string name="prefetch_live_hidden_failed">The hidden window could not prepare images on this site.</string>
     <string name="prefetch_live_failed">Could not prepare enough of the page to use it.</string>
+    <string name="prefetch_live_idle">No prepare-ahead work is running.</string>
     <string name="prefetch_live_ready">Pages ahead are ready.</string>
     <string name="prefetch_live_queued">Pages ahead are queued.</string>
     <string name="prefetch_ahead_count">%1$d of %2$d pages ready</string>

@@ -916,6 +916,7 @@
     <string name="prefetch_live_wait">En attente de la fin du défilement et de la traduction…</string>
     <string name="prefetch_live_hidden_failed">La fenêtre masquée n’a pas pu préparer les images de ce site.</string>
     <string name="prefetch_live_failed">La page n’a pas pu être préparée.</string>
+    <string name="prefetch_live_idle">Aucune préparation de pages en avance en cours.</string>
     <string name="prefetch_live_ready">Les pages suivantes sont prêtes.</string>
     <string name="prefetch_live_queued">Les pages suivantes sont en attente.</string>
     <string name="prefetch_ahead_count">%1$d pages prêtes sur %2$d</string>

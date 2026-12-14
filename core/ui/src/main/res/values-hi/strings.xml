@@ -916,6 +916,7 @@
     <string name="prefetch_live_wait">स्क्रॉल और अनुवाद रुकने का इंतज़ार है…</string>
     <string name="prefetch_live_hidden_failed">छिपी विंडो इस साइट की तस्वीरें तैयार नहीं कर सकी।</string>
     <string name="prefetch_live_failed">पन्ना इस्तेमाल के लिए तैयार नहीं हो सका।</string>
+    <string name="prefetch_live_idle">अभी कोई पेज पहले से तैयार नहीं किया जा रहा है।</string>
     <string name="prefetch_live_ready">आगे के पन्ने तैयार हैं।</string>
     <string name="prefetch_live_queued">आगे के पन्ने कतार में हैं।</string>
     <string name="prefetch_ahead_count">%2$d में से %1$d पन्ने तैयार</string>

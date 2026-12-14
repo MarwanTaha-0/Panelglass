@@ -7,8 +7,6 @@ import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.foundation.layout.fillMaxSize
@@ -192,17 +190,15 @@ class ReaderBarEnglishScreenshotTest {
     }
 
     @Test
-    fun anIdleStatusStripTakesNoSpace() {
+    fun anIdleStatusStripExplainsThatNoPreparationIsRunning() {
         compose.setContent {
             ReaderLocalizedFrame(AppTheme.DEFAULT) {
-                Column {
+                Box(Modifier.fillMaxWidth().background(Tokens.Ink)) {
                     PrefetchStatusStrip(PrefetchWhy.IDLE, true, 0, 0, "old detail")
-                    androidx.compose.material3.Text("content marker")
                 }
             }
         }
-        val marker = compose.onNodeWithText("content marker").assertIsDisplayed().fetchSemanticsNode()
-        assertEquals(Offset.Zero, marker.positionInRoot)
+        compose.onNodeWithText("No prepare-ahead work is running.").assertIsDisplayed()
         compose.onNodeWithText("old detail", substring = true).assertDoesNotExist()
         save("reader-status-idle-en", compose.activity.window.decorView)
     }

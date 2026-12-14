@@ -140,8 +140,8 @@ internal fun BlockedRequestsStrip(count: Int, onDismiss: () -> Unit) {
  * state; everything the row itself needs is here.
  */
 /** The reader's own words for each gate, one line under the bar. */
-private fun prefetchWhyText(why: PrefetchWhy): Int? = when (why) {
-    PrefetchWhy.IDLE -> null
+internal fun prefetchWhyText(why: PrefetchWhy): Int = when (why) {
+    PrefetchWhy.IDLE -> UiR.string.prefetch_live_idle
     PrefetchWhy.OFF_IN_SETTINGS -> UiR.string.prefetch_why_off
     PrefetchWhy.NETWORK -> UiR.string.prefetch_why_network
     PrefetchWhy.UNCHECKED -> UiR.string.prefetch_why_unchecked
@@ -161,22 +161,21 @@ private fun prefetchWhyText(why: PrefetchWhy): Int? = when (why) {
     PrefetchWhy.QUEUED -> UiR.string.prefetch_live_queued
 }
 
-/** The status strip has no layout or background when prepare-ahead has nothing to say. */
+/** Every prepare-ahead state has a localized message. */
 @Composable
 internal fun PrefetchStatusStrip(why: PrefetchWhy?, hasPage: Boolean, done: Int, wanted: Int, detail: String?) {
-    if (why == PrefetchWhy.IDLE) return
     val textId = if (why != null) prefetchWhyText(why)
         else if (hasPage) UiR.string.prefetch_no_state else UiR.string.prefetch_no_page
-    val base = textId?.let { stringResource(it) }
-    if (base.isNullOrBlank()) {
-        // A message-bearing state without text is a resource defect, not a quiet state.
-        LaunchedEffect(why, textId) { android.util.Log.e("PanelglassPrefetch", "missing status message: $why resource=$textId") }
-        return
+    val message = stringResource(textId)
+    val base = if (message.isBlank()) stringResource(UiR.string.prefetch_no_state) else message
+    if (message.isBlank()) {
+        LaunchedEffect(why, textId) { android.util.Log.e("PanelglassPrefetch", "blank status message: $why resource=$textId") }
     }
+    val visibleDetail = detail?.takeUnless { why == PrefetchWhy.IDLE }
     val count = if (why == PrefetchWhy.QUEUED || why == PrefetchWhy.PREPARING)
         " · " + stringResource(UiR.string.prefetch_ahead_count, done, wanted) else ""
     Text(
-        base + count + (detail?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""),
+        base + count + (visibleDetail?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""),
         fontSize = 11.5.sp, color = Tokens.Bg,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
     )

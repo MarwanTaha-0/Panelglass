@@ -900,6 +900,7 @@
     <string name="prefetch_live_wait">กำลังรอให้การเลื่อนและการแปลเสร็จ…</string>
     <string name="prefetch_live_hidden_failed">หน้าต่างที่ซ่อนไม่สามารถเตรียมรูปภาพในเว็บไซต์นี้ได้</string>
     <string name="prefetch_live_failed">ไม่สามารถเตรียมหน้าให้พร้อมใช้ได้</string>
+    <string name="prefetch_live_idle">ขณะนี้ไม่ได้เตรียมหน้าล่วงหน้า</string>
     <string name="prefetch_live_ready">หน้าถัดไปพร้อมแล้ว</string>
     <string name="prefetch_live_queued">หน้าถัดไปอยู่ในคิว</string>
     <string name="prefetch_ahead_count">พร้อมแล้ว %1$d จาก %2$d หน้า</string>

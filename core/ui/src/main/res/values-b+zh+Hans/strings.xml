@@ -900,6 +900,7 @@
     <string name="prefetch_live_wait">正在等待滚动和翻译结束…</string>
     <string name="prefetch_live_hidden_failed">隐藏窗口无法准备此网站的图片。</string>
     <string name="prefetch_live_failed">未能准备可用的页面。</string>
+    <string name="prefetch_live_idle">当前未在预处理后续页面。</string>
     <string name="prefetch_live_ready">后续页面已准备好。</string>
     <string name="prefetch_live_queued">后续页面已排队。</string>
     <string name="prefetch_ahead_count">%2$d 页中已有 %1$d 页就绪</string>

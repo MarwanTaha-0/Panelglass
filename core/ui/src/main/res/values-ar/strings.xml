@@ -1006,6 +1006,7 @@
     <string name="prefetch_live_wait">بانتظار انتهاء التمرير والترجمة…</string>
     <string name="prefetch_live_hidden_failed">تعذّر على النافذة المخفية تحضير الصور في هذا الموقع.</string>
     <string name="prefetch_live_failed">تعذّر تحضير الصفحة بشكل يمكن استخدامه.</string>
+    <string name="prefetch_live_idle">لا يجري تحضير صفحات مسبقًا الآن.</string>
     <string name="prefetch_live_ready">الصفحات التالية جاهزة.</string>
     <string name="prefetch_live_queued">الصفحات القادمة في الانتظار.</string>
     <string name="prefetch_ahead_count">%1$d من %2$d صفحة جاهزة</string>

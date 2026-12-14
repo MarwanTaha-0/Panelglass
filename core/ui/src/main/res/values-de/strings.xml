@@ -916,6 +916,7 @@
     <string name="prefetch_live_wait">Warte, bis Scrollen und Übersetzung beendet sind…</string>
     <string name="prefetch_live_hidden_failed">Das versteckte Fenster konnte hier keine Bilder vorbereiten.</string>
     <string name="prefetch_live_failed">Die Seite konnte nicht vorbereitet werden.</string>
+    <string name="prefetch_live_idle">Gerade werden keine Seiten im Voraus vorbereitet.</string>
     <string name="prefetch_live_ready">Die nächsten Seiten sind bereit.</string>
     <string name="prefetch_live_queued">Die nächsten Seiten sind eingereiht.</string>
     <string name="prefetch_ahead_count">%1$d von %2$d Seiten bereit</string>

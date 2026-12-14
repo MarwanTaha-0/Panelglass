@@ -900,6 +900,7 @@
     <string name="prefetch_live_wait">正在等待捲動和翻譯結束…</string>
     <string name="prefetch_live_hidden_failed">隱藏視窗無法準備此網站的圖片。</string>
     <string name="prefetch_live_failed">未能準備可用的頁面。</string>
+    <string name="prefetch_live_idle">目前未在預先處理後續頁面。</string>
     <string name="prefetch_live_ready">後續頁面已準備好。</string>
     <string name="prefetch_live_queued">後續頁面已排入佇列。</string>
     <string name="prefetch_ahead_count">%2$d 頁中已有 %1$d 頁就緒</string>
