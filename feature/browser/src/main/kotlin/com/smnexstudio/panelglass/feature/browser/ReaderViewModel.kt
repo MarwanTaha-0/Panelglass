@@ -437,7 +437,10 @@ class ReaderViewModel @Inject constructor(
             appendLine("[placement and memory]")
             appendLine("screenActive=${frame.active} working=${frame.working} regions=${frame.regions} patches=${frame.patches.size} prepared=${frame.patches.count { it.prepared }}")
             appendLine("placement=$lastPlacement")
-            appendLine("readyEvidence=${hasPlacedBelow(readyBelow, frame)} belowKeys=${readyBelow.size} protected=${range.top}..${range.bottom}")
+            val drawn = overlayDraw.value
+            appendLine("stagedEvidence=${hasPlacedBelow(readyBelow.value, frame)} belowKeys=${readyBelow.value.size} protected=${range.top}..${range.bottom}")
+            appendLine("overlayDraw ageMs=${if (drawn != null) now() - lastOverlayDrawAt else -1} offset=${drawn?.offset} zoom=${drawn?.zoom} clip=${drawn?.clip} candidates=${drawn?.candidates ?: 0} intersecting=${drawn?.visible?.size ?: 0}")
+            appendLine("overlayPreparedDrawn=${drawn?.visible?.count { it.prepared && it in frame.patches } ?: 0} reanchor=$lastReanchor doneCount=$lastDoneCount preparedDraw=$lastPreparedDraw")
             frame.patches.filter { it.prepared }.take(24).forEachIndexed { index, patch ->
                 appendLine("overlay[$index] key=${reportImageKey(patch.anchor?.key)} rect=${patch.rectAt(zoom)}")
             }
@@ -617,14 +620,8 @@ class ReaderViewModel @Inject constructor(
      */
     fun liveScrollNow(): Pair<Int, Int>? {
         val view = web ?: return null
-        val density = context.resources.displayMetrics.density.coerceAtLeast(0.1f)
-        val scale = _zoom.value.coerceAtLeast(0.1f)
-        val live = ((view.scrollX / (density * scale)).toInt() to (view.scrollY / (density * scale)).toInt())
-        // A view that reports something wildly different from the page's own number is not trusted: a wrong offset puts
-        // every patch off its art, which is worse than a frame of lag.
-        val bridged = _scroll.value
-        val sane = kotlin.math.abs(live.second - bridged.second) <= maxOf(2 * view.height, 2000)
-        return if (sane) live else null
+        // The capture's scrollX/Y and the scroll listener both use WebView page pixels at the current zoom.
+        return view.scrollX to view.scrollY
     }
 
     /** The image under the middle of the screen at the last capture: the page he is standing on. */
@@ -1029,7 +1026,7 @@ class ReaderViewModel @Inject constructor(
             val below = if (at >= 0) pages.drop(at + 1).take(PrepareAheadQueue.MAX_PAGES).toSet() else emptySet()
             for (identity in below) insertPrepared(identity)
             if (web !== view || _ui.value.url != chapter || lastScrollAt != scrollAt) return@launch
-            readyBelow = below
+            readyBelow.value = below
             // Cached work does not restart the queue. It is not evidence that the bubbles were placed, either, so
             // leave an existing ready line alone or show no work status.
             val window = if (at >= 0) prepareAhead.pagesFrom(pages, current, limit) else emptyList()
@@ -1074,15 +1071,16 @@ class ReaderViewModel @Inject constructor(
     }
 
     private fun hasPlacedBelow(below: Set<String>, screen: ScreenSession = _screen.value): Boolean {
-        val scrollY = _scroll.value.second
-        val viewportH = lastViewport.second
-        if (viewportH <= 0) return false
+        val (scrollX, scrollY) = _scroll.value
+        val (viewportW, viewportH) = lastViewport
+        if (viewportW <= 0 || viewportH <= 0) return false
         val range = protectedRange(scrollY, viewportH)
         return screen.patches.any { patch ->
             if (!patch.prepared) return@any false
             val key = patch.anchor?.key
             val rect = patch.rectAt(_zoom.value)
-            screen.active && key != null && key in below && rect.bottom > scrollY && rect.top < range.bottom
+            screen.active && key != null && key in below && rect.bottom > scrollY && rect.top < range.bottom &&
+                rect.right > scrollX && rect.left < scrollX + viewportW
         }
     }
 
@@ -1091,6 +1089,8 @@ class ReaderViewModel @Inject constructor(
         prefetchPlan?.cancel(); prefetchPlan = null
         prefetchProof?.cancel(); prefetchProof = null
         prefetchSample = null
+        readyBelow.value = emptySet()
+        overlayDraw.value = null
     }
 
     /**
@@ -1628,13 +1628,25 @@ class ReaderViewModel @Inject constructor(
     private val _zoom = MutableStateFlow(1f)
     val zoom: StateFlow<Float> = _zoom
 
-    private var readyBelow: Set<String> = emptySet()
-    val prefetchWhy: StateFlow<PrefetchWhy?> = combine(settings, prefetchNetworkAllowed, prefetchWork, _ui, _screen) { s, allowed, work, ui, screen ->
+    private val readyBelow = MutableStateFlow<Set<String>>(emptySet())
+    private val overlayDraw = MutableStateFlow<OverlayDrawFrame?>(null)
+    private var lastOverlayDrawAt = 0L
+    fun recordOverlayDraw(frame: OverlayDrawFrame) {
+        if (!_screen.value.active) return
+        lastOverlayDrawAt = now()
+        overlayDraw.value = frame
+    }
+
+    private val readyDrawn = combine(_screen, _scroll, _zoom, readyBelow, overlayDraw) { screen, scroll, zoom, below, frame ->
+        screen.active && frame != null && frame.offset == scroll && frame.zoom == zoom &&
+            frame.visible.any { patch -> patch.prepared && patch.anchor?.key in below && patch in screen.patches }
+    }
+    val prefetchWhy: StateFlow<PrefetchWhy?> = combine(settings, prefetchNetworkAllowed, prefetchWork, _ui, readyDrawn) { s, allowed, work, ui, drawn ->
         when {
             ui.url.isBlank() -> null
             s.readerPrefetch <= 0 -> PrefetchWhy.OFF_IN_SETTINGS
             !allowed -> PrefetchWhy.NETWORK
-            work == PrefetchWhy.READY && !hasPlacedBelow(readyBelow, screen) -> PrefetchWhy.IDLE
+            work == PrefetchWhy.READY && !drawn -> PrefetchWhy.IDLE
             else -> work
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -1658,10 +1670,8 @@ class ReaderViewModel @Inject constructor(
      * translation back.
      */
     suspend fun captureScreen(webView: WebView): ViewportCapture? {
-        val (sx, sy) = _scroll.value
-        val scale = _zoom.value
-        val patched = _screen.value.patches.map { it.rectAt(scale).offset(-sx, -sy) }
-        return captureViewport(webView, patched)
+        // A new map must be read before old overlay geometry can count as coverage.
+        return captureViewport(webView)
     }
 
     // ---- whole-page scan ---------------------------------------------------------------------
@@ -1894,7 +1904,8 @@ class ReaderViewModel @Inject constructor(
         val w = c.bitmap.width; val h = c.bitmap.height
         // Bubbles an earlier capture already patched (at any zoom) are not read or translated again (the slow
         // part of a scroll).
-        val done = _screen.value.patches.map { it.rectAt(c.scale).offset(-c.scrollX, -c.scrollY) }
+        val done = captureCoverage(c)
+        lastDoneCount = done.size
         val disc = StatusDiscSpec.rectIn(w, context.resources.displayMetrics.density)
         val roi = RegionOfInterest(include = c.images, exclude = c.overlays + disc, done = done)
         val bypass = bypassCacheOnce; bypassCacheOnce = false
@@ -2035,7 +2046,7 @@ class ReaderViewModel @Inject constructor(
         // page is ready long before the bottom. What is drawn here is handed to the pipeline as already-patched areas,
         // so the bubbles it covers are not translated a second time.
         val prepared = onScreen.map { preparedPatches.get(keys[it]) }
-        val allPrepared = prepared.none { it == null }
+        val allPrepared = onScreen.all { keys[it] in preparedPages } && prepared.none { it == null }
         val added = ArrayList<ScreenPatch>()
         // A patch whose bytes no decoder can turn into pixels draws nothing. Counting it as drawn would tell the caller
         // the page was prepared and leave the reader with no patches, no work in flight and no error - a page in the
@@ -2046,7 +2057,7 @@ class ReaderViewModel @Inject constructor(
             val key = keys[i]
             for (patch in prepared[slot] ?: continue) {
                 val rect = preparedRect(patch, image)
-                if (preparedUnderControl(rect, c.overlays)) continue
+                if (!rect.intersects(IntRect(0, 0, c.bitmap.width, c.bitmap.height)) || preparedUnderControl(rect, c.overlays)) continue
                 val pixels = decodePatch(patch)
                 if (pixels == null) {
                     undecodable++
@@ -2077,7 +2088,10 @@ class ReaderViewModel @Inject constructor(
         )
         // An empty list is an answer (a prepared page with nothing to letter). An undecodable patch is not,
         // and the caller keeps its error until a fallback actually produces pixels.
-        if (allPrepared && undecodable == 0) PreparedDraw(complete = true)
+        val retained = _screen.value.patches
+        val missing = added.count { candidate -> retained.none { it.anchor?.key == candidate.anchor?.key && it.duplicates(candidate, DUPLICATE_OVERLAP) } }
+        lastPreparedDraw = "completePages=$allPrepared candidates=${added.size} missing=$missing undecodable=$undecodable"
+        if (allPrepared && undecodable == 0 && missing == 0) PreparedDraw(complete = true)
         else PreparedDraw(complete = false, failure = if (undecodable > 0) EngineFailure.Malformed(engineId) else null)
     }
 
@@ -2369,22 +2383,41 @@ class ReaderViewModel @Inject constructor(
     /** Asks the page where its images are now (from the latest capture's WebView). */
     private var layoutNow: (suspend () -> ImageLayout?)? = null
 
-    /** Puts every patch whose page image is on screen back onto that image, wherever the layout has moved it. */
+    private var lastReanchor = "none"
+    private var lastDoneCount = 0
+    private var lastPreparedDraw = "none"
+
+    /** Old page-space rectangles cannot mask live OCR unless their image still exists and their rect is on its art. */
+    private fun captureCoverage(c: ViewportCapture): List<IntRect> {
+        val viewport = IntRect(0, 0, c.bitmap.width, c.bitmap.height)
+        val drawn = overlayDraw.value?.takeIf { it.offset == Pair(c.scrollX, c.scrollY) && it.zoom == c.scale }
+            ?.visible?.toSet().orEmpty()
+        return _screen.value.patches.mapNotNull { patch ->
+            if (patch !in drawn) return@mapNotNull null
+            val key = patch.anchor?.key ?: return@mapNotNull null
+            val image = c.images.getOrNull(c.imageKeys.indexOf(key)) ?: return@mapNotNull null
+            val rect = patch.rectAt(c.scale).offset(-c.scrollX, -c.scrollY)
+            rect.takeIf { it.intersects(viewport) && image.contains(it.centerX.toInt(), it.centerY.toInt()) &&
+                !preparedUnderControl(it, c.overlays) }
+        }
+    }
+
+    /** Update anchors before drawing or taking them as coverage. Unmapped patches remain in the prepared store only. */
     private suspend fun reanchor(now: ImageLayout? = null) {
         if (_screen.value.patches.none { it.anchor != null }) return
-        // The capture's own map when there is one: it was read a moment ago for these pixels, and walking the page again
-        // here was a second whole-document walk per translation.
         val layout = now ?: layoutNow?.invoke() ?: return
         var moved = 0
+        var unmapped = 0
         _screen.update { s ->
-            s.copy(patches = s.patches.map { p ->
-                val pos = p.anchor?.let { anchoredPosition(it, layout) } ?: return@map p
-                // Under a pixel at the current zoom is rounding in the image rects, not a move.
+            s.copy(patches = s.patches.mapNotNull { p ->
+                val anchor = p.anchor ?: return@mapNotNull p
+                val pos = anchoredPosition(anchor, layout)
+                if (pos == null) { unmapped++; return@mapNotNull null }
                 if (abs(pos.first - p.left) * layout.scale < 1f && abs(pos.second - p.top) * layout.scale < 1f) p
                 else { moved++; p.at(pos.first, pos.second) }
             })
         }
-        if (moved > 0) android.util.Log.d("ScreenSession", "layout moved: $moved patches back on their images")
+        lastReanchor = "moved=$moved unmapped=$unmapped"
     }
 
     /** The status line for a failed viewport: say what went wrong, not just which engine. */
@@ -2479,7 +2512,10 @@ class ReaderViewModel @Inject constructor(
         if (viewportH <= 0) return
         val scale = _zoom.value
         val range = protectedRange(scrollY, viewportH)
-        if (rect.bottom * scale <= range.top || rect.top * scale >= range.bottom) {
+        val left = _scroll.value.first
+        val right = left + lastViewport.first
+        if (rect.bottom * scale <= range.top || rect.top * scale >= range.bottom ||
+            rect.right * scale <= left || rect.left * scale >= right) {
             lastPlacement = "key=${reportImageKey(identity)} outside-window rect=$rect"
             return
         }
@@ -2489,7 +2525,8 @@ class ReaderViewModel @Inject constructor(
         val added = withContext(Dispatchers.Default) {
             patches.mapNotNull { patch ->
                 val box = preparedRect(patch, rect)
-                if (box.bottom * scale <= range.top || box.top * scale >= range.bottom) return@mapNotNull null
+                if (box.bottom * scale <= range.top || box.top * scale >= range.bottom ||
+                    box.right * scale <= left || box.left * scale >= right) return@mapNotNull null
                 val scaledBox = IntRect((box.left * scale).roundToInt(), (box.top * scale).roundToInt(),
                     (box.right * scale).roundToInt(), (box.bottom * scale).roundToInt())
                 if (scaledBox in placed) return@mapNotNull null

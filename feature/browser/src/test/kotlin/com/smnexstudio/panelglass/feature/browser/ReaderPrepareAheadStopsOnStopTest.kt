@@ -249,10 +249,11 @@ class ReaderPrepareAheadStopsOnStopTest {
         assertTrue("current image alone must not announce ready", vm.prefetchWhy.value != PrefetchWhy.READY)
         assertTrue(vm.screen.value.patches.none { it.anchor?.key == pages[1] })
         letNextFinish.complete(Unit)
-        pumpUntil("the next page to be prepared without scrolling again") {
-            // The first image proves the renderer, then the queue starts on that same image and continues.
-            rendered == listOf(pages[0], pages[0], pages[1]) && vm.prefetchWhy.value == PrefetchWhy.READY
+        pumpUntil("the next page to be staged without scrolling again") {
+            rendered == listOf(pages[0], pages[0], pages[1]) && vm.screen.value.patches.any { it.anchor?.key == pages[1] }
         }
+        main.scheduler.runCurrent()
+        assertTrue("offscreen staging alone must not announce Ready", vm.prefetchWhy.value != PrefetchWhy.READY)
         val placed = vm.screen.value.patches.filter { it.prepared && it.anchor?.key == pages[1] }
         assertTrue("a real next-page bubble must be in the overlay", placed.isNotEmpty())
         assertTrue("the next-page patch is drawn within that image", placed.all {

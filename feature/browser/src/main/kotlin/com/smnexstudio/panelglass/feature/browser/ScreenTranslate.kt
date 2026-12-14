@@ -34,7 +34,7 @@ import androidx.compose.ui.res.stringResource
 import com.smnexstudio.panelglass.core.ui.R as UiR
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntOffset
@@ -343,87 +343,62 @@ private fun Context.activity(): Activity? {
     return null
 }
 
-/**
- * The patch layer, taking the scroll offset and zoom as the flows that carry them.
- *
- * A WebView sends a scroll step per frame while a page is flung, and the reader used to collect both of these at the
- * top of the screen: every step then recomposed the whole reader - the bars, the sheets, the WebView's own container -
- * for a pair of numbers only this layer reads. Collected here, a step recomposes this layer alone.
- */
+/** Rectangles actually submitted inside the Compose clip, not a screenshot of the display compositor. */
+data class OverlayDrawFrame(
+    val offset: Pair<Int, Int>, val zoom: Float, val clip: IntRect, val candidates: Int,
+    val visible: List<ScreenPatch>,
+)
+
 @Composable
 fun ScreenOverlayLayer(
     state: ScreenSession, scroll: StateFlow<Pair<Int, Int>>, zoom: StateFlow<Float>,
-    /** The offset to draw at from the view itself, or null to use [scroll]: see the overload below. */
     liveScroll: (() -> Pair<Int, Int>?)? = null,
     modifier: Modifier = Modifier,
+    onDrawFrame: ((OverlayDrawFrame) -> Unit)? = null,
 ) {
-    // The offset is taken as the state it lives in, not as a value: read as a value it would recompose this layer on
-    // every scroll step, and a fling sends one per frame.
     val offset = scroll.collectAsStateWithLifecycle()
     val scale by zoom.collectAsStateWithLifecycle()
-    ScreenOverlayLayer(state, offset, scale, liveScroll = liveScroll, modifier = modifier)
+    ScreenOverlayLayer(state, offset, scale, liveScroll = liveScroll, modifier = modifier, onDrawFrame = onDrawFrame)
 }
 
-/**
- * [ScreenOverlayLayer], taking the session as the flow it lives in: the reader collects it here rather than at the top
- * of the screen, where every patch re-emitted the state and recomposed the bars, the WebView's container and the sheets
- * with it.
- */
 @Composable
 fun ScreenOverlayLayer(
     screen: StateFlow<ScreenSession>, scroll: StateFlow<Pair<Int, Int>>, zoom: StateFlow<Float>,
-    /**
-     * The offset to draw at, read from the view itself at draw time when the caller can, or null to use [scroll].
-     *
-     * The page reports its scroll to the app through the bridge, and that report arrives after the WebView has already
-     * drawn the scrolled frame: the patches then move a frame or more behind the image and catch up when the scrolling
-     * stops. Reading the view's own offset in the layer's draw block removes that gap.
-     */
     liveScroll: (() -> Pair<Int, Int>?)? = null,
     modifier: Modifier = Modifier,
+    onDrawFrame: ((OverlayDrawFrame) -> Unit)? = null,
 ) {
     val state by screen.collectAsStateWithLifecycle()
-    ScreenOverlayLayer(state, scroll, zoom, liveScroll = liveScroll, modifier = modifier)
+    ScreenOverlayLayer(state, scroll, zoom, liveScroll = liveScroll, modifier = modifier, onDrawFrame = onDrawFrame)
 }
 
-/**
- * Patches over the viewport: their CSS rects times the live zoom, on the page, with the layer moved by the scroll
- * offset so they ride with the content and grow or shrink with it when the page is zoomed. The layer takes no touches.
- * A small status disc in the corner shows working / done / failed.
- *
- * [scroll] is the state itself and is read in the layer's own block, so a scroll step moves the patches on the GPU
- * instead of redrawing and resampling every one of them: a fling sends one step per frame.
- */
+/** Use the same offset for the actual draw and its evidence. Observe scroll even while the native offset wins. */
 @Composable
 fun ScreenOverlayLayer(
     state: ScreenSession, scroll: State<Pair<Int, Int>>, zoom: Float,
     liveScroll: (() -> Pair<Int, Int>?)? = null,
     modifier: Modifier = Modifier,
+    onDrawFrame: ((OverlayDrawFrame) -> Unit)? = null,
 ) {
     if (!state.active) return
     Box(modifier.fillMaxSize().clipToBounds()) {
-        DrawCanvas(
-            Modifier.fillMaxSize().graphicsLayer {
-                // Read inside the layer's block, not in the composition: a scroll step re-runs this and moves the layer.
-                // The patches are drawn where they sit on the page, so this is the only thing a scroll has to change.
-                // The view's own offset is preferred where the caller can give it: it is current at the moment the frame
-                // is drawn, where the page's report of the same scroll arrives after the frame it describes.
-                val live = liveScroll?.invoke()
-                val offset = live ?: scroll.value
-                translationX = -offset.first.toFloat()
-                translationY = -offset.second.toFloat()
-            },
-        ) {
-            for (p in state.patches) {
-                // Page pixels at the live zoom. A patch made at another zoom is scaled, not re-rendered, and the
-                // scaling only happens when the zoom changes, not once per frame of a fling.
-                val r = p.rectAt(zoom)
-                drawImage(
-                    p.image, dstOffset = IntOffset(r.left, r.top),
-                    dstSize = IntSize(r.width.coerceAtLeast(1), r.height.coerceAtLeast(1)),
-                    filterQuality = FilterQuality.Medium,
-                )
+        DrawCanvas(Modifier.fillMaxSize()) {
+            val bridged = scroll.value
+            val offset = liveScroll?.invoke() ?: bridged
+            val clip = IntRect(0, 0, size.width.toInt(), size.height.toInt())
+            val visible = if (onDrawFrame != null) ArrayList<ScreenPatch>() else null
+            clipRect {
+                for (patch in state.patches) {
+                    val rect = patch.rectAt(zoom).offset(-offset.first, -offset.second)
+                    if (rect.width <= 0 || rect.height <= 0 || !rect.intersects(clip)) continue
+                    drawImage(
+                        patch.image, dstOffset = IntOffset(rect.left, rect.top),
+                        dstSize = IntSize(rect.width, rect.height), filterQuality = FilterQuality.Medium,
+                    )
+                    visible?.add(patch)
+                }
             }
+            if (visible != null) onDrawFrame?.invoke(OverlayDrawFrame(offset, zoom, clip, state.patches.size, visible))
         }
         StatusDisc(state, Modifier.align(Alignment.TopEnd).padding(top = StatusDiscSpec.PAD_DP.dp, end = StatusDiscSpec.PAD_DP.dp))
     }

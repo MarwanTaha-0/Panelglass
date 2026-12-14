@@ -181,13 +181,14 @@ class ScreenOverlayLayerScreenshotTest {
     @Test
     fun aPatchBelowTheFoldIsThereWhenThePageIsScrolledToIt() {
         val green = 0xFF00FF00.toInt()
+        var frame: OverlayDrawFrame? = null
         val scroll = mutableStateOf(Pair(scrollX, scrollY))
         compose.setContent {
             ReaderLocalizedFrame(AppTheme.DEFAULT) {
                 Box(Modifier.fillMaxSize().background(Color.White)) {
                     ScreenOverlayLayer(
                         ScreenSession(active = true, patches = listOf(patch(green, left = 50f, top = 1_600f))),
-                        scroll, zoom,
+                        scroll, zoom, onDrawFrame = { frame = it },
                     )
                 }
             }
@@ -197,12 +198,14 @@ class ScreenOverlayLayerScreenshotTest {
         val before = draw()
         save("screen-overlay-below-the-fold-before", contentView())
         assertEquals("it was drawn before it was scrolled to", 0, count(before) { it == green })
+        assertEquals("a staged patch provides no visible draw evidence", 0, frame?.visible?.size)
 
         // Scrolled to it: same patch, same layer, only the offset changed.
         scroll.value = Pair(scrollX, 2_800)
         compose.waitForIdle()
         val after = draw()
         save("screen-overlay-below-the-fold-after", contentView())
+        assertEquals("the visible frame acknowledges the actual submitted patch", 1, frame?.visible?.size)
         val drawn = count(after) { it == green }
         assertTrue("only $drawn of 128000 pixels came up when it was scrolled to", drawn in 120_000..130_000)
         // Page 50,1600 at zoom 2, less the 100,2800 scroll, puts its top left at view 0,400.
