@@ -16,6 +16,8 @@ enum class PrefetchWhy {
     NO_PAGES_LEFT, WAITING_FOR_SCROLL, HIDDEN_FAILED, PAGE_FAILED, READY,
     /** Pages are queued for preparation and none of them has come back yet. Not the same as preparing one. */
     QUEUED,
+    /** No work is pending and no prepared bubbles have been placed to announce. */
+    IDLE,
 }
 
 /**

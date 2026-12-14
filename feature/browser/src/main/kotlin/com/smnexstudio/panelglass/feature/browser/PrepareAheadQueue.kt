@@ -9,9 +9,8 @@ import kotlinx.coroutines.launch
  * Prepares the pages below the one he is reading, so scrolling down finds a translated page instead of a spinner.
  *
  * The unit is the page image, not the viewport: he scrolls inside a chapter, so the queue works through the next images
- * in the same chapter, in document order, strictly one at a time. It never includes the page on screen, because that
- * page is being translated by the viewport path and its cache key must not be touched from here. Anything already in
- * the cache is skipped rather than translated again.
+ * in the same chapter, in document order, strictly one at a time, starting with the current image. Anything already
+ * in the prepared store is skipped rather than translated again.
  *
  * The whole run is cancelled when he leaves the chapter or the site, and a new run always replaces the old one, so the
  * queue can never be working on a chapter he has moved away from.
@@ -58,7 +57,7 @@ class PrepareAheadQueue(
     }
 
     /**
-     * Starts preparing the pages below [current].
+     * Starts preparing at [current] and continues down.
      *
      * A scroll re-aims the queue at what is now below the screen instead of finishing pages he has passed. A viewport
      * that translates again without moving on - the same page captured twice, a scroll of a few pixels - asks for the
@@ -80,8 +79,8 @@ class PrepareAheadQueue(
          * prepare more pages than it holds and evict the oldest before he ever reaches them, paying for them twice.
          */
         maxPages: Int = MAX_PAGES,
-        /** Called when the run stops because the screen budget is spent, so the bar is not left saying it is working. */
-        onExhausted: () -> Unit = {},
+        /** Called on normal completion or when a cap is reached, not when work is cancelled or disallowed. */
+        onFinished: () -> Unit = {},
     ) {
         val work = pagesFrom(pages, current, limit)
         if (job?.isActive == true && this.chapter == chapter && work.isNotEmpty() && pending.firstOrNull() == work.first()) return
@@ -98,12 +97,11 @@ class PrepareAheadQueue(
                 // pages he has not reached yet are the ones that would be paid for out of his mobile data.
                 if (!allowed()) return@launch
                 // The budget gates starting a page, never finishing one: a page already begun is left as far as it got.
-                if (screens >= budgetScreens || index >= maxPages) {
-                    onExhausted()
-                    return@launch
-                }
+                if (screens >= budgetScreens || index >= maxPages) break
                 screens += runCatching { translate(identity) }.getOrDefault(0f)
             }
+            ensureActive()
+            onFinished()
         }
     }
 

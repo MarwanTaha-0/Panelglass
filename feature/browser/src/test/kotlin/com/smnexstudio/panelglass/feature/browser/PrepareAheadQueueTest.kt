@@ -125,23 +125,30 @@ class PrepareAheadQueueTest {
     @Test fun askingForDifferentPagesReplacesTheRun() = runBlocking {
         val seen = mutableListOf<String>()
         val gate = CompletableDeferred<Unit>()
+        var oldRunExited = false
         val q = PrepareAheadQueue(
             cached = { false },
             translate = { identity ->
                 seen += identity
-                if (identity == "p2") gate.await()
+                if (identity == "p1") try {
+                    gate.await()
+                } finally {
+                    oldRunExited = true
+                }
                 1f
             },
         )
         q.start(this, "chapter-1", chapter, current = "p1", limit = 2)
         yield()
+        assertEquals(listOf("p1"), seen)
         q.start(this, "chapter-1", chapter, current = "p4", limit = 2)
-        gate.complete(Unit)
         yield()
-        assertEquals(listOf("p2", "p5"), seen)
+        assertTrue("the suspended old page was cancelled without releasing it", oldRunExited)
+        assertEquals(listOf("p1", "p4", "p5"), seen)
     }
 
-    @Test fun aRunReportsTheChapterItIsPreparingFor() = runBlocking {        val gate = CompletableDeferred<Unit>()
+    @Test fun aRunReportsTheChapterItIsPreparingFor() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
         val q = PrepareAheadQueue(cached = { false }, translate = { gate.await(); 1f })
         q.start(this, "chapter-7", chapter, current = "p1", limit = 1)
         yield()
@@ -163,6 +170,17 @@ class PrepareAheadQueueTest {
         assertEquals(emptyList<String>(), seen)
     }
 
+    @Test fun aSpentBudgetFinishesWithoutStartingTheNextImage() = runBlocking {
+        val seen = mutableListOf<String>()
+        var finished = false
+        val q = PrepareAheadQueue(cached = { false }, translate = { seen += it; 2f })
+        q.start(this, "chapter-1", chapter, current = "p1", limit = 4, budgetScreens = 2,
+            onFinished = { finished = true })
+        yield()
+        assertEquals(listOf("p1"), seen)
+        assertTrue(finished)
+    }
+
     /**
      * A chapter that started on Wi-Fi and carried on into mobile data: the page being translated when the connection
      * changed is finished, and the ones behind it are not started.
@@ -181,6 +199,6 @@ class PrepareAheadQueueTest {
         )
         q.start(this, "chapter-1", chapter, current = "p1", limit = 4)
         yield()
-        assertEquals(listOf("p2"), seen)
+        assertEquals(listOf("p1"), seen)
     }
 }

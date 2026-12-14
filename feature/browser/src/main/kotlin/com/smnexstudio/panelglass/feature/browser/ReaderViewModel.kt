@@ -489,21 +489,8 @@ class ReaderViewModel @Inject constructor(
      * The status line names the gate holding prepare-ahead back; this says the same to a phone log, so a report about a
      * silent or stuck reader can be read back rather than inferred. Nothing else is written.
      */
-    /**
-     * Publish a prepare-ahead line as a state, not an event.
-     *
-     * The same line twice is not a change: a scroll that lands inside a window that is already prepared used to put
-     * "waiting for scrolling and translation to settle" back up on every step, then queue and finish the same pages it
-     * had finished before, and announce "pages ahead are ready" again - a cycle he reads as work being done on pages
-     * that were already done. Two rules are enforced here, in one place, so no call site can re-open the cycle:
-     * a value that is already on the bar is not written again, and a window that is ready is not taken back down to
-     * waiting or queued by a scroll that has nothing to prepare. Only a call site that has found real work to do clears
-     * it, and that is the queue itself, through [PrefetchWhy.QUEUED] and [PrefetchWhy.PREPARING].
-     */
+    /** Publish a prepare-ahead state only when it changes. Scroll itself does not publish a work state. */
     private fun setGate(next: PrefetchWhy) {
-        val now = prefetchWork.value
-        if (next == now) return
-        if (next == PrefetchWhy.WAITING_FOR_SCROLL && now == PrefetchWhy.READY) return
         prefetchWork.value = next
     }
 
@@ -751,13 +738,10 @@ class ReaderViewModel @Inject constructor(
         },
         translate = { identity ->
             val cfg = checkNotNull(prepareAheadCfg)
+            setGate(PrefetchWhy.QUEUED)
             awaitViewportQuiet()
             if (prefetchMayRunNow() && settings.value.readerPrefetch > 0) {
-                // Queued, not preparing: this page's turn has come but the screen has not gone quiet yet, and the bar
-                // must not claim work that has not started.
-                prefetchWork.value = PrefetchWhy.QUEUED
-                awaitViewportQuiet()
-                prefetchWork.value = PrefetchWhy.PREPARING
+                setGate(PrefetchWhy.PREPARING)
                 val whole = translateWholePageWithSource(identity, cfg, hiddenOnly = prepareAheadHiddenOnly)
                 if (whole.translated && whole.complete) {
                     preparedPages += identity
@@ -769,15 +753,7 @@ class ReaderViewModel @Inject constructor(
                 }
                 // A page only partly read - the windows from where he is looking downward - is left out of the prepared
                 // set above, so a scroll up reads the windows above him from wherever he is looking then.
-                setGate(
-                    when {
-                        !whole.translated -> PrefetchWhy.PAGE_FAILED
-                        // Ready means the bubbles are in their places, so that scrolling there shows them and not a
-                        // promise. Said once: the value that is already up is not written again.
-                        aheadDone.value >= aheadWanted.value && aheadPlaced.value > 0 -> PrefetchWhy.READY
-                        else -> PrefetchWhy.QUEUED
-                    },
-                )
+                if (!whole.translated) setGate(PrefetchWhy.PAGE_FAILED)
                 // What the budget is spent on: the screens this page turned out to be.
                 whole.screens
             } else {
@@ -982,8 +958,8 @@ class ReaderViewModel @Inject constructor(
             // Nothing found is the one answer that needs the extractor's own account: what it saw, and what it could
             // not look into. Without it the gate says "no images" and the cause is left to guesswork.
             if (pages.isEmpty()) extractorNotes = chapterPagesVerbose(view).orEmpty()
-            // What is left to prepare below him. Empty means the whole window is already prepared and in place, and that
-            // answer is the ready line, not another queue run: this is the scroll that used to re-announce it.
+            // Cached work does not restart the queue. It is not evidence that the bubbles were placed, either, so
+            // leave an existing ready line alone or show no work status.
             val window = if (at >= 0) prepareAhead.pagesFrom(pages, current, limit) else emptyList()
             // One line for this scroll, decided before it is written, so a settled window publishes nothing at all.
             setGate(
@@ -991,8 +967,11 @@ class ReaderViewModel @Inject constructor(
                     pages.isEmpty() -> PrefetchWhy.NO_CHAPTER_IMAGES
                     at < 0 -> PrefetchWhy.NO_CURRENT_IMAGE
                     // The page he is on counts: only when there is nothing to prepare from here on is it the end.
-                    window.isEmpty() ->
-                        if (at == pages.lastIndex) PrefetchWhy.NO_PAGES_LEFT else PrefetchWhy.READY
+                    window.isEmpty() -> when {
+                        at == pages.lastIndex -> PrefetchWhy.NO_PAGES_LEFT
+                        prefetchWork.value == PrefetchWhy.READY -> PrefetchWhy.READY
+                        else -> PrefetchWhy.IDLE
+                    }
                     // Work is genuinely about to start: the queue begins on the first of these pages now.
                     else -> PrefetchWhy.QUEUED
                 },
@@ -1010,7 +989,14 @@ class ReaderViewModel @Inject constructor(
                 prepareAhead.start(
                     viewModelScope, chapter, pages, current, limit,
                     budgetScreens = limit,
-                    onExhausted = { setGate(PrefetchWhy.READY) },
+                    onFinished = {
+                        setGate(when {
+                            at == pages.lastIndex && current in preparedPages -> PrefetchWhy.NO_PAGES_LEFT
+                            prefetchWork.value == PrefetchWhy.PAGE_FAILED -> PrefetchWhy.PAGE_FAILED
+                            aheadPlaced.value > 0 -> PrefetchWhy.READY
+                            else -> PrefetchWhy.IDLE
+                        })
+                    },
                 )
             }
         }
@@ -1687,7 +1673,6 @@ class ReaderViewModel @Inject constructor(
         // Give the visible page first use of OCR and discard the old attempt to list chapter images.
         prepareAhead.cancel()
         prefetchPlan?.cancel()
-        setGate(if (prefetchProof?.isActive == true) PrefetchWhy.CHECK_PENDING else PrefetchWhy.WAITING_FOR_SCROLL)
         screenJob?.cancel()
         screenJob = viewModelScope.launch { translateViewportOnce(followUps = true) }
     }
@@ -1729,7 +1714,7 @@ class ReaderViewModel @Inject constructor(
         // Patches made for an earlier viewport go back onto their art before anything else looks at them, using the map
         // this capture already read: the walk the settle used to make for this is the one that is gone.
         reanchor(captureLayout(c))
-        // The image under the middle of the screen, kept so a strip being prepared can tell whether it is the page he is
+        // The image covering most of the screen, kept so a strip being prepared can tell whether it is the page he is
         // standing on, where on it he is looking, and redraw itself as its windows land.
         val centreImage = imageMostOnScreen(c)
         centreKey = centreImage?.key
@@ -2280,8 +2265,8 @@ class ReaderViewModel @Inject constructor(
     /**
      * The part of the page whose patches may not be dropped for any reason: one screen behind him and two ahead.
      *
-     * This is his hard rule. A patch inserted ahead of him has to still be there when he reaches it, so this range is
-     * exempt from distance pruning and from the memory budget alike; anything that has to go is taken from the far side.
+     * A patch inserted by prepare-ahead has to still be there when he reaches it. The separate whole-page scan keeps
+     * its hard memory cap instead.
      */
     private fun protectedRange(scrollY: Int, viewportH: Int): IntRect = IntRect(
         left = 0,
@@ -2303,13 +2288,13 @@ class ReaderViewModel @Inject constructor(
      * re-made on return.
      */
     private fun keepPatches(patches: List<ScreenPatch>, scrollY: Int, viewportH: Int, scale: Float): List<ScreenPatch> {
-        // The range he is heading into is kept whole, whatever the policy below would have done with it.
-        val protected = patches.filter { isProtected(it, scrollY, viewportH, scale) }
-        val rest = patches.filterNot { isProtected(it, scrollY, viewportH, scale) }
-        if (!holdPage) return protected + prune(rest, scrollY, viewportH, scale)
+        if (!holdPage) {
+            val (protected, rest) = patches.partition { isProtected(it, scrollY, viewportH, scale) }
+            return protected + prune(rest, scrollY, viewportH, scale)
+        }
         val viewportCentre = scrollY + viewportH / 2
-        return protected + PageScanPlan.evictFarthest(
-            rest,
+        return PageScanPlan.evictFarthest(
+            patches,
             PAGE_PATCH_BUDGET_BYTES,
             bytes = { it.image.width.toLong() * it.image.height * 4L },
             distance = { p ->

@@ -140,7 +140,8 @@ internal fun BlockedRequestsStrip(count: Int, onDismiss: () -> Unit) {
  * state; everything the row itself needs is here.
  */
 /** The reader's own words for each gate, one line under the bar. */
-private fun prefetchWhyText(why: PrefetchWhy): Int = when (why) {
+private fun prefetchWhyText(why: PrefetchWhy): Int? = when (why) {
+    PrefetchWhy.IDLE -> null,
     PrefetchWhy.OFF_IN_SETTINGS -> UiR.string.prefetch_why_off
     PrefetchWhy.NETWORK -> UiR.string.prefetch_why_network
     PrefetchWhy.UNCHECKED -> UiR.string.prefetch_why_unchecked
@@ -645,8 +646,9 @@ fun ReaderScreen(
         // for a page the reader knows, and no page address at all - the state that used to look exactly like a broken
         // feature, because every gate below reads that address and does nothing without it.
         val whyLine = when {
+            prefetchWhy == PrefetchWhy.IDLE -> " " // Keep the status row's height without claiming work is in flight.
             prefetchWhy != null -> {
-                val base = stringResource(prefetchWhyText(prefetchWhy!!))
+                val base = prefetchWhyText(prefetchWhy!!)?.let { stringResource(it) }.orEmpty()
                 // While the queue works, how far it has got: "1 of 4 pages ready" is a promise the bar can keep, and
                 // "Pages ahead are ready" is kept for the moment the count reaches what was asked for.
                 val count = when (prefetchWhy) {

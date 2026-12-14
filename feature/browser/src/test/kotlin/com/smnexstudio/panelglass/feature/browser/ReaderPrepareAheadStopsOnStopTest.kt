@@ -87,17 +87,17 @@ class ReaderPrepareAheadStopsOnStopTest {
         val vm = rig.vm()
         vm.now = { main.scheduler.currentTime }
         val fetched = mutableListOf<String>()
-        val releaseSecondFetch = CompletableDeferred<Unit>()
-        var secondFetchPending = false
-        var secondFetchExited = false
+        val releaseThirdFetch = CompletableDeferred<Unit>()
+        var thirdFetchPending = false
+        var thirdFetchExited = false
         vm.setPreparedBitmapFetcherForTest { identity ->
             fetched += identity
             if (identity == pages[2]) {
-                secondFetchPending = true
+                thirdFetchPending = true
                 try {
-                    releaseSecondFetch.await()
+                    releaseThirdFetch.await()
                 } finally {
-                    secondFetchExited = true
+                    thirdFetchExited = true
                 }
             }
             // Different from the visible capture, so the first prefetched image cannot hit its patch cache entry.
@@ -115,8 +115,8 @@ class ReaderPrepareAheadStopsOnStopTest {
             "scroll edges and status disc, nonblank letters in a white balloon, QWEN15_LOCAL ready)") {
             rig.runner.calls >= 1 && rig.detector.calls >= 1 && vm.screen.value.patches.isNotEmpty()
         }
-        pumpUntil("the second prefetch to suspend after the first was translated") { secondFetchPending }
-        assertEquals("the queue fetched the next two pages in order", pages.subList(1, 3), fetched)
+        pumpUntil("the third fetch to suspend after the current page and the next were prepared") { thirdFetchPending }
+        assertEquals("the queue fetched the current page and the next two in order", pages.take(3), fetched)
         assertTrue("the first prefetched page actually ran the model", rig.runner.calls >= 2)
 
         val engineCalls = rig.runner.calls
@@ -125,11 +125,11 @@ class ReaderPrepareAheadStopsOnStopTest {
         // The screen went away: the one call ReaderScreen makes on ON_STOP (ReaderScreen.kt:263).
         vm.pageText.onHidden()
         main.scheduler.runCurrent()
-        assertTrue("ON_STOP must cancel the suspended prefetch before any image arrives", secondFetchExited)
+        assertTrue("ON_STOP must cancel the suspended prefetch before any image arrives", thirdFetchExited)
 
-        releaseSecondFetch.complete(Unit)
+        releaseThirdFetch.complete(Unit)
         main.scheduler.advanceUntilIdle()
-        assertEquals("ON_STOP must not start fetching the next page", pages.subList(1, 3), fetched)
+        assertEquals("ON_STOP must not start any more fetches", pages.take(3), fetched)
         assertEquals(
             "prepare-ahead kept working after the reader was told the screen went away: it fetched and read the pages " +
                 "below the screen with the app in the background, on a run that ON_STOP did not stop",
@@ -146,7 +146,7 @@ class ReaderPrepareAheadStopsOnStopTest {
             rig.settings.setLanguages(Lang.JA, Lang.EN)
             rig.settings.setReaderEngine(EngineId.QWEN15_LOCAL)
             rig.settings.setPrefetchWifiOnly(false)
-            rig.settings.setReaderPrefetch(1)
+            rig.settings.setReaderPrefetch(2)
             rig.settings.setNoFetchVerdict("comics.example", EngineId.QWEN15_LOCAL.name, 1f)
         }
         val vm = rig.vm()
@@ -175,7 +175,8 @@ class ReaderPrepareAheadStopsOnStopTest {
         assertEquals(PrefetchWhy.CHECK_PENDING, vm.prefetchWhy.value)
         letProofFinish.complete(Unit)
         pumpUntil("the next page to be prepared without scrolling again") {
-            rendered == pages && vm.prefetchWhy.value == PrefetchWhy.READY
+            // The first image proves the renderer, then the queue starts on that same image and continues.
+            rendered == listOf(pages[0], pages[0], pages[1]) && vm.prefetchWhy.value == PrefetchWhy.READY
         }
         // One direct fetch, and it is the live check the reader owes a site that carries a stored "nothing to fetch":
         // that record no longer stands in for a measurement. The preparation itself uses none, which is what this test
@@ -199,8 +200,19 @@ class ReaderPrepareAheadStopsOnStopTest {
         pumpUntil("reader configuration") { vm.ui.value.config?.engineId == EngineId.QWEN15_LOCAL }
         vm.startScreen { capture(last) }
         pumpUntil("the no-images explanation") { vm.prefetchWhy.value == PrefetchWhy.NO_CHAPTER_IMAGES }
+        val finishLastPage = CompletableDeferred<Unit>()
+        val fetched = mutableListOf<String>()
+        vm.setPreparedBitmapFetcherForTest { identity ->
+            fetched += identity
+            finishLastPage.await()
+            readerBubblePage(600, 900, Color.rgb(160, 160, 160))
+        }
         view.pages = listOf(last)
         vm.startScreen { capture(last) }
+        pumpUntil("preparation of the last image") { fetched.isNotEmpty() }
+        assertEquals(listOf(last), fetched)
+        assertEquals(PrefetchWhy.PREPARING, vm.prefetchWhy.value)
+        finishLastPage.complete(Unit)
         pumpUntil("the last-page explanation") { vm.prefetchWhy.value == PrefetchWhy.NO_PAGES_LEFT }
     }
 
