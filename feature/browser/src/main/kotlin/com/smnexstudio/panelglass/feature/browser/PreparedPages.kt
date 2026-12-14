@@ -19,6 +19,9 @@ import kotlin.math.roundToInt
 internal class PreparedPages(private val budgetBytes: Long = BUDGET_BYTES) {
     private val pages = LinkedHashMap<String, List<Patch>>()
 
+    /** Pages that may not be evicted: the one being prepared, while its windows are still arriving. */
+    private val protected = HashSet<String>()
+
     /**
      * Keeps [patches] as the answer for [identity].
      *
@@ -29,6 +32,22 @@ internal class PreparedPages(private val budgetBytes: Long = BUDGET_BYTES) {
     fun put(identity: String, patches: List<Patch>) {
         pages[identity] = patches
         trim()
+    }
+
+    /**
+     * Keeps [identity] out of the eviction order until [release] is called.
+     *
+     * A strip is published a window at a time, so the page being prepared is in this map while it is still growing. Left
+     * to the oldest-first rule, a long page would evict its own first windows while the last ones were still coming.
+     */
+    @Synchronized
+    fun protect(identity: String) {
+        protected += identity
+    }
+
+    @Synchronized
+    fun release(identity: String) {
+        protected -= identity
     }
 
     /** The patches prepared for [identity], or null when that page was not prepared. */
@@ -48,7 +67,7 @@ internal class PreparedPages(private val budgetBytes: Long = BUDGET_BYTES) {
     /** Drops the oldest pages until the patches fit the budget; the last one is always kept. */
     private fun trim() {
         while (pages.size > 1 && bytes() > budgetBytes) {
-            val oldest = pages.keys.firstOrNull() ?: return
+            val oldest = pages.keys.firstOrNull { it !in protected } ?: return
             pages.remove(oldest)
         }
     }

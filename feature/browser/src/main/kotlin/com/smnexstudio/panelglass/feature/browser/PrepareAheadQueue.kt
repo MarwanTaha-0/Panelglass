@@ -39,14 +39,17 @@ class PrepareAheadQueue(
     private var pending: List<String> = emptyList()
 
     /**
-     * The identities a run should work through: the pages after [current] in this chapter, up to [limit] of them, minus
-     * anything already cached. An unknown [current], or [limit] of zero, means nothing to prepare.
+     * The identities a run should work through, starting at [current] itself.
+     *
+     * Marwan's requirement: preparation starts at the page he is standing on, not the one after it. The page on screen is
+     * read the same whole-image way as the ones ahead of it, which is also what removes the quality difference between a
+     * page that was prepared and a page that was translated from the viewport.
      */
-    fun pagesBelow(pages: List<String>, current: String?, limit: Int): List<String> {
+    fun pagesFrom(pages: List<String>, current: String?, limit: Int): List<String> {
         if (limit <= 0 || current == null) return emptyList()
         val at = pages.indexOf(current)
         if (at < 0) return emptyList()
-        return pages.drop(at + 1).take(limit).filterNot(cached)
+        return pages.drop(at).take(limit).filterNot(cached)
     }
 
     /**
@@ -59,7 +62,7 @@ class PrepareAheadQueue(
      * The run keeps its own list, which starts at the same page and is the same pages below it.
      */
     fun start(scope: CoroutineScope, chapter: String, pages: List<String>, current: String?, limit: Int) {
-        val work = pagesBelow(pages, current, limit)
+        val work = pagesFrom(pages, current, limit)
         if (job?.isActive == true && this.chapter == chapter && work.isNotEmpty() && pending.firstOrNull() == work.first()) return
         cancel()
         this.chapter = chapter

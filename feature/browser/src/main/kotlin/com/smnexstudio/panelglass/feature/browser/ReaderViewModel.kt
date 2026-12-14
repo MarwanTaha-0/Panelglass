@@ -582,6 +582,9 @@ class ReaderViewModel @Inject constructor(
 
     /** The page's own natural size for the image the check aimed at, as one report line. */
     private var lastDomSize: String? = null
+
+    /** The image under the middle of the screen at the last capture: the page he is standing on. */
+    private var centreKey: String? = null
     private var fetchPreparedBitmap: suspend (String) -> Bitmap? = pageImages::fetch
     private var renderPrepared: suspend (String, Int, Int) -> OffscreenRender? = { url, w, h ->
         // The same ad rules the page he is looking at runs under: a render that fetched what the visible page blocked
@@ -908,8 +911,9 @@ class ReaderViewModel @Inject constructor(
             prefetchWork.value = when {
                 pages.isEmpty() -> PrefetchWhy.NO_CHAPTER_IMAGES
                 at < 0 -> PrefetchWhy.NO_CURRENT_IMAGE
-                at == pages.lastIndex -> PrefetchWhy.NO_PAGES_LEFT
-                prepareAhead.pagesBelow(pages, current, limit).isEmpty() -> PrefetchWhy.READY
+                // The page he is on counts: only when there is nothing to prepare from here on is it the end.
+                prepareAhead.pagesFrom(pages, current, limit).isEmpty() ->
+                    if (at == pages.lastIndex) PrefetchWhy.NO_PAGES_LEFT else PrefetchWhy.READY
                 else -> PrefetchWhy.WAITING_FOR_SCROLL
             }
             if (prefetchWork.value == PrefetchWhy.WAITING_FOR_SCROLL) {
@@ -917,7 +921,7 @@ class ReaderViewModel @Inject constructor(
                 prepareAheadHiddenOnly = hiddenOnly
                 // The count is against the position he is at now, so a scroll that re-aims the queue restarts it: what
                 // was prepared further down is kept, and the number he sees is about the pages in front of him.
-                aheadWanted.value = prepareAhead.pagesBelow(pages, current, limit).size
+                aheadWanted.value = prepareAhead.pagesFrom(pages, current, limit).size
                 aheadDone.value = 0
                 prepareAhead.start(viewModelScope, chapter, pages, current, limit)
                 if (aheadWanted.value > 0) prefetchWork.value = PrefetchWhy.QUEUED
@@ -1044,19 +1048,44 @@ class ReaderViewModel @Inject constructor(
         val sources = ArrayList<String>()
         var timing = 0L
         var translated = true
+        val pageH = tiles.sumOf { it.height }.coerceAtLeast(1)
+        val kept = ArrayList<Patch>()
+        // The page being prepared may not be evicted while its own windows are still arriving.
+        preparedPatches.protect(identity)
+        var top = 0
         try {
             tiles.forEachIndexed { index, tile ->
+                val tileTop = top
+                val tileH = tile.height
                 pipeline.translate(
                     ImageSource.Native(tile), cfg, imageId = identity + "#tile" + index, privatePage = privateWindow,
-                ) { _ -> }.fold(
+                ) { patch ->
+                    // Each patch as it renders, moved from the window's pixels into the whole page's percentages: the
+                    // windows are full width, so only the vertical position and height change.
+                    val ny = (tileTop + patch.yPct * tileH) / pageH
+                    val nh = patch.hPct * tileH / pageH
+                    val pixels = patch.image
+                    kept += if (pixels != null) {
+                        Patch(patch.xPct, ny, patch.wPct, nh, pixels) { patch.webp }
+                    } else {
+                        Patch(patch.xPct, ny, patch.wPct, nh, patch.webp)
+                    }
+                }.fold(
                     onSuccess = { r ->
                         timing += r.timingMs
                         r.contextPairs.forEach { lines += it.translation; sources += it.source }
                     },
                     onFailure = { translated = false },
                 )
+                top += tileH
+                // What this window produced is readable now: the top of a long page does not wait for its bottom.
+                if (kept.isNotEmpty()) {
+                    preparedPatches.put(identity, kept.toList())
+                    if (identity == centreKey && screenJob?.isActive != true) settleViewport()
+                }
             }
         } finally {
+            preparedPatches.release(identity)
             tiles.forEach { runCatching { it.recycle() } }
         }
         lastWholeRead = "strip tiles=" + tiles.size + " lines=" + lines.size + " chars=" + sources.sumOf { it.length }
@@ -1096,7 +1125,9 @@ class ReaderViewModel @Inject constructor(
         identity: String, cfg: TranslateConfig, hiddenOnly: Boolean = false, directOnly: Boolean = false,
     ): WholePage {
         // A webtoon strip is read window by window: sampled to one image its short side is too narrow to read at all.
-        if (!hiddenOnly && !directOnly) {
+        // Only for an engine that does not bill per call: a window is one request, so a paid engine keeps one call per
+        // page rather than eight for a strip.
+        if (!hiddenOnly && !directOnly && !cfg.engineId.needsKey) {
             val tiles = pageImages.stripTiles(identity)
             if (tiles != null && tiles.size > 1) return translateWholeTiles(identity, cfg, tiles)
         }
@@ -1547,6 +1578,9 @@ class ReaderViewModel @Inject constructor(
         // Patches made for an earlier viewport go back onto their art before anything else looks at them, using the map
         // this capture already read: the walk the settle used to make for this is the one that is gone.
         reanchor(captureLayout(c))
+        // The image under the middle of the screen, kept so a strip being prepared can tell whether it is the page he is
+        // standing on and redraw itself as its windows land.
+        centreKey = identityAtViewportCentre(c)
         // Everything on screen was translated ahead of him: draw what the queue kept, and pay for nothing.
         val prepared = drawPrepared(c, cfg.engineId)
         if (prepared.complete) {
@@ -1686,9 +1720,11 @@ class ReaderViewModel @Inject constructor(
         val keys = c.imageKeys
         val onScreen = keys.indices.filter { keys[it].isNotBlank() }
         if (onScreen.isEmpty()) return@withContext PreparedDraw(complete = false)
-        // One image nobody prepared is enough: the viewport still has to be read, and what is drawn here is skipped
-        // there by the already-patched areas the pipeline is given.
-        val prepared = onScreen.map { preparedPatches.get(keys[it]) ?: return@withContext PreparedDraw(complete = false) }
+        // What is prepared is drawn even when the rest is not: a strip is published a window at a time, so the top of a
+        // page is ready long before the bottom. What is drawn here is handed to the pipeline as already-patched areas,
+        // so the bubbles it covers are not translated a second time.
+        val prepared = onScreen.map { preparedPatches.get(keys[it]) }
+        val allPrepared = prepared.none { it == null }
         val added = ArrayList<ScreenPatch>()
         // A patch whose bytes no decoder can turn into pixels draws nothing. Counting it as drawn would tell the caller
         // the page was prepared and leave the reader with no patches, no work in flight and no error - a page in the
@@ -1697,7 +1733,7 @@ class ReaderViewModel @Inject constructor(
         for ((slot, i) in onScreen.withIndex()) {
             val image = c.images.getOrNull(i) ?: continue
             val key = keys[i]
-            for (patch in prepared[slot]) {
+            for (patch in prepared[slot] ?: continue) {
                 val rect = preparedRect(patch, image)
                 if (preparedUnderControl(rect, c.overlays)) continue
                 val pixels = decodePatch(patch)
@@ -1729,8 +1765,8 @@ class ReaderViewModel @Inject constructor(
         )
         // An empty list is an answer (a prepared page with nothing to letter). An undecodable patch is not,
         // and the caller keeps its error until a fallback actually produces pixels.
-        if (undecodable == 0) PreparedDraw(complete = true)
-        else PreparedDraw(complete = false, failure = EngineFailure.Malformed(engineId))
+        if (allPrepared && undecodable == 0) PreparedDraw(complete = true)
+        else PreparedDraw(complete = false, failure = if (undecodable > 0) EngineFailure.Malformed(engineId) else null)
     }
 
     /**

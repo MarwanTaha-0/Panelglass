@@ -9,37 +9,36 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The pages the reader prepares below the one on screen, and when it stops. */
+/** The pages the reader prepares, from the one on screen forward, and when it stops. */
 class PrepareAheadQueueTest {
 
     private val chapter = listOf("p1", "p2", "p3", "p4", "p5")
 
-    @Test fun thePagesBelowTheOneOnScreenAreTheNextOnesInTheChapter() {
+    /** Marwan's requirement: preparation starts at the page he is standing on, not the one after it. */
+    @Test fun thePageOnScreenIsTheFirstOnePrepared() {
         val q = PrepareAheadQueue(cached = { false }, translate = {})
-        assertEquals(listOf("p3", "p4", "p5"), q.pagesBelow(chapter, current = "p2", limit = 3))
+        assertEquals(listOf("p2", "p3", "p4"), q.pagesFrom(chapter, current = "p2", limit = 3))
     }
 
-    @Test fun thePageOnScreenIsNeverInTheQueue() {
+    @Test fun theRunCarriesOnForwardFromThere() {
         val q = PrepareAheadQueue(cached = { false }, translate = {})
-        val work = q.pagesBelow(chapter, current = "p3", limit = 5)
-        assertTrue(work.none { it == "p3" })
-        assertEquals(listOf("p4", "p5"), work)
+        assertEquals(listOf("p3", "p4", "p5"), q.pagesFrom(chapter, current = "p3", limit = 5))
     }
 
     @Test fun pagesAlreadyInTheCacheAreSkipped() {
         val q = PrepareAheadQueue(cached = { it == "p4" }, translate = {})
-        assertEquals(listOf("p3", "p5"), q.pagesBelow(chapter, current = "p2", limit = 3))
+        assertEquals(listOf("p2", "p3", "p5"), q.pagesFrom(chapter, current = "p2", limit = 4))
     }
 
     @Test fun zeroMeansNothingIsPrepared() {
         val q = PrepareAheadQueue(cached = { false }, translate = {})
-        assertEquals(emptyList<String>(), q.pagesBelow(chapter, current = "p1", limit = 0))
+        assertEquals(emptyList<String>(), q.pagesFrom(chapter, current = "p1", limit = 0))
     }
 
     @Test fun anUnknownCurrentPagePreparesNothing() {
         val q = PrepareAheadQueue(cached = { false }, translate = {})
-        assertEquals(emptyList<String>(), q.pagesBelow(chapter, current = null, limit = 3))
-        assertEquals(emptyList<String>(), q.pagesBelow(chapter, current = "gone", limit = 3))
+        assertEquals(emptyList<String>(), q.pagesFrom(chapter, current = null, limit = 3))
+        assertEquals(emptyList<String>(), q.pagesFrom(chapter, current = "gone", limit = 3))
     }
 
     @Test fun theQueueWorksThroughThePagesOneAtATimeInOrder() = runBlocking {
@@ -47,7 +46,7 @@ class PrepareAheadQueueTest {
         val q = PrepareAheadQueue(cached = { false }, translate = { seen += it })
         q.start(this, "chapter-1", chapter, current = "p2", limit = 2)
         yield()
-        assertEquals(listOf("p3", "p4"), seen)
+        assertEquals(listOf("p2", "p3"), seen)
     }
 
     @Test fun leavingTheChapterStopsThePagesThatWereNotReached() = runBlocking {
@@ -57,16 +56,16 @@ class PrepareAheadQueueTest {
             cached = { false },
             translate = { identity ->
                 seen += identity
-                if (identity == "p3") gate.await()
+                if (identity == "p2") gate.await()
             },
         )
         q.start(this, "chapter-1", chapter, current = "p2", limit = 3)
         yield()
-        assertEquals(listOf("p3"), seen)
+        assertEquals(listOf("p2"), seen)
         q.cancel()
         gate.complete(Unit)
         yield()
-        assertEquals(listOf("p3"), seen)
+        assertEquals(listOf("p2"), seen)
         assertNull(q.preparingFor())
     }
 
@@ -77,7 +76,7 @@ class PrepareAheadQueueTest {
         yield()
         q.start(this, "chapter-1", chapter, current = "p4", limit = 3)
         yield()
-        assertEquals(listOf("p2", "p3", "p4", "p5"), seen)
+        assertEquals(listOf("p1", "p2", "p3", "p4", "p5"), seen)
     }
 
     @Test fun aFailingPageDoesNotStopTheOnesAfterIt() = runBlocking {
@@ -91,7 +90,7 @@ class PrepareAheadQueueTest {
         )
         q.start(this, "chapter-1", chapter, current = "p2", limit = 3)
         yield()
-        assertEquals(listOf("p3", "p4", "p5"), seen)
+        assertEquals(listOf("p2", "p3", "p4"), seen)
     }
 
     /**
