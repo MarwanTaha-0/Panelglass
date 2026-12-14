@@ -11,21 +11,45 @@ import java.io.File
  *
  * Pruned to the newest few: these are page pictures, and an unbounded folder of them is his storage.
  */
-internal object CompareDump {
+object CompareDump {
 
     private const val ROOT = "compare"
-    private const val KEEP = 8
+    private const val CURRENT = "current"
+
+    /**
+     * The most the folder may hold, in bytes. His phone has very little free space, so this is enforced here rather than
+     * trusted to the sizes that usually arrive: a capture PNG, the fetched bytes and two small text files, and past
+     * this the fetched bytes are dropped and said so in the numbers.
+     */
+    private const val TOTAL_CAP = 16L * 1024 * 1024
+
+    /** The most of a fetched body that is kept: a long strip is a few megabytes, and this is far past any of them. */
+    private const val FETCH_CAP = 8L * 1024 * 1024
+
+    /** The zip written only when he taps share, and removed by the next capture or once it has been shared. */
+    private const val ZIP = "capture.zip"
 
     /** The folder the next capture writes into, or null when dumping is off. */
     @Volatile
     var target: File? = null
 
+    /**
+     * The one folder every capture writes into, emptied first: no history, no rotation. Called on each capture, so the
+     * dump on disk is always the newest one and nothing accumulates.
+     */
     fun open(base: File): File? {
         val root = File(base, ROOT).apply { mkdirs() }
-        val dir = File(root, "c-" + System.currentTimeMillis()).apply { mkdirs() }
-        root.listFiles()?.sortedByDescending { it.name }?.drop(KEEP)?.forEach { it.deleteRecursively() }
+        val dir = File(root, CURRENT).apply { mkdirs() }
+        dir.listFiles()?.forEach { it.deleteRecursively() }
+        root.listFiles()?.filter { it.name != CURRENT }?.forEach { it.deleteRecursively() }
         target = dir
         return dir
+    }
+
+    /** Removes everything the dump left behind: called when the app starts, so a crash mid-capture cannot keep a file. */
+    fun cleanup(base: File) {
+        val root = File(base, ROOT)
+        root.listFiles()?.forEach { it.deleteRecursively() }
     }
 
     fun close() {
@@ -45,8 +69,23 @@ internal object CompareDump {
         lastMeta = meta.replace("\n", " ").trim()
         lastSample = if (looksLikeImage(bytes)) "" else sampleOf(bytes)
         val dir = target ?: return
-        runCatching { File(dir, "fetched.bin").outputStream().use { it.write(bytes ?: ByteArray(0)) } }
-        runCatching { File(dir, "fetched.txt").writeText(meta) }
+        val body = bytes ?: ByteArray(0)
+        val kept = if (body.size.toLong() > FETCH_CAP) ByteArray(0) else body
+        runCatching { File(dir, "fetched.bin").outputStream().use { it.write(kept) } }
+        runCatching {
+            File(dir, "fetched.txt").writeText(
+                if (kept.size == body.size) meta else meta + "\ndropped=cap bytes=${body.size}",
+            )
+        }
+        trim(dir)
+    }
+
+    /** Keeps the folder under [TOTAL_CAP]: the fetched bytes go first, because they are the largest and the least unique. */
+    private fun trim(dir: File) {
+        val files = dir.listFiles() ?: return
+        var total = files.sumOf { it.length() }
+        if (total <= TOTAL_CAP) return
+        files.filter { it.name == "fetched.bin" }.forEach { total -= it.length(); it.delete() }
     }
 
     private fun looksLikeImage(bytes: ByteArray?): Boolean {
@@ -64,9 +103,47 @@ internal object CompareDump {
         return text.replace(Regex("\\s+"), " ").trim().take(200)
     }
 
+    /** One thread for the writing, so the capture path that draws never waits on an encode. */
+    private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
+
     fun capture(bitmap: Bitmap, name: String = "capture.png") {
         val dir = target ?: return
-        runCatching { File(dir, name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        // The capture is recycled as soon as the frame is done, so the copy has to be taken here; the encode, which is
+        // the expensive part, runs on the writer thread and the copy is released there.
+        val copy = runCatching { bitmap.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull() ?: return
+        runCatching {
+            writer.execute {
+                try {
+                    File(dir, name).outputStream().use { copy.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                } catch (_: Throwable) {
+                    // A dump that cannot be written is not worth a crash or a word on his screen.
+                } finally {
+                    copy.recycle()
+                }
+            }
+        }
+    }
+
+    /** The folder as one zip, written beside it and removed again on the next capture or after the share. */
+    fun zipForShare(base: File): File? {
+        val dir = File(File(base, ROOT), CURRENT)
+        val files = dir.listFiles()?.filter { it.isFile && it.name != ZIP } ?: return null
+        if (files.isEmpty()) return null
+        val out = File(dir, ZIP)
+        return runCatching {
+            java.util.zip.ZipOutputStream(out.outputStream()).use { zip ->
+                for (f in files) {
+                    zip.putNextEntry(java.util.zip.ZipEntry(f.name))
+                    f.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
+            }
+            out
+        }.getOrNull()
+    }
+
+    fun clearZip(base: File) {
+        File(File(File(base, ROOT), CURRENT), ZIP).delete()
     }
 
     fun numbers(body: String) {

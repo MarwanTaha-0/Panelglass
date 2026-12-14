@@ -60,6 +60,8 @@ class PanelglassApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Nothing the capture dump left behind survives a start: a crash mid-capture must not keep a page picture.
+        runCatching { com.smnexstudio.panelglass.feature.browser.CompareDump.cleanup(filesDir) }
         AppLocale.init(this)
         StudioFonts.init(this)
         userFonts.start()
