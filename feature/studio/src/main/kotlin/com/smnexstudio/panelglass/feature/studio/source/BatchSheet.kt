@@ -1441,6 +1441,13 @@ private fun GateCoverScreen(
         onStopSearch = onCancelSearch,
         onRetrySearch = onSearchAgain,
         onDismiss = { onChoice(MihonViewModel.GateChoice.CANCEL) },
+        // Fewer than the six he asked for, said on the screen that shows them: nothing is padded with another series, and
+        // three results must not look like all the catalogues have.
+        webNote = if (asked && online.size in 1..5) {
+            numberedString(UiR.string.studio_cover_only_found, online.size)
+        } else {
+            null
+        },
     ) { ready ->
         // The crop lives in the screen, so the button waits for it: a start pressed before the picture is decoded would
         // save the crop the screen has not drawn yet.

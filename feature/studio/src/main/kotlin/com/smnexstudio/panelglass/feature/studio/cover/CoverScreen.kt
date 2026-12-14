@@ -114,6 +114,13 @@ internal fun CoverScreen(
     onStopSearch: () -> Unit,
     onRetrySearch: () -> Unit,
     onDismiss: () -> Unit,
+    /**
+     * A line under the catalogues' section label, when the caller has something to say about what came back.
+     *
+     * The gate used to say "only N of six covers were found" in its own grid; that grid is gone - the cover step is this
+     * screen now - and the sentence went with it, so a search that returned three looked like three was all there is.
+     */
+    webNote: String? = null,
     /** The caller's own actions. It is told whether the pick is ready to be used, which needs the picture decoded. */
     footer: @Composable (ready: Boolean) -> Unit,
 ) {
@@ -217,6 +224,7 @@ internal fun CoverScreen(
             // content is short still draws short: a share is a ceiling, not a height.
             SheetScroller(Modifier.weight(4f, fill = false).fillMaxWidth()) {
                 SectionLabel(stringResource(UiR.string.studio_cover_web), inset = 0.dp)
+                webNote?.let { Note(it) }
                 when (webState) {
                     // A search waits on a catalogue that can take as long as it likes, so the line that says it is
                     // looking carries the way to stop looking, and stopping says it was his stop and not a dead network.
