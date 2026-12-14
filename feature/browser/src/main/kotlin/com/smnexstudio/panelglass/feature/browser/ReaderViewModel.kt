@@ -424,6 +424,7 @@ class ReaderViewModel @Inject constructor(
             appendLine("wholeCause=${lastWholeCause ?: "none"}")
             appendLine("wholeStages=$lastWholeStages")
             appendLine("tiling minShort=${PageImageFetcher.MIN_SHORT_SIDE} tileHeight=${PageImageFetcher.TILE_PX} read=$lastTileRead")
+            appendLine("tileSource=$lastTileSource")
             lastTileResults.forEach { appendLine(it) }
             appendLine("viewportRead=$lastViewportRead regionNotes=$regionCount")
             appendLine("[queue and status]")
@@ -606,6 +607,8 @@ class ReaderViewModel @Inject constructor(
     private var lastViewportCache = "none"
     private var lastWholeCache = "none"
     private var lastTileRead = "none"
+    /** Where the windows were cut from: the response's own bytes at their natural size, or the bounded decode. */
+    private var lastTileSource = "none"
     private var lastTileResults = emptyList<String>()
     private var lastHiddenRead = "none"
     private var lastPlacement = "none"
@@ -660,6 +663,8 @@ class ReaderViewModel @Inject constructor(
 
     /** Which windows of a long page have already been read, so a later pass from a new position does not pay twice. */
     private val tilesDone = HashMap<String, MutableSet<Int>>()
+    /** Pages whose cached windows have already been re-read once to find out whether the engine can read them. */
+    private val diagnosticReReads = HashSet<String>()
 
     /**
      * The part of that image the viewport covers, as fractions of the image from its top.
@@ -1286,8 +1291,13 @@ class ReaderViewModel @Inject constructor(
                 }
                 try {
                     val tilePatches = ArrayList<Patch>()
+                    // What the engine itself said for this window, kept beside what the cache replayed for it: a cache hit
+                    // never reaches the engine, so it can never answer the question of whether the engine can read this
+                    // page. Without this the report said "the engine read no lines" for a window the engine never saw.
+                    val tileNotes = ArrayList<String>()
                     val result = pipeline.translate(
                         ImageSource.Native(tile), cfg, imageId = "$identity#tile$index", privatePage = privateWindow,
+                        debug = { line -> if (tileNotes.size < 6) tileNotes += line },
                     ) { patch ->
                         if (!proofOnly) {
                             val ny = (strip.top(index) * 100f + patch.yPct * tile.height) / strip.height
@@ -1305,7 +1315,18 @@ class ReaderViewModel @Inject constructor(
                     }
                     read++
                     if (result.fromCache) hits++
-                    if (tileFacts.size < 40) tileFacts += "tile[$index] y=${strip.top(index)} size=${tile.width}x${tile.height} decodeMs=$tileDecode workMs=${result.timingMs} regions=${result.regionCount} patches=${result.patchCount} cache=${result.fromCache} skip=${result.skippedReason}"
+                    if (tileFacts.size < 40) {
+                        // The window's own pixels, the answer the engine gave for them, and whether it was asked at all.
+                        // The text is cut short: the report leaves the phone, and a page's lines are his reading.
+                        val readText = result.regionSources.map { it.source }.filter { it.isNotBlank() }
+                        val sample = readText.joinToString(" | ").replace('\n', ' ').trim()
+                        tileFacts += "tile[$index] y=${strip.top(index)} size=${tile.width}x${tile.height} " +
+                            "engine=${if (result.fromCache) "cache" else "read"} lines=${result.contextPairs.size} " +
+                            "chars=${readText.sumOf { it.length }} regions=${result.regionCount} patches=${result.patchCount} " +
+                            "decodeMs=$tileDecode workMs=${result.timingMs} skip=${result.skippedReason}" +
+                            (if (sample.isNotEmpty()) " text=\"${sample.take(TILE_TEXT_SAMPLE)}\"" else "") +
+                            (if (tileNotes.isNotEmpty()) " notes=${tileNotes.size}" else "")
+                    }
                     timing += result.timingMs
                     result.contextPairs.forEach { lines += it.translation; sources += it.source }
                     windowsDone += index
@@ -1316,6 +1337,37 @@ class ReaderViewModel @Inject constructor(
                     }
                 } finally {
                     tile.recycle()
+                }
+            }
+            // A page whose windows all came back from the patch cache says nothing about whether the engine can read it:
+            // the cache replays patches and keeps no text. On-device engines pay for one window to answer that, once per
+            // page, so the report can say what the engine read instead of that it read nothing. The read bypasses the
+            // cache, which also means it writes nothing, so the entry that answered above is left exactly as it was.
+            if (!proofOnly && read > 0 && hits == read && !cfg.engineId.needsKey && diagnosticReReads.add(identity)) {
+                val index = firstVisible
+                val tile = withContext(Dispatchers.IO) { strip.read(index) }
+                if (tile != null) {
+                    try {
+                        val notes = ArrayList<String>()
+                        val fresh = pipeline.translate(
+                            ImageSource.Native(tile), cfg, imageId = "$identity#tile$index#reread",
+                            privatePage = privateWindow, bypassCache = true,
+                            debug = { line -> if (notes.size < 6) notes += line },
+                        ) { }.getOrNull()
+                        val readText = fresh?.regionSources?.map { it.source }?.filter { it.isNotBlank() }.orEmpty()
+                        val sample = readText.joinToString(" | ").replace('\n', ' ').trim()
+                        if (tileFacts.size < 40) {
+                            tileFacts += "reread[$index] y=${strip.top(index)} size=${tile.width}x${tile.height} " +
+                                "engine=${if (fresh == null) "failed" else "read"} lines=${fresh?.contextPairs?.size ?: 0} " +
+                                "chars=${readText.sumOf { it.length }} regions=${fresh?.regionCount ?: 0} " +
+                                "patches=${fresh?.patchCount ?: 0} workMs=${fresh?.timingMs ?: 0} " +
+                                "skip=${fresh?.skippedReason}" +
+                                (if (sample.isNotEmpty()) " text=\"${sample.take(TILE_TEXT_SAMPLE)}\"" else "") +
+                                (if (notes.isNotEmpty()) " notes=${notes.size}" else "")
+                        }
+                    } finally {
+                        tile.recycle()
+                    }
                 }
             }
         } finally {
@@ -1331,6 +1383,8 @@ class ReaderViewModel @Inject constructor(
             !translated -> "the full-width strip read stopped at window ${firstVisible + read + 1}"
             sources.none { it.isNotBlank() } && strip.width < PageImageFetcher.MIN_SHORT_SIDE ->
                 "the full-width strip is too small to read (${strip.width}px wide)"
+            sources.none { it.isNotBlank() } && read > 0 && hits == read ->
+                "all $read full-width windows came from the patch cache; the engine was not asked and the cache keeps no text"
             sources.none { it.isNotBlank() } -> "the engine read no lines from $read full-width windows"
             else -> null
         }
@@ -1371,12 +1425,17 @@ class ReaderViewModel @Inject constructor(
         if (!cfg.engineId.needsKey) {
             val strip = image.fetched?.let { pageImages.strip(it) }
             if (strip != null) {
+                // Which pixels the engine is handed, in the report's own words: the windows are cut from the response's
+                // bytes at the size the site sent, never from the bounded decode that was made to fit the memory cap.
+                lastTileSource = "windows cut from the response's own bytes at ${strip.width}x${strip.height}; " +
+                    "the bounded decode was ${image.bitmap.width}x${image.bitmap.height} and the engine does not get it"
                 image.bitmap.recycle()
                 return strip.use { translateWholeTiles(identity, cfg, it, proofOnly, shouldYield) }
             }
         }
         val bitmap = image.bitmap
         lastTileResults = emptyList()
+        lastTileSource = "none"
         lastTileRead = when { image.drawnHidden -> "hidden-render"; cfg.engineId.needsKey -> "single-request-engine"; else -> "not-a-readable-strip" }
         lastWholeCache = "lookup"
         lastWholeCause = null
@@ -2116,6 +2175,7 @@ class ReaderViewModel @Inject constructor(
         preparedPages.clear()
         tilesDone.clear()
         preparedPatches.clear()
+        diagnosticReReads.clear()
     }
 
     // ---- whole-page scan ------------------------------------------------------------------------
@@ -3060,6 +3120,13 @@ class ReaderViewModel @Inject constructor(
     private companion object {
         /** How long one page image may take, from the first byte to the last: a whole fetch, redirects included. */
         const val IMAGE_CALL_TIMEOUT_SECONDS = 30L
+        /**
+         * How much of a window's text the report keeps.
+         *
+         * Enough to see that the engine read the art and what it read, short enough that a report he shares over chat is
+         * not the page he was reading: one line of one window, never the page.
+         */
+        const val TILE_TEXT_SAMPLE = 60
         /** How long the page has to answer a bridge call before it counts as not answering at all. */
         const val BRIDGE_TIMEOUT_MS = 3_000L
         /**
