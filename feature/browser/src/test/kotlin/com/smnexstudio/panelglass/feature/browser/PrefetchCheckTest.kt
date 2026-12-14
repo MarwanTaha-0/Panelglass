@@ -64,13 +64,24 @@ class PrefetchCheckTest {
         assertTrue("a cancel was reported as a verdict: $thrown", thrown is kotlinx.coroutines.CancellationException)
     }
 
-    @Test fun oneDifferentWordInTenFailsTheSite() = runBlocking {
+    @Test fun oneDifferentWordInTenStillAgrees() = runBlocking {
+        // The bar is three words in four, set from his own pages: 0.85 on the same picture through both paths, 0.20 and
+        // 0.00 on pages where the hidden path read another one. One word in ten is the OCR noise the bar exists to
+        // absorb, so this page is a match.
         val check = PrefetchCheck(
             fetch = { true },
             translateWhole = { listOf("he turned around and the door was already shut") },
         )
         val result = check.run("plain.example", page, viewport)
-        assertFalse(result.agrees)
+        assertTrue(result.agrees)
         assertTrue(result.agreement in 0.8f..0.95f)
+    }
+
+    @Test fun aDifferentPictureStillFailsTheSite() = runBlocking {
+        // Three of four words missing is not OCR noise on the same art: it is another picture, and the bar must refuse it.
+        val check = PrefetchCheck(fetch = { true }, translateWhole = { listOf("she opened the window quietly") })
+        val result = check.run("plain.example", page, viewport)
+        assertFalse(result.agrees)
+        assertTrue(result.agreement < 0.25f)
     }
 }

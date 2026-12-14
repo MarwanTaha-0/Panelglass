@@ -55,6 +55,7 @@ import com.smnexstudio.panelglass.feature.studio.export.PageQuality
 import com.smnexstudio.panelglass.feature.studio.export.StudioExporter
 import com.smnexstudio.panelglass.feature.studio.importer.StudioImporter
 import com.smnexstudio.panelglass.feature.studio.importer.StudioImporterTest.PickedFiles
+import com.smnexstudio.panelglass.feature.studio.source.BackgroundGuard
 import com.smnexstudio.panelglass.feature.studio.source.BatchCopy
 import com.smnexstudio.panelglass.feature.studio.source.ChapterCopier
 import com.smnexstudio.panelglass.feature.studio.source.ChapterFormat
@@ -889,7 +890,8 @@ class StudioBatchRunnerTest {
         val runner = runnerFor(translator)
         val vm = MihonViewModel(scan, SystemSourceFolders(context), settings, repo, importer,
             runner, translator, destination, chapters, covers, online,
-            BatchCopy(scan, importer, repo, chapters, covers, online, destination, settings))
+            BatchCopy(scan, importer, repo, chapters, covers, online, destination, settings),
+            BackgroundGuard(context))
         return MihonFixture(mihonModels.keep(vm), runner, save)
     }
 
