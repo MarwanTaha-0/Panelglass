@@ -1271,4 +1271,5 @@
     <string name="studio_background_anyway">Avvia comunque</string>
     <string name="studio_background_note">Se il telefono ha impostazioni di background proprie, attiva Panelglass anche lì.</string>
     <string name="studio_batch_pause_cost">Circa %1$s di pause su %2$d pagine.</string>
+    <string name="studio_cover_only_found">Trovate solo %1$d copertine su sei.</string>
 </resources>

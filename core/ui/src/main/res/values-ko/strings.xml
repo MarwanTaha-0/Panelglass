@@ -1244,4 +1244,5 @@
     <string name="studio_background_anyway">그래도 시작</string>
     <string name="studio_background_note">휴대폰에 자체 백그라운드 설정이 있으면 거기서도 Panelglass를 켜세요.</string>
     <string name="studio_batch_pause_cost">%2$d페이지 동안 약 %1$s 대기.</string>
+    <string name="studio_cover_only_found">6개 중 %1$d개의 표지만 찾았습니다.</string>
 </resources>

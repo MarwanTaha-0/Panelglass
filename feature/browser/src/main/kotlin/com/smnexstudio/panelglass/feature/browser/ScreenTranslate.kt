@@ -175,6 +175,17 @@ private suspend fun viewportMap(webView: WebView, scale: Float): ViewportMap? {
  * same way and can never be confused. A page that cannot say, or that answers with junk, gives an empty list: then
  * there is nothing to prepare and the reader behaves as it does today.
  */
+/**
+ * What the extractor saw when it found no page images: every candidate with its sizes and its reject reason, and how
+ * many frames it could not read into and how many shadow roots it could not see through. One report line, so the cause
+ * is named instead of guessed.
+ */
+internal suspend fun chapterPagesVerbose(webView: WebView): String? {
+    val raw = evaluateInPage(webView, "window.__mt ? JSON.stringify(__mt.chapterPagesVerbose()) : null")
+        ?.takeIf { it.length <= MAX_BRIDGE_REPLY } ?: return null
+    return runCatching { JSONTokener(raw).nextValue() as? String }.getOrNull()
+}
+
 internal suspend fun chapterPageKeys(webView: WebView): List<String> {
     val raw = evaluateInPage(webView, "window.__mt ? __mt.chapterPages() : null")?.takeIf { it.length <= MAX_BRIDGE_REPLY }
         ?: return emptyList()

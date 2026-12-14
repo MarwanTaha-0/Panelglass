@@ -1245,4 +1245,5 @@
     <string name="studio_background_anyway">Mulai saja</string>
     <string name="studio_background_note">Kalau ponselmu punya pengaturan latar belakang sendiri, aktifkan Panelglass di sana juga.</string>
     <string name="studio_batch_pause_cost">Sekitar %1$s jeda untuk %2$d halaman.</string>
+    <string name="studio_cover_only_found">Hanya %1$d dari enam sampul ditemukan.</string>
 </resources>

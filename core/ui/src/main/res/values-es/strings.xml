@@ -1271,4 +1271,5 @@
     <string name="studio_background_anyway">Empezar igualmente</string>
     <string name="studio_background_note">Si tu teléfono tiene sus propios ajustes de segundo plano, activa Panelglass también ahí.</string>
     <string name="studio_batch_pause_cost">Unas %1$s de pausas en %2$d páginas.</string>
+    <string name="studio_cover_only_found">Solo se encontraron %1$d de seis portadas.</string>
 </resources>

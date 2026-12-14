@@ -215,6 +215,40 @@
       }
       return out;
     },
+    // Why chapterPages found nothing, when it found nothing: every candidate it saw with its sizes and the reason it
+    // was turned down, and how many frames or shadow roots it could not look into at all. A gate that says "no images"
+    // without this leaves the cause to guesswork.
+    chapterPagesVerbose: function () {
+      var out = { seen: 0, pages: 0, rejected: [], frames: 0, crossOrigin: 0, shadow: 0 };
+      var media = allMedia();
+      out.seen = media.length;
+      for (var i = 0; i < media.length; i++) {
+        var el = media[i], r = el.getBoundingClientRect();
+        var k = el.tagName === 'IMG' ? (el.currentSrc || el.src || '') : 'canvas';
+        var why = null;
+        if (r.width < 96 || r.height < 96) why = 'under-96';
+        else if (!k) why = 'no-key';
+        if (!why) { out.pages++; continue; }
+        if (out.rejected.length < 10) {
+          out.rejected.push({
+            tag: el.tagName, src: (k || '').slice(0, 120),
+            nw: el.naturalWidth || 0, nh: el.naturalHeight || 0,
+            w: Math.round(r.width), h: Math.round(r.height), why: why
+          });
+        }
+      }
+      var frames = document.querySelectorAll('iframe');
+      out.frames = frames.length;
+      for (var f = 0; f < frames.length; f++) {
+        var inner = null;
+        try { inner = frames[f].contentDocument; } catch (e) { inner = null; }
+        if (!inner) out.crossOrigin++;
+      }
+      var all = document.querySelectorAll('*'), shadows = 0;
+      for (var s2 = 0; s2 < all.length && s2 < 4000; s2++) { if (all[s2].shadowRoot) shadows++; }
+      out.shadow = shadows;
+      return out;
+    },
     // How many page images on screen are still downloading, the one number a wait for them needs. The same test
     // viewportMap counts `pending` with, over the images alone: waiting used to walk the whole document for it.
     pendingCount: function () {

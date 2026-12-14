@@ -1247,4 +1247,5 @@
     <string name="studio_background_anyway">Vẫn bắt đầu</string>
     <string name="studio_background_note">Nếu điện thoại có cài đặt nền riêng, hãy bật Panelglass ở đó nữa.</string>
     <string name="studio_batch_pause_cost">Khoảng %1$s tạm dừng cho %2$d trang.</string>
+    <string name="studio_cover_only_found">Chỉ tìm thấy %1$d trong sáu bìa.</string>
 </resources>

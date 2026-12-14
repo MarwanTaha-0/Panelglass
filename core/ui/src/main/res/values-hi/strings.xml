@@ -1271,4 +1271,5 @@
     <string name="studio_background_anyway">फिर भी शुरू करें</string>
     <string name="studio_background_note">अगर आपके फ़ोन की अपनी बैकग्राउंड सेटिंग्स हैं, तो वहाँ भी Panelglass चालू करें।</string>
     <string name="studio_batch_pause_cost">%2$d पेजों पर लगभग %1$s का इंतज़ार।</string>
+    <string name="studio_cover_only_found">छह में से केवल %1$d कवर मिले।</string>
 </resources>

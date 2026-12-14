@@ -385,6 +385,7 @@ class ReaderViewModel @Inject constructor(
                     appendLine("visibleSaid=$lastVisibleSample")
                     appendLine("hiddenSaid=${proof.hiddenSample}")
                 }
+                if (extractorNotes.isNotBlank()) appendLine("extractor=$extractorNotes")
                 appendLine("regions=${regionNotes.size}")
                 regionNotes.forEach { appendLine(it) }
             },
@@ -419,6 +420,9 @@ class ReaderViewModel @Inject constructor(
 
     /** The first words the visible side read, so a report says what the screen actually held. */
     private var lastVisibleSample: String = ""
+
+    /** What the extractor saw on a page where it found no page images: written by the gate, printed by the report. */
+    private var extractorNotes: String = ""
 
     /** Marks a detail that belongs to an earlier verdict, so a line he reads is never mistaken for the current one. */
     private val lastDetail = "last: "
@@ -651,7 +655,13 @@ class ReaderViewModel @Inject constructor(
         prefetchDetail.value?.let { if (!it.startsWith(lastDetail)) prefetchDetail.value = lastDetail + it }
         val chapter = _ui.value.url
         val host = runCatching { java.net.URI(chapter).host.orEmpty() }.getOrDefault("")
-        if (host.isBlank()) { gateSays(PrefetchWhy.NO_CHAPTER_IMAGES, chapter); return }
+        if (host.isBlank()) {
+            // A page with no address is not a chapter with no images: they read the same on the status line otherwise,
+            // and they have nothing to do with each other.
+            prefetchDetail.value = "no page address"
+            gateSays(PrefetchWhy.CANNOT_FETCH, chapter)
+            return
+        }
         val engine = cfg.engineId.name
         val scaleKey = prefetchScaleKey(scale)
         val key = hiddenWindowKey(host, engine, scale)
@@ -791,6 +801,9 @@ class ReaderViewModel @Inject constructor(
             val limit = settings.value.readerPrefetch
             if (limit <= 0 || !prefetchNetworkAllowed.value) return@launch
             val at = pages.indexOf(current)
+            // Nothing found is the one answer that needs the extractor's own account: what it saw, and what it could
+            // not look into. Without it the gate says "no images" and the cause is left to guesswork.
+            if (pages.isEmpty()) extractorNotes = chapterPagesVerbose(view).orEmpty()
             prefetchWork.value = when {
                 pages.isEmpty() -> PrefetchWhy.NO_CHAPTER_IMAGES
                 at < 0 -> PrefetchWhy.NO_CURRENT_IMAGE

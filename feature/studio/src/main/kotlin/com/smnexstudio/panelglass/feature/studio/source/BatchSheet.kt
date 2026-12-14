@@ -1023,7 +1023,7 @@ internal fun GateSheet(
             onChoice = onChoice,
             answers = answers,
             onAnswer = onAnswer,
-            covers = covers,
+            covers = emptyList(),
             online = online,
             onlineThumbs = onlineThumbs,
             onlineLoading = onlineLoading,
@@ -1086,7 +1086,7 @@ internal fun GateSheetBody(
     // drawing a grid of its own.
     if (coverOnly) {
         GateCoverScreen(
-            covers = covers,
+            covers = emptyList(),
             online = online,
             thumbs = onlineThumbs,
             loading = onlineLoading,
@@ -1517,6 +1517,13 @@ private fun CoverGrid(
                 )
                 TextAction(stringResource(UiR.string.studio_cover_web_retry), Tokens.Ink, onSearchAgain)
             }
+        } else if (asked && online.size in 1..5) {
+            // Fewer than the six he asked for, said as it is: nothing is padded with a picture of another series.
+            Text(
+                numberedString(UiR.string.studio_cover_only_found, online.size),
+                fontSize = 12.sp, color = Tokens.InkSoft,
+                modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+            )
         } else if (asked && online.isEmpty()) {
             // Two different facts, two different sentences: a catalogue that answered with nothing, and a catalogue
             // nobody could reach. Saying "nothing found" for the second would blame the series for a dead network.
@@ -1527,13 +1534,10 @@ private fun CoverGrid(
                 modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
             )
         }
-        val folderTiles = covers.take(6)
-        // Six, like the folder tiles beside them: the catalogue chain now fills six and the grid was cutting them to
-        // three, so the covers he was offered stopped at the number the old chain could reach.
+        // Six, and all from the catalogues: he asked for six internet covers and no page row at all. The chain
+        // fills six and the grid used to cut them to three, which is why he only ever saw three.
         val catalogueTiles = online.take(6)
-        val rows = listOf(
-            catalogueTiles.map { it as Any } + folderTiles.map { it as Any },
-        ).flatten().chunked(3)
+        val rows = catalogueTiles.map { it as Any }.chunked(3)
         rows.forEach { row ->
             // Every card in a row ends on the same line: a row of pictures whose bottoms stair-step reads as a
             // loading glitch, and the third name in a row is often the one that wraps.

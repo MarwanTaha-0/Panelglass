@@ -1244,4 +1244,5 @@
     <string name="studio_background_anyway">เริ่มเลย</string>
     <string name="studio_background_note">หากโทรศัพท์มีการตั้งค่าพื้นหลังของตัวเอง ให้เปิด Panelglass ที่นั่นด้วย</string>
     <string name="studio_batch_pause_cost">พักราว %1$s ใน %2$d หน้า</string>
+    <string name="studio_cover_only_found">พบปกเพียง %1$d จากหกปก</string>
 </resources>

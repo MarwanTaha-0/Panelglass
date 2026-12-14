@@ -1271,4 +1271,5 @@
     <string name="studio_background_anyway">Começar mesmo assim</string>
     <string name="studio_background_note">Se o telemóvel tiver definições próprias de segundo plano, ativa o Panelglass também aí.</string>
     <string name="studio_batch_pause_cost">Cerca de %1$s de pausas em %2$d páginas.</string>
+    <string name="studio_cover_only_found">Só foram encontradas %1$d de seis capas.</string>
 </resources>
