@@ -154,13 +154,13 @@ internal fun CoverScreen(
             // share of the room and not a number worked out from a layout this screen has already drawn: the earlier
             // attempts measured their own result and re-opened the same gap every frame. The title comes out with the
             // preview because a header that scrolled away under a preview that stayed put would be the wrong half moving.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(UiR.string.studio_cover_title), style = MaterialTheme.typography.titleLarge,
-                    color = Tokens.Ink, modifier = Modifier.weight(1f).semantics { heading() },
-                )
-                TextAction(stringResource(UiR.string.action_cancel), Tokens.InkSoft, onDismiss)
-            }
+            // One way out, not two. The sheet's own Cancel at the top right is the one that closes this window, because
+            // this window closes on its own button and nothing else; the header used to repeat it beside the title, and
+            // Marwan saw the pair in a screenshot and called it broken.
+            Text(
+                stringResource(UiR.string.studio_cover_title), style = MaterialTheme.typography.titleLarge,
+                color = Tokens.Ink, modifier = Modifier.semantics { heading() },
+            )
             // One fifth of what the title and the footer leave goes to the preview, and the pictures take the rest: what
             // has to stay whole is a row of three with its captions, and the preview is the only part whose size is a
             // choice. It never grows past the size the screen asked for, and never shrinks past the floor, which is

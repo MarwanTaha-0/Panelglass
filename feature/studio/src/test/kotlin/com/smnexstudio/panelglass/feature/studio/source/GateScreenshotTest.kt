@@ -352,11 +352,14 @@ class GateScreenshotTest {
     }
 
     /**
-     * The cover grid as the screen now shows it: three pictures from the catalogues at the front, the folder's own pages
-     * after them, and "No cover" as a full-width answer under both.
+     * The cover grid as the screen shows it: six pictures, all from the catalogues, in two rows of three, and no page
+     * row at all.
+     *
+     * Six and not three, because six is what he asked for and what the chain fills. A fixture of three photographed a
+     * screen that would have passed with the old cut to three still in it, so the picture proved nothing about the six.
      */
     @Test
-    fun theCoverGridShowsThreeCatalogPicturesThenTheFoldersOwn() {
+    fun theCoverGridShowsSixCataloguePicturesAndNoPageRow() {
         val folder = (1..3).map {
             CoverCandidate(Uri.parse("content://mihon/cover-$it.jpg"), "Chapter $it", page = 1, chapter = "00$it")
         }
@@ -364,6 +367,9 @@ class GateScreenshotTest {
             OnlineCover(listOf("Solo Leveling", "Na Honjaman Level Up"), 2018, CoverService.ANILIST, "1", "https://s4.anilist.co/1.jpg"),
             OnlineCover(listOf("Only I Level Up"), 2014, CoverService.ANILIST, "2", "https://s4.anilist.co/2.jpg"),
             OnlineCover(listOf("Solo Leveling: Ragnarok"), 2023, CoverService.KITSU, "3", "https://media.kitsu.app/3.jpg"),
+            OnlineCover(listOf("Solo Leveling: Ragnarok"), 2023, CoverService.MANGADEX, "4", "https://uploads.mangadex.org/4.jpg"),
+            OnlineCover(listOf("Solo Leveling (Novel)"), 2016, CoverService.ANILIST, "5", "https://s4.anilist.co/5.jpg"),
+            OnlineCover(listOf("Na Honjaman Level Up"), 2018, CoverService.KITSU, "6", "https://media.kitsu.app/6.jpg"),
         )
         val thumb = Bitmap.createBitmap(60, 90, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFB9C4D6.toInt()) }
         captureAboveTheBar("gate-cover-online") {
