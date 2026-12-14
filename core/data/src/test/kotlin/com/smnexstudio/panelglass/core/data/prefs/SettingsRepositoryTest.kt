@@ -45,12 +45,12 @@ class SettingsRepositoryTest {
         assertTrue(repo.current().autoUpdateCheck)
     }
 
-    @Test fun thePrepareAheadScreenBudgetCanBeSetUpToThirty() = runBlocking {
+    @Test fun thePrepareAheadScreenBudgetCanBeSetUpToForty() = runBlocking {
         assertEquals(3, repo.current().readerPrefetch)
-        repo.setReaderPrefetch(30)
-        assertEquals(30, repo.current().readerPrefetch)
-        repo.setReaderPrefetch(31)
-        assertEquals(30, repo.current().readerPrefetch)
+        repo.setReaderPrefetch(40)
+        assertEquals(40, repo.current().readerPrefetch)
+        repo.setReaderPrefetch(41)
+        assertEquals(40, repo.current().readerPrefetch)
         repo.setReaderPrefetch(-1)
         assertEquals(0, repo.current().readerPrefetch)
     }

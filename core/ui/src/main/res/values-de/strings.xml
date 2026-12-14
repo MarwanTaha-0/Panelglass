@@ -958,6 +958,8 @@
     <string name="set_prefetch_note">Bereitet die Seiten unter der gelesenen vor, gemessen in Bildschirmen: vier Bildschirme sind auf einer Seite mehrere kurze Seiten, auf einer anderen eine oder zwei lange. Ist das Budget aufgebraucht, bleibt eine Seite halb vorbereitet und wird beim nächsten Erreichen dort fortgesetzt. Es kostet Übersetzungsaufrufe für Seiten, die du vielleicht nicht liest. 0 schaltet es ab.</string>
     <string name="set_prefetch_less">Weniger Seiten voraus</string>
     <string name="set_prefetch_more">Mehr Seiten voraus</string>
+    <string name="set_number_decrease">Wert verringern</string>
+    <string name="set_number_increase">Wert erhöhen</string>
     <string name="set_prefetch_value">%1$d</string>
     <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
     <string name="reader_hidden_window">Diese Seite in einem versteckten Fenster vorbereiten</string>

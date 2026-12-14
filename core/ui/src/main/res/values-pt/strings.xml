@@ -958,6 +958,8 @@
     <string name="set_prefetch_note">Prepara as páginas abaixo da que está a ler antes de lá chegar, medido em ecrãs: quatro ecrãs são várias páginas curtas num site e uma ou duas longas noutro. Se o orçamento acabar, uma página pode ficar a meio e continua de onde parou quando voltar a ela. Gasta chamadas de tradução em páginas que pode não ler. 0 desliga.</string>
     <string name="set_prefetch_less">Menos páginas à frente</string>
     <string name="set_prefetch_more">Mais páginas à frente</string>
+    <string name="set_number_decrease">Diminuir valor</string>
+    <string name="set_number_increase">Aumentar valor</string>
     <string name="set_prefetch_value">%1$d</string>
     <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
     <string name="reader_hidden_window">Preparar esta página numa janela oculta</string>

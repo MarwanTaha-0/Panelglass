@@ -43,8 +43,8 @@ import javax.inject.Singleton
 const val PAGE_BUDGET_MIN = 8_000_000
 const val PAGE_BUDGET_MAX = 24_000_000
 
-/** Prepare-ahead budget in screens: the row offers 0 to 30, and 0 is off. */
-const val READER_PREFETCH_MAX = 30
+/** Prepare-ahead budget in screens: the row offers 0 to 40, and 0 is off. */
+const val READER_PREFETCH_MAX = 40
 
 /**
  * How many prepare-ahead verdicts one site and engine may keep. Each zoom level files its own record, and a reader who

@@ -958,6 +958,8 @@
     <string name="set_prefetch_note">पढ़े जा रहे पेज से नीचे के पेज पहले से तैयार करता है, स्क्रीन के हिसाब से: चार स्क्रीन एक साइट पर कई छोटे पेज और दूसरी साइट पर एक-दो लंबे पेज हो सकते हैं। बजट खत्म होने पर पेज आधा तैयार रह सकता है और दोबारा आने पर वहीं से जारी रहता है। यह उन पेजों पर अनुवाद कॉल खर्च करता है जिन्हें आप शायद न पढ़ें। 0 इसे बंद करता है।</string>
     <string name="set_prefetch_less">कम पेज आगे</string>
     <string name="set_prefetch_more">ज़्यादा पेज आगे</string>
+    <string name="set_number_decrease">मान घटाएँ</string>
+    <string name="set_number_increase">मान बढ़ाएँ</string>
     <string name="set_prefetch_value">%1$d</string>
     <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
     <string name="reader_hidden_window">इस पेज को छिपी विंडो में तैयार करें</string>

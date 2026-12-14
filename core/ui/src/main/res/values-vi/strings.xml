@@ -941,6 +941,8 @@
     <string name="set_prefetch_note">Dịch trước các trang bên dưới trang đang đọc, tính theo màn hình: bốn màn hình là vài trang ngắn ở một trang web và một hai trang dài ở trang khác. Khi hết ngân sách, một trang có thể chỉ được chuẩn bị một nửa và sẽ tiếp tục từ chỗ dừng khi quay lại. Việc này tốn lượt dịch cho những trang bạn có thể không đọc. 0 là tắt.</string>
     <string name="set_prefetch_less">Chuẩn bị ít hơn</string>
     <string name="set_prefetch_more">Chuẩn bị nhiều hơn</string>
+    <string name="set_number_decrease">Giảm giá trị</string>
+    <string name="set_number_increase">Tăng giá trị</string>
     <string name="set_prefetch_value">%1$d</string>
     <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
     <string name="reader_hidden_window">Chuẩn bị trang này trong cửa sổ ẩn</string>

@@ -8,6 +8,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -187,6 +191,24 @@ class ReaderBarEnglishScreenshotTest {
         compose.setContent { TheBar(note = offHere()) }
         compose.waitForIdle()
         save("reader-bar-off-en", compose.activity.window.decorView)
+    }
+
+    @Test
+    fun theExactStepperTapsByOneAndStopsAtForty() {
+        val chosen = mutableIntStateOf(39)
+        compose.setContent {
+            ReaderLocalizedFrame(AppTheme.DEFAULT) {
+                com.smnexstudio.panelglass.core.ui.NumberRow(chosen.intValue, 0..40, { chosen.intValue = it })
+            }
+        }
+        compose.onNodeWithContentDescription("Increase value").performClick()
+        compose.waitForIdle()
+        assertEquals(40, chosen.intValue)
+        compose.onNodeWithContentDescription("Increase value").assertIsNotEnabled()
+        save("reader-screen-budget-forty-en", compose.activity.window.decorView)
+        compose.onNodeWithContentDescription("Decrease value").performClick()
+        compose.waitForIdle()
+        assertEquals(39, chosen.intValue)
     }
 
     @Test

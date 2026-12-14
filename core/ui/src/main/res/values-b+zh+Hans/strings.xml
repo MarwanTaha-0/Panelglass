@@ -941,6 +941,8 @@
     <string name="set_prefetch_note">在读到之前先翻译下面几屏，以屏为单位：四屏在一个站点是几页短页，在另一个站点是一两页长页。预算用尽时页面可能只准备了一半，再次到达时会从停下处继续。会花掉你可能不会读的页面的翻译调用。0 表示关闭。</string>
     <string name="set_prefetch_less">减少提前页数</string>
     <string name="set_prefetch_more">增加提前页数</string>
+    <string name="set_number_decrease">减小数值</string>
+    <string name="set_number_increase">增大数值</string>
     <string name="set_prefetch_value">%1$d</string>
     <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
     <string name="reader_hidden_window">在隐藏窗口中准备此页</string>

@@ -958,6 +958,8 @@
     <string name="set_prefetch_note">Prépare les pages suivantes avant que vous ne les atteigniez, mesuré en écrans : quatre écrans représentent plusieurs pages courtes sur un site et une ou deux pages longues sur un autre. Quand le budget est épuisé, une page peut rester à moitié préparée et reprend là où elle s\'est arrêtée. Cela consomme des appels de traduction pour des pages que vous ne lirez peut-être pas. 0 le désactive.</string>
     <string name="set_prefetch_less">Moins de pages en avance</string>
     <string name="set_prefetch_more">Plus de pages en avance</string>
+    <string name="set_number_decrease">Diminuer la valeur</string>
+    <string name="set_number_increase">Augmenter la valeur</string>
     <string name="set_prefetch_value">%1$d</string>
     <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
     <string name="reader_hidden_window">Préparer cette page dans une fenêtre cachée</string>

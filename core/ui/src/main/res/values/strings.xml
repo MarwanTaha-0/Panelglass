@@ -893,6 +893,8 @@
     <string name="set_prefetch_wifi_only_note">Prepares the pages below only on Wi-Fi. On mobile data the page you are reading still translates, and only the pages ahead wait. A phone that cannot say which network it is on is treated as Wi-Fi.</string>
     <string name="set_prefetch_less">Fewer pages ahead</string>
     <string name="set_prefetch_more">More pages ahead</string>
+    <string name="set_number_decrease">Decrease value</string>
+    <string name="set_number_increase">Increase value</string>
     <string name="set_prefetch_value">%1$d</string>
     <!-- The bar icon that offers to draw this page in a hidden window, only on sites with nothing to fetch. -->
     <string name="reader_hidden_window">Prepare this page in a hidden window</string>
