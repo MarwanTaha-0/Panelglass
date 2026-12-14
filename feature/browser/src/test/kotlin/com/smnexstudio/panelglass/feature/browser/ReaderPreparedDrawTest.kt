@@ -130,6 +130,24 @@ class ReaderPreparedDrawTest {
         )
     }
 
+    @Test
+    fun aPartialPreparedEntryDoesNotSkipVisibleDetection() {
+        val vm = rig.vm()
+        openPage(vm, "https://comics.example/series/3")
+        preparePage(vm, PAGE_KEY, emptyList(), complete = false)
+        var captured = false
+        vm.startScreen {
+            captured = true
+            ViewportCapture(
+                bitmap = Bitmap.createBitmap(400, 800, Bitmap.Config.ARGB_8888),
+                scrollX = 0, scrollY = 0, scale = 1f,
+                images = listOf(IntRect(0, 0, 400, 800)), imageKeys = listOf(PAGE_KEY),
+            )
+        }
+        await("visible detection to finish") { captured && !vm.screen.value.working }
+        assertEquals("only complete entries may skip the visible read", 1, rig.detector.calls)
+    }
+
     /** The page [url] open in the reader, with the config its translations run with, as a page load leaves it. */
     @Suppress("UNCHECKED_CAST")
     private fun openPage(vm: ReaderViewModel, url: String) {
@@ -145,10 +163,16 @@ class ReaderPreparedDrawTest {
      * The reader keeps those in a private field that only prepare-ahead writes, and this test needs the one thing that
      * path cannot produce on its own: a prepared page whose patches decode to nothing.
      */
-    private fun preparePage(vm: ReaderViewModel, key: String, patches: List<Patch>) {
+    @Suppress("UNCHECKED_CAST")
+    private fun preparePage(vm: ReaderViewModel, key: String, patches: List<Patch>, complete: Boolean = true) {
         val field = ReaderViewModel::class.java.getDeclaredField("preparedPatches")
         field.isAccessible = true
         (field.get(vm) as PreparedPages).put(key, patches)
+        if (complete) {
+            val completeKeys = ReaderViewModel::class.java.getDeclaredField("preparedPages")
+            completeKeys.isAccessible = true
+            (completeKeys.get(vm) as MutableSet<String>).add(key)
+        }
     }
 
     /** Waits for [condition], running what the test dispatcher has queued, and fails the test rather than hanging. */
