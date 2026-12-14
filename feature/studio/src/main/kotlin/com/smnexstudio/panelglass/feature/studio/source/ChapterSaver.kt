@@ -159,7 +159,10 @@ class ChapterSaver @Inject constructor(
             size = 0L,
             info = null,
         )
-        val names = pages.indices.map { ExportNames.pageFile(it, pages.size) }
+        // JPEG, at the exporter's own quality, and named for it: a saved chapter is read by a reader, not edited, and
+        // lossless PNG of a page of line art and screentone came out several times the size of what the site served -
+        // a 9 MB chapter written back as tens of MB. The cover already goes through this same encoder.
+        val names = pages.indices.map { ExportNames.pageFile(it, pages.size, PageQuality.JPEG.extension) }
         val lang = chapter.language ?: manga.tgtLang
         // The chapter is marked as this app's own work as it is written, so a folder moved or copied elsewhere still
         // answers "did Panelglass translate this?" from the chapter itself.
@@ -171,7 +174,7 @@ class ChapterSaver @Inject constructor(
             ?.let { ComicInfoXml.withMarker(ComicInfoXml.withLanguage(it, lang.code)).toByteArray(Charsets.UTF_8) }
         // The page is drawn into the destination as it is written: a batch holds one page in memory, never a chapter.
         val body: suspend (Int, OutputStream) -> Unit = { index, out ->
-            val drawn = composer.write(pages[index], lang, out, PageQuality.PNG, ExportContent.TRANSLATED)
+            val drawn = composer.write(pages[index], lang, out, PageQuality.JPEG, ExportContent.TRANSLATED)
             if (!drawn) throw LocalSave.SaveFailed(LocalSave.SaveFailed.Reason.PAGE_FAILED, names[index])
         }
         return try {
