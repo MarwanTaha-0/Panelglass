@@ -359,107 +359,111 @@ class ReaderViewModel @Inject constructor(
      * to the share sheet, so a page that looks wrong can be reported without a logcat and without paying for it twice.
      */
     suspend fun writePageReport(): java.io.File? = runCatching {
-        // The page's own sizes, asked at the moment of the report: the fetch's decoded size is on the fetch line, and the
-        // two together say whether a small decode was the request or the page.
-        lastDomSize = withContext(Dispatchers.Main) {
-            val view = web ?: return@withContext null
-            val json = imageSizesJson(view) ?: return@withContext null
-            domSizeLine(json, lastProof?.identity)
+        val dom = withContext(Dispatchers.Main) {
+            web?.let { view -> imageSizesJson(view)?.let { domSizeLine(it, centreKey) } }
         }
+        val liveScroll = withContext(Dispatchers.Main) { liveScrollNow() }
+        val disk = pipeline.readerCacheReport(privateWindow)
         val dir = java.io.File(context.cacheDir, "reports").apply { mkdirs() }
-        val file = java.io.File(dir, "panelglass-page-${System.currentTimeMillis()}.txt")
+        val reportAt = System.currentTimeMillis()
+        val file = java.io.File(dir, "panelglass-page-$reportAt.txt")
         val ui = _ui.value
-        file.writeText(
-            buildString {
-                appendLine("panelglass page report")
-                // A fixed order, short names, one fact per line: two reports can then be read against each other.
-                // Nothing here is a credential. No cookie, no header, no token, no password: the address, the numbers
-                // and the text only, because he shares this over chat.
-                val metrics = context.resources.displayMetrics
-                val pkg = runCatching {
-                    context.packageManager.getPackageInfo(context.packageName, 0)
-                }.getOrNull()
-                val code = if (android.os.Build.VERSION.SDK_INT >= 28) pkg?.longVersionCode else pkg?.versionCode?.toLong()
-                appendLine(
-                    "app=" + (pkg?.versionName ?: "unknown") + " code=" + (code ?: 0) +
-                        " device=" + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL +
-                        " android=" + android.os.Build.VERSION.RELEASE + " sdk=" + android.os.Build.VERSION.SDK_INT +
-                        " screen=" + metrics.widthPixels + "x" + metrics.heightPixels +
-                        " density=" + "%.2f".format(metrics.density),
-                )
-                appendLine("url=${ui.url}")
-                appendLine("host=" + runCatching { java.net.URI(ui.url).host.orEmpty() }.getOrDefault(""))
-                appendLine(
-                    "engine=${ui.config?.engineId?.name ?: "none"} private=$privateWindow zoom=" + "%.2f".format(_zoom.value),
-                )
-                val screenState = _screen.value
-                appendLine(
-                    "reader active=" + screenState.active + " regions=" + screenState.regions +
-                        " patches=" + screenState.patches.size + " working=" + screenState.working,
-                )
-                appendLine(
-                    "prefetch pages=" + settings.value.readerPrefetch + " network=" + prefetchNetworkAllowed.value +
-                        " path=" + lastWholePath + " why=" + (prefetchWhy.value?.name ?: "null"),
-                )
-                appendLine("gate=${prefetchWhy.value?.name ?: "null"} detail=${prefetchDetail.value ?: "null"}")
-                appendLine("prefetchHandoff quietMs=$PREFETCH_QUIET_MS unitInFlight=${prefetchUnit != null} last=$lastPrefetchHandoff")
-                // What the containment check actually compared. Without these lines a report said "gate=REJECTED,
-                // detail=null" and nothing else: the identity it fetched, the rect it aimed at and the words on each
-                // side were all missing, which is what made the same question come back twice.
-                appendLine("identity=${reportImageKey(centreKey)} share=" +
-                    (if (identityShare < 0f) "none" else "%.2f".format(identityShare)) +
-                    " mapped=$identityMapped keyed=$identityKeyed chapterLookup=$chapterLookup")
-                appendLine("chapterKeys live=${reportImageKey(centreKey)} first=${reportImageKey(chapterFirst)} " +
-                    "cachedCount=$chapterCachedCount count=$chapterCount liveFound=$chapterHasCurrent " +
-                    "liveEqualsFirst=${centreKey != null && centreKey == chapterFirst}")
-                val proof = lastProof
-                if (proof == null) {
-                    appendLine("proofIdentity=none")
-                } else {
-                    appendLine("proofIdentity=${reportImageKey(proof.identity)}")
-                    appendLine(
-                        "proofIdentityRect=" + (proof.rect?.let { "${it.left},${it.top},${it.right},${it.bottom}" } ?: "none") +
-                            " regionsInRect=${proof.regions}",
-                    )
-                    appendLine(
-                        "containment visible=${proof.visibleWords} matched=${proof.matchedWords} " +
-                            "hidden=${proof.hiddenWords} " +
-                            "ratio=${"%.3f".format(proof.agreement)} bar=${proof.bar} " +
-                            "reason=${proof.reason} agrees=${proof.agrees}",
-                    )
-                    // The three lines that separate every remaining possibility: a refused fetch (status or an HTML
-                    // body), a screen already rewritten to Arabic, or two sides of English that simply do not overlap.
-                    val trace = pageImages.lastTrace
-                    appendLine(
-                        "fetch url=" + reportImageKey(trace?.url) + " status=" + (trace?.status ?: 0) +
-                            " type=" + (trace?.contentType?.ifBlank { "none" } ?: "none") +
-                            " bytes=" + (trace?.bytes ?: 0) +
-                            " fetchMs=" + (trace?.fetchMs ?: 0) + " decodeMs=" + (trace?.decodeMs ?: 0) +
-                            " decoded=" + (trace?.width ?: 0) + "x" + (trace?.height ?: 0) +
-                            " refusal=" + (trace?.refusal ?: "none"),
-                    )
-                    // The fetcher's own account, flattened onto one line: a line per fact is the whole point of the order.
-                    appendLine("fetchMeta=" + CompareDump.lastMeta.ifBlank { "none" }.replace("\n", " "))
-                    appendLine("fetchHeaders=" + (pageImages.lastHeaders.ifEmpty { listOf("none") }.joinToString(",")))
-                    lastDomSize?.let { appendLine("domSize=$it") }
-                    appendLine("fetchSaid=${CompareDump.lastSample}")
-                    appendLine("visibleSaid=$lastVisibleSample")
-                    appendLine("hiddenSaid=${proof.hiddenSample}")
-                    // Which of the three "no text" facts this was: a hidden render that drew nothing, an engine that
-                    // answered with nothing, or a page with no text. Only the last one is about the site.
-                    if (proof.reason == "no-text") appendLine("noTextCause=${proof.noTextCause ?: "none"}")
-                    // Always, when a whole-page run happened: what it was handed and what came back.
-                    lastWholeRead?.let { appendLine("wholeRead=$it") }
-                }
-                appendLine("extractor=" + extractorNotes.ifBlank { "none" })
-                appendLine("wholeStages=" + lastWholeStages)
-                appendLine("hiddenWindow=" + hiddenWindowOffer().name)
-                appendLine("regions=${regionNotes.size}")
-                regionNotes.forEach { appendLine(it) }
-            },
-        )
+        val frame = _screen.value
+        val memory = Runtime.getRuntime()
+        val zoom = _zoom.value
+        val dy = _scroll.value.second
+        val range = protectedRange(dy, lastViewport.second)
+        val proof = lastProof
+        val trace = pageImages.lastTrace
+        val queue = prepareAhead.report
+        val held = preparedPatches.report()
+        val host = runCatching { java.net.URI(ui.url).host.orEmpty() }.getOrDefault("")
+        val engine = ui.config?.engineId?.name
+        val settings = settings.value
+        val patchBytes = frame.patches.sumOf { it.image.width.toLong() * it.image.height * 4 }
+        val regionCount = synchronized(regionNotes) { regionNotes.size }
+        val report = buildString {
+            appendLine("panelglass page report format=2")
+            appendLine("[session]")
+            val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
+            appendLine("timeMs=$reportAt")
+            appendLine("app=${version?.versionName ?: "unknown"} code=${version?.longVersionCode ?: 0}")
+            appendLine("device=${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} android=${android.os.Build.VERSION.RELEASE} sdk=${android.os.Build.VERSION.SDK_INT}")
+            appendLine("url=${reportImageKey(ui.url)}")
+            appendLine("engine=${engine ?: "none"} src=${ui.config?.src?.code} tgt=${ui.config?.tgt?.code} private=$privateWindow")
+            appendLine("webView=${WebView.getCurrentWebViewPackage()?.versionName ?: "unknown"}")
+            appendLine("[capture and identity]")
+            appendLine("viewport=${lastViewport.first}x${lastViewport.second} zoom=$zoom")
+            appendLine("captureScroll=$lastCaptureScroll bridgeScroll=${_scroll.value} liveScroll=$liveScroll")
+            appendLine("captureMs=$lastCaptureMs captureAgeMs=${if (lastCaptureAt > 0) now() - lastCaptureAt else -1}")
+            appendLine("identity=${reportImageKey(centreKey)} share=$identityShare mapped=$identityMapped keyed=$identityKeyed")
+            appendLine("mapOverlays=$lastOverlayCount mapPending=$lastMapPending unpatched=$lastUnpatched deferred=${deferred.size}")
+            lastMapImages.take(24).forEachIndexed { index, (rect, key) ->
+                appendLine("map[$index] key=${reportImageKey(key)} rect=$rect")
+            }
+            appendLine("mapOmitted=${(lastMapImages.size - 24).coerceAtLeast(0)}")
+            appendLine("domSize=${dom ?: "none"}")
+            appendLine("[chapter list]")
+            appendLine("lookup=$chapterLookup cachedCount=$chapterCachedCount count=$chapterCount liveFound=$chapterHasCurrent ttlMs=${ChapterKeysCache.TTL_MS}")
+            appendLine("live=${reportImageKey(centreKey)} first=${reportImageKey(chapterFirst)} liveEqualsFirst=${centreKey != null && centreKey == chapterFirst}")
+            chapterReportKeys.forEachIndexed { index, key -> appendLine("chapter[$index]=${reportImageKey(key)}") }
+            appendLine("chapterOmitted=${(chapterCount - chapterReportKeys.size).coerceAtLeast(0)}")
+            appendLine("extractor=${reportExtractor(extractorNotes)}")
+            appendLine("[fetch and decode]")
+            appendLine("key=${reportImageKey(trace?.url)}")
+            appendLine("http=${trace?.status ?: 0} mime=${trace?.contentType?.substringBefore(';')?.take(80) ?: "none"} bytes=${trace?.bytes ?: 0}")
+            appendLine("headersPresent=${pageImages.lastHeaders.joinToString(",")}")
+            appendLine("refusal=${trace?.refusal ?: pageImages.refusal ?: "none"}")
+            appendLine("natural=${trace?.naturalWidth ?: 0}x${trace?.naturalHeight ?: 0} sample=${trace?.sample ?: 0} decoded=${trace?.width ?: 0}x${trace?.height ?: 0}")
+            appendLine("fetchMs=${trace?.fetchMs ?: 0} decodeMs=${trace?.decodeMs ?: 0} maxSide=${PageImageFetcher.MAX_SIDE} maxBytes=${PageImageFetcher.MAX_BYTES}")
+            appendLine("[proof and read]")
+            appendLine("proofIdentity=${reportImageKey(proof?.identity)} rect=${proof?.rect ?: "none"} regions=${proof?.regions ?: -1}")
+            appendLine("proofReason=${proof?.reason ?: "none"} pass=${proof?.agrees} agreement=${proof?.agreement} threshold=${proof?.bar}")
+            appendLine("proofWords visible=${proof?.visibleWords ?: 0} matched=${proof?.matchedWords ?: 0} read=${proof?.hiddenWords ?: 0}")
+            appendLine("wholePath=$lastWholePath read=${lastWholeRead ?: "none"}")
+            appendLine("wholeCause=${lastWholeCause ?: "none"}")
+            appendLine("wholeStages=$lastWholeStages")
+            appendLine("tiling minShort=${PageImageFetcher.MIN_SHORT_SIDE} tileHeight=${PageImageFetcher.TILE_PX} read=$lastTileRead")
+            lastTileResults.forEach { appendLine(it) }
+            appendLine("viewportRead=$lastViewportRead regionNotes=$regionCount")
+            appendLine("[queue and status]")
+            appendLine("budgetScreens=${settings.readerPrefetch} imageCap=${PrepareAheadQueue.MAX_PAGES} wifiOnly=${settings.prefetchWifiOnly} allowed=${prefetchNetworkAllowed.value}")
+            appendLine("active=${reportImageKey(queue.active)} finishedAttempts=${queue.done} usedScreens=${queue.screens} stop=${queue.stop}")
+            appendLine("pending=${queue.pending.size} wanted=${aheadWanted.value} complete=${aheadDone.value}")
+            queue.pending.forEachIndexed { index, key -> appendLine("pending[$index]=${reportImageKey(key)}") }
+            appendLine("prefetchHandoff quietMs=$PREFETCH_QUIET_MS unitInFlight=${prefetchUnit != null} last=$lastPrefetchHandoff")
+            appendLine("status=${prefetchWhy.value} work=${prefetchWork.value} detail=${prefetchDetail.value ?: "none"}")
+            appendLine("hiddenWindow=${hiddenWindowOffer().name} hiddenDraw=$lastHiddenRead")
+            appendLine("[placement and memory]")
+            appendLine("screenActive=${frame.active} working=${frame.working} regions=${frame.regions} patches=${frame.patches.size} prepared=${frame.patches.count { it.prepared }}")
+            appendLine("placement=$lastPlacement")
+            appendLine("readyEvidence=${hasPlacedBelow(readyBelow, frame)} belowKeys=${readyBelow.size} protected=${range.top}..${range.bottom}")
+            frame.patches.filter { it.prepared }.take(24).forEachIndexed { index, patch ->
+                appendLine("overlay[$index] key=${reportImageKey(patch.anchor?.key)} rect=${patch.rectAt(zoom)}")
+            }
+            appendLine("overlayOmitted=${(frame.patches.count { it.prepared } - 24).coerceAtLeast(0)}")
+            appendLine("heapUsed=${memory.totalMemory() - memory.freeMemory()} heapMax=${memory.maxMemory()} overlayBytes=$patchBytes scanCap=$PAGE_PATCH_BUDGET_BYTES")
+            appendLine("[caches]")
+            appendLine("diskPatches $disk")
+            appendLine("viewportPatchCache=$lastViewportCache wholePatchCache=$lastWholeCache")
+            appendLine("preparedStore pages=${held.first} bytes=${held.second} protected=${held.third} cap=${PreparedPages.BUDGET_BYTES}")
+            appendLine("completeKeys=${preparedPages.size} hiddenKeys=${hiddenPrepared.size} tileProgressKeys=${tilesDone.size}")
+            preparedPatches.identities().take(24).forEachIndexed { index, key ->
+                appendLine("prepared[$index] key=${reportImageKey(key)} tilesDone=${tilesDone[key]?.size ?: 0}")
+            }
+            appendLine("verdictStore=${if (privateWindow) "memory" else "settings"} direct=${engine?.let { prefetchRecord.verdict(host, it, zoom) }} hidden=${engine?.let { prefetchRecord.offscreenVerdict(host, it, zoom) }}")
+            appendLine("encodedResponseCache=none httpDiskCache=none")
+        }
+        file.writeText(report)
         file
     }.getOrNull()
+
+    private fun reportExtractor(raw: String): String = runCatching {
+        val info = JSONObject(raw)
+        listOf("seen", "pages", "frames", "crossOrigin", "shadow", "imgTotal", "canvasTotal", "incomplete", "backgrounds")
+            .joinToString(" ") { "$it=${info.optInt(it, -1)}" }
+    }.getOrDefault("none")
+
     private val prefetchNetworkAllowed = MutableStateFlow(true)
     private var prefetchPlan: Job? = null
     private var prefetchProof: Job? = null
@@ -590,7 +594,19 @@ class ReaderViewModel @Inject constructor(
     private var lastWholePath: String = "none"
 
     /** The page's own natural size for the image the check aimed at, as one report line. */
-    private var lastDomSize: String? = null
+    private var lastCaptureMs = 0L
+    private var lastCaptureAt = 0L
+    private var lastOverlayCount = 0
+    private var lastMapPending = 0
+    private var lastMapImages = emptyList<Pair<IntRect, String>>()
+    private var lastViewportRead = "none"
+    private var lastViewportCache = "none"
+    private var lastWholeCache = "none"
+    private var lastTileRead = "none"
+    private var lastTileResults = emptyList<String>()
+    private var lastHiddenRead = "none"
+    private var lastPlacement = "none"
+    private val reportKeySalt = java.util.UUID.randomUUID().toString()
 
     /**
      * The page's scroll as the view itself has it now, in the same CSS pixels the patches are placed in, or null when
@@ -620,23 +636,18 @@ class ReaderViewModel @Inject constructor(
     private var identityKeyed = 0
     private var chapterLookup = "none"
     private var chapterFirst: String? = null
+    private var chapterReportKeys = emptyList<String>()
     private var chapterCount = 0
     private var chapterCachedCount = 0
     private var chapterHasCurrent = false
 
-    /** Query parameters may be signed. Report their presence, never their contents or URL credentials. */
-    private fun reportImageKey(key: String?): String {
-        if (key.isNullOrBlank()) return "none"
-        if (key.startsWith("canvas#")) return key.take(32)
-        val url = runCatching { java.net.URI(key) }.getOrNull()
-        if (url?.scheme !in setOf("http", "https") || url?.host == null) return identityScheme(key)
-        return "${url.scheme}://${url.host}${url.rawPath.orEmpty().take(220)}" +
-            (if (url.rawQuery != null) "?[redacted]" else "") + (if (url.rawFragment != null) "#[redacted]" else "")
-    }
+    /** Report a redacted label and a session-only fingerprint so exact equality is still visible. */
+    private fun reportImageKey(key: String?): String = pageReportKey(key, reportKeySalt)
 
     private fun noteChapterKeys(keys: List<String>, current: String, cachedCount: Int, lookup: String) {
         chapterLookup = lookup
         chapterFirst = keys.firstOrNull()
+        chapterReportKeys = keys.take(64)
         chapterCount = keys.size
         chapterCachedCount = cachedCount
         chapterHasCurrent = current in keys
@@ -1256,13 +1267,20 @@ class ReaderViewModel @Inject constructor(
             ((centreVisibleFrom * strip.height) / PageImageFetcher.TILE_PX).toInt().coerceIn(0, strip.count - 1)
         } else 0
         var read = 0
+        var hits = 0
+        val tileFacts = ArrayList<String>()
+        lastTileRead = "start=$firstVisible count=${strip.count} proof=$proofOnly"
+        lastTileResults = emptyList()
         try {
             for (index in firstVisible until strip.count) {
                 if (shouldYield()) break
                 if (index in windowsDone) continue
                 // Own one tile at a time. If this window fails to decode, nothing marks it done or changes page height.
+                val tileStarted = now()
                 val tile = withContext(Dispatchers.IO) { strip.read(index) }
+                val tileDecode = now() - tileStarted
                 if (tile == null) {
+                    tileFacts += "tile[$index] decode-failed ms=$tileDecode"
                     translated = false
                     break
                 }
@@ -1281,10 +1299,13 @@ class ReaderViewModel @Inject constructor(
                         }
                     }.getOrNull()
                     if (result == null) {
+                        tileFacts += "tile[$index] translation-failed decodeMs=$tileDecode"
                         translated = false
                         break
                     }
                     read++
+                    if (result.fromCache) hits++
+                    if (tileFacts.size < 40) tileFacts += "tile[$index] y=${strip.top(index)} size=${tile.width}x${tile.height} decodeMs=$tileDecode workMs=${result.timingMs} regions=${result.regionCount} patches=${result.patchCount} cache=${result.fromCache} skip=${result.skippedReason}"
                     timing += result.timingMs
                     result.contextPairs.forEach { lines += it.translation; sources += it.source }
                     windowsDone += index
@@ -1300,6 +1321,9 @@ class ReaderViewModel @Inject constructor(
         } finally {
             if (!proofOnly) preparedPatches.release(identity)
         }
+        lastTileResults = tileFacts.toList()
+        lastTileRead += " read=$read alreadyDone=${windowsDone.size - read} omitted=${(read - 40).coerceAtLeast(0)} yielded=${shouldYield()}"
+        lastWholeCache = "tileHits=$hits tileMisses=${read - hits}"
         lastWholeRead = "strip tiles=${strip.count} width=${strip.width} height=${strip.height} lines=${lines.size} chars=${sources.sumOf { it.length }}"
         lastWholePath = "direct-fetch-tiled"
         lastWholeCause = when {
@@ -1352,6 +1376,9 @@ class ReaderViewModel @Inject constructor(
             }
         }
         val bitmap = image.bitmap
+        lastTileResults = emptyList()
+        lastTileRead = when { image.drawnHidden -> "hidden-render"; cfg.engineId.needsKey -> "single-request-engine"; else -> "not-a-readable-strip" }
+        lastWholeCache = "lookup"
         lastWholeCause = null
         lastWholeRead = "image " + bitmap.width + "x" + bitmap.height + (if (image.drawnHidden) " hidden" else " fetched")
         lastWholePath = if (image.drawnHidden) "hidden-window" else "direct-fetch"
@@ -1377,6 +1404,7 @@ class ReaderViewModel @Inject constructor(
                 privatePage = privateWindow,
             ) { patch -> kept += patch }.fold(
                 onSuccess = { result ->
+                    lastWholeCache = if (result.fromCache) "hit" else "miss"
                     lastWholeStages = stageMs.entries.joinToString(" ") { it.key + "=" + it.value } +
                         " total=" + result.timingMs
                     val chars = result.regionSources.sumOf { it.source.length }
@@ -1419,12 +1447,16 @@ class ReaderViewModel @Inject constructor(
         val size = lastViewport.takeIf { it.first > 0 && it.second > 0 }
             ?: withContext(Dispatchers.Main) { web?.let { it.width to it.height } } ?: return null
         if (size.first <= 0 || size.second <= 0) return null
+        val renderAt = now()
         val render = renderPrepared(url, size.first, size.second) ?: run {
+            lastHiddenRead = "no-frame requested=${size.first}x${size.second} ms=${now() - renderAt}"
             // The window never drew anything: a fault here, not a fact about the site, and it is named as one.
             prefetchDetail.value = "render-failed"
             lastWholeCause = "the hidden render did not finish"
             return null
         }
+        lastHiddenRead = "pixels=${render.bitmap.width}x${render.bitmap.height} ms=${now() - renderAt} " +
+            "visible=${render.visibility == "visible"} domChars=${render.text.length}"
         if (offscreenRenderUsable(identity, render.visibility, render.text)) return PageImage(render.bitmap, drawnHidden = true)
         // What the render actually reported, so a blank render is never read as a page with no text.
         lastWholeCause = "the hidden render drew no text (visibility=" + render.visibility +
@@ -1799,12 +1831,18 @@ class ReaderViewModel @Inject constructor(
         // The spinner starts before the capture, not after it: a capture waits on the page (an image still downloading,
         // the page's own reply), and time spent there looked like a translation that had not noticed the tap.
         _screen.update { it.copy(working = true, error = null, failure = null) }
+        val captureStarted = now()
         val c = cap()
+        lastCaptureAt = now()
+        lastCaptureMs = lastCaptureAt - captureStarted
         if (c == null) {
             prefetchWork.value = PrefetchWhy.PAGE_FAILED
             _screen.update { it.copy(working = false, error = context.getString(UiR.string.reader_capture_failed)) }
             return StepOutcome(false)
         }
+        lastMapPending = c.pending
+        lastOverlayCount = c.overlays.size
+        lastMapImages = c.images.zip(c.imageKeys) + c.nearbyImages
         lastCaptureScroll = Pair(c.scrollX, c.scrollY)
         lastViewport = Pair(c.bitmap.width, c.bitmap.height)
         lastThumb = Thumb.of(c.bitmap); thumbNow = c.thumbNow
@@ -1839,6 +1877,8 @@ class ReaderViewModel @Inject constructor(
         // Everything on screen was translated ahead of him: draw what the queue kept, and pay for nothing.
         val prepared = drawPrepared(c, cfg.engineId)
         if (prepared.complete) {
+            lastViewportCache = "prepared-overlay"
+            lastViewportRead = "served from prepared patches"
             val identity = identityOnScreen(c)
             c.bitmap.recycle()
             _screen.update { it.copy(working = false, error = null, failure = null) }
@@ -1858,6 +1898,9 @@ class ReaderViewModel @Inject constructor(
         val disc = StatusDiscSpec.rectIn(w, context.resources.displayMetrics.density)
         val roi = RegionOfInterest(include = c.images, exclude = c.overlays + disc, done = done)
         val bypass = bypassCacheOnce; bypassCacheOnce = false
+        lastViewportCache = if (bypass) "bypass" else "lookup"
+        val viewportStages = linkedMapOf<String, Long>()
+        var viewportStep = now()
         var failure: EngineFailure? = null
         regionNotes.clear()
         var decodedPatch = false
@@ -1866,6 +1909,11 @@ class ReaderViewModel @Inject constructor(
                 ImageSource.Native(c.bitmap), cfg, imageId = "screen", roi = roi, bypassCache = bypass,
                 // A private window's page is written to its own store, which the close deletes whole.
                 privatePage = privateWindow,
+                onStage = { stage ->
+                    val stamp = now()
+                    viewportStages[stage.name.lowercase()] = stamp - viewportStep
+                    viewportStep = stamp
+                },
                 // A cloud engine that stalls gives up here rather than after the HTTP read timeout under it.
                 timeoutMs = readerEngineTimeoutMs(cfg.engineId),
                 // What this app drew over the page is not the page: left out of the cache key, the same viewport hashes
@@ -1900,6 +1948,8 @@ class ReaderViewModel @Inject constructor(
             reanchor()
             result.fold(
                 onSuccess = { page ->
+                    lastViewportCache = when { bypass -> "bypass"; page.fromCache -> "hit"; else -> "miss" }
+                    lastViewportRead = "ms=${page.timingMs} regions=${page.regionCount} patches=${page.patchCount} skip=${page.skippedReason} stages=$viewportStages"
                     deferred = page.deferred.map { IntRect(c.scrollX + it.left, c.scrollY + it.top, c.scrollX + it.right, c.scrollY + it.bottom) }
                     deferredScale = c.scale
                     // A corrupt prepared patch can be recovered by drawing the viewport again. If the fallback
@@ -1951,6 +2001,7 @@ class ReaderViewModel @Inject constructor(
                     )
                 },
                 onFailure = { e ->
+                    lastViewportRead = "failure=${e.javaClass.simpleName} stages=$viewportStages"
                     val f = (e as? EngineException)?.failure
                     failure = f
                     prefetchWork.value = PrefetchWhy.PAGE_FAILED
@@ -2420,15 +2471,18 @@ class ReaderViewModel @Inject constructor(
      * rather than every prepared page.
      */
     private suspend fun insertPrepared(identity: String) {
-        val rect = imagePageRects[identity] ?: return
-        val patches = preparedPatches.get(identity) ?: return
-        if (patches.isEmpty()) return
+        val rect = imagePageRects[identity] ?: run { lastPlacement = "key=${reportImageKey(identity)} no-anchor"; return }
+        val patches = preparedPatches.get(identity) ?: run { lastPlacement = "key=${reportImageKey(identity)} not-in-store"; return }
+        if (patches.isEmpty()) { lastPlacement = "key=${reportImageKey(identity)} empty-patches"; return }
         val scrollY = _scroll.value.second
         val viewportH = lastViewport.second
         if (viewportH <= 0) return
         val scale = _zoom.value
         val range = protectedRange(scrollY, viewportH)
-        if (rect.bottom * scale <= range.top || rect.top * scale >= range.bottom) return
+        if (rect.bottom * scale <= range.top || rect.top * scale >= range.bottom) {
+            lastPlacement = "key=${reportImageKey(identity)} outside-window rect=$rect"
+            return
+        }
         val placed = _screen.value.patches.filter { it.prepared && it.anchor?.key == identity }.map { it.rectAt(scale) }.toSet()
         val chapter = _ui.value.url
         val view = web
@@ -2445,12 +2499,18 @@ class ReaderViewModel @Inject constructor(
                     prepared = true)
             }
         }
-        if (added.isEmpty() || web !== view || _ui.value.url != chapter || imagePageRects[identity] != rect ||
-            _scroll.value.second != scrollY || _zoom.value != scale || !_screen.value.active) return
+        val stillHere = web === view && _ui.value.url == chapter && imagePageRects[identity] == rect &&
+            _scroll.value.second == scrollY && _zoom.value == scale && _screen.value.active
+        if (!stillHere || added.isEmpty()) {
+            lastPlacement = "key=${reportImageKey(identity)} candidates=${patches.size} decoded=${added.size} stillHere=$stillHere"
+            return
+        }
         _screen.update { s ->
             val fresh = added.filter { candidate -> s.patches.none { it.duplicates(candidate, DUPLICATE_OVERLAP) } }
             if (fresh.isEmpty()) s else s.copy(patches = keepPatches(s.patches + fresh, scrollY, viewportH, scale))
         }
+        lastPlacement = "key=${reportImageKey(identity)} candidates=${patches.size} decoded=${added.size} " +
+            "retained=${_screen.value.patches.count { it.prepared && it.anchor?.key == identity }} rect=$rect"
     }
 
     private var bypassCacheOnce = false

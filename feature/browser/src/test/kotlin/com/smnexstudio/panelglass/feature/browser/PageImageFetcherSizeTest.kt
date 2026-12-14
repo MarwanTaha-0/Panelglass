@@ -76,6 +76,17 @@ class PageImageFetcherSizeTest {
     }
 
     @Test
+    fun shareableKeysRedactCredentialsButKeepExactEqualityCheckable() {
+        val first = "https://account:password@example.com/comic/01.jpg?signature=privatevalue#token"
+        val label = pageReportKey(first, "session")
+        assertEquals(label, pageReportKey(first, "session"))
+        org.junit.Assert.assertTrue(label.startsWith("https://example.com/comic/01.jpg?[redacted]#[redacted]#"))
+        org.junit.Assert.assertFalse(label.contains("password") || label.contains("privatevalue") || label.contains("token"))
+        org.junit.Assert.assertNotEquals(label, pageReportKey(first.replace("privatevalue", "rotated"), "session"))
+        org.junit.Assert.assertNotEquals(label, pageReportKey(first, "other-session"))
+    }
+
+    @Test
     fun aFetchedStripKeepsItsOwnBytesAfterAnotherImageIsFetched() = runBlocking {
         val site = server()
         fun strip(width: Int, color: Int): MockResponse {

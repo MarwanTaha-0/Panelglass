@@ -33,6 +33,10 @@ class PrepareAheadQueue(
 ) {
     private var chapter: String? = null
     private var job: Job? = null
+    internal data class Report(val active: String? = null, val pending: List<String> = emptyList(),
+        val done: Int = 0, val screens: Float = 0f, val stop: String = "none")
+    internal var report = Report()
+        private set
 
     /**
      * The pages the run in progress has not started yet, the one it is on first; empty when nothing is running.
@@ -88,6 +92,7 @@ class PrepareAheadQueue(
         this.chapter = chapter
         if (work.isEmpty()) return
         pending = work
+        report = Report(pending = work, stop = "running")
         job = scope.launch {
             var screens = 0f
             for ((index, identity) in work.withIndex()) {
@@ -95,18 +100,30 @@ class PrepareAheadQueue(
                 ensureActive()
                 // Per page, not once at the start: the phone can drop off Wi-Fi in the middle of a chapter, and the
                 // pages he has not reached yet are the ones that would be paid for out of his mobile data.
-                if (!allowed()) return@launch
+                if (!allowed()) {
+                    report = report.copy(active = null, stop = "disallowed")
+                    return@launch
+                }
                 // The budget gates starting a page, never finishing one: a page already begun is left as far as it got.
-                if (screens >= budgetScreens || index >= maxPages) break
-                screens += runCatching { translate(identity) }.getOrDefault(0f)
+                if (screens >= budgetScreens || index >= maxPages) {
+                    report = report.copy(active = null, stop = if (screens >= budgetScreens) "screen-budget" else "image-cap")
+                    break
+                }
+                report = report.copy(active = identity, pending = work.drop(index + 1))
+                val used = try { translate(identity) } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (e: Exception) { 0f }
+                screens += used
+                report = report.copy(active = null, screens = screens, done = index + 1)
             }
             ensureActive()
+            if (report.stop == "running") report = report.copy(stop = "window-finished")
             onFinished()
         }
     }
 
     /** Stops the run in progress, for leaving the chapter, leaving the site, or turning the setting off. */
     fun cancel() {
+        if (job?.isActive == true) report = report.copy(active = null, stop = "cancelled")
         job?.cancel()
         job = null
         chapter = null

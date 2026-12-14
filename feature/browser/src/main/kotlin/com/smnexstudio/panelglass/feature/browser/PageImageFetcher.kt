@@ -86,6 +86,9 @@ class PageImageFetcher(
         val width: Int,
         val height: Int,
         val refusal: String?,
+        val naturalWidth: Int = 0,
+        val naturalHeight: Int = 0,
+        val sample: Int = 0,
     )
 
     @Volatile
@@ -191,7 +194,7 @@ class PageImageFetcher(
                     Log.i(PREFETCH_LOG_TAG, "prefetch image status=${response.code}")
                     // What a refusal actually was: the status, the type and whatever body came with it, kept so a site
                     // that answers a fetch with a challenge page can be seen rather than inferred.
-                    val body = runCatching { response.body?.bytes() }.getOrNull()
+                    val body = runCatching { bytesWithin(response) }.getOrNull()
                     CompareDump.fetched(
                         body,
                         "url=$url\nstatus=${response.code}\ncontentType=${response.body?.contentType()}\n" +
@@ -208,12 +211,17 @@ class PageImageFetcher(
                     "url=$url\nstatus=${response.code}\ncontentType=$type\nbytes=${bytes.size}",
                 )
                 val decodeStart = System.currentTimeMillis()
-                val decoded = decodeWithin(bytes, maxSide)
+                var naturalWidth = 0
+                var naturalHeight = 0
+                var sample = 0
+                val decoded = decodeWithin(bytes, maxSide) { w, h, step ->
+                    naturalWidth = w; naturalHeight = h; sample = step
+                }
                 val decodeMs = System.currentTimeMillis() - decodeStart
                 if (decoded == null) refusal = "decode-failed"
                 lastTrace = FetchTrace(
                     url, response.code, type, bytes.size, fetchMs, decodeMs,
-                    decoded?.width ?: 0, decoded?.height ?: 0, refusal,
+                    decoded?.width ?: 0, decoded?.height ?: 0, refusal, naturalWidth, naturalHeight, sample,
                 )
                 return decoded?.let { FetchedImage(it, bytes) }
             }
@@ -293,12 +301,13 @@ class PageImageFetcher(
      * the reader was looking at upright, so the text found on it, and the lettering drawn over it, belonged to a page
      * turned a quarter turn away from the one on screen.
      */
-    private fun decodeWithin(bytes: ByteArray, maxSide: Int): Bitmap? {
+    private fun decodeWithin(bytes: ByteArray, maxSide: Int, boundsFound: (Int, Int, Int) -> Unit): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sample = 1
         while (bounds.outWidth / sample > maxSide || bounds.outHeight / sample > maxSide) sample *= 2
+        boundsFound(bounds.outWidth, bounds.outHeight, sample)
         val decoded = runCatching {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { d, _, _ ->
                 // Software, as everywhere else here: the pipeline reads these pixels and draws with them.
@@ -393,4 +402,20 @@ internal fun redirectHop(from: HttpUrl, to: HttpUrl): RedirectHop = when {
     from.isHttps && !to.isHttps -> RedirectHop.DOWNGRADE
     from.scheme == to.scheme && from.host == to.host && from.port == to.port -> RedirectHop.SAME_ORIGIN
     else -> RedirectHop.OTHER_ORIGIN
+}
+
+/** Never share URL userinfo, query/fragment contents, data or blob payloads, or opaque path segments verbatim. */
+internal fun pageReportKey(key: String?, salt: String): String {
+    if (key.isNullOrBlank()) return "none"
+    if (Regex("canvas#[0-9]{1,9}").matches(key)) return key
+    val fingerprint = java.security.MessageDigest.getInstance("SHA-256")
+        .digest((salt + "\u0000" + key).toByteArray()).take(6).joinToString("") { "%02x".format(it) }
+    val url = runCatching { java.net.URI(key) }.getOrNull()
+    if (url?.scheme !in setOf("http", "https") || url?.host == null) return "${identityScheme(key)}#$fingerprint"
+    val obscure = Regex("[A-Za-z0-9_-]{24,}")
+    val path = url.rawPath.orEmpty().split('/').joinToString("/") { segment ->
+        if (segment.contains('%') || segment.contains(';') || obscure.containsMatchIn(segment)) "[redacted]" else segment
+    }.take(220)
+    return "${url.scheme}://${url.host}$path" + (if (url.rawQuery != null) "?[redacted]" else "") +
+        (if (url.rawFragment != null) "#[redacted]" else "") + "#$fingerprint"
 }

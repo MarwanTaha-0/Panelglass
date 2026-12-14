@@ -129,6 +129,13 @@ class TranslationPipeline @Inject constructor(
     /** The reader's per-group translate cap ([STAGE_TIMEOUT_MS]); tests shorten it. */
     internal var stageTimeoutMs = STAGE_TIMEOUT_MS
 
+    /** Current size and generation, not the cache keys or page contents. */
+    suspend fun readerCacheReport(privateWindow: Boolean): String {
+        val store = if (privateWindow) privatePatches else patchCache
+        return "store=${if (privateWindow) "private" else "shared"} bytes=${store.sizeBytes()} " +
+            "cap=${store.maxBytes} generation=${store.generation()} pendingWrites=${writesInFlight.size}"
+    }
+
     suspend fun translate(
         source: ImageSource,
         cfg: TranslateConfig,

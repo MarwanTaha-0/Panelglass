@@ -72,6 +72,9 @@ internal class PreparedPages(private val budgetBytes: Long = BUDGET_BYTES) {
         }
     }
 
+    @Synchronized
+    internal fun report(): Triple<Int, Long, Int> = Triple(pages.size, bytes(), protected.size)
+
     private fun bytes(): Long = pages.values.sumOf { patches -> patches.sumOf { it.approxBytes() } }
 
     companion object {
