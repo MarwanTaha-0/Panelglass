@@ -90,7 +90,10 @@ suspend fun captureViewport(webView: WebView, patched: List<IntRect> = emptyList
     val layoutNow: suspend () -> ImageLayout? = {
         val s = webView.scale
         if (webView.width <= 0) null
-        else viewportMap(webView, s)?.let { ImageLayout(it.images, it.keys, webView.scrollX, webView.scrollY, s) }
+        else viewportMap(webView, s)?.let {
+            ImageLayout(it.images + it.nearby.map { pair -> pair.first }, it.keys + it.nearby.map { pair -> pair.second },
+                webView.scrollX, webView.scrollY, s)
+        }
     }
     val pendingNow: suspend () -> Int = { pendingCount(webView) }
     // What the viewport looks like now, small (patches included: the comparison masks them).
@@ -104,6 +107,7 @@ suspend fun captureViewport(webView: WebView, patched: List<IntRect> = emptyList
     val unpatched = unpatchedImages(images, patched)
     fun capture() = ViewportCapture(
         bitmap, scrollX, scrollY, scale, images, overlays, map.keys, layoutNow, map.pending, pendingNow, thumbNow, unpatched,
+        nearbyImages = map.nearby,
     )
     if (pixelCopy(webView, bitmap)) return capture()
     return runCatching { webView.draw(Canvas(bitmap)); capture() }.getOrElse { bitmap.recycle(); null }
@@ -143,7 +147,10 @@ private suspend fun pendingCount(webView: WebView): Int {
     return raw.trim().toIntOrNull() ?: 0
 }
 
-private class ViewportMap(val images: List<IntRect>, val keys: List<String>, val overlays: List<IntRect>, val pending: Int)
+private class ViewportMap(
+    val images: List<IntRect>, val keys: List<String>, val overlays: List<IntRect>, val pending: Int,
+    val nearby: List<Pair<IntRect, String>> = emptyList(),
+)
 
 private suspend fun viewportMap(webView: WebView, scale: Float): ViewportMap? {
     val none = ViewportMap(emptyList(), emptyList(), emptyList(), 0)
@@ -165,7 +172,7 @@ private suspend fun viewportMap(webView: WebView, scale: Float): ViewportMap? {
     }
     val images = rects("images"); val overlays = rects("overlays").map { it.first }; val pending = obj.optInt("pending", 0)
     android.util.Log.d("ScreenCapture", "viewport map: images=${images.size} overlays=${overlays.size} pending=$pending scale=$scale")
-    return ViewportMap(images.map { it.first }, images.map { it.second }, overlays, pending)
+    return ViewportMap(images.map { it.first }, images.map { it.second }, overlays, pending, rects("nearby"))
 }
 
 /**

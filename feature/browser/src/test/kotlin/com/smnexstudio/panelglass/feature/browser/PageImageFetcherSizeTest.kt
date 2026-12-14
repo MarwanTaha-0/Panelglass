@@ -1,10 +1,14 @@
 package com.smnexstudio.panelglass.feature.browser
 
+import android.graphics.Bitmap
+import android.graphics.Color
+import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -69,6 +73,38 @@ class PageImageFetcherSizeTest {
         val page = runBlocking { fetcher(maxBytes = PageImageFetcher.MAX_BYTES).fetch(site.url("/page.png").toString()) }
 
         assertNotNull("the cap must not refuse a real page", page)
+    }
+
+    @Test
+    fun aFetchedStripKeepsItsOwnBytesAfterAnotherImageIsFetched() = runBlocking {
+        val site = server()
+        fun strip(color: Int): MockResponse {
+            val bitmap = Bitmap.createBitmap(512, 4800, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(color)
+            val bytes = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+            bitmap.recycle()
+            return MockResponse().setBody(okio.Buffer().write(bytes)).addHeader("Content-Type", "image/png")
+        }
+        site.enqueue(strip(Color.RED))
+        site.enqueue(strip(Color.BLUE))
+        val fetcher = fetcher(maxBytes = PageImageFetcher.MAX_BYTES)
+        val first = checkNotNull(fetcher.fetchImage(site.url("/first.png").toString()))
+        val second = checkNotNull(fetcher.fetchImage(site.url("/second.png").toString()))
+        assertEquals(256, first.bitmap.width)
+        for ((image, expected) in listOf(first to Color.RED, second to Color.BLUE)) {
+            try {
+                checkNotNull(fetcher.strip(image)).use { strip ->
+                    assertEquals(3, strip.count)
+                    val tile = checkNotNull(strip.read(2))
+                    try {
+                        assertEquals(512, tile.width)
+                        assertEquals(704, tile.height)
+                        assertEquals(expected, tile.getPixel(10, 10))
+                    } finally { tile.recycle() }
+                }
+            } finally { image.bitmap.recycle() }
+        }
+        assertEquals("exactly one HTTP request per image", 2, site.requestCount)
     }
 
     private companion object {

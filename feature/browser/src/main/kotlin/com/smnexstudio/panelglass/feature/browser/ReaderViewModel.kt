@@ -106,6 +106,8 @@ class ViewportCapture(
      * read the same pixels again, which is why it is not started.
      */
     val unpatched: Int = 0,
+    /** Offscreen placement anchors only. Never used for viewport OCR, identity, or coverage. */
+    val nearbyImages: List<Pair<IntRect, String>> = emptyList(),
 )
 
 /**
@@ -149,10 +151,13 @@ internal fun anchoredPosition(anchor: Anchor, now: ImageLayout): Pair<Float, Flo
  * scrolls and while it is zoomed: [rectAt] is where it is drawn at a given zoom. A bitmap made at one zoom is only
  * scaled at another.
  */
-class ScreenPatch(val image: ImageBitmap, val left: Float, val top: Float, val width: Float, val height: Float, val anchor: Anchor? = null) {
+class ScreenPatch(
+    val image: ImageBitmap, val left: Float, val top: Float, val width: Float, val height: Float,
+    val anchor: Anchor? = null, val prepared: Boolean = false,
+) {
     val right: Float get() = left + width
     val bottom: Float get() = top + height
-    fun at(left: Float, top: Float) = ScreenPatch(image, left, top, width, height, anchor)
+    fun at(left: Float, top: Float) = ScreenPatch(image, left, top, width, height, anchor, prepared)
 
     /** Page (content) pixels at [scale], the WebView's zoom. */
     fun rectAt(scale: Float) = IntRect(
@@ -449,15 +454,6 @@ class ReaderViewModel @Inject constructor(
         file
     }.getOrNull()
     private val prefetchNetworkAllowed = MutableStateFlow(true)
-    val prefetchWhy: StateFlow<PrefetchWhy?> = combine(settings, prefetchNetworkAllowed, prefetchWork, _ui) { s, allowed, work, ui ->
-        when {
-            ui.url.isBlank() -> null
-            s.readerPrefetch <= 0 -> PrefetchWhy.OFF_IN_SETTINGS
-            !allowed -> PrefetchWhy.NETWORK
-            else -> work
-        }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
-
     private var prefetchPlan: Job? = null
     private var prefetchProof: Job? = null
     private data class PrefetchSample(
@@ -519,7 +515,7 @@ class ReaderViewModel @Inject constructor(
     private val offscreen by lazy { OffscreenRenderer(context) }
 
     /** A page image and where it came from, so the check can file the verdict for the path that drew it. */
-    private class PageImage(val bitmap: Bitmap, val drawnHidden: Boolean)
+    private class PageImage(val bitmap: Bitmap, val drawnHidden: Boolean, val fetched: PageImageFetcher.FetchedImage? = null)
 
     /**
      * Where a page image gets its cookies: the app's jar by default, the private window's own store while one is open.
@@ -633,7 +629,9 @@ class ReaderViewModel @Inject constructor(
      * below it in reading order, and the ones above last.
      */
     private var centreVisibleFrom: Float = 0f
-    private var fetchPreparedBitmap: suspend (String) -> Bitmap? = pageImages::fetch
+    private var fetchPreparedImage: suspend (String) -> PageImage? = { id ->
+        pageImages.fetchImage(id)?.let { PageImage(it.bitmap, drawnHidden = false, fetched = it) }
+    }
     private var renderPrepared: suspend (String, Int, Int) -> OffscreenRender? = { url, w, h ->
         // The same ad rules the page he is looking at runs under: a render that fetched what the visible page blocked
         // drew a different page, and comparing the two made the difference look like the site's answer.
@@ -653,7 +651,7 @@ class ReaderViewModel @Inject constructor(
 
     @VisibleForTesting
     internal fun setPreparedBitmapFetcherForTest(fetch: suspend (String) -> Bitmap?) {
-        fetchPreparedBitmap = fetch
+        fetchPreparedImage = { id -> fetch(id)?.let { PageImage(it, drawnHidden = false) } }
     }
 
     /** Set while a first-page check runs, so one page cannot start two of them. */
@@ -683,9 +681,6 @@ class ReaderViewModel @Inject constructor(
      */
     val aheadDone = MutableStateFlow(0)
     val aheadWanted = MutableStateFlow(0)
-
-    /** Prepared pages whose patches are actually placed on the page: what "ready" waits for. */
-    val aheadPlaced = MutableStateFlow(0)
 
     /** The chapter's page keys, kept across translations: the queue is re-aimed on every one of them. */
     private val chapterKeys = ChapterKeysCache()
@@ -748,7 +743,7 @@ class ReaderViewModel @Inject constructor(
                     if (whole.drewHidden) hiddenPrepared += identity
                     preparedPatches.put(identity, whole.patches)
                     // Placed where he will see them, not merely translated: "ready" waits for this.
-                    if (insertPrepared(identity)) aheadPlaced.value = aheadPlaced.value + 1
+                    insertPrepared(identity)
                     aheadDone.value = aheadDone.value + 1
                 }
                 // A page only partly read - the windows from where he is looking downward - is left out of the prepared
@@ -851,12 +846,17 @@ class ReaderViewModel @Inject constructor(
             prefetchWork.value = PrefetchWhy.CHECK_PENDING
             if (hiddenRequested) hiddenWindowTesting.value = key
             prefetchProof = viewModelScope.launch {
+                var fetchedForProof: PageImage? = null
                 try {
                     val proof = PrefetchCheck(
                         fetch = { id ->
-                            if (hiddenRequested) true else fetchPreparedBitmap(id)?.let { it.recycle(); true } ?: false
+                            if (hiddenRequested) true else fetchPreparedImage(id).also { fetchedForProof = it } != null
                         },
-                        translateWhole = { id -> translateWholePageWithSource(id, cfg, hiddenOnly = hiddenRequested, directOnly = !hiddenRequested).sources },
+                        translateWhole = { id ->
+                            val image = if (hiddenRequested) hiddenPageImage(id) else fetchedForProof.also { fetchedForProof = null }
+                            image?.let { translatePageImage(id, cfg, it, proofOnly = true) }
+                                ?.takeIf { it.translated }?.sources.orEmpty()
+                        },
                         // The comparison's own numbers, through the one logger that writes nothing in a private window.
                         log = { line -> noteGate(line) },
                         // Why the hidden side read nothing, so the report names the fact instead of one sentence for three.
@@ -925,6 +925,7 @@ class ReaderViewModel @Inject constructor(
                         }
                     }
                 } finally {
+                    fetchedForProof?.bitmap?.recycle()
                     if (hiddenRequested) hiddenWindowTesting.value = null
                 }
             }
@@ -958,6 +959,10 @@ class ReaderViewModel @Inject constructor(
             // Nothing found is the one answer that needs the extractor's own account: what it saw, and what it could
             // not look into. Without it the gate says "no images" and the cause is left to guesswork.
             if (pages.isEmpty()) extractorNotes = chapterPagesVerbose(view).orEmpty()
+            val below = if (at >= 0) pages.drop(at + 1).take(PrepareAheadQueue.MAX_PAGES).toSet() else emptySet()
+            for (identity in below) insertPrepared(identity)
+            if (web !== view || _ui.value.url != chapter || lastScrollAt != scrollAt) return@launch
+            readyBelow = below
             // Cached work does not restart the queue. It is not evidence that the bubbles were placed, either, so
             // leave an existing ready line alone or show no work status.
             val window = if (at >= 0) prepareAhead.pagesFrom(pages, current, limit) else emptyList()
@@ -969,7 +974,7 @@ class ReaderViewModel @Inject constructor(
                     // The page he is on counts: only when there is nothing to prepare from here on is it the end.
                     window.isEmpty() -> when {
                         at == pages.lastIndex -> PrefetchWhy.NO_PAGES_LEFT
-                        prefetchWork.value == PrefetchWhy.READY -> PrefetchWhy.READY
+                        hasPlacedBelow(below) -> PrefetchWhy.READY
                         else -> PrefetchWhy.IDLE
                     }
                     // Work is genuinely about to start: the queue begins on the first of these pages now.
@@ -983,7 +988,6 @@ class ReaderViewModel @Inject constructor(
                 // was prepared further down is kept, and the number he sees is about the pages in front of him.
                 aheadWanted.value = window.size
                 aheadDone.value = 0
-                aheadPlaced.value = 0
                 // The setting is a budget in screens: four screens is several short pages on one site and one or two
                 // long ones on another. It gates starting a page, never finishing one.
                 prepareAhead.start(
@@ -993,12 +997,25 @@ class ReaderViewModel @Inject constructor(
                         setGate(when {
                             at == pages.lastIndex && current in preparedPages -> PrefetchWhy.NO_PAGES_LEFT
                             prefetchWork.value == PrefetchWhy.PAGE_FAILED -> PrefetchWhy.PAGE_FAILED
-                            aheadPlaced.value > 0 -> PrefetchWhy.READY
+                            hasPlacedBelow(below) -> PrefetchWhy.READY
                             else -> PrefetchWhy.IDLE
                         })
                     },
                 )
             }
+        }
+    }
+
+    private fun hasPlacedBelow(below: Set<String>, screen: ScreenSession = _screen.value): Boolean {
+        val scrollY = _scroll.value.second
+        val viewportH = lastViewport.second
+        if (viewportH <= 0) return false
+        val range = protectedRange(scrollY, viewportH)
+        return screen.patches.any { patch ->
+            if (!patch.prepared) return@any false
+            val key = patch.anchor?.key
+            val rect = patch.rectAt(_zoom.value)
+            screen.active && key != null && key in below && rect.bottom > scrollY && rect.top < range.bottom
         }
     }
 
@@ -1152,88 +1169,79 @@ class ReaderViewModel @Inject constructor(
         val screens: Float = 1f,
     )
 
-    /**
-     * Reads a strip one full-width window at a time and joins what each window produced.
-     *
-     * Each window is a page of its own as far as the pipeline is concerned, so the lines come back in the order the
-     * windows were cut, which is reading order for a strip. No patches are kept: they are placed relative to the window
-     * they were read in, and placing them on the whole page would put them in the wrong place.
-     */
-    private suspend fun translateWholeTiles(identity: String, cfg: TranslateConfig, tiles: List<Bitmap>): WholePage {
+    /** Proof and queue use the same full-width windows and combine the same source lines in reading order. */
+    private suspend fun translateWholeTiles(
+        identity: String, cfg: TranslateConfig, strip: PageImageFetcher.Strip, proofOnly: Boolean,
+    ): WholePage {
         val lines = ArrayList<String>()
         val sources = ArrayList<String>()
         var timing = 0L
         var translated = true
-        val pageH = tiles.sumOf { it.height }.coerceAtLeast(1)
         val kept = ArrayList<Patch>()
-        // The page being prepared may not be evicted while its own windows are still arriving.
-        preparedPatches.protect(identity)
-        // The page he is standing on is read from where he is looking downward, and no further: a window above him is
-        // work for the next pass, when he scrolls up and his viewport says so. Any other page is read from its top, which
-        // is the order he will reach it in.
-        val tileH = tiles.firstOrNull()?.height?.coerceAtLeast(1) ?: 1
-        val firstVisible = if (identity == centreKey) {
-            ((centreVisibleFrom * pageH) / tileH).toInt().coerceIn(0, tiles.lastIndex)
-        } else {
-            0
+        val windowsDone = if (proofOnly) HashSet<Int>() else tilesDone.getOrPut(identity) { HashSet() }
+        if (!proofOnly) {
+            preparedPatches.protect(identity)
+            preparedPatches.get(identity)?.let(kept::addAll)
         }
-        val windowsDone = tilesDone.getOrPut(identity) { HashSet() }
-        val order = (firstVisible until tiles.size).filterNot { it in windowsDone }
-        val tops = IntArray(tiles.size)
-        var acc = 0
-        tiles.forEachIndexed { i, t -> tops[i] = acc; acc += t.height }
+        val firstVisible = if (identity == centreKey) {
+            ((centreVisibleFrom * strip.height) / PageImageFetcher.TILE_PX).toInt().coerceIn(0, strip.count - 1)
+        } else 0
+        var read = 0
         try {
-            for (index in order) {
-                val tile = tiles[index]
-                val tileTop = tops[index]
-                val tileHeight = tile.height
-                pipeline.translate(
-                    ImageSource.Native(tile), cfg, imageId = identity + "#tile" + index, privatePage = privateWindow,
-                ) { patch ->
-                    // Each patch as it renders, moved from the window's pixels into the whole page's percentages: the
-                    // windows are full width, so only the vertical position and height change.
-                    val ny = (tileTop + patch.yPct * tileHeight) / pageH
-                    val nh = patch.hPct * tileHeight / pageH
-                    val pixels = patch.image
-                    kept += if (pixels != null) {
-                        Patch(patch.xPct, ny, patch.wPct, nh, pixels) { patch.webp }
-                    } else {
-                        Patch(patch.xPct, ny, patch.wPct, nh, patch.webp)
+            for (index in firstVisible until strip.count) {
+                if (index in windowsDone) continue
+                // Own one tile at a time. If this window fails to decode, nothing marks it done or changes page height.
+                val tile = withContext(Dispatchers.IO) { strip.read(index) }
+                if (tile == null) {
+                    translated = false
+                    break
+                }
+                try {
+                    val tilePatches = ArrayList<Patch>()
+                    val result = pipeline.translate(
+                        ImageSource.Native(tile), cfg, imageId = "$identity#tile$index", privatePage = privateWindow,
+                    ) { patch ->
+                        if (!proofOnly) {
+                            val ny = (strip.top(index) * 100f + patch.yPct * tile.height) / strip.height
+                            val nh = patch.hPct * tile.height / strip.height
+                            val pixels = patch.image
+                            tilePatches += if (pixels == null) {
+                                Patch(patch.xPct, ny, patch.wPct, nh, patch.webp)
+                            } else Patch(patch.xPct, ny, patch.wPct, nh, pixels) { patch.webp }
+                        }
+                    }.getOrNull()
+                    if (result == null) {
+                        translated = false
+                        break
                     }
-                }.fold(
-                    onSuccess = { r ->
-                        timing += r.timingMs
-                        r.contextPairs.forEach { lines += it.translation; sources += it.source }
-                    },
-                    onFailure = { translated = false },
-                )
-                windowsDone += index
-                // What this window produced is readable now: the top of a long page does not wait for its bottom.
-                if (kept.isNotEmpty()) {
-                    preparedPatches.put(identity, kept.toList())
-                    // In place on the page now, if it is within the window he is heading into.
-                    insertPrepared(identity)
-                    if (identity == centreKey && screenJob?.isActive != true) settleViewport()
+                    read++
+                    timing += result.timingMs
+                    result.contextPairs.forEach { lines += it.translation; sources += it.source }
+                    windowsDone += index
+                    if (!proofOnly && tilePatches.isNotEmpty()) {
+                        kept += tilePatches
+                        preparedPatches.put(identity, kept.toList())
+                        insertPrepared(identity)
+                    }
+                } finally {
+                    tile.recycle()
                 }
             }
         } finally {
-            preparedPatches.release(identity)
-            tiles.forEach { runCatching { it.recycle() } }
+            if (!proofOnly) preparedPatches.release(identity)
         }
-        lastWholeRead = "strip tiles=" + tiles.size + " lines=" + lines.size + " chars=" + sources.sumOf { it.length }
+        lastWholeRead = "strip tiles=${strip.count} width=${strip.width} height=${strip.height} lines=${lines.size} chars=${sources.sumOf { it.length }}"
         lastWholePath = "direct-fetch-tiled"
-        lastWholeCause = if (lines.isEmpty()) {
-            "the engine read no lines from any of the " + tiles.size + " windows of the strip"
-        } else {
-            null
+        lastWholeCause = when {
+            !translated -> "the full-width strip read stopped at window ${firstVisible + read + 1}"
+            sources.none { it.isNotBlank() } && strip.width < PageImageFetcher.MIN_SHORT_SIDE ->
+                "the full-width strip is too small to read (${strip.width}px wide)"
+            sources.none { it.isNotBlank() } -> "the engine read no lines from $read full-width windows"
+            else -> null
         }
-        lastWholeStages = "tiles=" + tiles.size + " read=" + windowsDone.size + " total=" + timing
-        val viewportH = lastViewport.second.coerceAtLeast(1)
-        return WholePage(
-            lines, sources, false, emptyList(), translated,
-            complete = windowsDone.size >= tiles.size,
-            screens = pageH.toFloat() / viewportH,
-        )
+        lastWholeStages = "tiles=${strip.count} read=$read total=$timing"
+        return WholePage(lines, sources, false, kept, translated, complete = windowsDone.size == strip.count,
+            screens = strip.height.toFloat() / lastViewport.second.coerceAtLeast(1))
     }
 
     /** The identity's own entry in the page's image sizes, as one line: what the page says it drew. */
@@ -1253,34 +1261,33 @@ class ReaderViewModel @Inject constructor(
         return fallback ?: "none"
     }
 
-    /** Translates one page image whole, by identity, and returns the lines it produced in reading order. */
-    private suspend fun translateWholePage(identity: String, cfg: TranslateConfig): List<String> =
-        translateWholePageWithSource(identity, cfg).lines
-
-    /** [translateWholePage], with what the run produced: whether the image was drawn in a hidden window, its patches. */
     private suspend fun translateWholePageWithSource(
-        identity: String, cfg: TranslateConfig, hiddenOnly: Boolean = false, directOnly: Boolean = false,
+        identity: String, cfg: TranslateConfig, hiddenOnly: Boolean = false,
     ): WholePage {
-        // A webtoon strip is read window by window: sampled to one image its short side is too narrow to read at all.
-        // Only for an engine that does not bill per call: a window is one request, so a paid engine keeps one call per
-        // page rather than eight for a strip.
-        if (!hiddenOnly && !directOnly && !cfg.engineId.needsKey) {
-            val tiles = pageImages.stripTiles(identity)
-            if (tiles != null && tiles.size > 1) return translateWholeTiles(identity, cfg, tiles)
+        val image = (if (hiddenOnly) hiddenPageImage(identity) else pageImage(identity))
+            ?: return WholePage(emptyList(), emptyList(), false, emptyList(), false)
+        return translatePageImage(identity, cfg, image, proofOnly = false)
+    }
+
+    private suspend fun translatePageImage(
+        identity: String, cfg: TranslateConfig, image: PageImage, proofOnly: Boolean,
+    ): WholePage {
+        // Keep the existing single-request policy for keyed engines. Proof and queue otherwise use the same reader.
+        if (!cfg.engineId.needsKey) {
+            val strip = image.fetched?.let { pageImages.strip(it) }
+            if (strip != null) {
+                image.bitmap.recycle()
+                return strip.use { translateWholeTiles(identity, cfg, it, proofOnly) }
+            }
         }
-        val image = when {
-            hiddenOnly -> hiddenPageImage(identity)
-            directOnly -> fetchPreparedBitmap(identity)?.let { PageImage(it, drawnHidden = false) }
-            else -> pageImage(identity)
-        } ?: return WholePage(emptyList(), emptyList(), false, emptyList(), false)
         val bitmap = image.bitmap
         lastWholeCause = null
         lastWholeRead = "image " + bitmap.width + "x" + bitmap.height + (if (image.drawnHidden) " hidden" else " fetched")
         lastWholePath = if (image.drawnHidden) "hidden-window" else "direct-fetch"
         if (minOf(bitmap.width, bitmap.height) < PageImageFetcher.MIN_SHORT_SIDE) {
             // Its own cause, not "no text": at this width the lettering is gone before any recogniser sees it.
-            lastWholeCause = "the fetched image is only " + bitmap.width + "x" + bitmap.height + ", under " +
-                PageImageFetcher.MIN_SHORT_SIDE + " px on its short side"
+            lastWholeCause = "the " + (if (image.drawnHidden) "hidden" else "fetched") + " image is too small to read (" +
+                bitmap.width + "x" + bitmap.height + "; short side under " + PageImageFetcher.MIN_SHORT_SIDE + "px)"
         }
         return try {
             // The reader keeps the setting's own answer (Settings › Languages & notes › Sound effects). A private
@@ -1306,7 +1313,7 @@ class ReaderViewModel @Inject constructor(
                         " skip=" + (result.skippedReason?.name ?: "none")
                     // An engine that answered with no pairs is a different fact from a page with no text, and the check
                     // can no longer tell them apart by the time it reports: it is named here, where the answer is.
-                    if (result.contextPairs.isEmpty()) {
+                    if (result.contextPairs.none { it.source.isNotBlank() } && lastWholeCause == null) {
                         lastWholeCause = "the engine answered with no lines from " + lastWholeRead
                     }
                     WholePage(
@@ -1357,12 +1364,12 @@ class ReaderViewModel @Inject constructor(
 
     private suspend fun pageImage(identity: String): PageImage? {
         if (offscreenProvenHere()) hiddenPageImage(identity)?.let { return it }
-        val bitmap = fetchPreparedBitmap(identity)
-        if (bitmap == null) {
+        val image = fetchPreparedImage(identity)
+        if (image == null) {
             prefetchDetail.value = pageImages.refusal ?: "fetch-failed"
             lastWholeCause = "the image could not be decoded (" + (pageImages.refusal ?: "fetch-failed") + ")"
         }
-        return bitmap?.let { PageImage(it, drawnHidden = false) }
+        return image
     }
 
     /**
@@ -1517,6 +1524,17 @@ class ReaderViewModel @Inject constructor(
     /** The WebView's current zoom (`WebView.scale`); the overlay multiplies the patches' CSS pixels by it. */
     private val _zoom = MutableStateFlow(1f)
     val zoom: StateFlow<Float> = _zoom
+
+    private var readyBelow: Set<String> = emptySet()
+    val prefetchWhy: StateFlow<PrefetchWhy?> = combine(settings, prefetchNetworkAllowed, prefetchWork, _ui, _screen) { s, allowed, work, ui, screen ->
+        when {
+            ui.url.isBlank() -> null
+            s.readerPrefetch <= 0 -> PrefetchWhy.OFF_IN_SETTINGS
+            !allowed -> PrefetchWhy.NETWORK
+            work == PrefetchWhy.READY && !hasPlacedBelow(readyBelow, screen) -> PrefetchWhy.IDLE
+            else -> work
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private var capture: (suspend () -> ViewportCapture?)? = null
     private var screenJob: Job? = null
@@ -1713,20 +1731,20 @@ class ReaderViewModel @Inject constructor(
         _zoom.value = c.scale
         // Patches made for an earlier viewport go back onto their art before anything else looks at them, using the map
         // this capture already read: the walk the settle used to make for this is the one that is gone.
-        reanchor(captureLayout(c))
+        val layout = captureLayout(c)
+        reanchor(layout)
         // The image covering most of the screen, kept so a strip being prepared can tell whether it is the page he is
         // standing on, where on it he is looking, and redraw itself as its windows land.
         val centreImage = imageMostOnScreen(c)
         centreKey = centreImage?.key
         identityShare = centreImage?.share ?: -1f
-        imagePageRects = c.imageKeys.mapIndexedNotNull { i, key ->
-            val r = c.images.getOrNull(i) ?: return@mapIndexedNotNull null
-            if (key.isBlank()) return@mapIndexedNotNull null
+        imagePageRects = layout.images.zip(layout.keys).mapNotNull { (r, key) ->
+            if (key.isBlank()) return@mapNotNull null
             key to IntRect(
-                ((r.left + c.scrollX) / c.scale).roundToInt(),
-                ((r.top + c.scrollY) / c.scale).roundToInt(),
-                ((r.right + c.scrollX) / c.scale).roundToInt(),
-                ((r.bottom + c.scrollY) / c.scale).roundToInt(),
+                ((r.left + layout.scrollX) / layout.scale).roundToInt(),
+                ((r.top + layout.scrollY) / layout.scale).roundToInt(),
+                ((r.right + layout.scrollX) / layout.scale).roundToInt(),
+                ((r.bottom + layout.scrollY) / layout.scale).roundToInt(),
             )
         }.toMap()
         centreVisibleFrom = centreImage?.let { img ->
@@ -1789,6 +1807,7 @@ class ReaderViewModel @Inject constructor(
                     val dup = s.patches.any { sp.duplicates(it, DUPLICATE_OVERLAP) }
                     android.util.Log.d("ScreenSession", "patch ${sp.left},${sp.top} ${sp.width}x${sp.height} scroll=${c.scrollX},${c.scrollY} dup=$dup")
                     if (dup) s
+                    else if (s.patches.any { it.prepared && it.duplicates(sp, DUPLICATE_OVERLAP) }) s
                     else s.copy(patches = keepPatches(s.patches.filter { !it.duplicates(sp, DUPLICATE_OVERLAP) } + sp, c.scrollY, h, c.scale))
                 }
             }
@@ -1858,7 +1877,10 @@ class ReaderViewModel @Inject constructor(
     }
 
     /** Where the page's images were when [c] was taken: the re-anchor's input, without a second walk of the document. */
-    private fun captureLayout(c: ViewportCapture) = ImageLayout(c.images, c.imageKeys, c.scrollX, c.scrollY, c.scale)
+    private fun captureLayout(c: ViewportCapture) = ImageLayout(
+        c.images + c.nearbyImages.map { it.first }, c.imageKeys + c.nearbyImages.map { it.second },
+        c.scrollX, c.scrollY, c.scale,
+    )
 
     private data class PreparedDraw(val complete: Boolean, val failure: EngineFailure? = null)
 
@@ -1901,6 +1923,7 @@ class ReaderViewModel @Inject constructor(
                     width = rect.width / c.scale,
                     height = rect.height / c.scale,
                     anchor = Anchor(key, (rect.left - image.left) / c.scale, (rect.top - image.top) / c.scale),
+                    prepared = true,
                 )
             }
         }
@@ -2311,37 +2334,38 @@ class ReaderViewModel @Inject constructor(
      * the prepared store and is inserted when he comes near it, so the screen list holds a bounded window around him
      * rather than every prepared page.
      */
-    private suspend fun insertPrepared(identity: String): Boolean {
-        val rect = imagePageRects[identity] ?: return false
-        val patches = preparedPatches.get(identity) ?: return false
-        if (patches.isEmpty()) return false
-        val (scrollX, scrollY) = _scroll.value
+    private suspend fun insertPrepared(identity: String) {
+        val rect = imagePageRects[identity] ?: return
+        val patches = preparedPatches.get(identity) ?: return
+        if (patches.isEmpty()) return
+        val scrollY = _scroll.value.second
         val viewportH = lastViewport.second
-        if (viewportH <= 0) return false
+        if (viewportH <= 0) return
         val scale = _zoom.value
-        val w = protectedRange(scrollY, viewportH)
-        if (rect.bottom < w.top || rect.top > w.bottom) return false
+        val range = protectedRange(scrollY, viewportH)
+        if (rect.bottom * scale <= range.top || rect.top * scale >= range.bottom) return
+        val placed = _screen.value.patches.filter { it.prepared && it.anchor?.key == identity }.map { it.rectAt(scale) }.toSet()
+        val chapter = _ui.value.url
+        val view = web
         val added = withContext(Dispatchers.Default) {
             patches.mapNotNull { patch ->
+                val box = preparedRect(patch, rect)
+                if (box.bottom * scale <= range.top || box.top * scale >= range.bottom) return@mapNotNull null
+                val scaledBox = IntRect((box.left * scale).roundToInt(), (box.top * scale).roundToInt(),
+                    (box.right * scale).roundToInt(), (box.bottom * scale).roundToInt())
+                if (scaledBox in placed) return@mapNotNull null
                 val pixels = decodePatch(patch) ?: return@mapNotNull null
-                val left = rect.left + patch.xPct * rect.width
-                val top = rect.top + patch.yPct * rect.height
-                val pw = patch.wPct * rect.width
-                val ph = patch.hPct * rect.height
-                ScreenPatch(
-                    pixels, left / scale, top / scale, pw / scale, ph / scale,
-                    anchor = Anchor(identity, left / scale - rect.left / scale, top / scale - rect.top / scale),
-                )
+                ScreenPatch(pixels, box.left.toFloat(), box.top.toFloat(), box.width.toFloat(), box.height.toFloat(),
+                    anchor = Anchor(identity, (box.left - rect.left).toFloat(), (box.top - rect.top).toFloat()),
+                    prepared = true)
             }
         }
-        if (added.isEmpty()) return false
+        if (added.isEmpty() || web !== view || _ui.value.url != chapter || imagePageRects[identity] != rect ||
+            _scroll.value.second != scrollY || _zoom.value != scale || !_screen.value.active) return
         _screen.update { s ->
-            val fresh = added.filter { a -> s.patches.none { it.duplicates(a, DUPLICATE_OVERLAP) } }
-            if (fresh.isEmpty()) s
-            else s.copy(patches = keepPatches(s.patches + fresh, scrollY, viewportH, scale))
+            val fresh = added.filter { candidate -> s.patches.none { it.duplicates(candidate, DUPLICATE_OVERLAP) } }
+            if (fresh.isEmpty()) s else s.copy(patches = keepPatches(s.patches + fresh, scrollY, viewportH, scale))
         }
-        android.util.Log.d("ScreenSession", "prepared page inserted ahead: ${added.size} patch(es)")
-        return true
     }
 
     private var bypassCacheOnce = false

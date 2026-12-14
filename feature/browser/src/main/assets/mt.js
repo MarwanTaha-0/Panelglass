@@ -312,7 +312,7 @@
       var vv = window.visualViewport;
       var ox = vv ? vv.offsetLeft : 0, oy = vv ? vv.offsetTop : 0;
       var vw = vv ? vv.width : window.innerWidth, vh = vv ? vv.height : window.innerHeight;
-      var images = [], overlays = [], artEls = [], pending = 0;
+      var images = [], nearby = [], overlays = [], artEls = [], pending = 0;
       function rect(r, key) {
         var o = { x: Math.round(r.left - ox), y: Math.round(r.top - oy), w: Math.round(r.width), h: Math.round(r.height) };
         if (key) o.k = key;
@@ -365,6 +365,9 @@
             images.push(rect(r, key)); artEls.push(media[i]);
             // A page still downloading is painted partly or not at all: capturing it reads half a caption.
             if (media[i].tagName === 'IMG' && !(media[i].complete && media[i].naturalWidth > 0)) pending++;
+          } else if (r.width >= 96 && r.height >= 96 && r.right > ox && r.left < ox + vw &&
+                     r.bottom > oy - vh && r.top < oy + 3 * vh) {
+            nearby.push(rect(r, key));
           }
         }
         // Controls floating over the art are small and drawn; full-size fixed wrappers (ad slots, drawers,
@@ -393,7 +396,7 @@
           }
         }
       } catch (e) {}
-      return stringify({ images: images, overlays: overlays, pending: pending });
+      return stringify({ images: images, nearby: nearby, overlays: overlays, pending: pending });
     }
   }) });
 })();

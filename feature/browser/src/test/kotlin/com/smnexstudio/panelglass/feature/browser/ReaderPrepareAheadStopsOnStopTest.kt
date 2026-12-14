@@ -154,16 +154,19 @@ class ReaderPrepareAheadStopsOnStopTest {
         val rendered = mutableListOf<String>()
         var directFetches = 0
         val letProofFinish = CompletableDeferred<Unit>()
+        val letNextFinish = CompletableDeferred<Unit>()
         vm.setPreparedBitmapFetcherForTest { directFetches++; null }
         vm.setPreparedRendererForTest { address, _, _ ->
             rendered += address
-            if (address == pages[0]) letProofFinish.await()
+            if (address == pages[0]) letProofFinish.await() else letNextFinish.await()
             OffscreenRender(readerBubblePage(600, 900, Color.rgb(160, 160, 160)), "visible", "image")
         }
         val view = ChapterPagesWebView(context, pages).apply { layout(0, 0, 600, 900) }
         vm.attach(view, url)
         pumpUntil("reader configuration") { vm.ui.value.config?.engineId == EngineId.QWEN15_LOCAL }
-        vm.startScreen { capture(pages[0]) }
+        vm.startScreen {
+            capture(pages[0], nearby = listOf(IntRect(0, 900, 600, 1800) to pages[1]))
+        }
         pumpUntil("the offer for the no-fetch site") { vm.prefetchWhy.value == PrefetchWhy.CANNOT_FETCH }
         vm.askHiddenWindow()
         pumpUntil("hidden proof to start or report failure") {
@@ -174,10 +177,20 @@ class ReaderPrepareAheadStopsOnStopTest {
             "offers=${vm.hiddenWindowOffer()}, engineCalls=${rig.runner.calls}", listOf(pages[0]), rendered)
         assertEquals(PrefetchWhy.CHECK_PENDING, vm.prefetchWhy.value)
         letProofFinish.complete(Unit)
+        pumpUntil("the next image to start while the current image is already prepared") { rendered.size == 3 }
+        assertTrue("current image alone must not announce ready", vm.prefetchWhy.value != PrefetchWhy.READY)
+        assertTrue(vm.screen.value.patches.none { it.anchor?.key == pages[1] })
+        letNextFinish.complete(Unit)
         pumpUntil("the next page to be prepared without scrolling again") {
             // The first image proves the renderer, then the queue starts on that same image and continues.
             rendered == listOf(pages[0], pages[0], pages[1]) && vm.prefetchWhy.value == PrefetchWhy.READY
         }
+        val placed = vm.screen.value.patches.filter { it.prepared && it.anchor?.key == pages[1] }
+        assertTrue("a real next-page bubble must be in the overlay", placed.isNotEmpty())
+        assertTrue("the next-page patch is drawn within that image", placed.all {
+            val r = it.rectAt(1f)
+            r.left >= 0 && r.right <= 600 && r.top >= 900 && r.bottom <= 1800
+        })
         // One direct fetch, and it is the live check the reader owes a site that carries a stored "nothing to fetch":
         // that record no longer stands in for a measurement. The preparation itself uses none, which is what this test
         // is about: the page after this one is drawn in the hidden window, not fetched.
@@ -217,13 +230,14 @@ class ReaderPrepareAheadStopsOnStopTest {
     }
 
     /** The screen's snapshot of the viewport: one page image filling it, and the address that image has on the page. */
-    private fun capture(identity: String) = ViewportCapture(
+    private fun capture(identity: String, nearby: List<Pair<IntRect, String>> = emptyList()) = ViewportCapture(
         bitmap = readerBubblePage(600, 900),
         scrollX = 0,
         scrollY = 0,
         scale = 1f,
         images = listOf(IntRect(0, 0, 600, 900)),
         imageKeys = listOf(identity),
+        nearbyImages = nearby,
     )
 
     /**

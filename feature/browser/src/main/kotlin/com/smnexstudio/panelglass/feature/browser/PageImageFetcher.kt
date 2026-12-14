@@ -102,24 +102,16 @@ class PageImageFetcher(
     var lastHeaders: List<String> = emptyList()
         private set
 
-    /** The bytes of the last successful fetch, kept so a strip can be read in windows instead of shrunk to nothing. */
-    @Volatile
-    private var lastBytes: ByteArray? = null
-    @Volatile
-    private var lastBytesUrl: String? = null
+    /** The bounded decode and encoded bytes from one response, owned by the caller. */
+    internal class FetchedImage(val bitmap: Bitmap, val encoded: ByteArray)
 
-    suspend fun fetch(identity: String): Bitmap? {
+    suspend fun fetch(identity: String): Bitmap? = fetchImage(identity)?.bitmap
+
+    internal suspend fun fetchImage(identity: String): FetchedImage? {
         refusal = null
         val url = pageImageUrl(identity) ?: return null
-        // The same address twice in one check costs one download, not two: the bytes are the same bytes.
-        lastBytes?.takeIf { lastBytesUrl == url }?.let { cached ->
-            val decoded = decodeWithin(cached, maxSide)
-            lastTrace = lastTrace?.copy(width = decoded?.width ?: 0, height = decoded?.height ?: 0)
-            return decoded
-        }
         return withContext(Dispatchers.IO) {
-            // A cancellation is the reader being left, not a page that could not be fetched: reported as a failed fetch
-            // it became evidence against the site, and a site is filed on that evidence.
+            // Cancellation is not evidence that a site refused the fetch.
             try {
                 get(url)
             } catch (e: CancellationException) {
@@ -139,7 +131,7 @@ class PageImageFetcher(
      * follows without it: the bytes are still worth having, and the cookies are not the target's to see. A hop from
      * https down to plain http is not followed at all, because everything after it would be readable on the wire.
      */
-    private fun get(url: String): Bitmap? {
+    private fun get(url: String): FetchedImage? {
         var target: HttpUrl = url.toHttpUrlOrNull() ?: return null
         var credentialed = true
         repeat(MAX_REDIRECTS + 1) {
@@ -209,8 +201,6 @@ class PageImageFetcher(
                 }
                 val transferStart = System.currentTimeMillis()
                 val bytes = bytesWithin(response) ?: return null
-                lastBytes = bytes
-                lastBytesUrl = url
                 val fetchMs = System.currentTimeMillis() - transferStart
                 val type = response.body?.contentType()?.toString().orEmpty()
                 CompareDump.fetched(
@@ -225,7 +215,7 @@ class PageImageFetcher(
                     url, response.code, type, bytes.size, fetchMs, decodeMs,
                     decoded?.width ?: 0, decoded?.height ?: 0, refusal,
                 )
-                return decoded
+                return decoded?.let { FetchedImage(it, bytes) }
             }
         }
         refusal = "too-many-redirects"
@@ -265,44 +255,34 @@ class PageImageFetcher(
         return out.toByteArray()
     }
 
-    /**
-     * The page image cut into full-width vertical windows, or null when it is not a strip that needs them.
-     *
-     * A webtoon page is often a single 900 x 16000 strip. Sampled to fit [maxSide] on its long side it becomes 225 px
-     * wide, and at 225 px there is no lettering left for the recogniser to read: the report said "the page image had no
-     * text" about an image whose text was simply no longer there. At full size the same strip is tens of megabytes, so
-     * the honest way to read it is a window at a time, at full width.
-     */
-    suspend fun stripTiles(identity: String, tilePx: Int = TILE_PX): List<Bitmap>? = withContext(Dispatchers.IO) {
-        val url = pageImageUrl(identity) ?: return@withContext null
-        val known = lastTrace?.takeIf { it.url == url && it.width > 0 && it.height > 0 }
-        // A page whose short side survived the decode is not a strip: no download and no windows for it.
-        known?.let {
-            val short = minOf(it.width, it.height)
-            val long = maxOf(it.width, it.height)
-            if (short > MIN_SHORT_SIDE || long <= 4 * short) return@withContext null
+    /** A reader scoped to one response. Hold at most one decoded window at a time. */
+    internal class Strip internal constructor(private val decoder: BitmapRegionDecoder) : AutoCloseable {
+        val width = decoder.width
+        val height = decoder.height
+        val count = (height - 1) / TILE_PX + 1
+        fun top(index: Int): Int = index * TILE_PX
+        fun read(index: Int): Bitmap? {
+            val top = top(index)
+            return runCatching {
+                decoder.decodeRegion(Rect(0, top, width, minOf(height, top + TILE_PX)), BitmapFactory.Options())
+            }.getOrNull()
         }
-        val bytes = lastBytes?.takeIf { lastBytesUrl == url } ?: return@withContext null
+        override fun close() = decoder.recycle()
+    }
+
+    /** Only a tall strip whose bounded decode is too narrow needs full-width windows. */
+    internal fun strip(image: FetchedImage): Strip? {
+        val width = image.bitmap.width
+        val height = image.bitmap.height
+        if (width >= MIN_SHORT_SIDE || height <= 4 * width) return null
+        val bytes = image.encoded
         val decoder = runCatching { BitmapRegionDecoder.newInstance(bytes, 0, bytes.size, false) }.getOrNull()
-            ?: return@withContext null
-        try {
-            val width = decoder.width
-            val height = decoder.height
-            if (width <= 0 || height <= 0 || height <= tilePx) return@withContext null
-            val out = ArrayList<Bitmap>()
-            var top = 0
-            while (top < height) {
-                val h = minOf(tilePx, height - top)
-                val region = runCatching {
-                    decoder.decodeRegion(Rect(0, top, width, top + h), BitmapFactory.Options())
-                }.getOrNull() ?: break
-                out += region
-                top += h
-            }
-            out.ifEmpty { null }
-        } finally {
+            ?: return null
+        if (decoder.width <= 0 || decoder.height <= TILE_PX || decoder.height <= 4L * decoder.width) {
             decoder.recycle()
+            return null
         }
+        return Strip(decoder)
     }
 
     /**
