@@ -901,6 +901,8 @@
     <string name="prefetch_live_hidden_failed">หน้าต่างที่ซ่อนไม่สามารถเตรียมรูปภาพในเว็บไซต์นี้ได้</string>
     <string name="prefetch_live_failed">ไม่สามารถเตรียมหน้าให้พร้อมใช้ได้</string>
     <string name="prefetch_live_ready">หน้าถัดไปพร้อมแล้ว</string>
+    <string name="prefetch_live_queued">Pages ahead are queued.</string>
+    <string name="prefetch_ahead_count">%1$d of %2$d pages ready</string>
     <string name="mihon_empty">โฟลเดอร์นี้ไม่มีซีรีส์ โปรดเลือกโฟลเดอร์ที่มี local/ และ downloads/</string>
     <string name="mihon_refresh">อ่านใหม่</string>
     <string name="mihon_no_number">ไม่มีหมายเลข</string>

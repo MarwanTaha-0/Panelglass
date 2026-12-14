@@ -917,6 +917,8 @@
     <string name="prefetch_live_hidden_failed">A janela oculta não conseguiu preparar imagens deste site.</string>
     <string name="prefetch_live_failed">Não foi possível preparar a página para utilização.</string>
     <string name="prefetch_live_ready">As próximas páginas estão prontas.</string>
+    <string name="prefetch_live_queued">Pages ahead are queued.</string>
+    <string name="prefetch_ahead_count">%1$d of %2$d pages ready</string>
     <string name="mihon_empty">Nenhuma série nesta pasta. Escolha a que tem local/ e downloads/.</string>
     <string name="mihon_refresh">Varrer de novo</string>
     <string name="mihon_no_number">Sem número</string>

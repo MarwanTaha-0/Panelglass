@@ -157,6 +157,7 @@ private fun prefetchWhyText(why: PrefetchWhy): Int = when (why) {
     PrefetchWhy.HIDDEN_FAILED -> UiR.string.prefetch_live_hidden_failed
     PrefetchWhy.PAGE_FAILED -> UiR.string.prefetch_live_failed
     PrefetchWhy.READY -> UiR.string.prefetch_live_ready
+    PrefetchWhy.QUEUED -> UiR.string.prefetch_live_queued
 }
 
 @Composable
@@ -270,6 +271,10 @@ fun ReaderScreen(
     // at the top of the screen recomposed the whole reader on every one of them. The patch layer reads them itself.
     val hiddenServed by vm.hiddenServed.collectAsStateWithLifecycle()
     val prefetchWhy by vm.prefetchWhy.collectAsStateWithLifecycle()
+    // How far the queue has got, for the count beside the line: read here because it is a plain pair of numbers, not a
+    // per-patch state that would recompose the reader.
+    val aheadDone by vm.aheadDone.collectAsStateWithLifecycle()
+    val aheadWanted by vm.aheadWanted.collectAsStateWithLifecycle()
     // The measured reason behind that sentence when there is one: the identity's scheme, or the status a refused fetch
     // came back with. The sentence is the same for all of them, and they need different fixes.
     val prefetchDetail by vm.prefetchDetail.collectAsStateWithLifecycle()
@@ -640,8 +645,17 @@ fun ReaderScreen(
         // for a page the reader knows, and no page address at all - the state that used to look exactly like a broken
         // feature, because every gate below reads that address and does nothing without it.
         val whyLine = when {
-            prefetchWhy != null -> stringResource(prefetchWhyText(prefetchWhy!!)) +
-                (prefetchDetail?.let { d -> " ($d)" } ?: "")
+            prefetchWhy != null -> {
+                val base = stringResource(prefetchWhyText(prefetchWhy!!))
+                // While the queue works, how far it has got: "1 of 4 pages ready" is a promise the bar can keep, and
+                // "Pages ahead are ready" is kept for the moment the count reaches what was asked for.
+                val count = when (prefetchWhy) {
+                    PrefetchWhy.QUEUED, PrefetchWhy.PREPARING ->
+                        " · " + stringResource(UiR.string.prefetch_ahead_count, aheadDone, aheadWanted)
+                    else -> ""
+                }
+                base + count + (prefetchDetail?.let { d -> " ($d)" } ?: "")
+            }
             ui.url.isBlank() -> stringResource(UiR.string.prefetch_no_page)
             else -> stringResource(UiR.string.prefetch_no_state)
         }

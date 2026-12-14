@@ -624,6 +624,15 @@ class ReaderViewModel @Inject constructor(
      */
     private val preparedPatches = PreparedPages()
 
+    /**
+     * How many pages the run in progress has finished, and how many it set out to prepare at the position he is at.
+     *
+     * "Pages ahead are ready" was said after each page, so one prepared page of four read as the whole window being
+     * ready. The bar shows these two numbers while the queue works, and READY is only said when they meet.
+     */
+    val aheadDone = MutableStateFlow(0)
+    val aheadWanted = MutableStateFlow(0)
+
     /** The chapter's page keys, kept across translations: the queue is re-aimed on every one of them. */
     private val chapterKeys = ChapterKeysCache()
 
@@ -677,14 +686,23 @@ class ReaderViewModel @Inject constructor(
             val cfg = checkNotNull(prepareAheadCfg)
             awaitViewportQuiet()
             if (prefetchMayRunNow() && settings.value.readerPrefetch > 0) {
+                // Queued, not preparing: this page's turn has come but the screen has not gone quiet yet, and the bar
+                // must not claim work that has not started.
+                prefetchWork.value = PrefetchWhy.QUEUED
+                awaitViewportQuiet()
                 prefetchWork.value = PrefetchWhy.PREPARING
                 val whole = translateWholePageWithSource(identity, cfg, hiddenOnly = prepareAheadHiddenOnly)
                 if (whole.translated) {
                     preparedPages += identity
                     if (whole.drewHidden) hiddenPrepared += identity
                     preparedPatches.put(identity, whole.patches)
+                    aheadDone.value = aheadDone.value + 1
                 }
-                prefetchWork.value = if (whole.translated) PrefetchWhy.READY else PrefetchWhy.PAGE_FAILED
+                prefetchWork.value = when {
+                    !whole.translated -> PrefetchWhy.PAGE_FAILED
+                    aheadDone.value >= aheadWanted.value -> PrefetchWhy.READY
+                    else -> PrefetchWhy.QUEUED
+                }
             } else {
                 refreshPrefetchNetwork()
             }
@@ -897,7 +915,12 @@ class ReaderViewModel @Inject constructor(
             if (prefetchWork.value == PrefetchWhy.WAITING_FOR_SCROLL) {
                 prepareAheadCfg = cfg
                 prepareAheadHiddenOnly = hiddenOnly
+                // The count is against the position he is at now, so a scroll that re-aims the queue restarts it: what
+                // was prepared further down is kept, and the number he sees is about the pages in front of him.
+                aheadWanted.value = prepareAhead.pagesBelow(pages, current, limit).size
+                aheadDone.value = 0
                 prepareAhead.start(viewModelScope, chapter, pages, current, limit)
+                if (aheadWanted.value > 0) prefetchWork.value = PrefetchWhy.QUEUED
             }
         }
     }
