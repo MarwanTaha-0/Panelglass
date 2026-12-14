@@ -71,6 +71,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import kotlin.coroutines.resume
 import android.webkit.CookieManager
+import com.smnexstudio.panelglass.core.model.MemoryPrefetchRecord
 import com.smnexstudio.panelglass.core.model.PrefetchRecord
 import com.smnexstudio.panelglass.core.model.PrefetchVerdict
 import com.smnexstudio.panelglass.core.model.prefetchCannotFetch
@@ -295,11 +296,19 @@ class ReaderViewModel @Inject constructor(
     val settings: StateFlow<Settings> = settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
 
     /**
-     * The record this window files its prepare-ahead checks in. A normal window writes to the store, so a site checked
-     * once stays checked; the reader has no private window yet, and [MemoryPrefetchRecord] is what it will get when it
-     * has one, since a private window must leave nothing behind.
+     * The record a private window files its prepare-ahead checks in: this object, and nothing else.
+     *
+     * Set when the window is attached and dropped with the window. It is what lets a private window prepare the pages
+     * ahead at all without leaving a trace: every verdict it reaches lives here and dies with the reader, and nothing
+     * about the session reaches the store, the settings or the disk.
      */
-    private val prefetchRecord: PrefetchRecord = StoredPrefetchRecord(
+    private var privateRecord: PrefetchRecord? = null
+
+    /**
+     * The record this window files its prepare-ahead checks in. A normal window writes to the store, so a site checked
+     * once stays checked; a private window reads and writes [privateRecord] instead.
+     */
+    private val storedRecord: PrefetchRecord = StoredPrefetchRecord(
         checks = { settings.value.prefetchChecks },
         // What the gate learns about a host is a write like any other, so a private window teaches the app nothing.
         save = { host, engine, scale, agrees ->
@@ -313,9 +322,13 @@ class ReaderViewModel @Inject constructor(
         },
     )
 
+    private val prefetchRecord: PrefetchRecord get() = privateRecord ?: storedRecord
+
     /**
-     * Why prepare-ahead is not preparing anything, for the line under the reader's bar; null in a private window, which
-     * prepares nothing by design and needs no explanation.
+     * Why prepare-ahead is not preparing anything, for the line under the reader's bar.
+     *
+     * A private window prepares now, and says what it is doing there like any other window: the line is how he knows it
+     * is working, and a window that stayed silent about its own work was read as a broken feature.
      */
     private val prefetchWork = MutableStateFlow(PrefetchWhy.START_TRANSLATION)
 
@@ -328,7 +341,7 @@ class ReaderViewModel @Inject constructor(
     private val prefetchNetworkAllowed = MutableStateFlow(true)
     val prefetchWhy: StateFlow<PrefetchWhy?> = combine(settings, prefetchNetworkAllowed, prefetchWork, _ui) { s, allowed, work, ui ->
         when {
-            privateWindow || ui.url.isBlank() -> null
+            ui.url.isBlank() -> null
             s.readerPrefetch <= 0 -> PrefetchWhy.OFF_IN_SETTINGS
             !allowed -> PrefetchWhy.NETWORK
             else -> work
@@ -348,7 +361,19 @@ class ReaderViewModel @Inject constructor(
      */
     private fun gateSays(why: PrefetchWhy, host: String) {
         prefetchWork.value = why
-        android.util.Log.i(PREFETCH_LOG_TAG, "gate ${why.name} host=$host")
+        noteGate("gate ${why.name} host=$host")
+    }
+
+    /**
+     * One prepare-ahead line, or nothing at all in a private window.
+     *
+     * The log outlives the window, so a line written there is data about the private session that survives it. He asked
+     * for nothing about the window to be kept, so the log path is part of that promise and not a separate nicety: in a
+     * private window nothing is written, rather than written without the host.
+     */
+    private fun noteGate(line: String) {
+        if (privateWindow) return
+        android.util.Log.i(PREFETCH_LOG_TAG, line)
     }
 
     /** Local connectivity snapshot only; no network request. The UI calls it while the reader is visible. */
@@ -408,7 +433,13 @@ class ReaderViewModel @Inject constructor(
     private var renderPrepared: suspend (String, Int, Int) -> OffscreenRender? = { url, w, h ->
         // The same ad rules the page he is looking at runs under: a render that fetched what the visible page blocked
         // drew a different page, and comparing the two made the difference look like the site's answer.
-        offscreen.render(url, w, h, adBlockEnabled = client.adBlockEnabled, blockList = client.blockList)
+        offscreen.render(
+            url, w, h,
+            adBlockEnabled = client.adBlockEnabled,
+            blockList = client.blockList,
+            // A private window writes no prepare-ahead line at all: the log outlives the window.
+            log = !privateWindow,
+        )
     }
 
     @VisibleForTesting
@@ -531,13 +562,13 @@ class ReaderViewModel @Inject constructor(
     ) {
         // The two gates that leave the line as it was, said out loud: a reader that prepares nothing and explains
         // nothing has to be answerable from a phone log, and these are the only two ways in that say nothing.
-        if (privateWindow || scanRunning || pageText.hidden.value) {
-            android.util.Log.i(PREFETCH_LOG_TAG, "gate SKIPPED private=$privateWindow scan=$scanRunning pageText=${pageText.hidden.value}")
+        if (scanRunning || pageText.hidden.value) {
+            noteGate("gate SKIPPED scan=$scanRunning pageText=${pageText.hidden.value}")
             return
         }
         refreshPrefetchNetwork()
         if (settings.value.readerPrefetch <= 0 || !prefetchNetworkAllowed.value) {
-            android.util.Log.i(PREFETCH_LOG_TAG, "gate SKIPPED pages=${settings.value.readerPrefetch} network=$prefetchNetworkAllowed")
+            noteGate("gate SKIPPED pages=${settings.value.readerPrefetch} network=$prefetchNetworkAllowed")
             return
         }
         val view = web ?: return
@@ -837,13 +868,14 @@ class ReaderViewModel @Inject constructor(
 
     /** The offer this site, engine and zoom would get if the connection allowed prepare-ahead at all. */
     private fun hiddenWindowOfferFor(served: Boolean, testingKey: String?, off: Set<String>, asked: Set<String>): HiddenWindowOffer {
-        // A private window is told nothing about the sites the ordinary reader has visited: prepare-ahead does not run
-        // there at all, so there is no offer to make, and no stored answer is read to decide one.
-        if (privateWindow) return HiddenWindowOffer.NONE
         val host = runCatching { java.net.URI(_ui.value.url).host.orEmpty() }.getOrDefault("")
         val engine = _ui.value.config?.engineId?.name ?: return HiddenWindowOffer.NONE
         if (host.isBlank()) return HiddenWindowOffer.NONE
-        if (!prefetchCannotFetch(settings.value.prefetchChecks, host, engine, _zoom.value)) return HiddenWindowOffer.NONE
+        // A private window reads no stored answer at all: what the ordinary reader learned about a site must not be
+        // visible from inside it, so the "nothing to fetch" question is asked of an empty record there and the control
+        // waits for this window's own proof, which it keeps to itself.
+        val checks = if (privateWindow) emptySet() else settings.value.prefetchChecks
+        if (!prefetchCannotFetch(checks, host, engine, _zoom.value)) return HiddenWindowOffer.NONE
         val verdict = prefetchRecord.offscreenVerdict(host, engine, _zoom.value)
         val key = hiddenWindowKey(host, engine, _zoom.value)
         // A failure measured in this window is the only refusal, and asking again clears it.
@@ -921,7 +953,7 @@ class ReaderViewModel @Inject constructor(
      * has, the fetch is what prepares the page. That is what keeps a half-drawn render off his screen: the proof is a
      * whole translation of the hidden image compared with what he actually sees, at the same bar as the identity check.
      */
-    private fun offscreenProvenHere(): Boolean = !privateWindow && offscreenProven() && !hiddenWindowOffHere()
+    private fun offscreenProvenHere(): Boolean = offscreenProven() && !hiddenWindowOffHere()
 
     /** Whether the proof passed here, whatever the switch says: a proven site keeps its proof while it is off. */
     private fun offscreenProven(): Boolean {
@@ -1902,6 +1934,9 @@ class ReaderViewModel @Inject constructor(
         privateWindow: Boolean = false,
     ) {
         this.privateWindow = privateWindow
+        // A private window files its checks in its own record, which is this object and nothing else: it prepares like
+        // any window and leaves nothing behind when it closes.
+        if (privateWindow) privateRecord = MemoryPrefetchRecord()
         refreshPrefetchNetwork()
         pinnedSiteId = siteId
         web?.takeIf { it !== webView }?.destroy()

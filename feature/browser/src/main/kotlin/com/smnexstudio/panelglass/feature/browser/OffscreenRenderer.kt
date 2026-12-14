@@ -60,6 +60,8 @@ class OffscreenRenderer(private val context: Context) {
          */
         adBlockEnabled: Boolean = false,
         blockList: BlockList = BlockList.EMPTY,
+        /** Whether this render may write a line. A private window's render writes none: the log outlives the window. */
+        log: Boolean = true,
     ): OffscreenRender? =
         withContext(Dispatchers.Main) {
             val texture = SurfaceTexture(false)
@@ -85,7 +87,7 @@ class OffscreenRenderer(private val context: Context) {
                         // so a show that failed is reported as a renderer fault and nothing is filed against the host.
                         val shown = runCatching { p.show() }
                         if (shown.isFailure) {
-                            android.util.Log.w(
+                            if (log) android.util.Log.w(
                                 "PanelglassPrefetch",
                                 "offscreen render failed=show ${shown.exceptionOrNull()?.javaClass?.simpleName}",
                             )

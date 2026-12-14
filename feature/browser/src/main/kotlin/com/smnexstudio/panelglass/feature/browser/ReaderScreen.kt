@@ -619,7 +619,6 @@ fun ReaderScreen(
         // for a page the reader knows, and no page address at all - the state that used to look exactly like a broken
         // feature, because every gate below reads that address and does nothing without it.
         val whyLine = when {
-            initialPrivate -> null
             prefetchWhy != null -> stringResource(prefetchWhyText(prefetchWhy!!)) +
                 (prefetchDetail?.let { d -> " ($d)" } ?: "")
             ui.url.isBlank() -> stringResource(UiR.string.prefetch_no_page)
@@ -836,6 +835,8 @@ private fun ReaderBottomBar(
     // The state the bar draws from, written once per change under the tag prepare-ahead already logs to. A reader that
     // says nothing has to be answerable from a phone: this is the line that answers "why is it empty" without the code.
     LaunchedEffect(prefetchWhy, ui.url, ui.config?.engineId, privateWindow, screen.active) {
+        // Nothing at all from a private window: the log outlives it, so a line there is data about the session.
+        if (privateWindow) return@LaunchedEffect
         android.util.Log.i(
             "PanelglassPrefetch",
             "bar why=${prefetchWhy?.name ?: "null"} url=${ui.url} host=" +
