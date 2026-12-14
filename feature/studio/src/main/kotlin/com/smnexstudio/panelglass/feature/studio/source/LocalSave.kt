@@ -53,8 +53,24 @@ class LocalSave(private val target: ExportTarget) {
         enum class Reason { NO_LOCAL, NO_SERIES_FOLDER, NO_CHAPTER_FOLDER, WRITE_FAILED, PAGE_FAILED }
     }
 
-    /** The `local` folder of the picked Mihon root, created when the root does not have one yet. */
-    fun local(): String = target.folder(target.root, LOCAL)
+    /**
+     * The folder series folders go in: the library's own `local`, found or made, or the picked folder itself.
+     *
+     * Mihon's local source reads `local/<series>/<chapter>`, so a save pointed at a Mihon root writes into the `local`
+     * inside it. A save pointed at that `local` folder itself - or at a library folder that already holds series - used
+     * to get a second `local` made inside it, one level deeper than the folder he was on. Which of the two the pick is
+     * is read from the pick: a `local` child means a root, a name of `local` means the library folder, and a folder that
+     * already holds series folders is the library too. Decided once per save from the folder itself, not guessed.
+     */
+    fun local(): String {
+        val root = target.root
+        val children = runCatching { target.list(root) }.getOrNull()
+        children?.firstOrNull { it.isDir && it.name.equals(LOCAL, ignoreCase = true) }?.let { return it.id }
+        val picked = root.substringAfterLast(':').substringAfterLast('/')
+        if (picked.equals(LOCAL, ignoreCase = true)) return root
+        if (children.orEmpty().any { it.isDir }) return root
+        return target.folder(root, LOCAL)
+    }
 
     /** The series folder for [series], reusing the one already there when its name matches by key. */
     fun seriesFolder(series: String): Pair<String, Boolean> {
