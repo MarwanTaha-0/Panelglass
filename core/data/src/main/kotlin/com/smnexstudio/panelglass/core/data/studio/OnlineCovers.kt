@@ -316,7 +316,9 @@ class OnlineCovers @Inject constructor() {
                 val sameEntry = found.any { it.service == cover.service && it.catalogueId == cover.catalogueId }
                 // The same title from two catalogues is one series, and two tiles of it would waste a third of the grid.
                 val sameTitle = found.any { CoverSearch.normalise(it.display) == CoverSearch.normalise(cover.display) }
-                if (!sameEntry && !sameTitle) found += cover
+                // The same picture served by two catalogues is one cover however it is named, so the address decides too.
+                val samePicture = found.any { it.imageUrl == cover.imageUrl }
+                if (!sameEntry && !sameTitle && !samePicture) found += cover
             }
         }
         // The requests themselves block, so a cancelled search is not noticed while one is in flight: the check between
