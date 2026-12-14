@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smnexstudio.panelglass.core.engine.mt.GoogleTranslateEngine
 import com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore
+import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
@@ -74,6 +75,8 @@ internal fun TranslationCard(
     tgt: Lang,
     pages: List<StudioPage>,
     run: ChapterRun?,
+    /** The batch that is going, if one is: the card's own run ends at the chapter boundary and the batch carries on. */
+    batch: BatchQueue? = null,
     onTranslate: () -> Unit,
     onTranslateAgain: () -> Unit,
     onCancel: () -> Unit,
@@ -102,6 +105,27 @@ internal fun TranslationCard(
             CardDivider()
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
                 when {
+                    // This chapter's run is over but a batch is still going: the batch is the work that is happening, and
+                    // the card said nothing about it - the screen went empty at exactly the moment the batch moved on.
+                    run?.active != true && batch?.active == true -> {
+                        Text(
+                            numberedString(UiR.string.studio_batch_chapter, batch.position, batch.size),
+                            style = MaterialTheme.typography.bodyMedium, color = Tokens.Ink,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        if (batch.pagesTotal > 0) LinearProgressIndicator(
+                            progress = { batch.pagesDone.toFloat() / batch.pagesTotal }, modifier = Modifier.fillMaxWidth(),
+                            color = Tokens.Ink, trackColor = Tokens.Ink.copy(alpha = 0.12f),
+                        ) else LinearProgressIndicator(Modifier.fillMaxWidth(), color = Tokens.Ink, trackColor = Tokens.Ink.copy(alpha = 0.12f))
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            numberedString(
+                                UiR.string.studio_batch_pages, batch.pagesDone, batch.pagesTotal,
+                                if (batch.pagesTotal > 0) batch.pagesDone * 100 / batch.pagesTotal else 0,
+                            ),
+                            fontSize = 12.sp, color = Tokens.InkSoft,
+                        )
+                    }
                     run != null && run.active -> {
                         val context = LocalContext.current
                         val label = when {

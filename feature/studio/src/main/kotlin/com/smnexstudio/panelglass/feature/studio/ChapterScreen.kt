@@ -64,6 +64,7 @@ import com.smnexstudio.panelglass.core.data.repo.StudioDeleteRefused
 import com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.LegacyTranslations
+import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Manga
@@ -83,6 +84,7 @@ import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.themeBackground
 import com.smnexstudio.panelglass.core.ui.widthClass
 import com.smnexstudio.panelglass.feature.studio.translate.ChapterRun
+import com.smnexstudio.panelglass.feature.studio.translate.StudioBatchRunner
 import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
@@ -106,6 +108,7 @@ class ChapterViewModel @Inject constructor(
     private val translator: StudioTranslator,
     private val packs: LanguagePackStore,
     private val settings: SettingsRepository,
+    private val runner: StudioBatchRunner,
     handle: SavedStateHandle,
 ) : ViewModel() {
     val chapterId: Long = handle.get<String>("id")?.toLongOrNull() ?: 0L
@@ -195,6 +198,13 @@ class ChapterViewModel @Inject constructor(
     val run: StateFlow<ChapterRun?> = translator.runs.map { it[chapterId] }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /**
+     * The batch that is going, when one is: this chapter's own run ends when the batch moves to the next chapter, and the
+     * card used to have nothing to draw at that moment although the work was still going. The batch is what says which
+     * chapter it is on and how far it has got.
+     */
+    val batch: StateFlow<BatchQueue?> = runner.queue
+
     val userPaused: StateFlow<Boolean> = translator.ownPaused
     fun translate() = translator.start(chapterId)
     fun pause() = translator.pause()
@@ -237,6 +247,7 @@ fun ChapterScreen(
     val others by vm.otherChapters.collectAsStateWithLifecycle()
     val engine by vm.engine.collectAsStateWithLifecycle()
     val run by vm.run.collectAsStateWithLifecycle()
+    val batch by vm.batch.collectAsStateWithLifecycle()
     val packFailed by vm.packFailed.collectAsStateWithLifecycle()
     val trashDays by vm.trashDays.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf(false) }
@@ -301,6 +312,7 @@ fun ChapterScreen(
                 Column {
                     TranslationCard(
                         engine = engine, src = m.srcLang, tgt = c.language ?: m.tgtLang, pages = pages, run = run,
+                        batch = batch,
                         onTranslate = translate, onTranslateAgain = { confirmAgain = true }, onCancel = vm::cancel,
                         userPaused = userPaused, onPause = vm::pause, onResume = vm::resume,
                         onChangeEngine = { onOpenSettings(null) }, onAddKey = { onOpenSettings(it) }, onDownloadPacks = vm::downloadPacks,

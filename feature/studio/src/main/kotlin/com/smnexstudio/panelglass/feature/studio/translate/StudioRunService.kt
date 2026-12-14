@@ -135,7 +135,7 @@ class StudioRunService : Service() {
         // takes the service, the notification and the wake lock down; the record in DataStore is what carries the batch
         // across a kill, and resuming starts the service again. The app is in the foreground when he pauses, so
         // stopping here never costs the batch its process.
-        if (userPaused || !keepsRunning(run, queue)) {
+        if (shouldStopService(userPaused, run, queue)) {
             releaseWakeLock()
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             // Nothing is running any more, so a note about a run that had to go on without a service is about work
@@ -145,7 +145,9 @@ class StudioRunService : Service() {
             return
         }
         val working = if (run != null) run.paused == null else queue?.paused != true
-        if (working) holdWakeLock() else releaseWakeLock()
+        // The lock is held for a batch between its chapters too: the batch exists, the work is not finished, and the gap
+        // between one chapter and the next is exactly when the phone would otherwise sleep through the next copy.
+        if (working || queue != null) holdWakeLock() else releaseWakeLock()
         val title = if (run != null) titles.getOrPut(run.chapterId) { titleOf(run.chapterId) } else getString(UiR.string.studio_run_channel)
         getSystemService(NotificationManager::class.java)
             .notify(RunNotifications.ID, RunNotifications.build(this, run, title, userPaused, queue))
@@ -195,6 +197,18 @@ class StudioRunService : Service() {
  * chapters. A batch outlives each of its chapter runs, and that is the gap the service must not mistake for the end.
  */
 internal fun keepsRunning(run: ChapterRun?, batch: BatchQueue?): Boolean = run != null || batch?.active == true
+
+/**
+ * Whether the run service takes itself down.
+ *
+ * A batch that exists at all keeps it up, whether or not a chapter of it is running at this instant: `keepsRunning`
+ * asks `batch.active`, and there is a moment at a chapter boundary - the finished chapter marked done, the next not yet
+ * queued - where nothing is active while the batch is very much alive. Stopping there took the notification and the
+ * wake lock away from a batch that was going, and the next chapter then asked Android for a foreground service from the
+ * background, which Android refuses. Only the user's own pause, or no batch and no run at all, takes it down.
+ */
+internal fun shouldStopService(userPaused: Boolean, run: ChapterRun?, batch: BatchQueue?): Boolean =
+    userPaused || (run == null && batch == null)
 
 /** Starts [StudioRunService] when a run starts: the user just tapped Translate, so the app is in the foreground. */
 @Singleton
