@@ -132,20 +132,21 @@ class OnlineCoversTest {
         assertEquals("https://media.kitsu.app/m.jpg", found.first().imageUrl)
     }
 
-    @Test fun threeAniListAnswersFillTheTilesAndAskNoOneElse() = runTest {
-        anilist.enqueue(MockResponse().setBody(anilistBody(1, 2, 3)))
+    @Test fun sixAniListAnswersFillTheTilesAndAskNoOneElse() = runTest {
+        // Six is what the grid shows, so six from the first catalogue is a full answer and the chain stops there.
+        anilist.enqueue(MockResponse().setBody(anilistBody(1, 2, 3, 4, 5, 6)))
         val found = OnlineCovers().searchHere("Solo Leveling")
-        assertEquals(3, found.size)
+        assertEquals(6, found.size)
         assertEquals(0, mangaDex.requestCount)
         assertEquals(0, kitsu.requestCount)
     }
 
     @Test fun aGapLeftByAniListIsFilledFromMangaDex() = runTest {
         anilist.enqueue(MockResponse().setBody(anilistBody(1)))
-        mangaDex.enqueue(MockResponse().setBody(mangaDexBody("a", "b")))
+        mangaDex.enqueue(MockResponse().setBody(mangaDexBody("a", "b", "c", "d", "e")))
         val found = OnlineCovers().searchHere("Solo Leveling")
-        assertEquals(3, found.size)
-        assertEquals(2, found.count { it.service == CoverService.MANGADEX })
+        assertEquals(6, found.size)
+        assertEquals(5, found.count { it.service == CoverService.MANGADEX })
         assertEquals(0, kitsu.requestCount)
     }
 
