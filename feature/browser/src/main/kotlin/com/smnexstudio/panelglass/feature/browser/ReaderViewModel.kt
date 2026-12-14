@@ -619,7 +619,7 @@ class ReaderViewModel @Inject constructor(
                         fetch = { id ->
                             if (hiddenRequested) true else fetchPreparedBitmap(id)?.let { it.recycle(); true } ?: false
                         },
-                        translateWhole = { id -> translateWholePageWithSource(id, cfg, hiddenOnly = hiddenRequested, directOnly = !hiddenRequested).lines },
+                        translateWhole = { id -> translateWholePageWithSource(id, cfg, hiddenOnly = hiddenRequested, directOnly = !hiddenRequested).sources },
                         // The comparison's own numbers, through the one logger that writes nothing in a private window.
                         log = { line -> noteGate(line) },
                     ).run(host, current, viewportText)
@@ -779,6 +779,9 @@ class ReaderViewModel @Inject constructor(
      */
     private class WholePage(
         val lines: List<String>,
+        /** The source text the engine read, in the same order: what the containment check compares, because it is the
+         *  one thing both sides of it can agree on word for word. */
+        val sources: List<String>,
         val drewHidden: Boolean,
         val patches: List<Patch>,
         /** False when the engine failed: nothing was prepared, and the screen must translate that page itself. */
@@ -797,7 +800,7 @@ class ReaderViewModel @Inject constructor(
             hiddenOnly -> hiddenPageImage(identity)
             directOnly -> fetchPreparedBitmap(identity)?.let { PageImage(it, drawnHidden = false) }
             else -> pageImage(identity)
-        } ?: return WholePage(emptyList(), false, emptyList(), false)
+        } ?: return WholePage(emptyList(), emptyList(), false, emptyList(), false)
         val bitmap = image.bitmap
         return try {
             // The reader keeps the setting's own answer (Settings › Languages & notes › Sound effects). A private
@@ -809,9 +812,13 @@ class ReaderViewModel @Inject constructor(
                 privatePage = privateWindow,
             ) { patch -> kept += patch }.fold(
                 onSuccess = { result ->
-                    WholePage(result.contextPairs.map { it.translation }, image.drawnHidden, kept, translated = true)
+                    WholePage(
+                        result.contextPairs.map { it.translation },
+                        result.contextPairs.map { it.source },
+                        image.drawnHidden, kept, translated = true,
+                    )
                 },
-                onFailure = { WholePage(emptyList(), image.drawnHidden, emptyList(), translated = false) },
+                onFailure = { WholePage(emptyList(), emptyList(), image.drawnHidden, emptyList(), translated = false) },
             )
         } finally {
             bitmap.recycle()
@@ -1271,7 +1278,7 @@ class ReaderViewModel @Inject constructor(
                         hiddenServed.value = true
                     }
                     prepareAfterViewport(cfg, identityAtViewportCentre(c), c.scale,
-                        page.contextPairs.joinToString(" ") { it.translation }, pending = c.pending)
+                        page.contextPairs.joinToString(" ") { it.source }, pending = c.pending)
                 },
                 onFailure = { e ->
                     val f = (e as? EngineException)?.failure
