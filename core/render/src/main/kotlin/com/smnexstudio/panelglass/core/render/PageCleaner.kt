@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.render
 
 import android.graphics.Bitmap
+import android.util.Log
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.BrushMode
 import com.smnexstudio.panelglass.core.model.BrushStroke
@@ -32,6 +33,8 @@ import kotlin.math.roundToInt
  */
 @Singleton
 class PageCleaner @Inject constructor(private val eraser: TextEraser, private val inpainter: Inpainter) {
+    /** Which erase path each bubble of the page being cleaned took, for the one log line [clean] writes. */
+    private val methodCounts = HashMap<EraseResult.Method, Int>()
 
     /**
      * The page with its text removed. The bitmap it returns is immutable (Bitmap.createBitmap(int[]) is), so a caller
@@ -47,7 +50,19 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
         // a second full-page buffer, and on a big page that is the difference between holding one and holding two. A
         // brush that brings the original back needs the original, so that case keeps the copy.
         val restores = strokes.any { it.mode == BrushMode.RESTORE }
+        val started = System.currentTimeMillis()
+        methodCounts.clear()
         val out = if (restores) clean(raster, bubbles, strokes) else raster.also { cleanInto(it, it, bubbles, strokes) }
+        // One line per page for the Studio's cleaning pass: the size, the bubbles, the milliseconds, and how many bubbles
+        // took each erase path. The paths cost very different amounts - a container fill is a flood, an inpaint is a
+        // model - so a page that suddenly takes seconds says here which one it was, instead of being guessed at.
+        Log.i(
+            TAG, "clean ${w}x$h bubbles=${bubbles.size} strokes=${strokes.size} ms=${System.currentTimeMillis() - started} " +
+                "fill=${methodCounts[EraseResult.Method.CONTAINER_FILL] ?: 0} " +
+                "inpaint=${methodCounts[EraseResult.Method.INPAINT] ?: 0} " +
+                "halo=${methodCounts[EraseResult.Method.HALO_FILL] ?: 0} " +
+                "mask=${methodCounts[EraseResult.Method.NONE] ?: 0}",
+        )
         return Bitmap.createBitmap(out.argb, w, h, Bitmap.Config.ARGB_8888)
     }
 
@@ -84,6 +99,7 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
         val cropRect = shape.union(region.bbox).inflate(pad).clamp(out.width, out.height)
         val crop = RasterCrop.of(out, cropRect)
         val result = eraser.erase(crop, cropRect, region)
+        methodCounts[result.method] = (methodCounts[result.method] ?: 0) + 1
         // A plain balloon's flat fill is exact; anything over art (free text, a replaced effect, a halo or ray fill)
         // goes to LaMa when it is installed, on exactly the pixels the eraser decided were text.
         // A sound effect's lettering carries thick outlines the glyph test does not count: its mask grows with it.
@@ -92,12 +108,16 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
         if (result.erased) {
             forEachInside(poly, cropRect) { x, y -> out.set(x, y, result.raster[x - cropRect.left, y - cropRect.top]) }
         } else {
-            // The flat mask: the balloon's own colour in a balloon or caption, white on art; never outside the shape.
+            // The flat mask: the paper's own colour, measured inside the balloon the way the fill would have, and only
+            // the classifier's average when there is no paper to measure. The box is the balloon's interior when the
+            // region has one, so a line the detector missed is still covered; white on art, as before.
             val color = when (b.kind) {
-                RegionKind.ENCLOSED, RegionKind.CAPTION -> region.bgColor or 0xFF000000.toInt()
+                RegionKind.ENCLOSED, RegionKind.CAPTION ->
+                    eraser.paperColor(crop, cropRect, region) ?: (region.bgColor or 0xFF000000.toInt())
                 else -> 0xFFFFFFFF.toInt()
             }
-            val box = region.bbox.inflate(RegionRenderer.MASK_PAD).clamp(out.width, out.height)
+            val base = region.container?.let { region.bbox.union(it.inflate(-2)) } ?: region.bbox
+            val box = base.inflate(RegionRenderer.MASK_PAD).clamp(out.width, out.height)
             forEachInside(poly, box) { x, y -> out.set(x, y, color) }
         }
     }
@@ -172,6 +192,9 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
     }
 
     companion object {
+        /** The tag the cleaning pass logs under: one line per page, with the erase path each bubble took. */
+        const val TAG = "PanelglassClean"
+
         /** How far an inpaint ray reaches for a pixel to copy (page pixels). */
         const val INPAINT_REACH = 64
         /** Pixels LaMa's mask reaches past the text the eraser found (anti-aliased edges, outlines). */

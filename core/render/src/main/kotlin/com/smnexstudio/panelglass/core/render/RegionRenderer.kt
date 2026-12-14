@@ -140,8 +140,12 @@ class RegionRenderer @Inject constructor(
         // Only then does the box widen, by the least that makes the text legible, and the mask grows with it.
         val widened = if (balloon == null && region.vertical && region.kind != RegionKind.SFX) legibleBox(region, text, cfg, page.width, page.height, avoid, fonts) else null
         if (widened != null) cropRect = cropRect.union(widened.inflate(pad)).clamp(page.width, page.height)
-        // Should the eraser refuse, the fallback is a mask over the source text's own footprint.
-        val maskBox = (widened?.let { region.bbox.union(it) } ?: region.bbox).inflate(MASK_PAD).clamp(page.width, page.height)
+        // Should the eraser refuse, the fallback is a mask over the source text's own footprint - and over the balloon's
+        // interior when there is one, inset by the outline's own width so the outline is never painted over. A line the
+        // detector missed lies outside the text box and stayed on the page beside the translation otherwise.
+        val maskBase = widened?.let { region.bbox.union(it) } ?: region.bbox
+        val maskBox = (ownBalloon?.let { maskBase.union(it.inflate(-2)) } ?: maskBase)
+            .inflate(MASK_PAD).clamp(page.width, page.height)
 
         val crop = page.crop(cropRect)
         val wantErase = when (region.kind) {
@@ -182,7 +186,12 @@ class RegionRenderer @Inject constructor(
             val placed = if (balloon == null && (panel || erased)) region.bbox else target
             val local = (widened ?: shaped ?: placed).offset(-cropRect.left, -cropRect.top)
             // The translation takes the source text's place, at whatever size fits there: the art around it is untouched.
-            if (panel) drawMask(canvas, maskBox.offset(-cropRect.left, -cropRect.top), region)
+            if (panel) {
+                // The mask takes the paper's own colour, measured inside the balloon the way the fill would have, and only
+                // falls back to the classifier's average when there is no paper to measure.
+                val fill = eraser.paperColor(crop, cropRect, region) ?: maskColor(region)
+                drawMask(canvas, maskBox.offset(-cropRect.left, -cropRect.top), region, fill)
+            }
             val outline = !erased && !panel
             when (region.kind) {
                 RegionKind.ENCLOSED, RegionKind.CAPTION -> {
@@ -229,9 +238,9 @@ class RegionRenderer @Inject constructor(
      * balloon or caption box, plain white on open art. No border, no widening — the footprint of the original
      * lettering is all that changes.
      */
-    private fun drawMask(canvas: Canvas, box: IntRect, region: TextRegion) {
+    private fun drawMask(canvas: Canvas, box: IntRect, region: TextRegion, color: Int = maskColor(region)) {
         val p = paints.get()!!
-        p.fill.color = maskColor(region)
+        p.fill.color = color
         val r = (region.fontSizePx * 0.15f).coerceIn(1f, 6f)
         canvas.drawRoundRect(android.graphics.RectF(box.left.toFloat(), box.top.toFloat(), box.right.toFloat(), box.bottom.toFloat()), r, r, p.fill)
     }

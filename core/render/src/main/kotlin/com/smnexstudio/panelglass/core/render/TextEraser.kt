@@ -53,6 +53,33 @@ class TextEraser(
 
     // ---- enclosed / caption -------------------------------------------------------------------
 
+    /**
+     * The colour of the paper inside [region], measured on the pixels the flood accepts as background.
+     *
+     * A mask drawn where the eraser refused used to take the classifier's own `bgColor`, which on a bubble over dark art
+     * comes out grey: the same measurement that failed to find the paper was then asked what colour the paper is. This
+     * measures it where the fill would have, and answers null when it cannot, so the caller keeps what it had.
+     */
+    fun paperColor(crop: Raster, cropRect: IntRect, region: TextRegion): Int? {
+        val gray = crop.toGray()
+        val local = region.bbox.offset(-cropRect.left, -cropRect.top).clamp(crop.width, crop.height)
+        if (local.isEmpty) return null
+        val reached = GlyphMask.empty(0, 0, crop.width, crop.height)
+        val candidates = ringSeeds(local, crop.width, crop.height) + gridSeeds(local)
+        val fgLum = Raster.lum(region.fgColor)
+        val split = (fgLum + Raster.lum(region.bgColor)) / 2
+        val bright = candidates.map { (x, y) -> gray[x, y] }.filter { if (fgLum < split) it > split else it < split }.sorted()
+        val bgLum = if (bright.isEmpty()) Raster.lum(region.bgColor) else bright[bright.size / 2]
+        for ((sx, sy) in candidates) {
+            if (reached[sx, sy]) continue
+            if (abs(gray[sx, sy] - bgLum) > floodTolerance) continue
+            or(reached, FloodFill.fromPoint(gray, sx, sy, floodTolerance))
+        }
+        if (reached.count() < 16) return null
+        val nearBox = local.inflate(max(4, region.fontSizePx.roundToInt()))
+        return meanColor(crop, reached, nearBox)
+    }
+
     private fun eraseContainer(crop: Raster, cropRect: IntRect, region: TextRegion): EraseResult {
         val gray = crop.toGray()
         val local = region.bbox.offset(-cropRect.left, -cropRect.top).clamp(crop.width, crop.height)
