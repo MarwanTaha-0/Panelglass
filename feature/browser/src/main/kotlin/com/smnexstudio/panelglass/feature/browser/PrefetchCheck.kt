@@ -14,6 +14,10 @@ class PrefetchCheckResult(
     val agrees: Boolean,
     val agreement: Float,
     val reason: String,
+    /** Words OCR'd from the viewport, the words of those the whole translation had, and the bar they were held to. */
+    val visibleWords: Int = 0,
+    val matchedWords: Int = 0,
+    val bar: Float = CONTAINMENT_BAR,
 )
 
 /**
@@ -28,6 +32,8 @@ class PrefetchCheck(
     private val fetch: suspend (String) -> Boolean,
     /** Translates that page image whole and returns the translated lines, in reading order. */
     private val translateWhole: suspend (String) -> List<String>,
+    /** One line per comparison, so a real rejection can be told apart from an OCR miss on his phone. */
+    private val log: (String) -> Unit = {},
 ) {
     suspend fun run(host: String, identity: String, viewportText: String): PrefetchCheckResult {
         if (pageImageUrl(identity) == null) {
@@ -57,7 +63,13 @@ class PrefetchCheck(
         if (whole.isBlank()) {
             return PrefetchCheckResult(host, identity, agrees = false, agreement = 0f, reason = "no-text")
         }
-        val agreement = translationAgreement(viewportText, whole)
-        return PrefetchCheckResult(host, identity, agrees = prefetchAgrees(viewportText, whole), agreement = agreement, reason = "compared")
+        val agreement = containment(viewportText, whole)
+        val visible = viewportText.split(Regex("[^\\p{L}\\p{N}]+")).count { it.isNotEmpty() }
+        val matched = Math.round(agreement * visible)
+        log("compare host=$host visible=$visible matched=$matched ratio=${"%.3f".format(agreement)} bar=$CONTAINMENT_BAR")
+        return PrefetchCheckResult(
+            host, identity, agrees = prefetchContains(viewportText, whole), agreement = agreement, reason = "compared",
+            visibleWords = visible, matchedWords = matched,
+        )
     }
 }

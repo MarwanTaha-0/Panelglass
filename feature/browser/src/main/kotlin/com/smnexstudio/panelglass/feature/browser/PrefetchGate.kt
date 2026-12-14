@@ -34,6 +34,45 @@ fun prefetchAgrees(viewport: String, prefetched: String): Boolean {
 }
 
 /**
+ * How much of what he can see the whole-image translation has to contain, 0 to 1.
+ *
+ * The question this check exists to answer is "did the hidden path read the same page", not "is the page one screen
+ * tall". Comparing the viewport's text with the whole image's text for equality asked the second question, and a
+ * webtoons or ascans strip - one bubble on screen, ten in the image - could never reach it: the same refusal appeared on
+ * every site, with the same sentence, however good both translations were. Containment asks the first: every word he can
+ * see has to be in the whole image's translation.
+ */
+fun containment(viewport: String, whole: String): Float {
+    val visible = words(viewport)
+    if (visible.isEmpty()) return 0f
+    val available = words(whole).groupingBy { it }.eachCount().toMutableMap()
+    var matched = 0
+    for (w in visible) {
+        val n = available[w] ?: continue
+        if (n > 0) { matched++; available[w] = n - 1 }
+    }
+    return matched.toFloat() / visible.size
+}
+
+/**
+ * Whether the whole-image translation contains what the viewport path produced.
+ *
+ * [CONTAINMENT_BAR] is nine visible words in ten, and the tolerance has one reason: the visible side is OCR of a screen
+ * capture, and a word it mangles cannot appear in the whole translation however right that translation is. A tenth of
+ * the visible words is the same order as the noise the equality check already allowed, spent on the side that carries
+ * the noise. What it cannot absorb: a different image (its words are other words, so the ratio collapses towards zero),
+ * a translation that came back empty (nothing to contain anything), and a viewport with no text at all - each is a
+ * failure here, not a pass.
+ */
+fun prefetchContains(viewport: String, whole: String): Boolean {
+    if (viewport.isBlank() || whole.isBlank()) return false
+    return containment(viewport, whole) >= CONTAINMENT_BAR
+}
+
+/** Nine visible words in ten: see [prefetchContains] for what the tenth is spent on. */
+const val CONTAINMENT_BAR = 0.90f
+
+/**
  * The threshold [prefetchAgrees] holds both translations to: nineteen words in twenty. It is a measured starting point,
  * not a number to bend: real agreement per site is logged so it can be reported before it is changed.
  */

@@ -620,6 +620,8 @@ class ReaderViewModel @Inject constructor(
                             if (hiddenRequested) true else fetchPreparedBitmap(id)?.let { it.recycle(); true } ?: false
                         },
                         translateWhole = { id -> translateWholePageWithSource(id, cfg, hiddenOnly = hiddenRequested, directOnly = !hiddenRequested).lines },
+                        // The comparison's own numbers, through the one logger that writes nothing in a private window.
+                        log = { line -> noteGate(line) },
                     ).run(host, current, viewportText)
                     if (!stillHere()) return@launch
                     if (hiddenRequested) {
