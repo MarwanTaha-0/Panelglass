@@ -1077,6 +1077,7 @@
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">الصفحات القادمة متوقفة هنا</string>
     <string name="prefetch_no_state">تحضير الصفحات: لا جواب لهذه الصفحة بعد</string>
+    <string name="prefetch_no_page">تحضير الصفحات: لا يوجد عنوان صفحة بعد</string>
     <string name="set_patch_quality_title">جودة الرسم</string>
     <string name="set_patch_quality_note">مدى حدّة الفقاعات المُعاد رسمها، و100 يعني بلا فقد. يُطبَّق التغيير بدءًا من الفصل التالي.</string>
     <string name="studio_batch_all">المحددة</string>

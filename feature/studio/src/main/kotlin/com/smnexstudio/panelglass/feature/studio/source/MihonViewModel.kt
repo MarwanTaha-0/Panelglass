@@ -441,7 +441,30 @@ class MihonViewModel @Inject constructor(
      */
     val chosenFolder = MutableStateFlow<String?>(null)
 
-    fun chooseFolder(folder: String?) { chosenFolder.value = folder }
+    /**
+     * Which of the two folders this batch writes into, and every statement on the sheet with it.
+     *
+     * The questions were asked once, about the folder the series already has. Choosing the other one left them
+     * describing that folder: a chapter the old folder holds made a new, empty " trans" folder look occupied, the sheet
+     * listed the old folder's cover and chapters, and the start button stayed dead because the only selected chapter
+     * was skipped as already there. The destination he chose is the one every line, and the button, now come from.
+     */
+    fun chooseFolder(folder: String?) {
+        chosenFolder.value = folder
+        val (series, indexes) = held ?: return
+        viewModelScope.launch {
+            val now = settings.current()
+            val save = withContext(Dispatchers.IO) {
+                (saveDestination.ready(now.studioSaveTreeUri, now.studioSaveFormat) as? SaveDestination.Ready.Ok)?.save
+            } ?: return@launch
+            val chosen = indexes.mapNotNull { series.chapters.getOrNull(it) }
+            if (chosen.isEmpty()) return@launch
+            // A folder that is not in the save folder yet answers null: nothing is in it, which is what a new one is.
+            val asked = preflight(chosen, save.destination(folder ?: series.name))
+            gate.value = asked
+            gateAnswers.value = asked.mapIndexed { index, question -> index to BatchPreflight.recommended(question) }.toMap()
+        }
+    }
 
     /** Where this batch can write when the series already has a folder in the save folder; null when there is no choice. */
     val folderChoice = MutableStateFlow<BatchPreflight.FolderChoice?>(null)

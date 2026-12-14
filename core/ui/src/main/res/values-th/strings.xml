@@ -953,6 +953,7 @@
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">ปิดการเตรียมล่วงหน้าที่นี่</string>
     <string name="prefetch_no_state">เตรียมหน้า: ยังไม่มีผลสำหรับหน้านี้</string>
+    <string name="prefetch_no_page">เตรียมหน้า: ยังไม่มีที่อยู่ของหน้า</string>
     <string name="set_patch_quality_title">คุณภาพการวาด</string>
     <string name="set_patch_quality_note">ความคมชัดของบอลลูนที่วาดใหม่ 100 คือไม่มีการสูญเสีย การเปลี่ยนมีผลตั้งแต่บทถัดไป</string>
     <string name="studio_batch_all">ที่เลือก</string>

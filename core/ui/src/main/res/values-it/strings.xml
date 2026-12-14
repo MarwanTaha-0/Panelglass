@@ -970,6 +970,7 @@
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">Preparazione spenta qui</string>
     <string name="prefetch_no_state">Preparazione: nessuna risposta per questa pagina</string>
+    <string name="prefetch_no_page">Preparazione: nessun indirizzo di pagina</string>
     <string name="set_patch_quality_title">Qualità del disegno</string>
     <string name="set_patch_quality_note">Quanto sono nitidi i balloon ridisegnati; 100 significa senza perdita. La modifica vale dal prossimo capitolo.</string>
     <string name="studio_batch_all">Selezionati</string>

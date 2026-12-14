@@ -525,9 +525,17 @@ class ReaderViewModel @Inject constructor(
         /** On-screen images still downloading when this capture was taken: a fetch of one of those proves nothing. */
         pending: Int = 0,
     ) {
-        if (privateWindow || scanRunning || pageText.hidden.value) return
+        // The two gates that leave the line as it was, said out loud: a reader that prepares nothing and explains
+        // nothing has to be answerable from a phone log, and these are the only two ways in that say nothing.
+        if (privateWindow || scanRunning || pageText.hidden.value) {
+            android.util.Log.i(PREFETCH_LOG_TAG, "gate SKIPPED private=$privateWindow scan=$scanRunning pageText=${pageText.hidden.value}")
+            return
+        }
         refreshPrefetchNetwork()
-        if (settings.value.readerPrefetch <= 0 || !prefetchNetworkAllowed.value) return
+        if (settings.value.readerPrefetch <= 0 || !prefetchNetworkAllowed.value) {
+            android.util.Log.i(PREFETCH_LOG_TAG, "gate SKIPPED pages=${settings.value.readerPrefetch} network=$prefetchNetworkAllowed")
+            return
+        }
         val view = web ?: return
         prefetchDetail.value = null
         val chapter = _ui.value.url

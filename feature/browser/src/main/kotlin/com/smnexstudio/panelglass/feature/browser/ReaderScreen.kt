@@ -615,10 +615,16 @@ fun ReaderScreen(
 
         // Prepare-ahead that is on but not preparing says which gate is holding it. A feature that does nothing and
         // says nothing is indistinguishable from one that is broken, which is how it was reported.
-        // Never silent: with no state to report and a page on screen, the line says exactly that. An empty line was
-        // read as a broken feature, and a guessed reason would be worse than an honest unknown.
-        val whyLine = prefetchWhy?.let { stringResource(prefetchWhyText(it)) + (prefetchDetail?.let { d -> " ($d)" } ?: "") }
-            ?: if (!initialPrivate && ui.url.isNotBlank()) stringResource(UiR.string.prefetch_no_state) else null
+        // Never silent outside a private window, whatever the state is. Two unknowns are said differently: no answer yet
+        // for a page the reader knows, and no page address at all - the state that used to look exactly like a broken
+        // feature, because every gate below reads that address and does nothing without it.
+        val whyLine = when {
+            initialPrivate -> null
+            prefetchWhy != null -> stringResource(prefetchWhyText(prefetchWhy!!)) +
+                (prefetchDetail?.let { d -> " ($d)" } ?: "")
+            ui.url.isBlank() -> stringResource(UiR.string.prefetch_no_page)
+            else -> stringResource(UiR.string.prefetch_no_state)
+        }
         whyLine?.let { line ->
             Text(
                 line, fontSize = 11.5.sp, color = Tokens.Bg,
@@ -827,6 +833,16 @@ private fun ReaderBottomBar(
     val prefetchWhy by vm.prefetchWhy.collectAsStateWithLifecycle()
     val canCheckAgain = prefetchWhy == PrefetchWhy.REJECTED || prefetchWhy == PrefetchWhy.CANNOT_FETCH ||
         prefetchWhy == PrefetchWhy.HIDDEN_FAILED
+    // The state the bar draws from, written once per change under the tag prepare-ahead already logs to. A reader that
+    // says nothing has to be answerable from a phone: this is the line that answers "why is it empty" without the code.
+    LaunchedEffect(prefetchWhy, ui.url, ui.config?.engineId, privateWindow, screen.active) {
+        android.util.Log.i(
+            "PanelglassPrefetch",
+            "bar why=${prefetchWhy?.name ?: "null"} url=${ui.url} host=" +
+                (runCatching { java.net.URI(ui.url).host }.getOrNull() ?: "none") +
+                " engine=${ui.config?.engineId?.name ?: "none"} private=$privateWindow active=${screen.active}",
+        )
+    }
     HorizontalDivider(thickness = 1.dp, color = Tokens.InkRaised)
     Column(Modifier.fillMaxWidth().background(Tokens.Ink).navigationBarsPadding()) {
         val failure = screen.failure

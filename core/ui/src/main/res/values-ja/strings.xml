@@ -953,6 +953,7 @@
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">ここでは先読みオフ</string>
     <string name="prefetch_no_state">先読み：このページの結果はまだありません</string>
+    <string name="prefetch_no_page">先読み：ページのアドレスがまだありません</string>
     <string name="set_patch_quality_title">描画の品質</string>
     <string name="set_patch_quality_note">描き直した吹き出しのくっきり具合です。100 で劣化なし。変更は次の章から反映されます。</string>
     <string name="studio_batch_all">選択済み</string>
