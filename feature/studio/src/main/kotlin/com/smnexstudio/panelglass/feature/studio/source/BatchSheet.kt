@@ -159,7 +159,7 @@ internal fun BatchSheet(
         series.chapters.getOrNull(index)?.pages?.takeIf { it > 0 } ?: CallBudget.PAGES_PER_CHAPTER
     }
 
-    StudioSheet(onDismiss = onDismiss) {
+    StudioSheet(onDismiss = onDismiss, closeOnlyByButton = true) {
         BatchSheetBody(
             name = series.name,
             numbers = numbers,
@@ -436,7 +436,7 @@ internal fun StartingSheet(starting: MihonViewModel.Starting, onCancel: () -> Un
     // The scrim and the back gesture do nothing here, and the only way out is the Cancel under the words. A copy-in
     // takes minutes and its cancel takes back the chapters it had already imported, so a tap outside the sheet - or a
     // back pressed on the way to somewhere else - used to throw away work the user never asked to stop.
-    StudioSheet(onDismiss = {}) { StartingSheetBody(starting = starting, onCancel = onCancel) }
+    StudioSheet(onDismiss = onCancel, closeOnlyByButton = true) { StartingSheetBody(starting = starting, onCancel = onCancel) }
 }
 
 /** The starting sheet's content on its own, so it can be drawn without a sheet around it. */
@@ -493,7 +493,7 @@ internal fun BatchProgressSheet(
     onPickSaveFolder: () -> Unit = {},
 ) {
     // Closing the sheet only puts it away: the batch keeps going, and the line on the screen brings it back.
-    StudioSheet(onDismiss = onHide) {
+    StudioSheet(onDismiss = onHide, closeOnlyByButton = true) {
         BatchProgressSheetBody(progress, onPause, onResume, onCancel, onCarryOn, onDismiss, onPickSaveFolder)
     }
 }
@@ -616,7 +616,7 @@ internal fun BatchProgressSheetBody(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CancelAskSheet(saved: Int, onStop: () -> Unit, onStopAndRemove: () -> Unit, onKeep: () -> Unit) {
-    StudioSheet(onDismiss = onKeep) {
+    StudioSheet(onDismiss = onKeep, closeOnlyByButton = true) {
         CancelAskSheetBody(saved, onStop, onStopAndRemove, onKeep)
     }
 }
@@ -696,7 +696,7 @@ internal fun DismissAskSheet(left: Int, onPutAway: () -> Unit, onKeep: () -> Uni
     // The scrim and the back press close the question; they do not carry the batch on. They used to be wired to
     // [onKeep] because the pill and the question were the same callback, and a tap outside "put it away?" then started
     // a batch and spent engine credit on a gesture that reads as "go away".
-    StudioSheet(onDismiss = onDismiss) {
+    StudioSheet(onDismiss = onDismiss, closeOnlyByButton = true) {
         DismissAskSheetBody(left, onPutAway, onKeep)
     }
 }
@@ -754,7 +754,7 @@ internal fun ProblemsSheet(
     onDismiss: () -> Unit,
     onPickFolder: (BatchProblem) -> Unit = {},
 ) {
-    StudioSheet(onDismiss = onDismiss) {
+    StudioSheet(onDismiss = onDismiss, closeOnlyByButton = true) {
         ProblemsSheetBody(
             problems = problems,
             onRetry = onRetry,
@@ -1002,7 +1002,7 @@ internal fun GateSheet(
     pictures: List<WebPicture> = emptyList(),
     pictureThumbs: Map<String, Bitmap> = emptyMap(),
 ) {
-    StudioSheet(onDismiss = { onChoice(MihonViewModel.GateChoice.CANCEL) }) {
+    StudioSheet(onDismiss = { onChoice(MihonViewModel.GateChoice.CANCEL) }, closeOnlyByButton = true) {
         GateSheetBody(
             questions = questions,
             canStart = canStart,
