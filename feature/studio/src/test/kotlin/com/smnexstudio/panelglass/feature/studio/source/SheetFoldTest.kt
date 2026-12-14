@@ -76,6 +76,8 @@ class SheetFoldTest {
                         questions = listOf(BatchPreflight.Question.CoverChoice(6)),
                         covers = emptyList(),
                         online = online,
+                        // The search has answered, or the screen still says it is looking and draws no pictures at all.
+                        onlineAsked = true,
                         chosenCover = CoverPick.FromCatalogue(online[2]),
                     )
                 }
