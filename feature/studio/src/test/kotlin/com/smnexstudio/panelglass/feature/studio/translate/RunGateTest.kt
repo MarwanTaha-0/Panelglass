@@ -38,9 +38,9 @@ class RunGateTest {
         assertEquals(PauseReason.HOT, reason(DeviceState(severeThermal = true, batterySaver = true)))
     }
 
-    /** Battery Saver and a low battery pause a run, unless the phone is charging. */
-    @Test fun aLowOrSavingBatteryWaitsUnlessCharging() {
-        assertNull("battery saver is not a pause: it turns on with the screen off", reason(DeviceState(batterySaver = true)))
+    /** A low battery pauses a run unless the phone is charging; Battery Saver is not a pause at all. */
+    @Test fun aLowBatteryWaitsUnlessCharging() {
+        assertNull(reason(DeviceState(batterySaver = true)), "battery saver is not a pause: it turns on with the screen off")
         assertEquals(PauseReason.BATTERY_LOW, reason(DeviceState(batteryPercent = RunRules.LOW_BATTERY - 1)))
         assertNull(reason(DeviceState(batteryPercent = RunRules.LOW_BATTERY)), "at the threshold it runs")
         assertNull(reason(DeviceState(batterySaver = true, batteryPercent = 5, charging = true)))
