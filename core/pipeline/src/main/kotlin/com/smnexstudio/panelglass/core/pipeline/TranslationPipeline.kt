@@ -155,6 +155,12 @@ class TranslationPipeline @Inject constructor(
          * changing every time a patch lands - which is what kept the viewport cache from ever being hit.
          */
         hashIgnore: List<IntRect> = emptyList(),
+        /**
+         * Every per-region line this run can say - the box it used, the erase method, whether a panel covered the text -
+         * handed to the caller instead of only to a dump on disk. The reader keeps the last page's lines so the page on
+         * screen can be reported on demand, without paying for that page a second time.
+         */
+        debug: ((String) -> Unit)? = null,
         onPatch: (Patch) -> Unit,
     ): Result<PageResult> = withContext(Dispatchers.Default) {
         val started = System.currentTimeMillis()
@@ -163,7 +169,7 @@ class TranslationPipeline @Inject constructor(
         val effective = if (privatePage) cfg.copy(sfxMode = SfxMode.SKIP) else cfg
         try {
             Result.success(
-                run(source, effective, imageId, priorContext, onStage, onPatch, started, roi, bypassCache, fonts, privatePage, timeoutMs, hashIgnore),
+                run(source, effective, imageId, priorContext, onStage, onPatch, started, roi, bypassCache, fonts, privatePage, timeoutMs, hashIgnore, debug),
             )
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -198,6 +204,12 @@ class TranslationPipeline @Inject constructor(
         }
     }
 
+    /** One region's lines to the dump on disk and to the caller, so a page can be reported without a second run. */
+    private fun noteFor(i: Int, dump: PipelineDump?, debug: ((String) -> Unit)?): ((String) -> Unit)? {
+        if (dump == null && debug == null) return null
+        return { line -> dump?.note(i, line); debug?.invoke("#$i $line") }
+    }
+
     /** Any caller (the reader's Start, or a one-off screen translation) gets the engine warmed before its clock starts. */
     private suspend fun awaitWarm(cfg: TranslateConfig) {
         if (warmingFor != cfg.engineId) warmUp(cfg) else warming?.join()
@@ -208,6 +220,7 @@ class TranslationPipeline @Inject constructor(
         onStage: (Stage) -> Unit, onPatch: (Patch) -> Unit, started: Long,
         roi: RegionOfInterest? = null, bypassCache: Boolean = false, fonts: RoleFonts? = null,
         privatePage: Boolean = false, timeoutMs: Long? = null, hashIgnore: List<IntRect> = emptyList(),
+        debug: ((String) -> Unit)? = null,
     ): PageResult {
         // ---- cache -------------------------------------------------------------------------
         onStage(Stage.CACHE)
@@ -309,7 +322,7 @@ class TranslationPipeline @Inject constructor(
                             if (text == null) {
                                 // A sound effect nothing could read: with Replace on, the original still goes.
                                 if (region.unreadable && cfg.sfxMode == SfxMode.REPLACE) {
-                                    val patch = renderer.eraseOnly(canvas, region, cfg, debug = dump?.let { d -> { s: String -> d.note(i, s) } }) ?: continue
+                                    val patch = renderer.eraseOnly(canvas, region, cfg, debug = noteFor(i, dump, debug)) ?: continue
                                     dump?.patch(i, patch)
                                     patches += patch
                                     onPatch(patch)
@@ -320,7 +333,7 @@ class TranslationPipeline @Inject constructor(
                             val patch = renderer.render(
                                 canvas, region, text, cfg, energy, avoid,
                                 fonts = fonts ?: RoleFonts.single(cfg.fontId),
-                                debug = dump?.let { d -> { s: String -> d.note(i, s) } },
+                                debug = noteFor(i, dump, debug),
                             ) ?: continue
                             dump?.patch(i, patch)
                             patches += patch

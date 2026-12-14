@@ -1392,4 +1392,5 @@
     <string name="download_https_only">لا يُسمح إلا بالتنزيل الآمن (HTTPS)</string>
     <string name="download_cancelled">اتلغى التنزيل</string>
     <string name="download_move_failed">تعذّر نقل الملف إلى مكانه</string>
+    <string name="reader_share_report">شارك تقرير هذه الصفحة</string>
 </resources>

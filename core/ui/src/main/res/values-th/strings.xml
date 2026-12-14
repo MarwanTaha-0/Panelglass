@@ -1237,4 +1237,5 @@
     <string name="download_https_only">อนุญาตเฉพาะการดาวน์โหลดที่ปลอดภัย (HTTPS)</string>
     <string name="download_cancelled">ยกเลิกการดาวน์โหลดแล้ว</string>
     <string name="download_move_failed">ย้ายไฟล์ไปยังที่ของมันไม่ได้</string>
+    <string name="reader_share_report">Share this page's report</string>
 </resources>

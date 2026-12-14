@@ -1237,4 +1237,5 @@
     <string name="download_https_only">安全な（HTTPS）ダウンロードのみ許可されています</string>
     <string name="download_cancelled">ダウンロードは中止されました</string>
     <string name="download_move_failed">ファイルを所定の場所に移せませんでした</string>
+    <string name="reader_share_report">Share this page's report</string>
 </resources>

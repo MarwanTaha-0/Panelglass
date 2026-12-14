@@ -1324,4 +1324,5 @@
     <string name="download_https_only">Разрешены только защищённые загрузки (HTTPS)</string>
     <string name="download_cancelled">Загрузка была отменена</string>
     <string name="download_move_failed">Не удалось переместить файл на место</string>
+    <string name="reader_share_report">Share this page's report</string>
 </resources>

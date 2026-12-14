@@ -5,6 +5,7 @@ import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.numberedPlural
 import android.annotation.SuppressLint
 import android.content.Intent
+import androidx.core.content.FileProvider
 import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
@@ -603,6 +604,25 @@ fun ReaderScreen(
                     DropdownMenuItem(text = { Text(stringResource(if (ui.hideAdBoxes) UiR.string.reader_adboxes_turn_off else UiR.string.reader_adboxes_turn_on)) }, onClick = { menu = false; vm.toggleHideAdBoxes() })
                     // Fresh OCR + engine call for what is on screen: for a poor translation, or after switching the engine.
                     DropdownMenuItem(text = { Text(stringResource(UiR.string.reader_retranslate)) }, onClick = { menu = false; vm.retranslateScreen(captureScreen) })
+                    // What this page said about itself, in one file: the gate and its numbers, and one line per bubble with
+                    // the box, the erase method, whether a panel covered the text, the source and the translation. A page
+                    // that looks wrong can then be reported without a logcat and without translating it again.
+                    DropdownMenuItem(
+                        text = { Text(stringResource(UiR.string.reader_share_report)) },
+                        onClick = {
+                            menu = false
+                            val report = vm.writePageReport()
+                            if (report != null) {
+                                val uri = FileProvider.getUriForFile(context, context.packageName + ".files", report)
+                                val send = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                runCatching { context.startActivity(Intent.createChooser(send, null)) }
+                            }
+                        },
+                    )
                     // The page's own text (titles, chapter lists), not the art: Chrome's translate bar, on ML Kit.
                     DropdownMenuItem(text = { Text(stringResource(UiR.string.reader_translate_page)) }, onClick = { menu = false; vm.pageText.open() })
                     // The series' names, characters' pronouns and notes: what the engine is told beyond the page.

@@ -338,6 +338,34 @@ class ReaderViewModel @Inject constructor(
      * measured. Shown beside the sentence the reader already says, because that sentence is the same for all of them.
      */
     val prefetchDetail = MutableStateFlow<String?>(null)
+
+    /**
+     * What the last page on screen said about itself, one line per region, kept so the page can be reported on demand.
+     * Written by the pipeline through its debug channel while the page is translated, never by a second run.
+     */
+    private val regionNotes = java.util.Collections.synchronizedList(ArrayList<String>())
+
+    /**
+     * The page on screen as one text file: the gate it stopped at with the numbers it stopped at, and one line per region
+     * with the box, the erase method, whether a panel covered the text, and the source and translation it carried. Handed
+     * to the share sheet, so a page that looks wrong can be reported without a logcat and without paying for it twice.
+     */
+    fun writePageReport(): java.io.File? = runCatching {
+        val dir = java.io.File(context.cacheDir, "reports").apply { mkdirs() }
+        val file = java.io.File(dir, "panelglass-page-${System.currentTimeMillis()}.txt")
+        val ui = _ui.value
+        file.writeText(
+            buildString {
+                appendLine("panelglass page report")
+                appendLine("url=${ui.url}")
+                appendLine("engine=${ui.config?.engineId?.name ?: "none"} private=$privateWindow zoom=${_zoom.value}")
+                appendLine("gate=${prefetchWhy.value?.name ?: "null"} detail=${prefetchDetail.value ?: "null"}")
+                appendLine("regions=${regionNotes.size}")
+                regionNotes.forEach { appendLine(it) }
+            },
+        )
+        file
+    }.getOrNull()
     private val prefetchNetworkAllowed = MutableStateFlow(true)
     val prefetchWhy: StateFlow<PrefetchWhy?> = combine(settings, prefetchNetworkAllowed, prefetchWork, _ui) { s, allowed, work, ui ->
         when {
@@ -645,6 +673,17 @@ class ReaderViewModel @Inject constructor(
                     if (proof.agrees) {
                         planAhead(view, chapter, cfg, current, hiddenOnly = hiddenRequested)
                     } else {
+                        // The number it failed at, not only that it failed: the line under the bar already prints
+                        // [prefetchDetail] in brackets, and "the images do not match" cannot be acted on while
+                        // "containment 74/120=0.62<0.90" can.
+                        if (proof.reason == "compared") {
+                            prefetchDetail.value = "containment " + proof.matchedWords + "/" + proof.visibleWords +
+                                "=" + "%.2f".format(proof.agreement) + "<" + "%.2f".format(proof.bar)
+                            noteGate(
+                                "gate containment host=$host visible=${proof.visibleWords} matched=${proof.matchedWords} " +
+                                    "ratio=${"%.3f".format(proof.agreement)} bar=${proof.bar} -> refused",
+                            )
+                        }
                         prefetchWork.value = when {
                             hiddenRequested -> PrefetchWhy.HIDDEN_FAILED
                             proof.reason == "no-image" || proof.reason == "fetch-failed" -> PrefetchWhy.CANNOT_FETCH
@@ -1223,6 +1262,7 @@ class ReaderViewModel @Inject constructor(
         val roi = RegionOfInterest(include = c.images, exclude = c.overlays + disc, done = done)
         val bypass = bypassCacheOnce; bypassCacheOnce = false
         var failure: EngineFailure? = null
+        regionNotes.clear()
         var decodedPatch = false
         try {
             val result = pipeline.translate(
@@ -1234,6 +1274,9 @@ class ReaderViewModel @Inject constructor(
                 // What this app drew over the page is not the page: left out of the cache key, the same viewport hashes
                 // the same with or without its patches, so scrolling back to it costs nothing.
                 hashIgnore = done + disc,
+                // The page on screen keeps its own lines so it can be reported on demand: one tap writes what this run
+                // saw, without translating the page again on his engine to find out.
+                debug = { line -> if (regionNotes.size < 600) regionNotes += line },
             ) { patch ->
                 // onPatch runs on the pipeline's worker: decode here, never in composition.
                 val img = decodePatch(patch) ?: return@translate

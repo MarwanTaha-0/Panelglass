@@ -419,6 +419,12 @@ class StudioBatchRunner @Inject constructor(
     }
 
     private fun launchDrive(queue: BatchQueue, resume: Boolean) {
+        // The service is asked for once, here, while the app is still in the foreground, rather than only when the first
+        // chapter of the batch starts: a batch that reaches a chapter boundary in the background asks Android for a
+        // foreground service from the background, which Android refuses, and a refused start leaves the batch with no
+        // notification and no wake lock - the state in which the system stops the app and the batch reads back as one
+        // that was cut short. Asking now costs nothing when the service is already up.
+        queue.items.firstOrNull()?.chapterId?.let { host.started(it) }
         // A batch already going is replaced, never run beside: two drivers would hand the translator two chapters.
         // The question belonged to whichever batch was on screen, and a new drive is a different one.
         endCancelQuestion()

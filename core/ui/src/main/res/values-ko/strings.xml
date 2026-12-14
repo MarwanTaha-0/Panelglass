@@ -1237,4 +1237,5 @@
     <string name="download_https_only">보안(HTTPS) 다운로드만 허용됩니다</string>
     <string name="download_cancelled">다운로드가 취소되었습니다</string>
     <string name="download_move_failed">파일을 제자리로 옮기지 못했습니다</string>
+    <string name="reader_share_report">Share this page's report</string>
 </resources>

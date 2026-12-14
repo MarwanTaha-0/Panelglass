@@ -1300,4 +1300,5 @@
     <string name="download_https_only">Only secure (HTTPS) downloads are allowed</string>
     <string name="download_cancelled">The download was cancelled</string>
     <string name="download_move_failed">The file could not be moved into place</string>
+    <string name="reader_share_report">Share this page's report</string>
 </resources>

@@ -1264,4 +1264,5 @@
     <string name="download_https_only">Só são permitidos downloads seguros (HTTPS)</string>
     <string name="download_cancelled">O download foi cancelado</string>
     <string name="download_move_failed">Não foi possível mover o arquivo para o lugar</string>
+    <string name="reader_share_report">Share this page's report</string>
 </resources>

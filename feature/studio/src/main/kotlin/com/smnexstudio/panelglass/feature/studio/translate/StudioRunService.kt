@@ -207,7 +207,12 @@ class StudioRunStarter @Inject constructor(@ApplicationContext private val conte
         // One more try: the refusal that matters (the app has just gone to the background) will not clear here, but a
         // start that failed on a one-off - the service being replaced, the system busy - lands the second time.
         val failure = attempt() ?: return
-        Log.w(TAG, "the run service would not start for chapter $chapterId", failure)
+        // Named in full: a refusal here is the one fact that tells a batch stopped by the system apart from a batch that
+        // stopped itself, and it is what the next report from a phone has to be able to say.
+        Log.w(
+            TAG,
+            "run service refused chapter=$chapterId error=${failure::class.java.simpleName} message=${failure.message}",
+        )
         RunNotifications.refused(context, chapterId)
     }
 
