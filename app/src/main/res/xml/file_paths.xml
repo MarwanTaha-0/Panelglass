@@ -2,6 +2,4 @@
 <paths>
     <!-- AppUpdates.DIR: the downloaded release APK, handed to the package installer. -->
     <external-files-path name="updates" path="updates/" />
-    <!-- The reader's page report: written to the cache when he asks for it, handed to the share sheet. -->
-    <cache-path name="reports" path="reports/" />
 </paths>

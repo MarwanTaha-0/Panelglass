@@ -5,7 +5,6 @@ import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.numberedPlural
 import android.annotation.SuppressLint
 import android.content.Intent
-import androidx.core.content.FileProvider
 import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
@@ -611,13 +610,14 @@ fun ReaderScreen(
                         text = { Text(stringResource(UiR.string.reader_share_report)) },
                         onClick = {
                             menu = false
+                            // Shared as text, not as a file: the report is words, and the app's provider deliberately
+                            // shares one folder - the downloaded update - which a report has no business widening.
                             val report = vm.writePageReport()
                             if (report != null) {
-                                val uri = FileProvider.getUriForFile(context, context.packageName + ".files", report)
                                 val send = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
-                                    putExtra(Intent.EXTRA_STREAM, uri)
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    putExtra(Intent.EXTRA_SUBJECT, "panelglass page report")
+                                    putExtra(Intent.EXTRA_TEXT, report.readText())
                                 }
                                 runCatching { context.startActivity(Intent.createChooser(send, null)) }
                             }
