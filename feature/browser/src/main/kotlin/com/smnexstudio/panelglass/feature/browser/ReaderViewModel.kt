@@ -675,6 +675,9 @@ class ReaderViewModel @Inject constructor(
     val aheadDone = MutableStateFlow(0)
     val aheadWanted = MutableStateFlow(0)
 
+    /** Prepared pages whose patches are actually placed on the page: what "ready" waits for. */
+    val aheadPlaced = MutableStateFlow(0)
+
     /** The chapter's page keys, kept across translations: the queue is re-aimed on every one of them. */
     private val chapterKeys = ChapterKeysCache()
 
@@ -738,14 +741,16 @@ class ReaderViewModel @Inject constructor(
                     preparedPages += identity
                     if (whole.drewHidden) hiddenPrepared += identity
                     preparedPatches.put(identity, whole.patches)
-                    insertPrepared(identity)
+                    // Placed where he will see them, not merely translated: "ready" waits for this.
+                    if (insertPrepared(identity)) aheadPlaced.value = aheadPlaced.value + 1
                     aheadDone.value = aheadDone.value + 1
                 }
                 // A page only partly read - the windows from where he is looking downward - is left out of the prepared
                 // set above, so a scroll up reads the windows above him from wherever he is looking then.
                 prefetchWork.value = when {
                     !whole.translated -> PrefetchWhy.PAGE_FAILED
-                    aheadDone.value >= aheadWanted.value -> PrefetchWhy.READY
+                    // Ready means the bubbles are in their places, so that scrolling there shows them and not a promise.
+                    aheadDone.value >= aheadWanted.value && aheadPlaced.value > 0 -> PrefetchWhy.READY
                     else -> PrefetchWhy.QUEUED
                 }
                 // What the budget is spent on: the screens this page turned out to be.
@@ -968,6 +973,7 @@ class ReaderViewModel @Inject constructor(
                 // was prepared further down is kept, and the number he sees is about the pages in front of him.
                 aheadWanted.value = prepareAhead.pagesFrom(pages, current, limit).size
                 aheadDone.value = 0
+                aheadPlaced.value = 0
                 // The setting is a budget in screens: four screens is several short pages on one site and one or two
                 // long ones on another. It gates starting a page, never finishing one.
                 prepareAhead.start(
@@ -2253,16 +2259,16 @@ class ReaderViewModel @Inject constructor(
      * the prepared store and is inserted when he comes near it, so the screen list holds a bounded window around him
      * rather than every prepared page.
      */
-    private suspend fun insertPrepared(identity: String) {
-        val rect = imagePageRects[identity] ?: return
-        val patches = preparedPatches.get(identity) ?: return
-        if (patches.isEmpty()) return
+    private suspend fun insertPrepared(identity: String): Boolean {
+        val rect = imagePageRects[identity] ?: return false
+        val patches = preparedPatches.get(identity) ?: return false
+        if (patches.isEmpty()) return false
         val (scrollX, scrollY) = _scroll.value
         val viewportH = lastViewport.second
-        if (viewportH <= 0) return
+        if (viewportH <= 0) return false
         val scale = _zoom.value
         val w = protectedRange(scrollY, viewportH)
-        if (rect.bottom < w.top || rect.top > w.bottom) return
+        if (rect.bottom < w.top || rect.top > w.bottom) return false
         val added = withContext(Dispatchers.Default) {
             patches.mapNotNull { patch ->
                 val pixels = decodePatch(patch) ?: return@mapNotNull null
@@ -2276,13 +2282,14 @@ class ReaderViewModel @Inject constructor(
                 )
             }
         }
-        if (added.isEmpty()) return
+        if (added.isEmpty()) return false
         _screen.update { s ->
             val fresh = added.filter { a -> s.patches.none { it.duplicates(a, DUPLICATE_OVERLAP) } }
             if (fresh.isEmpty()) s
             else s.copy(patches = keepPatches(s.patches + fresh, scrollY, viewportH, scale))
         }
         android.util.Log.d("ScreenSession", "prepared page inserted ahead: ${added.size} patch(es)")
+        return true
     }
 
     private var bypassCacheOnce = false
