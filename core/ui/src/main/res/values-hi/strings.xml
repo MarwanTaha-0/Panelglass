@@ -917,9 +917,8 @@
     <string name="prefetch_live_hidden_failed">छिपी विंडो इस साइट की तस्वीरें तैयार नहीं कर सकी।</string>
     <string name="prefetch_live_failed">पन्ना इस्तेमाल के लिए तैयार नहीं हो सका।</string>
     <string name="prefetch_live_idle">अभी कोई पेज पहले से तैयार नहीं किया जा रहा है।</string>
-    <string name="prefetch_live_ready">आगे के पन्ने तैयार हैं।</string>
+    <string name="prefetch_live_ready">आगे के एक पेज पर अनुवादित संवाद बुलबुले बनाए गए।</string>
     <string name="prefetch_live_queued">आगे के पन्ने कतार में हैं।</string>
-    <string name="prefetch_ahead_count">%2$d में से %1$d पन्ने तैयार</string>
     <string name="mihon_empty">इस फ़ोल्डर में कोई सीरीज़ नहीं है। वह फ़ोल्डर चुनें जिसमें local/ और downloads/ हों।</string>
     <string name="mihon_refresh">फिर से पढ़ें</string>
     <string name="mihon_no_number">बिना नंबर</string>

@@ -46,7 +46,7 @@ class StringParityTest {
         for (locale in listOf(default) + locales) {
             val blank = stringsIn(locale).filter { (name, value) ->
                 (name.startsWith("prefetch_live_") || name.startsWith("prefetch_why_") ||
-                    name in setOf("prefetch_no_page", "prefetch_no_state", "prefetch_ahead_count")) &&
+                    name in setOf("prefetch_no_page", "prefetch_no_state")) &&
                     value.trim().trim('"').isBlank()
             }.keys
             assertTrue("blank prepare-ahead status in ${locale.name}: ${blank.sorted()}", blank.isEmpty())

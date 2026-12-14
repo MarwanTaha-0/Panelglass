@@ -212,11 +212,24 @@ class ReaderBarEnglishScreenshotTest {
     }
 
     @Test
+    fun theSuccessMessageSaysWhatWasDrawn() {
+        compose.setContent {
+            ReaderLocalizedFrame(AppTheme.DEFAULT) {
+                Box(Modifier.fillMaxWidth().background(Tokens.Ink)) {
+                    PrefetchStatusStrip(PrefetchWhy.READY, true, null)
+                }
+            }
+        }
+        compose.onNodeWithText("Drew translated bubbles on a page ahead.").assertIsDisplayed()
+        save("reader-status-bubbles-drawn-en", compose.activity.window.decorView)
+    }
+
+    @Test
     fun anIdleStatusStripExplainsThatNoPreparationIsRunning() {
         compose.setContent {
             ReaderLocalizedFrame(AppTheme.DEFAULT) {
                 Box(Modifier.fillMaxWidth().background(Tokens.Ink)) {
-                    PrefetchStatusStrip(PrefetchWhy.IDLE, true, 0, 0, "old detail")
+                    PrefetchStatusStrip(PrefetchWhy.IDLE, true, "old detail")
                 }
             }
         }

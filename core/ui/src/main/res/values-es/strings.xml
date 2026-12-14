@@ -917,9 +917,8 @@
     <string name="prefetch_live_hidden_failed">La ventana oculta no pudo preparar imágenes de este sitio.</string>
     <string name="prefetch_live_failed">No se pudo preparar una página utilizable.</string>
     <string name="prefetch_live_idle">No se están preparando páginas por adelantado.</string>
-    <string name="prefetch_live_ready">Las páginas siguientes están listas.</string>
+    <string name="prefetch_live_ready">Se dibujaron bocadillos traducidos en una de las páginas siguientes.</string>
     <string name="prefetch_live_queued">Las páginas siguientes están en cola.</string>
-    <string name="prefetch_ahead_count">%1$d de %2$d páginas listas</string>
     <string name="mihon_empty">No hay series en esta carpeta. Elige la que contiene local/ y downloads/.</string>
     <string name="mihon_refresh">Escanear otra vez</string>
     <string name="mihon_no_number">Sin número</string>

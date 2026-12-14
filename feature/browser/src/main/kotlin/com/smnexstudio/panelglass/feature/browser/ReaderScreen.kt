@@ -163,7 +163,7 @@ internal fun prefetchWhyText(why: PrefetchWhy): Int = when (why) {
 
 /** Every prepare-ahead state has a localized message. */
 @Composable
-internal fun PrefetchStatusStrip(why: PrefetchWhy?, hasPage: Boolean, done: Int, wanted: Int, detail: String?) {
+internal fun PrefetchStatusStrip(why: PrefetchWhy?, hasPage: Boolean, detail: String?) {
     val textId = if (why != null) prefetchWhyText(why)
         else if (hasPage) UiR.string.prefetch_no_state else UiR.string.prefetch_no_page
     val message = stringResource(textId)
@@ -172,10 +172,8 @@ internal fun PrefetchStatusStrip(why: PrefetchWhy?, hasPage: Boolean, done: Int,
         LaunchedEffect(why, textId) { android.util.Log.e("PanelglassPrefetch", "blank status message: $why resource=$textId") }
     }
     val visibleDetail = detail?.takeUnless { why == PrefetchWhy.IDLE }
-    val count = if (why == PrefetchWhy.QUEUED || why == PrefetchWhy.PREPARING)
-        " · " + stringResource(UiR.string.prefetch_ahead_count, done, wanted) else ""
     Text(
-        base + count + (visibleDetail?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""),
+        base + (visibleDetail?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""),
         fontSize = 11.5.sp, color = Tokens.Bg,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
     )
@@ -294,8 +292,6 @@ fun ReaderScreen(
     val prefetchWhy by vm.prefetchWhy.collectAsStateWithLifecycle()
     // How far the queue has got, for the count beside the line: read here because it is a plain pair of numbers, not a
     // per-patch state that would recompose the reader.
-    val aheadDone by vm.aheadDone.collectAsStateWithLifecycle()
-    val aheadWanted by vm.aheadWanted.collectAsStateWithLifecycle()
     // The measured reason behind that sentence when there is one: the identity's scheme, or the status a refused fetch
     // came back with. The sentence is the same for all of them, and they need different fixes.
     val prefetchDetail by vm.prefetchDetail.collectAsStateWithLifecycle()
@@ -660,7 +656,7 @@ fun ReaderScreen(
         }
         HorizontalDivider(thickness = 1.dp, color = Tokens.InkRaised)
 
-        PrefetchStatusStrip(prefetchWhy, ui.url.isNotBlank(), aheadDone, aheadWanted, prefetchDetail)
+        PrefetchStatusStrip(prefetchWhy, ui.url.isNotBlank(), prefetchDetail)
 
         // A window that had to fall back to the shared jar says so, once, where it cannot be missed, and offers the
         // update that would give it a profile of its own. It does not block the window: the fallback is a real one.

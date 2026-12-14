@@ -901,9 +901,8 @@
     <string name="prefetch_live_hidden_failed">Cửa sổ ẩn không thể chuẩn bị ảnh trên trang web này.</string>
     <string name="prefetch_live_failed">Không thể chuẩn bị trang để sử dụng.</string>
     <string name="prefetch_live_idle">Hiện không có trang nào đang được chuẩn bị trước.</string>
-    <string name="prefetch_live_ready">Các trang tiếp theo đã sẵn sàng.</string>
+    <string name="prefetch_live_ready">Đã vẽ các bong bóng thoại đã dịch trên một trang phía trước.</string>
     <string name="prefetch_live_queued">Các trang tiếp theo đang chờ.</string>
-    <string name="prefetch_ahead_count">Đã sẵn sàng %1$d trên %2$d trang</string>
     <string name="mihon_empty">Thư mục này không có bộ truyện nào. Hãy chọn thư mục có local/ và downloads/.</string>
     <string name="mihon_refresh">Đọc lại</string>
     <string name="mihon_no_number">Không số</string>

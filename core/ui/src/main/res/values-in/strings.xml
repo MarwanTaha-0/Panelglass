@@ -901,9 +901,8 @@
     <string name="prefetch_live_hidden_failed">Jendela tersembunyi tidak dapat menyiapkan gambar di situs ini.</string>
     <string name="prefetch_live_failed">Halaman tidak dapat disiapkan untuk digunakan.</string>
     <string name="prefetch_live_idle">Tidak ada halaman yang sedang disiapkan sebelumnya.</string>
-    <string name="prefetch_live_ready">Halaman berikutnya sudah siap.</string>
+    <string name="prefetch_live_ready">Balon dialog terjemahan telah digambar di salah satu halaman berikutnya.</string>
     <string name="prefetch_live_queued">Halaman berikutnya masuk antrean.</string>
-    <string name="prefetch_ahead_count">%1$d dari %2$d halaman siap</string>
     <string name="mihon_empty">Tidak ada seri di folder ini. Pilih folder yang berisi local/ dan downloads/.</string>
     <string name="mihon_refresh">Baca ulang</string>
     <string name="mihon_no_number">Tanpa nomor</string>

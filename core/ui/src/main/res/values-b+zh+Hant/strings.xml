@@ -901,9 +901,8 @@
     <string name="prefetch_live_hidden_failed">隱藏視窗無法準備此網站的圖片。</string>
     <string name="prefetch_live_failed">未能準備可用的頁面。</string>
     <string name="prefetch_live_idle">目前未在預先處理後續頁面。</string>
-    <string name="prefetch_live_ready">後續頁面已準備好。</string>
+    <string name="prefetch_live_ready">已在後續頁面上繪製翻譯後的對話氣泡。</string>
     <string name="prefetch_live_queued">後續頁面已排入佇列。</string>
-    <string name="prefetch_ahead_count">%2$d 頁中已有 %1$d 頁就緒</string>
     <string name="mihon_empty">這個資料夾裡沒有系列。請選取含有 local/ 和 downloads/ 的資料夾。</string>
     <string name="mihon_refresh">重新讀取</string>
     <string name="mihon_no_number">無編號</string>
