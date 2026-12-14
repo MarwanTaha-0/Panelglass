@@ -124,6 +124,7 @@ import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.data.prefs.READER_PREFETCH_MAX
 import com.smnexstudio.panelglass.core.data.prefs.STUDIO_PAGE_GAP_PAGES
 import com.smnexstudio.panelglass.core.ui.NumberRow
+import com.smnexstudio.panelglass.core.ui.RepeatingNumberStepper
 import com.smnexstudio.panelglass.core.data.prefs.STUDIO_PAGE_GAP_SECONDS
 
 /** One page of Settings, by [page]; [onBack] is null beside the hub on a wide window. */
@@ -747,7 +748,7 @@ private fun ReaderPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                         style = MaterialTheme.typography.bodyLarge, color = Tokens.Ink, modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(10.dp))
-                    NumberRow(
+                    RepeatingNumberStepper(
                         value = s.readerPrefetch, range = 0..READER_PREFETCH_MAX,
                         onChange = { vm.setReaderPrefetch(it) },
                     )
@@ -860,7 +861,7 @@ private fun StudioPage(vm: SettingsViewModel, onBack: (() -> Unit)?, onManageFon
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
                 Text(stringResource(UiR.string.set_page_gap), style = MaterialTheme.typography.bodyLarge, color = Tokens.Ink)
                 Spacer(Modifier.height(10.dp))
-                // Off to three minutes, in seconds. The number below stays exact even after a long press.
+                // Off to three minutes, in seconds: a slider and a field, because a chip per value would be a wall.
                 Text(
                     if (s.studioPageGapSeconds == 0) stringResource(UiR.string.set_page_gap_off)
                     else numberedString(UiR.string.set_page_gap_seconds, s.studioPageGapSeconds),
@@ -883,7 +884,7 @@ private fun StudioPage(vm: SettingsViewModel, onBack: (() -> Unit)?, onManageFon
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
                 Text(stringResource(UiR.string.set_page_gap_every), style = MaterialTheme.typography.bodyLarge, color = Tokens.Ink)
                 Spacer(Modifier.height(10.dp))
-                // One page to five hundred: tap for an exact step or hold to move quickly.
+                // One page to five hundred: the same pair of controls, and the number he types is the one that counts.
                 NumberRow(
                     value = s.studioPageGapPages,
                     range = STUDIO_PAGE_GAP_PAGES,

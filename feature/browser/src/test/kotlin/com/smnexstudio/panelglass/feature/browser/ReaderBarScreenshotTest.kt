@@ -198,7 +198,7 @@ class ReaderBarEnglishScreenshotTest {
         val chosen = mutableIntStateOf(39)
         compose.setContent {
             ReaderLocalizedFrame(AppTheme.DEFAULT) {
-                com.smnexstudio.panelglass.core.ui.NumberRow(chosen.intValue, 0..40, { chosen.intValue = it })
+                com.smnexstudio.panelglass.core.ui.RepeatingNumberStepper(chosen.intValue, 0..40, { chosen.intValue = it })
             }
         }
         compose.onNodeWithContentDescription("Increase value").performClick()
