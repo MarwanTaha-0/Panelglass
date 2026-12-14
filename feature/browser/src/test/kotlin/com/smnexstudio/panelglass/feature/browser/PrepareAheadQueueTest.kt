@@ -142,7 +142,7 @@ class PrepareAheadQueueTest {
     }
 
     @Test fun aRunReportsTheChapterItIsPreparingFor() = runBlocking {        val gate = CompletableDeferred<Unit>()
-        val q = PrepareAheadQueue(cached = { false }, translate = { gate.await() })
+        val q = PrepareAheadQueue(cached = { false }, translate = { gate.await(); 1f })
         q.start(this, "chapter-7", chapter, current = "p1", limit = 1)
         yield()
         assertEquals("chapter-7", q.preparingFor())
@@ -157,7 +157,7 @@ class PrepareAheadQueueTest {
      */
     @Test fun aQueueThatMayNotRunPreparesNothing() = runBlocking {
         val seen = mutableListOf<String>()
-        val q = PrepareAheadQueue(cached = { false }, allowed = { false }, translate = { seen += it })
+        val q = PrepareAheadQueue(cached = { false }, allowed = { false }, translate = { seen += it; 1f })
         q.start(this, "chapter-1", chapter, current = "p1", limit = 4)
         yield()
         assertEquals(emptyList<String>(), seen)
@@ -176,6 +176,7 @@ class PrepareAheadQueueTest {
             translate = { identity ->
                 seen += identity
                 allowed = false
+                1f
             },
         )
         q.start(this, "chapter-1", chapter, current = "p1", limit = 4)

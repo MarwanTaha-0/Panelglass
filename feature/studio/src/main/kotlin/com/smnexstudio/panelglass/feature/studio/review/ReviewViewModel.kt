@@ -440,11 +440,16 @@ class ReviewViewModel @Inject constructor(
             sourceFromCrop = b.sourceFromCrop && src == b.sourceText,
             translationOwner = if (tr != b.translatedText) TranslationOwner.EDITED else b.translationOwner,
         )
-        repo.updateBubble(after)
-        if (b.replacesSfxArt != after.replacesSfxArt && page.value?.id == b.pageId) scheduleClean(b.pageId)
+        // The step is recorded before the row is written, not after it. Written first, there was a window in which the
+        // page already showed the new text and the step for it did not exist yet: an undo arriving in that window found
+        // the draft unchanged, recorded nothing, and took the previous step instead - on an added bubble, that undid the
+        // addition and the bubble disappeared with its text. A step recorded first can only be one undo too early, and
+        // its own undo writes the old text back whether or not the write it replaces ever landed.
         if (record) withContext(Dispatchers.Main.immediate) {
             record(b.pageId, Edit(undo = { putTexts(b) }, redo = { putTexts(after) }))
         }
+        repo.updateBubble(after)
+        if (b.replacesSfxArt != after.replacesSfxArt && page.value?.id == b.pageId) scheduleClean(b.pageId)
     }
 
     /**
