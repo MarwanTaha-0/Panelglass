@@ -615,10 +615,13 @@ fun ReaderScreen(
 
         // Prepare-ahead that is on but not preparing says which gate is holding it. A feature that does nothing and
         // says nothing is indistinguishable from one that is broken, which is how it was reported.
-        prefetchWhy?.takeUnless { initialPrivate }?.let { why ->
+        // Never silent: with no state to report and a page on screen, the line says exactly that. An empty line was
+        // read as a broken feature, and a guessed reason would be worse than an honest unknown.
+        val whyLine = prefetchWhy?.let { stringResource(prefetchWhyText(it)) + (prefetchDetail?.let { d -> " ($d)" } ?: "") }
+            ?: if (!initialPrivate && ui.url.isNotBlank()) stringResource(UiR.string.prefetch_no_state) else null
+        whyLine?.let { line ->
             Text(
-                stringResource(prefetchWhyText(why)) + (prefetchDetail?.let { " ($it)" } ?: ""),
-                fontSize = 11.5.sp, color = Tokens.Bg,
+                line, fontSize = 11.5.sp, color = Tokens.Bg,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }

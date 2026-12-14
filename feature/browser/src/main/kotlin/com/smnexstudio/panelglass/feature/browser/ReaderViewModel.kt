@@ -340,6 +340,17 @@ class ReaderViewModel @Inject constructor(
     private data class PrefetchSample(val chapter: String, val cfg: TranslateConfig, val identity: String, val scale: Float, val text: String)
     private var prefetchSample: PrefetchSample? = null
 
+    /**
+     * One line per gate the reader stops at, under the tag the verdict line already uses.
+     *
+     * The status line names the gate holding prepare-ahead back; this says the same to a phone log, so a report about a
+     * silent or stuck reader can be read back rather than inferred. Nothing else is written.
+     */
+    private fun gateSays(why: PrefetchWhy, host: String) {
+        prefetchWork.value = why
+        android.util.Log.i(PREFETCH_LOG_TAG, "gate ${why.name} host=$host")
+    }
+
     /** Local connectivity snapshot only; no network request. The UI calls it while the reader is visible. */
     fun refreshPrefetchNetwork() { prefetchNetworkAllowed.value = prefetchMayRunNow() }
 
@@ -513,7 +524,7 @@ class ReaderViewModel @Inject constructor(
         prefetchDetail.value = null
         val chapter = _ui.value.url
         val host = runCatching { java.net.URI(chapter).host.orEmpty() }.getOrDefault("")
-        if (host.isBlank()) { prefetchWork.value = PrefetchWhy.NO_CHAPTER_IMAGES; return }
+        if (host.isBlank()) { gateSays(PrefetchWhy.NO_CHAPTER_IMAGES, chapter); return }
         val engine = cfg.engineId.name
         val scaleKey = prefetchScaleKey(scale)
         val key = hiddenWindowKey(host, engine, scale)
@@ -542,13 +553,13 @@ class ReaderViewModel @Inject constructor(
             // so an old refusal can never be the last word; what it finds is written down and read from then on.
             (identity == PrefetchVerdict.REJECTED && checkedThisSession.add(hiddenWindowKey(host, engine, scale)))
         if (hiddenRequested || (unchecked && !useHidden)) {
-            if (current == null) { prefetchWork.value = PrefetchWhy.NO_CURRENT_IMAGE; return }
+            if (current == null) { gateSays(PrefetchWhy.NO_CURRENT_IMAGE, host); return }
             if (pageImageUrl(current) == null) {
                 prefetchDetail.value = identityScheme(current)
-                prefetchWork.value = PrefetchWhy.CANNOT_FETCH
+                gateSays(PrefetchWhy.CANNOT_FETCH, host)
                 return
             }
-            if (viewportText.isNullOrBlank()) { prefetchWork.value = PrefetchWhy.UNCHECKED; return }
+            if (viewportText.isNullOrBlank()) { gateSays(PrefetchWhy.UNCHECKED, host); return }
             prefetchWork.value = PrefetchWhy.CHECK_PENDING
             if (hiddenRequested) hiddenWindowTesting.value = key
             prefetchProof = viewModelScope.launch {
@@ -598,6 +609,9 @@ class ReaderViewModel @Inject constructor(
         }
         prefetchWork.value = when {
             noFetch && hidden == PrefetchVerdict.REJECTED -> PrefetchWhy.HIDDEN_FAILED
+            // A site whose images cannot be fetched is not a site that disagreed: its answer is the one that offers the
+            // hidden window, and losing this line here is what left that path with nothing to offer and nothing to say.
+            noFetch -> PrefetchWhy.CANNOT_FETCH
             else -> PrefetchWhy.REJECTED
         }
     }

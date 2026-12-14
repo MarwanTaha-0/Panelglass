@@ -1005,6 +1005,7 @@
     <string name="reader_webview_update_action">Обновить</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">Подготовка здесь выключена</string>
+    <string name="prefetch_no_state">Подготовка: ответа для этой страницы пока нет</string>
     <string name="set_patch_quality_title">Качество отрисовки</string>
     <string name="set_patch_quality_note">Насколько чёткими получаются перерисованные пузыри; 100 — без потерь. Изменение действует со следующей главы.</string>
     <string name="studio_batch_all">Выбранные</string>

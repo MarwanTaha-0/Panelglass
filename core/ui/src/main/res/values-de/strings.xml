@@ -969,6 +969,7 @@
     <string name="reader_webview_update_action">Aktualisieren</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">Vorbereiten ist hier aus</string>
+    <string name="prefetch_no_state">Vorbereitung: noch kein Ergebnis für diese Seite</string>
     <string name="set_patch_quality_title">Zeichnungsqualität</string>
     <string name="set_patch_quality_note">Wie scharf die neu gezeichneten Sprechblasen sind; 100 heißt verlustfrei. Die Änderung gilt ab dem nächsten Kapitel.</string>
     <string name="studio_batch_all">Ausgewählt</string>

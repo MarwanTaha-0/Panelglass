@@ -952,6 +952,7 @@
     <string name="reader_webview_update_action">更新</string>
     <!-- One quiet line in the reader bar when a site has no prepare-ahead: it takes the engine label's slot. -->
     <string name="reader_prefetch_off_here">此處已關閉預先準備</string>
+    <string name="prefetch_no_state">預先準備：本頁暫無結果</string>
     <string name="set_patch_quality_title">描繪品質</string>
     <string name="set_patch_quality_note">重繪對話框的清晰程度；100 表示無損失。變更從下一章起生效。</string>
     <string name="studio_batch_all">已選</string>
