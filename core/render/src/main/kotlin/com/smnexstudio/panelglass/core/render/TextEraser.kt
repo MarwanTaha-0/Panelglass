@@ -40,6 +40,8 @@ class TextEraser(
     private val haloDilate: Int = 5,
     private val haloStdDevMax: Float = 18f,
     private val haloMinLum: Int = 150,
+    /** Variance of the paper's grey under which it counts as one colour: a standard deviation of about 8 levels. */
+    private val smoothPaperVariance: Double = 64.0,
 ) {
     /**
      * @param crop pixels covering [cropRect]; [region] bbox is in image space and lies inside [cropRect].
@@ -109,10 +111,16 @@ class TextEraser(
         // balloon outline crossing the box and kept.
         val interior = local.inflate(-1)
         val fillLum = Raster.lum(bg)
+        // On smooth paper the whole interior is paper once the lettering is gone, so ink the mask could not reach - a
+        // letter touching the outline, a stroke the dilation missed - is filled too: there is nothing else in there to
+        // keep. Textured paper keeps the mask exactly as it was, because a flat fill over screentone or hatching is a
+        // visible rectangle where there was art.
+        val smooth = reached.count() >= 64 && paperIsSmooth(gray, reached, nearBox)
         for (y in 0 until crop.height) for (x in 0 until crop.width) {
             if (borderTouching[x, y]) continue
-            val edge = interior.contains(x, y) && abs(gray[x, y] - fillLum) <= 2 * floodTolerance
-            if (fillMask[x, y] || edge) { out.set(x, y, bg); filled++ }
+            val inside = interior.contains(x, y)
+            val edge = inside && abs(gray[x, y] - fillLum) <= 2 * floodTolerance
+            if (fillMask[x, y] || edge || (smooth && inside)) { out.set(x, y, bg); filled++ }
         }
         if (filled == 0) return eraseFree(crop, cropRect, region)
         return EraseResult(out, true, holes, EraseResult.Method.CONTAINER_FILL)
@@ -143,6 +151,27 @@ class TextEraser(
             while (y <= r.bottom) { out += r.left to y; out += r.right to y; y += step }
         }
         return out.filter { (x, y) -> x in 0 until w && y in 0 until h }
+    }
+
+    /**
+     * Whether the paper inside [box] is one colour, near enough that filling it whole leaves no visible change.
+     *
+     * Measured on the pixels the flood already accepted as paper, so glyphs and outline cannot raise it: a screentone
+     * balloon scores high and keeps the mask, a flat white one scores near zero and can be filled whole.
+     */
+    private fun paperIsSmooth(gray: IntArray, reached: GlyphMask, box: IntRect): Boolean {
+        var n = 0
+        var sum = 0.0
+        var sumSq = 0.0
+        for (y in box.top until box.bottom) for (x in box.left until box.right) {
+            if (!reached[x, y]) continue
+            val v = gray[x, y].toDouble()
+            n++; sum += v; sumSq += v * v
+        }
+        if (n < 64) return false
+        val mean = sum / n
+        val variance = (sumSq / n) - mean * mean
+        return variance <= smoothPaperVariance
     }
 
     // ---- free text --------------------------------------------------------------------------
