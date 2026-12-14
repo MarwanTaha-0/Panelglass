@@ -29,6 +29,11 @@ class PrefetchCheckResult(
      * ("just a moment..."), which is how a blocked fetch tells itself apart from a picture that was read correctly.
      */
     val hiddenSample: String = "",
+    /**
+     * Why the hidden side read nothing, when it read nothing: the hidden render's own numbers, or the engine's empty
+     * answer, or nothing when the page really has no text. Three different facts that used to arrive as one sentence.
+     */
+    val noTextCause: String? = null,
 )
 
 /**
@@ -45,6 +50,14 @@ class PrefetchCheck(
     private val translateWhole: suspend (String) -> List<String>,
     /** One line per comparison, so a real rejection can be told apart from an OCR miss on his phone. */
     private val log: (String) -> Unit = {},
+    /**
+     * Why the last whole-page run produced no text, asked only when it produced none.
+     *
+     * "The page image had no text" was one sentence for three facts: a hidden render that drew nothing usable, an engine
+     * that answered with nothing, and a page that really has no text. Only the last is about the site, and the other two
+     * are faults the report has to name.
+     */
+    private val noTextCause: () -> String? = { null },
 ) {
     private fun rectText(rect: IntRect?): String =
         rect?.let { "${it.left},${it.top},${it.width}x${it.height}" } ?: "-"
@@ -91,7 +104,11 @@ class PrefetchCheck(
         }
         val whole = lines.joinToString(" ")
         if (whole.isBlank()) {
-            return PrefetchCheckResult(host, identity, agrees = false, agreement = 0f, reason = "no-text")
+            val cause = runCatching { noTextCause() }.getOrNull()
+            log("compare host=$host no-text cause=${cause ?: "none"}")
+            return PrefetchCheckResult(
+                host, identity, agrees = false, agreement = 0f, reason = "no-text", noTextCause = cause,
+            )
         }
         val agreement = containment(viewportText, whole)
         val visible = viewportText.split(Regex("[^\\p{L}\\p{N}]+")).count { it.isNotEmpty() }

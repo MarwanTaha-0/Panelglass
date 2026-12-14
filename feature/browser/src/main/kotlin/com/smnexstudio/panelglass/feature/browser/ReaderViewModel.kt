@@ -384,6 +384,11 @@ class ReaderViewModel @Inject constructor(
                     appendLine("fetchSaid=${CompareDump.lastSample}")
                     appendLine("visibleSaid=$lastVisibleSample")
                     appendLine("hiddenSaid=${proof.hiddenSample}")
+                    // Which of the three "no text" facts this was: a hidden render that drew nothing, an engine that
+                    // answered with nothing, or a page with no text. Only the last one is about the site.
+                    if (proof.reason == "no-text") appendLine("noTextCause=${proof.noTextCause ?: "none"}")
+                    // Always, when a whole-page run happened: what it was handed and what came back.
+                    lastWholeRead?.let { appendLine("wholeRead=$it") }
                 }
                 if (extractorNotes.isNotBlank()) appendLine("extractor=$extractorNotes")
                 appendLine("regions=${regionNotes.size}")
@@ -503,6 +508,21 @@ class ReaderViewModel @Inject constructor(
         userAgent = { pageUserAgent?.takeIf { it.isNotBlank() } },
     )
 
+    /**
+     * Why the last whole-page run produced no text, in the words the report needs, or null when it produced some.
+     *
+     * Set where the fact is known - the hidden render's own numbers, the fetch's refusal, the engine's empty answer -
+     * because the check that reports it runs after the image is gone and cannot tell the three apart by itself.
+     */
+    private var lastWholeCause: String? = null
+
+    /**
+     * What the last whole-page run was handed and what came back: the decoded size, the regions, the characters.
+     *
+     * "The page image had no text" said nothing about whether the image decoded, how big it was, or whether the
+     * recogniser answered at all. This is the sentence that separates those on the first report.
+     */
+    private var lastWholeRead: String? = null
     private var fetchPreparedBitmap: suspend (String) -> Bitmap? = pageImages::fetch
     private var renderPrepared: suspend (String, Int, Int) -> OffscreenRender? = { url, w, h ->
         // The same ad rules the page he is looking at runs under: a render that fetched what the visible page blocked
@@ -708,6 +728,8 @@ class ReaderViewModel @Inject constructor(
                         translateWhole = { id -> translateWholePageWithSource(id, cfg, hiddenOnly = hiddenRequested, directOnly = !hiddenRequested).sources },
                         // The comparison's own numbers, through the one logger that writes nothing in a private window.
                         log = { line -> noteGate(line) },
+                        // Why the hidden side read nothing, so the report names the fact instead of one sentence for three.
+                        noTextCause = { lastWholeCause },
                     ).run(host, current, viewportText, rect = centreRect, regions = centreRegions)
                     lastProof = proof
                     CompareDump.numbers(
@@ -746,9 +768,11 @@ class ReaderViewModel @Inject constructor(
                         // [prefetchDetail] in brackets, and "the images do not match" cannot be acted on while
                         // "containment 74/120=0.62<0.90" can.
                         if (proof.reason == "no-text") {
-                            // The hidden side read nothing at all. Not a comparison and not a disagreement: a different
-                            // fault, which used to reach him as a bare refusal with no word about it.
-                            prefetchDetail.value = "the page image had no text"
+                            // Three different facts used to arrive as one sentence. Only the last is about the site.
+                            prefetchDetail.value = when {
+                                proof.noTextCause == null -> "the page image had no text"
+                                else -> "no text read: " + proof.noTextCause
+                            }
                         }
                         if (proof.reason == "centre-empty") {
                             // In words: a "0/0" under the bar tells him nothing about why nothing was prepared.
@@ -940,6 +964,8 @@ class ReaderViewModel @Inject constructor(
             else -> pageImage(identity)
         } ?: return WholePage(emptyList(), emptyList(), false, emptyList(), false)
         val bitmap = image.bitmap
+        lastWholeCause = null
+        lastWholeRead = "image " + bitmap.width + "x" + bitmap.height + (if (image.drawnHidden) " hidden" else " fetched")
         return try {
             // The reader keeps the setting's own answer (Settings › Languages & notes › Sound effects). A private
             // window is forced to Skip inside the pipeline, so an effect is never rewritten on a page the user asked
@@ -950,13 +976,24 @@ class ReaderViewModel @Inject constructor(
                 privatePage = privateWindow,
             ) { patch -> kept += patch }.fold(
                 onSuccess = { result ->
+                    val chars = result.regionSources.sumOf { it.source.length }
+                    lastWholeRead = lastWholeRead + " regions=" + result.regionCount + " chars=" + chars +
+                        " skip=" + (result.skippedReason?.name ?: "none")
+                    // An engine that answered with no pairs is a different fact from a page with no text, and the check
+                    // can no longer tell them apart by the time it reports: it is named here, where the answer is.
+                    if (result.contextPairs.isEmpty()) {
+                        lastWholeCause = "the engine answered with no lines from " + lastWholeRead
+                    }
                     WholePage(
                         result.contextPairs.map { it.translation },
                         result.contextPairs.map { it.source },
                         image.drawnHidden, kept, translated = true,
                     )
                 },
-                onFailure = { WholePage(emptyList(), emptyList(), image.drawnHidden, emptyList(), translated = false) },
+                onFailure = {
+                    lastWholeRead = lastWholeRead + " engine=failed"
+                    WholePage(emptyList(), emptyList(), image.drawnHidden, emptyList(), translated = false)
+                },
             )
         } finally {
             bitmap.recycle()
@@ -981,9 +1018,13 @@ class ReaderViewModel @Inject constructor(
         val render = renderPrepared(url, size.first, size.second) ?: run {
             // The window never drew anything: a fault here, not a fact about the site, and it is named as one.
             prefetchDetail.value = "render-failed"
+            lastWholeCause = "the hidden render did not finish"
             return null
         }
         if (offscreenRenderUsable(identity, render.visibility, render.text)) return PageImage(render.bitmap, drawnHidden = true)
+        // What the render actually reported, so a blank render is never read as a page with no text.
+        lastWholeCause = "the hidden render drew no text (visibility=" + render.visibility +
+            " text=" + render.text.length + " chars)"
         render.bitmap.recycle()
         return null
     }
@@ -991,7 +1032,10 @@ class ReaderViewModel @Inject constructor(
     private suspend fun pageImage(identity: String): PageImage? {
         if (offscreenProvenHere()) hiddenPageImage(identity)?.let { return it }
         val bitmap = fetchPreparedBitmap(identity)
-        if (bitmap == null) prefetchDetail.value = pageImages.refusal ?: "fetch-failed"
+        if (bitmap == null) {
+            prefetchDetail.value = pageImages.refusal ?: "fetch-failed"
+            lastWholeCause = "the image could not be decoded (" + (pageImages.refusal ?: "fetch-failed") + ")"
+        }
         return bitmap?.let { PageImage(it, drawnHidden = false) }
     }
 
