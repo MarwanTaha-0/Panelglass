@@ -95,6 +95,11 @@ class TextEraser(
         var ink = 0; var inkCovered = 0
         for (y in local.top until local.bottom) for (x in local.left until local.right) {
             if (abs(gray[x, y] - bgLum) <= 2 * floodTolerance) continue
+            // Ink that runs into the outline is the balloon's own border, not lettering the fill is meant to take out:
+            // counted here it could never be covered, and a box that reaches the edge of a balloon refused the fill for
+            // a line of outline. That refusal is what sent his page down the free-text path, where the line the detector
+            // missed stayed on the page in English.
+            if (borderTouching[x, y]) continue
             ink++
             if (fillMask[x, y]) inkCovered++
         }
@@ -109,7 +114,14 @@ class TextEraser(
         // The text bbox lies inside the balloon, so its near-background pixels (thin anti-aliased strokes the flood
         // swallowed) are lettering too and go to background; anything dark that is not a hole is treated as a
         // balloon outline crossing the box and kept.
-        val interior = local.inflate(-1)
+        // The fill covers the balloon, not the box the OCR's lines gave: a line the detector missed - a shout in caps, a
+        // stylised last line - lies outside that box and stayed on the page beside the translation. Inside the balloon
+        // there is nothing but paper once the lettering is gone, which is what makes filling it whole safe.
+        val interior = region.container
+            ?.offset(-cropRect.left, -cropRect.top)
+            ?.clamp(crop.width, crop.height)
+            ?.inflate(-2)
+            ?: local.inflate(-1)
         val fillLum = Raster.lum(bg)
         // On smooth paper the whole interior is paper once the lettering is gone, so ink the mask could not reach - a
         // letter touching the outline, a stroke the dilation missed - is filled too: there is nothing else in there to
