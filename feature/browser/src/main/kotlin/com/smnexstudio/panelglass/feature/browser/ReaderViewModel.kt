@@ -406,15 +406,20 @@ class ReaderViewModel @Inject constructor(
                 // What the containment check actually compared. Without these lines a report said "gate=REJECTED,
                 // detail=null" and nothing else: the identity it fetched, the rect it aimed at and the words on each
                 // side were all missing, which is what made the same question come back twice.
+                appendLine("identity=${reportImageKey(centreKey)} share=" +
+                    (if (identityShare < 0f) "none" else "%.2f".format(identityShare)) +
+                    " mapped=$identityMapped keyed=$identityKeyed chapterLookup=$chapterLookup")
+                appendLine("chapterKeys live=${reportImageKey(centreKey)} first=${reportImageKey(chapterFirst)} " +
+                    "cachedCount=$chapterCachedCount count=$chapterCount liveFound=$chapterHasCurrent " +
+                    "liveEqualsFirst=${centreKey != null && centreKey == chapterFirst}")
                 val proof = lastProof
                 if (proof == null) {
-                    appendLine("identity=none")
+                    appendLine("proofIdentity=none")
                 } else {
-                    appendLine("identity=${proof.identity}")
+                    appendLine("proofIdentity=${reportImageKey(proof.identity)}")
                     appendLine(
-                        "identityRect=" + (proof.rect?.let { "${it.left},${it.top},${it.right},${it.bottom}" } ?: "none") +
-                            " regionsInRect=${proof.regions}" +
-                            " share=" + (if (identityShare < 0f) "none" else "%.2f".format(identityShare)),
+                        "proofIdentityRect=" + (proof.rect?.let { "${it.left},${it.top},${it.right},${it.bottom}" } ?: "none") +
+                            " regionsInRect=${proof.regions}",
                     )
                     appendLine(
                         "containment visible=${proof.visibleWords} matched=${proof.matchedWords} " +
@@ -426,7 +431,7 @@ class ReaderViewModel @Inject constructor(
                     // body), a screen already rewritten to Arabic, or two sides of English that simply do not overlap.
                     val trace = pageImages.lastTrace
                     appendLine(
-                        "fetch url=" + (trace?.url ?: "none") + " status=" + (trace?.status ?: 0) +
+                        "fetch url=" + reportImageKey(trace?.url) + " status=" + (trace?.status ?: 0) +
                             " type=" + (trace?.contentType?.ifBlank { "none" } ?: "none") +
                             " bytes=" + (trace?.bytes ?: 0) +
                             " fetchMs=" + (trace?.fetchMs ?: 0) + " decodeMs=" + (trace?.decodeMs ?: 0) +
@@ -611,6 +616,31 @@ class ReaderViewModel @Inject constructor(
 
     /** How much of the viewport the last named identity covers, -1 when no capture has named one: how close the call was. */
     private var identityShare: Float = -1f
+    private var identityMapped = 0
+    private var identityKeyed = 0
+    private var chapterLookup = "none"
+    private var chapterFirst: String? = null
+    private var chapterCount = 0
+    private var chapterCachedCount = 0
+    private var chapterHasCurrent = false
+
+    /** Query parameters may be signed. Report their presence, never their contents or URL credentials. */
+    private fun reportImageKey(key: String?): String {
+        if (key.isNullOrBlank()) return "none"
+        if (key.startsWith("canvas#")) return key.take(32)
+        val url = runCatching { java.net.URI(key) }.getOrNull()
+        if (url?.scheme !in setOf("http", "https") || url?.host == null) return identityScheme(key)
+        return "${url.scheme}://${url.host}${url.rawPath.orEmpty().take(220)}" +
+            (if (url.rawQuery != null) "?[redacted]" else "") + (if (url.rawFragment != null) "#[redacted]" else "")
+    }
+
+    private fun noteChapterKeys(keys: List<String>, current: String, cachedCount: Int, lookup: String) {
+        chapterLookup = lookup
+        chapterFirst = keys.firstOrNull()
+        chapterCount = keys.size
+        chapterCachedCount = cachedCount
+        chapterHasCurrent = current in keys
+    }
 
     /**
      * Where each image sits in the page, in content pixels at the last capture.
@@ -975,7 +1005,7 @@ class ReaderViewModel @Inject constructor(
         prefetchPlan?.cancel()
         val scrollAt = lastScrollAt
         prefetchPlan = viewModelScope.launch {
-            val pages = chapterPageKeysFor(view)
+            val pages = chapterPageKeysFor(view, current)
             if (web !== view || _ui.value.url != chapter || _ui.value.config != cfg || lastScrollAt != scrollAt ||
                 !_screen.value.active || pageText.hidden.value) return@launch
             refreshPrefetchNetwork()
@@ -1056,12 +1086,25 @@ class ReaderViewModel @Inject constructor(
      * The chapter's page keys: the ones read for this page when they are still fresh, so a translation does not walk
      * the whole document again to re-aim the queue at the same list.
      */
-    private suspend fun chapterPageKeysFor(view: WebView): List<String> {
+    private suspend fun chapterPageKeysFor(view: WebView, current: String): List<String> {
         val url = _ui.value.url
-        chapterKeys.get(url, now())?.let { return it }
-        // Waiting, not reading once: a chapter whose images arrive after the first paint used to answer with an empty
-        // list, and the gate said NO_CHAPTER_IMAGES for as long as he stayed on the page. See chapterPageKeysWaiting.
-        val keys = chapterPageKeysWaiting(view)
+        val cached = chapterKeys.get(url, now())
+        if (cached != null && current in cached) {
+            noteChapterKeys(cached, current, cached.size, "cache-hit")
+            return cached
+        }
+        // A lazy-loaded image can already be in the fresh viewport map but not in the cached chapter list. Re-read
+        // only on the mismatch; never substitute another visible or previous image to make the gate pass.
+        val keys = if (cached == null) chapterPageKeysWaiting(view) else chapterPageKeys(view)
+        if (web !== view || _ui.value.url != url) return emptyList()
+        noteChapterKeys(keys, current, cached?.size ?: 0, when {
+            cached != null && current in keys -> "refreshed-match"
+            cached != null && keys.isEmpty() -> "refreshed-empty"
+            cached != null -> "refreshed-still-missing"
+            current in keys -> "live-match"
+            keys.isEmpty() -> "live-empty"
+            else -> "live-missing-current"
+        })
         if (keys.isNotEmpty()) chapterKeys.put(url, keys, now())
         return keys
     }
@@ -1777,6 +1820,9 @@ class ReaderViewModel @Inject constructor(
         val centreImage = imageMostOnScreen(c)
         centreKey = centreImage?.key
         identityShare = centreImage?.share ?: -1f
+        identityMapped = c.images.size
+        identityKeyed = c.imageKeys.count { it.isNotBlank() }
+        noteChapterKeys(emptyList(), "", 0, "none")
         imagePageRects = layout.images.zip(layout.keys).mapNotNull { (r, key) ->
             if (key.isBlank()) return@mapNotNull null
             key to IntRect(
@@ -2478,6 +2524,11 @@ class ReaderViewModel @Inject constructor(
         forgetPrepared()
         // A page that changed has its own pages, and its own images.
         chapterKeys.clear()
+        centreKey = null
+        identityShare = -1f
+        identityMapped = 0
+        identityKeyed = 0
+        noteChapterKeys(emptyList(), "", 0, "none")
         _screen.update { if (it.active) it.copy(patches = emptyList(), working = false, regions = 0, error = null, failure = null) else it }
     }
 

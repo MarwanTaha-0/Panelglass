@@ -177,6 +177,36 @@ class ReaderPrepareAheadStopsOnStopTest {
     }
 
     @Test
+    fun theLiveImageRefreshesAChapterListCachedBeforeItLoaded() {
+        val pages = (1..3).map { "https://comics.example/page-$it.png" }
+        runBlocking {
+            rig.settings.setLanguages(Lang.JA, Lang.EN)
+            rig.settings.setReaderEngine(EngineId.QWEN15_LOCAL)
+            rig.settings.setReaderPrefetch(1)
+            rig.settings.setPrefetchWifiOnly(false)
+            rig.settings.setPrefetchVerdict("comics.example", EngineId.QWEN15_LOCAL.name, 1f, agrees = true)
+        }
+        val vm = rig.vm()
+        vm.now = { main.scheduler.currentTime }
+        val fetched = mutableListOf<String>()
+        vm.setPreparedBitmapFetcherForTest { id ->
+            fetched += id
+            readerBubblePage(600, 900, Color.rgb(160, 160, 160))
+        }
+        val view = ChapterPagesWebView(context, listOf(pages[0]))
+        vm.attach(view, "https://comics.example/lazy-chapter")
+        pumpUntil("reader configuration") { vm.ui.value.config?.engineId == EngineId.QWEN15_LOCAL }
+        var current = 0
+        vm.startScreen { capture(pages[current], scrollY = 900 * current) }
+        pumpUntil("the only known image to be prepared") { vm.prefetchWhy.value == PrefetchWhy.NO_PAGES_LEFT }
+        view.pages = pages
+        current = 1
+        vm.onScroll(0, 900, 1f)
+        pumpUntil("the live image to refresh the stale chapter list") { pages[1] in fetched }
+        assertEquals(listOf(pages[0], pages[1]), fetched)
+    }
+
+    @Test
     fun aNoFetchSiteCanProveTheRequestedHiddenRendererAndPrepareItsNextPage() {
         val url = "https://comics.example/series/chapter"
         val pages = listOf("https://comics.example/one.png", "https://comics.example/two.png")
