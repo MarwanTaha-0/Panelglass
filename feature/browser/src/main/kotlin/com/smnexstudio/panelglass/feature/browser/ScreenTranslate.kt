@@ -367,11 +367,11 @@ fun ScreenOverlayLayer(
      * drawn the scrolled frame: the patches then move a frame or more behind the image and catch up when the scrolling
      * stops. Reading the view's own offset in the layer's draw block removes that gap.
      */
-    liveScroll: (() -> Pair<Int, Int>)? = null,
+    liveScroll: (() -> Pair<Int, Int>?)? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by screen.collectAsStateWithLifecycle()
-    ScreenOverlayLayer(state, scroll, zoom, liveScroll, modifier)
+    ScreenOverlayLayer(state, scroll, zoom, liveScroll = liveScroll, modifier = modifier)
 }
 
 /**
@@ -385,7 +385,7 @@ fun ScreenOverlayLayer(
 @Composable
 fun ScreenOverlayLayer(
     state: ScreenSession, scroll: State<Pair<Int, Int>>, zoom: Float,
-    liveScroll: (() -> Pair<Int, Int>)? = null,
+    liveScroll: (() -> Pair<Int, Int>?)? = null,
     modifier: Modifier = Modifier,
 ) {
     if (!state.active) return
