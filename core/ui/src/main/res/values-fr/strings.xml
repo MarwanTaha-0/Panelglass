@@ -1264,5 +1264,5 @@
     <string name="download_https_only">Seuls les téléchargements sécurisés (HTTPS) sont autorisés</string>
     <string name="download_cancelled">Le téléchargement a été annulé</string>
     <string name="download_move_failed">Le fichier n’a pas pu être déplacé à sa place</string>
-    <string name="reader_share_report">Share this page's report</string>
+    <string name="reader_share_report">Share the page report</string>
 </resources>

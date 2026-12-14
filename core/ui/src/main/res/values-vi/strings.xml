@@ -1240,5 +1240,5 @@
     <string name="download_https_only">Chỉ cho phép tải xuống bảo mật (HTTPS)</string>
     <string name="download_cancelled">Bản tải xuống đã bị hủy</string>
     <string name="download_move_failed">Không chuyển được tệp vào chỗ của nó</string>
-    <string name="reader_share_report">Share this page's report</string>
+    <string name="reader_share_report">Share the page report</string>
 </resources>

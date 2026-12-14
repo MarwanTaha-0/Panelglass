@@ -1238,5 +1238,5 @@
     <string name="download_https_only">Hanya unduhan aman (HTTPS) yang diizinkan</string>
     <string name="download_cancelled">Unduhan dibatalkan</string>
     <string name="download_move_failed">File tidak bisa dipindahkan ke tempatnya</string>
-    <string name="reader_share_report">Share this page's report</string>
+    <string name="reader_share_report">Share the page report</string>
 </resources>
