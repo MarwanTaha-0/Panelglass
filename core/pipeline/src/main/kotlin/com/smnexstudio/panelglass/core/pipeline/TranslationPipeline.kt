@@ -15,6 +15,7 @@ import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.ImageSource
 import com.smnexstudio.panelglass.core.model.IntRect
+import com.smnexstudio.panelglass.core.model.RegionSource
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.PageResult
 import com.smnexstudio.panelglass.core.model.Patch
@@ -380,7 +381,8 @@ class TranslationPipeline @Inject constructor(
                     val text = translated[idx]
                     if (!text.isNullOrBlank()) ContextPair(region.text, text) else null
                 }
-                PageResult(imageId, width, height, regions.size, patches.size, false, timingMs = elapsed(started), contextPairs = contextPairs, deferred = deferred)
+                val regionSources = regions.map { region -> RegionSource(region.bbox, region.text) }
+                PageResult(imageId, width, height, regions.size, patches.size, false, timingMs = elapsed(started), contextPairs = contextPairs, deferred = deferred, regionSources = regionSources)
             }
         } finally {
             dump?.close()

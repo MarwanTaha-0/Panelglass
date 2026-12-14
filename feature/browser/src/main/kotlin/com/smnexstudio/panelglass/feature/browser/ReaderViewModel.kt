@@ -378,7 +378,15 @@ class ReaderViewModel @Inject constructor(
 
     private var prefetchPlan: Job? = null
     private var prefetchProof: Job? = null
-    private data class PrefetchSample(val chapter: String, val cfg: TranslateConfig, val identity: String, val scale: Float, val text: String)
+    private data class PrefetchSample(
+        val chapter: String,
+        val cfg: TranslateConfig,
+        val identity: String,
+        val scale: Float,
+        val text: String,
+        val centreRect: IntRect? = null,
+        val centreRegions: Int = -1,
+    )
     private var prefetchSample: PrefetchSample? = null
 
     /**
@@ -587,6 +595,9 @@ class ReaderViewModel @Inject constructor(
         viewportText: String? = null,
         /** On-screen images still downloading when this capture was taken: a fetch of one of those proves nothing. */
         pending: Int = 0,
+        /** The rect of the page image the identity names, in capture coordinates, and the regions that fell on it. */
+        centreRect: IntRect? = null,
+        centreRegions: Int = -1,
     ) {
         // The two gates that leave the line as it was, said out loud: a reader that prepares nothing and explains
         // nothing has to be answerable from a phone log, and these are the only two ways in that say nothing.
@@ -614,7 +625,7 @@ class ReaderViewModel @Inject constructor(
         val hiddenRequested = key in hiddenWindowAsked.value && hidden == PrefetchVerdict.UNCHECKED
         val useHidden = hiddenReady && noFetch
         if (current != null && !viewportText.isNullOrBlank()) {
-            prefetchSample = PrefetchSample(chapter, cfg, current, scale, viewportText)
+            prefetchSample = PrefetchSample(chapter, cfg, current, scale, viewportText, centreRect, centreRegions)
         }
         fun stillHere() = web === view && _ui.value.url == chapter && _ui.value.config == cfg &&
             prefetchScaleKey(_zoom.value) == scaleKey && _screen.value.active && !pageText.hidden.value
@@ -650,7 +661,7 @@ class ReaderViewModel @Inject constructor(
                         translateWhole = { id -> translateWholePageWithSource(id, cfg, hiddenOnly = hiddenRequested, directOnly = !hiddenRequested).sources },
                         // The comparison's own numbers, through the one logger that writes nothing in a private window.
                         log = { line -> noteGate(line) },
-                    ).run(host, current, viewportText)
+                    ).run(host, current, viewportText, rect = centreRect, regions = centreRegions)
                     if (!stillHere()) return@launch
                     if (hiddenRequested) {
                         // A renderer fault is not the site's answer: nothing is filed against the host for it.
@@ -660,6 +671,9 @@ class ReaderViewModel @Inject constructor(
                             if (!proof.agrees) hiddenWindowRefused.update { it + key }
                         }
                         _hiddenWindowAsked.update { it - key }
+                    } else if (proof.reason == "centre-empty") {
+                        // The middle of the screen was not on the page image's text, so nothing about the site was
+                        // measured: a verdict here would condemn a site for where he happened to be scrolled.
                     } else if ((proof.reason == "no-image" || proof.reason == "fetch-failed") && pending == 0) {
                         // Only a page whose images had finished says anything about the site. A fetch that failed while
                         // its image was still arriving is a fact about this second, and written down it would stand for
@@ -676,6 +690,10 @@ class ReaderViewModel @Inject constructor(
                         // The number it failed at, not only that it failed: the line under the bar already prints
                         // [prefetchDetail] in brackets, and "the images do not match" cannot be acted on while
                         // "containment 74/120=0.62<0.90" can.
+                        if (proof.reason == "centre-empty") {
+                            // In words: a "0/0" under the bar tells him nothing about why nothing was prepared.
+                            prefetchDetail.value = "the centre of the screen is not on the page image"
+                        }
                         if (proof.reason == "compared") {
                             prefetchDetail.value = "containment " + proof.matchedWords + "/" + proof.visibleWords +
                                 "=" + "%.2f".format(proof.agreement) + "<" + "%.2f".format(proof.bar)
@@ -687,6 +705,7 @@ class ReaderViewModel @Inject constructor(
                         prefetchWork.value = when {
                             hiddenRequested -> PrefetchWhy.HIDDEN_FAILED
                             proof.reason == "no-image" || proof.reason == "fetch-failed" -> PrefetchWhy.CANNOT_FETCH
+                            proof.reason == "centre-empty" -> PrefetchWhy.UNCHECKED
                             else -> PrefetchWhy.REJECTED
                         }
                     }
@@ -799,16 +818,31 @@ class ReaderViewModel @Inject constructor(
         prefetchWork.value = PrefetchWhy.CHECK_PENDING
         viewModelScope.launch {
             if (!privateWindow) settingsRepo.forgetVerdictsHere(host, engine, scale)
-            prepareAfterViewport(sample.cfg, sample.identity, sample.scale, sample.text)
+            prepareAfterViewport(
+                sample.cfg, sample.identity, sample.scale, sample.text,
+                centreRect = sample.centreRect, centreRegions = sample.centreRegions,
+            )
         }
     }
 
+    /** A page image and where it sits in the capture: the identity the hidden render fetches, and its rectangle. */
+    private class CentreImage(val key: String, val rect: IntRect)
+
     /** The identity of the page image under the middle of the screen, or null when no image is there. */
-    private fun identityAtViewportCentre(c: ViewportCapture): String? {
+    private fun identityAtViewportCentre(c: ViewportCapture): String? = imageAtViewportCentre(c)?.key
+
+    /**
+     * The page image under the middle of the screen with its rect, or null when no image is there.
+     *
+     * The rect is what makes the containment check mean something: the viewport is a window over several page images,
+     * so only the regions whose boxes fall on this one are the picture the hidden render fetches.
+     */
+    private fun imageAtViewportCentre(c: ViewportCapture): CentreImage? {
         val cx = c.bitmap.width / 2
         val cy = c.bitmap.height / 2
         val at = c.images.indexOfFirst { it.contains(cx, cy) }
-        return c.imageKeys.getOrNull(at)?.takeIf { it.isNotBlank() }
+        val key = c.imageKeys.getOrNull(at)?.takeIf { it.isNotBlank() } ?: return null
+        return CentreImage(key, c.images[at])
     }
 
     /**
@@ -1320,8 +1354,20 @@ class ReaderViewModel @Inject constructor(
                     if (!hiddenServed.value && c.imageKeys.any { it.isNotBlank() && hiddenPrepared.contains(it) }) {
                         hiddenServed.value = true
                     }
-                    prepareAfterViewport(cfg, identityAtViewportCentre(c), c.scale,
-                        page.contextPairs.joinToString(" ") { it.source }, pending = c.pending)
+                    val centre = imageAtViewportCentre(c)
+                    // Only the regions on the identity's own rect are compared. The identity names one page image; the
+                    // viewport shows a window over several, so comparing the whole window against one image put two
+                    // different pictures into one ratio. Null keeps the old comparison when the page gave no boxes.
+                    val onCentre = centre?.takeIf { page.regionSources.isNotEmpty() }?.let { ci ->
+                        page.regionSources.filter { ci.rect.contains(it.box.centerX.toInt(), it.box.centerY.toInt()) }
+                    }
+                    prepareAfterViewport(cfg, centre?.key, c.scale,
+                        onCentre?.joinToString(" ") { it.source }
+                            ?: page.contextPairs.joinToString(" ") { it.source },
+                        pending = c.pending,
+                        centreRect = centre?.rect,
+                        centreRegions = onCentre?.size ?: -1,
+                    )
                 },
                 onFailure = { e ->
                     val f = (e as? EngineException)?.failure

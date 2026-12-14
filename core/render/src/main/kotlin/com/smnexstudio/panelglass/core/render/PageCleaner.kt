@@ -116,7 +116,11 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
                     eraser.paperColor(crop, cropRect, region) ?: (region.bgColor or 0xFF000000.toInt())
                 else -> 0xFFFFFFFF.toInt()
             }
-            val base = region.container?.let { region.bbox.union(it.inflate(-2)) } ?: region.bbox
+            // Without a balloon the panel covers the ink the eraser found, not only the OCR box: a clipped descender
+            // or a line the detector cut lies outside the box and stayed on the page under the translation.
+            val ink = result.glyphMask?.let { inkBounds(it, cropRect) }
+            val base = region.container?.let { region.bbox.union(it.inflate(-2)) }
+                ?: ink?.let { region.bbox.union(it) } ?: region.bbox
             val box = base.inflate(RegionRenderer.MASK_PAD).clamp(out.width, out.height)
             forEachInside(poly, box) { x, y -> out.set(x, y, color) }
         }
@@ -155,6 +159,19 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
             }
         }
         return g
+    }
+
+    /** The bounding box of a crop-sized mask's set pixels, in page coordinates, or null when it is empty. */
+    private fun inkBounds(mask: GlyphMask, cropRect: IntRect): IntRect? {
+        var l = Int.MAX_VALUE; var t = Int.MAX_VALUE; var r = Int.MIN_VALUE; var b = Int.MIN_VALUE
+        for (y in 0 until mask.height) for (x in 0 until mask.width) if (mask[x, y]) {
+            if (x < l) l = x
+            if (x + 1 > r) r = x + 1
+            if (y < t) t = y
+            if (y + 1 > b) b = y + 1
+        }
+        if (r <= l || b <= t) return null
+        return IntRect(l + cropRect.left, t + cropRect.top, r + cropRect.left, b + cropRect.top)
     }
 
     /** Calls [f] for every pixel centre of [within] that lies inside [poly]. */

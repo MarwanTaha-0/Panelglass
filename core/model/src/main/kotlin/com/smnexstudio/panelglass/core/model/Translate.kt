@@ -75,7 +75,12 @@ data class PageResult(
     val contextPairs: List<ContextPair> = emptyList(),
     /** Text blocks left untranslated because the bitmap's edge cut them (viewport snapshots); in bitmap pixels. */
     val deferred: List<IntRect> = emptyList(),
+    /** Every region the page translation read, with its box on the bitmap: what a check of the page can aim at. */
+    val regionSources: List<RegionSource> = emptyList(),
 )
+
+/** A region the page translation read: where it sits on the bitmap, and the source text the engine got from it. */
+data class RegionSource(val box: IntRect, val source: String)
 
 enum class SkipReason { NO_REGIONS, TOO_SMALL }
 

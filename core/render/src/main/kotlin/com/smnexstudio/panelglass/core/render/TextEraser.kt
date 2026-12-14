@@ -144,10 +144,13 @@ class TextEraser(
         // The fill covers the balloon, not the box the OCR's lines gave: a line the detector missed - a shout in caps, a
         // stylised last line - lies outside that box and stayed on the page beside the translation. Inside the balloon
         // there is nothing but paper once the lettering is gone, which is what makes filling it whole safe.
+        // The whole balloon, not the balloon less two pixels: the inset left a ring of the original lettering at the
+        // balloon's lower edge showing under the translation, which is the patch he saw sitting slightly high. The
+        // outline itself needs no inset - it is not reached by the flood and touches the crop border, and border-touching
+        // pixels are skipped below.
         val interior = region.container
             ?.offset(-cropRect.left, -cropRect.top)
             ?.clamp(crop.width, crop.height)
-            ?.inflate(-2)
             ?: local.inflate(-1)
         val fillLum = Raster.lum(bg)
         // On smooth paper the whole interior is paper once the lettering is gone, so ink the mask could not reach - a

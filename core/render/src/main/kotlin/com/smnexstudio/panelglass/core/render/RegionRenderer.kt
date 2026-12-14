@@ -143,10 +143,6 @@ class RegionRenderer @Inject constructor(
         // Should the eraser refuse, the fallback is a mask over the source text's own footprint - and over the balloon's
         // interior when there is one, inset by the outline's own width so the outline is never painted over. A line the
         // detector missed lies outside the text box and stayed on the page beside the translation otherwise.
-        val maskBase = widened?.let { region.bbox.union(it) } ?: region.bbox
-        val maskBox = (ownBalloon?.let { maskBase.union(it.inflate(-2)) } ?: maskBase)
-            .inflate(MASK_PAD).clamp(page.width, page.height)
-
         val crop = page.crop(cropRect)
         val wantErase = when (region.kind) {
             RegionKind.ENCLOSED, RegionKind.CAPTION -> true
@@ -154,6 +150,14 @@ class RegionRenderer @Inject constructor(
             RegionKind.SFX -> cfg.sfxMode == SfxMode.REPLACE
         }
         val erase = if (wantErase || region.kind == RegionKind.SFX) eraser.erase(crop, cropRect, region) else null
+        // The box a mask takes when the pixels could not be restored: the balloon's interior when the region has one,
+        // inset by the outline's own width so the outline is never painted over. Without a balloon it is the ink the
+        // eraser actually found, not the OCR box: a descender the box clipped or a last line the detector cut lies
+        // outside it and showed under the patch, which reads as a patch sitting a little too high.
+        val inkBox = erase?.glyphMask?.let { inkBounds(it, cropRect) }
+        val maskBase = widened?.let { region.bbox.union(it) } ?: inkBox?.let { region.bbox.union(it) } ?: region.bbox
+        val maskBox = (ownBalloon?.let { maskBase.union(it.inflate(-2)) } ?: maskBase)
+            .inflate(MASK_PAD).clamp(page.width, page.height)
         val raster = if (erase != null && erase.erased && wantErase) erase.raster else crop
         val erased = erase?.erased == true && wantErase
         // Repaint even when the pixels could not be restored: cover the source text with an opaque panel.
@@ -238,6 +242,19 @@ class RegionRenderer @Inject constructor(
      * balloon or caption box, plain white on open art. No border, no widening — the footprint of the original
      * lettering is all that changes.
      */
+    /** The bounding box of a crop-sized mask's set pixels, in page coordinates, or null when it is empty. */
+    private fun inkBounds(mask: GlyphMask, cropRect: IntRect): IntRect? {
+        var l = Int.MAX_VALUE; var t = Int.MAX_VALUE; var r = Int.MIN_VALUE; var b = Int.MIN_VALUE
+        for (y in 0 until mask.height) for (x in 0 until mask.width) if (mask[x, y]) {
+            if (x < l) l = x
+            if (x + 1 > r) r = x + 1
+            if (y < t) t = y
+            if (y + 1 > b) b = y + 1
+        }
+        if (r <= l || b <= t) return null
+        return IntRect(l + cropRect.left, t + cropRect.top, r + cropRect.left, b + cropRect.top)
+    }
+
     private fun drawMask(canvas: Canvas, box: IntRect, region: TextRegion, color: Int = maskColor(region)) {
         val p = paints.get()!!
         p.fill.color = color

@@ -127,10 +127,12 @@ class LocalSave(private val target: ExportTarget) {
             // A chapter folder this tool created carries a marker, so a later batch can tell its own output from the
             // user's own rips without a database: only what carries the marker may be replaced.
             if (!reusedChapter) write(dir, OURS, "application/octet-stream", created) { }
-            // The series folder gets Mihon's marker once, and an existing one is never touched.
+            // The series folder gets Mihon's marker once, and an existing one is never touched. The library folder gets
+            // one too: that is the one their guide names.
             if (existing.none { it.name.equals(NOMEDIA, ignoreCase = true) }) {
                 write(seriesDir, NOMEDIA, "application/octet-stream", created) { }
             }
+            ensureLibraryNomedia(created)
             // The series' own ComicInfo goes in with the folder it describes, and only into a folder this call made: a
             // series that was already there keeps the file it had, however stale, because it is not ours to rewrite.
             if (!reusedSeries && seriesInfo != null) {
@@ -170,6 +172,22 @@ class LocalSave(private val target: ExportTarget) {
             throw SaveFailed(SaveFailed.Reason.WRITE_FAILED, dir, e)
         }
         return Written(seriesDir, dir, pages.size, reusedSeries, reusedChapter, entry = dir, ours = !reusedChapter)
+    }
+
+    /**
+     * Puts Mihon's marker in the `local` folder when it is not there yet.
+     *
+     * Their guide for local series asks for a `.nomedia` in the `local` folder so the images do not turn up in the
+     * gallery, and that is the folder this writes into. The folder format used to write one into each series folder
+     * instead, which is a level too deep for the rule and did nothing for a library written as archives, where nothing
+     * was written at all.
+     */
+    private suspend fun ensureLibraryNomedia(created: MutableList<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>) {
+        val library = local()
+        val children = runCatching { target.list(library) }.getOrDefault(emptyList())
+        if (children.none { it.name.equals(NOMEDIA, ignoreCase = true) }) {
+            write(library, NOMEDIA, "application/octet-stream", created) { }
+        }
     }
 
     /** Whether [chapterDir] is a folder this tool made: it carries the marker written beside its pages when it was. */
@@ -313,6 +331,8 @@ class LocalSave(private val target: ExportTarget) {
             if (!reusedSeries && seriesInfo != null) {
                 write(seriesDir, COMIC_INFO, "text/xml", created) { out -> out.write(seriesInfo) }
             }
+            // This path wrote no marker anywhere, so a library saved as archives stayed visible to the media scanner.
+            ensureLibraryNomedia(created)
             // The archive is built under a name of its own. A copy left by a save that died in the middle of one is
             // this tool's own and is cleared first: a listing that already held the name would hide the new file.
             val stagedName = "." + written + PART

@@ -425,7 +425,7 @@ class OnlineCovers @Inject constructor() {
 
     companion object {
         /** The cover grid shows six tiles, three of them from these catalogues. */
-        const val TILES = 3
+        const val TILES = 6
 
         /** The plain image search offers three, under the three covers. */
         const val PICTURES = 3

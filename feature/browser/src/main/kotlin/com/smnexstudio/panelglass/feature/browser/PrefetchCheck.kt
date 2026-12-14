@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.feature.browser
 
+import com.smnexstudio.panelglass.core.model.IntRect
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -18,6 +19,9 @@ class PrefetchCheckResult(
     val visibleWords: Int = 0,
     val matchedWords: Int = 0,
     val bar: Float = CONTAINMENT_BAR,
+    /** The rect of the page image the identity names, in capture coordinates, and how many viewport regions fell on it. */
+    val rect: IntRect? = null,
+    val regions: Int = -1,
 )
 
 /**
@@ -35,7 +39,26 @@ class PrefetchCheck(
     /** One line per comparison, so a real rejection can be told apart from an OCR miss on his phone. */
     private val log: (String) -> Unit = {},
 ) {
-    suspend fun run(host: String, identity: String, viewportText: String): PrefetchCheckResult {
+    private fun rectText(rect: IntRect?): String =
+        rect?.let { "${it.left},${it.top},${it.width}x${it.height}" } ?: "-"
+
+    suspend fun run(
+        host: String,
+        identity: String,
+        viewportText: String,
+        /** The rect of the page image the identity names, in capture coordinates, and the regions that fell on it. */
+        rect: IntRect? = null,
+        regions: Int = -1,
+    ): PrefetchCheckResult {
+        // Nothing of the viewport lies on the page image the check is aimed at: the middle of the screen is on a logo,
+        // a credits strip or the gap between two slices. That is not a comparison and not a pass - a 0 of 0 would read
+        // as a failure of the check - so it says so and files nothing against the site.
+        if (regions == 0) {
+            log("compare host=$host rect=${rectText(rect)} regions=0 -> not compared")
+            return PrefetchCheckResult(
+                host, identity, agrees = false, agreement = 0f, reason = "centre-empty", rect = rect, regions = 0,
+            )
+        }
         if (pageImageUrl(identity) == null) {
             return PrefetchCheckResult(host, identity, agrees = false, agreement = 0f, reason = "no-image")
         }
@@ -66,10 +89,13 @@ class PrefetchCheck(
         val agreement = containment(viewportText, whole)
         val visible = viewportText.split(Regex("[^\\p{L}\\p{N}]+")).count { it.isNotEmpty() }
         val matched = Math.round(agreement * visible)
-        log("compare host=$host visible=$visible matched=$matched ratio=${"%.3f".format(agreement)} bar=$CONTAINMENT_BAR")
+        log(
+            "compare host=$host rect=${rectText(rect)} regions=$regions visible=$visible matched=$matched " +
+                "ratio=${"%.3f".format(agreement)} bar=$CONTAINMENT_BAR",
+        )
         return PrefetchCheckResult(
             host, identity, agrees = prefetchContains(viewportText, whole), agreement = agreement, reason = "compared",
-            visibleWords = visible, matchedWords = matched,
+            visibleWords = visible, matchedWords = matched, rect = rect, regions = regions,
         )
     }
 }

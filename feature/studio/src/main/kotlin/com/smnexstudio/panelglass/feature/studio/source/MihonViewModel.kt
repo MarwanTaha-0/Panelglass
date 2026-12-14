@@ -460,7 +460,11 @@ class MihonViewModel @Inject constructor(
             val chosen = indexes.mapNotNull { series.chapters.getOrNull(it) }
             if (chosen.isEmpty()) return@launch
             // A folder that is not in the save folder yet answers null: nothing is in it, which is what a new one is.
-            val asked = preflight(chosen, save.destination(folder ?: series.name))
+            val dest = save.destination(folder ?: series.name)
+            // The cover question is asked again for the folder he just chose. Without it the choice dropped the cover
+            // step: on a new, empty folder preflight had nothing to say, the sheet fell back to the folder control and
+            // the batch started with no cover screen at all.
+            val asked = preflight(chosen, dest) + coverQuestion(series, save, dest)
             gate.value = asked
             gateAnswers.value = asked.mapIndexed { index, question -> index to BatchPreflight.recommended(question) }.toMap()
         }
@@ -470,9 +474,11 @@ class MihonViewModel @Inject constructor(
     val folderChoice = MutableStateFlow<BatchPreflight.FolderChoice?>(null)
 
     /**
-     * Asks the catalogues for this series' covers, once per opening, and preselects one only when the rule allows it.
+     * Asks the catalogues for this series' covers, once per opening, and fills the grid.
      *
-     * A pick he already made is never overwritten: the remembered answer is his, and the search only fills the grid.
+     * Nothing it finds is selected for him. A cover is a file written into his library, and a tile that arrives ticked
+     * with the button reading "start with this cover" is a choice he never made; the grid opens with nothing selected.
+     * A pick he already made is never overwritten either: the remembered answer is his, and the search only fills the grid.
      */
     /** Pictures a plain image search returned for this series, shown under the catalogues and captioned for what they are. */
     val onlinePictures = MutableStateFlow<List<WebPicture>>(emptyList())
@@ -522,9 +528,9 @@ class MihonViewModel @Inject constructor(
             coroutineContext.ensureActive()
             onlineAsked.value = true
             onlineLoading.value = false
-            if (chosenCover.value == null) {
-                CoverSearch.preselect(series.name, found)?.let { chosenCover.value = CoverPick.FromCatalogue(it) }
-            }
+            // Nothing here is ticked for him. A cover written into his library is his choice, and a tile that arrives
+            // already selected - with the button reading "start with this cover" - is a choice he never made. The grid
+            // opens with no cover selected, and the answer to start without one is already on it.
         }
     }
 
