@@ -586,6 +586,9 @@ class ReaderViewModel @Inject constructor(
     /** The image under the middle of the screen at the last capture: the page he is standing on. */
     private var centreKey: String? = null
 
+    /** Which windows of a long page have already been read, so a later pass from a new position does not pay twice. */
+    private val tilesDone = HashMap<String, MutableSet<Int>>()
+
     /**
      * The part of that image the viewport covers, as fractions of the image from its top.
      *
@@ -704,12 +707,14 @@ class ReaderViewModel @Inject constructor(
                 awaitViewportQuiet()
                 prefetchWork.value = PrefetchWhy.PREPARING
                 val whole = translateWholePageWithSource(identity, cfg, hiddenOnly = prepareAheadHiddenOnly)
-                if (whole.translated) {
+                if (whole.translated && whole.complete) {
                     preparedPages += identity
                     if (whole.drewHidden) hiddenPrepared += identity
                     preparedPatches.put(identity, whole.patches)
                     aheadDone.value = aheadDone.value + 1
                 }
+                // A page only partly read - the windows from where he is looking downward - is left out of the prepared
+                // set above, so a scroll up reads the windows above him from wherever he is looking then.
                 prefetchWork.value = when {
                     !whole.translated -> PrefetchWhy.PAGE_FAILED
                     aheadDone.value >= aheadWanted.value -> PrefetchWhy.READY
@@ -1043,6 +1048,12 @@ class ReaderViewModel @Inject constructor(
         val patches: List<Patch>,
         /** False when the engine failed: nothing was prepared, and the screen must translate that page itself. */
         val translated: Boolean,
+        /**
+         * False when only part of a long page was read - the windows from where he was looking downward, with the ones
+         * above him left for a scroll up. The page is not marked prepared, so a later pass can finish it from wherever he
+         * is looking then.
+         */
+        val complete: Boolean = true,
     )
 
     /**
@@ -1061,15 +1072,17 @@ class ReaderViewModel @Inject constructor(
         val kept = ArrayList<Patch>()
         // The page being prepared may not be evicted while its own windows are still arriving.
         preparedPatches.protect(identity)
-        // The page he is standing on is read from where he is looking, then downward, then up. Any other page is read
-        // from its top, which is the order he will reach it in.
+        // The page he is standing on is read from where he is looking downward, and no further: a window above him is
+        // work for the next pass, when he scrolls up and his viewport says so. Any other page is read from its top, which
+        // is the order he will reach it in.
         val tileH = tiles.firstOrNull()?.height?.coerceAtLeast(1) ?: 1
         val firstVisible = if (identity == centreKey) {
             ((centreVisibleFrom * pageH) / tileH).toInt().coerceIn(0, tiles.lastIndex)
         } else {
             0
         }
-        val order = (firstVisible until tiles.size) + (firstVisible - 1 downTo 0)
+        val windowsDone = tilesDone.getOrPut(identity) { HashSet() }
+        val order = (firstVisible until tiles.size).filterNot { it in windowsDone }
         val tops = IntArray(tiles.size)
         var acc = 0
         tiles.forEachIndexed { i, t -> tops[i] = acc; acc += t.height }
@@ -1098,6 +1111,7 @@ class ReaderViewModel @Inject constructor(
                     },
                     onFailure = { translated = false },
                 )
+                windowsDone += index
                 // What this window produced is readable now: the top of a long page does not wait for its bottom.
                 if (kept.isNotEmpty()) {
                     preparedPatches.put(identity, kept.toList())
@@ -1115,8 +1129,8 @@ class ReaderViewModel @Inject constructor(
         } else {
             null
         }
-        lastWholeStages = "tiles=" + tiles.size + " total=" + timing
-        return WholePage(lines, sources, false, emptyList(), translated)
+        lastWholeStages = "tiles=" + tiles.size + " read=" + windowsDone.size + " total=" + timing
+        return WholePage(lines, sources, false, emptyList(), translated, complete = windowsDone.size >= tiles.size)
     }
 
     /** The identity's own entry in the page's image sizes, as one line: what the page says it drew. */
@@ -1813,6 +1827,7 @@ class ReaderViewModel @Inject constructor(
     /** Forgets the pages prepared ahead: they belong to the page that was on screen, which is no longer the page here. */
     private fun forgetPrepared() {
         preparedPages.clear()
+        tilesDone.clear()
         preparedPatches.clear()
     }
 
