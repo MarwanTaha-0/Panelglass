@@ -344,12 +344,17 @@ private fun Context.activity(): Activity? {
  * for a pair of numbers only this layer reads. Collected here, a step recomposes this layer alone.
  */
 @Composable
-fun ScreenOverlayLayer(state: ScreenSession, scroll: StateFlow<Pair<Int, Int>>, zoom: StateFlow<Float>, modifier: Modifier = Modifier) {
+fun ScreenOverlayLayer(
+    state: ScreenSession, scroll: StateFlow<Pair<Int, Int>>, zoom: StateFlow<Float>,
+    /** The offset to draw at from the view itself, or null to use [scroll]: see the overload below. */
+    liveScroll: (() -> Pair<Int, Int>?)? = null,
+    modifier: Modifier = Modifier,
+) {
     // The offset is taken as the state it lives in, not as a value: read as a value it would recompose this layer on
     // every scroll step, and a fling sends one per frame.
     val offset = scroll.collectAsStateWithLifecycle()
     val scale by zoom.collectAsStateWithLifecycle()
-    ScreenOverlayLayer(state, offset, scale, liveScroll = null, modifier = modifier)
+    ScreenOverlayLayer(state, offset, scale, liveScroll = liveScroll, modifier = modifier)
 }
 
 /**
