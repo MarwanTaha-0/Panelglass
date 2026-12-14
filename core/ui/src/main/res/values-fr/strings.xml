@@ -917,8 +917,8 @@
     <string name="prefetch_live_hidden_failed">La fenêtre masquée n’a pas pu préparer les images de ce site.</string>
     <string name="prefetch_live_failed">La page n’a pas pu être préparée.</string>
     <string name="prefetch_live_ready">Les pages suivantes sont prêtes.</string>
-    <string name="prefetch_live_queued">Pages ahead are queued.</string>
-    <string name="prefetch_ahead_count">%1$d of %2$d pages ready</string>
+    <string name="prefetch_live_queued">Les pages suivantes sont en attente.</string>
+    <string name="prefetch_ahead_count">%1$d pages prêtes sur %2$d</string>
     <string name="mihon_empty">Aucune série dans ce dossier. Choisissez celui qui contient local/ et downloads/.</string>
     <string name="mihon_refresh">Analyser à nouveau</string>
     <string name="mihon_no_number">Sans numéro</string>

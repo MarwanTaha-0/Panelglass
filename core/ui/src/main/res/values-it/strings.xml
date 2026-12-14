@@ -917,8 +917,8 @@
     <string name="prefetch_live_hidden_failed">La finestra nascosta non ha potuto preparare le immagini del sito.</string>
     <string name="prefetch_live_failed">Non è stato possibile preparare la pagina.</string>
     <string name="prefetch_live_ready">Le pagine successive sono pronte.</string>
-    <string name="prefetch_live_queued">Pages ahead are queued.</string>
-    <string name="prefetch_ahead_count">%1$d of %2$d pages ready</string>
+    <string name="prefetch_live_queued">Le pagine successive sono in coda.</string>
+    <string name="prefetch_ahead_count">%1$d di %2$d pagine pronte</string>
     <string name="mihon_empty">Nessuna serie in questa cartella. Scegli quella che contiene local/ e downloads/.</string>
     <string name="mihon_refresh">Scansiona di nuovo</string>
     <string name="mihon_no_number">Senza numero</string>

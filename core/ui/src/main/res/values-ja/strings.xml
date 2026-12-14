@@ -901,8 +901,8 @@
     <string name="prefetch_live_hidden_failed">非表示ウィンドウでこのサイトの画像を準備できませんでした。</string>
     <string name="prefetch_live_failed">ページを利用できる状態まで準備できませんでした。</string>
     <string name="prefetch_live_ready">次のページの準備ができました。</string>
-    <string name="prefetch_live_queued">Pages ahead are queued.</string>
-    <string name="prefetch_ahead_count">%1$d of %2$d pages ready</string>
+    <string name="prefetch_live_queued">次のページを待機させています。</string>
+    <string name="prefetch_ahead_count">%2$d ページ中 %1$d ページ準備完了</string>
     <string name="mihon_empty">このフォルダにシリーズはありません。local/ と downloads/ があるフォルダを選んでください。</string>
     <string name="mihon_refresh">再読み取り</string>
     <string name="mihon_no_number">番号なし</string>

@@ -901,8 +901,8 @@
     <string name="prefetch_live_hidden_failed">隐藏窗口无法准备此网站的图片。</string>
     <string name="prefetch_live_failed">未能准备可用的页面。</string>
     <string name="prefetch_live_ready">后续页面已准备好。</string>
-    <string name="prefetch_live_queued">Pages ahead are queued.</string>
-    <string name="prefetch_ahead_count">%1$d of %2$d pages ready</string>
+    <string name="prefetch_live_queued">后续页面已排队。</string>
+    <string name="prefetch_ahead_count">%2$d 页中已有 %1$d 页就绪</string>
     <string name="mihon_empty">该文件夹里没有系列。请选择带有 local/ 和 downloads/ 的文件夹。</string>
     <string name="mihon_refresh">重新读取</string>
     <string name="mihon_no_number">无编号</string>

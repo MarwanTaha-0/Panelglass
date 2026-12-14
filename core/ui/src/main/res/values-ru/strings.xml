@@ -949,8 +949,8 @@
     <string name="prefetch_live_hidden_failed">Скрытое окно не смогло подготовить изображения этого сайта.</string>
     <string name="prefetch_live_failed">Не удалось подготовить страницу для показа.</string>
     <string name="prefetch_live_ready">Следующие страницы готовы.</string>
-    <string name="prefetch_live_queued">Pages ahead are queued.</string>
-    <string name="prefetch_ahead_count">%1$d of %2$d pages ready</string>
+    <string name="prefetch_live_queued">Следующие страницы в очереди.</string>
+    <string name="prefetch_ahead_count">Готово %1$d из %2$d страниц</string>
     <string name="mihon_empty">В этой папке нет серий. Выберите ту, в которой есть local/ и downloads/.</string>
     <string name="mihon_refresh">Сканировать снова</string>
     <string name="mihon_no_number">Без номера</string>

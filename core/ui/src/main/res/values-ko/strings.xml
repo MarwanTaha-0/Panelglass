@@ -901,8 +901,8 @@
     <string name="prefetch_live_hidden_failed">숨은 창에서 이 사이트의 이미지를 준비하지 못했습니다.</string>
     <string name="prefetch_live_failed">사용할 수 있는 페이지를 준비하지 못했습니다.</string>
     <string name="prefetch_live_ready">다음 페이지가 준비되었습니다.</string>
-    <string name="prefetch_live_queued">Pages ahead are queued.</string>
-    <string name="prefetch_ahead_count">%1$d of %2$d pages ready</string>
+    <string name="prefetch_live_queued">다음 페이지가 대기 중입니다.</string>
+    <string name="prefetch_ahead_count">%2$d페이지 중 %1$d페이지 준비됨</string>
     <string name="mihon_empty">이 폴더에 시리즈가 없습니다. local/과 downloads/가 있는 폴더를 선택하세요.</string>
     <string name="mihon_refresh">다시 읽기</string>
     <string name="mihon_no_number">번호 없음</string>
