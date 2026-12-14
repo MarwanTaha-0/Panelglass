@@ -406,7 +406,8 @@ class ReaderViewModel @Inject constructor(
                     appendLine("identity=${proof.identity}")
                     appendLine(
                         "identityRect=" + (proof.rect?.let { "${it.left},${it.top},${it.right},${it.bottom}" } ?: "none") +
-                            " regionsInRect=${proof.regions}",
+                            " regionsInRect=${proof.regions}" +
+                            " share=" + (if (identityShare < 0f) "none" else "%.2f".format(identityShare)),
                     )
                     appendLine(
                         "containment visible=${proof.visibleWords} matched=${proof.matchedWords} " +
@@ -604,6 +605,9 @@ class ReaderViewModel @Inject constructor(
 
     /** The image under the middle of the screen at the last capture: the page he is standing on. */
     private var centreKey: String? = null
+
+    /** How much of the viewport the last named identity covers, -1 when no capture has named one: how close the call was. */
+    private var identityShare: Float = -1f
 
     /**
      * Where each image sits in the page, in content pixels at the last capture.
@@ -1057,24 +1061,59 @@ class ReaderViewModel @Inject constructor(
         }
     }
 
-    /** A page image and where it sits in the capture: the identity the hidden render fetches, and its rectangle. */
-    private class CentreImage(val key: String, val rect: IntRect)
+    /**
+     * A page image and where it sits in the capture: the identity the hidden render fetches, its rectangle, and how
+     * much of the viewport it covers - the number that says how close the call between two images was.
+     */
+    private class CentreImage(val key: String, val rect: IntRect, val share: Float = 0f)
 
-    /** The identity of the page image under the middle of the screen, or null when no image is there. */
-    private fun identityAtViewportCentre(c: ViewportCapture): String? = imageAtViewportCentre(c)?.key
+    /** The identity of the page image taking up most of the screen, or null when no image is on it. */
+    private fun identityOnScreen(c: ViewportCapture): String? = imageMostOnScreen(c)?.key
 
     /**
-     * The page image under the middle of the screen with its rect, or null when no image is there.
+     * The page image taking up most of the screen with its rect, or null when no image is on it.
+     *
+     * Most of the screen, not the point under the middle of it: a long strip is a stack of images with gaps between
+     * them, so the exact middle of the viewport lands in a gap and a single point then names no image at all - which is
+     * the page he was reading going unidentified while prepare-ahead had worked a moment earlier. The image covering the
+     * largest part of the viewport is the one he is looking at; the middle of the screen only decides between two that
+     * cover the same amount, and when nothing overlaps the viewport the middle is tried as the last resort.
      *
      * The rect is what makes the containment check mean something: the viewport is a window over several page images,
      * so only the regions whose boxes fall on this one are the picture the hidden render fetches.
      */
-    private fun imageAtViewportCentre(c: ViewportCapture): CentreImage? {
-        val cx = c.bitmap.width / 2
-        val cy = c.bitmap.height / 2
-        val at = c.images.indexOfFirst { it.contains(cx, cy) }
-        val key = c.imageKeys.getOrNull(at)?.takeIf { it.isNotBlank() } ?: return null
-        return CentreImage(key, c.images[at])
+    private fun imageMostOnScreen(c: ViewportCapture): CentreImage? {
+        val vw = c.bitmap.width
+        val vh = c.bitmap.height
+        if (vw <= 0 || vh <= 0) return null
+        val cx = vw / 2
+        val cy = vh / 2
+        val area = DoubleArray(c.images.size) { i ->
+            val r = c.images[i]
+            if (c.imageKeys.getOrNull(i).isNullOrBlank()) return@DoubleArray -1.0
+            val w = minOf(r.right, vw) - maxOf(r.left, 0)
+            val h = minOf(r.bottom, vh) - maxOf(r.top, 0)
+            if (w <= 0 || h <= 0) 0.0 else w.toDouble() * h.toDouble()
+        }
+        val viewport = vw.toDouble() * vh.toDouble()
+        // The largest overlap wins; a tie goes to the image the middle of the screen is actually on.
+        var best = -1
+        for (i in area.indices) {
+            if (area[i] <= 0.0) continue
+            if (best < 0 || area[i] > area[best] ||
+                (area[i] == area[best] && c.images[i].contains(cx, cy) && !c.images[best].contains(cx, cy))
+            ) {
+                best = i
+            }
+        }
+        if (best < 0) {
+            // Nothing overlaps the viewport: fall back to the point, which is what this used to do on its own.
+            val at = c.images.indexOfFirst { it.contains(cx, cy) }
+            val key = c.imageKeys.getOrNull(at)?.takeIf { it.isNotBlank() } ?: return null
+            return CentreImage(key, c.images[at], 0f)
+        }
+        val key = c.imageKeys[best].takeIf { it.isNotBlank() } ?: return null
+        return CentreImage(key, c.images[best], (area[best] / viewport).toFloat().coerceIn(0f, 1f))
     }
 
     /**
@@ -1666,8 +1705,9 @@ class ReaderViewModel @Inject constructor(
         reanchor(captureLayout(c))
         // The image under the middle of the screen, kept so a strip being prepared can tell whether it is the page he is
         // standing on, where on it he is looking, and redraw itself as its windows land.
-        val centreImage = imageAtViewportCentre(c)
+        val centreImage = imageMostOnScreen(c)
         centreKey = centreImage?.key
+        identityShare = centreImage?.share ?: -1f
         imagePageRects = c.imageKeys.mapIndexedNotNull { i, key ->
             val r = c.images.getOrNull(i) ?: return@mapIndexedNotNull null
             if (key.isBlank()) return@mapIndexedNotNull null
@@ -1685,7 +1725,7 @@ class ReaderViewModel @Inject constructor(
         // Everything on screen was translated ahead of him: draw what the queue kept, and pay for nothing.
         val prepared = drawPrepared(c, cfg.engineId)
         if (prepared.complete) {
-            val identity = identityAtViewportCentre(c)
+            val identity = identityOnScreen(c)
             c.bitmap.recycle()
             _screen.update { it.copy(working = false, error = null, failure = null) }
             // The prepared page covers the whole viewport, so nothing is waiting at its edge to be read later.
@@ -1769,7 +1809,7 @@ class ReaderViewModel @Inject constructor(
                         CompareDump.open(context.filesDir)
                         CompareDump.capture(c.bitmap)
                     }
-                    val centre = imageAtViewportCentre(c)
+                    val centre = imageMostOnScreen(c)
                     // Only the regions on the identity's own rect are compared. The identity names one page image; the
                     // viewport shows a window over several, so comparing the whole window against one image put two
                     // different pictures into one ratio. Null keeps the old comparison when the page gave no boxes.
@@ -1782,6 +1822,7 @@ class ReaderViewModel @Inject constructor(
                         "url=${_ui.value.url}\nidentity=${centre?.key ?: "none"}\n" +
                             "identityRect=" +
                             (centre?.rect?.let { "${it.left},${it.top},${it.right},${it.bottom}" } ?: "none") + "\n" +
+                            "identityShare=" + (centre?.let { "%.2f".format(it.share) } ?: "none") + "\n" +
                             "regionsInRect=${onCentre?.size ?: -1}\n" +
                             "capture=${c.bitmap.width}x${c.bitmap.height} scale=${c.scale}\n" +
                             "visibleText=" + (onCentre?.joinToString(" ") { it.source } ?: "") + "\n",
