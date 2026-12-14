@@ -171,24 +171,22 @@ class StudioRunGate @Inject constructor(
     }
 
     override suspend fun await(engine: EngineId, batch: Boolean, paused: suspend (PauseReason?) -> Unit) {
-        var why = reason(engine, batch) ?: return
+        var reported: PauseReason? = null
         while (true) {
-            paused(why)
-            // Woken by the user or the reader at once; heat, battery and network are looked at again after a while.
-            //
-            // The wait ends on a *change from what the two signals said here*, not on their next emission: a StateFlow
-            // hands a new collector its current value, so waiting for the next emission throws that value away. A reader
-            // who left in the moment between the read above and this subscription would then go unheard until the next
-            // poll, and the run would stay held for a reason that is already gone.
+            // Snapshot the wake signals before deciding the reason: Resume may arrive during reason() or its callback.
             val user = pausedNow(batch)
             val reader = localModelUse.reader.value
+            val why = reason(engine, batch) ?: break
+            if (why != reported) {
+                reported = why
+                paused(why)
+            }
             withTimeoutOrNull(pollMs) {
                 merge(_userPaused, _ownPaused, localModelUse.reader)
                     .first { pausedNow(batch) != user || localModelUse.reader.value != reader }
             }
-            why = reason(engine, batch) ?: break
         }
-        paused(null)
+        if (reported != null) paused(null)
     }
 
     companion object {

@@ -45,6 +45,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import com.smnexstudio.panelglass.core.data.repo.GlossaryRepository
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.joinAll
 import org.json.JSONArray
 import org.json.JSONObject
@@ -401,6 +402,7 @@ class ReaderViewModel @Inject constructor(
                         " path=" + lastWholePath + " why=" + (prefetchWhy.value?.name ?: "null"),
                 )
                 appendLine("gate=${prefetchWhy.value?.name ?: "null"} detail=${prefetchDetail.value ?: "null"}")
+                appendLine("prefetchHandoff quietMs=$PREFETCH_QUIET_MS unitInFlight=${prefetchUnit != null} last=$lastPrefetchHandoff")
                 // What the containment check actually compared. Without these lines a report said "gate=REJECTED,
                 // detail=null" and nothing else: the identity it fetched, the rect it aimed at and the words on each
                 // side were all missing, which is what made the same question come back twice.
@@ -722,6 +724,24 @@ class ReaderViewModel @Inject constructor(
     private val hiddenWindowRefused = kotlinx.coroutines.flow.MutableStateFlow<Set<String>>(emptySet())
 
     /** The queue starts with a validated image source and engine for this viewport. */
+    private var prefetchUnit: CompletableDeferred<Unit>? = null
+    private var lastPrefetchHandoff = "none"
+    private var viewportWantsPriority = false
+
+    /** One paid/expensive unit may drain. A moved viewport gets priority before a second unit can start. */
+    private suspend fun <T> withPrefetchUnit(block: suspend (() -> Boolean) -> T): T {
+        val firstTick = scrollTicks.value
+        val done = CompletableDeferred<Unit>()
+        prefetchUnit = done
+        return try {
+            block { scrollTicks.value != firstTick || viewportWantsPriority }
+        } finally {
+            if (scrollTicks.value != firstTick) lastPrefetchHandoff = "scrolled during unit; yielded after current tile or request"
+            if (prefetchUnit === done) prefetchUnit = null
+            done.complete(Unit)
+        }
+    }
+
     private var prepareAheadCfg: TranslateConfig? = null
     private var prepareAheadHiddenOnly = false
     private val prepareAhead = PrepareAheadQueue(
@@ -737,7 +757,9 @@ class ReaderViewModel @Inject constructor(
             awaitViewportQuiet()
             if (prefetchMayRunNow() && settings.value.readerPrefetch > 0) {
                 setGate(PrefetchWhy.PREPARING)
-                val whole = translateWholePageWithSource(identity, cfg, hiddenOnly = prepareAheadHiddenOnly)
+                val whole = withPrefetchUnit { moved ->
+                    translateWholePageWithSource(identity, cfg, hiddenOnly = prepareAheadHiddenOnly, shouldYield = moved)
+                }
                 if (whole.translated && whole.complete) {
                     preparedPages += identity
                     if (whole.drewHidden) hiddenPrepared += identity
@@ -848,20 +870,24 @@ class ReaderViewModel @Inject constructor(
             prefetchProof = viewModelScope.launch {
                 var fetchedForProof: PageImage? = null
                 try {
-                    val proof = PrefetchCheck(
+                    awaitViewportQuiet()
+                    if (!stillHere()) return@launch
+                    val proofTick = scrollTicks.value
+                    val proof = withPrefetchUnit { moved -> PrefetchCheck(
                         fetch = { id ->
                             if (hiddenRequested) true else fetchPreparedImage(id).also { fetchedForProof = it } != null
                         },
                         translateWhole = { id ->
                             val image = if (hiddenRequested) hiddenPageImage(id) else fetchedForProof.also { fetchedForProof = null }
-                            image?.let { translatePageImage(id, cfg, it, proofOnly = true) }
+                            image?.let { translatePageImage(id, cfg, it, proofOnly = true, shouldYield = moved) }
                                 ?.takeIf { it.translated }?.sources.orEmpty()
                         },
                         // The comparison's own numbers, through the one logger that writes nothing in a private window.
                         log = { line -> noteGate(line) },
                         // Why the hidden side read nothing, so the report names the fact instead of one sentence for three.
                         noTextCause = { lastWholeCause },
-                    ).run(host, current, viewportText, rect = centreRect, regions = centreRegions)
+                    ).run(host, current, viewportText, rect = centreRect, regions = centreRegions) }
+                    if (scrollTicks.value != proofTick) return@launch
                     lastProof = proof
                     CompareDump.numbers(
                         "\ncontainment visible=${proof.visibleWords} matched=${proof.matchedWords} " +
@@ -1171,7 +1197,7 @@ class ReaderViewModel @Inject constructor(
 
     /** Proof and queue use the same full-width windows and combine the same source lines in reading order. */
     private suspend fun translateWholeTiles(
-        identity: String, cfg: TranslateConfig, strip: PageImageFetcher.Strip, proofOnly: Boolean,
+        identity: String, cfg: TranslateConfig, strip: PageImageFetcher.Strip, proofOnly: Boolean, shouldYield: () -> Boolean,
     ): WholePage {
         val lines = ArrayList<String>()
         val sources = ArrayList<String>()
@@ -1189,6 +1215,7 @@ class ReaderViewModel @Inject constructor(
         var read = 0
         try {
             for (index in firstVisible until strip.count) {
+                if (shouldYield()) break
                 if (index in windowsDone) continue
                 // Own one tile at a time. If this window fails to decode, nothing marks it done or changes page height.
                 val tile = withContext(Dispatchers.IO) { strip.read(index) }
@@ -1233,6 +1260,7 @@ class ReaderViewModel @Inject constructor(
         lastWholeRead = "strip tiles=${strip.count} width=${strip.width} height=${strip.height} lines=${lines.size} chars=${sources.sumOf { it.length }}"
         lastWholePath = "direct-fetch-tiled"
         lastWholeCause = when {
+            shouldYield() -> "the reader moved; paused after $read full-width windows"
             !translated -> "the full-width strip read stopped at window ${firstVisible + read + 1}"
             sources.none { it.isNotBlank() } && strip.width < PageImageFetcher.MIN_SHORT_SIDE ->
                 "the full-width strip is too small to read (${strip.width}px wide)"
@@ -1262,22 +1290,22 @@ class ReaderViewModel @Inject constructor(
     }
 
     private suspend fun translateWholePageWithSource(
-        identity: String, cfg: TranslateConfig, hiddenOnly: Boolean = false,
+        identity: String, cfg: TranslateConfig, hiddenOnly: Boolean = false, shouldYield: () -> Boolean,
     ): WholePage {
         val image = (if (hiddenOnly) hiddenPageImage(identity) else pageImage(identity))
             ?: return WholePage(emptyList(), emptyList(), false, emptyList(), false)
-        return translatePageImage(identity, cfg, image, proofOnly = false)
+        return translatePageImage(identity, cfg, image, proofOnly = false, shouldYield = shouldYield)
     }
 
     private suspend fun translatePageImage(
-        identity: String, cfg: TranslateConfig, image: PageImage, proofOnly: Boolean,
+        identity: String, cfg: TranslateConfig, image: PageImage, proofOnly: Boolean, shouldYield: () -> Boolean,
     ): WholePage {
         // Keep the existing single-request policy for keyed engines. Proof and queue otherwise use the same reader.
         if (!cfg.engineId.needsKey) {
             val strip = image.fetched?.let { pageImages.strip(it) }
             if (strip != null) {
                 image.bitmap.recycle()
-                return strip.use { translateWholeTiles(identity, cfg, it, proofOnly) }
+                return strip.use { translateWholeTiles(identity, cfg, it, proofOnly, shouldYield) }
             }
         }
         val bitmap = image.bitmap
@@ -1679,7 +1707,18 @@ class ReaderViewModel @Inject constructor(
         // A scroll the user did not make (scroll anchoring as images above load) leaves the art where it was on
         // screen: the patches follow their images, not the offset. A capture that is about to be taken re-anchors them
         // with the map it reads anyway, so this walk is only paid when no capture follows it.
-        if (moved || revealed) translateViewport() else reanchor()
+        if (moved || revealed) {
+            val view = web
+            val chapter = _ui.value.url
+            val tick = scrollTicks.value
+            val unit = prefetchUnit
+            if (unit != null) {
+                viewportWantsPriority = true
+                lastPrefetchHandoff = "viewport waiting for current tile or request"
+                try { unit.await() } finally { viewportWantsPriority = false }
+            }
+            if (web === view && _ui.value.url == chapter && scrollTicks.value == tick && _screen.value.active) translateViewport()
+        } else reanchor()
     }
 
     /** From the WebViewClient: the zoom changed (a pinch need not scroll, and scroll steps can lag the scale). */
@@ -1949,15 +1988,15 @@ class ReaderViewModel @Inject constructor(
      * Waits until the viewport is quiet: nothing queued or running for it, and no scroll for [PREFETCH_QUIET_MS].
      *
      * Prepare-ahead and the screen share one OCR recognizer and one engine gate, so a page prepared below the screen
-     * was taking the throughput of the page he is reading. A prepared page now waits its turn, and a run in flight is
-     * stopped outright when a viewport translation starts ([translateViewport]).
+     * was taking throughput from the page he is reading. Every new run waits its turn; a moving viewport stops a strip
+     * at the tile boundary and takes over as soon as that tile finishes.
      */
     private suspend fun awaitViewportQuiet() {
         while (true) {
             // A whole-page scan is the same work on the same recognizer, page after page: the queue waits for it too.
-            val busy = screenJob?.isActive == true || scanRunning
+            val busy = screenJob?.isActive == true || scanRunning || viewportWantsPriority || prefetchUnit != null
             if (!busy && now() - lastScrollAt >= PREFETCH_QUIET_MS) return
-            delay(PREFETCH_QUIET_STEP_MS)
+            delay((PREFETCH_QUIET_MS - (now() - lastScrollAt)).coerceIn(1L, PREFETCH_QUIET_STEP_MS))
         }
     }
 
@@ -2834,7 +2873,7 @@ class ReaderViewModel @Inject constructor(
     override fun onProgressUrl(url: String) {
         documentUrl = url
         // A single-page-app chapter change with no page load: the patches of the old chapter are void.
-        if (holdPage && PageScanPlan.pageKey(url) != scanPageKey) clearScreenPatches()
+        if (PageScanPlan.pageKey(url) != PageScanPlan.pageKey(_ui.value.url)) clearScreenPatches()
         // The page moved, so whatever was waiting to move it is moot.
         _ui.update { it.copy(url = url, canGoBack = web?.canGoBack() == true, navigationPrompt = null) }
     }
@@ -2916,7 +2955,7 @@ class ReaderViewModel @Inject constructor(
         /** After a rotation, time for the page to lay itself out again before it is captured. */
         const val RESIZE_SETTLE_MS = 1_200L
         /** How long after a scroll prepare-ahead leaves the page alone: his reading comes before the next page. */
-        const val PREFETCH_QUIET_MS = 3_000L
+        const val PREFETCH_QUIET_MS = 500L
 
         /** Screens of the page ahead of him whose prepared patches are inserted and may never be evicted. */
         const val AHEAD_SCREENS = 2
@@ -2924,7 +2963,7 @@ class ReaderViewModel @Inject constructor(
         /** Screens behind him kept the same way, so scrolling back finds them. */
         const val AHEAD_BEHIND_SCREENS = 1
         /** How often a prepared page asks whether the viewport is quiet again. */
-        const val PREFETCH_QUIET_STEP_MS = 400L
+        const val PREFETCH_QUIET_STEP_MS = 50L
         // ---- whole-page scan ---------------------------------------------------------------------
         /** Time the page is given to settle after a scroll before it is captured. */
         const val SCAN_SETTLE_MS = 700L

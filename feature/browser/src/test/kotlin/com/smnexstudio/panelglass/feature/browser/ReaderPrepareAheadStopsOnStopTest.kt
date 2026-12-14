@@ -139,6 +139,44 @@ class ReaderPrepareAheadStopsOnStopTest {
     }
 
     @Test
+    fun aMovedViewportLetsOneFetchFinishBeforeItTakesOver() {
+        val pages = (1..3).map { "https://comics.example/page-$it.png" }
+        runBlocking {
+            rig.settings.setLanguages(Lang.JA, Lang.EN)
+            rig.settings.setReaderEngine(EngineId.QWEN15_LOCAL)
+            rig.settings.setReaderPrefetch(3)
+            rig.settings.setPrefetchWifiOnly(false)
+            rig.settings.setPrefetchVerdict("comics.example", EngineId.QWEN15_LOCAL.name, 1f, agrees = true)
+        }
+        val vm = rig.vm()
+        vm.now = { main.scheduler.currentTime }
+        val release = CompletableDeferred<Unit>()
+        var ended = false
+        val fetched = mutableListOf<String>()
+        vm.setPreparedBitmapFetcherForTest { id ->
+            fetched += id
+            if (fetched.size == 1) try { release.await() } finally { ended = true }
+            readerBubblePage(600, 900, Color.rgb(160, 160, 160))
+        }
+        vm.attach(ChapterPagesWebView(context, pages), "https://comics.example/chapter")
+        pumpUntil("reader configuration") { vm.ui.value.config?.engineId == EngineId.QWEN15_LOCAL }
+        var captures = 0
+        vm.startScreen {
+            captures++
+            capture(if (captures == 1) pages[0] else pages[1], scrollY = if (captures == 1) 0 else 900)
+        }
+        pumpUntil("the first preparation request") { fetched.isNotEmpty() }
+        vm.onScroll(0, 900, 1f)
+        main.scheduler.advanceTimeBy(600); main.scheduler.runCurrent()
+        assertTrue("the in-flight request was not cancelled by scrolling", !ended)
+        assertEquals("visible OCR waits for that unit", 1, captures)
+        assertEquals(listOf(pages[0]), fetched)
+        release.complete(Unit)
+        pumpUntil("the new viewport to take over") { captures >= 2 }
+        assertEquals("the old queue had no chance to start a second request", listOf(pages[0]), fetched)
+    }
+
+    @Test
     fun aNoFetchSiteCanProveTheRequestedHiddenRendererAndPrepareItsNextPage() {
         val url = "https://comics.example/series/chapter"
         val pages = listOf("https://comics.example/one.png", "https://comics.example/two.png")
@@ -230,10 +268,10 @@ class ReaderPrepareAheadStopsOnStopTest {
     }
 
     /** The screen's snapshot of the viewport: one page image filling it, and the address that image has on the page. */
-    private fun capture(identity: String, nearby: List<Pair<IntRect, String>> = emptyList()) = ViewportCapture(
+    private fun capture(identity: String, nearby: List<Pair<IntRect, String>> = emptyList(), scrollY: Int = 0) = ViewportCapture(
         bitmap = readerBubblePage(600, 900),
         scrollX = 0,
-        scrollY = 0,
+        scrollY = scrollY,
         scale = 1f,
         images = listOf(IntRect(0, 0, 600, 900)),
         imageKeys = listOf(identity),

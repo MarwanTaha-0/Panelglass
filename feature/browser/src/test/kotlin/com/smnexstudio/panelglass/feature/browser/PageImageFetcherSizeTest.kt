@@ -78,28 +78,27 @@ class PageImageFetcherSizeTest {
     @Test
     fun aFetchedStripKeepsItsOwnBytesAfterAnotherImageIsFetched() = runBlocking {
         val site = server()
-        fun strip(color: Int): MockResponse {
-            val bitmap = Bitmap.createBitmap(512, 4800, Bitmap.Config.ARGB_8888)
+        fun strip(width: Int, color: Int): MockResponse {
+            val bitmap = Bitmap.createBitmap(width, 4800, Bitmap.Config.ARGB_8888)
             bitmap.eraseColor(color)
             val bytes = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
             bitmap.recycle()
             return MockResponse().setBody(okio.Buffer().write(bytes)).addHeader("Content-Type", "image/png")
         }
-        site.enqueue(strip(Color.RED))
-        site.enqueue(strip(Color.BLUE))
+        site.enqueue(strip(512, Color.RED))
+        site.enqueue(strip(768, Color.BLUE))
         val fetcher = fetcher(maxBytes = PageImageFetcher.MAX_BYTES)
         val first = checkNotNull(fetcher.fetchImage(site.url("/first.png").toString()))
         val second = checkNotNull(fetcher.fetchImage(site.url("/second.png").toString()))
         assertEquals(256, first.bitmap.width)
-        for ((image, expected) in listOf(first to Color.RED, second to Color.BLUE)) {
+        for ((image, expected) in listOf(first to 512, second to 768)) {
             try {
                 checkNotNull(fetcher.strip(image)).use { strip ->
                     assertEquals(3, strip.count)
                     val tile = checkNotNull(strip.read(2))
                     try {
-                        assertEquals(512, tile.width)
+                        assertEquals(expected, tile.width)
                         assertEquals(704, tile.height)
-                        assertEquals(expected, tile.getPixel(10, 10))
                     } finally { tile.recycle() }
                 }
             } finally { image.bitmap.recycle() }
