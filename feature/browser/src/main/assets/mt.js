@@ -271,6 +271,22 @@
     },
     // How many page images on screen are still downloading, the one number a wait for them needs. The same test
     // viewportMap counts `pending` with, over the images alone: waiting used to walk the whole document for it.
+    // The page's own natural sizes for the images it holds, so a report can put the DOM's size beside the fetch's: a
+    // strip fetched at 225 px wide and drawn by the page at 900 is a fact about the request, not about the site.
+    imageSizes: function () {
+      var out = [], media = allMedia();
+      for (var i = 0; i < media.length && out.length < 80; i++) {
+        var el = media[i];
+        var k = el.tagName === 'IMG' ? (el.currentSrc || el.src || '') : 'canvas';
+        var r = el.getBoundingClientRect();
+        out.push({
+          src: (k || '').slice(0, 160), tag: el.tagName,
+          nw: el.naturalWidth || 0, nh: el.naturalHeight || 0,
+          w: Math.round(r.width), h: Math.round(r.height)
+        });
+      }
+      return JSON.stringify(out);
+    },
     pendingCount: function () {
       var vv = window.visualViewport;
       var ox = vv ? vv.offsetLeft : 0, oy = vv ? vv.offsetTop : 0;

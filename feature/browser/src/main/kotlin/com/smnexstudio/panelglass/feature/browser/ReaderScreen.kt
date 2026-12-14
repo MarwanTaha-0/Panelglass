@@ -612,8 +612,9 @@ fun ReaderScreen(
                             menu = false
                             // Shared as text, not as a file: the report is words, and the app's provider deliberately
                             // shares one folder - the downloaded update - which a report has no business widening.
-                            val report = vm.writePageReport()
-                            if (report != null) {
+                            // The report asks the page for its own image sizes before it writes, so it runs off the tap.
+                            scope.launch {
+                                val report = vm.writePageReport() ?: return@launch
                                 val send = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
                                     putExtra(Intent.EXTRA_SUBJECT, "panelglass page report")

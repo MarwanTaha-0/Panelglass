@@ -46,6 +46,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import com.smnexstudio.panelglass.core.data.repo.GlossaryRepository
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import kotlinx.coroutines.joinAll
+import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -351,7 +352,14 @@ class ReaderViewModel @Inject constructor(
      * with the box, the erase method, whether a panel covered the text, and the source and translation it carried. Handed
      * to the share sheet, so a page that looks wrong can be reported without a logcat and without paying for it twice.
      */
-    fun writePageReport(): java.io.File? = runCatching {
+    suspend fun writePageReport(): java.io.File? = runCatching {
+        // The page's own sizes, asked at the moment of the report: the fetch's decoded size is on the fetch line, and the
+        // two together say whether a small decode was the request or the page.
+        lastDomSize = withContext(Dispatchers.Main) {
+            val view = web ?: return@withContext null
+            val json = imageSizesJson(view) ?: return@withContext null
+            domSizeLine(json, lastProof?.identity)
+        }
         val dir = java.io.File(context.cacheDir, "reports").apply { mkdirs() }
         val file = java.io.File(dir, "panelglass-page-${System.currentTimeMillis()}.txt")
         val ui = _ui.value
@@ -419,6 +427,8 @@ class ReaderViewModel @Inject constructor(
                     )
                     // The fetcher's own account, flattened onto one line: a line per fact is the whole point of the order.
                     appendLine("fetchMeta=" + CompareDump.lastMeta.ifBlank { "none" }.replace("\n", " "))
+                    appendLine("fetchHeaders=" + (pageImages.lastHeaders.ifEmpty { listOf("none") }.joinToString(",")))
+                    lastDomSize?.let { appendLine("domSize=$it") }
                     appendLine("fetchSaid=${CompareDump.lastSample}")
                     appendLine("visibleSaid=$lastVisibleSample")
                     appendLine("hiddenSaid=${proof.hiddenSample}")
@@ -569,6 +579,9 @@ class ReaderViewModel @Inject constructor(
 
     /** Which path the last whole-page run took, and the pipeline's own outcome for it. */
     private var lastWholePath: String = "none"
+
+    /** The page's own natural size for the image the check aimed at, as one report line. */
+    private var lastDomSize: String? = null
     private var fetchPreparedBitmap: suspend (String) -> Bitmap? = pageImages::fetch
     private var renderPrepared: suspend (String, Int, Int) -> OffscreenRender? = { url, w, h ->
         // The same ad rules the page he is looking at runs under: a render that fetched what the visible page blocked
@@ -996,6 +1009,61 @@ class ReaderViewModel @Inject constructor(
         val translated: Boolean,
     )
 
+    /**
+     * Reads a strip one full-width window at a time and joins what each window produced.
+     *
+     * Each window is a page of its own as far as the pipeline is concerned, so the lines come back in the order the
+     * windows were cut, which is reading order for a strip. No patches are kept: they are placed relative to the window
+     * they were read in, and placing them on the whole page would put them in the wrong place.
+     */
+    private suspend fun translateWholeTiles(identity: String, cfg: TranslateConfig, tiles: List<Bitmap>): WholePage {
+        val lines = ArrayList<String>()
+        val sources = ArrayList<String>()
+        var timing = 0L
+        var translated = true
+        try {
+            tiles.forEachIndexed { index, tile ->
+                pipeline.translate(
+                    ImageSource.Native(tile), cfg, imageId = identity + "#tile" + index, privatePage = privateWindow,
+                ) { _ -> }.fold(
+                    onSuccess = { r ->
+                        timing += r.timingMs
+                        r.contextPairs.forEach { lines += it.translation; sources += it.source }
+                    },
+                    onFailure = { translated = false },
+                )
+            }
+        } finally {
+            tiles.forEach { runCatching { it.recycle() } }
+        }
+        lastWholeRead = "strip tiles=" + tiles.size + " lines=" + lines.size + " chars=" + sources.sumOf { it.length }
+        lastWholePath = "direct-fetch-tiled"
+        lastWholeCause = if (lines.isEmpty()) {
+            "the engine read no lines from any of the " + tiles.size + " windows of the strip"
+        } else {
+            null
+        }
+        lastWholeStages = "tiles=" + tiles.size + " total=" + timing
+        return WholePage(lines, sources, false, emptyList(), translated)
+    }
+
+    /** The identity's own entry in the page's image sizes, as one line: what the page says it drew. */
+    private fun domSizeLine(json: String, identity: String?): String {
+        val arr = runCatching { JSONArray(json) }.getOrNull() ?: return "none"
+        var fallback: String? = null
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val src = o.optString("src")
+            val size = o.optInt("nw").toString() + "x" + o.optInt("nh")
+            val drawn = o.optInt("w").toString() + "x" + o.optInt("h")
+            if (identity != null && (src == identity || identity.startsWith(src) || src.startsWith(identity.take(120)))) {
+                return "$size drawn=$drawn matched=true images=${arr.length()}"
+            }
+            if (fallback == null && o.optInt("nw") > 0) fallback = "$size drawn=$drawn matched=false images=${arr.length()}"
+        }
+        return fallback ?: "none"
+    }
+
     /** Translates one page image whole, by identity, and returns the lines it produced in reading order. */
     private suspend fun translateWholePage(identity: String, cfg: TranslateConfig): List<String> =
         translateWholePageWithSource(identity, cfg).lines
@@ -1004,6 +1072,11 @@ class ReaderViewModel @Inject constructor(
     private suspend fun translateWholePageWithSource(
         identity: String, cfg: TranslateConfig, hiddenOnly: Boolean = false, directOnly: Boolean = false,
     ): WholePage {
+        // A webtoon strip is read window by window: sampled to one image its short side is too narrow to read at all.
+        if (!hiddenOnly && !directOnly) {
+            val tiles = pageImages.stripTiles(identity)
+            if (tiles != null && tiles.size > 1) return translateWholeTiles(identity, cfg, tiles)
+        }
         val image = when {
             hiddenOnly -> hiddenPageImage(identity)
             directOnly -> fetchPreparedBitmap(identity)?.let { PageImage(it, drawnHidden = false) }
@@ -1013,6 +1086,11 @@ class ReaderViewModel @Inject constructor(
         lastWholeCause = null
         lastWholeRead = "image " + bitmap.width + "x" + bitmap.height + (if (image.drawnHidden) " hidden" else " fetched")
         lastWholePath = if (image.drawnHidden) "hidden-window" else "direct-fetch"
+        if (minOf(bitmap.width, bitmap.height) < PageImageFetcher.MIN_SHORT_SIDE) {
+            // Its own cause, not "no text": at this width the lettering is gone before any recogniser sees it.
+            lastWholeCause = "the fetched image is only " + bitmap.width + "x" + bitmap.height + ", under " +
+                PageImageFetcher.MIN_SHORT_SIDE + " px on its short side"
+        }
         return try {
             // The reader keeps the setting's own answer (Settings › Languages & notes › Sound effects). A private
             // window is forced to Skip inside the pipeline, so an effect is never rewritten on a page the user asked

@@ -186,6 +186,13 @@ internal suspend fun chapterPagesVerbose(webView: WebView): String? {
     return runCatching { JSONTokener(raw).nextValue() as? String }.getOrNull()
 }
 
+/** The page's own natural sizes for its images, as JSON text, for the report's DOM-versus-fetch line. */
+internal suspend fun imageSizesJson(webView: WebView): String? {
+    val raw = evaluateInPage(webView, "window.__mt ? __mt.imageSizes() : null")
+        ?.takeIf { it.length <= MAX_BRIDGE_REPLY } ?: return null
+    return runCatching { JSONTokener(raw).nextValue() as? String }.getOrNull()
+}
+
 internal suspend fun chapterPageKeys(webView: WebView): List<String> {
     // Stringified like its two siblings (viewportMap and chapterPagesVerbose), so the bridge hands back the same shape
     // for all three: a JSON string literal. Without this the reply was a bare array, JSONTokener read a JSONArray where

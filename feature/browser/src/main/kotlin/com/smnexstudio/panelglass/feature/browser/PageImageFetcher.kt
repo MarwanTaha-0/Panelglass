@@ -2,6 +2,8 @@ package com.smnexstudio.panelglass.feature.browser
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
+import android.graphics.Rect
 import android.graphics.ImageDecoder
 import android.util.Log
 import kotlinx.coroutines.CancellationException
@@ -90,9 +92,31 @@ class PageImageFetcher(
     var lastTrace: FetchTrace? = null
         private set
 
+    /**
+     * The names of the headers this fetch sends, in the order it sends them, with the cookie reduced to its presence.
+     *
+     * A report has to show what was asked for without ever carrying what it carried: the cookie is the site's session,
+     * and he shares the report over chat. Names and presence only.
+     */
+    @Volatile
+    var lastHeaders: List<String> = emptyList()
+        private set
+
+    /** The bytes of the last successful fetch, kept so a strip can be read in windows instead of shrunk to nothing. */
+    @Volatile
+    private var lastBytes: ByteArray? = null
+    @Volatile
+    private var lastBytesUrl: String? = null
+
     suspend fun fetch(identity: String): Bitmap? {
         refusal = null
         val url = pageImageUrl(identity) ?: return null
+        // The same address twice in one check costs one download, not two: the bytes are the same bytes.
+        lastBytes?.takeIf { lastBytesUrl == url }?.let { cached ->
+            val decoded = decodeWithin(cached, maxSide)
+            lastTrace = lastTrace?.copy(width = decoded?.width ?: 0, height = decoded?.height ?: 0)
+            return decoded
+        }
         return withContext(Dispatchers.IO) {
             // A cancellation is the reader being left, not a page that could not be fetched: reported as a failed fetch
             // it became evidence against the site, and a site is filed on that evidence.
@@ -121,11 +145,32 @@ class PageImageFetcher(
         repeat(MAX_REDIRECTS + 1) {
             val request = Request.Builder().url(target).apply {
                 if (credentialed) {
-                    cookiesFor(target.toString())?.takeIf { it.isNotBlank() }?.let { header("Cookie", it) }
+                    val sent = ArrayList<String>()
+                    cookiesFor(target.toString())?.takeIf { it.isNotBlank() }?.let {
+                        header("Cookie", it)
+                        sent += "cookie(redacted)"
+                    }
                     // What the page's own browser sends, and what a hotlink-protected image host checks before it serves
                     // a page of art. Without them the request reads as somebody else's, and the answer is a refusal.
-                    refererFor()?.takeIf { it.isNotBlank() }?.let { header("Referer", it) }
-                    userAgent()?.takeIf { it.isNotBlank() }?.let { header("User-Agent", it) }
+                    refererFor()?.takeIf { it.isNotBlank() }?.let {
+                        header("Referer", it)
+                        sent += "referer"
+                    }
+                    userAgent()?.takeIf { it.isNotBlank() }?.let {
+                        header("User-Agent", it)
+                        sent += "user-agent"
+                    }
+                    // The rest of what a browser puts on an image request. A CDN that picks a variant by what the client
+                    // says it takes is asked the same question the WebView asks it, instead of a plainer one.
+                    header("Accept", IMAGE_ACCEPT)
+                    sent += "accept"
+                    header("Accept-Language", "en-US,en;q=0.9")
+                    sent += "accept-language"
+                    header("Sec-Fetch-Dest", "image")
+                    header("Sec-Fetch-Mode", "no-cors")
+                    header("Sec-Fetch-Site", "same-site")
+                    sent += "sec-fetch"
+                    lastHeaders = sent
                 }
             }.build()
             client.newCall(request).execute().use { response ->
@@ -164,6 +209,8 @@ class PageImageFetcher(
                 }
                 val transferStart = System.currentTimeMillis()
                 val bytes = bytesWithin(response) ?: return null
+                lastBytes = bytes
+                lastBytesUrl = url
                 val fetchMs = System.currentTimeMillis() - transferStart
                 val type = response.body?.contentType()?.toString().orEmpty()
                 CompareDump.fetched(
@@ -219,6 +266,46 @@ class PageImageFetcher(
     }
 
     /**
+     * The page image cut into full-width vertical windows, or null when it is not a strip that needs them.
+     *
+     * A webtoon page is often a single 900 x 16000 strip. Sampled to fit [maxSide] on its long side it becomes 225 px
+     * wide, and at 225 px there is no lettering left for the recogniser to read: the report said "the page image had no
+     * text" about an image whose text was simply no longer there. At full size the same strip is tens of megabytes, so
+     * the honest way to read it is a window at a time, at full width.
+     */
+    suspend fun stripTiles(identity: String, tilePx: Int = TILE_PX): List<Bitmap>? = withContext(Dispatchers.IO) {
+        val url = pageImageUrl(identity) ?: return@withContext null
+        val known = lastTrace?.takeIf { it.url == url && it.width > 0 && it.height > 0 }
+        // A page whose short side survived the decode is not a strip: no download and no windows for it.
+        known?.let {
+            val short = minOf(it.width, it.height)
+            val long = maxOf(it.width, it.height)
+            if (short > MIN_SHORT_SIDE || long <= 4 * short) return@withContext null
+        }
+        val bytes = lastBytes?.takeIf { lastBytesUrl == url } ?: return@withContext null
+        val decoder = runCatching { BitmapRegionDecoder.newInstance(bytes, 0, bytes.size, false) }.getOrNull()
+            ?: return@withContext null
+        try {
+            val width = decoder.width
+            val height = decoder.height
+            if (width <= 0 || height <= 0 || height <= tilePx) return@withContext null
+            val out = ArrayList<Bitmap>()
+            var top = 0
+            while (top < height) {
+                val h = minOf(tilePx, height - top)
+                val region = runCatching {
+                    decoder.decodeRegion(Rect(0, top, width, top + h), BitmapFactory.Options())
+                }.getOrNull() ?: break
+                out += region
+                top += h
+            }
+            out.ifEmpty { null }
+        } finally {
+            decoder.recycle()
+        }
+    }
+
+    /**
      * Decodes [bytes] no larger than [maxSide] on either side, or null when it is not an image we can read.
      *
      * [ImageDecoder] rather than [BitmapFactory] alone: a page served as a JPEG can carry its turn in EXIF, and the
@@ -256,6 +343,15 @@ class PageImageFetcher(
     companion object {
         /** The largest side a page image is decoded at. A page wider than this is prepared smaller, never refused. */
         const val MAX_SIDE = 4096
+
+        /** The shortest side a page image may be decoded to and still be worth reading. Below it, the strip is tiled. */
+        const val MIN_SHORT_SIDE = 600
+
+        /** How much of a tall strip one window holds, in pixels. Full width, so nothing is thrown away sideways. */
+        const val TILE_PX = 2048
+
+        /** What a browser puts on an image request, so a CDN that chooses a variant by it is asked the same question. */
+        private const val IMAGE_ACCEPT = "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"
 
         /** How many redirects a page image may take before it is treated as a failure, as a browser would. */
         const val MAX_REDIRECTS = 5
