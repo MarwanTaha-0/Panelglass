@@ -405,7 +405,11 @@ class ReaderViewModel @Inject constructor(
     )
 
     private var fetchPreparedBitmap: suspend (String) -> Bitmap? = pageImages::fetch
-    private var renderPrepared: suspend (String, Int, Int) -> OffscreenRender? = { url, w, h -> offscreen.render(url, w, h) }
+    private var renderPrepared: suspend (String, Int, Int) -> OffscreenRender? = { url, w, h ->
+        // The same ad rules the page he is looking at runs under: a render that fetched what the visible page blocked
+        // drew a different page, and comparing the two made the difference look like the site's answer.
+        offscreen.render(url, w, h, adBlockEnabled = client.adBlockEnabled, blockList = client.blockList)
+    }
 
     @VisibleForTesting
     internal fun setPreparedRendererForTest(render: suspend (String, Int, Int) -> OffscreenRender?) {

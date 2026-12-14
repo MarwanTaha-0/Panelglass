@@ -14,6 +14,7 @@ import android.view.Surface
 import android.view.ViewGroup
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.smnexstudio.panelglass.feature.browser.block.BlockList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -47,7 +48,19 @@ class OffscreenRenderer(private val context: Context) {
      * Loads [url] in a second WebView on a virtual display of [width] x [height] pixels and returns what it drew, or
      * null when it did not finish in [timeoutMs], in which case the caller keeps today's spinner.
      */
-    suspend fun render(url: String, width: Int, height: Int, timeoutMs: Long = RENDER_TIMEOUT_MS): OffscreenRender? =
+    suspend fun render(
+        url: String,
+        width: Int,
+        height: Int,
+        timeoutMs: Long = RENDER_TIMEOUT_MS,
+        /**
+         * The same ad rules the visible page runs under. A render that fetched what the page he is looking at had
+         * blocked drew a different page, and the proof then compared two different pages and called the difference the
+         * site's answer - which is what a webtoons chapter with ten blocked requests looked like.
+         */
+        adBlockEnabled: Boolean = false,
+        blockList: BlockList = BlockList.EMPTY,
+    ): OffscreenRender? =
         withContext(Dispatchers.Main) {
             val texture = SurfaceTexture(false)
             val surface = Surface(texture)
@@ -94,6 +107,18 @@ class OffscreenRenderer(private val context: Context) {
                             override fun onPageFinished(v: WebView, u: String) {
                                 // A redirect finishes more than one page, and a late one may arrive after the timeout.
                                 if (cont.isActive) cont.resume(true)
+                            }
+
+                            // The visible page's own rule, so both sides of the proof see one page: the same block list
+                            // and the same switch, answered the same way - an empty body of the type the caller wanted.
+                            override fun shouldInterceptRequest(
+                                v: WebView,
+                                request: android.webkit.WebResourceRequest,
+                            ): android.webkit.WebResourceResponse? {
+                                if (!adBlockEnabled || !blockList.blocks(request.url)) return null
+                                return android.webkit.WebResourceResponse(
+                                    "text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)),
+                                )
                             }
                         }
                         view.loadUrl(url)
