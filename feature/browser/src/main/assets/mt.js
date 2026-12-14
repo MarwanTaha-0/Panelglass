@@ -247,6 +247,26 @@
       var all = document.querySelectorAll('*'), shadows = 0;
       for (var s2 = 0; s2 < all.length && s2 < 4000; s2++) { if (all[s2].shadowRoot) shadows++; }
       out.shadow = shadows;
+      // Zero candidates has more than one cause, and two of them leave no trace in the list above: art drawn as a CSS
+      // background, and a reader that has not hydrated yet. These three lines separate them on the first report.
+      var imgs = document.querySelectorAll('img'), canv = document.querySelectorAll('canvas');
+      out.imgTotal = imgs.length;
+      out.canvasTotal = canv.length;
+      out.readyState = document.readyState;
+      out.incomplete = 0;
+      for (var q = 0; q < imgs.length; q++) { if (!(imgs[q].complete && imgs[q].naturalWidth > 0)) out.incomplete++; }
+      var bgs = 0, bgsSrc = [], scanLimit = Math.min(all.length, 2000);
+      for (var b = 0; b < scanLimit; b++) {
+        var el2 = all[b], bi = null;
+        try { bi = window.getComputedStyle(el2).backgroundImage; } catch (e) { bi = null; }
+        if (!bi || bi.indexOf('url(') < 0) continue;
+        var rr = el2.getBoundingClientRect();
+        if (rr.width < 96 || rr.height < 96) continue;
+        bgs++;
+        if (bgsSrc.length < 3) bgsSrc.push(bi.slice(0, 120));
+      }
+      out.backgrounds = bgs;
+      out.backgroundSrcs = bgsSrc;
       return out;
     },
     // How many page images on screen are still downloading, the one number a wait for them needs. The same test
