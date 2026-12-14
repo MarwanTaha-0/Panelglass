@@ -154,7 +154,19 @@ class BatchCopy @Inject constructor(
             // refuses anything else, so nothing here can replace a cover this tool did not write. It goes into the
             // folder this batch writes into, which is the " trans" one when the gate sent it there.
             if (bytes != null && ready is SaveDestination.Ready.Ok) {
-                runCatching { ready.save.cover(folder ?: series.name, "cover.jpg", bytes) }
+                val wrote = runCatching { ready.save.cover(folder ?: series.name, "cover.jpg", bytes) }
+                    .getOrDefault(false)
+                // The write refuses a folder that already holds a cover that is not ours. Said here, because a cover he
+                // chose that never reached the folder has to be answerable from a log rather than silent.
+                if (!wrote) {
+                    android.util.Log.i("PanelglassCover", "cover refused series=${series.name} folder=${folder ?: series.name}")
+                }
+            } else {
+                android.util.Log.i(
+                    "PanelglassCover",
+                    "cover skipped series=${series.name} folder=${folder ?: series.name} " +
+                        "bytes=${bytes != null} ready=${ready::class.simpleName}",
+                )
             }
         }
         return sources

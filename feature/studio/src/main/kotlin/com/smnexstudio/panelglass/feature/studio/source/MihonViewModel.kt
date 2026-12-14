@@ -1113,8 +1113,10 @@ class MihonViewModel @Inject constructor(
         gate.value = emptyList()
         gateAnswers.value = emptyMap()
         folderChoice.value = null
-        // Only a cover he confirmed is written: the default in the window is a suggestion until he takes it.
-        val cover = chosenCover.value.takeIf { coverConfirmed.value }
+        // A cover he confirmed is written, and so is the one he starts with: pressing a button that says "start with
+        // this cover" is the choice, and a remembered cover put back on the screen is his too. The tick he sees and the
+        // value the write reads were two different things, so a cover he chose was dropped without a word.
+        val cover = chosenCover.value.takeIf { coverConfirmed.value || choice == GateChoice.START }
         val crop = coverCrop.value
         val folder = chosenFolder.value
         cancelCoverSearch()
