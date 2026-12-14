@@ -199,6 +199,7 @@ class MihonViewModel @Inject constructor(
     private val covers: CoverChoices,
     private val online: OnlineCovers,
     private val copy: BatchCopy,
+    private val background: BackgroundGuard,
 ) : ViewModel() {
 
     /** The settings the batch sheet shows; every row writes straight back through its setter. */
@@ -449,6 +450,26 @@ class MihonViewModel @Inject constructor(
      * listed the old folder's cover and chapters, and the start button stayed dead because the only selected chapter
      * was skipped as already there. The destination he chose is the one every line, and the button, now come from.
      */
+    /** The sheet's way to the setting that lets a batch keep running after he leaves the app. */
+    fun openBackgroundSettings() {
+        background.openSettings()
+    }
+
+    /** "Start anyway": his answer for this visit, and the batch he asked for runs. */
+    fun startAnyway() {
+        backgroundAnswered = true
+        backgroundGate.value = false
+        val (series, indexes) = held ?: return
+        held = null
+        startBatch(series, indexes)
+    }
+
+    /** Leaves the question unanswered and the batch unstarted; the next start asks again. */
+    fun dismissBackgroundGate() {
+        backgroundGate.value = false
+        held = null
+    }
+
     fun chooseFolder(folder: String?) {
         chosenFolder.value = folder
         val (series, indexes) = held ?: return
@@ -472,6 +493,12 @@ class MihonViewModel @Inject constructor(
 
     /** Where this batch can write when the series already has a folder in the save folder; null when there is no choice. */
     val folderChoice = MutableStateFlow<BatchPreflight.FolderChoice?>(null)
+
+    /** True while the sheet that asks for the background permission is up, before a batch starts. */
+    val backgroundGate = MutableStateFlow(false)
+
+    /** "Start anyway" answers for this visit: the device is unchanged and he is not asked again until the app restarts. */
+    private var backgroundAnswered = false
 
     /**
      * Asks the catalogues for this series' covers, once per opening, and fills the grid.
@@ -1062,6 +1089,14 @@ class MihonViewModel @Inject constructor(
                 return@launchStart
             }
             startBlocked.value = false
+            // A batch stops when he leaves the app unless the phone lets it keep running, and the app cannot promise
+            // that for him: asked before anything is copied, with the way to the setting on the same screen.
+            if (!backgroundAnswered && !background.mayRunInBackground()) {
+                held = series to indexes
+                startInFlight.release()
+                backgroundGate.value = true
+                return@launchStart
+            }
             // Both sides are read before anything is copied or written, so a question about what is already in the
             // folder is asked while the folder is still untouched. The save folder is listed once for all three
             // questions: each of them used to read the same destination for itself, on the thread drawing the screen,

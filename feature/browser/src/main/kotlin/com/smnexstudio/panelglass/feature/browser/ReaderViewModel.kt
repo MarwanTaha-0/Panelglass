@@ -360,6 +360,26 @@ class ReaderViewModel @Inject constructor(
                 appendLine("url=${ui.url}")
                 appendLine("engine=${ui.config?.engineId?.name ?: "none"} private=$privateWindow zoom=${_zoom.value}")
                 appendLine("gate=${prefetchWhy.value?.name ?: "null"} detail=${prefetchDetail.value ?: "null"}")
+                // What the containment check actually compared. Without these lines a report said "gate=REJECTED,
+                // detail=null" and nothing else: the identity it fetched, the rect it aimed at and the words on each
+                // side were all missing, which is what made the same question come back twice.
+                val proof = lastProof
+                if (proof == null) {
+                    appendLine("identity=none")
+                } else {
+                    appendLine("identity=${proof.identity}")
+                    appendLine(
+                        "identityRect=" + (proof.rect?.let { "${it.left},${it.top},${it.right},${it.bottom}" } ?: "none") +
+                            " regionsInRect=${proof.regions}",
+                    )
+                    appendLine(
+                        "containment visible=${proof.visibleWords} matched=${proof.matchedWords} " +
+                            "hidden=${proof.hiddenWords} " +
+                            "ratio=${"%.3f".format(proof.agreement)} bar=${proof.bar} " +
+                            "reason=${proof.reason} agrees=${proof.agrees}",
+                    )
+                    appendLine("hiddenSaid=${proof.hiddenSample}")
+                }
                 appendLine("regions=${regionNotes.size}")
                 regionNotes.forEach { appendLine(it) }
             },
@@ -388,6 +408,12 @@ class ReaderViewModel @Inject constructor(
         val centreRegions: Int = -1,
     )
     private var prefetchSample: PrefetchSample? = null
+
+    /** What the last containment check measured, kept for the page report after the status line has moved on. */
+    private var lastProof: PrefetchCheckResult? = null
+
+    /** Marks a detail that belongs to an earlier verdict, so a line he reads is never mistaken for the current one. */
+    private val lastDetail = "last: "
 
     /**
      * One line per gate the reader stops at, under the tag the verdict line already uses.
@@ -611,7 +637,10 @@ class ReaderViewModel @Inject constructor(
             return
         }
         val view = web ?: return
-        prefetchDetail.value = null
+        // The last verdict's detail is kept until a new verdict replaces it, marked as the last one's. Clearing it on
+        // the next capture is what made a report tapped a minute later say "detail=null" while the status line had
+        // already shown the ratio: the reason existed, it had simply been thrown away.
+        prefetchDetail.value?.let { if (!it.startsWith(lastDetail)) prefetchDetail.value = lastDetail + it }
         val chapter = _ui.value.url
         val host = runCatching { java.net.URI(chapter).host.orEmpty() }.getOrDefault("")
         if (host.isBlank()) { gateSays(PrefetchWhy.NO_CHAPTER_IMAGES, chapter); return }
@@ -662,6 +691,14 @@ class ReaderViewModel @Inject constructor(
                         // The comparison's own numbers, through the one logger that writes nothing in a private window.
                         log = { line -> noteGate(line) },
                     ).run(host, current, viewportText, rect = centreRect, regions = centreRegions)
+                    lastProof = proof
+                    CompareDump.numbers(
+                        "\ncontainment visible=${proof.visibleWords} matched=${proof.matchedWords} " +
+                            "hidden=${proof.hiddenWords} ratio=${"%.3f".format(proof.agreement)} " +
+                            "reason=${proof.reason} agrees=${proof.agrees}\n" +
+                            "hiddenSaid=${proof.hiddenSample}\n",
+                    )
+                    CompareDump.close()
                     if (!stillHere()) return@launch
                     if (hiddenRequested) {
                         // A renderer fault is not the site's answer: nothing is filed against the host for it.
@@ -690,6 +727,11 @@ class ReaderViewModel @Inject constructor(
                         // The number it failed at, not only that it failed: the line under the bar already prints
                         // [prefetchDetail] in brackets, and "the images do not match" cannot be acted on while
                         // "containment 74/120=0.62<0.90" can.
+                        if (proof.reason == "no-text") {
+                            // The hidden side read nothing at all. Not a comparison and not a disagreement: a different
+                            // fault, which used to reach him as a bare refusal with no word about it.
+                            prefetchDetail.value = "the page image had no text"
+                        }
                         if (proof.reason == "centre-empty") {
                             // In words: a "0/0" under the bar tells him nothing about why nothing was prepared.
                             prefetchDetail.value = "the centre of the screen is not on the page image"
@@ -1354,6 +1396,12 @@ class ReaderViewModel @Inject constructor(
                     if (!hiddenServed.value && c.imageKeys.any { it.isNotBlank() && hiddenPrepared.contains(it) }) {
                         hiddenServed.value = true
                     }
+                    // The two artifacts on disk, for every capture: the capture as it was taken, and the bytes the
+                    // fetch receives. A mismatch is then looked at instead of guessed. Pruned to the newest few.
+                    runCatching {
+                        CompareDump.open(context.filesDir)
+                        CompareDump.capture(c.bitmap)
+                    }
                     val centre = imageAtViewportCentre(c)
                     // Only the regions on the identity's own rect are compared. The identity names one page image; the
                     // viewport shows a window over several, so comparing the whole window against one image put two
@@ -1361,6 +1409,14 @@ class ReaderViewModel @Inject constructor(
                     val onCentre = centre?.takeIf { page.regionSources.isNotEmpty() }?.let { ci ->
                         page.regionSources.filter { ci.rect.contains(it.box.centerX.toInt(), it.box.centerY.toInt()) }
                     }
+                    CompareDump.numbers(
+                        "url=${_ui.value.url}\nidentity=${centre?.key ?: "none"}\n" +
+                            "identityRect=" +
+                            (centre?.rect?.let { "${it.left},${it.top},${it.right},${it.bottom}" } ?: "none") + "\n" +
+                            "regionsInRect=${onCentre?.size ?: -1}\n" +
+                            "capture=${c.bitmap.width}x${c.bitmap.height} scale=${c.scale}\n" +
+                            "visibleText=" + (onCentre?.joinToString(" ") { it.source } ?: "") + "\n",
+                    )
                     prepareAfterViewport(cfg, centre?.key, c.scale,
                         onCentre?.joinToString(" ") { it.source }
                             ?: page.contextPairs.joinToString(" ") { it.source },

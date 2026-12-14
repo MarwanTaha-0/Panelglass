@@ -175,6 +175,7 @@ fun MihonScreen(
     val chosenFolder by vm.chosenFolder.collectAsStateWithLifecycle()
     var batching by remember { mutableStateOf(false) }
     val batchTranslated by vm.batchTranslated.collectAsStateWithLifecycle()
+    val backgroundGate by vm.backgroundGate.collectAsStateWithLifecycle()
     var showProgress by remember { mutableStateOf(true) }
     BackHandler(enabled = open != null && !batching) { vm.close() }
     LaunchedEffect(progress != null) { if (progress != null) showProgress = true }
@@ -183,7 +184,7 @@ fun MihonScreen(
     // while one is up the content it covers leaves the semantics tree and a swipe cannot land on a control behind it.
     val progressSheetUp = showMihonProgressSheet(progress != null, showProgress, cancelAsk)
     val canChooseChapters = canOpenMihonBatchPicker(batchTranslated)
-    val sheetUp = progressSheetUp || starting != null || gate.isNotEmpty() || folderChoice != null ||
+    val sheetUp = progressSheetUp || starting != null || backgroundGate || gate.isNotEmpty() || folderChoice != null ||
         (batching && open != null && canChooseChapters) || (problemsOpen && problems.isNotEmpty())
 
     // The problems sheet is drawn only while it holds a row, so the last Skip (or a retry that takes the last row) leaves
@@ -329,6 +330,14 @@ fun MihonScreen(
         sheets = {
         // The folder choice opens the gate on its own when there is nothing else to ask: it is a real question about
         // this batch, not a note on someone else's.
+        if (backgroundGate) {
+            BackgroundSheet(
+                onOpenSettings = vm::openBackgroundSettings,
+                onStartAnyway = vm::startAnyway,
+                onDismiss = vm::dismissBackgroundGate,
+            )
+        }
+
         if (gate.isNotEmpty() || folderChoice != null) {
             GateSheet(
                 questions = gate,

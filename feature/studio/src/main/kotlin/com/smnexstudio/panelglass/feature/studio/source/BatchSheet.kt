@@ -414,6 +414,20 @@ internal fun BatchSheetBody(
                 modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 6.dp),
             )
         }
+        // What the pause between pages costs, before he starts: a pause of a minute or two across a chapter of sixty-odd
+        // pages is hours, and it belongs here rather than on the screen an hour into the run.
+        val gap = settings.studioPageGapSeconds
+        if (gap > 0 && pages > 0) {
+            val every = settings.studioPageGapPages.coerceAtLeast(1)
+            val waiting = (pages / every).toLong() * gap
+            if (waiting > 0) {
+                Text(
+                    stringResource(UiR.string.studio_batch_pause_cost, durationText(waiting), pages),
+                    fontSize = 12.sp, color = Tokens.MutedText,
+                    modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 6.dp),
+                )
+            }
+        }
         Spacer(Modifier.height(10.dp))
         PrimaryPill(
             text = numberedPlural(UiR.plurals.studio_batch_start, count, count),
@@ -1514,7 +1528,9 @@ private fun CoverGrid(
             )
         }
         val folderTiles = covers.take(6)
-        val catalogueTiles = online.take(3)
+        // Six, like the folder tiles beside them: the catalogue chain now fills six and the grid was cutting them to
+        // three, so the covers he was offered stopped at the number the old chain could reach.
+        val catalogueTiles = online.take(6)
         val rows = listOf(
             catalogueTiles.map { it as Any } + folderTiles.map { it as Any },
         ).flatten().chunked(3)
@@ -1713,4 +1729,16 @@ internal fun chapterNumber(n: Float?): String = when {
     n == null -> "?"
     n % 1f == 0f -> n.toInt().toString()
     else -> n.toString()
+}
+
+/** Hours, minutes and seconds as one short line: the waiting a pause setting adds up to. */
+private fun durationText(seconds: Long): String {
+    val h = seconds / 3600
+    val m = (seconds % 3600) / 60
+    val sec = seconds % 60
+    return when {
+        h > 0 -> "${h}h ${m}m"
+        m > 0 -> "${m}m ${sec}s"
+        else -> "${sec}s"
+    }
 }

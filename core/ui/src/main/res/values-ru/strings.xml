@@ -1325,4 +1325,10 @@
     <string name="download_cancelled">Загрузка была отменена</string>
     <string name="download_move_failed">Не удалось переместить файл на место</string>
     <string name="reader_share_report">Share the page report</string>
+    <string name="studio_background_title">Не останавливать пакет</string>
+    <string name="studio_background_body">Пакет останавливается, когда вы выходите из приложения, если только телефон не разрешает Panelglass работать в фоне. Включите это для Panelglass и вернитесь.</string>
+    <string name="studio_background_open">Открыть настройки батареи</string>
+    <string name="studio_background_anyway">Всё равно начать</string>
+    <string name="studio_background_note">Если у телефона есть собственные настройки фона, включите Panelglass и там.</string>
+    <string name="studio_batch_pause_cost">Около %1$s пауз на %2$d страниц.</string>
 </resources>

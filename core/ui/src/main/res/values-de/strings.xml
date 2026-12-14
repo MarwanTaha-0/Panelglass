@@ -1265,4 +1265,10 @@
     <string name="download_cancelled">Der Download wurde abgebrochen</string>
     <string name="download_move_failed">Die Datei konnte nicht an ihren Platz verschoben werden</string>
     <string name="reader_share_report">Share the page report</string>
+    <string name="studio_background_title">Stapel weiterlaufen lassen</string>
+    <string name="studio_background_body">Ein Stapel stoppt, wenn du die App verlässt, es sei denn, dein Telefon lässt Panelglass im Hintergrund weiterarbeiten. Schalte das für Panelglass ein und komm zurück.</string>
+    <string name="studio_background_open">Akku-Einstellungen öffnen</string>
+    <string name="studio_background_anyway">Trotzdem starten</string>
+    <string name="studio_background_note">Wenn dein Telefon eigene Hintergrund-Einstellungen hat, schalte Panelglass auch dort ein.</string>
+    <string name="studio_batch_pause_cost">Etwa %1$s Pausen auf %2$d Seiten.</string>
 </resources>

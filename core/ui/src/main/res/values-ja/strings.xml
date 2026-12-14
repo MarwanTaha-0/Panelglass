@@ -1238,4 +1238,10 @@
     <string name="download_cancelled">ダウンロードは中止されました</string>
     <string name="download_move_failed">ファイルを所定の場所に移せませんでした</string>
     <string name="reader_share_report">Share the page report</string>
+    <string name="studio_background_title">バッチを動かし続ける</string>
+    <string name="studio_background_body">アプリを離れるとバッチは止まります。端末が Panelglass のバックグラウンド動作を許可している場合を除きます。Panelglass で許可してから戻ってください。</string>
+    <string name="studio_background_open">バッテリー設定を開く</string>
+    <string name="studio_background_anyway">そのまま開始</string>
+    <string name="studio_background_note">端末独自のバックグラウンド設定がある場合は、そこでも Panelglass を許可してください。</string>
+    <string name="studio_batch_pause_cost">%2$d ページで約 %1$s の待ち時間。</string>
 </resources>

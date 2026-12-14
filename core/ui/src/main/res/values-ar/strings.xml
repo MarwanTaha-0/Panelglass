@@ -1393,4 +1393,10 @@
     <string name="download_cancelled">اتلغى التنزيل</string>
     <string name="download_move_failed">تعذّر نقل الملف إلى مكانه</string>
     <string name="reader_share_report">شارك تقرير هذه الصفحة</string>
+    <string name="studio_background_title">أبقِ الدفعة تعمل</string>
+    <string name="studio_background_body">تتوقف الدفعة عند خروجك من التطبيق ما لم يسمح هاتفك لـ Panelglass بالعمل في الخلفية. فعّل ذلك لـ Panelglass ثم عُد.</string>
+    <string name="studio_background_open">افتح إعدادات البطارية</string>
+    <string name="studio_background_anyway">ابدأ على أي حال</string>
+    <string name="studio_background_note">إن كان لهاتفك إعدادات خلفية خاصة به، فعّل Panelglass فيها أيضًا.</string>
+    <string name="studio_batch_pause_cost">نحو %1$s من الوقفات على مدى %2$d صفحة.</string>
 </resources>

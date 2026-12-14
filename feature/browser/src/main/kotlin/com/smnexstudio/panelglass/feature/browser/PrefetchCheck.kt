@@ -22,6 +22,13 @@ class PrefetchCheckResult(
     /** The rect of the page image the identity names, in capture coordinates, and how many viewport regions fell on it. */
     val rect: IntRect? = null,
     val regions: Int = -1,
+    /** Words the hidden side produced. Zero means it read nothing, a different fault from reading other words. */
+    val hiddenWords: Int = 0,
+    /**
+     * The first words the hidden side read, so a report says what it saw. A challenge page OCRs into its own sentence
+     * ("just a moment..."), which is how a blocked fetch tells itself apart from a picture that was read correctly.
+     */
+    val hiddenSample: String = "",
 )
 
 /**
@@ -88,6 +95,7 @@ class PrefetchCheck(
         }
         val agreement = containment(viewportText, whole)
         val visible = viewportText.split(Regex("[^\\p{L}\\p{N}]+")).count { it.isNotEmpty() }
+        val hidden = whole.split(Regex("[^\\p{L}\\p{N}]+")).count { it.isNotEmpty() }
         val matched = Math.round(agreement * visible)
         log(
             "compare host=$host rect=${rectText(rect)} regions=$regions visible=$visible matched=$matched " +
@@ -95,7 +103,8 @@ class PrefetchCheck(
         )
         return PrefetchCheckResult(
             host, identity, agrees = prefetchContains(viewportText, whole), agreement = agreement, reason = "compared",
-            visibleWords = visible, matchedWords = matched, rect = rect, regions = regions,
+            visibleWords = visible, matchedWords = matched, rect = rect, regions = regions, hiddenWords = hidden,
+            hiddenSample = whole.split(Regex("\\s+")).take(12).joinToString(" "),
         )
     }
 }

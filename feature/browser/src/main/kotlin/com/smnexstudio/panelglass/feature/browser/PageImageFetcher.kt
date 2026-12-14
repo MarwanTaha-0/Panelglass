@@ -126,9 +126,22 @@ class PageImageFetcher(
                 if (!response.isSuccessful) {
                     refusal = "HTTP ${response.code}"
                     Log.i(PREFETCH_LOG_TAG, "prefetch image status=${response.code}")
+                    // What a refusal actually was: the status, the type and whatever body came with it, kept so a site
+                    // that answers a fetch with a challenge page can be seen rather than inferred.
+                    val body = runCatching { response.body?.bytes() }.getOrNull()
+                    CompareDump.fetched(
+                        body,
+                        "url=$url\nstatus=${response.code}\ncontentType=${response.body?.contentType()}\n" +
+                            "bytes=${body?.size ?: 0}",
+                    )
                     return null
                 }
                 val bytes = bytesWithin(response) ?: return null
+                CompareDump.fetched(
+                    bytes,
+                    "url=$url\nstatus=${response.code}\ncontentType=${response.body?.contentType()}\n" +
+                        "bytes=${bytes.size}",
+                )
                 return decodeWithin(bytes, maxSide)
             }
         }

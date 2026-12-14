@@ -1241,4 +1241,10 @@
     <string name="download_cancelled">Bản tải xuống đã bị hủy</string>
     <string name="download_move_failed">Không chuyển được tệp vào chỗ của nó</string>
     <string name="reader_share_report">Share the page report</string>
+    <string name="studio_background_title">Giữ lô chạy tiếp</string>
+    <string name="studio_background_body">Lô sẽ dừng khi bạn rời ứng dụng trừ khi điện thoại cho phép Panelglass tiếp tục chạy nền. Bật cho Panelglass rồi quay lại.</string>
+    <string name="studio_background_open">Mở cài đặt pin</string>
+    <string name="studio_background_anyway">Vẫn bắt đầu</string>
+    <string name="studio_background_note">Nếu điện thoại có cài đặt nền riêng, hãy bật Panelglass ở đó nữa.</string>
+    <string name="studio_batch_pause_cost">Khoảng %1$s tạm dừng cho %2$d trang.</string>
 </resources>

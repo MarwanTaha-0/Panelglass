@@ -1238,4 +1238,10 @@
     <string name="download_cancelled">下載已取消</string>
     <string name="download_move_failed">檔案沒能移到目標位置</string>
     <string name="reader_share_report">Share the page report</string>
+    <string name="studio_background_title">讓批次繼續執行</string>
+    <string name="studio_background_body">離開應用程式後批次會停止，除非手機允許 Panelglass 在背景繼續運作。為 Panelglass 開啟該設定後再回來。</string>
+    <string name="studio_background_open">開啟電池設定</string>
+    <string name="studio_background_anyway">仍要開始</string>
+    <string name="studio_background_note">如果手機有自己的背景設定，也請在那裡為 Panelglass 開啟。</string>
+    <string name="studio_batch_pause_cost">%2$d 頁中約有 %1$s 的停頓。</string>
 </resources>

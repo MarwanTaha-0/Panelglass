@@ -1238,4 +1238,10 @@
     <string name="download_cancelled">ยกเลิกการดาวน์โหลดแล้ว</string>
     <string name="download_move_failed">ย้ายไฟล์ไปยังที่ของมันไม่ได้</string>
     <string name="reader_share_report">Share the page report</string>
+    <string name="studio_background_title">ให้แบตช์ทำงานต่อ</string>
+    <string name="studio_background_body">แบตช์จะหยุดเมื่อคุณออกจากแอป เว้นแต่โทรศัพท์อนุญาตให้ Panelglass ทำงานเบื้องหลังได้ เปิดให้ Panelglass แล้วกลับมา</string>
+    <string name="studio_background_open">เปิดการตั้งค่าแบตเตอรี่</string>
+    <string name="studio_background_anyway">เริ่มเลย</string>
+    <string name="studio_background_note">หากโทรศัพท์มีการตั้งค่าพื้นหลังของตัวเอง ให้เปิด Panelglass ที่นั่นด้วย</string>
+    <string name="studio_batch_pause_cost">พักราว %1$s ใน %2$d หน้า</string>
 </resources>

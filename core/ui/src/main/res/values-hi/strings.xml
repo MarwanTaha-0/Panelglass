@@ -1265,4 +1265,10 @@
     <string name="download_cancelled">डाउनलोड रद्द हो गया</string>
     <string name="download_move_failed">फ़ाइल को उसकी जगह नहीं ले जाया जा सका</string>
     <string name="reader_share_report">Share the page report</string>
+    <string name="studio_background_title">बैच चलता रहे</string>
+    <string name="studio_background_body">जब आप ऐप छोड़ते हैं तो बैच रुक जाता है, जब तक आपका फ़ोन Panelglass को बैकग्राउंड में चलने नहीं देता। Panelglass के लिए इसे चालू करें और वापस आएं।</string>
+    <string name="studio_background_open">बैटरी सेटिंग खोलें</string>
+    <string name="studio_background_anyway">फिर भी शुरू करें</string>
+    <string name="studio_background_note">अगर आपके फ़ोन की अपनी बैकग्राउंड सेटिंग्स हैं, तो वहाँ भी Panelglass चालू करें।</string>
+    <string name="studio_batch_pause_cost">%2$d पेजों पर लगभग %1$s का इंतज़ार।</string>
 </resources>

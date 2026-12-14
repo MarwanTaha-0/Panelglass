@@ -57,10 +57,9 @@ fun containment(viewport: String, whole: String): Float {
 /**
  * Whether the whole-image translation contains what the viewport path produced.
  *
- * [CONTAINMENT_BAR] is nine visible words in ten, and the tolerance has one reason: the visible side is OCR of a screen
- * capture, and a word it mangles cannot appear in the whole translation however right that translation is. A tenth of
- * the visible words is the same order as the noise the equality check already allowed, spent on the side that carries
- * the noise. What it cannot absorb: a different image (its words are other words, so the ratio collapses towards zero),
+ * [CONTAINMENT_BAR] is three visible words in four, and the tolerance has one reason: the visible side is OCR of a
+ * screen capture, and a word it mangles cannot appear in the whole translation however right that translation is. The
+ * bar was set from measurements on his own pages, not chosen - see [CONTAINMENT_BAR] for the three numbers. What it cannot absorb: a different image (its words are other words, so the ratio collapses towards zero),
  * a translation that came back empty (nothing to contain anything), and a viewport with no text at all - each is a
  * failure here, not a pass.
  */
@@ -69,8 +68,17 @@ fun prefetchContains(viewport: String, whole: String): Boolean {
     return containment(viewport, whole) >= CONTAINMENT_BAR
 }
 
-/** Nine visible words in ten: see [prefetchContains] for what the tenth is spent on. */
-const val CONTAINMENT_BAR = 0.90f
+/**
+ * Three visible words in four, and the number is a measurement rather than a preference.
+ *
+ * The same page, compared with itself through the two paths, scored 0.85 on a real page of his (11 of 13 words, the two
+ * lost to OCR on a screen capture). Two pages where the hidden path had read a different picture scored 0.20 (1 of 5)
+ * and 0.00 (0 of 22). The distance between "same picture with OCR noise" and "different picture" is therefore wide, and
+ * a bar belongs inside it rather than at its edge: 0.75 keeps 0.10 of headroom above the noise floor and 0.55 of margin
+ * below the nearest wrong answer. The old 0.90 refused a page whose translation was visibly correct on his screen, which
+ * is the failure that costs him the feature while telling him nothing.
+ */
+const val CONTAINMENT_BAR = 0.75f
 
 /**
  * The threshold [prefetchAgrees] holds both translations to: nineteen words in twenty. It is a measured starting point,

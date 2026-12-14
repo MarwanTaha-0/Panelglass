@@ -1265,4 +1265,10 @@
     <string name="download_cancelled">La descarga se canceló</string>
     <string name="download_move_failed">No se pudo mover el archivo a su sitio</string>
     <string name="reader_share_report">Share the page report</string>
+    <string name="studio_background_title">Mantén el lote en marcha</string>
+    <string name="studio_background_body">Un lote se detiene cuando sales de la app, a menos que tu teléfono permita que Panelglass siga funcionando en segundo plano. Actívalo para Panelglass y vuelve.</string>
+    <string name="studio_background_open">Abrir ajustes de batería</string>
+    <string name="studio_background_anyway">Empezar igualmente</string>
+    <string name="studio_background_note">Si tu teléfono tiene sus propios ajustes de segundo plano, activa Panelglass también ahí.</string>
+    <string name="studio_batch_pause_cost">Unas %1$s de pausas en %2$d páginas.</string>
 </resources>

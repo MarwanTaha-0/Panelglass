@@ -1265,4 +1265,10 @@
     <string name="download_cancelled">Le téléchargement a été annulé</string>
     <string name="download_move_failed">Le fichier n’a pas pu être déplacé à sa place</string>
     <string name="reader_share_report">Share the page report</string>
+    <string name="studio_background_title">Garder le lot en cours</string>
+    <string name="studio_background_body">Un lot s\'arrête quand tu quittes l\'app, sauf si ton téléphone autorise Panelglass à continuer en arrière-plan. Active-le pour Panelglass, puis reviens.</string>
+    <string name="studio_background_open">Ouvrir les réglages de batterie</string>
+    <string name="studio_background_anyway">Démarrer quand même</string>
+    <string name="studio_background_note">Si ton téléphone a ses propres réglages d\'arrière-plan, active aussi Panelglass là-bas.</string>
+    <string name="studio_batch_pause_cost">Environ %1$s de pauses sur %2$d pages.</string>
 </resources>

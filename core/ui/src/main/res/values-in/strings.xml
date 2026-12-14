@@ -1239,4 +1239,10 @@
     <string name="download_cancelled">Unduhan dibatalkan</string>
     <string name="download_move_failed">File tidak bisa dipindahkan ke tempatnya</string>
     <string name="reader_share_report">Share the page report</string>
+    <string name="studio_background_title">Biarkan batch tetap berjalan</string>
+    <string name="studio_background_body">Batch berhenti saat kamu keluar dari aplikasi kecuali ponselmu mengizinkan Panelglass tetap bekerja di latar belakang. Aktifkan untuk Panelglass lalu kembali.</string>
+    <string name="studio_background_open">Buka pengaturan baterai</string>
+    <string name="studio_background_anyway">Mulai saja</string>
+    <string name="studio_background_note">Kalau ponselmu punya pengaturan latar belakang sendiri, aktifkan Panelglass di sana juga.</string>
+    <string name="studio_batch_pause_cost">Sekitar %1$s jeda untuk %2$d halaman.</string>
 </resources>

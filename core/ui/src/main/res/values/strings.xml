@@ -1301,4 +1301,10 @@
     <string name="download_cancelled">The download was cancelled</string>
     <string name="download_move_failed">The file could not be moved into place</string>
     <string name="reader_share_report">Share the page report</string>
+    <string name="studio_background_title">Keep the batch running</string>
+    <string name="studio_background_body">A batch stops when you leave the app unless your phone lets Panelglass keep working in the background. Turn that on for Panelglass, then come back.</string>
+    <string name="studio_background_open">Open battery settings</string>
+    <string name="studio_background_anyway">Start anyway</string>
+    <string name="studio_background_note">If your phone has its own background settings, turn Panelglass on there too.</string>
+    <string name="studio_batch_pause_cost">About %1$s of pauses across %2$d pages.</string>
 </resources>

@@ -82,13 +82,14 @@ private val DEAD_KEYS_PURGED = booleanPreferencesKey("deadKeysPurged")
 private val ENGINE_SPLIT_DONE = booleanPreferencesKey("engineSplitDone")
 
 /** The pauses between two pages of a batch that Settings › Studio offers, in seconds; 0 is off. */
-val STUDIO_PAGE_GAP_SECONDS = 0..3
+val STUDIO_PAGE_GAP_SECONDS = 0..180
 
 /**
- * The pages a batch works between two of those pauses that Settings › Studio offers: 1 is a pause after every page,
- * and 5 is the longest spacing the row holds. The pause is still [STUDIO_PAGE_GAP_SECONDS] long either way.
+ * The pages a batch works between two of those pauses: 1 is a pause after every page, and 500 is the longest spacing
+ * the row holds. The pause is still [STUDIO_PAGE_GAP_SECONDS] long either way. The row is a slider with a number beside
+ * it rather than a strip of chips, because a range wide enough for a long manhwa has no room for a chip per value.
  */
-val STUDIO_PAGE_GAP_PAGES = 1..5
+val STUDIO_PAGE_GAP_PAGES = 1..500
 
 /** The stored words each verdict family writes; a write replaces only its own. */
 private val IDENTITY_VERDICT_WORDS = setOf("pass", "fail", "nofetch")
