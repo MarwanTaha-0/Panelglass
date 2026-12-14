@@ -583,6 +583,25 @@ class ReaderViewModel @Inject constructor(
     /** The page's own natural size for the image the check aimed at, as one report line. */
     private var lastDomSize: String? = null
 
+    /**
+     * The page's scroll as the view itself has it now, in the same CSS pixels the patches are placed in, or null when
+     * there is no view to ask.
+     *
+     * Called from the overlay's draw block on the UI thread. The bridged value is what the page reports, and it arrives
+     * a frame late; this is what keeps the patches on their image while the page is moving.
+     */
+    fun liveScrollNow(): Pair<Int, Int>? {
+        val view = web ?: return null
+        val density = context.resources.displayMetrics.density.coerceAtLeast(0.1f)
+        val scale = _zoom.value.coerceAtLeast(0.1f)
+        val live = ((view.scrollX / (density * scale)).toInt() to (view.scrollY / (density * scale)).toInt())
+        // A view that reports something wildly different from the page's own number is not trusted: a wrong offset puts
+        // every patch off its art, which is worse than a frame of lag.
+        val bridged = _scroll.value
+        val sane = kotlin.math.abs(live.second - bridged.second) <= maxOf(2 * view.height, 2000)
+        return if (sane) live else null
+    }
+
     /** The image under the middle of the screen at the last capture: the page he is standing on. */
     private var centreKey: String? = null
 

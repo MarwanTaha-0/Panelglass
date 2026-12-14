@@ -349,7 +349,7 @@ fun ScreenOverlayLayer(state: ScreenSession, scroll: StateFlow<Pair<Int, Int>>, 
     // every scroll step, and a fling sends one per frame.
     val offset = scroll.collectAsStateWithLifecycle()
     val scale by zoom.collectAsStateWithLifecycle()
-    ScreenOverlayLayer(state, offset, scale, modifier)
+    ScreenOverlayLayer(state, offset, scale, liveScroll = null, modifier = modifier)
 }
 
 /**
@@ -359,10 +359,19 @@ fun ScreenOverlayLayer(state: ScreenSession, scroll: StateFlow<Pair<Int, Int>>, 
  */
 @Composable
 fun ScreenOverlayLayer(
-    screen: StateFlow<ScreenSession>, scroll: StateFlow<Pair<Int, Int>>, zoom: StateFlow<Float>, modifier: Modifier = Modifier,
+    screen: StateFlow<ScreenSession>, scroll: StateFlow<Pair<Int, Int>>, zoom: StateFlow<Float>,
+    /**
+     * The offset to draw at, read from the view itself at draw time when the caller can, or null to use [scroll].
+     *
+     * The page reports its scroll to the app through the bridge, and that report arrives after the WebView has already
+     * drawn the scrolled frame: the patches then move a frame or more behind the image and catch up when the scrolling
+     * stops. Reading the view's own offset in the layer's draw block removes that gap.
+     */
+    liveScroll: (() -> Pair<Int, Int>)? = null,
+    modifier: Modifier = Modifier,
 ) {
     val state by screen.collectAsStateWithLifecycle()
-    ScreenOverlayLayer(state, scroll, zoom, modifier)
+    ScreenOverlayLayer(state, scroll, zoom, liveScroll, modifier)
 }
 
 /**
@@ -374,15 +383,23 @@ fun ScreenOverlayLayer(
  * instead of redrawing and resampling every one of them: a fling sends one step per frame.
  */
 @Composable
-fun ScreenOverlayLayer(state: ScreenSession, scroll: State<Pair<Int, Int>>, zoom: Float, modifier: Modifier = Modifier) {
+fun ScreenOverlayLayer(
+    state: ScreenSession, scroll: State<Pair<Int, Int>>, zoom: Float,
+    liveScroll: (() -> Pair<Int, Int>)? = null,
+    modifier: Modifier = Modifier,
+) {
     if (!state.active) return
     Box(modifier.fillMaxSize().clipToBounds()) {
         DrawCanvas(
             Modifier.fillMaxSize().graphicsLayer {
                 // Read inside the layer's block, not in the composition: a scroll step re-runs this and moves the layer.
                 // The patches are drawn where they sit on the page, so this is the only thing a scroll has to change.
-                translationX = -scroll.value.first.toFloat()
-                translationY = -scroll.value.second.toFloat()
+                // The view's own offset is preferred where the caller can give it: it is current at the moment the frame
+                // is drawn, where the page's report of the same scroll arrives after the frame it describes.
+                val live = liveScroll?.invoke()
+                val offset = live ?: scroll.value
+                translationX = -offset.first.toFloat()
+                translationY = -offset.second.toFloat()
             },
         ) {
             for (p in state.patches) {
@@ -406,7 +423,7 @@ fun ScreenOverlayLayer(state: ScreenSession, scroll: State<Pair<Int, Int>>, zoom
  */
 @Composable
 fun ScreenOverlayLayer(state: ScreenSession, scroll: Pair<Int, Int>, zoom: Float, modifier: Modifier = Modifier) {
-    ScreenOverlayLayer(state, rememberUpdatedState(scroll), zoom, modifier)
+    ScreenOverlayLayer(state, rememberUpdatedState(scroll), zoom, liveScroll = null, modifier = modifier)
 }
 
 /** 28 dp disc: spinner while a viewport is being translated, a check when it is done, a warning after a failure. */
