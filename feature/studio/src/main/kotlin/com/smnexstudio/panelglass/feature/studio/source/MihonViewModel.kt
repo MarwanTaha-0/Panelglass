@@ -391,6 +391,15 @@ class MihonViewModel @Inject constructor(
     val chosenCover = MutableStateFlow<CoverPick?>(null)
 
     /**
+     * Whether the cover now in [chosenCover] is one he picked in this visit, rather than a default the app put there.
+     *
+     * A cover is a file written into his library, so only a picture he chose is written: the remembered cover and the
+     * catalogue's best guess are shown in the window as defaults, and neither reaches the folder until he confirms it.
+     * A batch started without opening that window writes no cover at all.
+     */
+    val coverConfirmed = MutableStateFlow(false)
+
+    /**
      * Where the 2 : 3 window sits on the cover he picked, from the cover screen.
      *
      * It is kept beside the pick rather than inside it, because a pick is also remembered between batches and a remembered
@@ -527,6 +536,8 @@ class MihonViewModel @Inject constructor(
 
     fun chooseCover(pick: CoverPick?, biasX: Float = 0f, biasY: Float = 0f) {
         chosenCover.value = pick
+        // His tap, or the same tap again to clear it: either way the app now knows this is not a default.
+        coverConfirmed.value = pick != null
         coverCrop.value = biasX to biasY
     }
 
@@ -1049,7 +1060,7 @@ class MihonViewModel @Inject constructor(
                 return@launchStart
             }
             folderChoice.value = null
-            runBatch(series, chosen, chosenCover.value, coverCrop.value, chosenFolder.value)
+            runBatch(series, chosen, chosenCover.value.takeIf { coverConfirmed.value }, coverCrop.value, chosenFolder.value)
         }
     }
 
@@ -1073,13 +1084,15 @@ class MihonViewModel @Inject constructor(
         gate.value = emptyList()
         gateAnswers.value = emptyMap()
         folderChoice.value = null
-        val cover = chosenCover.value
+        // Only a cover he confirmed is written: the default in the window is a suggestion until he takes it.
+        val cover = chosenCover.value.takeIf { coverConfirmed.value }
         val crop = coverCrop.value
         val folder = chosenFolder.value
         cancelCoverSearch()
         onlineSeries = null
         coverChoices.value = emptyList()
         chosenCover.value = null
+        coverConfirmed.value = false
         coverCrop.value = 0f to 0f
         chosenFolder.value = null
         if (choice == GateChoice.CANCEL) return
