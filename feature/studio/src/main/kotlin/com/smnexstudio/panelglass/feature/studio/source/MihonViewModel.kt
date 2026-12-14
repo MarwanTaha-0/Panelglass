@@ -1159,8 +1159,12 @@ class MihonViewModel @Inject constructor(
         if (chosenCover.value == null) {
             chosenCover.value = covers.remembered(settings.studioCover(series.key))?.let { CoverPick.FromFolder(it) }
         }
+        // Asked either way: a folder with no cover of its own, and chapters whose first page could not be read, is
+        // exactly the case the catalogues are for. Asking nothing there left him with no cover step at all and no word
+        // about why. The grid shows what the search finds as it arrives, and says which kind of nothing it was when the
+        // catalogues answer with none or cannot be reached.
         searchOnline(series)
-        return if (found.isEmpty()) emptyList() else listOf(BatchPreflight.Question.CoverChoice(found.size))
+        return listOf(BatchPreflight.Question.CoverChoice(found.size))
     }
 
     private fun preflight(chosen: List<SourceChapter>, destination: BatchPreflight.Destination?): List<BatchPreflight.Question> =
