@@ -170,6 +170,15 @@ class PrepareAheadQueueTest {
         assertEquals(emptyList<String>(), seen)
     }
 
+    @Test fun aThirtyScreenBudgetStillStopsAfterEightImages() = runBlocking {
+        val pages = (1..12).map { "p$it" }
+        val seen = mutableListOf<String>()
+        val q = PrepareAheadQueue(cached = { false }, translate = { seen += it; 1f })
+        q.start(this, "chapter-1", pages, current = "p1", limit = 30, budgetScreens = 30)
+        yield()
+        assertEquals(pages.take(8), seen)
+    }
+
     @Test fun aSpentBudgetFinishesWithoutStartingTheNextImage() = runBlocking {
         val seen = mutableListOf<String>()
         var finished = false

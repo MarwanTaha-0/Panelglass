@@ -43,8 +43,8 @@ import javax.inject.Singleton
 const val PAGE_BUDGET_MIN = 8_000_000
 const val PAGE_BUDGET_MAX = 24_000_000
 
-/** How many pages the reader may prepare ahead: the row offers 0 to 10, and 0 is off. */
-const val READER_PREFETCH_MAX = 10
+/** Prepare-ahead budget in screens: the row offers 0 to 30, and 0 is off. */
+const val READER_PREFETCH_MAX = 30
 
 /**
  * How many prepare-ahead verdicts one site and engine may keep. Each zoom level files its own record, and a reader who
@@ -414,7 +414,7 @@ class SettingsRepository @Inject constructor(
      */
     suspend fun setPagePixelBudget(v: Int) { dataStore.edit { it[K.pageBudget] = v.coerceIn(PAGE_BUDGET_MIN, PAGE_BUDGET_MAX) } }
 
-    /** How many pages the reader prepares ahead; 0 is off, and nothing above 10 is stored. */
+    /** Prepare-ahead budget in screens; 0 is off, and nothing above the shared ceiling is stored. */
     suspend fun setReaderPrefetch(v: Int) { dataStore.edit { it[K.readerPrefetch] = v.coerceIn(0, READER_PREFETCH_MAX) } }
 
     /**
