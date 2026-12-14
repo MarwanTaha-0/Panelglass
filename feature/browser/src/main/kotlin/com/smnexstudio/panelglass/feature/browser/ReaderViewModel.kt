@@ -585,6 +585,15 @@ class ReaderViewModel @Inject constructor(
 
     /** The image under the middle of the screen at the last capture: the page he is standing on. */
     private var centreKey: String? = null
+
+    /**
+     * The part of that image the viewport covers, as fractions of the image from its top.
+     *
+     * A long page prepared top-down from the bottom of it translates everything he has already scrolled past. The windows
+     * of the page he is on are therefore read from where he is looking: the window under the viewport first, then the ones
+     * below it in reading order, and the ones above last.
+     */
+    private var centreVisibleFrom: Float = 0f
     private var fetchPreparedBitmap: suspend (String) -> Bitmap? = pageImages::fetch
     private var renderPrepared: suspend (String, Int, Int) -> OffscreenRender? = { url, w, h ->
         // The same ad rules the page he is looking at runs under: a render that fetched what the visible page blocked
@@ -1052,18 +1061,30 @@ class ReaderViewModel @Inject constructor(
         val kept = ArrayList<Patch>()
         // The page being prepared may not be evicted while its own windows are still arriving.
         preparedPatches.protect(identity)
-        var top = 0
+        // The page he is standing on is read from where he is looking, then downward, then up. Any other page is read
+        // from its top, which is the order he will reach it in.
+        val tileH = tiles.firstOrNull()?.height?.coerceAtLeast(1) ?: 1
+        val firstVisible = if (identity == centreKey) {
+            ((centreVisibleFrom * pageH) / tileH).toInt().coerceIn(0, tiles.lastIndex)
+        } else {
+            0
+        }
+        val order = (firstVisible until tiles.size) + (firstVisible - 1 downTo 0)
+        val tops = IntArray(tiles.size)
+        var acc = 0
+        tiles.forEachIndexed { i, t -> tops[i] = acc; acc += t.height }
         try {
-            tiles.forEachIndexed { index, tile ->
-                val tileTop = top
-                val tileH = tile.height
+            for (index in order) {
+                val tile = tiles[index]
+                val tileTop = tops[index]
+                val tileHeight = tile.height
                 pipeline.translate(
                     ImageSource.Native(tile), cfg, imageId = identity + "#tile" + index, privatePage = privateWindow,
                 ) { patch ->
                     // Each patch as it renders, moved from the window's pixels into the whole page's percentages: the
                     // windows are full width, so only the vertical position and height change.
-                    val ny = (tileTop + patch.yPct * tileH) / pageH
-                    val nh = patch.hPct * tileH / pageH
+                    val ny = (tileTop + patch.yPct * tileHeight) / pageH
+                    val nh = patch.hPct * tileHeight / pageH
                     val pixels = patch.image
                     kept += if (pixels != null) {
                         Patch(patch.xPct, ny, patch.wPct, nh, pixels) { patch.webp }
@@ -1077,7 +1098,6 @@ class ReaderViewModel @Inject constructor(
                     },
                     onFailure = { translated = false },
                 )
-                top += tileH
                 // What this window produced is readable now: the top of a long page does not wait for its bottom.
                 if (kept.isNotEmpty()) {
                     preparedPatches.put(identity, kept.toList())
@@ -1579,8 +1599,13 @@ class ReaderViewModel @Inject constructor(
         // this capture already read: the walk the settle used to make for this is the one that is gone.
         reanchor(captureLayout(c))
         // The image under the middle of the screen, kept so a strip being prepared can tell whether it is the page he is
-        // standing on and redraw itself as its windows land.
-        centreKey = identityAtViewportCentre(c)
+        // standing on, where on it he is looking, and redraw itself as its windows land.
+        val centreImage = imageAtViewportCentre(c)
+        centreKey = centreImage?.key
+        centreVisibleFrom = centreImage?.let { img ->
+            val h = img.rect.height
+            if (h <= 0) 0f else ((-img.rect.top).toFloat() / h).coerceIn(0f, 1f)
+        } ?: 0f
         // Everything on screen was translated ahead of him: draw what the queue kept, and pay for nothing.
         val prepared = drawPrepared(c, cfg.engineId)
         if (prepared.complete) {
