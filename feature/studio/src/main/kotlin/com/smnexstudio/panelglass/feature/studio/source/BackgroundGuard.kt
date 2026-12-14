@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -17,7 +18,7 @@ import javax.inject.Singleton
  * answers that without any permission of its own.
  */
 @Singleton
-class BackgroundGuard @Inject constructor(private val context: Context) {
+class BackgroundGuard @Inject constructor(@ApplicationContext private val context: Context) {
 
     /**
      * True when the app is on the power allowlist, or when the device does not answer the question at all.
