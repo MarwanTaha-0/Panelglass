@@ -64,9 +64,18 @@ import com.smnexstudio.panelglass.core.ui.R as UiR
  */
 internal const val SHEET_MAX = 0.90f
 
+/**
+ * The share the cover screen's sheet may take.
+ *
+ * Six catalogue covers are two rows of three, and at nine tenths the second row was cut through the middle of its
+ * pictures by the sheet's own edge. Marwan chose more height over smaller tiles: the covers keep their size, the sheet
+ * grows, and scrolling through the six is fine with him.
+ */
+internal const val COVER_SHEET_MAX = 0.96f
+
 /** The cap for a sheet drawn where the app's own height is not known: a render, a screenshot, a preview. */
 @Composable
-internal fun sheetCap(): Dp = (LocalConfiguration.current.screenHeightDp * SHEET_MAX).dp
+internal fun sheetCap(fraction: Float = SHEET_MAX): Dp = (LocalConfiguration.current.screenHeightDp * fraction).dp
 
 /**
  * A sheet that carries the yellow primary button, drawn inside the screen rather than in a window of its own.
@@ -85,6 +94,8 @@ internal fun StudioSheet(
      * out. A window that is a step in a flow, rather than a glance at something, loses its place on a stray tap.
      */
     closeOnlyByButton: Boolean = false,
+    /** How much of the room above the bar this sheet may take. The cover screen takes more than the rest. */
+    capFraction: Float = SHEET_MAX,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // With a button of its own, back does not leave the screen behind the sheet either: the sheet is still the screen.
@@ -93,7 +104,7 @@ internal fun StudioSheet(
     // the one control that closes the sheet was the one thing a reader could not identify.
     val dismiss = stringResource(UiR.string.cd_dismiss)
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val cap = maxHeight * SHEET_MAX
+        val cap = maxHeight * capFraction
         Box(
             Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f))
                 .semantics {

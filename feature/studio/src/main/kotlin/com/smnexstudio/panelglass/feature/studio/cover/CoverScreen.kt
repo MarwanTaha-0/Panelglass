@@ -49,6 +49,7 @@ import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.feature.studio.source.SheetScroller
 import com.smnexstudio.panelglass.feature.studio.source.StudioSheet
+import com.smnexstudio.panelglass.feature.studio.source.COVER_SHEET_MAX
 import com.smnexstudio.panelglass.feature.studio.source.sheetCap
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
@@ -147,8 +148,11 @@ internal fun CoverScreen(
     val previewH = (LocalConfiguration.current.screenHeightDp * 0.17f).coerceIn(96f, 156f).dp
     val tight = previewH < 140.dp
 
-    StudioSheet(onDismiss = onDismiss, closeOnlyByButton = true) {
-        Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+    StudioSheet(onDismiss = onDismiss, closeOnlyByButton = true, capFraction = COVER_SHEET_MAX) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = sheetCap(COVER_SHEET_MAX))
+                .padding(horizontal = 20.dp).padding(bottom = 24.dp),
+        ) {
             // The title and the preview sit above the scroll rather than inside it, so the preview can give height back
             // when the sheet reaches its cap. A weighted child is measured against what the pictures leave, which is a
             // share of the room and not a number worked out from a layout this screen has already drawn: the earlier
