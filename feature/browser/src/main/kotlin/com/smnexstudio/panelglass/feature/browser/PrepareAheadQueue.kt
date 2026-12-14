@@ -73,6 +73,13 @@ class PrepareAheadQueue(
         current: String?,
         limit: Int,
         budgetScreens: Int = Int.MAX_VALUE,
+        /**
+         * The most pages one run may prepare, whatever the screen budget says.
+         *
+         * A churn guard, not a memory guard: the patch store is capped in bytes, so a site of short pages could otherwise
+         * prepare more pages than it holds and evict the oldest before he ever reaches them, paying for them twice.
+         */
+        maxPages: Int = MAX_PAGES,
         /** Called when the run stops because the screen budget is spent, so the bar is not left saying it is working. */
         onExhausted: () -> Unit = {},
     ) {
@@ -91,7 +98,7 @@ class PrepareAheadQueue(
                 // pages he has not reached yet are the ones that would be paid for out of his mobile data.
                 if (!allowed()) return@launch
                 // The budget gates starting a page, never finishing one: a page already begun is left as far as it got.
-                if (screens >= budgetScreens) {
+                if (screens >= budgetScreens || index >= maxPages) {
                     onExhausted()
                     return@launch
                 }
@@ -111,4 +118,9 @@ class PrepareAheadQueue(
     // Unused in the app: only a test asks. Kept as the queue's own report of what it is working on.
     /** The chapter a run is preparing for, or null when nothing is running. */
     fun preparingFor(): String? = if (job?.isActive == true) chapter else null
+
+    companion object {
+        /** About what the patch store holds at 24 MB with ordinary pages: beyond it, pages are paid for and evicted. */
+        const val MAX_PAGES = 8
+    }
 }
