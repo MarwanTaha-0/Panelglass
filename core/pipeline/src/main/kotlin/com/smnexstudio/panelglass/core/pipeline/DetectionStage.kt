@@ -187,7 +187,14 @@ class DetectionStage(private val detector: TextDetector) {
             // What nothing could read is kept only as a sound effect to erase: never balloon text to letter.
             .map { if (it.unreadable) it.copy(kind = RegionKind.SFX) else it }
         val panels = panelCutter.segment(src, lang.rtlReading)
-        return panelCutter.orderRegions(mergeSameBalloon(dropNested(classified), lang), panels, lang.rtlReading)
+        val ordered = panelCutter.orderRegions(mergeSameBalloon(dropNested(classified), lang), panels, lang.rtlReading)
+        // The box a region is erased through has to hold every line it carries. The builder's own box can end above a
+        // line the region still holds, and nothing outside the box is ever erased, so that line's original glyphs stayed
+        // under the translation: a whole English line legible at the foot of a lettered bubble on a real page.
+        return ordered.map { r ->
+            if (r.lines.isEmpty()) r
+            else r.copy(bbox = r.bbox.union(r.lines.map { it.bbox }.reduce { a, b -> a.union(b) }))
+        }
     }
 
     companion object {
