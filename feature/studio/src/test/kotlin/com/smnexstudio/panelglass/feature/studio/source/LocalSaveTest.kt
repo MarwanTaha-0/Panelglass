@@ -357,7 +357,8 @@ class LocalSaveTest {
         val written = save.archive("Solo Leveling", chapter(3f, "Chapter 3"), listOf("001.jpg"), replace = true) { i, out -> body(i, out) }
 
         assertEquals("Chapter 3.cbz", File(written.chapterFolder).name)
-        assertEquals("one archive, not two", listOf("Chapter 3.cbz"), series.list()!!.toList())
+        // The archive and Mihon's marker, which now goes inside the series folder beside the cover.
+        assertEquals("one archive, not two", listOf(".nomedia", "Chapter 3.cbz"), series.list()!!.sorted())
         java.util.zip.ZipFile(File(series, "Chapter 3.cbz")).use { zip ->
             assertTrue(zip.entries().toList().map { it.name }.contains("001.jpg"))
         }

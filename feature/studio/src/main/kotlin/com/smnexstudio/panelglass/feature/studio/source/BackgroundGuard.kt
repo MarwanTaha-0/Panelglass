@@ -18,14 +18,14 @@ import javax.inject.Singleton
  * answers that without any permission of its own.
  */
 @Singleton
-class BackgroundGuard @Inject constructor(@ApplicationContext private val context: Context) {
+open class BackgroundGuard @Inject constructor(@ApplicationContext private val context: Context) {
 
     /**
      * True when the app is on the power allowlist, or when the device does not answer the question at all.
      *
      * A phone that cannot say is not a phone to hold a batch back for: the answer is only used to decide whether to ask.
      */
-    fun mayRunInBackground(): Boolean {
+    open fun mayRunInBackground(): Boolean {
         val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
         return runCatching { power.isIgnoringBatteryOptimizations(context.packageName) }.getOrDefault(true)
     }

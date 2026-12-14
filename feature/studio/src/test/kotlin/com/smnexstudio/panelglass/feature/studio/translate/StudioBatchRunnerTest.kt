@@ -891,7 +891,8 @@ class StudioBatchRunnerTest {
         val vm = MihonViewModel(scan, SystemSourceFolders(context), settings, repo, importer,
             runner, translator, destination, chapters, covers, online,
             BatchCopy(scan, importer, repo, chapters, covers, online, destination, settings),
-            BackgroundGuard(context))
+            // A test phone always allows background work: the permission screen is not what these tests are about.
+            object : BackgroundGuard(context) { override fun mayRunInBackground() = true })
         return MihonFixture(mihonModels.keep(vm), runner, save)
     }
 

@@ -1,5 +1,7 @@
 package com.smnexstudio.panelglass.feature.studio.source
 
+import com.smnexstudio.panelglass.core.data.studio.OnlineCover
+import com.smnexstudio.panelglass.core.data.studio.CoverService
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.ComponentActivity
@@ -62,19 +64,24 @@ class SheetFoldTest {
 
     @Test
     fun theGatesCoverCaptionsAreNotCutByTheSheetsFold() {
-        val covers = (1..6).map { CoverCandidate(Uri.parse("content://mihon/cover-$it.jpg"), "Chapter $it") }
+        // The gate's cover row is the catalogues' now: the page row is gone, so the captions that must not be cut are
+        // the catalogue ones.
+        val online = (1..6).map {
+            OnlineCover(listOf("Catalogue $it"), null, CoverService.ANILIST, "id-$it", "https://cdn.example/$it.jpg")
+        }
         compose.setContent {
             PanelglassTheme(AppTheme.DEFAULT) {
                 Box(Modifier.fillMaxWidth().background(Tokens.Bg)) {
                     GateSheetBody(
                         questions = listOf(BatchPreflight.Question.CoverChoice(6)),
-                        covers = covers,
-                        chosenCover = CoverPick.FromFolder(covers[2].uri),
+                        covers = emptyList(),
+                        online = online,
+                        chosenCover = CoverPick.FromCatalogue(online[2]),
                     )
                 }
             }
         }
-        assertCaptionSitsAboveTheFold("Chapter 1")
+        assertCaptionSitsAboveTheFold("Catalogue 1")
     }
 
     @Test
