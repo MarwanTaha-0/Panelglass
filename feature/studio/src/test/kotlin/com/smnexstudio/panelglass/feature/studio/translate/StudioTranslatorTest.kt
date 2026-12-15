@@ -317,6 +317,8 @@ class StudioTranslatorTest {
     @Test fun anEngineThatReadsCropsFillsTheSourceTextAndATextEngineReadsAgain() = runBlocking {
         val ch = chapter(1)
         settings.setBatchEngine(EngineId.GEMINI)
+        // The image mode is a choice now, and off by default: this test is about the engine reading the crops.
+        settings.setSendImagesToEngine(true)
         translator().run(ch)
         var p = pages(ch).single()
         assertTrue(StudioStage.DETECTED in p.stages && StudioStage.READ in p.stages)
@@ -368,9 +370,21 @@ class StudioTranslatorTest {
         assertTrue("a reviewed page stays reviewed", pages(ch).single().reviewed)
     }
 
+    /** The default: Gemini is sent text, so the Studio's own OCR reads the page and no crop leaves the phone. */
+    @Test fun geminiReadsTextByDefault() = runBlocking<Unit> {
+        val ch = chapter(1)
+        settings.setBatchEngine(EngineId.GEMINI)
+        translator().run(ch)
+        val p = pages(ch).single()
+        assertTrue("the read pass ran", StudioStage.READ in p.stages)
+        assertTrue("the OCR read the bubbles", stages.readFlags.all { it })
+        assertTrue("nothing came from a crop", bubbles(p).none { it.sourceFromCrop })
+    }
+
     @Test fun textEngineUsesOcrInPlaceAfterCropEngine() = runBlocking<Unit> {
         val ch = chapter(1)
         settings.setBatchEngine(EngineId.GEMINI)
+        settings.setSendImagesToEngine(true)
         val t = translator()
         t.run(ch)
         val page = pages(ch).single()

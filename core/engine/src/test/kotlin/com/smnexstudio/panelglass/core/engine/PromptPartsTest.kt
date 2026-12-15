@@ -29,17 +29,18 @@ class PromptPartsTest {
     /** A series with hundreds of terms sent them all on every call: only the page's own terms go now. */
     @Test
     fun onlyTheTermsThePageUsesAreSent() {
-        val many = linkedMapOf<String, String>().apply { for (i in 1..200) put("語$i", "word$i") }
+        // Zero-padded keys, so no term is a prefix of another: the filter matches by substring, as the prompt always has.
+        val many = linkedMapOf<String, String>().apply { for (i in 1..200) put("語%03d".format(i), "word$i") }
 
         val rendered = PromptParts.glossaryList(many, listOf("語150", "語199"))
 
         assertEquals(2, rendered.lines().count { it.isNotBlank() })
-        assertTrue(rendered.contains("- 語150 => word150"))
-        assertTrue(rendered.contains("- 語199 => word199"))
+        assertTrue(rendered.contains("- 語150 => word150"), rendered)
+        assertTrue(rendered.contains("- 語199 => word199"), rendered)
         // A page that names none of them carries no glossary at all.
         assertEquals("", PromptParts.glossaryList(many, listOf("何もない")))
         // The cap still bounds a page that happens to use more terms than it may carry.
-        val all = PromptParts.glossaryList(many, listOf((1..200).joinToString(" ") { "語$it" }))
+        val all = PromptParts.glossaryList(many, listOf((1..200).joinToString(" ") { "語%03d".format(it) }))
         assertEquals(PromptParts.MAX_TERMS, all.lines().count { it.isNotBlank() })
     }
 
