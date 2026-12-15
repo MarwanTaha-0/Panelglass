@@ -198,7 +198,8 @@ class BatchingTranslatorTest {
             assertTrue(system.contains("\"read\": true") && system.contains("source"))
             // The output rule itself must ask for source: a rule that asked only for the translation made Gemini drop
             // what it had read. The compact shape says it with the pair, the id being the key.
-            assertTrue(system.contains("[\"<source text>\",\"<translation>\"] for items with \"read\": true"), system)
+            // JUnit 4 here: the message comes first, the condition second.
+            assertTrue(system, system.contains("[\"<source text>\",\"<translation>\"] for items with \"read\": true"))
             assertTrue(!system.contains("no extra keys"))
         } finally { server.shutdown() }
     }

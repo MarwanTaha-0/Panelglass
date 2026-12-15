@@ -124,8 +124,8 @@ class LlmContractTest {
         val withSource = LlmContract.retryUserMessage(payload, withSource = true)
         assertTrue(withSource.contains("[\"source\",\"translation\"] for items with \"read\": true"), withSource)
         assertTrue(
-            "and the plain variant asks for the translation alone",
             !LlmContract.retryUserMessage(payload).contains("[\"source\",\"translation\"]"),
+            "and the plain variant asks for the translation alone",
         )
     }
 
