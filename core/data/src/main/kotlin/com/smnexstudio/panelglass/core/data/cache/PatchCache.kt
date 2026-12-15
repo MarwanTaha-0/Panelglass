@@ -247,6 +247,13 @@ class PatchCache(
         /** Longest source or translation one reading may carry: a bubble's line, never a document. */
         private const val MAX_READING_CHARS = 4096
 
+        /**
+         * The most bytes one reading may take on disk: the character bound at its widest UTF-8 encoding (4 bytes a
+         * character), so a length prefix read out of a damaged file can never size a larger allocation than a reading
+         * this store could have written.
+         */
+        private const val MAX_READING_BYTES = MAX_READING_CHARS * 4
+
         /** 75 MB, the cap the app starts with until he changes it on Settings › Storage. */
         const val DEFAULT_MAX_BYTES = 75L * 1024 * 1024
 
