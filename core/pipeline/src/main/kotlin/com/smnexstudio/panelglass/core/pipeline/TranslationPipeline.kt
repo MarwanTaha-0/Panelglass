@@ -204,10 +204,9 @@ class TranslationPipeline @Inject constructor(
      * notes digest, the render flags, and the provider's model. A translation made for any other combination of those
      * cannot answer this request, so it is not found under this key.
      */
-    internal fun pageCacheKey(
-        bitmap: Bitmap, cfg: TranslateConfig, fonts: RoleFonts?, hashIgnore: List<IntRect>,
+    internal suspend fun pageCacheKey(
+        hash: String, cfg: TranslateConfig, fonts: RoleFonts?,
     ): String {
-        val hash = nativeHash(bitmap, hashIgnore)
         // The per-type fonts are part of what a patch is drawn with, so a page rendered with another caption font is not
         // served from the cache entry of the page before it. With no per-type choice the key is the single font it always
         // was: [PatchCache.key] reads null as Auto, and a page that names no font must keep saying Auto rather than the
@@ -262,7 +261,9 @@ class TranslationPipeline @Inject constructor(
         // Always a viewport snapshot: the reader's PixelCopy of the WebView, never a downloaded page.
         val native = (source as? ImageSource.Native)?.handle as? Bitmap ?: throw IllegalArgumentException("Unreadable image source")
         val cfg = series.resolve(baseCfg)
-        val cacheKey = pageCacheKey(native, cfg, fonts, hashIgnore)
+        // Hashed once: the same value names the entry and is the page id the engine's groups carry.
+        val pageHash = nativeHash(native, hashIgnore)
+        val cacheKey = pageCacheKey(pageHash, cfg, fonts)
         // A private window reads the normal cache too - a page cached in an ordinary window leaks nothing back - and
         // then its own store, so going back inside one private session costs no engine call. A normal window never
         // reads the private store: those pages belong to a window that may be gone.
@@ -331,7 +332,7 @@ class TranslationPipeline @Inject constructor(
             val boxesByRegion = regions.map { listOfNotNull(it.bbox, it.container) }
             val outcome = translateGroups(
                 regions, crops, cfg, priorContext, started, onStage, timeoutMs = timeoutMs ?: stageTimeoutMs,
-                pageId = hash.take(PAGE_ID_CHARS),
+                pageId = pageHash.take(PAGE_ID_CHARS),
             ) { group, translated ->
                 // ---- render + encode: the engine call is spent, so this group is finished even if cancelled --
                 val renderStart = elapsed(started)
@@ -492,7 +493,7 @@ class TranslationPipeline @Inject constructor(
     suspend fun cachedPageTranslation(bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig): List<String?>? {
         if (regions.isEmpty()) return null
         val resolved = series.resolve(cfg)
-        val page = patchCache.get(pageCacheKey(bitmap, resolved, null, emptyList())) ?: return null
+        val page = patchCache.get(pageCacheKey(nativeHash(bitmap, emptyList()), resolved, null)) ?: return null
         if (page.readings.isEmpty()) return null
         val byBox = page.readings.associateBy { it.box }
         return regions.map { byBox[it.bbox]?.translation ?: return null }
