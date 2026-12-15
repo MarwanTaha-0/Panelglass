@@ -625,7 +625,7 @@ class StudioTranslator @Inject constructor(
         Log.i(
             TAG,
             "chapter $chapterId pages=${pages.size} read=${readMs}ms translate=${translateMs}ms clean=${cleanMs}ms " +
-                "work=${workedMs}ms pages=$worked failed=$failedPages cached=$cachedPages",
+                "work=${workedMs}ms worked=$worked failed=$failedPages cached=$cachedPages",
         )
         set(
             ChapterRun(
