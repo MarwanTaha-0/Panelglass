@@ -81,6 +81,11 @@ class BatchingTranslator @Inject constructor(
         val item: RegionItem, val crop: Bitmap?, val src: Lang, val tgt: Lang, val glossary: Map<String, String>, val context: List<ContextPair>,
         /** The engine reads [crop] itself; [item] has no text. */
         val read: Boolean = false,
+        /**
+         * Whether this item's crop belongs in the sound-effect montage: only an effect the on-device OCR could not
+         * read is worth 258 tokens of picture, and only when sound-effect translation is on at all.
+         */
+        val montage: Boolean = false,
         /** The user's notes for this series ([TranslateConfig.notes]); items with other notes never share a call. */
         val notes: String = "",
     ) {
@@ -134,14 +139,19 @@ class BatchingTranslator @Inject constructor(
                 continue
             }
             if (region.kind == RegionKind.SFX) {
+                // The user's own sound-effect setting comes first: off means the effect is not translated at all, so
+                // no crop is cut and no montage is built, whatever the OCR made of it.
                 if (cfg.sfxMode == SfxMode.SKIP) continue
                 val norm = TextNorm.sfxKey(region.text)
                 val hit = sfxDictionary.lookup(region.text, cfg.src, cfg.tgt) ?: cached[SfxCacheEntry.keyOf(norm, cfg.src, cfg.tgt)]
                 if (hit != null) { out[i] = Reading(hit, null); continue }
             }
             val dedupeKey = region.kind.name + "|" + (if (region.kind == RegionKind.SFX) TextNorm.sfxKey(region.text) else region.text.trim())
+            // An effect the OCR read as letters is already in the request as text: a picture of the same lettering is
+            // 258 tokens to read it a second time. Only one nothing legible came out of is worth a montage cell.
+            val montage = region.kind == RegionKind.SFX && !region.unread && region.text.none { it.isLetter() }
             val p = local.getOrPut(dedupeKey) {
-                Pending(RegionItem(0, job.imageId, region.kind, region.text.trim()), job.crops[i], cfg.src, cfg.tgt, cfg.glossary, job.priorContext, notes = cfg.notes)
+                Pending(RegionItem(0, job.imageId, region.kind, region.text.trim()), job.crops[i], cfg.src, cfg.tgt, cfg.glossary, job.priorContext, montage = montage, notes = cfg.notes)
             }
             pending += i to p
         }
@@ -246,7 +256,7 @@ class BatchingTranslator @Inject constructor(
         var readImages: Map<Int, ByteArray> = emptyMap()
         if (engine.acceptsImages) {
             readImages = batch.withIndex().filter { it.value.read }.associate { it.index to CropJpeg.encode(it.value.crop!!) }
-            val crops = batch.withIndex().filter { !it.value.read && it.value.item.kind == RegionKind.SFX && it.value.crop != null }
+            val crops = batch.withIndex().filter { it.value.montage && !it.value.read && it.value.crop != null }
             if (crops.isNotEmpty()) {
                 montage = SfxMontage.build(crops.map { it.value.crop!! })
                 montageIdx = crops.map { it.index }

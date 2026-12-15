@@ -15,6 +15,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
@@ -41,16 +42,16 @@ object LlmContract {
         append("You translate comic (manga/manhwa/manhua) text from ")
         append(req.src.displayName).append(" to ").append(req.tgt.displayName).append(".\n")
         append("Input: a JSON array of objects {i, imageId, kind, text}. Items with the same imageId come from the same page, in reading order.\n")
+        // The compact form: the id is the key, so nothing is spent on repeating a key name per bubble. It parses as
+        // strictly as the array did - every requested id, exactly once, nothing invented - and the array is still
+        // accepted if a model writes it anyway.
         if (req.readImages.isEmpty()) {
-            append("Output: ONLY a JSON array of objects {i, text}, one per input item, same i values, no extra keys, no prose, no code fences.\n")
+            append("Output: ONLY a JSON object mapping each input item's i to its translation, for example ")
+            append("{\"9\":\"<translation>\"}. Every input i once, no extra keys, no prose, no code fences.\n")
         } else {
-            append("Output: ONLY a JSON array of objects, one per input item, same i values: {i, source, text} for items with \"read\": true, ")
-            append("{i, text} for the others. No other keys, no prose, no code fences.\n")
+            append("Output: ONLY a JSON object mapping each input item's i to its answer: \"<translation>\" for the others, ")
+            append("[\"<source text>\",\"<translation>\"] for items with \"read\": true. Every input i once, no prose, no code fences.\n")
         }
-        // A small local model often answers a single item with a bare object. The example says what a reply looks
-        // like when there is one item, and that it is still an array.
-        append("Example with one item: input [{\"i\":9,\"imageId\":1,\"kind\":\"ENCLOSED\",\"text\":\"<source text>\"}] ")
-        append("gives output [{\"i\":9,\"text\":\"<translation>\"}]. A single item is still an array: the first character of your reply must be [.\n")
         append("Rules:\n")
         append("- kind ENCLOSED or CAPTION or FREE or IN_SCENE: natural, idiomatic dialogue. Keep it short enough to fit the original bubble. Preserve tone, honorifics only where meaningful, and speaker intent.\n")
         append("- kind SFX: a short comic onomatopoeia in the ").append(req.tgt.displayName)
@@ -79,8 +80,8 @@ object LlmContract {
             append("Items with \"read\": true have an empty text field: an image labelled \"Item <i>\" is attached for each, a crop of that ")
             append("text region from the page. Read all the lettering in the crop yourself")
             if (req.src == Lang.JA || req.src.code.startsWith("zh")) append(" (vertical text is read in columns, top to bottom, right to left)")
-            append(", then translate it. For those items reply {i, source, text}: source is exactly the text you read in the ")
-            append(req.src.displayName).append(" original, text is its translation. Their kind is a guess from the region's shape: ")
+            append(", then translate it. For those items reply [\"source\",\"translation\"]: source is exactly the text you read in the ")
+            append(req.src.displayName).append(" original, translation is its rendering. Their kind is a guess from the region's shape: ")
             append("if the crop is a sound effect, translate it as one. If a crop has no legible text, reply with an empty source and text.\n")
         }
     }
@@ -124,7 +125,7 @@ object LlmContract {
     }
 
     fun repairPrompt(): String =
-        "Your previous reply was not a valid JSON array matching the contract. Reply again with ONLY the JSON array of {i, text} objects, exactly one per input item, and nothing else."
+        "Your previous reply did not match the contract. Reply again with ONLY the JSON object mapping each input item's i to its answer, every input i once, and nothing else."
 
     /**
      * The message that asks for the reply again, carrying the original payload with it.
@@ -135,11 +136,10 @@ object LlmContract {
     fun retryUserMessage(payload: String, withSource: Boolean = false): String = buildString {
         append(payload)
         append("\n\n")
-        append("Your previous reply could not be used. Reply again with ONLY a JSON array with exactly one object {i, text}")
-        if (withSource) append(", or {i, source, text}")
-        append(" for each input item above, using the same i values. ")
-        append("The first character of your reply must be [ . Even for a single item, reply with an array. ")
-        append("No code fences, no other text.")
+        append("Your previous reply could not be used. Reply again with ONLY a JSON object mapping each i above to its answer: ")
+        append(if (withSource) "\"translation\", or [\"source\",\"translation\"] for items with \"read\": true" else "\"translation\"")
+        append(", using the same i values, every one of them once. ")
+        append("The first character of your reply must be { . No code fences, no other text.")
     }
 
     /**
@@ -166,7 +166,11 @@ object LlmContract {
      * Every requested id must be present exactly once, and nothing else may be invented: an id that was not
      * requested is ignored, but a requested id that is missing makes the candidate unusable.
      */
-    private fun answer(engine: EngineId, candidate: String, expected: List<RegionItem>): List<TranslatedItem>? {
+    private fun answer(engine: EngineId, candidate: String, expected: List<RegionItem>): List<TranslatedItem>? =
+        arrayAnswer(candidate, expected) ?: compactAnswer(candidate, expected)
+
+    /** The array form: `[{"i":0,"text":"..."}]`, which a model may still write even though the prompt asks for the map. */
+    private fun arrayAnswer(candidate: String, expected: List<RegionItem>): List<TranslatedItem>? {
         val items = usable(candidate) ?: return null
         val want = expected.map { it.i }.toSet()
         val out = HashMap<Int, String>(expected.size)
@@ -183,6 +187,33 @@ object LlmContract {
         }
         if (out.size != want.size) return null
         return expected.map { TranslatedItem(it.i, out.getValue(it.i), source[it.i]) }
+    }
+
+    /**
+     * The compact form: `{"0":"...","1":["source","translation"]}`, the id as the key.
+     *
+     * Read as strictly as the array was - every requested id once, nothing invented - and a wrapper object holding the
+     * map (`{"translations":{...}}`) is accepted, because a model told "an object" sometimes names the object.
+     */
+    private fun compactAnswer(candidate: String, expected: List<RegionItem>): List<TranslatedItem>? {
+        val root = runCatching { Json.parseToJsonElement(candidate) }.getOrNull() as? JsonObject ?: return null
+        val map = if (root.keys.all { it.trim().toIntOrNull() != null }) root
+        else root.values.singleOrNull() as? JsonObject ?: return null
+        val want = expected.map { it.i }.toSet()
+        val out = HashMap<Int, TranslatedItem>(expected.size)
+        for ((k, v) in map) {
+            val i = k.trim().toIntOrNull() ?: return null
+            if (i !in want) continue
+            val (source, text) = when (v) {
+                is JsonPrimitive -> null to v.contentOrNull
+                is JsonArray -> (v.getOrNull(0) as? JsonPrimitive)?.contentOrNull to (v.getOrNull(1) as? JsonPrimitive)?.contentOrNull
+                else -> return null
+            }
+            if (text == null) return null
+            if (out.put(i, TranslatedItem(i, text, source)) != null) return null
+        }
+        if (out.size != want.size) return null
+        return expected.map { out.getValue(it.i) }
     }
 
     /**
@@ -260,6 +291,8 @@ object LlmContract {
         val want = expected.map { it.i }.toSet()
         var best: Map<Int, TranslatedItem> = emptyMap()
         for (candidate in candidates(raw)) {
+            // A compact reply that missed a bubble salvages the rest the same way the array form does.
+            compactSalvage(candidate, want)?.let { if (it.size > best.size) best = it }
             val elements = elementsOf(candidate) ?: continue
             val found = HashMap<Int, TranslatedItem>()
             val twice = HashSet<Int>()
@@ -274,6 +307,31 @@ object LlmContract {
             if (found.size > best.size) best = found
         }
         return best
+    }
+
+    /** The items a compact reply answered, by `i`, so a partial map still saves the retry work. */
+    private fun compactSalvage(candidate: String, want: Set<Int>): Map<Int, TranslatedItem>? {
+        val root = runCatching { lenient.parseToJsonElement(candidate) }.getOrNull() as? JsonObject ?: return null
+        val map = if (root.keys.all { it.trim().toIntOrNull() != null }) root
+        else root.values.singleOrNull() as? JsonObject ?: return null
+        val out = HashMap<Int, TranslatedItem>()
+        for ((k, v) in map) {
+            val i = k.trim().toIntOrNull() ?: continue
+            if (i !in want) continue
+            val text: String?
+            var source: String? = null
+            if (v is JsonPrimitive) {
+                text = v.contentOrNull
+            } else if (v is JsonArray) {
+                source = (v.getOrNull(0) as? JsonPrimitive)?.contentOrNull
+                text = (v.getOrNull(1) as? JsonPrimitive)?.contentOrNull
+            } else {
+                continue
+            }
+            if (text.isNullOrBlank()) continue
+            out[i] = TranslatedItem(i, text, source)
+        }
+        return out
     }
 
     /** The `i` of an item, read safely: an int, or a number written as a string. */

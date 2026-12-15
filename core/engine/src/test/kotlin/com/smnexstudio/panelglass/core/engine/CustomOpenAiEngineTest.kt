@@ -226,7 +226,7 @@ class CustomOpenAiEngineTest {
         val user = messages[1].jsonObject["content"]!!.jsonPrimitive.content
         assertTrue(user.contains("\"i\":0"), user)
         assertTrue(user.contains("\"i\":1"), user)
-        assertTrue(user.contains("The first character of your reply must be ["), user)
+        assertTrue(user.contains("The first character of your reply must be {"), user)
     }
 
     @Test

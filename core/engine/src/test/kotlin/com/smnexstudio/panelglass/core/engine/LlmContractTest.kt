@@ -83,17 +83,33 @@ class LlmContractTest {
     }
 
     @Test
-    fun thePromptShowsWhatASingleItemReplyLooksLike() {
+    fun theCloudPromptAsksForTheCompactReplyAndCarriesNoExample() {
+        // The reply is a map from id to answer: the id is the key, so nothing is spent repeating a key name per bubble.
         val plain = LlmContract.systemPrompt(TranslateRequest(items, Lang.JA, Lang.EN))
-        assertTrue(plain.contains("Example with one item"), plain)
-        assertTrue(plain.contains("A single item is still an array"), plain)
-        assertTrue(plain.contains("the first character of your reply must be ["), plain)
-        // The same example is in the variant that reads the crops.
-        val withCrops = LlmContract.systemPrompt(
-            TranslateRequest(items, Lang.JA, Lang.EN, readImages = mapOf(0 to ByteArray(1))),
-        )
-        assertTrue(withCrops.contains("Example with one item"), withCrops)
-        assertTrue(withCrops.contains("the first character of your reply must be ["), withCrops)
+        assertTrue(plain.contains("mapping each input item's i to its translation"), plain)
+        assertTrue(!plain.contains("Example with one item"), plain)
+        // The worked example cost about 59 tokens on every call and existed for the small on-device models. It belongs
+        // to the local prompt now.
+        assertTrue(LocalPrompt.system(TranslateRequest(items, Lang.JA, Lang.EN)).contains("Example input"), "local keeps its example")
+    }
+
+    /** A model that writes the old array, or wraps the map in a named object, is still read. */
+    @Test
+    fun theCompactReplyAndTheArrayItReplacedAreBothRead() {
+        val compact = LlmContract.parse(EngineId.GEMINI, """{"0":"Hello","1":"BOOM","2":"Thanks"}""", items)
+        assertEquals(listOf("Hello", "BOOM", "Thanks"), compact.map { it.text })
+        // With a source, the value is the pair [source, translation].
+        val withSource = LlmContract.parse(EngineId.GEMINI, """{"0":["こんにちは","Hello"]}""", items.take(1))
+        assertEquals("Hello", withSource.single().text)
+        assertEquals("こんにちは", withSource.single().source)
+        // Named wrapper, and the array form a model may still write.
+        assertEquals(3, LlmContract.parse(EngineId.GEMINI, """{"translations":{"0":"a","1":"b","2":"c"}}""", items).size)
+        assertEquals(3, LlmContract.parse(EngineId.GEMINI, """[{"i":0,"text":"a"},{"i":1,"text":"b"},{"i":2,"text":"c"}]""", items).size)
+        // Still strict: a missing id is malformed.
+        val e = assertThrows(EngineException::class.java) { LlmContract.parse(EngineId.GEMINI, """{"0":"a","1":"b"}""", items) }
+        assertTrue(e.failure is EngineFailure.Malformed)
+        // And a partial map still salvages what it answered, so the retry asks only for the rest.
+        assertEquals(setOf(0), LlmContract.salvage("""{"0":"a"}""", items).keys)
     }
 
     @Test
@@ -102,7 +118,7 @@ class LlmContractTest {
         val msg = LlmContract.retryUserMessage(payload)
         assertTrue(msg.startsWith(payload), msg)
         assertTrue(msg.contains("Your previous reply could not be used"), msg)
-        assertTrue(msg.contains("The first character of your reply must be ["), msg)
+        assertTrue(msg.contains("The first character of your reply must be {"), msg)
         // The variant that reads the crops asks for the source as well.
         assertTrue(LlmContract.retryUserMessage(payload, withSource = true).contains("{i, source, text}"))
     }
