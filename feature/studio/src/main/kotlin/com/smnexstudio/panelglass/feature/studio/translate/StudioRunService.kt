@@ -77,6 +77,9 @@ class StudioRunService : Service() {
         // The note that says the run has no service behind it stops being true here.
         RunNotifications.withdrawRefused(this)
         val chapterId = run?.chapterId
+        // A wait the record says is owed is held from here: that is how a retry outlives the app being closed. It is
+        // armed after the run state is read, so a service that comes back to a pending wait holds the rest of it.
+        batch.rearmAutoRetry()
         // A batch's pause belongs to the batch and not only to the translator: it is written into the record, so a
         // process killed while the batch waits comes back paused instead of reading as a batch that was cut short and
         // asking to be resumed. The screen's own pause already does this; the notification used to leave the record

@@ -122,6 +122,15 @@ data class BatchQueue(
      * not create unless it is told to: an answer nobody gave must never be read as permission.
      */
     val replace: List<String> = emptyList(),
+    /**
+     * A provider refusal this batch is waiting out: the moment it carries on by itself, in milliseconds, or null when
+     * it is not waiting. Written down with the attempt count so the wait outlives the process: the service is re-armed
+     * from it, and a phone that was off comes back to the problem row rather than to a batch that quietly vanished.
+     */
+    val retryAt: Long? = null,
+    /** Which refusal this is: 1 or 2. The third stops for good and leaves the problem row. */
+    val retryAttempt: Int = 0,
+
     /** Pages of the current chapter finished so far. */
     val pagesInCurrent: Int = 0,
     /** Pages the current chapter has; 0 until it is known. */

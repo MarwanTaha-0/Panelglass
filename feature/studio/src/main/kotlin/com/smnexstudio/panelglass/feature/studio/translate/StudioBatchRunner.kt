@@ -1123,18 +1123,44 @@ class StudioBatchRunner @Inject constructor(
         // Two waits, then he decides: a third refusal is not a blip.
         val seconds = AUTO_RETRY_SECONDS.getOrNull(refusals) ?: return
         refusals++
+        arm(until = now() + seconds * 1000L, attempt = refusals, chapterIds = chapterIds)
+    }
+
+    /**
+     * Holds the wait itself from a due time that is already written down. Called when a refusal schedules one, and again
+     * when the service comes back to a record that says a wait is owed.
+     */
+    private fun arm(until: Long, attempt: Int, chapterIds: List<Long>) {
+        refusals = maxOf(refusals, attempt)
         autoRetryJob?.cancel()
         autoRetryJob = scope.launch {
-            val until = now() + seconds * 1000L
+            // The due time goes into the record as the wait is armed, so a process that dies mid-wait leaves the batch
+            // waiting in storage rather than lost: the service reads it back and arms this again.
+            _queue.value?.let { write(it.copy(retryAt = until, retryAttempt = attempt)) }
             while (true) {
                 val left = ((until - now()) / 1000L).toInt()
-                _autoRetry.value = AutoRetry(refusals, left.coerceAtLeast(0), chapterIds)
+                _autoRetry.value = AutoRetry(attempt, left.coerceAtLeast(0), chapterIds)
                 if (left <= 0) break
                 delay(250)
             }
             _autoRetry.value = null
+            _queue.value?.let { write(it.copy(retryAt = null, retryAttempt = attempt)) }
             carryOn(chapterIds)
         }
+    }
+
+    /**
+     * Arms a wait the record says is owed: how a retry outlives the app being closed. The service starts, reads the
+     * record, and holds the rest of the wait instead of waiting for the screen to be opened.
+     */
+    fun rearmAutoRetry() {
+        val q = _queue.value ?: return
+        val due = q.retryAt ?: return
+        if (autoRetryJob?.isActive == true) return
+        val left = q.items.drop(q.current).map { it.chapterId }
+        if (left.isEmpty()) return
+        // A due time already past is fired at once: the phone was off, or the service was killed through the wait.
+        arm(until = due, attempt = q.retryAttempt, chapterIds = left)
     }
 
     /** Stops the wait and leaves the batch where it is: the problem row is still there, with Try again on it. */
@@ -1142,6 +1168,10 @@ class StudioBatchRunner @Inject constructor(
         autoRetryJob?.cancel()
         autoRetryJob = null
         _autoRetry.value = null
+        // What is left is the problem row he already has, so the record no longer says a wait is owed.
+        _queue.value?.let { q ->
+            if (q.retryAt != null) scope.launch { write(q.copy(retryAt = null, retryAttempt = 0)) }
+        }
     }
 
     /**
