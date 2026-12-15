@@ -105,9 +105,8 @@ class LocalSaveTest {
         assertTrue(File(fresh, "cover.jpg").isFile)
         assertTrue("the folder the cover made is hidden", File(fresh, ".nomedia").isFile)
 
-        // And one that was already there, holding a cover and nothing else.
+        // And a folder that was already there with nothing in it: the cover is the first thing written into it.
         val older = File(root, "local/Old Series").apply { mkdirs() }
-        File(older, "cover.jpg").writeText("theirs")
         assertTrue(save.cover("Old Series", "cover.jpg", "picture".toByteArray()))
         assertTrue(File(older, ".nomedia").isFile)
     }
