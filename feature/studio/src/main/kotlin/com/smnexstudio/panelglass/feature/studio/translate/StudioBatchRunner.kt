@@ -1150,17 +1150,17 @@ class StudioBatchRunner @Inject constructor(
     }
 
     /**
-     * Arms a wait the record says is owed: how a retry outlives the app being closed. The service starts, reads the
-     * record, and holds the rest of the wait instead of waiting for the screen to be opened.
+     * A wait that was still running when the process died is not carried on at the next start: it is dropped, and the
+     * batch stays stopped where it is with its problem row.
+     *
+     * His call, and it is the cheaper one: if he has opened the app again he is inside it anyway, so pressing Try again
+     * costs him nothing - and a batch that starts itself while he is looking at something else is a spend he did not
+     * ask for at that moment. The record's due time is cleared here so nothing re-arms it behind his back.
      */
-    fun rearmAutoRetry() {
+    fun dropStaleAutoRetry() {
         val q = _queue.value ?: return
-        val due = q.retryAt ?: return
-        if (autoRetryJob?.isActive == true) return
-        val left = q.items.drop(q.current).map { it.chapterId }
-        if (left.isEmpty()) return
-        // A due time already past is fired at once: the phone was off, or the service was killed through the wait.
-        arm(until = due, attempt = q.retryAttempt, chapterIds = left)
+        if (q.retryAt == null) return
+        scope.launch { write(q.copy(retryAt = null, retryAttempt = 0)) }
     }
 
     /** Stops the wait and leaves the batch where it is: the problem row is still there, with Try again on it. */
