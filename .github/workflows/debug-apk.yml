@@ -46,14 +46,17 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      # Every module's Kotlin, and nothing after it: no APK, no resources, no tests. A dependency that will not fetch is
-      # retried the same way the other jobs retry it, so a rate limit is not reported as a compile error.
+      # Every module's Kotlin, main and unit-test sources, and nothing after it: no APK, no resources, no test runs. A
+      # test that does not compile is the same two-minute failure as a main source that does not - the first version of
+      # this job compiled only main sources, and an argument-order mistake in a test cost a full run to find. A
+      # dependency that will not fetch is retried the same way the other jobs retry it, so a rate limit is not
+      # reported as a compile error.
       - name: Compile every module
         run: |
           set -uo pipefail
           log="$RUNNER_TEMP/compile.log"
           for attempt in 1 2 3 4 5 6; do
-            if ./gradlew compileDebugKotlin compileKotlin --no-configuration-cache \
+            if ./gradlew compileDebugKotlin compileKotlin compileDebugUnitTestKotlin compileTestKotlin --no-configuration-cache \
                 -Dorg.gradle.internal.repository.max.retries=10 \
                 -Dorg.gradle.internal.repository.initial.backoff=3000 > "$log" 2>&1; then
               cat "$log"
