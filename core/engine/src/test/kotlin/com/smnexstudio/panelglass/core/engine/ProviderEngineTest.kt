@@ -18,6 +18,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -230,5 +231,31 @@ class ProviderEngineTest {
         assertTrue(failure.reason.contains("anthropic/claude-3.5-haiku"), failure.reason)
         assertTrue(failure.reason.contains("reply cap"), failure.reason)
         assertEquals(1, server.requestCount)
+    }
+
+    /**
+     * A partly bad reply asks for the missing items only.
+     *
+     * Gemini used to be told again with the whole page, its own bad reply and a repair note: about twice the page's
+     * input to be told which two bubbles were missing. The retry now stands on its own and carries just those items.
+     */
+    @Test
+    fun geminiAsksAgainOnlyForTheItemsItMissed() = runBlocking {
+        keys.set(EngineId.GEMINI, "g-key")
+        settings.setModel(EngineId.GEMINI, "gemini-3.5-flash-lite")
+        server.enqueue(MockResponse().setBody("""{"candidates":[{"content":{"parts":[{"text":"[{\"i\":0,\"text\":\"Hello\"}]"}]}}]}"""))
+        server.enqueue(MockResponse().setBody("""{"candidates":[{"content":{"parts":[{"text":"[{\"i\":1,\"text\":\"Thanks\"}]"}]}}]}"""))
+        val engine = GeminiEngine(testSupport(), keys, settings).apply { baseUrl = server.url("/v1beta").toString() }
+
+        assertEquals(listOf("Hello", "Thanks"), engine.translate(req).sortedBy { it.i }.map { it.text })
+        server.takeRequest()
+        val retry = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        val turns = retry["contents"]!!.jsonArray
+        assertEquals(1, turns.size, "one fresh user turn, no assistant turn")
+        assertEquals("user", turns[0].jsonObject["role"]!!.jsonPrimitive.content)
+        val text = turns[0].jsonObject["parts"]!!.jsonArray[0].jsonObject["text"]!!.jsonPrimitive.content
+        assertTrue("\"i\":1" in text, text)
+        assertFalse("\"i\":0" in text, "the item that came back right is not paid for again: $text")
+        assertEquals(2, server.requestCount)
     }
 }

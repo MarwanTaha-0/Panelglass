@@ -26,15 +26,16 @@ object PromptParts {
         terms(glossary, texts).joinToString("; ") { pair(it.key, it.value) }
 
     /**
-     * The terms a prompt carries: the ones whose source text occurs in [texts] (this call's page) first, then the rest in
-     * the map's own order, at most [MAX_TERMS]. A glossary inside the cap is shown whole.
+     * The terms a prompt carries: only the ones whose source text occurs in [texts], the page this call is about.
+     *
+     * A glossary used to ride whole on every call until it passed [MAX_TERMS]. A series' glossary is mostly names and
+     * places, and one page uses a handful of them: every other term cost tokens on every page of the chapter to name
+     * something that page never says. [MAX_TERMS] still bounds a page that happens to use more than that.
      */
     private fun terms(glossary: Map<String, String>, texts: List<String>): List<Map.Entry<String, String>> {
-        if (glossary.size <= MAX_TERMS) return glossary.entries.toList()
+        if (glossary.isEmpty()) return emptyList()
         val page = texts.joinToString("\n")
-        val onPage = glossary.entries.filter { page.contains(it.key) }
-        val rest = glossary.entries.filterNot { page.contains(it.key) }
-        return (onPage + rest).take(MAX_TERMS)
+        return glossary.entries.filter { page.contains(it.key) }.take(MAX_TERMS)
     }
 
     /** `- source => translation` per preceding line (the last [CONTEXT_LINES]), one per line. */

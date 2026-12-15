@@ -8,6 +8,7 @@ import com.smnexstudio.panelglass.core.model.RegionItem
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.TranslateRequest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -17,36 +18,46 @@ class PromptPartsTest {
 
     @Test
     fun rendersTermsAndTheLastTwoLines() {
-        assertEquals("- ミナ => Mina\n- 先輩 => senpai\n", PromptParts.glossaryList(glossary))
-        assertEquals("ミナ => Mina; 先輩 => senpai", PromptParts.glossaryInline(glossary))
+        // Only the terms this page uses: a glossary entry naming something the page never says is not sent at all.
+        assertEquals("- ミナ => Mina\n- 先輩 => senpai\n", PromptParts.glossaryList(glossary, listOf("ミナと先輩")))
+        assertEquals("ミナ => Mina; 先輩 => senpai", PromptParts.glossaryInline(glossary, listOf("ミナと先輩")))
+        assertEquals("", PromptParts.glossaryList(glossary))
         assertEquals("- 二 => Two.\n- 三 => Three.\n", PromptParts.context(prior))
         assertEquals("", PromptParts.glossaryList(emptyMap()))
     }
 
-    /** A series with hundreds of terms sent them all on every call: the cap keeps the page's own terms first. */
+    /** A series with hundreds of terms sent them all on every call: only the page's own terms go now. */
     @Test
-    fun aHugeGlossaryIsCappedWithThePagesOwnTermsFirst() {
+    fun onlyTheTermsThePageUsesAreSent() {
         val many = linkedMapOf<String, String>().apply { for (i in 1..200) put("語$i", "word$i") }
 
         val rendered = PromptParts.glossaryList(many, listOf("語150", "語199"))
 
-        assertEquals(PromptParts.MAX_TERMS, rendered.lines().count { it.isNotBlank() })
+        assertEquals(2, rendered.lines().count { it.isNotBlank() })
         assertTrue(rendered.contains("- 語150 => word150"))
         assertTrue(rendered.contains("- 語199 => word199"))
-        // A glossary inside the cap is shown whole, as before.
-        assertEquals("- ミナ => Mina\n- 先輩 => senpai\n", PromptParts.glossaryList(glossary))
+        // A page that names none of them carries no glossary at all.
+        assertEquals("", PromptParts.glossaryList(many, listOf("何もない")))
+        // The cap still bounds a page that happens to use more terms than it may carry.
+        val all = PromptParts.glossaryList(many, listOf((1..200).joinToString(" ") { "語$it" }))
+        assertEquals(PromptParts.MAX_TERMS, all.lines().count { it.isNotBlank() })
     }
 
     @Test
     fun cloudAndOnDevicePromptsShowTheSameRenderings() {
-        val req = TranslateRequest(listOf(RegionItem(0, "p", RegionKind.ENCLOSED, "はい")), Lang.JA, Lang.EN, glossary, prior)
+        val req = TranslateRequest(listOf(RegionItem(0, "p", RegionKind.ENCLOSED, "ミナと先輩")), Lang.JA, Lang.EN, glossary, prior)
         val cloud = LlmContract.systemPrompt(req)
         val local = LocalPrompt.system(req)
-        assertTrue(cloud.contains("Glossary (always use these renderings):\n- ミナ => Mina\n- 先輩 => senpai\n"))
+        val payload = LlmContract.userPayload(req.items, emptySet(), req.priorContext, req.glossary)
+        // The on-device prompt carries the terms and the continuity lines itself. The cloud engine's system prompt carries
+        // neither: it is the prefix a provider caches, so both ride in its user turn.
         assertTrue(local.contains("Glossary: ミナ => Mina; 先輩 => senpai\n"))
-        for (p in listOf(cloud, local)) {
-            assertTrue(p.contains("- 二 => Two.\n- 三 => Three.\n"))
-            assertTrue(!p.contains("One."))
-        }
+        assertTrue(local.contains("- 二 => Two.\n- 三 => Three.\n"))
+        assertTrue(!local.contains("One."))
+        assertFalse(cloud.contains("Mina"))
+        assertFalse(cloud.contains("Two."))
+        assertTrue(payload.contains("Glossary (always use these renderings):\n- ミナ => Mina\n- 先輩 => senpai\n"), payload)
+        assertTrue(payload.contains("- 二 => Two.\n- 三 => Three.\n"), payload)
+        assertTrue(!payload.contains("One."), payload)
     }
 }

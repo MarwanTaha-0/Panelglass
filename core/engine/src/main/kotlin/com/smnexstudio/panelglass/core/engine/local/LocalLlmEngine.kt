@@ -361,7 +361,9 @@ object LocalPrompt {
         if (req.tgt == Lang.EN) append("Example input:\n0: おはよう\n1: 何で知ってるの？\nExample reply:\n0: Good morning.\n1: How do you know that?\n")
         if (req.notes.isNotBlank()) append("Reader's notes (follow them; use these pronouns):\n").append(req.notes.trim()).append('\n')
         if (req.glossary.isNotEmpty()) {
-            append("Glossary: ").append(PromptParts.glossaryInline(req.glossary, req.items.map { it.text })).append('\n')
+            // Only the terms this page uses: the whole glossary on every page was tokens the model never needed.
+            val terms = PromptParts.glossaryInline(req.glossary, req.items.map { it.text })
+            if (terms.isNotBlank()) append("Glossary: ").append(terms).append('\n')
         }
         if (req.priorContext.isNotEmpty()) {
             append("Earlier lines, for continuity only, do not output them:\n")
@@ -440,7 +442,7 @@ object LocalPrompt {
         val kindHint = if (item.kind == RegionKind.SFX)
             "This is a comic sound effect; reply with a short ${req.tgt.displayName} onomatopoeia."
         else "This is comic dialogue; keep it short and natural."
-        val glossary = if (req.glossary.isEmpty()) "" else "\nGlossary: " + PromptParts.glossaryInline(req.glossary, listOf(item.text))
+        val glossary = if (req.glossary.isEmpty()) "" else PromptParts.glossaryInline(req.glossary, listOf(item.text)).let { if (it.isBlank()) "" else "\nGlossary: " + it }
         val notes = if (req.notes.isBlank()) "" else "\nReader's notes: " + req.notes.trim()
         return chat(
             "You translate ${req.src.displayName} to ${req.tgt.displayName}. $kindHint Reply with only the translation, nothing else.$glossary$notes",

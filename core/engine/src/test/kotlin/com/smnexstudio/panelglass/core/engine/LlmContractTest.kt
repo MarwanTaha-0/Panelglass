@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.core.engine
 import com.smnexstudio.panelglass.core.engine.http.HttpEngineSupport
 import com.smnexstudio.panelglass.core.engine.llm.LlmContract
 import com.smnexstudio.panelglass.core.engine.local.LocalPrompt
+import com.smnexstudio.panelglass.core.model.ContextPair
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
@@ -48,12 +49,37 @@ class LlmContractTest {
     }
 
     @Test
-    fun promptCarriesGlossaryAndMontageMapping() {
+    fun promptCarriesTheMontageExplanationAndThePageCarriesItsTerms() {
+        val items = listOf(RegionItem(0, "img1", RegionKind.ENCLOSED, "ルフィはどこ"))
         val req = TranslateRequest(items, Lang.JA, Lang.EN, glossary = mapOf("ルフィ" to "Luffy"), sfxMontage = ByteArray(1), sfxMontageIndices = listOf(1))
-        val p = LlmContract.systemPrompt(req)
-        assertTrue(p.contains("ルフィ => Luffy"))
-        assertTrue(p.contains("i=1"))
-        assertTrue(p.contains("SLAM"))
+        val system = LlmContract.systemPrompt(req)
+        // The montage is explained once, in the prompt, without naming this page's items: the prompt must not change
+        // from page to page, or no provider can cache it.
+        assertTrue(system.contains("SLAM"), system)
+        assertTrue(!system.contains("ルフィ"), system)
+        // The page's own material - its terms, which items the montage covers - rides in the user turn.
+        val payload = LlmContract.userPayload(req.items, req.readImages.keys, req.priorContext, req.glossary, req.sfxMontageIndices)
+        assertTrue(payload.contains("ルフィ => Luffy"), payload)
+        assertTrue(payload.contains("i=1"), payload)
+    }
+
+    /**
+     * The system prompt is the part a provider can cache, and it can only be cached if it does not change per page.
+     *
+     * The continuity lines used to be appended to it, so every page of a chapter had a different prefix and no cache
+     * could hit. They ride in the user turn now, which changes per page anyway.
+     */
+    @Test
+    fun theSystemPromptDoesNotChangeWithThePagesContinuityLines() {
+        val one = TranslateRequest(items, Lang.JA, Lang.EN, priorContext = listOf(ContextPair("一", "One."), ContextPair("二", "Two.")))
+        val two = TranslateRequest(items, Lang.JA, Lang.EN, priorContext = listOf(ContextPair("三", "Three.")))
+        assertEquals(LlmContract.systemPrompt(one), LlmContract.systemPrompt(two))
+        assertFalse(LlmContract.systemPrompt(one).contains("One."))
+        val payload = LlmContract.userPayload(one.items, emptySet(), one.priorContext)
+        assertTrue(payload.startsWith("Context:\n- 一 => One.\n- 二 => Two.\n\n["), payload)
+        assertTrue(payload.endsWith("]"), payload)
+        // A page with nothing before it sends the array alone.
+        assertTrue(LlmContract.userPayload(items).startsWith("["))
     }
 
     @Test

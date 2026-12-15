@@ -40,14 +40,6 @@ class CustomOpenAiEngine @Inject constructor(
     /** Text only: the crops and the SFX montage stay on the phone. */
     override val acceptsImages: Boolean get() = false
 
-    /**
-     * The retry stands on its own.
-     *
-     * A server at home may rewrite a multi-turn history — the original input dropped, the order reversed — so a
-     * retry that asks "your previous reply was wrong" cannot work. The retry carries the input with it instead.
-     */
-    override val selfContainedRetry: Boolean get() = true
-
     /** The address of the last call, so the connection warm-up reaches the same host. */
     @Volatile private var lastBase: String = ""
     override val warmUrl: String get() = lastBase.trimEnd('/') + "/"
