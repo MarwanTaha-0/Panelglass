@@ -24,7 +24,52 @@ permissions:
 # time is kept by batching pushes, and a run a newer commit has superseded is cancelled by hand.
 
 jobs:
+  # Compile only, and first: a Kotlin error anywhere stops the run here in a couple of minutes instead of costing a full
+  # apk build and three test jobs that all fail on the same line. It gates the other jobs rather than replacing them -
+  # the full run still decides whether the tip is green. Same toolchain, same Gradle cache, so a second run is quick.
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # The Gradle daemon must run on JDK 21 (gradle/gradle-daemon-jvm.properties).
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Point Maven Central at Google's mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp .github/gradle/central-mirror.init.gradle ~/.gradle/init.d/
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Every module's Kotlin, and nothing after it: no APK, no resources, no tests. A dependency that will not fetch is
+      # retried the same way the other jobs retry it, so a rate limit is not reported as a compile error.
+      - name: Compile every module
+        run: |
+          set -uo pipefail
+          log="$RUNNER_TEMP/compile.log"
+          for attempt in 1 2 3 4 5 6; do
+            if ./gradlew compileDebugKotlin compileKotlin --no-configuration-cache \
+                -Dorg.gradle.internal.repository.max.retries=10 \
+                -Dorg.gradle.internal.repository.initial.backoff=3000 > "$log" 2>&1; then
+              cat "$log"
+              exit 0
+            fi
+            cat "$log"
+            if grep -qE "status code 429|Could not (resolve|download|GET)|was not found in any of the following sources|could not resolve plugin artifact" "$log" && [ "$attempt" -lt 6 ]; then
+              echo "a dependency or plugin could not be fetched; asking again ($attempt of 6) after a pause"
+              sleep $((attempt * 30))
+              continue
+            fi
+            exit 1
+          done
+          exit 1
   apk:
+    needs: compile
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -108,6 +153,7 @@ jobs:
           retention-days: 30
 
   warm:
+    needs: compile
     # One job resolves the dependency graph before the matrix and the screenshots job ask for it.
     #
     # All four of them used to resolve the same artefacts at the same moment, and Maven Central answers that with a 429:
@@ -189,7 +235,7 @@ jobs:
     # Named by its group alone. The default name is the whole matrix row, which lists every module the group excludes
     # and so reads as though the job ran them - a job list that says ":feature:studio" where it no longer runs it.
     name: tests (${{ matrix.group }})
-    needs: warm
+    needs: [compile, warm]
     # always(): a warm-up that could not resolve must not turn into a skipped verdict on the commit.
     if: always()
     runs-on: ubuntu-latest
@@ -377,7 +423,7 @@ jobs:
   # machine that writes the code cannot build this module. Its own job so a render that the graphics stack refuses is
   # noticed here rather than by failing the tests.
   screenshots:
-    needs: warm
+    needs: [compile, warm]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15
