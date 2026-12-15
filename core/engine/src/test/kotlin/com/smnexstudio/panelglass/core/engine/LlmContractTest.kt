@@ -122,7 +122,7 @@ class LlmContractTest {
         // The variant that reads the crops asks for the source as well, in the compact shape the reply now has: the id
         // is the key, and an item that had to be read answers with a pair.
         val withSource = LlmContract.retryUserMessage(payload, withSource = true)
-        assertTrue(withSource, withSource.contains("[\"source\",\"translation\"] for items with \"read\": true"))
+        assertTrue(withSource.contains("[\"source\",\"translation\"] for items with \"read\": true"), withSource)
         assertTrue(
             "and the plain variant asks for the translation alone",
             !LlmContract.retryUserMessage(payload).contains("[\"source\",\"translation\"]"),
