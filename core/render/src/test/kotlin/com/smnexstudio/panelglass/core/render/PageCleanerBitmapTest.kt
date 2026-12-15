@@ -10,6 +10,7 @@ import com.smnexstudio.panelglass.core.model.TextRegion
 import com.smnexstudio.panelglass.core.ocr.Inpainter
 import com.smnexstudio.panelglass.core.ocr.raster.Raster
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -54,6 +55,30 @@ class PageCleanerBitmapTest {
         id = 1, pageId = 1, order = 0, kind = RegionKind.ENCLOSED, polygon = rect(70f, 70f, 230f, 230f),
         sourceText = "テスト", translatedText = "Test", region = region,
     )
+
+    /**
+     * A page the caller owns is cleaned where it lies: the same bitmap comes back, holding the cleaned pixels.
+     *
+     * This is the saving: a clean used to hold the page, the pixels read out of it and a second full-page bitmap at
+     * once. A unit test cannot see memory; what it can see is that no second bitmap is made and the result is the page
+     * the cleaner was given.
+     */
+    @Test fun aMutablePageIsCleanedInPlace() {
+        val original = page()
+        val bitmap = Bitmap.createBitmap(original.argb, 300, 300, Bitmap.Config.ARGB_8888)
+        val mutable = bitmap.copy(Bitmap.Config.ARGB_8888, true)!!
+
+        val cleaned = cleaner.clean(mutable, listOf(bubble), emptyList())
+
+        assertTrue("the page it was given comes back, not a copy", cleaned === mutable)
+        val out = IntArray(300 * 300)
+        cleaned.getPixels(out, 0, 300, 0, 0, 300, 300)
+        assertArrayEquals(
+            "and holds the same page the other two ways give",
+            cleaner.clean(original, listOf(bubble), emptyList()).argb,
+            out,
+        )
+    }
 
     @Test fun theBitmapOverloadGivesTheSamePageAsCleaningThePixels() {
         val original = page()

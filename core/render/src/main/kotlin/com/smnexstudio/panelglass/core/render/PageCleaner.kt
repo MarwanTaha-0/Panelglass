@@ -37,8 +37,14 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
     private val methodCounts = HashMap<EraseResult.Method, Int>()
 
     /**
-     * The page with its text removed. The bitmap it returns is immutable (Bitmap.createBitmap(int[]) is), so a caller
-     * that draws on it must copy it first, as [StudioRenderer.render] does.
+     * The page with its text removed.
+     *
+     * A **mutable** bitmap is cleaned where it lies and handed back: the caller decoded it for this and is done with it,
+     * so the pass writes the cleaned pixels into the same bitmap and returns it. That is one page-sized bitmap and one
+     * page-sized pixel array, where building a new bitmap left three full-page buffers alive at the peak of a clean on
+     * a page that is already near the phone's budget. An **immutable** bitmap is never written to: the page is built
+     * fresh (Bitmap.createBitmap(int[]), also immutable), so a caller that draws on it must copy it first, as
+     * [StudioRenderer.render] does.
      */
     fun clean(original: Bitmap, bubbles: List<Bubble>, strokes: List<BrushStroke>): Bitmap {
         val w = original.width
@@ -52,10 +58,24 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
         val restores = strokes.any { it.mode == BrushMode.RESTORE }
         val started = System.currentTimeMillis()
         methodCounts.clear()
+        if (original.isMutable && !restores) {
+            // In place: the same array, written back into the page the caller handed over. No second bitmap is made.
+            cleanInto(raster, raster, bubbles, strokes)
+            original.setPixels(px, 0, w, 0, 0, w, h)
+            logClean(w, h, bubbles, strokes, started)
+            return original
+        }
         val out = if (restores) clean(raster, bubbles, strokes) else raster.also { cleanInto(it, it, bubbles, strokes) }
-        // One line per page for the Studio's cleaning pass: the size, the bubbles, the milliseconds, and how many bubbles
-        // took each erase path. The paths cost very different amounts - a container fill is a flood, an inpaint is a
-        // model - so a page that suddenly takes seconds says here which one it was, instead of being guessed at.
+        logClean(w, h, bubbles, strokes, started)
+        return Bitmap.createBitmap(out.argb, w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    /**
+     * One line per page for the Studio's cleaning pass: the size, the bubbles, the milliseconds, and how many bubbles
+     * took each erase path. The paths cost very different amounts - a container fill is a flood, an inpaint is a model -
+     * so a page that suddenly takes seconds says here which one it was, instead of being guessed at.
+     */
+    private fun logClean(w: Int, h: Int, bubbles: List<Bubble>, strokes: List<BrushStroke>, started: Long) {
         Log.i(
             TAG, "clean ${w}x$h bubbles=${bubbles.size} strokes=${strokes.size} ms=${System.currentTimeMillis() - started} " +
                 "fill=${methodCounts[EraseResult.Method.CONTAINER_FILL] ?: 0} " +
@@ -63,7 +83,6 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
                 "halo=${methodCounts[EraseResult.Method.HALO_FILL] ?: 0} " +
                 "mask=${methodCounts[EraseResult.Method.NONE] ?: 0}",
         )
-        return Bitmap.createBitmap(out.argb, w, h, Bitmap.Config.ARGB_8888)
     }
 
     /** The same on plain pixels: what the unit tests run. [original] is not changed. */

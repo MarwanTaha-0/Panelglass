@@ -464,6 +464,12 @@ class StudioTranslator @Inject constructor(
         // one before it, and a wait for the network in the middle of it are all outside the number.
         var worked = 0
         var workedMs = 0L
+        // How the run's work splits between the three passes, in the same terms: the work only, with the waiting taken
+        // out. One line at the end of the chapter, so a chapter that takes minutes says which pass took them instead of
+        // being guessed at. Nothing acts on these numbers; they are the measurement the cost of a run is read from.
+        var readMs = 0L
+        var translateMs = 0L
+        var cleanMs = 0L
         suspend fun pageWork(block: suspend () -> Unit) {
             val started = now()
             block()
@@ -502,8 +508,10 @@ class StudioTranslator @Inject constructor(
         for ((i, page) in toRead.withIndex()) {
             ready(ChapterRun(chapterId, RunPhase.READING, i, toRead.size), at = placeOf.getValue(page.id))
             pageWork {
+                val started = now()
                 if (StudioStage.DETECTED in page.stages) readExistingRegions(page, cfg)
                 else readPage(page, cfg, read)
+                readMs += now() - started
             }
         }
 
@@ -545,7 +553,9 @@ class StudioTranslator @Inject constructor(
             while (true) {
                 try {
                     pageWork {
+                        val started = now()
                         val pageResult = translatePage(page, cfg, context)
+                        translateMs += now() - started
                         context = pageResult.first
                         if (pageResult.second) cachedPages++
                     }
@@ -589,7 +599,12 @@ class StudioTranslator @Inject constructor(
             for ((i, page) in toClean.withIndex()) {
                 ready(ChapterRun(chapterId, RunPhase.CLEANING, i, toClean.size, last, failedPages), at = placeOf.getValue(page.id))
                 var why: String? = null
-                pageWork { why = cleanOff(page) } // already off the main thread, at the run's low priority
+                // Already off the main thread, at the run's low priority.
+                pageWork {
+                    val started = now()
+                    why = cleanOff(page)
+                    cleanMs += now() - started
+                }
                 // Read once into a val: the lambda above writes it, so the compiler will not narrow the field itself.
                 val reason = why
                 if (reason != null) {
@@ -607,6 +622,11 @@ class StudioTranslator @Inject constructor(
             // Whatever ended the pass, the inpainter it loaded is let go: a stop part-way must not keep it in memory.
             if (toClean.isNotEmpty()) stages.cleaningDone()
         }
+        Log.i(
+            TAG,
+            "chapter $chapterId pages=${pages.size} read=${readMs}ms translate=${translateMs}ms clean=${cleanMs}ms " +
+                "work=${workedMs}ms pages=$worked failed=$failedPages cached=$cachedPages",
+        )
         set(
             ChapterRun(
                 chapterId, if (failedPages > 0) RunPhase.FAILED else RunPhase.DONE, done, toTranslate, last, failedPages,
@@ -656,7 +676,14 @@ class StudioTranslator @Inject constructor(
                     .none { it.mode != BrushMode.RESTORE }
         }
         if (nothingToRemove) return copyOriginalAsClean(page)
-        val loaded = loadPage(repo.files.file(page.file), settings.current().pagePixelBudget) ?: return UNREADABLE_PAGE
+        // Decoded mutable on purpose: the cleaner then writes the cleaned pixels into this very page instead of building
+        // a second full-page bitmap beside it, which on a page near the phone's budget is the difference between a clean
+        // and an OutOfMemoryError. The bitmap is not read again once the layer is written.
+        val loaded = try {
+            loader.loadMutable(repo.files.file(page.file), settings.current().pagePixelBudget)
+        } catch (e: OutOfMemoryError) {
+            null
+        } ?: return UNREADABLE_PAGE
         val replacedEffects: Set<Long>
         try {
             // Speech balloons still shaped as their detected box take the balloon's own outline first: fill, border,
