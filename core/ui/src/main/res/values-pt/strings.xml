@@ -340,6 +340,7 @@
     <string name="studio_translate_again_confirm">Retraduzir apenas os balões que você não editou? Os balões editados e suas marcas não mudam. As páginas revisadas continuam marcadas.</string>
     <string name="studio_reading_progress">Lendo páginas… %1$d de %2$d</string>
     <string name="studio_translating_progress">Traduzindo… página %1$d de %2$d</string>
+    <string name="studio_run_cached">%1$d da cache</string>
     <string name="studio_waiting">Aguardando outro capítulo terminar…</string>
     <string name="studio_translated_count">%1$d/%2$d traduzidas</string>
     <string name="studio_pages_failed">Páginas não traduzidas: %1$d. Toque em Continuar para tentar de novo.</string>

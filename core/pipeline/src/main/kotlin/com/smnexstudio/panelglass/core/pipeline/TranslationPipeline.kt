@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.core.pipeline
 import android.content.Context
 import android.graphics.Bitmap
 import com.smnexstudio.panelglass.core.data.cache.CachedPage
+import com.smnexstudio.panelglass.core.data.cache.CachedReading
 import com.smnexstudio.panelglass.core.data.cache.PatchCache
 import com.smnexstudio.panelglass.core.data.repo.GlossaryRepository
 import com.smnexstudio.panelglass.core.engine.BatchingTranslator
@@ -194,6 +195,32 @@ class TranslationPipeline @Inject constructor(
         }
     }
 
+    /**
+     * The key a page's translation is stored under.
+     *
+     * One definition, so the reader's path and a Studio batch ask the cache the same question. Everything that changes
+     * the answer is in it: the page's own pixels (hashed, minus anything the app drew over them), the source and target
+     * language, the engine, the pipeline version, the fonts the patches were rendered with, the series' glossary and
+     * notes digest, the render flags, and the provider's model. A translation made for any other combination of those
+     * cannot answer this request, so it is not found under this key.
+     */
+    internal fun pageCacheKey(
+        bitmap: Bitmap, cfg: TranslateConfig, fonts: RoleFonts?, hashIgnore: List<IntRect>,
+    ): String {
+        val hash = nativeHash(bitmap, hashIgnore)
+        // The per-type fonts are part of what a patch is drawn with, so a page rendered with another caption font is not
+        // served from the cache entry of the page before it. With no per-type choice the key is the single font it always
+        // was: [PatchCache.key] reads null as Auto, and a page that names no font must keep saying Auto rather than the
+        // word "null", or every entry written before the per-type choice would be orphaned and the cache never hit again.
+        val fontKey = if (fonts == null) cfg.fontId else fontKeyOf(cfg.fontId, fonts)
+        // The render flags are part of the key: a page drawn with sound effects replaced is not the page drawn with
+        // them kept, and changing that setting must not serve the old picture.
+        return patchCache.key(
+            hash, cfg.src, cfg.tgt, cfg.engineId, PIPELINE_VERSION, fontKey, SeriesResolver.digest(cfg), RenderKey.of(cfg),
+            registry.profileKey(cfg.engineId),
+        )
+    }
+
     /** Completes when the most recent [warmUp] has finished, so an image's watchdog never counts warm-up time. */
     @Volatile private var warming: CompletableDeferred<Unit>? = null
     @Volatile private var warmingFor: EngineId? = null
@@ -235,18 +262,7 @@ class TranslationPipeline @Inject constructor(
         // Always a viewport snapshot: the reader's PixelCopy of the WebView, never a downloaded page.
         val native = (source as? ImageSource.Native)?.handle as? Bitmap ?: throw IllegalArgumentException("Unreadable image source")
         val cfg = series.resolve(baseCfg)
-        val hash = nativeHash(native, hashIgnore)
-        // The per-type fonts are part of what a patch is drawn with, so a page rendered with another caption font is not
-        // served from the cache entry of the page before it. With no per-type choice the key is the single font it always
-        // was: [PatchCache.key] reads null as Auto, and a page that names no font must keep saying Auto rather than the
-        // word "null", or every entry written before the per-type choice would be orphaned and the cache never hit again.
-        val fontKey = if (fonts == null) cfg.fontId else fontKeyOf(cfg.fontId, fonts)
-        // The render flags are part of the key: a page drawn with sound effects replaced is not the page drawn with
-        // them kept, and changing that setting must not serve the old picture.
-        val cacheKey = patchCache.key(
-            hash, cfg.src, cfg.tgt, cfg.engineId, PIPELINE_VERSION, fontKey, SeriesResolver.digest(cfg), RenderKey.of(cfg),
-            registry.profileKey(cfg.engineId),
-        )
+        val cacheKey = pageCacheKey(native, cfg, fonts, hashIgnore)
         // A private window reads the normal cache too - a page cached in an ordinary window leaks nothing back - and
         // then its own store, so going back inside one private session costs no engine call. A normal window never
         // reads the private store: those pages belong to a window that may be gone.
@@ -358,7 +374,14 @@ class TranslationPipeline @Inject constructor(
 
             return withContext(NonCancellable) {
                 // Every patch is on screen already; encoding them for the cache happens after this image is done.
-                val page = CachedPage(width, height, regions.size, patches.toList())
+                // The text each region was given rides with the patches: the patches answer what the page looks
+                // like, and the readings answer what each bubble says, which is what lets a Studio batch skip this
+                // page next time instead of paying for it again.
+                val readings = regions.mapIndexedNotNull { idx, region ->
+                    val text = translated[idx]?.takeIf { it.isNotBlank() } ?: return@mapIndexedNotNull null
+                    CachedReading(region.bbox, region.text, text)
+                }
+                val page = CachedPage(width, height, regions.size, patches.toList(), readings)
                 // A private window's page goes to its own store: the cache file is the page itself, so where it lands
                 // decides whether it outlives the window. Bypassing the cache still means no file at all.
                 val store = if (privatePage) privatePatches else patchCache
@@ -459,6 +482,22 @@ class TranslationPipeline @Inject constructor(
         return GroupsOutcome(translated, translateStart, translateMs, groups.size, context)
     }
 
+    /**
+     * A page's translations from the cache, when this exact request was made before, or null when it was not.
+     *
+     * The batch used to pay for every page it translated, every time: [translateRegions] never looked at the cache
+     * the reader writes. A page is answered here only when every region on it has a reading in the entry, matched
+     * by the region's box on the page; a partly matching entry is a miss, so no page is ever half-served.
+     */
+    suspend fun cachedPageTranslation(bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig): List<String?>? {
+        if (regions.isEmpty()) return null
+        val resolved = series.resolve(cfg)
+        val page = patchCache.get(pageCacheKey(bitmap, resolved, null, emptyList())) ?: return null
+        if (page.readings.isEmpty()) return null
+        val byBox = page.readings.associateBy { it.box }
+        return regions.map { byBox[it.bbox]?.translation ?: return null }
+    }
+
     // ---- the Studio: whole pages, no viewport, no rendering, no patch cache ------------------------------------
 
     /**
@@ -479,7 +518,13 @@ class TranslationPipeline @Inject constructor(
     }
 
     /** The Studio's translation of one page's regions (what [detectStudioPage] returned, maybe edited since). */
-    class StudioTranslation(val regions: List<TextRegion>, val translations: List<String?>, val contextPairs: List<ContextPair>)
+    class StudioTranslation(
+        val regions: List<TextRegion>,
+        val translations: List<String?>,
+        val contextPairs: List<ContextPair>,
+        /** True when the page came from the translated-pages cache: it was not paid for again. */
+        val fromCache: Boolean = false,
+    )
 
     /**
      * Translates a page's regions with [cfg]'s engine: the same grouped calls, watchdog and gates as the reader, crops
@@ -495,6 +540,13 @@ class TranslationPipeline @Inject constructor(
         if (regions.isEmpty()) return@withContext StudioTranslation(emptyList(), emptyList(), priorContext)
         val src = PageSource.of(bitmap)
         val work = regions.toMutableList()
+        // A page this exact request already translated costs nothing. The lookup is the same key the reader's own
+        // cache uses, so a hit can only be a translation made for this page's pixels, this engine, this language
+        // pair, this glossary and notes state, these fonts and these render flags; anything else pays as before.
+        cachedPageTranslation(bitmap, work, cfg)?.let { texts ->
+            val pairs = work.mapIndexedNotNull { i, r -> texts[i]?.let { ContextPair(r.text, it) } }
+            return@withContext StudioTranslation(work, texts, pairs.ifEmpty { priorContext }, fromCache = true)
+        }
         val crops = HashMap<Int, Bitmap>()
         try {
             for ((i, r) in work.withIndex()) {

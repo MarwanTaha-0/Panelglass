@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.data.cache
 
 import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Patch
 import kotlinx.coroutines.Dispatchers
@@ -12,8 +13,24 @@ import java.io.DataOutputStream
 import java.io.File
 import java.security.MessageDigest
 
-/** Cached rendering for one image: dimensions plus every patch. Patches cache individually inside the record. */
-class CachedPage(val width: Int, val height: Int, val regionCount: Int, val patches: List<Patch>)
+/**
+ * One region's text as it was read and translated, kept beside the page's patches.
+ *
+ * The patches alone answer "what does this page look like"; a Studio batch needs "what does this bubble say", and
+ * without the text it would have to pay the engine again for a page it already translated. [box] is the region's place
+ * on the page in its own pixels, which is what lets a later run match a reading to the region it belongs to.
+ */
+class CachedReading(val box: IntRect, val source: String, val translation: String)
+
+/** Cached rendering for one image: dimensions, every patch, and the text each region was given. */
+class CachedPage(
+    val width: Int,
+    val height: Int,
+    val regionCount: Int,
+    val patches: List<Patch>,
+    /** Empty on an entry written before the text was kept, and for a page nothing could be read on. */
+    val readings: List<CachedReading> = emptyList(),
+)
 
 /**
  * Disk LRU of rendered patches, keyed by `sha256(bytes) + src + tgt + engineId + PIPELINE_VERSION`.
@@ -99,7 +116,8 @@ class PatchCache(
             DataInputStream(f.inputStream().buffered()).use { input ->
                 // A header that is not ours is as damaged as a bad length: it is refused here so the catch below drops
                 // the file, instead of leaving it to be read again on every open for the life of the install.
-                require(input.readInt() == MAGIC)
+                val magic = input.readInt()
+                require(magic == MAGIC || magic == MAGIC_READINGS)
                 val w = input.readInt()
                 val h = input.readInt()
                 val regionCount = input.readInt()
@@ -116,7 +134,17 @@ class PatchCache(
                     input.readFully(bytes)
                     patches += Patch(x, y, pw, ph, bytes)
                 }
-                CachedPage(w, h, regionCount, patches)
+                val readings = if (magic != MAGIC_READINGS) emptyList() else {
+                    val rn = input.readInt()
+                    require(rn in 0..MAX_PATCHES)
+                    ArrayList<CachedReading>(rn).apply {
+                        repeat(rn) {
+                            val box = IntRect(input.readInt(), input.readInt(), input.readInt(), input.readInt())
+                            add(CachedReading(box, input.readString(), input.readString()))
+                        }
+                    }
+                }
+                CachedPage(w, h, regionCount, patches, readings)
             }
         }.getOrElse { f.delete(); null }?.also {
             // LRU order is the mtime; touch only after the stream is closed (Windows refuses otherwise).
@@ -133,7 +161,7 @@ class PatchCache(
             val tmp = File(f.path + ".tmp")
             val previous = if (f.isFile) f.length() else 0L
             DataOutputStream(tmp.outputStream().buffered()).use { out ->
-                out.writeInt(MAGIC)
+                out.writeInt(MAGIC_READINGS)
                 out.writeInt(page.width); out.writeInt(page.height)
                 out.writeInt(page.regionCount)
                 out.writeInt(page.patches.size)
@@ -142,6 +170,11 @@ class PatchCache(
                     out.writeFloat(p.wPct); out.writeFloat(p.hPct)
                     out.writeInt(p.webp.size)
                     out.write(p.webp)
+                }
+                out.writeInt(page.readings.size)
+                for (r in page.readings) {
+                    out.writeInt(r.box.left); out.writeInt(r.box.top); out.writeInt(r.box.right); out.writeInt(r.box.bottom)
+                    out.writeString(r.source); out.writeString(r.translation)
                 }
             }
             if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
@@ -191,8 +224,28 @@ class PatchCache(
         return File(dir, sha256Hex(key.toByteArray()) + ".pg")
     }
 
+    /** A length-prefixed UTF-8 string, bounded so a damaged file cannot size an allocation. */
+    private fun DataInputStream.readString(): String {
+        val n = readInt()
+        require(n in 0..MAX_READING_BYTES)
+        val bytes = ByteArray(n)
+        readFully(bytes)
+        return String(bytes, Charsets.UTF_8)
+    }
+
+    private fun DataOutputStream.writeString(v: String) {
+        val text = if (v.length > MAX_READING_CHARS) v.substring(0, MAX_READING_CHARS) else v
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        writeInt(bytes.size)
+        write(bytes)
+    }
+
     companion object {
-        private const val MAGIC = 0x50474331 // "PGC1"
+        private const val MAGIC = 0x50474331 // "PGC1": dimensions and patches
+        /** "PGC2": the same, plus the text each region was given. An entry of either shape is read. */
+        private const val MAGIC_READINGS = 0x50474332
+        /** Longest source or translation one reading may carry: a bubble's line, never a document. */
+        private const val MAX_READING_CHARS = 4096
 
         /** 75 MB, the cap the app starts with until he changes it on Settings › Storage. */
         const val DEFAULT_MAX_BYTES = 75L * 1024 * 1024

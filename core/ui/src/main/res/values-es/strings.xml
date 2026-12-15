@@ -340,6 +340,7 @@
     <string name="studio_translate_again_confirm">¿Volver a traducir solo los bocadillos que no editaste? Los editados no cambian y siguen marcados. Las páginas revisadas siguen como revisadas.</string>
     <string name="studio_reading_progress">Leyendo páginas… %1$d de %2$d</string>
     <string name="studio_translating_progress">Traduciendo… página %1$d de %2$d</string>
+    <string name="studio_run_cached">%1$d desde la caché</string>
     <string name="studio_waiting">Esperando a que termine otro capítulo…</string>
     <string name="studio_translated_count">%1$d/%2$d traducidas</string>
     <string name="studio_pages_failed">Páginas sin traducir: %1$d. Toca Continuar para intentarlo de nuevo.</string>

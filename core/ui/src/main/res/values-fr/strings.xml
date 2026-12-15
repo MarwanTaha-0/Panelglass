@@ -340,6 +340,7 @@
     <string name="studio_translate_again_confirm">Retraduire uniquement les bulles non modifiées ? Les bulles modifiées et leur marque restent intactes. Les pages relues restent marquées comme relues.</string>
     <string name="studio_reading_progress">Lecture des pages… %1$d sur %2$d</string>
     <string name="studio_translating_progress">Traduction… page %1$d sur %2$d</string>
+    <string name="studio_run_cached">%1$d depuis le cache</string>
     <string name="studio_waiting">En attente de la fin d’un autre chapitre…</string>
     <string name="studio_translated_count">%1$d/%2$d traduites</string>
     <string name="studio_pages_failed">Pages non traduites : %1$d. Touchez Continuer pour réessayer.</string>

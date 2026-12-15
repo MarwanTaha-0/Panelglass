@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.data.cache
 
 import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Patch
 import kotlinx.coroutines.test.runTest
@@ -16,6 +17,34 @@ class PatchCacheTest {
     @TempDir lateinit var dir: File
 
     private fun page(n: Int, bytesEach: Int) = CachedPage(1000, 1500, n, List(n) { i -> Patch(i * 1f, 2f, 3f, 4f, ByteArray(bytesEach) { (i + it).toByte() }) })
+
+    /** The text each region was given survives the round trip: it is what a Studio batch skips the engine with. */
+    @Test
+    fun readingsSurviveTheRoundTrip() = runTest {
+        val cache = PatchCache(dir)
+        val key = cache.key("abc", Lang.JA, Lang.EN, EngineId.GEMINI, 1)
+        val readings = listOf(
+            CachedReading(IntRect(0, 0, 100, 50), "こんにちは", "Hello"),
+            CachedReading(IntRect(10, 60, 120, 140), "ドン", "BOOM"),
+        )
+        cache.put(key, CachedPage(1000, 1500, 2, emptyList(), readings))
+        val hit = cache.get(key)!!
+        assertEquals(2, hit.readings.size)
+        assertEquals(IntRect(10, 60, 120, 140), hit.readings[1].box)
+        assertEquals("ドン", hit.readings[1].source)
+        assertEquals("BOOM", hit.readings[1].translation)
+    }
+
+    /** A page nothing could be read on has no readings, and that is a normal entry, not a damaged one. */
+    @Test
+    fun anEntryWithNoReadingsRoundTrips() = runTest {
+        val cache = PatchCache(dir)
+        val key = cache.key("old", Lang.JA, Lang.EN, EngineId.GEMINI, 1)
+        cache.put(key, page(1, 8))
+        val hit = cache.get(key)!!
+        assertEquals(1, hit.patches.size)
+        assertTrue(hit.readings.isEmpty())
+    }
 
     @Test
     fun roundTripPreservesGeometryAndBytes() = runTest {

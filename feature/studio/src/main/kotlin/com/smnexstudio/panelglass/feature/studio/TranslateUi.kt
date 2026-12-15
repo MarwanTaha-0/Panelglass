@@ -139,7 +139,11 @@ internal fun TranslationCard(
                             else -> stringResource(UiR.string.studio_waiting)
                             }
                         }
-                        Text(label, style = MaterialTheme.typography.bodyMedium, color = Tokens.Ink)
+                        // What the run did not pay for: a page the cache answered is a page the engine never saw.
+                        val labelWithCache = if (run.cachedPages > 0) {
+                            label + " · " + numberedString(UiR.string.studio_run_cached, run.cachedPages)
+                        } else label
+                        Text(labelWithCache, style = MaterialTheme.typography.bodyMedium, color = Tokens.Ink)
                         Spacer(Modifier.height(8.dp))
                         if (run.total > 0) LinearProgressIndicator(
                             progress = { run.done.toFloat() / run.total }, modifier = Modifier.fillMaxWidth(),

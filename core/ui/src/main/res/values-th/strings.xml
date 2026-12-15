@@ -333,6 +333,7 @@
     <string name="studio_translate_again_confirm">แปลใหม่เฉพาะช่องคำพูดที่ไม่ได้แก้ไขใช่ไหม ช่องที่แก้ไขและเครื่องหมายจะคงเดิม หน้าที่ตรวจแล้วจะยังคงสถานะเดิม</string>
     <string name="studio_reading_progress">กำลังอ่านหน้า… %1$d จาก %2$d</string>
     <string name="studio_translating_progress">กำลังแปล… หน้า %1$d จาก %2$d</string>
+    <string name="studio_run_cached">%1$d จากแคช</string>
     <string name="studio_waiting">กำลังรอให้ตอนอื่นเสร็จ…</string>
     <string name="studio_translated_count">แปลแล้ว %1$d/%2$d</string>
     <string name="studio_pages_failed">หน้าที่ยังไม่ได้แปล: %1$d แตะ ทำต่อ เพื่อลองอีกครั้ง</string>

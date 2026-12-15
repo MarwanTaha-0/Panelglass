@@ -405,6 +405,7 @@
     <string name="studio_translate_again_confirm">Re-translate only bubbles you haven’t edited? Edited bubbles stay unchanged and marked as edited. Reviewed pages stay reviewed.</string>
     <string name="studio_reading_progress">Reading pages… %1$d of %2$d</string>
     <string name="studio_translating_progress">Translating… page %1$d of %2$d</string>
+    <string name="studio_run_cached">%1$d from cache</string>
     <string name="studio_waiting">Waiting for another chapter to finish…</string>
     <string name="studio_translated_count">%1$d/%2$d translated</string>
     <string name="studio_pages_failed">Pages not translated: %1$d. Tap Continue to try them again.</string>

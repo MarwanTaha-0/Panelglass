@@ -340,6 +340,7 @@
     <string name="studio_translate_again_confirm">Nur unbearbeitete Sprechblasen neu übersetzen? Bearbeitete Blasen bleiben unverändert und als bearbeitet markiert. Geprüfte Seiten bleiben geprüft.</string>
     <string name="studio_reading_progress">Seiten werden gelesen… %1$d von %2$d</string>
     <string name="studio_translating_progress">Übersetzung… Seite %1$d von %2$d</string>
+    <string name="studio_run_cached">%1$d aus dem Cache</string>
     <string name="studio_waiting">Warte, bis ein anderes Kapitel fertig ist…</string>
     <string name="studio_translated_count">%1$d/%2$d übersetzt</string>
     <string name="studio_pages_failed">Nicht übersetzte Seiten: %1$d. Tippe auf Fortsetzen, um es erneut zu versuchen.</string>

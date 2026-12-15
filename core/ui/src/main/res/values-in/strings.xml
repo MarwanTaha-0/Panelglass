@@ -333,6 +333,7 @@
     <string name="studio_translate_again_confirm">Terjemahkan ulang hanya balon yang belum Anda edit? Balon yang diedit tetap sama dan tetap ditandai. Halaman yang sudah ditinjau tetap ditandai.</string>
     <string name="studio_reading_progress">Membaca halaman… %1$d dari %2$d</string>
     <string name="studio_translating_progress">Menerjemahkan… halaman %1$d dari %2$d</string>
+    <string name="studio_run_cached">%1$d dari cache</string>
     <string name="studio_waiting">Menunggu bab lain selesai…</string>
     <string name="studio_translated_count">%1$d/%2$d diterjemahkan</string>
     <string name="studio_pages_failed">Halaman yang belum diterjemahkan: %1$d. Ketuk Lanjutkan untuk mencoba lagi.</string>

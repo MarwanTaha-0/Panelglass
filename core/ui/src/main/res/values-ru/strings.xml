@@ -354,6 +354,7 @@
     <string name="studio_translate_again_confirm">Заново перевести только те реплики, которые вы не правили? Исправленные реплики и их отметки не изменятся. Проверенные страницы останутся проверенными.</string>
     <string name="studio_reading_progress">Чтение страниц… %1$d из %2$d</string>
     <string name="studio_translating_progress">Перевод… страница %1$d из %2$d</string>
+    <string name="studio_run_cached">%1$d из кэша</string>
     <string name="studio_waiting">Ожидание завершения другой главы…</string>
     <string name="studio_translated_count">Переведено %1$d/%2$d</string>
     <string name="studio_pages_failed">Непереведённых страниц: %1$d. Нажмите «Продолжить», чтобы попробовать снова.</string>

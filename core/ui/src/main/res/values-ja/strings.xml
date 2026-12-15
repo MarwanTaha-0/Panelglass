@@ -333,6 +333,7 @@
     <string name="studio_translate_again_confirm">未編集の吹き出しだけを再翻訳しますか？編集済みの吹き出しと印はそのままです。確認済みのページもそのままです。</string>
     <string name="studio_reading_progress">ページを読み取り中… %1$d / %2$d</string>
     <string name="studio_translating_progress">翻訳中… %1$d / %2$d ページ</string>
+    <string name="studio_run_cached">%1$d 件はキャッシュから</string>
     <string name="studio_waiting">ほかの章が終わるのを待っています…</string>
     <string name="studio_translated_count">%1$d/%2$d 翻訳済み</string>
     <string name="studio_pages_failed">翻訳できなかったページ: %1$d。「続ける」をタップすると再試行します。</string>

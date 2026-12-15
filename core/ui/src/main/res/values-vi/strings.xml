@@ -333,6 +333,7 @@
     <string name="studio_translate_again_confirm">Chỉ dịch lại những ô thoại bạn chưa sửa? Các ô đã sửa vẫn giữ nguyên nội dung và đánh dấu. Các trang đã duyệt vẫn giữ nguyên trạng thái.</string>
     <string name="studio_reading_progress">Đang đọc trang… %1$d/%2$d</string>
     <string name="studio_translating_progress">Đang dịch… trang %1$d/%2$d</string>
+    <string name="studio_run_cached">%1$d từ bộ nhớ đệm</string>
     <string name="studio_waiting">Đang chờ chương khác xong…</string>
     <string name="studio_translated_count">Đã dịch %1$d/%2$d</string>
     <string name="studio_pages_failed">Số trang chưa dịch: %1$d. Chạm Tiếp tục để thử lại.</string>

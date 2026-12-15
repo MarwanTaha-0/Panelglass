@@ -80,6 +80,8 @@ data class ChapterRun(
     val workMs: Long = 0,
     /** True when the batch runner owns pause and resume for this chapter. */
     val batchOwned: Boolean = false,
+    /** Pages this run answered from the translated-pages cache instead of paying the engine for them. */
+    val cachedPages: Int = 0,
 ) {
     val active: Boolean get() = phase == RunPhase.QUEUED || phase == RunPhase.READING || phase == RunPhase.TRANSLATING ||
         phase == RunPhase.CLEANING
@@ -515,6 +517,7 @@ class StudioTranslator @Inject constructor(
         var context = emptyList<ContextPair>()
         var done = 0
         var failedPages = 0
+        var cachedPages = 0
         var last: EngineFailure? = null
         // Pages that failed one after another, with none translated in between: an engine that has stopped answering
         // properly fails every page the same way, and a batch would pay for each one and a repair call behind it.
@@ -524,7 +527,7 @@ class StudioTranslator @Inject constructor(
                 context = contextOf(skipped[page.id].orEmpty())
                 continue
             }
-            ready(ChapterRun(chapterId, RunPhase.TRANSLATING, done, toTranslate, last, failedPages), at = place)
+            ready(ChapterRun(chapterId, RunPhase.TRANSLATING, done, toTranslate, last, failedPages, cachedPages = cachedPages), at = place)
             // A page the read pass could not decode carries no detected regions at all, so translating it would do
             // nothing but mark it translated: the chapter would read as finished with an untranslated page inside it,
             // and the mark the read pass left on that page would be cleared on the way. It counts as a page that failed
@@ -539,7 +542,11 @@ class StudioTranslator @Inject constructor(
             var dropped = 0
             while (true) {
                 try {
-                    pageWork { context = translatePage(page, cfg, context) }
+                    pageWork {
+                        val pageResult = translatePage(page, cfg, context)
+                        context = pageResult.first
+                        if (pageResult.second) cachedPages++
+                    }
                     // The page was translated: whatever failed before it was this page's own trouble, not the engine's.
                     inARow = 0
                     break
@@ -548,7 +555,7 @@ class StudioTranslator @Inject constructor(
                     if (f is EngineFailure.Network && f.kind == NetworkKind.UNREACHABLE && dropped < NETWORK_RETRIES) {
                         dropped++
                         // The same page again, not a new one: the batch's breather belongs between pages.
-                        ready(ChapterRun(chapterId, RunPhase.TRANSLATING, done, toTranslate, f, failedPages), at = place, gap = false)
+                        ready(ChapterRun(chapterId, RunPhase.TRANSLATING, done, toTranslate, f, failedPages, cachedPages = cachedPages), at = place, gap = false)
                         continue
                     }
                     repo.updatePage(page.copy(failed = encode(f)))
@@ -819,11 +826,12 @@ class StudioTranslator @Inject constructor(
     }
 
     /** Translates one page's automatic text; the saved rows, in page order, supply continuity to the next page. */
-    private suspend fun translatePage(page: StudioPage, cfg: TranslateConfig, prior: List<ContextPair>): List<ContextPair> {
+    /** A translated page: the lines the next page continues from, and whether the cache answered instead of the engine. */
+    private suspend fun translatePage(page: StudioPage, cfg: TranslateConfig, prior: List<ContextPair>): Pair<List<ContextPair>, Boolean> {
         val bubbles = repo.bubbleList(page.id).filter { !it.ignored && it.translationOwner == TranslationOwner.AUTO }
         if (bubbles.isEmpty()) {
             val saved = repo.saveChapterTranslationStep(page.id, StudioStage.TRANSLATED, emptyList())
-            return contextOf(saved).ifEmpty { prior }
+            return contextOf(saved).ifEmpty { prior } to false
         }
         val loaded = loadPage(repo.files.file(page.file), cfg.pagePixelBudget)
             ?: throw EngineException(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE))
@@ -840,7 +848,7 @@ class StudioTranslator @Inject constructor(
             loaded.bitmap.recycle()
         }
         val saved = repo.saveChapterTranslationStep(page.id, StudioStage.TRANSLATED, updated)
-        return contextOf(saved).ifEmpty { prior }
+        return contextOf(saved).ifEmpty { prior } to out.fromCache
     }
 
     /**
