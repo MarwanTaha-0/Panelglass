@@ -230,8 +230,9 @@ class StudioBatchRunnerTest {
         runner.start(listOf(ch))
         // The first wait: it is on the screen with seconds on it, and the batch is stopped while it runs.
         withTimeout(10_000) { runner.autoRetry.first { it != null } }
-        assertTrue("a wait is shown", runner.autoRetry.value!!.secondsLeft >= 0)
-        assertEquals(1, runner.autoRetry.value!!.attempt)
+        // The attempt number is not asserted here: a one-second wait can already be at its second attempt by the time
+        // the line runs. The sequence below says the order instead, which is what the test is about.
+        assertTrue("a wait is shown, counting down", runner.autoRetry.value!!.secondsLeft >= 0)
 
         // It carries on by itself, is refused again, and waits the second time.
         withTimeout(20_000) { runner.autoRetry.first { it?.attempt == 2 } }
