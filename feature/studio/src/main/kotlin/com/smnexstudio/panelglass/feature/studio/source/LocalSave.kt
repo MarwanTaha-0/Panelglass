@@ -127,11 +127,9 @@ class LocalSave(private val target: ExportTarget) {
             // A chapter folder this tool created carries a marker, so a later batch can tell its own output from the
             // user's own rips without a database: only what carries the marker may be replaced.
             if (!reusedChapter) write(dir, OURS, "application/octet-stream", created) { }
-            // The series folder gets Mihon's marker once, and an existing one is never touched: a .nomedia hides the
-            // images of the folder it sits in, so this one covers this series and nothing else.
-            if (existing.none { it.name.equals(NOMEDIA, ignoreCase = true) }) {
-                write(seriesDir, NOMEDIA, "application/octet-stream", created) { }
-            }
+            // The series folder is hidden from the gallery before its first page lands, on a folder this save made and
+            // on one that was already there: an existing .nomedia is left as it is, a missing one is written.
+            hideFromGallery(seriesDir, created)
             // The series' own ComicInfo goes in with the folder it describes, and only into a folder this call made: a
             // series that was already there keeps the file it had, however stale, because it is not ours to rewrite.
             if (!reusedSeries && seriesInfo != null) {
@@ -210,6 +208,23 @@ class LocalSave(private val target: ExportTarget) {
     }
 
     /**
+     * Puts `.nomedia` in [dir] unless it is already there, whether this run made the folder or found it.
+     *
+     * A folder holding translated pages must not reach the gallery, and the marker used to be written only on the path
+     * that had just created the folder: a folder that was already there - the " trans" one a second batch writes into,
+     * or one a cover step made a moment earlier - was left visible with nothing saying so. Every writer in here calls
+     * this before it writes a page, so the folder is hidden from the first file in it, on the first run and on every
+     * run after. A failure to write the marker does not fail the save: the pages are the work, and a folder that is
+     * visible is reported rather than costing him the chapter.
+     */
+    private suspend fun hideFromGallery(dir: String, created: MutableList<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>? = null) {
+        val listing = runCatching { target.list(dir) }.getOrElse { return }
+        if (listing.any { it.name.equals(NOMEDIA, ignoreCase = true) }) return
+        runCatching { write(dir, NOMEDIA, "application/octet-stream", created ?: mutableListOf()) { } }
+            .onFailure { android.util.Log.i("PanelglassSave", "no .nomedia in $dir: ${it.message}") }
+    }
+
+    /**
      * Writes [name] into [dir] and records the entry it created, so a failure can take it back; null when nothing
      * appeared under that name, which is a write the destination reported as done without doing.
      */
@@ -265,6 +280,10 @@ class LocalSave(private val target: ExportTarget) {
         val written = existing?.name ?: name
         val created = mutableListOf<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>()
         try {
+            // The cover is a picture in a folder of translated pages, and this is the step that makes that folder
+            // first: it is hidden here, before the picture, so a batch that stops before its first chapter still
+            // leaves a folder the gallery does not read.
+            hideFromGallery(dir, created)
             write(dir, written, mimeOf(written), created) { out -> out.write(bytes) }
         } catch (e: java.io.IOException) {
             undo(created)
@@ -316,10 +335,9 @@ class LocalSave(private val target: ExportTarget) {
             }
             // The marker goes inside the series folder, beside the cover, where the folder format already puts it: a
             // .nomedia hides the images of the folder it sits in, so a library saved as archives stops being visible
-            // to the media scanner without a file appearing next to the manhwa folders.
-            if (children.none { it.name.equals(NOMEDIA, ignoreCase = true) }) {
-                write(seriesDir, NOMEDIA, "application/octet-stream", created) { }
-            }
+            // to the media scanner without a file appearing next to the manhwa folders. Written on a folder that was
+            // already there too, not only on one this save made.
+            hideFromGallery(seriesDir, created)
             // The archive is built under a name of its own. A copy left by a save that died in the middle of one is
             // this tool's own and is cleared first: a listing that already held the name would hide the new file.
             val stagedName = "." + written + PART
@@ -532,7 +550,7 @@ class LocalSave(private val target: ExportTarget) {
 
     private companion object {
         const val LOCAL = "local"
-        const val NOMEDIA = ".nomedia"
+        const val NOMEDIA = ExportNames.NO_MEDIA
 
         /** The marker a chapter folder this tool created carries; nothing else in the library has one. */
         const val OURS = ".panelglass"

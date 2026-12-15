@@ -186,6 +186,20 @@ class StudioExporterTest {
         assertEquals("Panelglass/Stardust/Ch 012 - Bread", run.where)
     }
 
+    /**
+     * A series folder that is already there is hidden too, on the export that finds it: the marker used to be written
+     * only where the folder was made, so a folder from an earlier export stayed visible to the gallery.
+     */
+    @Test fun aSeriesFolderThatIsAlreadyThereGetsTheMarkerOnTheNextExport() = runBlocking {
+        val (m, ch) = manga(2)
+        val dir = File(downloads, "Stardust").apply { mkdirs() }
+        assertFalse(File(dir, ExportNames.NO_MEDIA).exists())
+
+        exporter().export(m, listOf(ch), null, ExportFormat.IMAGES)
+
+        assertTrue("the folder an export writes into is hidden from the gallery", File(dir, ExportNames.NO_MEDIA).isFile)
+    }
+
     @Test fun aCbzHoldsThePagesAndComicInfo() = runBlocking {
         val (m, ch) = manga(2)
         val e = exporter()
@@ -210,7 +224,11 @@ class StudioExporterTest {
         val e = exporter()
         e.export(m, listOf(ch), null, ExportFormat.CBZ)
         val dir = File(downloads, "Stardust")
-        assertEquals(listOf(ExportNames.COVER_MARK, "Ch 012 - Bread.cbz", "ComicInfo.xml", "cover.jpg"), dir.list()!!.sorted())
+        // The marker keeps the series folder - its cover and its pages - out of the phone's photos.
+        assertEquals(
+            listOf(ExportNames.NO_MEDIA, ExportNames.COVER_MARK, "Ch 012 - Bread.cbz", "ComicInfo.xml", "cover.jpg"),
+            dir.list()!!.sorted(),
+        )
         // No cover was set: the first page, as the export shows it.
         assertEquals("page:a1:EN", File(dir, "cover.jpg").readText())
         val series = ComicInfo.parse(File(dir, "ComicInfo.xml").readText())

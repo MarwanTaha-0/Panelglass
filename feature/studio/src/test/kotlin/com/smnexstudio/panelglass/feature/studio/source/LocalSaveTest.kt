@@ -81,6 +81,37 @@ class LocalSaveTest {
         )
     }
 
+    /**
+     * The " trans" folder a second batch writes into is already there: it gets the marker on that run too, before its
+     * first page. Written only where the folder was made, a folder from an earlier batch stayed visible to the gallery.
+     */
+    @Test
+    fun anExistingFolderWithoutTheMarkerIsHiddenOnTheNextChapter() = runBlocking<Unit> {
+        val (save, root) = rig()
+        val series = File(root, "local/Solo Leveling trans").apply { mkdirs() }
+        assertFalse(File(series, ".nomedia").exists())
+
+        save.chapter("Solo Leveling trans", chapter(1f, "Chapter 1"), listOf("001.jpg")) { _, out -> out.write("p".toByteArray()) }
+
+        assertTrue("a folder that was already there is hidden too", File(series, ".nomedia").isFile)
+    }
+
+    /** The cover step makes the folder first; it must not leave a folder of pictures the gallery reads. */
+    @Test
+    fun theCoverStepHidesTheFolderItWritesInto() = runBlocking<Unit> {
+        val (save, root) = rig()
+        val fresh = File(root, "local/Solo Leveling trans")
+        assertTrue(save.cover("Solo Leveling trans", "cover.jpg", "picture".toByteArray()))
+        assertTrue(File(fresh, "cover.jpg").isFile)
+        assertTrue("the folder the cover made is hidden", File(fresh, ".nomedia").isFile)
+
+        // And one that was already there, holding a cover and nothing else.
+        val older = File(root, "local/Old Series").apply { mkdirs() }
+        File(older, "cover.jpg").writeText("theirs")
+        assertTrue(save.cover("Old Series", "cover.jpg", "picture".toByteArray()))
+        assertTrue(File(older, ".nomedia").isFile)
+    }
+
     @Test
     fun aCoverThatDiffersFromTheFirstPageIsReportedAsOneWeDidNotWrite() = runBlocking<Unit> {
         val (save, root) = rig()

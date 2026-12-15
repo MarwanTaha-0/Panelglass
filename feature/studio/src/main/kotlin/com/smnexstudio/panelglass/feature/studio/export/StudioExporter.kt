@@ -523,6 +523,13 @@ class StudioExporter @Inject constructor(
                 return set(state.copy(phase = ExportPhase.BLOCKED, foreign = blocked, total = pagesOf.values.sumOf { it.size }))
             }
             val mangaDir = target.folder(target.root, mangaName)
+            // The series folder is hidden from the gallery before the first thing lands in it - the pages of a chapter,
+            // or the cover this export writes beside them - and on a folder that was already there as much as on one
+            // just made: a folder holding translated pages must not turn up in the phone's photos.
+            if (target.find(mangaDir, ExportNames.NO_MEDIA) == null) {
+                runCatching { target.write(mangaDir, ExportNames.NO_MEDIA, "application/octet-stream") { } }
+                    .onFailure { android.util.Log.i("PanelglassExport", "no .nomedia in $mangaDir: ${it.message}") }
+            }
             for ((ci, chapter) in chapters.withIndex()) {
                 // Asked again per chapter, not only at the start: a batch can begin while this export is running, and
                 // the one-way guard let both write the same chapter at once. This stops before the chapter it would

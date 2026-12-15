@@ -13,6 +13,13 @@ import com.smnexstudio.panelglass.core.model.ReleaseDate
 object ExportNames {
     const val MAX_NAME = 80
     const val COMIC_INFO = "ComicInfo.xml"
+
+    /**
+     * The file that keeps a folder of pictures out of the gallery. Written into every folder this app puts pages or a
+     * cover in, whether it made the folder or found it: a translated chapter left visible in the phone's photos is not
+     * something the user asked for.
+     */
+    const val NO_MEDIA = ".nomedia"
     /**
      * The app's own record of what it wrote in a folder: a small JSON with the file names and the export's time.
      *
