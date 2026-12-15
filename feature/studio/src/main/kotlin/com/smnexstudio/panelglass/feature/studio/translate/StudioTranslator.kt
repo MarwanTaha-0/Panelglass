@@ -876,6 +876,9 @@ class StudioTranslator @Inject constructor(
         }
         val loaded = loadPage(repo.files.file(page.file), cfg.pagePixelBudget)
             ?: throw EngineException(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE))
+        // Whether the cache answered instead of the engine. Read inside the block: the translation itself does not
+        // outlive it, so the flag is kept here.
+        var fromCache = false
         val updated = try {
             val input = bubbles.map { bubble ->
                 if (!cfg.readsCrops && bubble.region?.let { it.unread || bubble.sourceFromCrop } == true) {
@@ -884,12 +887,13 @@ class StudioTranslator @Inject constructor(
             }
             val regions = input.map { RegionScale.scale(regionOf(it), loaded.scale) }
             val out = stages.translate(loaded.bitmap, regions, cfg, prior, chapterId = page.chapterId)
+            fromCache = out.fromCache
             input.mapIndexed { i, bubble -> bubbles[i] to applied(bubble, out, i, loaded.scale) }
         } finally {
             loaded.bitmap.recycle()
         }
         val saved = repo.saveChapterTranslationStep(page.id, StudioStage.TRANSLATED, updated)
-        return contextOf(saved).ifEmpty { prior } to out.fromCache
+        return contextOf(saved).ifEmpty { prior } to fromCache
     }
 
     /**
