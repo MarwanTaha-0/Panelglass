@@ -206,6 +206,9 @@ class StudioBatchRunner @Inject constructor(
     /** The clock, so a test can place the batch's start and read its estimate. */
     internal var now: () -> Long = System::currentTimeMillis
 
+    /** The waits before a refused batch carries on by itself, so a test does not sit through sixty seconds. */
+    internal var autoRetrySeconds: List<Int> = AUTO_RETRY_SECONDS
+
     /** Told when a paused batch carries on, so the run service comes back with it. */
     private var host: RunHost = RunHost.NONE
 
@@ -1121,7 +1124,7 @@ class StudioBatchRunner @Inject constructor(
     private fun scheduleAutoRetry(chapterIds: List<Long>) {
         if (chapterIds.isEmpty()) return
         // Two waits, then he decides: a third refusal is not a blip.
-        val seconds = AUTO_RETRY_SECONDS.getOrNull(refusals) ?: return
+        val seconds = autoRetrySeconds.getOrNull(refusals) ?: return
         refusals++
         arm(until = now() + seconds * 1000L, attempt = refusals, chapterIds = chapterIds)
     }

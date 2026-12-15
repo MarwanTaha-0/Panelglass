@@ -216,6 +216,35 @@ class StudioBatchRunnerTest {
         assertEquals(listOf(BatchStatus.DONE, BatchStatus.DONE), runner.queue.value!!.items.map { it.status })
     }
 
+    /**
+     * A provider that refuses the batch is waited out twice and then left to him: the countdown is on the screen while
+     * it waits, and a third refusal schedules nothing.
+     */
+    @Test fun aRefusedBatchWaitsAndCarriesOnByItselfTwiceAndThenStops() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val translator = translator()
+        val runner = runnerFor(translator)
+        runner.autoRetrySeconds = listOf(1, 1)
+        stages.throwInstead = EngineFailure.RateLimited(EngineId.GOOGLE, 0)
+
+        runner.start(listOf(ch))
+        // The first wait: it is on the screen with seconds on it, and the batch is stopped while it runs.
+        withTimeout(10_000) { runner.autoRetry.first { it != null } }
+        assertTrue("a wait is shown", runner.autoRetry.value!!.secondsLeft >= 0)
+        assertEquals(1, runner.autoRetry.value!!.attempt)
+
+        // It carries on by itself, is refused again, and waits the second time.
+        withTimeout(20_000) { runner.autoRetry.first { it?.attempt == 2 } }
+        // The third refusal schedules nothing, and what is left is the problem row.
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertNull("no third wait", runner.autoRetry.value)
+        assertTrue("the row is there for him to press", settings.studioProblemsFlow.first().isNotEmpty())
+
+        // And a wait that died with the process is not resumed: the record's due time is dropped at the next start.
+        runner.dropStaleAutoRetry()
+        assertNull(runner.queue.value?.retryAt)
+    }
+
     @Test fun theNextChapterIsNotStartedWhileTheOneBeforeItIsStillRunning() = runBlocking<Unit> {
         val first = chapter(1)
         val second = chapter(2)
