@@ -33,16 +33,16 @@ class LocalSaveTest {
     private fun body(index: Int, out: java.io.OutputStream) = out.write("page$index".toByteArray())
 
     @Test
-    fun aBorrowedFirstPageIsReplacedByTheChosenCover() = runBlocking<Unit> {
+    fun aCoverIsWrittenOnlyIntoAFolderThisSaveMakes() = runBlocking<Unit> {
         val (save, root) = rig()
-        // Mihon borrows chapter one's first page when a series has no cover: the same bytes, so it is a fallback.
-        save.chapter("Solo Leveling", chapter(1f, "Chapter 1"), listOf("001.jpg")) { _, out -> out.write("first".toByteArray()) }
-        val series = File(root, "local/Solo Leveling")
+        // A folder that was already there is not written into: not even to replace the first page Mihon borrowed.
+        val series = File(root, "local/Solo Leveling").apply { mkdirs() }
         File(series, "cover.jpg").writeText("first")
         assertEquals(BatchPreflight.CoverState.BORROWED_FIRST_PAGE, save.destination("Solo Leveling")?.cover)
         val written = save.cover("Solo Leveling", "cover.jpg", "chosen".toByteArray())
-        assertTrue("a copy of the first page is not a choice", written)
-        assertEquals("chosen", File(series, "cover.jpg").readText())
+        assertFalse("a folder that was already there is left as it is", written)
+        assertEquals("first", File(series, "cover.jpg").readText())
+        assertFalse("and no marker is added to it either", File(series, ".nomedia").exists())
         assertFalse("and no second cover file appears", File(series, "cover.png").exists())
     }
 
@@ -82,33 +82,35 @@ class LocalSaveTest {
     }
 
     /**
-     * The " trans" folder a second batch writes into is already there: it gets the marker on that run too, before its
-     * first page. Written only where the folder was made, a folder from an earlier batch stayed visible to the gallery.
+     * A folder that was already there - the " trans" one a second batch writes into - receives the chapters and nothing
+     * else: no marker, no ComicInfo, no cover. The two markers belong to the making of a folder.
      */
     @Test
-    fun anExistingFolderWithoutTheMarkerIsHiddenOnTheNextChapter() = runBlocking<Unit> {
+    fun anExistingFolderGetsTheChapterAndNothingElse() = runBlocking<Unit> {
         val (save, root) = rig()
         val series = File(root, "local/Solo Leveling trans").apply { mkdirs() }
-        assertFalse(File(series, ".nomedia").exists())
 
         save.chapter("Solo Leveling trans", chapter(1f, "Chapter 1"), listOf("001.jpg")) { _, out -> out.write("p".toByteArray()) }
 
-        assertTrue("a folder that was already there is hidden too", File(series, ".nomedia").isFile)
+        assertTrue("the chapter is written", File(series, "Chapter 1/001.jpg").isFile)
+        assertFalse("no marker into a folder this save did not make", File(series, ".nomedia").exists())
+        assertFalse("and no ComicInfo either", File(series, "ComicInfo.xml").exists())
     }
 
-    /** The cover step makes the folder first; it must not leave a folder of pictures the gallery reads. */
+    /** A folder this save makes carries its marker from the start, and the cover goes in with it. */
     @Test
-    fun theCoverStepHidesTheFolderItWritesInto() = runBlocking<Unit> {
+    fun theFolderThisSaveMakesCarriesTheMarkerAndTheCover() = runBlocking<Unit> {
         val (save, root) = rig()
         val fresh = File(root, "local/Solo Leveling trans")
         assertTrue(save.cover("Solo Leveling trans", "cover.jpg", "picture".toByteArray()))
         assertTrue(File(fresh, "cover.jpg").isFile)
         assertTrue("the folder the cover made is hidden", File(fresh, ".nomedia").isFile)
 
-        // And a folder that was already there with nothing in it: the cover is the first thing written into it.
+        // A folder that was already there, with nothing in it, gets neither.
         val older = File(root, "local/Old Series").apply { mkdirs() }
-        assertTrue(save.cover("Old Series", "cover.jpg", "picture".toByteArray()))
-        assertTrue(File(older, ".nomedia").isFile)
+        assertFalse("a folder that was already there gets no cover", save.cover("Old Series", "cover.jpg", "picture".toByteArray()))
+        assertFalse(File(older, ".nomedia").exists())
+        assertFalse(File(older, "cover.jpg").exists())
     }
 
     @Test

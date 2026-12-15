@@ -434,7 +434,11 @@ class StudioExporter @Inject constructor(
      */
     private suspend fun writeSeriesFiles(
         target: ExportTarget, mangaDir: String, manga: Manga, firstPages: List<StudioPage>, content: ExportContent,
+        madeTheFolder: Boolean,
     ) {
+        // Into a folder that was already there, nothing but the chapters: a cover and a marker belong to the making of
+        // the folder, and a folder this export did not make is not its to add to.
+        if (!madeTheFolder) return
         val existingInfo = target.read(mangaDir, ExportNames.COMIC_INFO)?.toString(Charsets.UTF_8)
         val ours = existingInfo != null && ComicInfoXml.isMarked(existingInfo)
         if (existingInfo == null || ours) {
@@ -523,10 +527,11 @@ class StudioExporter @Inject constructor(
                 return set(state.copy(phase = ExportPhase.BLOCKED, foreign = blocked, total = pagesOf.values.sumOf { it.size }))
             }
             val mangaDir = target.folder(target.root, mangaName)
-            // The series folder is hidden from the gallery before the first thing lands in it - the pages of a chapter,
-            // or the cover this export writes beside them - and on a folder that was already there as much as on one
-            // just made: a folder holding translated pages must not turn up in the phone's photos.
-            if (target.find(mangaDir, ExportNames.NO_MEDIA) == null) {
+            // A folder this export made is hidden from the gallery as it is made, before the first thing lands in it.
+            // A folder that was already there is not: into one of those this export writes the chapters and nothing
+            // else - no cover, no marker - so the two always travel with the creation of the folder.
+            val madeTheFolder = existingManga == null
+            if (madeTheFolder) {
                 runCatching { target.write(mangaDir, ExportNames.NO_MEDIA, "application/octet-stream") { } }
                     .onFailure { android.util.Log.i("PanelglassExport", "no .nomedia in $mangaDir: ${it.message}") }
             }
@@ -608,7 +613,7 @@ class StudioExporter @Inject constructor(
                     set(state.copy(files = state.files + ExportedFile(chapter.id, name, pages.size, bytes)))
                 }
             }
-            writeSeriesFiles(target, mangaDir, manga, order.firstOrNull()?.let { pagesOf[it.id] ?: repo.pageList(it.id) }.orEmpty(), content)
+            writeSeriesFiles(target, mangaDir, manga, order.firstOrNull()?.let { pagesOf[it.id] ?: repo.pageList(it.id) }.orEmpty(), content, madeTheFolder)
             // Several chapters went into the manga's folder: name the folder, not the last chapter.
             val where = if (chapters.size > 1) "$label/$mangaName" else state.where
             set(state.copy(phase = ExportPhase.DONE, where = where))

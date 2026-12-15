@@ -187,17 +187,18 @@ class StudioExporterTest {
     }
 
     /**
-     * A series folder that is already there is hidden too, on the export that finds it: the marker used to be written
-     * only where the folder was made, so a folder from an earlier export stayed visible to the gallery.
+     * A series folder that is already there receives the chapters and nothing else: the marker and the cover belong to
+     * the making of a folder, and this export did not make this one.
      */
-    @Test fun aSeriesFolderThatIsAlreadyThereGetsTheMarkerOnTheNextExport() = runBlocking {
+    @Test fun aSeriesFolderThatIsAlreadyThereGetsTheChaptersAndNothingElse() = runBlocking {
         val (m, ch) = manga(2)
         val dir = File(downloads, "Stardust").apply { mkdirs() }
-        assertFalse(File(dir, ExportNames.NO_MEDIA).exists())
 
         exporter().export(m, listOf(ch), null, ExportFormat.IMAGES)
 
-        assertTrue("the folder an export writes into is hidden from the gallery", File(dir, ExportNames.NO_MEDIA).isFile)
+        assertTrue("the chapter is written", File(dir, "Ch 012 - Bread/001.png").isFile)
+        assertFalse("no marker into a folder the export did not make", File(dir, ExportNames.NO_MEDIA).exists())
+        assertFalse("and no cover either", File(dir, ExportNames.COVER).exists())
     }
 
     @Test fun aCbzHoldsThePagesAndComicInfo() = runBlocking {

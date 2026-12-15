@@ -127,9 +127,9 @@ class LocalSave(private val target: ExportTarget) {
             // A chapter folder this tool created carries a marker, so a later batch can tell its own output from the
             // user's own rips without a database: only what carries the marker may be replaced.
             if (!reusedChapter) write(dir, OURS, "application/octet-stream", created) { }
-            // The series folder is hidden from the gallery before its first page lands, on a folder this save made and
-            // on one that was already there: an existing .nomedia is left as it is, a missing one is written.
-            hideFromGallery(seriesDir, created)
+            // The series folder this save made is hidden from the gallery before its first page lands in it. A folder
+            // that was already there gets the chapters and nothing else, marker included.
+            if (!reusedSeries) hideFromGallery(seriesDir, created)
             // The series' own ComicInfo goes in with the folder it describes, and only into a folder this call made: a
             // series that was already there keeps the file it had, however stale, because it is not ours to rewrite.
             if (!reusedSeries && seriesInfo != null) {
@@ -208,14 +208,12 @@ class LocalSave(private val target: ExportTarget) {
     }
 
     /**
-     * Puts `.nomedia` in [dir] unless it is already there, whether this run made the folder or found it.
+     * Puts `.nomedia` in a folder this save is making, unless one is already there.
      *
-     * A folder holding translated pages must not reach the gallery, and the marker used to be written only on the path
-     * that had just created the folder: a folder that was already there - the " trans" one a second batch writes into,
-     * or one a cover step made a moment earlier - was left visible with nothing saying so. Every writer in here calls
-     * this before it writes a page, so the folder is hidden from the first file in it, on the first run and on every
-     * run after. A failure to write the marker does not fail the save: the pages are the work, and a folder that is
-     * visible is reported rather than costing him the chapter.
+     * Only the path that creates the folder calls this: a folder holding translated pages must not reach the gallery,
+     * and a folder that was already there is not written into beyond the chapters themselves. A failure to write the
+     * marker does not fail the save: the pages are the work, and a folder that is visible is reported rather than
+     * costing him the chapter.
      */
     private suspend fun hideFromGallery(dir: String, created: MutableList<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>? = null) {
         val listing = runCatching { target.list(dir) }.getOrElse { return }
@@ -260,15 +258,19 @@ class LocalSave(private val target: ExportTarget) {
     }
 
     /**
-     * Writes the series' cover file into its folder in the save destination, and answers whether it did.
+     * Writes the series' cover file into a series folder this call creates, and answers whether it did.
      *
-     * It writes only where the folder has no cover at all. A cover that is already there is left exactly as it is,
+     * A folder that was already there is not written into at all: false, and nothing on disk changes. It writes only
+     * where the folder has no cover at all. A cover that is already there is left exactly as it is,
      * including the first page Mihon borrows when a series has none: the destination side cannot read a file's bytes
      * yet, so it cannot tell a borrowed page from a cover someone chose, and overwriting on a guess would destroy work
      * that is not ours. Replacing a borrowed page needs a read path on the destination first.
      */
     suspend fun cover(series: String, name: String, bytes: ByteArray): Boolean {
-        val (dir, _) = seriesFolder(series)
+        val (dir, reused) = seriesFolder(series)
+        // A cover belongs to the making of a folder. Into a folder that was already there this tool writes the chapters
+        // and nothing else - no cover, no marker - so an existing folder is answered here and left exactly as it is.
+        if (reused) return false
         val children = runCatching { target.list(dir) }.getOrDefault(emptyList())
         val existing = children.firstOrNull { entry ->
             !entry.isDir && entry.name.substringBeforeLast('.', "").equals("cover", ignoreCase = true)
@@ -335,9 +337,9 @@ class LocalSave(private val target: ExportTarget) {
             }
             // The marker goes inside the series folder, beside the cover, where the folder format already puts it: a
             // .nomedia hides the images of the folder it sits in, so a library saved as archives stops being visible
-            // to the media scanner without a file appearing next to the manhwa folders. Written on a folder that was
-            // already there too, not only on one this save made.
-            hideFromGallery(seriesDir, created)
+            // to the media scanner without a file appearing next to the manhwa folders. Only into a folder this save
+            // made: one that was already there gets the archives and nothing else.
+            if (!reusedSeries) hideFromGallery(seriesDir, created)
             // The archive is built under a name of its own. A copy left by a save that died in the middle of one is
             // this tool's own and is cleared first: a listing that already held the name would hide the new file.
             val stagedName = "." + written + PART
