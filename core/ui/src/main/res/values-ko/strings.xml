@@ -740,6 +740,8 @@
     <!-- The two engine choices: the one the reader translates pages with, and the one a Studio batch uses. -->
     <string name="set_engine_browsing">탐색용 기본 엔진</string>
     <string name="set_engine_batches">배치용 기본 엔진</string>
+    <string name="set_engine_send_images">텍스트 대신 이미지 보내기</string>
+    <string name="set_engine_send_images_note">끔: 휴대폰이 페이지의 글자를 읽고 단어만 보냅니다. 켬: 말풍선마다 이미지가 엔진으로 전달되어 엔진이 글자를 직접 읽습니다. 페이지마다 토큰이 훨씬 많이 듭니다.</string>
     <string name="set_page_languages">언어, 메모 및 효과음</string>
     <string name="set_page_languages_short">언어 및 메모</string>
     <string name="set_page_languages_sub">%1$s → %2$s · 효과음: %3$s</string>

@@ -280,6 +280,8 @@ class StudioTranslator @Inject constructor(
             // The manga's own glossary (the "Remember this effect" entries, later).
             seriesKey = seriesKey(manga.id),
             notes = s.translationNotes,
+            // The same switch the reader reads: one choice, both paths. Off sends the on-device OCR's text.
+            imageInput = s.sendImagesToEngine,
         )
         // A pair with one language on both sides is not a translation: the engine is asked to turn Arabic into Arabic,
         // it hands the source back, and that source is lettered onto the page in the app's own font and written out as
@@ -452,7 +454,7 @@ class StudioTranslator @Inject constructor(
         // Re-translate only the words. The existing regions, clean layer and review are still the user's work;
         // clearing this one stage also lets an ordinary run finish any pages left by an interrupted re-translate.
         if (redo) repo.clearStages(chapterId, setOf(StudioStage.TRANSLATED))
-        val read = !cfg.engineId.readsCrops
+        val read = !cfg.readsCrops
         // The pages this run has worked, and how long they took with the waiting taken out. A page is timed from the
         // moment the gate lets it through to the moment its work is done, so a pause before it, the breather after the
         // one before it, and a wait for the network in the middle of it are all outside the number.
@@ -827,7 +829,7 @@ class StudioTranslator @Inject constructor(
             ?: throw EngineException(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE))
         val updated = try {
             val input = bubbles.map { bubble ->
-                if (!cfg.engineId.readsCrops && bubble.region?.let { it.unread || bubble.sourceFromCrop } == true) {
+                if (!cfg.readsCrops && bubble.region?.let { it.unread || bubble.sourceFromCrop } == true) {
                     ocrRegion(bubble, loaded, cfg)
                 } else bubble
             }

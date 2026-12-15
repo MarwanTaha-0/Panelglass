@@ -740,6 +740,8 @@
     <!-- The two engine choices: the one the reader translates pages with, and the one a Studio batch uses. -->
     <string name="set_engine_browsing">瀏覽首選引擎</string>
     <string name="set_engine_batches">批次首選引擎</string>
+    <string name="set_engine_send_images">傳送圖片而非文字</string>
+    <string name="set_engine_send_images_note">關閉時，手機讀取頁面文字，只傳送文字。開啟時，每個對話框的圖片都會傳給引擎，由引擎自行辨識文字，每頁會消耗多得多的權杖。</string>
     <string name="set_page_languages">語言、備註與音效</string>
     <string name="set_page_languages_short">語言與備註</string>
     <string name="set_page_languages_sub">%1$s → %2$s · 音效：%3$s</string>

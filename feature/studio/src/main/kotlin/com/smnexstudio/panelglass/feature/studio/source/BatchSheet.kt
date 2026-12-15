@@ -403,7 +403,7 @@ internal fun BatchSheetBody(
         // bubbles a page holds are still an assumption (ten), and the line says the total is an estimate.
         if (pages > 0) {
             val estimate = remember(pages, settings.batchEngineId) {
-                CallBudget.estimatePages(pages, settings.batchEngineId.readsCrops)
+                CallBudget.estimatePages(pages, settings.sendImagesToEngine && settings.batchEngineId.readsCrops)
             }
             Text(
                 numberedString(

@@ -740,6 +740,8 @@
     <!-- The two engine choices: the one the reader translates pages with, and the one a Studio batch uses. -->
     <string name="set_engine_browsing">Công cụ ưu tiên khi duyệt</string>
     <string name="set_engine_batches">Công cụ ưu tiên cho lô</string>
+    <string name="set_engine_send_images">Gửi hình ảnh thay vì văn bản</string>
+    <string name="set_engine_send_images_note">Tắt: điện thoại đọc chữ trên trang và chỉ gửi từ ngữ. Bật: mỗi bong bóng gửi một hình cho công cụ dịch, công cụ tự đọc chữ. Tốn nhiều token hơn hẳn mỗi trang.</string>
     <string name="set_page_languages">Ngôn ngữ, ghi chú &amp; hiệu ứng âm thanh</string>
     <string name="set_page_languages_short">Ngôn ngữ &amp; ghi chú</string>
     <string name="set_page_languages_sub">%1$s → %2$s · hiệu ứng: %3$s</string>

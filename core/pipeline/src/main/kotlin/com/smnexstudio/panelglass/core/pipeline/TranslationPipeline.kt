@@ -205,7 +205,7 @@ class TranslationPipeline @Inject constructor(
         warmingFor = cfg.engineId
         try {
             // An engine that reads the crops needs only the container model, not manga-ocr or ML Kit.
-            runCatching { detector.warmUp(cfg.src, recognizers = !cfg.engineId.readsCrops) }
+            runCatching { detector.warmUp(cfg.src, recognizers = !cfg.readsCrops) }
             runCatching { registry[cfg.engineId].warmUp(cfg.src, cfg.tgt) }
         } finally {
             done.complete(Unit)
@@ -287,7 +287,7 @@ class TranslationPipeline @Inject constructor(
             // at this stage: a viewport's pixels and its region of interest change with every scroll.
             val deferred = ArrayList<IntRect>()
             // An engine that reads the crops gets boxes with unread text instead of OCR.
-            val read = !cfg.engineId.readsCrops
+            val read = !cfg.readsCrops
             val detected = gates.detect.withPermit {
                 coroutineContext.ensureActive()
                 // A viewport is a window onto a page: containers cut by its edge are partial and are dropped.
@@ -469,7 +469,7 @@ class TranslationPipeline @Inject constructor(
     suspend fun detectStudioPage(bitmap: Bitmap, cfg: TranslateConfig): List<TextRegion> = withContext(Dispatchers.Default) {
         val src = PageSource.of(bitmap)
         if (src.width < MIN_EDGE || src.height < MIN_EDGE) return@withContext emptyList()
-        val read = !cfg.engineId.readsCrops
+        val read = !cfg.readsCrops
         // The detector and recognizers only: reading a chapter should not load a translation model.
         runCatching { detector.warmUp(cfg.src, recognizers = read) }
         gates.detect.withPermit {
@@ -523,7 +523,7 @@ class TranslationPipeline @Inject constructor(
      */
     suspend fun readStudioRegion(bitmap: Bitmap, rect: IntRect, cfg: TranslateConfig, kind: RegionKind): TextRegion = withContext(Dispatchers.Default) {
         val r = rect.clamp(bitmap.width, bitmap.height)
-        if (cfg.engineId.readsCrops || r.width < 8 || r.height < 8) {
+        if (cfg.readsCrops || r.width < 8 || r.height < 8) {
             return@withContext TextRegion.unread(r, kind)
         }
         runCatching { detector.warmUp(cfg.src, recognizers = true) }

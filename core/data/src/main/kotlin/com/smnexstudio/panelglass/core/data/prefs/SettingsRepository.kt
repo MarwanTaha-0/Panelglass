@@ -144,6 +144,8 @@ class SettingsRepository @Inject constructor(
         val prefetchWifiOnly = booleanPreferencesKey("prefetchWifiOnly")
         val prefetchChecks = stringSetPreferencesKey("prefetchChecks")
         val translateOnOpen = booleanPreferencesKey("translateOnOpen")
+        /** Send a vision engine the page's pictures instead of its text; off unless he turns it on. */
+        val sendImages = booleanPreferencesKey("sendImagesToEngine")
         val blockListUpdatedAt = longPreferencesKey("blockListUpdatedAt")
         val contextMode = stringPreferencesKey("contextMode")
         val theme = stringPreferencesKey("appTheme")
@@ -232,6 +234,7 @@ class SettingsRepository @Inject constructor(
             prefetchWifiOnly = p[K.prefetchWifiOnly] ?: d.prefetchWifiOnly,
             prefetchChecks = p[K.prefetchChecks] ?: d.prefetchChecks,
             translateOnOpen = p[K.translateOnOpen] ?: d.translateOnOpen,
+            sendImagesToEngine = p[K.sendImages] ?: d.sendImagesToEngine,
             blockListUpdatedAt = p[K.blockListUpdatedAt] ?: d.blockListUpdatedAt,
             appTheme = p[K.theme]?.let { AppTheme.fromId(it) } ?: d.appTheme,
             privateWindowTint = p[K.privateTint]?.let { PrivateWindowTint.fromId(it) } ?: d.privateWindowTint,
@@ -422,6 +425,13 @@ class SettingsRepository @Inject constructor(
      * whatever the phone is on, which is what he picked. The page on screen is never affected either way.
      */
     suspend fun setPrefetchWifiOnly(v: Boolean) { dataStore.edit { it[K.prefetchWifiOnly] = v } }
+
+    /**
+     * Whether a vision engine is sent the page's pictures instead of its text ([Settings.sendImagesToEngine]).
+     *
+     * Off is the cheaper mode and the default: the on-device OCR reads the lettering and the engine is sent the lines.
+     */
+    suspend fun setSendImagesToEngine(v: Boolean) { dataStore.edit { it[K.sendImages] = v } }
 
     /**
      * Records what the prepare-ahead check found for [host] on [engineId] at [scale], replacing any earlier record for
@@ -916,7 +926,7 @@ class SettingsRepository @Inject constructor(
         private val BACKUP_INTS: List<Preferences.Key<Int>> =
             listOf(K.quality, K.pageBudget, K.localCpuThreads, K.studioPageGap, K.studioPageGapPages)
         private val BACKUP_BOOLS: List<Preferences.Key<Boolean>> = listOf(
-            K.adBlock, K.hideAdBoxes, K.themeChosen, K.prefetchWifiOnly, K.translateOnOpen, K.autoUpdateCheck,
+            K.adBlock, K.hideAdBoxes, K.themeChosen, K.prefetchWifiOnly, K.translateOnOpen, K.sendImages, K.autoUpdateCheck,
             K.downloadWifiOnly, K.studioOnlyWhileCharging, K.studioAutoPause,
         )
         /** The four with a range of their own: written back through the same clamp each setting's own setter applies. */

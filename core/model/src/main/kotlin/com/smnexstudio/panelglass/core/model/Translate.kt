@@ -29,7 +29,18 @@ data class TranslateConfig(
     val contextMode: ContextMode = ContextMode.BATCHED,
     /** The user's notes for the AI engines: Settings' notes until the pipeline adds the series' ([TranslationNotes]). */
     val notes: String = "",
-)
+    /**
+     * Whether this request sends pictures instead of text to an engine that can read them.
+     *
+     * Off by default, and off means what every engine already did: the on-device OCR reads the lettering and the engine
+     * is sent the lines. On, and only for an engine that reads crops ([EngineId.readsCrops]), the OCR is skipped and the
+     * engine is sent a crop per bubble - Settings › Engine › the images switch, which is Gemini's alone.
+     */
+    val imageInput: Boolean = false,
+) {
+    /** Whether this request's lettering is read by the engine from crops, rather than by the on-device OCR. */
+    val readsCrops: Boolean get() = imageInput && engineId.readsCrops
+}
 
 /** Where the pipeline gets its pixels: a platform bitmap (the reader's viewport snapshot) the pipeline module unwraps. */
 sealed class ImageSource {

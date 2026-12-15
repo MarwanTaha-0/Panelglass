@@ -479,6 +479,12 @@ class SettingsViewModel @Inject constructor(
     /** Prepare-ahead over Wi-Fi only, or on whatever the phone is on. Never touches the page on screen. */
     fun setPrefetchWifiOnly(v: Boolean) = viewModelScope.launch { repo.setPrefetchWifiOnly(v) }
 
+    /**
+     * Settings › Engine: send a vision engine pictures instead of text. One switch for both paths - the reader's pages
+     * and a Studio batch read it from the same place - so a choice made once applies to a whole run.
+     */
+    fun setSendImagesToEngine(v: Boolean) = viewModelScope.launch { repo.setSendImagesToEngine(v) }
+
     /** Settings › About: the installed version, and a check for a newer release (shown by the app-wide dialog). */
     val appVersion: String get() = updates.currentVersion
     fun checkForUpdates() = updates.checkNow()

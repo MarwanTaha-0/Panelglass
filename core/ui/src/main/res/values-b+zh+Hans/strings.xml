@@ -740,6 +740,8 @@
     <!-- The two engine choices: the one the reader translates pages with, and the one a Studio batch uses. -->
     <string name="set_engine_browsing">浏览首选引擎</string>
     <string name="set_engine_batches">批次首选引擎</string>
+    <string name="set_engine_send_images">发送图片而不是文字</string>
+    <string name="set_engine_send_images_note">关闭时，手机读取页面文字，只发送文字。开启时，每个气泡的图片都会发给引擎，由引擎自己识别文字，每页会消耗多得多的令牌。</string>
     <string name="set_page_languages">语言、备注与音效</string>
     <string name="set_page_languages_short">语言与备注</string>
     <string name="set_page_languages_sub">%1$s → %2$s · 音效：%3$s</string>

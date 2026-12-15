@@ -185,6 +185,15 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                 stringResource(UiR.string.set_engine_batches), engineValue(s, EngineTarget.BATCHES),
                 onClick = { picking = EngineTarget.BATCHES },
             )
+            // Only an engine that can read a crop uses this; for the on-device and text-only engines it would change
+            // nothing, so it is not shown at all. One switch for both paths: the reader and a Studio batch read it.
+            if (s.readerEngineId.readsCrops || s.batchEngineId.readsCrops) {
+                CardDivider()
+                ToggleCardRow(
+                    stringResource(UiR.string.set_engine_send_images), s.sendImagesToEngine,
+                    secondary = stringResource(UiR.string.set_engine_send_images_note),
+                ) { vm.setSendImagesToEngine(it) }
+            }
         }
 
         SectionLabel(stringResource(UiR.string.set_engines_device))

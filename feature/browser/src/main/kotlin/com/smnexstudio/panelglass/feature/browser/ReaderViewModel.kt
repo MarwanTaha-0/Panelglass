@@ -391,6 +391,8 @@ class ReaderViewModel @Inject constructor(
             appendLine("device=${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} android=${android.os.Build.VERSION.RELEASE} sdk=${android.os.Build.VERSION.SDK_INT}")
             appendLine("url=${reportImageKey(ui.url)}")
             appendLine("engine=${engine ?: "none"} src=${ui.config?.src?.code} tgt=${ui.config?.tgt?.code} private=$privateWindow")
+            // What the request carried: the on-device OCR's text, or the page's pictures for an engine that reads them.
+            appendLine("input=${if (ui.config?.readsCrops == true) "images" else "text"}")
             appendLine("webView=${WebView.getCurrentWebViewPackage()?.versionName ?: "unknown"}")
             appendLine("[capture and identity]")
             appendLine("viewport=${lastViewport.first}x${lastViewport.second} zoom=$zoom")

@@ -824,6 +824,8 @@
     <!-- The two engine choices: the one the reader translates pages with, and the one a Studio batch uses. -->
     <string name="set_engine_browsing">Preferred engine for browsing</string>
     <string name="set_engine_batches">Preferred engine for batches</string>
+    <string name="set_engine_send_images">Send images instead of text</string>
+    <string name="set_engine_send_images_note">Off, the phone reads the page\'s text and only words are sent. On, one picture per bubble goes to the engine, which reads the lettering itself: many more tokens per page.</string>
     <string name="set_page_languages">Languages, notes &amp; sound effects</string>
     <string name="set_page_languages_short">Languages &amp; notes</string>
     <string name="set_page_languages_sub">%1$s → %2$s · sound effects: %3$s</string>

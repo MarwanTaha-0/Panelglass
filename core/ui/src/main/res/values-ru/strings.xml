@@ -788,6 +788,8 @@
     <!-- The two engine choices: the one the reader translates pages with, and the one a Studio batch uses. -->
     <string name="set_engine_browsing">Предпочитаемый движок для просмотра</string>
     <string name="set_engine_batches">Предпочитаемый движок для пакетов</string>
+    <string name="set_engine_send_images">Отправлять изображения вместо текста</string>
+    <string name="set_engine_send_images_note">Выкл.: телефон читает текст страницы, отправляются только слова. Вкл.: на каждую реплику движку уходит картинка, и он сам читает надписи. Это стоит гораздо больше токенов на страницу.</string>
     <string name="set_page_languages">Языки, заметки и звуковые эффекты</string>
     <string name="set_page_languages_short">Языки и заметки</string>
     <string name="set_page_languages_sub">%1$s → %2$s · эффекты: %3$s</string>

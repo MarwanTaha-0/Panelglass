@@ -756,6 +756,8 @@
     <!-- The two engine choices: the one the reader translates pages with, and the one a Studio batch uses. -->
     <string name="set_engine_browsing">Motor preferido para navegar</string>
     <string name="set_engine_batches">Motor preferido para lotes</string>
+    <string name="set_engine_send_images">Enviar imagens em vez de texto</string>
+    <string name="set_engine_send_images_note">Desligado: o telemóvel lê o texto da página e só palavras são enviadas. Ligado: uma imagem por balão vai para o motor, que lê as letras sozinho. Custa muitos mais tokens por página.</string>
     <string name="set_page_languages">Idiomas, notas e efeitos sonoros</string>
     <string name="set_page_languages_short">Idiomas e notas</string>
     <string name="set_page_languages_sub">%1$s → %2$s · efeitos: %3$s</string>

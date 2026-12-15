@@ -45,6 +45,16 @@ data class Settings(
     val models: Map<EngineId, String> = emptyMap(),
     /** BATCHED (default) sends one call per image; SEQUENTIAL does strict 2-back per region. */
     val contextMode: ContextMode = ContextMode.BATCHED,
+    /**
+     * Whether a vision engine (Gemini) is sent the page's pictures instead of its text.
+     *
+     * Off is the default, and it is the cheaper mode: the on-device OCR reads the lettering and the engine is sent the
+     * lines, exactly as every other engine is. On, the crops go with the request and the engine reads the lettering
+     * itself, one picture per bubble, which costs about 258 tokens a bubble and skips the local OCR.
+     *
+     * Only an engine that can read a crop uses this ([EngineId.readsCrops]); for the rest it changes nothing.
+     */
+    val sendImagesToEngine: Boolean = false,
     val adBlockDefault: Boolean = true,
     /** Hide the boxes a page draws itself; its own switch, and [Site.hideAdBoxes] overrides it site by site. */
     val hideAdBoxesDefault: Boolean = true,
@@ -227,6 +237,7 @@ data class Settings(
         pagePixelBudget = pagePixelBudget,
         contextMode = contextMode,
         notes = translationNotes,
+        imageInput = sendImagesToEngine,
     )
 }
 

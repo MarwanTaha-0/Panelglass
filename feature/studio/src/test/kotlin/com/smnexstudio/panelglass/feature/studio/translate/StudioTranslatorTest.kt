@@ -821,7 +821,7 @@ class StudioTranslatorTest {
             val n = name(bitmap)
             configs += cfg
             log += "detect $n"
-            val read = !cfg.engineId.readsCrops
+            val read = !cfg.readsCrops
             readFlags += read
             return listOf("a", "b").mapIndexed { i, s ->
                 val box = IntRect(10, 10 + i * 60, 90, 60 + i * 60)
@@ -840,7 +840,7 @@ class StudioTranslatorTest {
 
         override suspend fun read(bitmap: Bitmap, rect: IntRect, cfg: TranslateConfig, kind: RegionKind): TextRegion {
             log += "read ${name(bitmap)}"
-            if (cfg.engineId.readsCrops) return TextRegion.unread(rect, kind)
+            if (cfg.readsCrops) return TextRegion.unread(rect, kind)
             return TextRegion(bbox = rect, kind = kind, text = "boxed", lines = listOf(TextLine(rect, "boxed")), container = rect)
         }
 
