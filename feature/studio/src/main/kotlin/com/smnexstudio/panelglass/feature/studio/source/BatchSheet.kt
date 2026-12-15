@@ -33,6 +33,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -76,6 +77,7 @@ import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.numberedPlural
 import com.smnexstudio.panelglass.core.ui.numberedString
+import com.smnexstudio.panelglass.feature.studio.translate.StudioBatchRunner
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.Radii
@@ -767,6 +769,8 @@ internal fun ProblemsSheet(
     onSkip: (BatchProblem) -> Unit,
     onDismiss: () -> Unit,
     onPickFolder: (BatchProblem) -> Unit = {},
+    autoRetry: StudioBatchRunner.AutoRetry? = null,
+    onCancelWait: () -> Unit = {},
 ) {
     StudioSheet(onDismiss = onDismiss, closeOnlyByButton = true) {
         ProblemsSheetBody(
@@ -776,6 +780,8 @@ internal fun ProblemsSheet(
             onSkip = onSkip,
             onDismiss = onDismiss,
             onPickFolder = onPickFolder,
+            autoRetry = autoRetry,
+            onCancelWait = onCancelWait,
         )
     }
 }
@@ -887,6 +893,9 @@ internal fun ProblemsSheetBody(
     onSkip: (BatchProblem) -> Unit = {},
     onDismiss: () -> Unit = {},
     onPickFolder: (BatchProblem) -> Unit = {},
+    /** The wait before a refused batch carries on by itself, drawn as a countdown he can stop. */
+    autoRetry: StudioBatchRunner.AutoRetry? = null,
+    onCancelWait: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
         Text(
@@ -898,6 +907,21 @@ internal fun ProblemsSheetBody(
             stringResource(UiR.string.studio_problems_note), fontSize = 12.sp, color = Tokens.MutedText,
             modifier = Modifier.padding(start = 4.dp, top = 2.dp),
         )
+        // The provider refused the batch and it is waiting to carry on by itself: the countdown says so, and stopping it
+        // leaves the row below - nothing happens behind his back without this line on the screen saying when.
+        autoRetry?.let { wait ->
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    numberedString(UiR.string.studio_retry_wait, wait.secondsLeft),
+                    fontSize = 13.sp, color = Tokens.Ink, modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onCancelWait) { Text(stringResource(UiR.string.action_cancel), fontSize = 13.sp) }
+            }
+        }
         Spacer(Modifier.height(10.dp))
         SheetScroller(
             Modifier.weight(1f, fill = false).fillMaxWidth(),

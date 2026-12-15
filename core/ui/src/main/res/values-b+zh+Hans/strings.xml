@@ -1252,4 +1252,5 @@
     <string name="studio_background_note">如果手机有自己的后台设置，也请在那里为 Panelglass 开启。</string>
     <string name="studio_batch_pause_cost">%2$d 页中约有 %1$s 的停顿。</string>
     <string name="studio_cover_only_found">只找到六个封面中的 %1$d 个。</string>
+    <string name="studio_retry_wait">%1$d 秒后重试</string>
 </resources>

@@ -1407,4 +1407,5 @@
     <string name="studio_background_note">إن كان لهاتفك إعدادات خلفية خاصة به، فعّل Panelglass فيها أيضًا.</string>
     <string name="studio_batch_pause_cost">نحو %1$s من الوقفات على مدى %2$d صفحة.</string>
     <string name="studio_cover_only_found">لم يُعثر إلا على %1$d من ستة أغلفة.</string>
+    <string name="studio_retry_wait">هيحاول تاني بعد %1$d ثانية</string>
 </resources>

@@ -1315,4 +1315,5 @@
     <string name="studio_background_note">If your phone has its own background settings, turn Panelglass on there too.</string>
     <string name="studio_batch_pause_cost">About %1$s of pauses across %2$d pages.</string>
     <string name="studio_cover_only_found">Only %1$d of six covers were found.</string>
+    <string name="studio_retry_wait">Trying again in %1$d s</string>
 </resources>

@@ -168,6 +168,9 @@ fun MihonScreen(
     val onlineReached by vm.onlineReached.collectAsStateWithLifecycle()
     val onlineStopped by vm.onlineStopped.collectAsStateWithLifecycle()
     val problemsOpen by vm.problemsOpen.collectAsStateWithLifecycle()
+
+    /** The wait before a refused batch carries on by itself; null when nothing is waiting. */
+    val autoRetry by vm.autoRetry.collectAsStateWithLifecycle()
     val cancelAsk by vm.cancelAsk.collectAsStateWithLifecycle()
     val dismissAsk by vm.dismissAsk.collectAsStateWithLifecycle()
     val folderChoice by vm.folderChoice.collectAsStateWithLifecycle()
@@ -376,6 +379,9 @@ fun MihonScreen(
                 onSkip = vm::dismissProblem,
                 onDismiss = vm::closeProblems,
                 onPickFolder = { p -> folderProblem = p; saveFolderPicker.launch(null) },
+                // The wait before a refused batch carries on by itself, with the way to stop it.
+                autoRetry = autoRetry,
+                onCancelWait = vm::cancelAutoRetry,
             )
         }
 

@@ -662,6 +662,12 @@ class MihonViewModel @Inject constructor(
     /** Whether the problem list is open; the item that opens it stays on the screen while there is one. */
     val problemsOpen = MutableStateFlow(false)
 
+    /** The wait before a batch the provider refused carries on by itself, or null when nothing is waiting. */
+    val autoRetry = runner.autoRetry
+
+    /** Stops the wait and leaves the batch where it is: the problem row is still there, with Try again on it. */
+    fun cancelAutoRetry() = runner.cancelAutoRetry()
+
     fun openProblems() { problemsOpen.value = true }
     fun closeProblems() { problemsOpen.value = false }
 
