@@ -257,7 +257,11 @@ class StudioExporterTest {
         assertEquals("his own cover", File(downloads, "Stardust/cover.jpg").readText())
     }
 
-    @Test fun theStudiosCoverIsExportedAndAChangedOneReplacesIt() = runBlocking {
+    /**
+     * The cover goes in with the folder: an export that makes the folder writes it, and an export that finds the folder
+     * writes the chapters and leaves the cover alone, even when the Studio's own cover has changed since.
+     */
+    @Test fun theStudiosCoverIsExportedWithTheFolderAndAnExistingFolderKeepsIt() = runBlocking {
         val (m, ch) = manga(1)
         val cover = repo.files.cover(m).apply { parentFile!!.mkdirs(); writeText("studio-cover-1") }
         val e = exporter()
@@ -265,7 +269,10 @@ class StudioExporterTest {
         assertEquals("studio-cover-1", File(downloads, "Stardust/cover.jpg").readText())
         cover.writeText("studio-cover-2")
         e.export(m, listOf(ch), null, ExportFormat.IMAGES)
-        assertEquals("studio-cover-2", File(downloads, "Stardust/cover.jpg").readText())
+        assertEquals(
+            "a folder that was already there keeps the cover it has",
+            "studio-cover-1", File(downloads, "Stardust/cover.jpg").readText(),
+        )
     }
 
     @Test fun aFirstPageThatCannotBeDrawnLeavesNoCoverButTheExportSucceeds() = runBlocking {

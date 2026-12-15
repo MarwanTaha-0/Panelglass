@@ -196,8 +196,9 @@ class BatchingTranslatorTest {
             assertEquals(5, parts.size)
             val system = body["system_instruction"]!!.jsonObject["parts"]!!.jsonArray[0].jsonObject["text"]!!.jsonPrimitive.content
             assertTrue(system.contains("\"read\": true") && system.contains("source"))
-            // The output rule itself must ask for source: a bare "{i, text}, no extra keys" made Gemini drop it.
-            assertTrue(system.contains("{i, source, text} for items with \"read\": true"))
+            // The output rule itself must ask for source: a rule that asked only for the translation made Gemini drop
+            // what it had read. The compact shape says it with the pair, the id being the key.
+            assertTrue(system, system.contains("[\"<source text>\",\"<translation>\"] for items with \"read\": true"))
             assertTrue(!system.contains("no extra keys"))
         } finally { server.shutdown() }
     }

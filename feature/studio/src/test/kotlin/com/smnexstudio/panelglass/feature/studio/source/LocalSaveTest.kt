@@ -35,8 +35,9 @@ class LocalSaveTest {
     @Test
     fun aCoverIsWrittenOnlyIntoAFolderThisSaveMakes() = runBlocking<Unit> {
         val (save, root) = rig()
-        // A folder that was already there is not written into: not even to replace the first page Mihon borrowed.
-        val series = File(root, "local/Solo Leveling").apply { mkdirs() }
+        // A series folder this save made first, with the first page Mihon borrows as its cover.
+        save.chapter("Solo Leveling", chapter(1f, "Chapter 1"), listOf("001.jpg")) { _, out -> out.write("first".toByteArray()) }
+        val series = File(root, "local/Solo Leveling")
         File(series, "cover.jpg").writeText("first")
         assertEquals(BatchPreflight.CoverState.BORROWED_FIRST_PAGE, save.destination("Solo Leveling")?.cover)
         val written = save.cover("Solo Leveling", "cover.jpg", "chosen".toByteArray())
@@ -242,7 +243,8 @@ class LocalSaveTest {
         val destination = save.destination("Solo Leveling")!!
         // A directory listing has no promised order, so the pair is compared as a map rather than a list.
         assertEquals(mapOf("Chapter 1" to false, "Chapter 2" to true), destination.chapters.associate { it.name to it.ours })
-        assertTrue(destination.hasNomedia)
+        // The series folder was already there (Chapter 1 was made by hand), so this save adds no marker to it.
+        assertFalse("a folder that was already there gets no marker", destination.hasNomedia)
     }
 
     @Test
@@ -389,8 +391,8 @@ class LocalSaveTest {
         val written = save.archive("Solo Leveling", chapter(3f, "Chapter 3"), listOf("001.jpg"), replace = true) { i, out -> body(i, out) }
 
         assertEquals("Chapter 3.cbz", File(written.chapterFolder).name)
-        // The archive and Mihon's marker, which now goes inside the series folder beside the cover.
-        assertEquals("one archive, not two", listOf(".nomedia", "Chapter 3.cbz"), series.list()!!.sorted())
+        // One archive, and nothing else: the series folder was already there, so no marker is added to it.
+        assertEquals("one archive, and no marker", listOf("Chapter 3.cbz"), series.list()!!.sorted())
         java.util.zip.ZipFile(File(series, "Chapter 3.cbz")).use { zip ->
             assertTrue(zip.entries().toList().map { it.name }.contains("001.jpg"))
         }

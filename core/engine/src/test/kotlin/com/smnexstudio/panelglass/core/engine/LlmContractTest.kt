@@ -119,8 +119,14 @@ class LlmContractTest {
         assertTrue(msg.startsWith(payload), msg)
         assertTrue(msg.contains("Your previous reply could not be used"), msg)
         assertTrue(msg.contains("The first character of your reply must be {"), msg)
-        // The variant that reads the crops asks for the source as well.
-        assertTrue(LlmContract.retryUserMessage(payload, withSource = true).contains("{i, source, text}"))
+        // The variant that reads the crops asks for the source as well, in the compact shape the reply now has: the id
+        // is the key, and an item that had to be read answers with a pair.
+        val withSource = LlmContract.retryUserMessage(payload, withSource = true)
+        assertTrue(withSource, withSource.contains("[\"source\",\"translation\"] for items with \"read\": true"))
+        assertTrue(
+            "and the plain variant asks for the translation alone",
+            !LlmContract.retryUserMessage(payload).contains("[\"source\",\"translation\"]"),
+        )
     }
 
     @Test

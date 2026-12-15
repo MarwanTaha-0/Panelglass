@@ -508,10 +508,12 @@ class StudioTranslator @Inject constructor(
         for ((i, page) in toRead.withIndex()) {
             ready(ChapterRun(chapterId, RunPhase.READING, i, toRead.size), at = placeOf.getValue(page.id))
             pageWork {
-                val started = now()
+                // The wall clock, not [now]: the run's own accounting can be swapped by a test, and a measurement that
+                // moved that clock would change the number it is measuring.
+                val started = System.currentTimeMillis()
                 if (StudioStage.DETECTED in page.stages) readExistingRegions(page, cfg)
                 else readPage(page, cfg, read)
-                readMs += now() - started
+                readMs += System.currentTimeMillis() - started
             }
         }
 
@@ -553,9 +555,9 @@ class StudioTranslator @Inject constructor(
             while (true) {
                 try {
                     pageWork {
-                        val started = now()
+                        val started = System.currentTimeMillis()
                         val pageResult = translatePage(page, cfg, context)
-                        translateMs += now() - started
+                        translateMs += System.currentTimeMillis() - started
                         context = pageResult.first
                         if (pageResult.second) cachedPages++
                     }
@@ -601,9 +603,9 @@ class StudioTranslator @Inject constructor(
                 var why: String? = null
                 // Already off the main thread, at the run's low priority.
                 pageWork {
-                    val started = now()
+                    val started = System.currentTimeMillis()
                     why = cleanOff(page)
-                    cleanMs += now() - started
+                    cleanMs += System.currentTimeMillis() - started
                 }
                 // Read once into a val: the lambda above writes it, so the compiler will not narrow the field itself.
                 val reason = why

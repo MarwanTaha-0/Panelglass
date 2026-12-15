@@ -683,7 +683,9 @@ class StudioTranslatorTest {
         val p = pages(ch).single()
         val automatic = bubbles(p).first()
         val polygon = StudioTranslator.rect(IntRect(10, 10, 90, 60))
-        val rect = automatic.copy(polygon = polygon)
+        // The run's own clean pass has already traced this page's balloons, so the bubble comes back marked. This test
+        // is about an untagged rectangle, so the marker is cleared: that is the state it means to start from.
+        val rect = automatic.copy(polygon = polygon, region = automatic.region!!.copy(preserveStudioPolygon = false))
         assertTrue("an untagged detected rectangle is still eligible", mayTraceBalloon(rect))
         db.studio().updateBubble(rect.copy(region = rect.region!!.copy(preserveStudioPolygon = true)))
 
@@ -727,7 +729,10 @@ class StudioTranslatorTest {
         val t = translator()
         t.run(ch)
         val p = pages(ch).single()
-        val tiny = bubbles(p).first().let { it.copy(polygon = StudioTranslator.rect(IntRect(10, 10, 14, 14))) }
+        // The run's clean pass has already marked this page's balloons; the test starts from an untagged rectangle.
+        val tiny = bubbles(p).first().let {
+            it.copy(polygon = StudioTranslator.rect(IntRect(10, 10, 14, 14)), region = it.region!!.copy(preserveStudioPolygon = false))
+        }
         repo.updateBubble(tiny)
         repo.updatePage(repo.getPage(p.id)!!.let { it.copy(stages = StageRules.afterCleanInputChange(it.stages)) })
         assertTrue("a detected rectangle starts out eligible", mayTraceBalloon(repo.bubble(tiny.id)!!))
@@ -742,7 +747,10 @@ class StudioTranslatorTest {
         val ch = chapter(1)
         translator().run(ch)
         val p = pages(ch).single()
-        val b = bubbles(p).first()
+        // The run's clean pass has already marked this bubble; the test starts from an untagged one.
+        val first = bubbles(p).first()
+        repo.updateBubble(first.copy(region = first.region!!.copy(preserveStudioPolygon = false)))
+        val b = repo.bubble(first.id)!!
         val box = StudioTranslator.rect(IntRect(10, 10, 90, 60))
         val drawn = StudioTranslator.rect(IntRect(5, 5, 40, 40))
         repo.updateBubble(b.copy(polygon = drawn))
