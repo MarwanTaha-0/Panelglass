@@ -217,29 +217,40 @@ class StudioBatchRunnerTest {
     }
 
     /**
-     * A provider that refuses the batch is waited out twice and then left to him: the countdown is on the screen while
-     * it waits, and a third refusal schedules nothing.
+     * The rule, read without a clock: a refused batch is waited out twice - a minute, then four - and the third refusal
+     * stops for good. This is where the numbers live, so the test that runs a batch does not have to catch a countdown
+     * in flight to prove them.
      */
-    @Test fun aRefusedBatchWaitsAndCarriesOnByItselfTwiceAndThenStops() = runBlocking<Unit> {
+    @Test fun aRefusedBatchIsWaitedOutTwiceAndThenStops() {
+        val runner = runnerFor(translator())
+        assertEquals(60, runner.waitFor(1))
+        assertEquals(240, runner.waitFor(2))
+        assertNull("the third refusal is his to press", runner.waitFor(3))
+        // And the waits a test may shorten are the same list, so the two cannot drift apart.
+        runner.autoRetrySeconds = listOf(2, 3)
+        assertEquals(2, runner.waitFor(1))
+        assertEquals(3, runner.waitFor(2))
+        assertNull(runner.waitFor(3))
+    }
+
+    /**
+     * A refused batch ends where the user can act on it: the problem row is there, nothing is left waiting, and a wait
+     * that died with the process is dropped rather than resumed at the next start.
+     */
+    @Test fun aRefusedBatchLeavesTheRowAndNoWaitBehind() = runBlocking<Unit> {
         val ch = chapter(1)
         val translator = translator()
         val runner = runnerFor(translator)
-        runner.autoRetrySeconds = listOf(2, 2)
+        runner.autoRetrySeconds = emptyList()   // no wait at all: this is about what is left when the batch stops
         stages.throwInstead = EngineFailure.RateLimited(EngineId.GOOGLE, 0)
-
-        // Collected from before the batch starts: a one-second wait can begin and end between two lines of a test, and
-        // the countdown is only observable while it is running.
-        val attempts = java.util.concurrent.CopyOnWriteArrayList<Int>()
-        val watcher = launch(Dispatchers.Default) { runner.autoRetry.collect { w -> w?.let { attempts += it.attempt } } }
 
         runner.start(listOf(ch))
         withTimeout(30_000) { runner.queue.first { it != null && !it.active } }
-        watcher.cancel()
 
-        assertTrue("the batch waited twice", attempts.containsAll(listOf(1, 2)))
-        assertFalse("and never a third time", attempts.contains(3))
-        assertNull("no wait is left running", runner.autoRetry.value)
-        assertTrue("the row is there for him to press", settings.studioProblemsFlow.first().isNotEmpty())
+        assertNull("nothing is left counting down", runner.autoRetry.value)
+        val rows = settings.studioProblemsFlow.first()
+        assertTrue("the row names what happened", rows.isNotEmpty())
+        assertEquals(ProblemKind.RUN_STOPPED, rows.first().kind)
 
         // A wait that died with the process is not resumed: the record's due time is dropped at the next start.
         runner.dropStaleAutoRetry()

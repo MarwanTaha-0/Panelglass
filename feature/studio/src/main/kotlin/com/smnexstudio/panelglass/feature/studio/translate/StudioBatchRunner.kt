@@ -1124,10 +1124,17 @@ class StudioBatchRunner @Inject constructor(
     private fun scheduleAutoRetry(chapterIds: List<Long>) {
         if (chapterIds.isEmpty()) return
         // Two waits, then he decides: a third refusal is not a blip.
-        val seconds = autoRetrySeconds.getOrNull(refusals) ?: return
+        val seconds = waitFor(refusals + 1) ?: return
         refusals++
         arm(until = now() + seconds * 1000L, attempt = refusals, chapterIds = chapterIds)
     }
+
+    /**
+     * The wait before refusal number [attempt] carries the batch on, in seconds; null when that refusal stops for good.
+     *
+     * The rule itself, in one place a test can read without a clock: two waits, then nothing.
+     */
+    internal fun waitFor(attempt: Int): Int? = autoRetrySeconds.getOrNull(attempt - 1)
 
     /**
      * Holds the wait itself from a due time that is already written down. Called when a refusal schedules one, and again
