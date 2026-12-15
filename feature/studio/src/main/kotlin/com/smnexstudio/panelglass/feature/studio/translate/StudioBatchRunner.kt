@@ -20,6 +20,7 @@ import com.smnexstudio.panelglass.feature.studio.source.ChapterWriter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
@@ -207,6 +208,30 @@ class StudioBatchRunner @Inject constructor(
 
     /** Told when a paused batch carries on, so the run service comes back with it. */
     private var host: RunHost = RunHost.NONE
+
+    /** A wait before a batch the provider refused carries on by itself. */
+    data class AutoRetry(
+        /** Which refusal this is: the first wait, or the second. The third refusal stops for good. */
+        val attempt: Int,
+        /** Seconds still to wait, counting down. The sheet draws it and can stop it. */
+        val secondsLeft: Int,
+        /** The chapters the refusal left behind, which is what the retry carries on. */
+        val chapterIds: List<Long>,
+    )
+
+    private val _autoRetry = MutableStateFlow<AutoRetry?>(null)
+
+    /**
+     * The wait in progress, or null. A provider that refused the batch is waited out rather than left for the user to
+     * press: 60 seconds, then 240, then the row he presses himself. The wait lives in this process - closing the app
+     * ends it, and the problem row is what is left, with Try again on it.
+     */
+    val autoRetry: StateFlow<AutoRetry?> = _autoRetry.asStateFlow()
+
+    private var autoRetryJob: Job? = null
+
+    /** How many times in a row the provider has refused this batch. A chapter that translates a page resets it. */
+    private var refusals = 0
 
     @Inject fun bindRun(host: RunHost) {
         this.host = host
@@ -960,6 +985,9 @@ class StudioBatchRunner @Inject constructor(
                 continue
             }
             write(q)
+            // A chapter that translated a page is the progress a refusal is waited out for: the count starts again, so
+            // a batch that is making headway is never stopped by refusals from hours ago.
+            if (end.done > 0) refusals = 0
             if (end.phase == RunPhase.CANCELLED) break
             // A chapter that went wrong on its own content (a page that cannot be decoded, a reply the engine could not
             // read) is recorded and the batch carries on with the next one, which is what the user asked for. A failure
@@ -979,7 +1007,14 @@ class StudioBatchRunner @Inject constructor(
                 if (failure != null && StudioTranslator.stopsTheRun(failure)) {
                     // The chapters behind this one are not abandoned: the whole remainder goes on the problem list as
                     // one entry that can be started again, so fixing the key or the connection brings them back.
-                    recordStopped(q.items.drop(index).map { it.chapterId }, ProblemKind.RUN_STOPPED, failure::class.simpleName.orEmpty())
+                    val left = q.items.drop(index).map { it.chapterId }
+                    recordStopped(left, ProblemKind.RUN_STOPPED, failure::class.simpleName.orEmpty())
+                    // A provider that refused is waited out twice before he is asked to press anything. Nothing else
+                    // is: a bad reply, a save that could not write and three pages failing in a row fail the same way
+                    // again, and a retry of those spends his money to reproduce a known red.
+                    if (failure is EngineFailure.QuotaExceeded || failure is EngineFailure.RateLimited) {
+                        scheduleAutoRetry(left)
+                    }
                     break
                 }
                 if (end.failedPages > 0) {
@@ -1074,6 +1109,39 @@ class StudioBatchRunner @Inject constructor(
         )
         // One record per chapter: a chapter that fails again replaces what was said about it before.
         settings.addProblem(problem) { it.chapterId == chapterId }
+    }
+
+    /**
+     * Waits out a provider refusal, then carries the same batch on: 60 seconds, then 240, then nothing.
+     *
+     * The wait is a countdown the sheet draws, and stopping it leaves the problem row he already has. It carries on the
+     * batch rather than starting one - the same queue, folder, sources and gate answers - so the pages already done are
+     * skipped and nothing is paid for twice.
+     */
+    private fun scheduleAutoRetry(chapterIds: List<Long>) {
+        if (chapterIds.isEmpty()) return
+        // Two waits, then he decides: a third refusal is not a blip.
+        val seconds = AUTO_RETRY_SECONDS.getOrNull(refusals) ?: return
+        refusals++
+        autoRetryJob?.cancel()
+        autoRetryJob = scope.launch {
+            val until = now() + seconds * 1000L
+            while (true) {
+                val left = ((until - now()) / 1000L).toInt()
+                _autoRetry.value = AutoRetry(refusals, left.coerceAtLeast(0), chapterIds)
+                if (left <= 0) break
+                delay(250)
+            }
+            _autoRetry.value = null
+            carryOn(chapterIds)
+        }
+    }
+
+    /** Stops the wait and leaves the batch where it is: the problem row is still there, with Try again on it. */
+    fun cancelAutoRetry() {
+        autoRetryJob?.cancel()
+        autoRetryJob = null
+        _autoRetry.value = null
     }
 
     /**
@@ -1253,6 +1321,9 @@ class StudioBatchRunner @Inject constructor(
     }
 
     private companion object {
+        /** The waits before a refused batch carries on by itself. Two of them, then the row he presses. */
+        val AUTO_RETRY_SECONDS = listOf(60, 240)
+
         const val TAG = "StudioBatchRunner"
     }
 }
