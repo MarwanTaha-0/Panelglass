@@ -630,6 +630,19 @@ class StudioRepository @Inject constructor(
         }
     }
 
+    /**
+     * This bubble's box was traced and nothing better than the box came out: the shape is kept as it is and tagged, so
+     * the page is not cleaned again on every open for a balloon that will never trace. Same guard as
+     * [applyTracedBalloon]: an outline or a shape someone changed meanwhile wins.
+     */
+    suspend fun markBalloonTraced(id: Long, input: List<Pt>) = db.withTransaction {
+        val current = dao.bubble(id) ?: return@withTransaction
+        val region = current.region ?: return@withTransaction
+        if (current.polygon == input && !region.preserveStudioPolygon) {
+            dao.updateBubble(current.copy(region = region.copy(preserveStudioPolygon = true)))
+        }
+    }
+
     /** A clean image made from an older SFX replacement set must not be marked current. */
     suspend fun markCleanIfSfxUnchanged(pageId: Long, replacedEffects: Set<Long>): Boolean = db.withTransaction {
         val page = dao.page(pageId) ?: return@withTransaction true

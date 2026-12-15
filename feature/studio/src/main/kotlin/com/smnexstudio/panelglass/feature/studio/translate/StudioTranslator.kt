@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.feature.studio.translate
 
 import com.smnexstudio.panelglass.core.render.BalloonFit
+import com.smnexstudio.panelglass.core.render.PageCleaner
 import com.smnexstudio.panelglass.core.ocr.UnreadableCrops
 import kotlinx.coroutines.withContext
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
@@ -14,6 +15,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import com.smnexstudio.panelglass.core.engine.EngineResolution
 import com.smnexstudio.panelglass.core.engine.EngineResolver
+import com.smnexstudio.panelglass.core.model.BrushMode
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.ContextPair
 import com.smnexstudio.panelglass.core.model.EngineException
@@ -646,8 +648,12 @@ class StudioTranslator @Inject constructor(
         // a whole page back out as PNG costs seconds for a layer that would be the original again; copying its bytes is
         // exact and takes a moment. Every page of a chapter with no detected text takes this way out.
         val nothingToRemove = withContext(Dispatchers.IO) {
-            repo.bubbleList(page.id).isEmpty() &&
-                StrokeStore.read(repo.files.file(StudioFiles.layer(page.file, StudioFiles.STROKES))).isEmpty()
+            // The cleaner's own test, not "no bubbles": a page whose bubbles are all dismissed, or sound effects set
+            // to Keep, or shapes too small to hold a region, comes out of the pass as the original pixel for pixel.
+            // A stroke that brings the original back has nothing to bring back when nothing was taken away.
+            repo.bubbleList(page.id).none { PageCleaner.cleansable(it) } &&
+                StrokeStore.read(repo.files.file(StudioFiles.layer(page.file, StudioFiles.STROKES)))
+                    .none { it.mode != BrushMode.RESTORE }
         }
         if (nothingToRemove) return copyOriginalAsClean(page)
         val loaded = loadPage(repo.files.file(page.file), settings.current().pagePixelBudget) ?: return UNREADABLE_PAGE
@@ -744,13 +750,21 @@ class StudioTranslator @Inject constructor(
             val bt = (b.polygon.maxOf { it.y } * scale).toInt().coerceIn(t + 1, bitmap.height)
             val w = r - l
             val h = bt - t
-            if (w < 8 || h < 8) continue
+            // A bubble whose box is all the shape there is keeps its box, and says so: without the marker every open
+            // of the page reads it as still to trace and cleans the whole page again for it.
+            if (w < 8 || h < 8) { repo.markBalloonTraced(b.id, b.polygon); continue }
             // A bubble that big, on a phone already holding a page, a model and a clean layer, can run out of
             // memory: that one bubble keeps its box and the page's clean layer is still made.
-            val px = try { IntArray(w * h) } catch (e: OutOfMemoryError) { continue }
+            val px = try { IntArray(w * h) } catch (e: OutOfMemoryError) { repo.markBalloonTraced(b.id, b.polygon); continue }
             bitmap.getPixels(px, 0, w, l, t, w, h)
-            val outline = BalloonFit.outline(px, w, h) ?: continue
-            val polygon = outline.map { (x, y) -> Pt((x + l) / scale, (y + t) / scale) }
+            val outline = BalloonFit.outline(px, w, h)
+            val polygon = outline?.map { (x, y) -> Pt((x + l) / scale, (y + t) / scale) }
+            if (polygon == null || isBox(polygon)) {
+                // No paper found, or a balloon that is a rectangle: the box is the shape, and tracing it again would
+                // find the same thing.
+                repo.markBalloonTraced(b.id, b.polygon)
+                continue
+            }
             repo.applyTracedBalloon(b.id, b.polygon, polygon)
         }
     }

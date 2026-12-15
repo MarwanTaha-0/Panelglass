@@ -696,6 +696,62 @@ class StudioTranslatorTest {
         assertEquals(true, repo.bubble(rect.id)?.region?.preserveStudioPolygon)
     }
 
+    /**
+     * A page with nothing to clean is not cleaned: bubbles the cleaner leaves alone (dismissed here) and no cleaning
+     * stroke mean the pass would hand back the original, so the original's own bytes become the layer.
+     */
+    @Test fun aPageWithNothingToCleanCopiesTheOriginal() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val t = translator()
+        t.run(ch)
+        val p = pages(ch).single()
+        bubbles(p).forEach { repo.updateBubble(it.copy(ignored = true)) }
+        repo.updatePage(repo.getPage(p.id)!!.let { it.copy(stages = StageRules.afterCleanInputChange(it.stages)) })
+        stages.cleaned.clear()
+
+        assertTrue(t.cleanPage(p.id))
+        assertTrue("the cleaner never runs over a page with nothing to remove", stages.cleaned.isEmpty())
+        assertEquals(
+            "the layer is the original, byte for byte",
+            repo.files.file(p.file).readBytes().toList(), repo.files.file(StudioFiles.layer(p.file, StudioFiles.CLEAN)).readBytes().toList(),
+        )
+        assertTrue(StudioStage.CLEANED in repo.getPage(p.id)!!.stages)
+    }
+
+    /**
+     * A balloon whose paper never turns up keeps its box, and says so. Without the marker the page read as still to
+     * trace on every open, and was cleaned from scratch again for a balloon that will never trace.
+     */
+    @Test fun aBubbleTooSmallToTraceIsMarkedSoThePageIsNotCleanedAgain() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val t = translator()
+        t.run(ch)
+        val p = pages(ch).single()
+        val tiny = bubbles(p).first().let { it.copy(polygon = StudioTranslator.rect(IntRect(10, 10, 14, 14))) }
+        repo.updateBubble(tiny)
+        repo.updatePage(repo.getPage(p.id)!!.let { it.copy(stages = StageRules.afterCleanInputChange(it.stages)) })
+        assertTrue("a detected rectangle starts out eligible", mayTraceBalloon(repo.bubble(tiny.id)!!))
+
+        assertTrue(t.cleanPage(p.id))
+        assertFalse("the page is not cleaned again for this bubble", mayTraceBalloon(repo.bubble(tiny.id)!!))
+        assertEquals(StudioTranslator.rect(IntRect(10, 10, 14, 14)), repo.bubble(tiny.id)?.polygon)
+    }
+
+    /** The marker goes on the shape that was traced, never on a shape someone changed while the trace ran. */
+    @Test fun theTracedMarkerDoesNotOverwriteALaterEdit() = runBlocking<Unit> {
+        val ch = chapter(1)
+        translator().run(ch)
+        val p = pages(ch).single()
+        val b = bubbles(p).first()
+        val box = StudioTranslator.rect(IntRect(10, 10, 90, 60))
+        val drawn = StudioTranslator.rect(IntRect(5, 5, 40, 40))
+        repo.updateBubble(b.copy(polygon = drawn))
+        repo.markBalloonTraced(b.id, box)
+        assertFalse("the drawn shape is not tagged by a trace of the box it replaced", repo.bubble(b.id)!!.region?.preserveStudioPolygon == true)
+        repo.markBalloonTraced(b.id, drawn)
+        assertTrue(repo.bubble(b.id)!!.region?.preserveStudioPolygon == true)
+    }
+
     @Test fun cleaningAPageUsesItsBubblesAndStrokes() = runBlocking {
         val ch = chapter(1)
         val t = translator()

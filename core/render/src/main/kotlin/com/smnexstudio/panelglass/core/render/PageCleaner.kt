@@ -83,8 +83,7 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
     }
 
     /** Dismissed bubbles and sound effects not set to Replace keep their original pixels. */
-    fun cleans(b: Bubble): Boolean =
-        !b.ignored && b.polygon.size >= 3 && (b.kind != RegionKind.SFX || b.replacesSfxArt)
+    fun cleans(b: Bubble): Boolean = cleansable(b)
 
     private fun cleanBubble(out: Raster, b: Bubble) {
         val poly = b.polygon
@@ -218,6 +217,14 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
         const val LAMA_GROW = 3
         /** A sound effect's mask grows by this share of its glyph size (its outline is about that thick). */
         const val SFX_GROW_OF_GLYPH = 0.2f
+
+        /**
+         * Whether [clean] touches this bubble at all: a dismissed bubble, a shape too small to hold a region and a
+         * sound effect not set to Replace all keep their original pixels. A page where nothing passes this test has
+         * nothing to clean, and the caller can copy the original instead of decoding and rebuilding it.
+         */
+        fun cleansable(b: Bubble): Boolean =
+            !b.ignored && b.polygon.size >= 3 && (b.kind != RegionKind.SFX || b.replacesSfxArt)
     }
 }
 
