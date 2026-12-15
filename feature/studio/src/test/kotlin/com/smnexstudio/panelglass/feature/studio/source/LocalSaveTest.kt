@@ -35,9 +35,11 @@ class LocalSaveTest {
     @Test
     fun aCoverIsWrittenOnlyIntoAFolderThisSaveMakes() = runBlocking<Unit> {
         val (save, root) = rig()
-        // A series folder this save made first, with the first page Mihon borrows as its cover.
-        save.chapter("Solo Leveling", chapter(1f, "Chapter 1"), listOf("001.jpg")) { _, out -> out.write("first".toByteArray()) }
-        val series = File(root, "local/Solo Leveling")
+        // A series folder that was already there, made by hand: its first chapter's first page is the cover Mihon
+        // borrows. Nothing here is this save's work, so nothing here is this save's to add to.
+        val series = File(root, "local/Solo Leveling").apply { mkdirs() }
+        File(series, "Chapter 1").mkdirs()
+        File(series, "Chapter 1/001.jpg").writeText("first")
         File(series, "cover.jpg").writeText("first")
         assertEquals(BatchPreflight.CoverState.BORROWED_FIRST_PAGE, save.destination("Solo Leveling")?.cover)
         val written = save.cover("Solo Leveling", "cover.jpg", "chosen".toByteArray())
