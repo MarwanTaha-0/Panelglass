@@ -148,7 +148,7 @@ object StudioFonts {
         if (f.isSystem) return true
         f.res?.let { return RES.containsKey(it) }
         val file = f.files["regular"] ?: f.files.values.firstOrNull() ?: return false
-        if (file.startsWith(PREVIEW_DIR)) return false
+        if (file.startsWith(FontEntry.PREVIEW_DIR)) return false
         if (f.isUser) return File(userDir ?: return false, file).isFile
         val ctx = context ?: return false
         return runCatching { ctx.assets.open("fonts/$file").close() }.isSuccess
@@ -341,7 +341,7 @@ object StudioFonts {
             val o = fonts.getJSONObject(i)
             val files = o.optJSONObject("files")?.let { fo ->
                 fo.keys().asSequence().associateWith { fo.getString(it) }
-            }.orEmpty().filterValues { !it.startsWith(PREVIEW_DIR) }
+            }.orEmpty().filterValues { !it.startsWith(FontEntry.PREVIEW_DIR) }
             FontEntry(
                 id = FontEntry.CAT + o.getString("id"),
                 name = o.getString("name"),
