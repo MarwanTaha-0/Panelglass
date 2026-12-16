@@ -29,7 +29,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smnexstudio.panelglass.core.model.EngineId
-import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.ModelState
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.ui.AppLocale
@@ -58,7 +57,7 @@ internal fun SettingsHub(
     val storage by vm.storage.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val focus = LocalFocusManager.current
-    val hits = if (query.isBlank()) emptyList() else searchSettings(query, settingsIndex(vm, s))
+    val hits = if (query.isBlank()) emptyList() else searchSettings(query, settingsIndex(vm))
     val downloading = (vm.modelStates.values.map { it.collectAsStateWithLifecycle().value } +
         vm.mangaOcrState.collectAsStateWithLifecycle().value + vm.lamaState.collectAsStateWithLifecycle().value)
         .any { it is ModelState.Downloading }
@@ -163,7 +162,7 @@ internal fun pageTitle(page: SettingsPage): String = when (page) {
 
 /** Everything the hub's search can find: each page's title and the rows on it, in the UI's language. */
 @Composable
-private fun settingsIndex(vm: SettingsViewModel, settings: Settings): List<SearchHit> {
+private fun settingsIndex(vm: SettingsViewModel): List<SearchHit> {
     fun hits(page: SettingsPage, labels: List<String>) = labels.map { SearchHit(page, it) }
     @Composable fun s(id: Int) = stringResource(id)
     return hits(SettingsPage.ENGINE, listOf(
@@ -177,8 +176,8 @@ private fun settingsIndex(vm: SettingsViewModel, settings: Settings): List<Searc
         )) +
         hits(SettingsPage.MODELS, listOf(
             pageTitle(SettingsPage.MODELS), s(UiR.string.qwen_backend), s(UiR.string.model_manga_ocr), s(UiR.string.model_lama),
-            s(UiR.string.packs_title), s(UiR.string.set_wifi_only),
-        ) + (if (showsCpuThreads(settings, vm.qwenAutoOnCpu)) listOf(s(UiR.string.set_cpu_threads)) else emptyList()) + vm.localModels.map { it.label }) +
+            s(UiR.string.packs_title), s(UiR.string.set_wifi_only), s(UiR.string.set_cpu_threads),
+        ) + vm.localModels.map { it.label }) +
         hits(SettingsPage.READER, listOf(
             pageTitle(SettingsPage.READER), s(UiR.string.settings_fonts), s(UiR.string.set_page_translate_into), s(UiR.string.block_ads),
             s(UiR.string.set_block_lists), s(UiR.string.settings_history), s(UiR.string.set_cache_title),

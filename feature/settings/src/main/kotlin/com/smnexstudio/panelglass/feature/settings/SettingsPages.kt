@@ -93,7 +93,6 @@ import com.smnexstudio.panelglass.core.model.QwenBackend
 import com.smnexstudio.panelglass.core.model.RunLog
 import com.smnexstudio.panelglass.core.model.SaveFormat
 import com.smnexstudio.panelglass.core.model.Settings
-import com.smnexstudio.panelglass.core.model.runsOnCpu
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.model.TranslationNotes
 import com.smnexstudio.panelglass.core.ui.ActionRow
@@ -573,11 +572,6 @@ private fun NotesEditor(saved: String, vm: SettingsViewModel) {
 
 // ---- models & downloads ----------------------------------------------------------------------
 
-internal fun showsCpuThreads(settings: Settings, qwenAutoOnCpu: Boolean): Boolean =
-    listOf(settings.readerEngineId, settings.batchEngineId).any {
-        it.isLocalLlm && settings.qwenBackend.runsOnCpu(it == EngineId.QWEN15_LOCAL && qwenAutoOnCpu)
-    }
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ModelsPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: (() -> Unit)?) {
@@ -642,13 +636,9 @@ private fun ModelsPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
             // same thing would disagree the moment he set them differently.
             CardDivider()
             QwenBackendChoice(s.qwenBackend, vm)
-            // Only while an on-device model is one of the two engines translating, and only where the CPU is the backend
-            // it runs on: a count the choice makes irrelevant is a control that does nothing. Either choice counts, the
-            // reader's and the batch's: a run on Qwen needs the count just as a page read with it does.
-            if (showsCpuThreads(s, vm.qwenAutoOnCpu)) {
-                CardDivider()
-                CpuThreadsRow(s.localCpuThreads, vm)
-            }
+            // Keep the preference visible even when no engine is currently using the CPU. The note says when it applies.
+            CardDivider()
+            CpuThreadsRow(s.localCpuThreads, vm)
         }
 
         SectionLabel(stringResource(UiR.string.set_models_reading))
@@ -700,7 +690,7 @@ private fun QwenBackendChoice(current: QwenBackend, vm: SettingsViewModel) {
 // ---- reader ----------------------------------------------------------------------------------
 
 /**
- * How many CPU threads an on-device model may use, as a row that opens a list: Automatic, then the counts the phone can
+ * How many CPU threads an on-device model may use, as a row that opens a list: Not specified, then the counts the phone can
  * actually run. It is a list rather than a segmented row because a phone with eight cores has six choices, which do not
  * fit across a phone's width.
  */
@@ -708,12 +698,12 @@ private fun QwenBackendChoice(current: QwenBackend, vm: SettingsViewModel) {
 private fun CpuThreadsRow(current: Int?, vm: SettingsViewModel) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     val cores = remember { Runtime.getRuntime().availableProcessors() }
-    val automatic = stringResource(UiR.string.set_cpu_threads_auto)
+    val unspecified = stringResource(UiR.string.set_cpu_threads_auto)
     val labels = CpuThreads.offered(cores).associateWith { count ->
-        if (count == null) automatic else numberedString(UiR.string.set_cpu_threads_count, count)
+        if (count == null) unspecified else numberedString(UiR.string.set_cpu_threads_count, count)
     }
     Column(Modifier.fillMaxWidth()) {
-        ValueRow(stringResource(UiR.string.set_cpu_threads), labels[current] ?: automatic, onClick = { choosing = true })
+        ValueRow(stringResource(UiR.string.set_cpu_threads), labels[current] ?: unspecified, onClick = { choosing = true })
         Text(
             stringResource(UiR.string.set_cpu_threads_note),
             style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft,
@@ -723,7 +713,7 @@ private fun CpuThreadsRow(current: Int?, vm: SettingsViewModel) {
     if (choosing) {
         ChoiceSheet(
             stringResource(UiR.string.set_cpu_threads), CpuThreads.offered(cores), current,
-            render = { labels[it] ?: automatic },
+            render = { labels[it] ?: unspecified },
             onPick = { vm.setLocalCpuThreads(it) },
             onDismiss = { choosing = false },
         )

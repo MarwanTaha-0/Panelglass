@@ -168,22 +168,36 @@ class SettingsScreenTest {
         eventually { shown(s(UiR.string.set_models_translation)) }
     }
 
-    @Test fun cpuThreadsSearchResultIsShownOnlyWhenTheRowIsAvailable() {
+    @Test fun cpuThreadsSearchAlwaysFindsTheModelsRow() {
         screen()
         val row = s(UiR.string.set_cpu_threads)
-        // A partial query, so the search box's own text is not the row's label: typing the whole label made the box
-        // itself match "the row's text", and the check could no longer tell the result from the field it was typed in.
-        val query = row.take(6)
-        compose.onNode(hasSetTextAction()).performTextReplacement(query)
-        eventually { shown(s(UiR.string.set_search_none, bidiIsolated(query))) }
-        assertFalse("the row is offered while the CPU backend cannot be chosen", shown(row))
-        runBlocking {
-            rig.settings.setReaderEngine(EngineId.QWEN15_LOCAL)
-            rig.settings.setQwenBackend(QwenBackend.CPU)
-        }
+        // A partial query, so the search box's own text is not the row's label.
+        compose.onNode(hasSetTextAction()).performTextReplacement(row.take(6))
         eventually { shown(row) }
-        compose.onNodeWithText(row).tap()
+        clickableWithText(row).tap()
         eventually { shown(s(UiR.string.set_models_translation)) }
+        clickableWithText(row).assertExists()
+    }
+
+    @Test fun cpuThreadsRowIsVisibleWithBothEnginesOnGoogleAndTheBackendOnGpu() {
+        runBlocking {
+            rig.settings.setReaderEngine(EngineId.GOOGLE)
+            rig.settings.setBatchEngine(EngineId.GOOGLE)
+            rig.settings.setQwenBackend(QwenBackend.GPU)
+            rig.settings.setLocalCpuThreads(null)
+        }
+        screen()
+        open(UiR.string.set_page_models)
+        eventually { shown(s(UiR.string.qwen_backend_gpu_note)) }
+        val row = clickableWithText(s(UiR.string.set_cpu_threads))
+        row.assertExists()
+        compose.onNodeWithText(s(UiR.string.set_cpu_threads_note)).assertExists()
+        val unspecified = s(UiR.string.set_cpu_threads_auto)
+        assertTrue(shown(unspecified))
+        row.tap()
+        // The background settings row also carries the current value. The option carries the value alone.
+        val unspecifiedOption = compose.onNode(hasText(unspecified) and hasClickAction() and !hasText(s(UiR.string.set_cpu_threads)))
+        eventually { runCatching { unspecifiedOption.assertExists() }.isSuccess }
     }
 
     /** The system Back during a search clears it and stays in Settings; it never leaves for another tab. */

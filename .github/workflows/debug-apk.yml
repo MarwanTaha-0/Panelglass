@@ -419,6 +419,7 @@ jobs:
           path: |
             **/build/test-results/testDebugUnitTest/**
             **/build/test-results/test/**
+            feature/settings/build/screenshots/settings-cpu-threads-ar.png
           if-no-files-found: warn
           retention-days: 14
 

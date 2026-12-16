@@ -16,11 +16,14 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.model.AppTheme
+import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.QwenBackend
 import com.smnexstudio.panelglass.core.ui.PanelglassTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -213,6 +216,28 @@ class SettingsStorageScreenshotTest {
     @Test
     @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
     fun theModelsPageIsDrawnInEnglish() = page(UiR.string.set_page_models, "settings-models-en")
+
+    /** The always-visible CPU control, even when neither engine is local and the backend is set to GPU. */
+    @Test fun cpuThreadsAreDrawnWithGoogleAndGpu() {
+        rig = SettingsRig(ApplicationProvider.getApplicationContext())
+        runBlocking {
+            rig.settings.setReaderEngine(EngineId.GOOGLE)
+            rig.settings.setBatchEngine(EngineId.GOOGLE)
+            rig.settings.setQwenBackend(QwenBackend.GPU)
+        }
+        val vm = rig.vm()
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                PanelglassTheme(AppTheme.DEFAULT) { SettingsScreen(vm = vm) }
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText(compose.activity.getString(UiR.string.set_page_models)).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        compose.onNodeWithText(compose.activity.getString(UiR.string.set_cpu_threads_note)).performScrollTo()
+        compose.waitForIdle()
+        capture("settings-cpu-threads-ar")
+    }
 
     /** The backup page in Arabic: what a backup holds, and the two ways to move it. */
     @Test
