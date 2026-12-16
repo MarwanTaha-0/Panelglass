@@ -550,7 +550,8 @@ class MihonViewModel @Inject constructor(
                 // A repeat of a picture already on the grid is not a second tile, but it can be the sharper copy of that
                 // picture: his rule is to keep the better one, so the tile it repeats is redrawn in its own place and the
                 // grid does not grow. The thumb goes with it, or the tile would show the old picture.
-                when (val offer = picker.offer(cover, print, bytes.size)) {
+                val offer = picker.offer(cover, print, bytes.size)
+                when (offer.verdict) {
                     CoverPicker.Verdict.TAKEN -> {
                         onlineCovers.value = onlineCovers.value + cover
                         onlineThumbs.value = onlineThumbs.value + (cover.catalogueId to thumb)
