@@ -1,0 +1,12 @@
+# The clean pass's pixels, recorded from the baseline commit 00fbcf84 (docs/CLEAN_PERF.md).
+# One line per page: the page's name, then the SHA-256 of its clean layer (size and every pixel).
+# CleanGoldenTest compares against this file; a hash that moves is a pixel that changed.
+balloon-flat 9b2771ccf9a5751c3eb09eb809b4ecfe2e647c76615764ada07e1896adcc8e2d
+balloon-half 8d26c80e8d8553e337d42323bde07979efdca3ea8c1f2c3017616a33433c8fd0
+free-paper 7dc1f4a045f84522bcb3bbc34f96d54c9fe2e52e7860c2446f985cf8f6539d28
+free-art 7e1ec9b4a78fd23cb6187b5835eb52559582d3cce1eec07cec2b363e25177af8
+sfx-replace df70b7f7e9aedfe9b0cc6b5de1ada124324bd7dc87e340f6108da34074b0c627
+dismissed 6706e3e490f11e3a0e8702ed94262259602783da59c24c55774a7c1a389c7e02
+tiny-shape 6706e3e490f11e3a0e8702ed94262259602783da59c24c55774a7c1a389c7e02
+strokes 302044e2c8bd856183305287f7f333940c5b7c178a999efc1b055190f94405da
+no-bubbles 6706e3e490f11e3a0e8702ed94262259602783da59c24c55774a7c1a389c7e02
