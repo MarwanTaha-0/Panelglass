@@ -3,9 +3,8 @@ package com.smnexstudio.panelglass.feature.settings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDateTime
 
-/** What Settings › Studio writes when the run's log is shared: the header, the lines, and a name to tell two apart. */
+/** What Settings › Studio writes when the run's log is shared: the header, the lines, and one file that never grows. */
 class RunLogShareTest {
 
     @Test fun theFileCarriesTheHeaderAndThenTheLinesAsTheyWereWritten() {
@@ -28,8 +27,9 @@ class RunLogShareTest {
         )
     }
 
-    @Test fun theFileNameCarriesTheMinuteItWasWritten() {
-        assertEquals("panelglass-run-2026-12-16-0645.txt", RunLogShare.fileName(LocalDateTime.of(2026, 12, 16, 6, 45)))
-        assertTrue(RunLogShare.fileName().startsWith("panelglass-run-"))
+    /** The name does not change with the clock: a second share has to replace the first, not add to it. */
+    @Test fun theNameCarriesNoTime() {
+        assertEquals("panelglass-run.txt", RunLogShare.FILE_NAME)
+        assertTrue("no digits of a date in the name", RunLogShare.FILE_NAME.none { it.isDigit() })
     }
 }
