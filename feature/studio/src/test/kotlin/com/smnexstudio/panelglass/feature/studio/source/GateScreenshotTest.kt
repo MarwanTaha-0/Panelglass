@@ -385,6 +385,53 @@ class GateScreenshotTest {
         }
     }
 
+    /**
+     * The anime badge, on the tile it belongs to.
+     *
+     * He asked for an anime catalogue beside the manga ones because its picture is sometimes the one he wants, and the two
+     * are different pictures of one series - so the tile has to say which it is. The second capture has that poster
+     * chosen, which is the case a unit test cannot judge: the tick and the badge share the top of one small picture.
+     */
+    @Test
+    fun anAnimePosterIsMarkedOnItsTile() {
+        badgeCapture("gate-cover-anime-badge", chosen = false)
+    }
+
+    @Test
+    fun theChosenAnimePosterShowsItsTickAndItsBadge() {
+        badgeCapture("gate-cover-anime-badge-chosen", chosen = true)
+    }
+
+    /** The same, in the language and the direction he reads, where both corners swap sides. */
+    @Test
+    @Config(qualifiers = "ar-rEG-ldrtl-w411dp-h914dp-xxhdpi")
+    fun theChosenAnimePosterIsMarkedInArabic() {
+        badgeCapture("gate-cover-anime-badge-ar", chosen = true)
+    }
+
+    private fun badgeCapture(name: String, chosen: Boolean) {
+        val folder = (1..3).map {
+            CoverCandidate(Uri.parse("content://mihon/cover-$it.jpg"), "Chapter $it", page = 1, chapter = "00$it")
+        }
+        val mixed = listOf(
+            OnlineCover(listOf("Solo Leveling", "Na Honjaman Level Up"), 2018, CoverService.ANILIST, "1", "https://s4.anilist.co/1.jpg"),
+            OnlineCover(listOf("Solo Leveling"), 2024, CoverService.ANILIST, "7", "https://s4.anilist.co/7.jpg", anime = true),
+            OnlineCover(listOf("Only I Level Up"), 2014, CoverService.KITSU, "2", "https://media.kitsu.app/2.jpg"),
+        )
+        val thumb = Bitmap.createBitmap(60, 90, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFB9C4D6.toInt()) }
+        captureAboveTheBar(name) {
+            GateSheetBody(
+                questions = listOf(BatchPreflight.Question.CoverChoice(6)),
+                covers = folder,
+                online = mixed,
+                onlineThumbs = mixed.associate { it.catalogueId to thumb },
+                onlineAsked = true,
+                onlineQuery = "Solo Leveling",
+                chosenCover = if (chosen) CoverPick.FromCatalogue(mixed[1]) else null,
+            )
+        }
+    }
+
     @Test
     fun theCoverQuestionWithNothingPickedIsDrawn() {
         val covers = (1..6).map { CoverCandidate(Uri.parse("content://mihon/cover-$it.jpg"), "Chapter $it") }
