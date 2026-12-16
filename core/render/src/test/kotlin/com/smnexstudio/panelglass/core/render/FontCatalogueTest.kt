@@ -60,12 +60,12 @@ class FontCatalogueTest {
             id = "cat:not_downloaded", name = "Not downloaded", role = FontRole.DIALOGUE, tags = emptyList(),
             scripts = setOf("arabic"), preview = "preview/not_downloaded.dialogue.ttf",
         )
-        assertTrue(!StudioFonts.canLetter(previewOnly), "an entry with no lettering file was allowed to letter a page")
+        assertFalse("an entry with no lettering file was allowed to letter a page", StudioFonts.canLetter(previewOnly))
         val smuggled = previewOnly.copy(files = mapOf("regular" to "preview/not_downloaded.dialogue.ttf"))
-        assertTrue(!StudioFonts.canLetter(smuggled), "a preview path in files was allowed to letter a page")
+        assertFalse("a preview path in files was allowed to letter a page", StudioFonts.canLetter(smuggled))
         assertTrue(
-            StudioFonts.canLetter(FontEntry("sys:sans", "Sans", FontRole.DIALOGUE, emptyList(), setOf("latin"))),
             "the phone's own font was refused, which would leave the fallback chain with nothing",
+            StudioFonts.canLetter(FontEntry("sys:sans", "Sans", FontRole.DIALOGUE, emptyList(), setOf("latin"))),
         )
     }
 
@@ -74,7 +74,7 @@ class FontCatalogueTest {
             """{"fonts":[{"id":"sneaky","name":"Sneaky","role":"dialogue","scripts":["arabic"],""" +
                 """"preview":"preview/sneaky.dialogue.ttf","files":{"regular":"preview/sneaky.dialogue.ttf"}}]}""",
         )
-        assertEquals(emptyMap<String, String>(), parsed.single().files, "a preview survived into the lettering files")
+        assertEquals("a preview survived into the lettering files", emptyMap<String, String>(), parsed.single().files)
         assertEquals("preview/sneaky.dialogue.ttf", parsed.single().preview)
     }
 
