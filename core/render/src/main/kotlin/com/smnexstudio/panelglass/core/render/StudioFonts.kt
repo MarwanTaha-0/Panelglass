@@ -34,11 +34,23 @@ data class FontEntry(
     val variation: String? = null,
     /** How a variable font draws bold, when it has no bold file. */
     val boldVariation: String? = null,
+    /**
+     * The sample the font picker draws this family with: an asset under `fonts/preview/`, and **never** a lettering file.
+     *
+     * A preview is a subset of the real font - only the letters of one sample sentence - so drawing a page with it does not
+     * fail: the sentence renders and every other glyph falls through to the system font, glyph by glyph, with nothing
+     * anywhere to say the page was not lettered in the face he picked. Keeping the two in separate fields is what makes
+     * that impossible to do by accident, and [files] is what the lettering path may read.
+     */
+    val preview: String? = null,
 ) {
     val isUser: Boolean get() = id.startsWith(USER)
     val isSystem: Boolean get() = id.startsWith(SYS)
 
     companion object {
+        /** Where the picker's sample subsets live, under `assets/fonts/`. Never a lettering file. */
+        const val PREVIEW_DIR = "preview/"
+
         const val CAT = "cat:"
         const val USER = "user:"
         const val SYS = "sys:"
@@ -109,8 +121,38 @@ object StudioFonts {
      * not known to be unusable, else the language's default for the role, else the phone's sans. A caller that has to
      * know what a face can draw (the reader's sound effects) asks here rather than guessing from the id.
      */
-    fun entryFor(id: String?, tgt: Lang, role: FontRole): FontEntry? =
-        find(id)?.takeIf { it.id !in broken } ?: find(defaultFor(tgt, role)) ?: system.firstOrNull()
+    fun entryFor(id: String?, tgt: Lang, role: FontRole): FontEntry? {
+        val wanted = find(id)?.takeIf { it.id !in broken && canLetter(it) }
+        if (wanted != null) return wanted
+        val fallback = find(defaultFor(tgt, role))?.takeIf { it.id !in broken && canLetter(it) }
+        return fallback ?: system.firstOrNull()
+    }
+
+    /**
+     * The entry as the font list and the picker know it: always answered, whether or not its file is on the phone.
+     *
+     * A row for a family he has not downloaded still has to draw - its preview, its name, its size - and [entryFor] is the
+     * lettering path, which answers nothing usable without a file. The two questions are different ones and this is the
+     * difference between them.
+     */
+    fun entry(id: String?): FontEntry? = find(id)
+
+    /**
+     * Whether this entry can letter a page at all: its lettering file is on the phone, or it is a font the system draws.
+     *
+     * This is the wall around the previews. A preview is a subset that would draw its own sentence and let every other
+     * glyph fall through to the system font, so an entry that has only a preview is not a font that can letter - it is a
+     * row in the picker.
+     */
+    fun canLetter(f: FontEntry): Boolean {
+        if (f.isSystem) return true
+        f.res?.let { return RES.containsKey(it) }
+        val file = f.files["regular"] ?: f.files.values.firstOrNull() ?: return false
+        if (file.startsWith(PREVIEW_DIR)) return false
+        if (f.isUser) return File(userDir ?: return false, file).isFile
+        val ctx = context ?: return false
+        return runCatching { ctx.assets.open("fonts/$file").close() }.isSuccess
+    }
 
     /** The catalogue script [tgt] is written in. */
     fun scriptOf(tgt: Lang): String = when (tgt) {
@@ -297,7 +339,9 @@ object StudioFonts {
         val fonts = JSONObject(json).getJSONArray("fonts")
         return (0 until fonts.length()).map { i ->
             val o = fonts.getJSONObject(i)
-            val files = o.optJSONObject("files")?.let { fo -> fo.keys().asSequence().associateWith { fo.getString(it) } }.orEmpty()
+            val files = o.optJSONObject("files")?.let { fo ->
+                fo.keys().asSequence().associateWith { fo.getString(it) }
+            }.orEmpty().filterValues { !it.startsWith(PREVIEW_DIR) }
             FontEntry(
                 id = FontEntry.CAT + o.getString("id"),
                 name = o.getString("name"),
@@ -309,6 +353,7 @@ object StudioFonts {
                 res = o.optString("res").ifEmpty { null },
                 variation = o.optString("variation").ifEmpty { null },
                 boldVariation = o.optString("boldVariation").ifEmpty { null },
+                preview = o.optString("preview").ifEmpty { null },
             )
         }
     }

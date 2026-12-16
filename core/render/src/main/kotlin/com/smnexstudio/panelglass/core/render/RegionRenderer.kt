@@ -520,7 +520,8 @@ object Fonts {
      * comic's lettering reads as a mistake and an empty box reads worse, so an effect this answers no to is left as
      * drawn rather than erased for something the face cannot write.
      */
-    fun canLetter(face: FontEntry?, tgt: Lang): Boolean = face != null && StudioFonts.fits(face, tgt)
+    fun canLetter(face: FontEntry?, tgt: Lang): Boolean =
+        face != null && StudioFonts.canLetter(face) && StudioFonts.fits(face, tgt)
 
     /** The face an effect in [tgt] is lettered with. */
     fun sfx(tgt: Lang, id: String? = null): Typeface =

@@ -37,6 +37,47 @@ class FontCatalogueTest {
         }
     }
 
+    /**
+     * The wall around the previews, before there are any previews.
+     *
+     * A preview is a subset of a font: it draws its own sample sentence and lets every other glyph fall through to the
+     * system font, silently. These three assertions are what stops one ever reaching a page - no lettering file may name a
+     * preview, an entry with only a preview cannot letter, and the catalogue cannot smuggle a preview path into `files`.
+     */
+    @Test fun noLetteringFileIsAPreview() {
+        for (entry in entries) {
+            for ((style, file) in entry.files) {
+                assertTrue(
+                    "the lettering file for ${entry.id}/$style is $file, which is a preview",
+                    !file.startsWith(FontEntry.PREVIEW_DIR),
+                )
+            }
+        }
+    }
+
+    @Test fun anEntryWithOnlyAPreviewCannotLetter() {
+        val previewOnly = FontEntry(
+            id = "cat:not_downloaded", name = "Not downloaded", role = FontRole.DIALOGUE, tags = emptyList(),
+            scripts = setOf("arabic"), preview = "preview/not_downloaded.dialogue.ttf",
+        )
+        assertTrue(!StudioFonts.canLetter(previewOnly), "an entry with no lettering file was allowed to letter a page")
+        val smuggled = previewOnly.copy(files = mapOf("regular" to "preview/not_downloaded.dialogue.ttf"))
+        assertTrue(!StudioFonts.canLetter(smuggled), "a preview path in files was allowed to letter a page")
+        assertTrue(
+            StudioFonts.canLetter(FontEntry("sys:sans", "Sans", FontRole.DIALOGUE, emptyList(), setOf("latin"))),
+            "the phone's own font was refused, which would leave the fallback chain with nothing",
+        )
+    }
+
+    @Test fun theCatalogueCannotPutAPreviewInTheLetteringPath() {
+        val parsed = StudioFonts.parse(
+            """{"fonts":[{"id":"sneaky","name":"Sneaky","role":"dialogue","scripts":["arabic"],""" +
+                """"preview":"preview/sneaky.dialogue.ttf","files":{"regular":"preview/sneaky.dialogue.ttf"}}]}""",
+        )
+        assertEquals(emptyMap<String, String>(), parsed.single().files, "a preview survived into the lettering files")
+        assertEquals("preview/sneaky.dialogue.ttf", parsed.single().preview)
+    }
+
     @Test fun everyLanguageDefaultDrawsItsScript() {
         for (lang in Lang.entries) for (role in listOf(FontRole.DIALOGUE, FontRole.SFX)) {
             val id = StudioFonts.defaultId(lang, role)
