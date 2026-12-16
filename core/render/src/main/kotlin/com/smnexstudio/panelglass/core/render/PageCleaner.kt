@@ -209,16 +209,20 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
      */
     private fun lama(out: Raster, crop: Raster, cropRect: IntRect, poly: List<com.smnexstudio.panelglass.core.model.Pt>, result: EraseResult, growBy: Int): Boolean {
         val mask = GlyphMask.empty(0, 0, crop.width, crop.height)
+        // Which pixels of the crop lie inside the shape, worked out once: both passes below need it, and it is the same
+        // question about the same polygon - asking it twice was two polygon tests per pixel of every filled bubble.
+        val inside = BooleanArray(crop.width * crop.height)
         var any = false
         for (y in 0 until crop.height) for (x in 0 until crop.width) {
-            val inside = PolygonFit.contains(poly, cropRect.left + x + 0.5f, cropRect.top + y + 0.5f)
-            if (inside && (!result.erased || result.raster[x, y] != crop[x, y])) { mask.set(x, y, true); any = true }
+            val within = PolygonFit.contains(poly, cropRect.left + x + 0.5f, cropRect.top + y + 0.5f)
+            inside[y * crop.width + x] = within
+            if (within && (!result.erased || result.raster[x, y] != crop[x, y])) { mask.set(x, y, true); any = true }
         }
         if (!any) return false
         val grown = grow(mask, growBy)
         // Grown pixels stay inside the polygon too.
         for (y in 0 until crop.height) for (x in 0 until crop.width) {
-            if (grown[x, y] && !PolygonFit.contains(poly, cropRect.left + x + 0.5f, cropRect.top + y + 0.5f)) grown.set(x, y, false)
+            if (grown[x, y] && !inside[y * crop.width + x]) grown.set(x, y, false)
         }
         val work = crop.copy()
         if (!inpainter.inpaint(work, grown)) return false
@@ -226,13 +230,29 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
         return true
     }
 
-    /** [m] dilated by [r] pixels (a square neighbourhood). */
-    private fun grow(m: GlyphMask, r: Int): GlyphMask {
+    /**
+     * [m] dilated by [r] pixels (a square neighbourhood), a row at a time and then a column at a time.
+     *
+     * A square of side 2r+1 is the same dilation applied along x and then along y, and doing it that way costs 2(2r+1)
+     * writes per set pixel instead of (2r+1)^2 - 7 and 14 against 49 at the 3 px the balloon path grows by. The set of
+     * pixels it marks is the same set: every pixel within r in both axes is reached either way.
+     */
+    internal fun grow(m: GlyphMask, r: Int): GlyphMask {
+        if (r <= 0) return m
+        val rows = GlyphMask.empty(0, 0, m.width, m.height)
+        for (y in 0 until m.height) for (x in 0 until m.width) {
+            if (!m[x, y]) continue
+            for (dx in -r..r) {
+                val nx = x + dx
+                if (nx in 0 until m.width) rows.set(nx, y, true)
+            }
+        }
         val g = GlyphMask.empty(0, 0, m.width, m.height)
-        for (y in 0 until m.height) for (x in 0 until m.width) if (m[x, y]) {
-            for (dy in -r..r) for (dx in -r..r) {
-                val nx = x + dx; val ny = y + dy
-                if (nx in 0 until m.width && ny in 0 until m.height) g.set(nx, ny, true)
+        for (y in 0 until rows.height) for (x in 0 until rows.width) {
+            if (!rows[x, y]) continue
+            for (dy in -r..r) {
+                val ny = y + dy
+                if (ny in 0 until rows.height) g.set(x, ny, true)
             }
         }
         return g
