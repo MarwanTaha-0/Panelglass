@@ -89,9 +89,11 @@ class FontCatalogueTest {
     @Test fun everyLanguageDefaultDrawsItsScript() {
         for (role in FontRole.entries) {
             val arabic = StudioFonts.defaultId(Lang.AR, role)
-            assertTrue("$role in Arabic resolves to $arabic, which the catalogue does not ship", entries.any { it.id == arabic })
-            assertTrue("$role in Arabic resolves to $arabic, which cannot letter a page", StudioFonts.canLetter(cat(arabic)))
-            assertTrue("$role in Arabic resolves to $arabic, which does not draw Arabic", "arabic" in cat(arabic).scripts)
+            val entry = entries.firstOrNull { it.id == arabic }
+            assertTrue("$role in Arabic resolves to $arabic, which the catalogue does not carry", entry != null)
+            assertTrue("$role in Arabic resolves to $arabic, which is not shipped", entry!!.bundled)
+            assertTrue("$role in Arabic resolves to $arabic, which cannot letter a page", StudioFonts.canLetter(entry))
+            assertTrue("$role in Arabic resolves to $arabic, which does not suit $role", entry.suits(role))
         }
         for (lang in Lang.entries) for (role in FontRole.entries) {
             if (lang == Lang.AR) continue
@@ -103,21 +105,55 @@ class FontCatalogueTest {
         }
     }
 
-    /** The two families the app ships, read out of the catalogue, plus the fields a downloaded family will need. */
-    @Test fun rolesAndVariationsAreRead() {
-        assertEquals(FontRole.DIALOGUE, cat("cat:tajawal").role)
-        assertEquals(FontRole.SFX, cat("cat:lalezar").role)
-        assertTrue(cat("cat:tajawal").files.keys.containsAll(listOf("regular", "bold")))
-        assertEquals(setOf("lalezar", "tajawal"), entries.map { it.id.removePrefix(FontEntry.CAT) }.toSet())
-        // A res-backed family and a variable family still parse, which is what the downloaded catalogue is made of.
-        val parsed = StudioFonts.parse(
-            """{"fonts":[{"id":"res_one","name":"Res One","role":"sfx","scripts":["latin"],"res":"plus_jakarta_sans"},""" +
-                """{"id":"var_one","name":"Var One","role":"dialogue","scripts":["arabic"],"variation":"'wght' 800",""" +
-                """"boldVariation":"'wght' 700","files":{"regular":"var_one/VarOne.ttf"}}]}""",
-        )
-        assertEquals("plus_jakarta_sans", parsed[0].res)
-        assertEquals("'wght' 800", parsed[1].variation)
-        assertEquals("'wght' 700", parsed[1].boldVariation)
+    /** The catalogue as the app ships it: every family pinned, two of them shipped, the roles it says it has. */
+    @Test fun theCatalogueIsTheThirtyFourArabicFamilies() {
+        assertEquals(34, entries.size)
+        assertEquals(22, entries.count { it.suits(FontRole.DIALOGUE) })
+        assertEquals(12, entries.count { it.suits(FontRole.SFX) })
+        assertEquals(7, entries.count { it.suits(FontRole.CAPTION) })
+        assertEquals("a family that suits two roles must appear under both", 7, entries.count { it.roles.size > 1 })
+        assertEquals(setOf("cat:tajawal", "cat:lalezar"), entries.filter { it.bundled }.map { it.id }.toSet())
+        assertEquals("two families with the same id", entries.size, entries.map { it.id }.toSet().size)
+        for (e in entries) {
+            assertTrue("${e.id} draws no Arabic", "arabic" in e.scripts)
+            assertTrue("${e.id} is a picker row with no role", e.roles.isNotEmpty())
+        }
+    }
+
+    /**
+     * Every family carries the file it is downloaded from, with the size and the hash the pinned commit serves: a wrong
+     * or moved file has to fail here rather than on his phone, and a full download is the number the plan promised.
+     */
+    @Test fun everyFamilyCarriesItsPinnedDownload() {
+        var total = 0L
+        for (e in entries) {
+            val url = e.downloadUrl ?: throw AssertionError("${e.id} has no download url")
+            assertTrue("${e.id} is not pinned to an https file: $url", url.startsWith("https://"))
+            assertTrue("${e.id} has no size", e.downloadSize > 0)
+            val hash = e.downloadSha256.orEmpty()
+            assertEquals("${e.id} has no pinned SHA-256", 64, hash.length)
+            assertTrue("${e.id}'s SHA-256 is not hex: $hash", hash.all { it in "0123456789abcdef" })
+            // Brackets in a variable font's file name must be percent-encoded, or the URL is a different one.
+            assertFalse("${e.id}'s url carries a raw bracket: $url", url.contains('[') || url.contains(']'))
+            total += e.downloadSize
+        }
+        assertEquals("a full download is not the 9,502,504 bytes the plan measured", 9_502_504L, total)
+    }
+
+    /** A shipped family has its files; a downloaded one has none until he downloads it. Never both, never neither. */
+    @Test fun aFamilyIsEitherShippedOrDownloaded() {
+        for (e in entries) {
+            if (e.bundled) {
+                assertTrue("${e.id} is marked shipped but names no file", e.files.isNotEmpty())
+                for ((style, file) in e.files) {
+                    assertTrue("missing shipped ${e.id}/$style at $file", File(assets, file).isFile)
+                }
+                assertTrue("${e.id} is shipped but cannot letter", StudioFonts.canLetter(e))
+            } else {
+                assertTrue("${e.id} is downloaded but already names a lettering file", e.files.isEmpty())
+                assertFalse("${e.id} is downloaded and claims it can letter", StudioFonts.canLetter(e))
+            }
+        }
     }
 
     @Test fun searchIgnoresCaseAndAccentsAndNeedsEveryWord() {

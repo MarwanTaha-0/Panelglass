@@ -43,9 +43,24 @@ data class FontEntry(
      * that impossible to do by accident, and [files] is what the lettering path may read.
      */
     val preview: String? = null,
+    /**
+     * Every role this family suits: a dialogue face, a sound-effect face, a caption face, or two of them. The picker's
+     * tabs read this, so one family can be offered for captions and for balloons without being listed twice.
+     */
+    val roles: Set<FontRole> = setOf(role),
+    /** Where the pinned file is downloaded from, null for a family that is not downloadable. */
+    val downloadUrl: String? = null,
+    /** The size that URL serves, and the SHA-256 of its bytes: what a download is checked against before it is kept. */
+    val downloadSize: Long = 0L,
+    val downloadSha256: String? = null,
+    /** Whether the app ships this family's files, so there is nothing to download. */
+    val bundled: Boolean = false,
 ) {
     val isUser: Boolean get() = id.startsWith(USER)
     val isSystem: Boolean get() = id.startsWith(SYS)
+
+    /** Whether [role]'s text may be lettered in this family. */
+    fun suits(role: FontRole): Boolean = role in roles
 
     companion object {
         /** Where the picker's sample subsets live, under `assets/fonts/`. Never a lettering file. */
@@ -319,6 +334,14 @@ object StudioFonts {
     private fun fold(s: String): String =
         java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
 
+    /** A role as the catalogue spells it, or null for a word this build does not know. */
+    private fun roleOf(word: String): FontRole? = when (word) {
+        "dialogue" -> FontRole.DIALOGUE
+        "sfx" -> FontRole.SFX
+        "caption" -> FontRole.CAPTION
+        else -> null
+    }
+
     /** The catalogue's entries (public for tests). */
     fun parse(json: String): List<FontEntry> {
         val fonts = JSONObject(json).getJSONArray("fonts")
@@ -327,10 +350,19 @@ object StudioFonts {
             val files = o.optJSONObject("files")?.let { fo ->
                 fo.keys().asSequence().associateWith { fo.getString(it) }
             }.orEmpty().filterValues { !it.startsWith(FontEntry.PREVIEW_DIR) }
+            val roles = o.optJSONArray("roles")?.let { a -> (0 until a.length()).mapNotNull { roleOf(a.getString(it)) } }.orEmpty()
+                .ifEmpty { listOfNotNull(roleOf(o.optString("role"))) }
+                .ifEmpty { listOf(FontRole.DIALOGUE) }
+            val download = o.optJSONObject("download")
             FontEntry(
                 id = FontEntry.CAT + o.getString("id"),
                 name = o.getString("name"),
-                role = when (o.optString("role")) { "sfx" -> FontRole.SFX; "caption" -> FontRole.CAPTION; else -> FontRole.DIALOGUE },
+                role = roles.first(),
+                roles = roles.toSet(),
+                downloadUrl = download?.optString("url")?.ifEmpty { null },
+                downloadSize = download?.optLong("size") ?: 0L,
+                downloadSha256 = download?.optString("sha256")?.ifEmpty { null },
+                bundled = o.optBoolean("bundled"),
                 tags = o.optJSONArray("tags")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty(),
                 scripts = o.optJSONArray("scripts")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty().toSet(),
                 licence = o.optString("licence"),

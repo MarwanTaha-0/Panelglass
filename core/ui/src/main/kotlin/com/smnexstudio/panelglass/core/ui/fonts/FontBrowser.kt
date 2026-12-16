@@ -185,9 +185,11 @@ fun FontBrowser(
         (!fitsOnly || StudioFonts.fits(f, tgt)) &&
             when (filter) {
                 FontFilter.ALL -> true
-                FontFilter.DIALOGUE -> f.role == FontRole.DIALOGUE
-                FontFilter.SFX -> f.role == FontRole.SFX
-                FontFilter.CAPTION -> f.role == FontRole.CAPTION
+                // A family may suit two roles (Amiri letters captions and balloons), so the tabs ask what it suits
+                // rather than what its one role is: a shared family appears under both, which is what the catalogue means.
+                FontFilter.DIALOGUE -> f.suits(FontRole.DIALOGUE)
+                FontFilter.SFX -> f.suits(FontRole.SFX)
+                FontFilter.CAPTION -> f.suits(FontRole.CAPTION)
                 FontFilter.FAVOURITES -> f.id in choices.favourites
                 FontFilter.MINE -> f.isUser
             } &&
