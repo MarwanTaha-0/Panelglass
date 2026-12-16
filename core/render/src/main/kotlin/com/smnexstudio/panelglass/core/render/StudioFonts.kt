@@ -61,8 +61,11 @@ data class FontEntry(
     /** The name reported by an imported font, unaffected by renaming its row. */
     val family: String = name,
 ) {
-    val download: CatalogueFontDownload? = if (bundled || downloadUrl == null || downloadSha256 == null) null else
-        runCatching { CatalogueFontDownload(id, downloadUrl, downloadSize, downloadSha256) }.getOrNull()
+    val download: CatalogueFontDownload? = run {
+        val url = downloadUrl ?: return@run null
+        val sha256 = downloadSha256 ?: return@run null
+        if (bundled) null else runCatching { CatalogueFontDownload(id, url, downloadSize, sha256) }.getOrNull()
+    }
 
     val isUser: Boolean get() = id.startsWith(USER)
     val isSystem: Boolean get() = id.startsWith(SYS)

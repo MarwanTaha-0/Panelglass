@@ -327,21 +327,22 @@ fun FontBrowser(
                 val family = if (ready != null) fontFamilyOf(ready.id, tgt, role) else
                     preview?.let { FontFamily(androidx.compose.ui.text.font.Typeface(it)) } ?: Jakarta
                 val progress = (state as? CatalogueFontState.Downloading)?.takeIf { ready == null }
-                val rowName = if (ready == null && state == CatalogueFontState.Missing && download != null) {
-                    stringResource(UiR.string.model_missing, name, westernFileSize(context, download.size))
-                } else name
+                val missing = ready == null && state == CatalogueFontState.Missing && download != null
                 val sample = when {
-                    ready != null || preview != null && state == CatalogueFontState.Missing -> StudioFonts.sample(tgt)
+                    // The model row uses the same on-device status. The font name has its own line here so longer
+                    // family names and their status remain readable on narrow phones.
+                    missing && download != null -> stringResource(UiR.string.model_missing, "", westernFileSize(context, download.size)).trim(' ', '·')
+                    ready != null -> StudioFonts.sample(tgt)
                     progress != null -> if (progress.bytes > 0 && progress.total > 0) numberedString(
                         UiR.string.set_engine_local_downloading, ((100 * progress.bytes / progress.total).coerceIn(0, 100)).toInt(),
                     ) else stringResource(UiR.string.pack_downloading)
                     state == CatalogueFontState.Failed -> stringResource(UiR.string.download_failed)
-                    (state != CatalogueFontState.Missing && !usable) || StudioFonts.isBroken(f.id) -> stringResource(UiR.string.studio_font_unusable)
+                    !usable || StudioFonts.isBroken(f.id) -> stringResource(UiR.string.studio_font_unusable)
                     else -> roleNames.getValue(f.role)
                 }
                 val fits = StudioFonts.fits(ready ?: f, tgt)
                 FontRow(
-                    rowName, family, sample, selected = (ready?.id ?: f.id) == StudioFonts.find(fontId)?.id,
+                    name, if (ready != null) family else Jakarta, sample, selected = (ready?.id ?: f.id) == StudioFonts.find(fontId)?.id,
                     fits = fits, starred = f.id in choices.favourites, onStar = { choices.onFavourite(f.id) },
                     onClick = rowClick, onLong = { details = f },
                     note = when {
@@ -351,6 +352,7 @@ fun FontBrowser(
                         else -> stringResource(UiR.string.studio_font_no_script, scriptName(StudioFonts.scriptOf(tgt)))
                     },
                     progress = progress, action = action, actionLabel = actionLabel, actionState = state,
+                    preview = if (ready == null && preview != null) StudioFonts.sample(tgt) to family else null,
                 )
             }
             if (shown.isEmpty()) item(key = "none") {
@@ -440,7 +442,7 @@ private fun FontRow(
     name: String, family: FontFamily, sample: String, selected: Boolean, fits: Boolean, starred: Boolean?,
     onStar: () -> Unit, onClick: (() -> Unit)?, onLong: (() -> Unit)?, note: String?,
     progress: CatalogueFontState.Downloading? = null, action: (() -> Unit)? = null,
-    actionLabel: String? = null, actionState: CatalogueFontState? = null,
+    actionLabel: String? = null, actionState: CatalogueFontState? = null, preview: Pair<String, FontFamily>? = null,
 ) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
@@ -458,6 +460,9 @@ private fun FontRow(
                 }
             }
             Text(sample, fontFamily = if (progress == null) family else Jakarta, fontSize = 14.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            preview?.let { (line, face) ->
+                Text(line, fontFamily = face, fontSize = 14.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             if (progress != null) {
                 val fraction = if (progress.total > 0) (progress.bytes.toFloat() / progress.total).coerceIn(0f, 1f) else 0f
                 if (fraction > 0f) LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth(0.75f).height(3.dp))

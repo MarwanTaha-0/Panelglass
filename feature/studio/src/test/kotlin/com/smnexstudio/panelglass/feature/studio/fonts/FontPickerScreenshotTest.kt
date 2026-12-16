@@ -1,0 +1,90 @@
+package com.smnexstudio.panelglass.feature.studio.fonts
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
+import com.smnexstudio.panelglass.core.model.CatalogueFontState
+import com.smnexstudio.panelglass.core.model.FontRole
+import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.UserFont
+import com.smnexstudio.panelglass.core.render.StudioFonts
+import com.smnexstudio.panelglass.core.ui.fonts.FontBrowser
+import com.smnexstudio.panelglass.core.ui.fonts.FontChoices
+import com.smnexstudio.panelglass.core.ui.fonts.FontDownloads
+import com.smnexstudio.panelglass.core.ui.fonts.LocalFontDownloads
+import com.smnexstudio.panelglass.feature.studio.LocalizedFrame
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+class FontPickerScreenshotTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun theArabicPickerShowsTransferStatesAndAnExistingLocalFace() {
+        val activity = compose.activity
+        val oldDir = StudioFonts.userDir
+        StudioFonts.init(activity)
+        val temporary = File(activity.cacheDir, "font-picker-screenshot").apply { mkdirs() }
+        StudioFonts.userDir = temporary
+        val local = UserFont("user:fixture", "My Amiri", "Amiri", mapOf("regular" to "fixture.ttf"), setOf("arabic"))
+        // Use a real bundled TTF to draw the local row, with an imported family's name supplied by the test.
+        activity.assets.open("fonts/tajawal/Tajawal-Regular.ttf").use { from ->
+            File(temporary, "fixture.ttf").outputStream().use { from.copyTo(it) }
+        }
+        StudioFonts.setUserFonts(listOf(local))
+        val states = MutableStateFlow<Map<String, CatalogueFontState>>(mapOf(
+            "cat:noto_naskh_arabic" to CatalogueFontState.Downloading(42, 100),
+            "cat:scheherazade_new" to CatalogueFontState.Failed,
+        ))
+        var requested: String? = null
+        var selected: String? = null
+        val downloads = FontDownloads(states, { font, _, _ -> requested = font.id }, {})
+        try {
+            compose.setContent {
+                LocalizedFrame {
+                    CompositionLocalProvider(LocalFontDownloads provides downloads) {
+                        FontBrowser(
+                            null, Lang.AR, FontRole.DIALOGUE,
+                            FontChoices(listOf("cat:amiri", "cat:lateef", "cat:noto_naskh_arabic", "cat:scheherazade_new"), null, {}, {}),
+                            onFont = { selected = it }, onBack = {},
+                        )
+                    }
+                }
+            }
+            compose.waitForIdle()
+            val view = activity.window.decorView
+            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(bitmap))
+            File("build/screenshots").apply { mkdirs() }.resolve("studio-catalogue-picker-ar.png").outputStream()
+                .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+
+            compose.onNodeWithText("Lateef").performSemanticsAction(SemanticsActions.OnClick)
+            compose.runOnIdle {
+                assertEquals("cat:lateef", requested)
+                assertNull("the unavailable row must not apply a fallback", selected)
+            }
+            compose.onNodeWithText("Amiri").performSemanticsAction(SemanticsActions.OnClick)
+            compose.runOnIdle { assertEquals(local.id, selected) }
+        } finally {
+            StudioFonts.setUserFonts(emptyList())
+            StudioFonts.userDir = oldDir
+            temporary.deleteRecursively()
+        }
+    }
+}
