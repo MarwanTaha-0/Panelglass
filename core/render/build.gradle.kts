@@ -47,3 +47,10 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.kotlinx.coroutines.test)
 }
+
+// The clean pass's golden test prints the hash of every page it cleans, and that output is the record the speed work is
+// checked against (docs/CLEAN_PERF.md). Gradle swallows a passing test's output, so the whole point of the test - the
+// numbers - would never reach the CI log where it is read from. Shown for this module's tests only.
+tasks.withType<Test>().configureEach {
+    testLogging { showStandardStreams = true }
+}
