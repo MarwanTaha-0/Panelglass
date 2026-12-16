@@ -673,14 +673,20 @@ class StudioTranslator @Inject constructor(
         // A page with nothing to remove is its own clean layer. Decoding it, running the pass over no bubbles and writing
         // a whole page back out as PNG costs seconds for a layer that would be the original again; copying its bytes is
         // exact and takes a moment. Every page of a chapter with no detected text takes this way out.
-        val nothingToRemove = withContext(Dispatchers.IO) {
+        // The page's bubbles, read once for the whole page: the nothing-to-remove test, the tracing and the pass all
+        // work from this list. Tracing hands back the outlines it found, so the pass below sees them without the second
+        // read it used to make.
+        val savedBubbles = withContext(Dispatchers.IO) {
             // The cleaner's own test, not "no bubbles": a page whose bubbles are all dismissed, or sound effects set
             // to Keep, or shapes too small to hold a region, comes out of the pass as the original pixel for pixel.
             // A stroke that brings the original back has nothing to bring back when nothing was taken away.
-            repo.bubbleList(page.id).none { PageCleaner.cleansable(it) } &&
+            val bubbles = repo.bubbleList(page.id)
+            val keepsPixels = bubbles.none { PageCleaner.cleansable(it) } &&
                 StrokeStore.read(repo.files.file(StudioFiles.layer(page.file, StudioFiles.STROKES)))
                     .none { it.mode != BrushMode.RESTORE }
+            if (keepsPixels) null else bubbles
         }
+        val nothingToRemove = savedBubbles == null
         if (nothingToRemove) return copyOriginalAsClean(page)
         // Decoded mutable on purpose: the cleaner then writes the cleaned pixels into this very page instead of building
         // a second full-page bitmap beside it, which on a page near the phone's budget is the difference between a clean
@@ -702,13 +708,12 @@ class StudioTranslator @Inject constructor(
         val pageH = loaded.bitmap.height
         try {
             // Speech balloons still shaped as their detected box take the balloon's own outline first: fill, border,
-            // cleaning and text then all follow the bubble, not the rectangle around it. The list is read here once and
-            // the pass below reads it again on purpose: tracing has just written new outlines, and the layer has to be
-            // built from those.
+            // cleaning and text then all follow the bubble, not the rectangle around it. The list comes back with the
+            // outlines it just found, so the layer is built from those without reading the page again.
             val traceStarted = System.currentTimeMillis()
-            traceBalloons(repo.bubbleList(page.id), loaded.bitmap, loaded.scale)
+            val traced = traceBalloons(savedBubbles!!, loaded.bitmap, loaded.scale)
             traceMs = System.currentTimeMillis() - traceStarted
-            val bubbles = repo.bubbleList(page.id).map { b ->
+            val bubbles = traced.map { b ->
                 if (loaded.scale == 1f) b
                 else b.copy(polygon = b.polygon.map { Pt(it.x * loaded.scale, it.y * loaded.scale) }, region = b.region?.let { RegionScale.scale(it, loaded.scale) })
             }
@@ -801,7 +806,8 @@ class StudioTranslator @Inject constructor(
      *
      * Explicit Studio rectangles are tagged in their saved region. Older untagged rectangles cannot be distinguished.
      */
-    private suspend fun traceBalloons(bubbles: List<Bubble>, bitmap: Bitmap, scale: Float) {
+    private suspend fun traceBalloons(bubbles: List<Bubble>, bitmap: Bitmap, scale: Float): List<Bubble> {
+        var traced = bubbles
         for (b in bubbles) {
             if (!mayTraceBalloon(b)) continue
             val l = (b.polygon.minOf { it.x } * scale).toInt().coerceIn(0, bitmap.width - 1)
@@ -826,7 +832,11 @@ class StudioTranslator @Inject constructor(
                 continue
             }
             repo.applyTracedBalloon(b.id, b.polygon, polygon)
+            // The same outline the database now holds, handed back in the list so the clean layer is built from it
+            // without reading the page's bubbles a second time.
+            traced = traced.map { if (it.id == b.id) it.copy(polygon = polygon) else it }
         }
+        return traced
     }
 
     /**
