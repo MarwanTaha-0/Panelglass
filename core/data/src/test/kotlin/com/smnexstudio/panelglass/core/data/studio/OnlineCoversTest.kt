@@ -159,13 +159,14 @@ class OnlineCoversTest {
         assertEquals(1, kitsu.requestCount)
     }
 
-    @Test fun theSameTitleFromTwoCataloguesIsOneTile() = runTest {
+    @Test fun theSameTitleFromTwoCataloguesIsKeptForThePictureToDecide() = runBlocking {
         anilist.enqueue(MockResponse().setBody(anilistBody(1, title = "Solo Leveling")))
         mangaDex.enqueue(MockResponse().setBody(mangaDexBody("a", title = "solo_leveling")))
+        kitsu.enqueue(MockResponse().setBody("""{"data":[]}"""))
         val found = OnlineCovers().searchHere("Solo Leveling")
-        // The same title from two catalogues is one series, so only one of them may reach the grid.
-        assertEquals(1, found.count { CoverSearch.normalise(it.display) == "solo leveling" })
-        assertEquals(1, found.size)
+        // The name no longer decides: the same series under two catalogues' names is two tiles he may want to choose
+        // between, and what refuses a repeat is the picture (CoverPickerTest). Two different addresses here, so two.
+        assertEquals(2, found.size)
     }
 
     @Test fun theAliasIsTheCatalogsOtherNameForTheSameEntry() {

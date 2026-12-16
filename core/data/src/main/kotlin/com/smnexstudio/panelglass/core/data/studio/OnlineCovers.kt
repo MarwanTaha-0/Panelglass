@@ -286,6 +286,18 @@ class OnlineCovers @Inject constructor() {
      */
     private val remembered = ConcurrentHashMap<String, List<OnlineCover>>()
 
+    /**
+     * One print per picture address, kept for the life of the process.
+     *
+     * A second open of the same series, or "try again", asks for the same addresses again, and the print of a picture
+     * never changes: eight bytes an address buys a comparison that needs no download at all.
+     */
+    private val prints = ConcurrentHashMap<String, CoverHash.Print>()
+
+    /** The print of a picture, from the cache when it has been seen, otherwise computed from its bytes. */
+    fun coverPrint(imageUrl: String, bytes: ByteArray): CoverHash.Print? =
+        prints[imageUrl] ?: CoverHash.print(bytes)?.also { prints[imageUrl] = it }
+
     /** Up to [TILES] covers for a series: AniList, then MangaDex, then Kitsu, stopping as soon as the tiles are full. */
     suspend fun coversFor(seriesName: String, fresh: Boolean = false): CoverAnswer =
         coversFor(seriesName, ANILIST, MANGA_DEX, KITSU, fresh)
@@ -329,13 +341,14 @@ class OnlineCovers @Inject constructor() {
         }
         fun add(more: List<OnlineCover>) {
             for (cover in more) {
-                if (found.size >= TILES) return
+                if (found.size >= TILES + SPARES) return
                 val sameEntry = found.any { it.service == cover.service && it.catalogueId == cover.catalogueId }
-                // The same title from two catalogues is one series, and two tiles of it would waste a third of the grid.
-                val sameTitle = found.any { CoverSearch.normalise(it.display) == CoverSearch.normalise(cover.display) }
                 // The same picture served by two catalogues is one cover however it is named, so the address decides too.
+                // The name no longer decides anything: the same series under its romaji and its English name is two
+                // tiles he may want to choose between, and the picture - compared by the caller, once it has been
+                // decoded - is what says whether a tile is a repeat.
                 val samePicture = found.any { it.imageUrl == cover.imageUrl }
-                if (!sameEntry && !sameTitle && !samePicture) found += cover
+                if (!sameEntry && !samePicture) found += cover
             }
         }
         // The requests themselves block, so a cancelled search is not noticed while one is in flight: the check between
@@ -346,12 +359,12 @@ class OnlineCovers @Inject constructor() {
         if (found.size < TILES) add(ask { mangaDex(seriesName, mangaDexUrl) })
         kotlin.coroutines.coroutineContext.ensureActive()
         if (found.size < TILES) add(ask { kitsu(seriesName, kitsuUrl) })
-        val answer = found.take(TILES)
-        // An answer is remembered when it is complete: either the grid filled, or every catalogue that was asked answered.
-        // An answer nobody gave is not remembered - one offline minute must not read as "this series does not exist" for
-        // the rest of the process - and neither is a short answer with a catalogue missing from it, because the missing
-        // one may be the one that would have filled the grid.
-        if (answered > 0 && (found.size >= TILES || answered == asked)) {
+        val answer = found.take(TILES + SPARES)
+        // An answer is remembered when it is complete: either enough candidates arrived to fill the grid even after the
+        // repeats are dropped, or every catalogue that was asked answered. An answer nobody gave is not remembered - one
+        // offline minute must not read as "this series does not exist" for the rest of the process - and neither is a
+        // short answer with a catalogue missing from it, because the missing one may be the one that would have filled it.
+        if (answered > 0 && (found.size >= TILES + SPARES || answered == asked)) {
             remembered[CoverSearch.normalise(seriesName)] = answer
         }
         CoverAnswer(answer, asked, answered)
@@ -448,6 +461,12 @@ class OnlineCovers @Inject constructor() {
     companion object {
         /** The cover grid shows six tiles, three of them from these catalogues. */
         const val TILES = 6
+
+        /**
+         * How many candidates beyond the six are carried, so a tile dropped as a repeat of one already shown can be
+         * replaced by the next candidate instead of leaving the grid short.
+         */
+        const val SPARES = 3
 
         /**
          * How many results each catalogue is asked for. Kitsu's own ceiling is 20 per page, so this is the largest ask

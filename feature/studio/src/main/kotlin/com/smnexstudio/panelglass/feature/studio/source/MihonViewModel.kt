@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.data.studio.CoverPicker
 import com.smnexstudio.panelglass.core.data.studio.CoverSearch
 import com.smnexstudio.panelglass.core.data.studio.OnlineCover
 import com.smnexstudio.panelglass.core.data.studio.OnlineCovers
@@ -533,17 +534,25 @@ class MihonViewModel @Inject constructor(
             // series; the sheet is told which of the two happened so it never says "nothing found" for a dead network.
             onlineReached.value = answer?.reached ?: false
             val found = answer?.covers.orEmpty()
-            onlineCovers.value = found
-            // The three pictures are fetched here rather than while the grid draws: a tile that loaded its own image
-            // would hit the network on every recomposition and show nothing the first time it was looked at.
-            onlineThumbs.value = found.mapNotNull { cover ->
-                runCatching { online.image(cover.imageUrl) }.getOrNull()
-                    ?.let { bytes -> covers.bitmap(bytes, 200)?.let { cover.catalogueId to it } }
-            }.toMap()
+            // One tile at a time: each candidate is fetched, its picture printed, and the tile shown the moment it passes
+            // the repeat check. Waiting for the whole list would keep the grid empty until the slowest picture arrived, and
+            // a picture that fails to arrive leaves no hole - the next candidate takes the place.
+            val picker = CoverPicker(OnlineCovers.TILES)
+            for (cover in found) {
+                coroutineContext.ensureActive()
+                if (picker.full) break
+                if (picker.alreadyKnown(cover)) continue
+                val bytes = runCatching { online.image(cover.imageUrl) }.getOrNull() ?: continue
+                val print = online.coverPrint(cover.imageUrl, bytes)
+                val thumb = covers.bitmap(bytes, 200) ?: continue
+                if (!picker.offer(cover, print)) continue
+                onlineCovers.value = onlineCovers.value + cover
+                onlineThumbs.value = onlineThumbs.value + (cover.catalogueId to thumb)
+            }
             // The last stage: a plain image search, asked only when the catalogues gave nothing to choose from. Its
             // pictures are kept apart from the covers, because a search that matched a name has not found this series.
             coroutineContext.ensureActive()
-            onlinePictures.value = if (found.isEmpty()) {
+            onlinePictures.value = if (picker.size == 0) {
                 runCatching { online.picturesFor(series.name) }.getOrDefault(emptyList())
             } else {
                 emptyList()
