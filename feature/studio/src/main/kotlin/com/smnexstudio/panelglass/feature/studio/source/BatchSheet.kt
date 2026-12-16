@@ -1719,6 +1719,7 @@ private fun CoverService.label(): String = when (this) {
     CoverService.ANILIST -> "AniList"
     CoverService.MANGADEX -> "MangaDex"
     CoverService.KITSU -> "Kitsu"
+    CoverService.SHIKIMORI -> "Shikimori"
 }
 
 /** One question as the sentence it is; the strings carry the names, so a question never reads as a bare code. */
