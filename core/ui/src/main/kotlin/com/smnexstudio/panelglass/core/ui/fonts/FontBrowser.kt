@@ -324,7 +324,7 @@ fun FontBrowser(
                     state == CatalogueFontState.Missing || state == CatalogueFontState.Failed -> if (library != null) start else null
                     else -> null
                 }
-                val preview = remember(f) { StudioFonts.previewTypeface(f) }
+                val preview = remember(f.id, role) { StudioFonts.previewFace(f.id, role) }
                 val family = if (ready != null) fontFamilyOf(ready.id, tgt, role) else
                     preview?.let { FontFamily(androidx.compose.ui.text.font.Typeface(it)) } ?: Jakarta
                 val progress = (state as? CatalogueFontState.Downloading)?.takeIf { ready == null }

@@ -62,7 +62,7 @@ class FontCatalogueTest {
     @Test fun anEntryWithOnlyAPreviewCannotLetter() {
         val previewOnly = FontEntry(
             id = "cat:not_downloaded", name = "Not downloaded", role = FontRole.DIALOGUE, tags = emptyList(),
-            scripts = setOf("arabic"), preview = "preview/not_downloaded.dialogue.ttf",
+            scripts = setOf("arabic"), preview = mapOf(FontRole.DIALOGUE to "preview/not_downloaded.dialogue.ttf"),
         )
         assertFalse("an entry with no lettering file was allowed to letter a page", StudioFonts.canLetter(previewOnly))
         val smuggled = previewOnly.copy(files = mapOf("regular" to "preview/not_downloaded.dialogue.ttf"))
@@ -76,10 +76,30 @@ class FontCatalogueTest {
     @Test fun theCatalogueCannotPutAPreviewInTheLetteringPath() {
         val parsed = StudioFonts.parse(
             """{"fonts":[{"id":"sneaky","name":"Sneaky","role":"dialogue","scripts":["arabic"],""" +
-                """"preview":"preview/sneaky.dialogue.ttf","files":{"regular":"preview/sneaky.dialogue.ttf"}}]}""",
+                """"preview":{"dialogue":"preview/sneaky.dialogue.ttf"},"files":{"regular":"preview/sneaky.dialogue.ttf"}}]}""",
         )
         assertEquals("a preview survived into the lettering files", emptyMap<String, String>(), parsed.single().files)
-        assertEquals("preview/sneaky.dialogue.ttf", parsed.single().preview)
+        assertEquals(
+            "the parser lost the dialogue preview",
+            mapOf(FontRole.DIALOGUE to "preview/sneaky.dialogue.ttf"),
+            parsed.single().preview,
+        )
+    }
+
+    /** The previews are keyed by the role whose sentence they carry: a word this build does not know is not a role. */
+    @Test fun previewsAreReadPerRoleAndNothingElse() {
+        val parsed = StudioFonts.parse(
+            """{"fonts":[{"id":"two","name":"Two","roles":["dialogue","caption"],"scripts":["arabic"],""" +
+                """"preview":{"dialogue":"preview/two.dialogue.ttf","caption":"preview/two.caption.ttf","nonsense":"preview/two.ttf"}}]}""",
+        ).single()
+        assertEquals(
+            mapOf(FontRole.DIALOGUE to "preview/two.dialogue.ttf", FontRole.CAPTION to "preview/two.caption.ttf"),
+            parsed.preview,
+        )
+        assertEquals("a family that suits two roles lost one", setOf(FontRole.DIALOGUE, FontRole.CAPTION), parsed.roles)
+        assertTrue("a bare preview string became a preview", StudioFonts.parse(
+            """{"fonts":[{"id":"flat","name":"Flat","role":"dialogue","scripts":["arabic"],"preview":"preview/flat.ttf"}]}""",
+        ).single().preview.isEmpty())
     }
 
     /**

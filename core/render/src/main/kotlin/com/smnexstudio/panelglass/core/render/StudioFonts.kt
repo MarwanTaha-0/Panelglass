@@ -38,14 +38,18 @@ data class FontEntry(
     /** How a variable font draws bold, when it has no bold file. */
     val boldVariation: String? = null,
     /**
-     * The sample the font picker draws this family with: an asset under `fonts/preview/`, and **never** a lettering file.
+     * The samples the font picker draws this family with: one asset per role under `fonts/preview/`, and **never** a
+     * lettering file.
      *
      * A preview is a subset of the real font - only the letters of one sample sentence - so drawing a page with it does not
      * fail: the sentence renders and every other glyph falls through to the system font, glyph by glyph, with nothing
      * anywhere to say the page was not lettered in the face he picked. Keeping the two in separate fields is what makes
      * that impossible to do by accident, and [files] is what the lettering path may read.
+     *
+     * One asset per role, because each subset carries only its own role's sentence: a family that letters balloons and
+     * captions needs both, and a row drawn with the other role's sample would fall back silently.
      */
-    val preview: String? = null,
+    val preview: Map<FontRole, String> = emptyMap(),
     /**
      * Every role this family suits: a dialogue face, a sound-effect face, a caption face, or two of them. The picker's
      * tabs read this, so one family can be offered for captions and for balloons without being listed twice.
@@ -214,11 +218,17 @@ object StudioFonts {
         return asset.takeIf { runCatching { ctx.assets.open(it).close() }.isSuccess }?.let { LetteringFile.Asset(it) }
     }
 
-    /** A picker sample only. Loading a sample cannot make a family eligible for any lettering. */
-    fun previewTypeface(f: FontEntry): Typeface? {
+    /**
+     * A picker sample only: the face that draws [role]'s sample line for this family, or null when it has no preview for
+     * that role.
+     *
+     * This is the only reader of [FontEntry.preview] in the app, and it is not part of the lettering API: it answers a
+     * Typeface for a row, and nothing it returns can make a family eligible to letter a page.
+     */
+    fun previewFace(id: String?, role: FontRole): Typeface? {
         val ctx = context ?: return null
-        val preview = f.preview?.takeIf { it.startsWith(FontEntry.PREVIEW_DIR) } ?: return null
-        return runCatching { Typeface.createFromAsset(ctx.assets, "fonts/$preview") }.getOrNull()
+        val path = find(id)?.preview?.get(role)?.takeIf { it.startsWith(FontEntry.PREVIEW_DIR) } ?: return null
+        return runCatching { Typeface.createFromAsset(ctx.assets, "fonts/$path") }.getOrNull()
     }
 
     /** Use an exact, unambiguous match on the original family name, not a rename or search match. */
@@ -331,7 +341,14 @@ object StudioFonts {
         }
         fun builder(file: LetteringFile): Font.Builder = when (file) {
             is LetteringFile.Disk -> Font.Builder(file.file)
-            is LetteringFile.Asset -> Font.Builder(ctx.assets, file.path)
+            is LetteringFile.Asset -> {
+                // The wall's second layer: the opener refuses a preview by name, so a catalogue that smuggled one into
+                // `files` fails here loudly instead of lettering a page in a subset.
+                check(!file.path.removePrefix("fonts/").startsWith(FontEntry.PREVIEW_DIR)) {
+                    "${f.id} cannot letter a page with the preview ${file.path}"
+                }
+                Font.Builder(ctx.assets, file.path)
+            }
         }
         if (f.res != null) {
             val resId = RES.getValue(f.res)
@@ -444,7 +461,9 @@ object StudioFonts {
                 res = o.optString("res").ifEmpty { null },
                 variation = o.optString("variation").ifEmpty { null },
                 boldVariation = o.optString("boldVariation").ifEmpty { null },
-                preview = o.optString("preview").ifEmpty { null },
+                preview = o.optJSONObject("preview")?.let { po ->
+                    po.keys().asSequence().mapNotNull { key -> roleOf(key)?.let { role -> role to po.getString(key) } }.toMap()
+                }.orEmpty(),
             )
         }
     }
