@@ -152,7 +152,54 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
             val base = region.container?.let { region.bbox.union(it.inflate(-2)) }
                 ?: ink?.let { region.bbox.union(it) } ?: region.bbox
             val box = base.inflate(RegionRenderer.MASK_PAD).clamp(out.width, out.height)
-            forEachInside(poly, box) { x, y -> out.set(x, y, color) }
+            fillInside(poly, box, out, color)
+        }
+    }
+
+    /**
+     * Paints [within] with [color] inside [poly], a row at a time instead of a point-in-polygon test per pixel.
+     *
+     * The rule is the one [PolygonFit.contains] applies, crossing for crossing: for a row's centre, every edge that
+     * straddles it contributes the x where it crosses, the same expression in the same order, and a pixel is inside when
+     * an odd number of those crossings lie to its right. Sorting the crossings turns that into the spans between them,
+     * which is the same set of pixels the per-pixel test found - and a mask over a box that is mostly outside the shape
+     * costs the shape's own width instead of the box's area.
+     *
+     * A row with an odd number of crossings is one the pairing cannot describe (a horizontal edge exactly on the centre
+     * line, or a self-touching shape); that row keeps the per-pixel test, so the result never depends on which of the two
+     * ran.
+     */
+    private fun fillInside(poly: List<Pt>, within: IntRect, out: Raster, color: Int) {
+        if (poly.size < 3) return
+        val crossings = FloatArray(poly.size)
+        for (y in within.top until within.bottom) {
+            val fy = y + 0.5f
+            var n = 0
+            var j = poly.size - 1
+            for (i in poly.indices) {
+                val a = poly[i]
+                val b = poly[j]
+                if ((a.y > fy) != (b.y > fy)) {
+                    crossings[n++] = (b.x - a.x) * (fy - a.y) / (b.y - a.y) + a.x
+                }
+                j = i
+            }
+            if (n % 2 != 0) {
+                for (x in within.left until within.right) {
+                    if (PolygonFit.contains(poly, x + 0.5f, fy)) out.set(x, y, color)
+                }
+                continue
+            }
+            if (n == 0) continue
+            java.util.Arrays.sort(crossings, 0, n)
+            // The spans inside are the pairs counted from the right: [c[n-2], c[n-1]), [c[n-4], c[n-3]) and so on.
+            var k = n - 2
+            while (k >= 0) {
+                val from = ceil(crossings[k]).toInt().coerceAtLeast(within.left)
+                val to = (ceil(crossings[k + 1]).toInt() - 1).coerceAtMost(within.right - 1)
+                if (from <= to) for (x in from..to) out.set(x, y, color)
+                k -= 2
+            }
         }
     }
 
