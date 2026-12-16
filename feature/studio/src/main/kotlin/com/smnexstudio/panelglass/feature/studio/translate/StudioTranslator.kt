@@ -765,7 +765,8 @@ class StudioTranslator @Inject constructor(
         val line = "clean ${pageW}x$pageH bubbles=$bubbleCount strokes=$strokeCount ms=$total " +
             "decode=${decodeMs}ms trace=${traceMs}ms pixels=${timing.pixelsMs}ms erase=${timing.eraseMs}ms " +
             "lama=${timing.lamaMs}ms png=${pngMs}ms other=${(total - timed).coerceAtLeast(0)}ms " +
-            "fill=${timing.fill} inpaint=${timing.inpaint} halo=${timing.halo} mask=${timing.mask}"
+            "fill=${timing.fill} inpaint=${timing.inpaint} halo=${timing.halo} mask=${timing.mask} " +
+            "strokeClean=${timing.strokeClean} strokeRestore=${timing.strokeRestore}"
         Log.i(TAG, line)
         // The same line where the settings screen can reach it: the app's own log cannot be read on the phone.
         RunLog.add(line)

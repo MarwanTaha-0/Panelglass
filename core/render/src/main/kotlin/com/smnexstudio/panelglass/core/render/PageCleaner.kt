@@ -99,7 +99,7 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
         timing: CleanTiming,
     ) {
         for (b in bubbles) if (cleans(b)) cleanBubble(out, b, timing)
-        for (s in strokes) applyStroke(out, original, s)
+        for (s in strokes) applyStroke(out, original, s, timing)
     }
 
     /** Dismissed bubbles and sound effects not set to Replace keep their original pixels. */
@@ -280,16 +280,18 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
         }
     }
 
-    private fun applyStroke(out: Raster, original: Raster, s: BrushStroke) {
+    private fun applyStroke(out: Raster, original: Raster, s: BrushStroke, timing: CleanTiming) {
         val mask = StrokeMask.of(s, out.width, out.height) ?: return
         val area = mask.bounds
         when (s.mode) {
             BrushMode.RESTORE -> {
+                timing.strokeRestore++
                 for (y in 0 until mask.height) for (x in 0 until mask.width) {
                     if (mask[x, y]) out.set(area.left + x, area.top + y, original[area.left + x, area.top + y])
                 }
             }
             BrushMode.CLEAN -> {
+                timing.strokeClean++
                 // Inpaint a crop around the stroke (rays need unmasked pixels to reach), then write the stroke back.
                 val reach = INPAINT_REACH
                 val cropRect = area.inflate(reach).clamp(out.width, out.height)

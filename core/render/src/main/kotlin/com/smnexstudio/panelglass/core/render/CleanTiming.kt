@@ -10,7 +10,9 @@ package com.smnexstudio.panelglass.core.render
  * gap that could be mistaken for a step.
  *
  * [fill], [inpaint], [halo] and [mask] are the same counts the cleaner has always logged: how many bubbles took each
- * erase path, which is what says whether a page's time went into the model or into a flood fill.
+ * erase path, which is what says whether a page's time went into the model or into a flood fill. [strokeClean] and
+ * [strokeRestore] count the brush strokes, which take two paths of their own and are otherwise invisible in a count of
+ * bubbles: a page can reach every erase path and never once apply a stroke.
  */
 class CleanTiming {
     /** Reading the page's pixels into the pass's own array and writing them back. */
@@ -26,6 +28,12 @@ class CleanTiming {
     var inpaint = 0
     var halo = 0
     var mask = 0
+
+    /** Strokes that inpainted what they cover. */
+    var strokeClean = 0
+
+    /** Strokes that brought the page's own pixels back. */
+    var strokeRestore = 0
 
     internal fun addErase(method: EraseResult.Method) {
         when (method) {

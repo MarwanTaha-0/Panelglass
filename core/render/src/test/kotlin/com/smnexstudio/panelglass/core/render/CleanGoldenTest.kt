@@ -67,6 +67,20 @@ class CleanGoldenTest {
 
     private val textBox = IntRect(100, 105, 200, 195)
 
+    /**
+     * A flat white panel on the hatching with black bars on it: free text whose surround is bright and even, which is the
+     * one thing that sends the eraser down the halo path instead of the ray fill. The panel is wide enough that the ring
+     * the halo test measures - the glyphs grown by the outline reach and then by the halo's own reach - lies inside it and
+     * is pure paper, so the test is not a near miss on a threshold.
+     */
+    private fun panelled(): Raster {
+        val r = hatched()
+        for (y in 25 until 85) for (x in 85 until 215) r.set(x, y, white)
+        var x = 100
+        while (x < 196) { for (y in 45 until 65) for (k in 0 until 4) r.set(x + k, y, black); x += 12 }
+        return r
+    }
+
     /** The region of the page drawn on dense hatching: its own box, no balloon around it. */
     private val hatchedRegion = TextRegion(
         bbox = IntRect(100, 120, 200, 190), kind = RegionKind.FREE, text = "テスト",
@@ -76,6 +90,13 @@ class CleanGoldenTest {
     private val region = TextRegion(
         bbox = textBox, kind = RegionKind.ENCLOSED, text = "テスト", container = IntRect(60, 60, 240, 240),
         bgColor = white, fgColor = black, lines = listOf(TextLine(textBox, "テスト", fontSizePx = 30f)),
+    )
+
+    /** The same, on the panelled page: free text on flat paper, which is what the halo test looks for. */
+    private val panelledRegion = TextRegion(
+        bbox = IntRect(100, 45, 196, 65), kind = RegionKind.FREE, text = "テスト",
+        bgColor = white, fgColor = black,
+        lines = listOf(TextLine(IntRect(100, 45, 196, 65), "テスト", fontSizePx = 30f)),
     )
 
     private fun rect(l: Float, t: Float, r: Float, b: Float) = listOf(Pt(l, t), Pt(r, t), Pt(r, b), Pt(l, b))
@@ -115,6 +136,10 @@ class CleanGoldenTest {
         val mask = Page(
             "mask-hatch", hatched(), listOf(bubble(kind = RegionKind.FREE, poly = rect(100f, 120f, 200f, 190f), regionOverride = hatchedRegion)), emptyList(),
         )
+        // Free text on a flat white panel: the halo fill, which no other page reaches.
+        val halo = Page(
+            "halo-panel", panelled(), listOf(bubble(kind = RegionKind.FREE, poly = rect(100f, 45f, 196f, 65f), regionOverride = panelledRegion)), emptyList(),
+        )
         val sfx = Page(
             "sfx-replace", page(),
             listOf(
@@ -150,7 +175,7 @@ class CleanGoldenTest {
             listOf(BrushStroke(BrushMode.CLEAN, 14f, listOf(Pt(25f, 270f), Pt(35f, 270f)))),
         )
         val empty = Page("no-bubbles", page(), emptyList(), emptyList())
-        return listOf(flat, half, free, art, mask, sfx, dismissed, tiny, strokes, restoreOnly, cleanOnly, empty)
+        return listOf(flat, half, free, art, mask, halo, sfx, dismissed, tiny, strokes, restoreOnly, cleanOnly, empty)
     }
 
     /** The clean layer of one page, hashed: the size and every pixel, so nothing about the result is left out. */
@@ -173,7 +198,9 @@ class CleanGoldenTest {
             .filter { it.isNotEmpty() && !it.startsWith("#") }
             .associate { line -> line.split(' ').let { it[0] to it[1] } }
 
-    private fun paths(t: CleanTiming) = "fill=${t.fill} inpaint=${t.inpaint} halo=${t.halo} mask=${t.mask}"
+    private fun paths(t: CleanTiming) =
+        "fill=${t.fill} inpaint=${t.inpaint} halo=${t.halo} mask=${t.mask} " +
+            "strokeClean=${t.strokeClean} strokeRestore=${t.strokeRestore}"
 
     @Test fun everyPageHashesToTheRecordedValue() {
         val recorded = read("clean-golden.txt")
@@ -197,7 +224,9 @@ class CleanGoldenTest {
      * Every erase path and both stroke kinds are reached by some page.
      *
      * This is the check that would have caught the first fixture set: it reached the balloon fill and the ray fill only,
-     * so the flat mask and the halo had no coverage at all while the hashes stayed green.
+     * so the flat mask and the halo had no coverage at all while the hashes stayed green. The stroke counts come from the
+     * cleaner itself rather than from the fixtures, because a page that carries a stroke and a page that applies one are
+     * not the same thing.
      */
     @Test fun everyPathIsReachedBySomePage() {
         val totals = CleanTiming()
@@ -208,12 +237,16 @@ class CleanGoldenTest {
             totals.inpaint += t.inpaint
             totals.halo += t.halo
             totals.mask += t.mask
+            totals.strokeClean += t.strokeClean
+            totals.strokeRestore += t.strokeRestore
         }
         val reached = buildMap {
             put("fill", totals.fill)
             put("inpaint", totals.inpaint)
             put("halo", totals.halo)
             put("mask", totals.mask)
+            put("strokeClean", totals.strokeClean)
+            put("strokeRestore", totals.strokeRestore)
         }
         println("PATHS total ${reached.entries.joinToString(" ") { "${it.key}=${it.value}" }}")
         val unreached = reached.filterValues { it == 0 }.keys
