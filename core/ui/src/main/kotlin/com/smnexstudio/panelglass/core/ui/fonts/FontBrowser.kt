@@ -13,6 +13,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -240,10 +241,12 @@ fun FontBrowser(
     // Search, filters and Add stay put; only the list scrolls, a few fonts at a time (more on a wider screen), so a
     // long list never pushes "Add your own font" out of reach.
     val width = LocalConfiguration.current.screenWidthDp
+    // A whole number of rows: a row is one height now that each one may carry the family's own sample line, so a
+    // viewport of five short rows would slice the fifth one through the middle above the footer.
     val visibleRows = when {
-        width >= 840 -> 9
-        width >= 600 -> 7
-        else -> 5
+        width >= 840 -> 7
+        width >= 600 -> 5
+        else -> 4
     }
     val list = rememberLazyListState()
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
@@ -285,7 +288,11 @@ fun FontBrowser(
             numberedPlural(UiR.plurals.studio_font_count, shown.size, shown.size), fontFamily = Jakarta, fontSize = 12.sp,
             color = Tokens.InkSoft, modifier = Modifier.padding(bottom = 4.dp),
         )
-        LazyColumn(Modifier.fillMaxWidth().height(FONT_ROW * visibleRows).verticalScrollbar(list), state = list) {
+        LazyColumn(
+            Modifier.fillMaxWidth().height(FONT_ROW * visibleRows).verticalScrollbar(list), state = list,
+            // Room under the last row, so scrolling to the end never leaves a row tucked against the footer.
+            contentPadding = PaddingValues(bottom = 12.dp),
+        ) {
             if (query.isEmpty() && filter == FontFilter.ALL) item(key = "auto") {
                 FontRow(
                     stringResource(UiR.string.studio_color_auto), fontFamilyOf(null, tgt, role), StudioFonts.sample(tgt, role),
@@ -416,8 +423,11 @@ fun FontBrowserSheet(
     }
 }
 
-/** At normal type size every row, including Auto, has the same height. Larger type may grow a row. */
-private val FONT_ROW = 60.dp
+/**
+ * At normal type size every row, including Auto, has the same height: a name line, the sample line, and - for a family
+ * that is not on the phone - the family's own sample drawn in its preview face. Larger type may grow a row.
+ */
+private val FONT_ROW = 78.dp
 
 @Composable
 private fun FilterChip(text: String, on: Boolean, outlined: Boolean = false, onClick: () -> Unit) {

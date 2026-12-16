@@ -27,23 +27,16 @@ Plus Jakarta Sans
   Licensed under the SIL Open Font License, Version 1.1
   (core/ui/PlusJakartaSans-OFL.txt).
 
-Coming Soon
-  core/ui/src/main/res/font/coming_soon.ttf
-  core/render/src/main/res/font/coming_soon.ttf
-  Copyright (c) 2010 by Open Window. From Google Fonts (google/fonts, apache/comingsoon).
-  Licensed under the Apache License, Version 2.0.
-
-Luckiest Guy
-  core/ui/src/main/res/font/luckiest_guy.ttf
-  core/render/src/main/res/font/luckiest_guy.ttf
-  Copyright (c) 2010 by Brian J. Bonislawsky DBA Astigmatic (AOETI).
-  From Google Fonts (google/fonts, apache/luckiestguy).
-  Licensed under the Apache License, Version 2.0.
-
 -------------------------------------------------------------------------------
 Studio fonts (core/render/src/main/assets/fonts; files, versions and SHA-256s in
 catalogue.json, rebuilt by tools/fonts/build_catalogue.py). Each family keeps
 its own licence; the files are bundled, never sold on their own.
+
+The picker's preview subsets (core/render/src/main/assets/fonts/preview) are cut
+from those same files by the same script: one per family per role it serves, each
+carrying its family's OFL.txt beside it, and each under the terms of the family
+it came from. They draw a sample line in the picker and are never used to letter
+a page.
 
 Baloo 2
   core/render/src/main/assets/fonts/baloo_2_extrabold/
