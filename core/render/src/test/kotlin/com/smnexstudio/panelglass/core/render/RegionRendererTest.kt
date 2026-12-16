@@ -42,12 +42,23 @@ class RegionRendererTest {
      * script, so the same rule covers Arabic, Japanese, Thai and every other non-Latin target.
      */
     @Test fun anEffectIsOnlyLetteredWithAFaceThatDrawsTheTargetScript() {
-        fun face(vararg scripts: String) = FontEntry("cat:test", "Test", FontRole.SFX, emptyList(), scripts.toSet())
+        StudioFonts.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        // A face with its lettering file really on the phone: the wall around the previews means a face with no file is
+        // not a face an effect may be lettered with, so the scripts are the only thing varying here.
+        fun face(vararg scripts: String) = FontEntry(
+            "cat:test", "Test", FontRole.SFX, emptyList(), scripts.toSet(),
+            files = mapOf("regular" to "tajawal/Tajawal-Regular.ttf"),
+        )
         assertFalse("a Latin-only face must not letter an Arabic effect", Fonts.canLetter(face("latin"), Lang.AR))
         assertFalse("an Arabic face must not letter an English effect", Fonts.canLetter(face("arabic"), Lang.EN))
         assertTrue("an Arabic face letters an Arabic effect", Fonts.canLetter(face("arabic"), Lang.AR))
         assertTrue("the phone's sans draws every script", Fonts.canLetter(StudioFonts.system.first(), Lang.AR))
         assertFalse("nothing to draw with is not permission to erase", Fonts.canLetter(null, Lang.AR))
+        // The scripts match, and it still may not letter: the only file it has is a picker preview.
+        assertFalse(
+            "a preview-only face was allowed to letter an effect",
+            Fonts.canLetter(face("arabic").copy(files = mapOf("regular" to "preview/test.sfx.ttf")), Lang.AR),
+        )
     }
     private val cfg = TranslateConfig(Lang.JA, Lang.EN, EngineId.GOOGLE)
     private val w = 600
