@@ -107,97 +107,115 @@ class SettingsRepository @Inject constructor(
     private val PAIR_EDIT_WINDOW_MS = 60_000L
 
     private object K {
-        val src = stringPreferencesKey("defaultSourceLang")
-        val tgt = stringPreferencesKey("defaultTargetLang")
+        /**
+         * Every key this object defines, by name, filled as the keys are made: [reg] is what makes a key here, so the
+         * registry is the list of settings the app has rather than a second list to keep in step with it. The backup
+         * reads it through [SettingsRepository.everySettingName] and a test fails on a key nobody decided about.
+         */
+        private val registry = LinkedHashMap<String, Preferences.Key<*>>()
+
+        private fun <T> reg(key: Preferences.Key<T>): Preferences.Key<T> {
+            registry[key.name] = key
+            return key
+        }
+
+        val src = reg(stringPreferencesKey("defaultSourceLang"))
+        val tgt = reg(stringPreferencesKey("defaultTargetLang"))
         /** The engine the reader translates pages with. */
-        val readerEngine = stringPreferencesKey("readerEngineId")
+        val readerEngine = reg(stringPreferencesKey("readerEngineId"))
         /** The engine a Studio batch translates with. */
-        val batchEngine = stringPreferencesKey("batchEngineId")
+        val batchEngine = reg(stringPreferencesKey("batchEngineId"))
         /**
          * The one engine that served the whole app before it was split in two. It is read as the fallback for both keys
          * and to seed them once ([splitEngineChoice]); nothing writes it any more, so an update never resets what he
          * picked.
          */
-        val legacyEngine = stringPreferencesKey("engineId")
-        val adBlock = booleanPreferencesKey("adBlockDefault")
+        val legacyEngine = reg(stringPreferencesKey("engineId"))
+        val adBlock = reg(booleanPreferencesKey("adBlockDefault"))
         /** Hiding the boxes a page draws: separate from blocking its requests. */
-        val hideAdBoxes = booleanPreferencesKey("hideAdBoxesDefault")
+        val hideAdBoxes = reg(booleanPreferencesKey("hideAdBoxesDefault"))
         /** The page cache cap in MB; absent until he moves it from the 75 the app starts with. */
-        val pageCacheMb = intPreferencesKey("pageCacheMb")
+        val pageCacheMb = reg(intPreferencesKey("pageCacheMb"))
         /** How long the Studio's trash keeps a deleted thing, in days. */
-        val studioTrashDays = intPreferencesKey("studioTrashDays")
+        val studioTrashDays = reg(intPreferencesKey("studioTrashDays"))
         /** What the Studio's trash may hold in all, in MB. */
-        val studioTrashCapMb = intPreferencesKey("studioTrashCapMb")
+        val studioTrashCapMb = reg(intPreferencesKey("studioTrashCapMb"))
         /** Before the Studio's fonts: a [BubbleFont] name, read only while [readerFont] is unset. */
-        val font = stringPreferencesKey("bubbleFont")
+        val font = reg(stringPreferencesKey("bubbleFont"))
         /** A Studio font id; "" is Auto. */
-        val readerFont = stringPreferencesKey("readerFont")
+        val readerFont = reg(stringPreferencesKey("readerFont"))
         /** The Studio's font per text type; "" is Auto, absent means never chosen. */
-        val fontDialogue = stringPreferencesKey("fontDialogue")
-        val fontCaption = stringPreferencesKey("fontCaption")
-        val fontSfx = stringPreferencesKey("fontSfx")
-        val sfx = stringPreferencesKey("sfxMode")
-        val free = stringPreferencesKey("freeTextMode")
-        val quality = intPreferencesKey("patchQuality")
-        val pageBudget = intPreferencesKey("pagePixelBudget")
-        val readerPrefetch = intPreferencesKey("readerPrefetch")
-        val prefetchWifiOnly = booleanPreferencesKey("prefetchWifiOnly")
-        val prefetchChecks = stringSetPreferencesKey("prefetchChecks")
-        val translateOnOpen = booleanPreferencesKey("translateOnOpen")
+        val fontDialogue = reg(stringPreferencesKey("fontDialogue"))
+        val fontCaption = reg(stringPreferencesKey("fontCaption"))
+        val fontSfx = reg(stringPreferencesKey("fontSfx"))
+        val sfx = reg(stringPreferencesKey("sfxMode"))
+        val free = reg(stringPreferencesKey("freeTextMode"))
+        val quality = reg(intPreferencesKey("patchQuality"))
+        val pageBudget = reg(intPreferencesKey("pagePixelBudget"))
+        val readerPrefetch = reg(intPreferencesKey("readerPrefetch"))
+        val prefetchWifiOnly = reg(booleanPreferencesKey("prefetchWifiOnly"))
+        val prefetchChecks = reg(stringSetPreferencesKey("prefetchChecks"))
+        val translateOnOpen = reg(booleanPreferencesKey("translateOnOpen"))
         /** Send a vision engine the page's pictures instead of its text; off unless he turns it on. */
-        val sendImages = booleanPreferencesKey("sendImagesToEngine")
-        val blockListUpdatedAt = longPreferencesKey("blockListUpdatedAt")
-        val contextMode = stringPreferencesKey("contextMode")
-        val theme = stringPreferencesKey("appTheme")
-        val themeChosen = booleanPreferencesKey("themeChosen")
-        val privateTint = stringPreferencesKey("privateWindowTint")
-        val pageTarget = stringPreferencesKey("pageTranslateTarget")
-        val studioExportFormat = stringPreferencesKey("studioExportFormat")
-        val studioExportQuality = stringPreferencesKey("studioExportQuality")
-        val studioExportContent = stringPreferencesKey("studioExportContent")
-        val fontFavourites = stringPreferencesKey("fontFavourites")
-        val qwenBackend = stringPreferencesKey("qwenBackend")
-        val automaticPacks = booleanPreferencesKey("automaticPacksDone")
-        val automaticModels = booleanPreferencesKey("automaticModelsDone")
-        val notificationsAsked = booleanPreferencesKey("notificationsAsked")
-        val downloadWifiOnly = booleanPreferencesKey("downloadWifiOnly")
-        val firstDownloadsChosen = booleanPreferencesKey("firstDownloadsChosen")
-        val translationNotes = stringPreferencesKey("translationNotes")
-        val updateCheckedAt = longPreferencesKey("updateCheckedAt")
-        val autoUpdateCheck = booleanPreferencesKey("autoUpdateCheck")
-        val studioOnlyWhileCharging = booleanPreferencesKey("studioOnlyWhileCharging")
+        val sendImages = reg(booleanPreferencesKey("sendImagesToEngine"))
+        val blockListUpdatedAt = reg(longPreferencesKey("blockListUpdatedAt"))
+        val contextMode = reg(stringPreferencesKey("contextMode"))
+        val theme = reg(stringPreferencesKey("appTheme"))
+        val themeChosen = reg(booleanPreferencesKey("themeChosen"))
+        val privateTint = reg(stringPreferencesKey("privateWindowTint"))
+        val pageTarget = reg(stringPreferencesKey("pageTranslateTarget"))
+        val studioExportFormat = reg(stringPreferencesKey("studioExportFormat"))
+        val studioExportQuality = reg(stringPreferencesKey("studioExportQuality"))
+        val studioExportContent = reg(stringPreferencesKey("studioExportContent"))
+        val fontFavourites = reg(stringPreferencesKey("fontFavourites"))
+        val qwenBackend = reg(stringPreferencesKey("qwenBackend"))
+        val automaticPacks = reg(booleanPreferencesKey("automaticPacksDone"))
+        val automaticModels = reg(booleanPreferencesKey("automaticModelsDone"))
+        val notificationsAsked = reg(booleanPreferencesKey("notificationsAsked"))
+        val downloadWifiOnly = reg(booleanPreferencesKey("downloadWifiOnly"))
+        val firstDownloadsChosen = reg(booleanPreferencesKey("firstDownloadsChosen"))
+        val translationNotes = reg(stringPreferencesKey("translationNotes"))
+        val updateCheckedAt = reg(longPreferencesKey("updateCheckedAt"))
+        val autoUpdateCheck = reg(booleanPreferencesKey("autoUpdateCheck"))
+        val studioOnlyWhileCharging = reg(booleanPreferencesKey("studioOnlyWhileCharging"))
         /** Threads an on-device model may use; absent is Automatic. */
-        val localCpuThreads = intPreferencesKey("localCpuThreads")
+        val localCpuThreads = reg(intPreferencesKey("localCpuThreads"))
         /** How long a batch waits between two pages, in seconds; absent until he sets one. */
-        val studioPageGap = intPreferencesKey("studioPageGap")
+        val studioPageGap = reg(intPreferencesKey("studioPageGap"))
         /** How many pages a batch works between two of those waits; absent until he spaces them out. */
-        val studioPageGapPages = intPreferencesKey("studioPageGapPages")
+        val studioPageGapPages = reg(intPreferencesKey("studioPageGapPages"))
         /** Whether a run stands aside for heat and a low battery; absent until he turns it off. */
-        val studioAutoPause = booleanPreferencesKey("studioAutoPause")
-        val studioExportFolder = stringPreferencesKey("studioExportFolder")
+        val studioAutoPause = reg(booleanPreferencesKey("studioAutoPause"))
+        val studioExportFolder = reg(stringPreferencesKey("studioExportFolder"))
         /** The Mihon library folder (a tree URI with a read-only grant). */
-        val mihonTree = stringPreferencesKey("mihonTreeUri")
+        val mihonTree = reg(stringPreferencesKey("mihonTreeUri"))
         /** Where a batch writes a finished chapter (a tree URI with a read and write grant). */
-        val studioSaveTree = stringPreferencesKey("studioSaveTreeUri")
+        val studioSaveTree = reg(stringPreferencesKey("studioSaveTreeUri"))
         /** Whether a finished chapter is a folder or one archive ([SaveFormat] name). */
-        val studioSaveFormat = stringPreferencesKey("studioSaveFormat")
-        val studioRunChapter = longPreferencesKey("studioRunChapter")
+        val studioSaveFormat = reg(stringPreferencesKey("studioSaveFormat"))
+        val studioRunChapter = reg(longPreferencesKey("studioRunChapter"))
         /** The chapter batch being worked through; JSON, so it can grow without a schema change. */
-        val studioBatch = stringPreferencesKey("studioBatch")
+        val studioBatch = reg(stringPreferencesKey("studioBatch"))
         /** The batches started behind a running one, in the order they wait; JSON, as the queue is. */
-        val studioBatchWaiting = stringPreferencesKey("studioBatchWaiting")
+        val studioBatchWaiting = reg(stringPreferencesKey("studioBatchWaiting"))
         /** The chapters a batch could not finish, kept until the user deals with them; JSON, as the queue is. */
-        val studioProblems = stringPreferencesKey("studioProblems")
+        val studioProblems = reg(stringPreferencesKey("studioProblems"))
         /** The cover picked for each series, by the series' name key; one JSON map. */
-        val studioCovers = stringPreferencesKey("studioCovers")
+        val studioCovers = reg(stringPreferencesKey("studioCovers"))
         /** The user's own OpenAI-compatible server for the "Custom AI" engine; an address, not a secret. */
-        val customBaseUrl = stringPreferencesKey("customBaseUrl")
+        val customBaseUrl = reg(stringPreferencesKey("customBaseUrl"))
         /** The language pairs last set in Settings, newest first (`JA>EN KO>EN`). */
-        val recentPairs = stringPreferencesKey("recentPairs")
+        val recentPairs = reg(stringPreferencesKey("recentPairs"))
         /** When From or To was last changed alone ([setSource] / [setTarget]). */
-        val pairEditedAt = longPreferencesKey("pairEditedAt")
+        val pairEditedAt = reg(longPreferencesKey("pairEditedAt"))
+        /** A model id per engine: one key per engine, so a name that is not in [registry]. */
         fun model(id: EngineId) = stringPreferencesKey("model_" + id.name)
+
+        /** A profile per engine and model: one key per pair, so a name that is not in [registry]. */
         fun profile(id: EngineId, model: String) = stringPreferencesKey("profile_" + id.name + "_" + model)
+
+        /** Every setting this object stores, by name, with the key it is stored under. */
+        fun every(): Map<String, Preferences.Key<*>> = registry
     }
 
     val settings: Flow<Settings> = dataStore.data.map { p ->
@@ -853,12 +871,13 @@ class SettingsRepository @Inject constructor(
      * The settings a backup carries: every setting a user would name, as the value the app stores, so a file from
      * another version opens and a key this version does not know is ignored instead of failing the restore.
      *
-     * Left out on purpose, each for its own reason: the translation notes (their own field in the file), the two
-     * folders (a tree URI is a permission this phone granted, so the file keeps their names as a hint and restore asks
-     * for them again), the API keys (SecureKeyStore), the app language and the navigation allow list (their own
-     * SharedPreferences files, which this layer cannot reach), the per-engine model and profile picks (the models are
-     * not in the file, so a restored pick would name one that is not on the phone), the prefetch verdicts (evidence
-     * about this phone's pages, not a preference), and the batch, trash-list, run and update bookkeeping.
+     * Left out on purpose, each for its own reason, and [LEFT_OUT_SETTINGS] beside this function is that list: the
+     * translation notes (their own field in the file), the two folders (a tree URI is a permission this phone granted,
+     * so the file keeps their names as a hint and restore asks for them again), the API keys (SecureKeyStore), the app
+     * language and the navigation allow list (their own SharedPreferences files, which this layer cannot reach), the
+     * per-engine model and profile picks (the models are not in the file, so a restored pick would name one that is not
+     * on the phone), the prefetch verdicts (evidence about this phone's pages, not a preference), and the batch,
+     * trash-list, run and update bookkeeping.
      */
     suspend fun backupSettings(): Map<String, String> {
         val p = dataStore.data.first()
@@ -932,5 +951,52 @@ class SettingsRepository @Inject constructor(
         /** The four with a range of their own: written back through the same clamp each setting's own setter applies. */
         private val BACKUP_CLAMPED: List<Preferences.Key<Int>> =
             listOf(K.pageCacheMb, K.readerPrefetch, K.studioTrashDays, K.studioTrashCapMb)
+
+        /**
+         * Every setting the app stores that a backup does not carry, and why it does not.
+         *
+         * The four lists above say what the file holds; this says what it leaves out, so every setting is in one or the
+         * other and nothing is left out by being forgotten. [everySettingName] is the registry the key object fills as
+         * its keys are made, and the test beside this repository fails on a name that is in neither place: adding a
+         * setting means deciding here, not writing it and moving on.
+         */
+        internal val LEFT_OUT_SETTINGS: Map<String, String> = mapOf(
+            "engineId" to "the one engine the app had before it was split in two; read only while the reader's and the batch's choice are unset, then migrated into them",
+            "bubbleFont" to "the font name from before the Studio's fonts; read only while the reader's font is unset, and it names a font this phone has",
+            "prefetchChecks" to "what this phone's pages answered when they were checked for prepare-ahead: evidence, not a preference",
+            "blockListUpdatedAt" to "when the block lists were last fetched; bookkeeping",
+            "automaticPacksDone" to "a one-time first-run flag for the language packs",
+            "automaticModelsDone" to "a one-time first-run flag for the models",
+            "notificationsAsked" to "a one-time flag for the notification question",
+            "firstDownloadsChosen" to "a one-time first-run flag for the first downloads",
+            "updateCheckedAt" to "when GitHub was last asked for a release; bookkeeping",
+            "studioRunChapter" to "which chapter a run is on; bookkeeping for this phone's Studio",
+            "studioBatch" to "the batch being worked through: its series and pages are ids only this phone numbers",
+            "studioBatchWaiting" to "the batches waiting behind it, for the same reason",
+            "studioProblems" to "the chapters a batch could not finish, for the same reason",
+            "studioCovers" to "the sound-effect art picked for each series, keyed by a manga id only this phone numbers",
+            "mihonTreeUri" to "a folder permission this phone granted; the folder's name travels in the file's own field",
+            "studioSaveTreeUri" to "a folder permission this phone granted; the folder's name travels in the file's own field",
+            "studioExportFolder" to "a folder permission this phone granted; the folder's name travels in the file's own field",
+            "recentPairs" to "the language pairs last picked: a convenience list, not a setting",
+            "pairEditedAt" to "when From or To was last changed alone; bookkeeping for that list",
+        )
+
+        /**
+         * The keys the app makes at call time, so no fixed name is ever registered for them, and why they stay out.
+         * A name that starts with one of these is covered by the entry.
+         */
+        internal val LEFT_OUT_PREFIXES: Map<String, String> = mapOf(
+            "model_" to "the model picked per engine: the models themselves are not in the file, so a restored pick could name one this phone has not downloaded",
+            "profile_" to "the per-model profile, for the same reason the model pick stays out",
+        )
+
+        /** The names [backupSettings] writes: the four typed lists, and the translation notes in their own field. */
+        internal fun carriedSettingNames(): Set<String> =
+            BACKUP_STRINGS.map { it.name }.toSet() + BACKUP_INTS.map { it.name } + BACKUP_BOOLS.map { it.name } +
+                BACKUP_CLAMPED.map { it.name } + K.translationNotes.name
+
+        /** Every setting this repository stores, by name: the registry the key object fills as its keys are made. */
+        internal fun everySettingName(): Set<String> = K.every().keys.toSet()
     }
 }
