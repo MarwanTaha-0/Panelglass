@@ -102,6 +102,7 @@ class TranslationPipelineTest {
     private val cfg = TranslateConfig(Lang.JA, Lang.EN, EngineId.QWEN15_LOCAL)
 
     @Before fun setUp() {
+        StudioFonts.init(context)
         root = File(context.filesDir, "pipeline-test").apply { deleteRecursively(); mkdirs() }
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
         val settings = SettingsRepository(MemoryDataStore())
@@ -256,12 +257,11 @@ class TranslationPipelineTest {
     @Test fun cacheNamesTheDrawnFaceBeforeAndAfterTheDownload() = runBlocking {
         val oldDir = StudioFonts.catalogueDir
         val oldRoleFonts = StudioFonts.roleFonts
-        StudioFonts.init(context)
         StudioFonts.catalogueDir = File(root, "fonts")
         StudioFonts.roleFonts = null
         try {
             val request = cfg.copy(tgt = Lang.AR, fontId = "cat:amiri")
-            val font = StudioFonts.entry(request.fontId)!!.download!!
+            val font = requireNotNull(StudioFonts.entry(request.fontId)?.download) { "Missing pinned Amiri fixture in merged assets" }
             val before = pipeline.pageCacheKey("page", request, null)
             val defaults = pipeline.pageCacheKey("page", request.copy(fontId = null), null)
             assertEquals("missing requested face uses the actual fallback key", defaults, before)

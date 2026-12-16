@@ -47,7 +47,7 @@ class RegionRendererTest {
         // not a face an effect may be lettered with, so the scripts are the only thing varying here.
         fun face(vararg scripts: String) = FontEntry(
             "cat:test", "Test", FontRole.SFX, emptyList(), scripts.toSet(),
-            files = mapOf("regular" to "tajawal/Tajawal-Regular.ttf"),
+            files = mapOf("regular" to "tajawal/Tajawal-Regular.ttf"), bundled = true,
         )
         assertFalse("a Latin-only face must not letter an Arabic effect", Fonts.canLetter(face("latin"), Lang.AR))
         assertFalse("an Arabic face must not letter an English effect", Fonts.canLetter(face("arabic"), Lang.EN))

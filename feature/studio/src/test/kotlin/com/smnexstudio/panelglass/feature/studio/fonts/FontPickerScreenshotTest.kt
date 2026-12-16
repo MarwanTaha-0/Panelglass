@@ -35,7 +35,13 @@ import java.io.File
 class FontPickerScreenshotTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun theArabicPickerShowsTransferStatesAndAnExistingLocalFace() {
+    @Test fun theArabicPickerShowsTransferStatesAndAnExistingLocalFace() = capturePicker("ar")
+
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theEnglishPickerShowsTransferStatesAndAnExistingLocalFace() = capturePicker("en")
+
+    private fun capturePicker(language: String) {
         val activity = compose.activity
         val oldDir = StudioFonts.userDir
         StudioFonts.init(activity)
@@ -70,7 +76,7 @@ class FontPickerScreenshotTest {
             val view = activity.window.decorView
             val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             view.draw(Canvas(bitmap))
-            File("build/screenshots").apply { mkdirs() }.resolve("studio-catalogue-picker-ar.png").outputStream()
+            File("build/screenshots").apply { mkdirs() }.resolve("studio-catalogue-picker-$language.png").outputStream()
                 .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             bitmap.recycle()
 

@@ -123,7 +123,11 @@ object StudioFonts {
 
     /** All catalogue rows, including not yet downloaded families (none in a JVM test without assets). */
     val bundled: List<FontEntry>
-        get() = catalogue ?: load().also { catalogue = it }
+        get() {
+            catalogue?.let { return it }
+            if (context == null) return emptyList()
+            return load().also { if (it.isNotEmpty()) catalogue = it }
+        }
 
     val user: List<FontEntry> get() = users.value
 
@@ -148,7 +152,13 @@ object StudioFonts {
     fun find(id: String?): FontEntry? {
         if (id == null) return null
         val key = if (id.startsWith("bundled:")) FontEntry.CAT + id.removePrefix("bundled:") else id
-        return entries.firstOrNull { it.id == key }
+        val source = when {
+            key.startsWith(FontEntry.SYS) -> system
+            key.startsWith(FontEntry.USER) -> user
+            key.startsWith(FontEntry.CAT) -> bundled
+            else -> return null
+        }
+        return source.firstOrNull { it.id == key }
     }
 
     /**

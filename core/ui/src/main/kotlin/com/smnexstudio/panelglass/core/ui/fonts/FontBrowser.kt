@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -245,7 +246,7 @@ fun FontBrowser(
         else -> 5
     }
     val list = rememberLazyListState()
-    Column {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(UiR.string.cd_back), tint = Tokens.Ink)
@@ -362,10 +363,10 @@ fun FontBrowser(
                 )
             }
         }
-        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp)) {
             Row(
-                Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).dashedBorder(Tokens.YellowDeep, 14.dp).clickable(onClick = choices.onManage)
-                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).dashedBorder(Tokens.YellowDeep, 14.dp)
+                    .clickable(onClick = choices.onManage).padding(horizontal = 12.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Filled.Add, null, tint = Tokens.Ink, modifier = Modifier.size(18.dp))
@@ -373,9 +374,12 @@ fun FontBrowser(
                 Text(
                     stringResource(UiR.string.studio_add_own_font), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp,
                     color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
             }
-            TextAction(stringResource(UiR.string.studio_find_more_fonts), onClick = { findMore = true })
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp)) {
+                TextAction(stringResource(UiR.string.studio_find_more_fonts), onClick = { findMore = true })
+            }
         }
     }
     deleting?.let { f ->
@@ -412,8 +416,8 @@ fun FontBrowserSheet(
     }
 }
 
-/** One row of the font list: its name and a sample line in its own face. */
-private val FONT_ROW = 54.dp
+/** At normal type size every row, including Auto, has the same height. Larger type may grow a row. */
+private val FONT_ROW = 60.dp
 
 @Composable
 private fun FilterChip(text: String, on: Boolean, outlined: Boolean = false, onClick: () -> Unit) {
@@ -445,23 +449,32 @@ private fun FontRow(
     actionLabel: String? = null, actionState: CatalogueFontState? = null, preview: Pair<String, FontFamily>? = null,
 ) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+        Modifier.fillMaxWidth().heightIn(min = FONT_ROW).clip(RoundedCornerShape(10.dp))
             .background(if (selected) Tokens.Yellow.copy(alpha = 0.35f) else Color.Transparent)
             .then(if (onClick != null || onLong != null) Modifier.combinedClickable(onClick = onClick ?: {}, onLongClick = onLong) else Modifier)
-            .padding(start = 10.dp, top = 6.dp, bottom = 6.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(end = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(name, fontFamily = family, fontSize = 17.sp, color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 note?.let {
                     Spacer(Modifier.width(8.dp))
-                    Text(it, fontFamily = Jakarta, fontSize = 11.sp, color = if (fits) Tokens.MutedText else Tokens.ErrorText, maxLines = 1)
+                    Text(
+                        it, fontFamily = Jakarta, fontSize = 11.sp, color = if (fits) Tokens.MutedText else Tokens.ErrorText,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(0.6f, fill = false),
+                    )
                 }
             }
-            Text(sample, fontFamily = if (progress == null) family else Jakarta, fontSize = 14.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                sample, fontFamily = if (progress == null) family else Jakarta, fontSize = 14.sp, color = Tokens.InkSoft,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(),
+            )
             preview?.let { (line, face) ->
-                Text(line, fontFamily = face, fontSize = 14.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    line, fontFamily = face, fontSize = 14.sp, color = Tokens.InkSoft,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(),
+                )
             }
             if (progress != null) {
                 val fraction = if (progress.total > 0) (progress.bytes.toFloat() / progress.total).coerceIn(0f, 1f) else 0f
