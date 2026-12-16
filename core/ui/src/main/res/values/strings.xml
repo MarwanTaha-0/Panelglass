@@ -861,6 +861,7 @@
     <string name="backup_confirm_action">Restore</string>
     <string name="backup_note">A backup is a file you keep wherever you choose. It never holds API keys, other settings, downloaded models or Studio files.</string>
     <string name="backup_pick_folders">Pick these folders again on this phone: %1$s.</string>
+    <string name="backup_fonts_missing">%1$d font choices were left out: the fonts themselves are not in a backup, so those now use Auto.</string>
     <string name="set_engines_device">On this phone · free</string>
     <string name="set_engines_cloud">Cloud · your own key</string>
     <string name="set_engine_gemini_sub">Reads the bubbles itself</string>

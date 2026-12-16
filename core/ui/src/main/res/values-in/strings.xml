@@ -776,6 +776,7 @@
     <string name="backup_confirm_action">Pulihkan</string>
     <string name="backup_note">Cadangan adalah file yang Anda simpan di mana saja. Cadangan tidak pernah berisi kunci API, pengaturan lain, model yang diunduh, atau file Studio.</string>
     <string name="backup_pick_folders">Pilih lagi folder ini di ponsel ini: %1$s.</string>
+    <string name="backup_fonts_missing">%1$d pilihan font dilewati: berkas fontnya sendiri tidak ada di cadangan, jadi pilihan itu kini memakai Otomatis.</string>
     <string name="set_engines_device">Di ponsel ini · gratis</string>
     <string name="set_engines_cloud">Cloud · kunci Anda sendiri</string>
     <string name="set_engine_gemini_sub">Membaca balon sendiri</string>

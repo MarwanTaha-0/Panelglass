@@ -7,12 +7,14 @@ import com.smnexstudio.panelglass.core.data.MemoryDataStore
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Pronoun
 import com.smnexstudio.panelglass.core.model.SeriesNotes
 import com.smnexstudio.panelglass.core.model.Site
 import com.smnexstudio.panelglass.core.model.TranslationNotes
+import com.smnexstudio.panelglass.core.model.UserFont
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -310,5 +312,47 @@ class AppBackupTest {
         assertTrue("refused", error is BackupException)
         assertEquals(BackupProblem.TOO_LARGE, (error as BackupException).problem)
         assertEquals("nothing was written", 0, out.size())
+    }
+
+    /**
+     * The export folder is a folder permission like the other two, so it cannot travel - but which folder he picked
+     * does, on the same terms, so the restore screen can name it beside them.
+     */
+    @Test fun theExportFolderTravelsAsANameLikeTheOtherTwo() = runBlocking {
+        val old = phone()
+        val file = old.backup.create("1.2.3", mihonFolder = "Mihon", saveFolder = "Chapters", exportFolder = "Exports")
+        val new = phone()
+        val summary = new.backup.restore(new.backup.read(ByteArrayInputStream(bytes(old, file))))
+        assertEquals("Exports", summary.exportFolder)
+        assertEquals("Mihon", summary.mihonFolder)
+        assertEquals("Chapters", summary.saveFolder)
+        assertNull("no folder permission is restored", new.settings.current().studioExportFolder)
+    }
+
+    /**
+     * A `user:` font is a file on the phone that made the backup, and a backup carries no files: a pick naming one this
+     * install does not have is cleared to Auto and counted, instead of lettering a page with nothing.
+     */
+    @Test fun aFontChoiceThisPhoneDoesNotHaveIsClearedAndCounted() = runBlocking {
+        val old = phone()
+        old.settings.setReaderFont("user:missing")
+        old.settings.setFontFor(FontRole.CAPTION, "user:missing")
+        old.settings.setFontFor(FontRole.SFX, "cat:komika")
+        val new = phone()
+        val summary = new.backup.restore(new.backup.read(ByteArrayInputStream(bytes(old, old.backup.create("1.2.3")))))
+        assertEquals(1, summary.fontsMissing)
+        assertNull(new.settings.current().readerFontId)
+        assertNull(new.settings.current().fontCaption)
+        assertEquals("a bundled font needs no file of its own", "cat:komika", new.settings.current().fontSfx)
+    }
+
+    @Test fun aFontThisPhoneHasKeepsItsPick() = runBlocking {
+        val old = phone()
+        old.settings.setReaderFont("user:here")
+        val new = phone()
+        new.db.userFonts().upsert(UserFont(id = "user:here", displayName = "Mine", family = "Mine", files = emptyMap()))
+        val summary = new.backup.restore(new.backup.read(ByteArrayInputStream(bytes(old, old.backup.create("1.2.3")))))
+        assertEquals(0, summary.fontsMissing)
+        assertEquals("user:here", new.settings.current().readerFontId)
     }
 }

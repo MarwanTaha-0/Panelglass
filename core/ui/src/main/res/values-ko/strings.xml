@@ -776,6 +776,7 @@
     <string name="backup_confirm_action">복원</string>
     <string name="backup_note">백업은 원하는 곳에 보관하는 파일입니다. API 키, 다른 설정, 다운로드한 모델, 스튜디오 파일은 포함되지 않습니다.</string>
     <string name="backup_pick_folders">이 휴대전화에서 이 폴더를 다시 선택하세요: %1$s.</string>
+    <string name="backup_fonts_missing">글꼴 선택 %1$d개를 제외했습니다. 글꼴 파일 자체는 백업에 포함되지 않으므로 이제 자동을 사용합니다.</string>
     <string name="set_engines_device">이 휴대폰에서 · 무료</string>
     <string name="set_engines_cloud">클라우드 · 내 키</string>
     <string name="set_engine_gemini_sub">말풍선을 직접 읽음</string>

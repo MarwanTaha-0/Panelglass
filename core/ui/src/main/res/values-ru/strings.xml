@@ -824,6 +824,7 @@
     <string name="backup_confirm_action">Восстановить</string>
     <string name="backup_note">Резервная копия — это файл, который вы храните где угодно. В ней никогда нет ключей API, других настроек, скачанных моделей и файлов Студии.</string>
     <string name="backup_pick_folders">Выберите эти папки заново на этом телефоне: %1$s.</string>
+    <string name="backup_fonts_missing">%1$d выборов шрифта пропущено: сами файлы шрифтов не входят в резервную копию, поэтому теперь используется Авто.</string>
     <string name="set_engines_device">На этом телефоне · бесплатно</string>
     <string name="set_engines_cloud">Облако · ваш ключ</string>
     <string name="set_engine_gemini_sub">Сам читает пузыри</string>

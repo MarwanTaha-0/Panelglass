@@ -792,6 +792,7 @@
     <string name="backup_confirm_action">Ripristina</string>
     <string name="backup_note">Un backup è un file che conservi dove vuoi. Non contiene mai chiavi API, altre impostazioni, modelli scaricati o file dello Studio.</string>
     <string name="backup_pick_folders">Scegli di nuovo queste cartelle su questo telefono: %1$s.</string>
+    <string name="backup_fonts_missing">%1$d scelte di carattere sono state omesse: i file dei caratteri non sono in un backup, quindi ora usano Auto.</string>
     <string name="set_engines_device">Su questo telefono · gratis</string>
     <string name="set_engines_cloud">Cloud · la tua chiave</string>
     <string name="set_engine_gemini_sub">Legge da sé i balloon</string>

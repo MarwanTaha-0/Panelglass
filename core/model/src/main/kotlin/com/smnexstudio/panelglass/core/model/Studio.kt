@@ -286,4 +286,9 @@ data class UserFont(
     val role: FontRole = FontRole.DIALOGUE,
     val tags: List<String> = emptyList(),
     val addedAt: Long = 0,
-)
+) {
+    companion object {
+        /** What every user font's id starts with; the rest is the sha256 of its regular file. */
+        const val PREFIX = "user:"
+    }
+}

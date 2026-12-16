@@ -776,6 +776,7 @@
     <string name="backup_confirm_action">恢复</string>
     <string name="backup_note">备份是保存在你所选位置的文件。它不包含 API 密钥、其他设置、已下载的模型或工作室文件。</string>
     <string name="backup_pick_folders">请在这台手机上重新选择这些文件夹：%1$s。</string>
+    <string name="backup_fonts_missing">已略过 %1$d 个字体选择：字体文件本身不在备份中，因此这些现在使用自动。</string>
     <string name="set_engines_device">在本机 · 免费</string>
     <string name="set_engines_cloud">云端 · 使用你自己的密钥</string>
     <string name="set_engine_gemini_sub">自行读取对话框</string>

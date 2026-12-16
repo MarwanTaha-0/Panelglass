@@ -325,13 +325,14 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             show(run, BackupUi.Working)
             val result = try {
-                // The two folders travel as names: their grants are this phone's, so the file keeps what they were
+                // The three folders travel as names: their grants are this phone's, so the file keeps what they were
                 // called and restore asks for them again rather than writing a permission that does not exist.
                 val now = repo.current()
                 val file = backups.create(
                     appVersion,
                     mihonFolder = now.mihonTreeUri?.let { runCatching { folders.name(it) }.getOrNull() },
                     saveFolder = now.studioSaveTreeUri?.let { runCatching { folders.name(it) }.getOrNull() },
+                    exportFolder = now.studioExportFolder?.let { runCatching { folders.name(it) }.getOrNull() },
                 )
                 // Asked once the file is built and before the target is opened: a stop here writes nothing at all,
                 // where one landing between two chunks leaves a partial file that has to be deleted again.

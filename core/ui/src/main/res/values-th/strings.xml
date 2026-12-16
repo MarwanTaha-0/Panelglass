@@ -776,6 +776,7 @@
     <string name="backup_confirm_action">กู้คืน</string>
     <string name="backup_note">ไฟล์สำรองคือไฟล์ที่คุณเก็บไว้ที่ใดก็ได้ ไฟล์นี้ไม่มีคีย์ API การตั้งค่าอื่น โมเดลที่ดาวน์โหลด หรือไฟล์ของสตูดิโอ</string>
     <string name="backup_pick_folders">เลือกโฟลเดอร์เหล่านี้ใหม่บนมือถือเครื่องนี้: %1$s</string>
+    <string name="backup_fonts_missing">ข้ามการเลือกแบบอักษร %1$d รายการ: ไฟล์แบบอักษรไม่ได้อยู่ในไฟล์สำรอง ดังนั้นตอนนี้จึงใช้ อัตโนมัติ</string>
     <string name="set_engines_device">บนโทรศัพท์นี้ · ฟรี</string>
     <string name="set_engines_cloud">คลาวด์ · คีย์ของคุณเอง</string>
     <string name="set_engine_gemini_sub">อ่านบอลลูนเองได้</string>

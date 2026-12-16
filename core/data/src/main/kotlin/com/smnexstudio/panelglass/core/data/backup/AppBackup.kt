@@ -5,12 +5,14 @@ import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.work.StopSignal
 import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Pronoun
 import com.smnexstudio.panelglass.core.model.SeriesNotes
 import com.smnexstudio.panelglass.core.model.Site
 import com.smnexstudio.panelglass.core.model.TranslationNotes
+import com.smnexstudio.panelglass.core.model.UserFont
 import com.smnexstudio.panelglass.core.model.WebUrl
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -30,6 +32,10 @@ import javax.inject.Singleton
  *
  * [version] 2 added [settings] and the two folder names. A version 1 file still restores exactly what it holds, with
  * the settings it never had left alone; a file from a newer version is refused before anything is written.
+ *
+ * A Studio series' glossary terms and its notes are left out beside its remembered effects, for the same reason: their
+ * key is a manga id that only this phone numbers, so on another install the same id belongs to whatever series that
+ * install numbered the same way, and the terms would be handed to a series the user never wrote them for.
  */
 @Serializable
 data class BackupFile(
@@ -45,11 +51,13 @@ data class BackupFile(
     /** Every setting a user would name, by the key the app stores it under; empty in a version 1 file. */
     val settings: Map<String, String> = emptyMap(),
     /**
-     * The two folders' own names, as a hint only: the grant behind them is this phone's, so a restore cannot bring it
-     * back and says which folder to pick again instead.
+     * The three folders' own names, as a hint only: the grant behind each is this phone's, so a restore cannot bring it
+     * back and says which folder to pick again instead. The export folder travels on the same terms as the other two
+     * rather than not at all: the permission cannot move, but which folder he had picked is his to be told.
      */
     val mihonFolder: String? = null,
     val saveFolder: String? = null,
+    val exportFolder: String? = null,
 ) {
     companion object {
         const val FORMAT = "panelglass-backup"
@@ -91,6 +99,13 @@ data class BackupSummary(
     val translationNotes: Boolean,
     val mihonFolder: String? = null,
     val saveFolder: String? = null,
+    val exportFolder: String? = null,
+    /**
+     * Font choices this restore had to clear: a `user:` font is a file on the phone that made the backup, and a backup
+     * carries no files, so a pick naming one this install does not have lettered with nothing. The screen says how many
+     * so the change is his to see instead of a page that draws in another font for no stated reason.
+     */
+    val fontsMissing: Int = 0,
 )
 
 /** Why a file could not be read as a backup. */
@@ -135,7 +150,12 @@ class AppBackup @Inject constructor(
      * than useless: the id belongs to whatever manga that install numbered the same way, and the effects would be
      * handed to it as its own.
      */
-    suspend fun create(appVersion: String, mihonFolder: String? = null, saveFolder: String? = null): BackupFile = BackupFile(
+    suspend fun create(
+        appVersion: String,
+        mihonFolder: String? = null,
+        saveFolder: String? = null,
+        exportFolder: String? = null,
+    ): BackupFile = BackupFile(
         createdAt = now(),
         appVersion = appVersion,
         sites = db.sites().all().sortedBy { it.sortOrder }.map { s ->
@@ -148,6 +168,7 @@ class AppBackup @Inject constructor(
         settings = settings.backupSettings() + extra.read(),
         mihonFolder = mihonFolder,
         saveFolder = saveFolder,
+        exportFolder = exportFolder,
     ).also { encoded(it) }
 
     /** Whether [this] is a scope the Studio files a series' remembered effects under, rather than one a site does. */
@@ -195,6 +216,7 @@ class AppBackup @Inject constructor(
         translationNotes = backup.translationNotes != null,
         mihonFolder = backup.mihonFolder,
         saveFolder = backup.saveFolder,
+        exportFolder = backup.exportFolder,
     )
 
     /**
@@ -211,6 +233,7 @@ class AppBackup @Inject constructor(
     suspend fun restore(backup: BackupFile, stop: StopSignal? = null): BackupSummary {
         var sites = 0
         var terms = 0
+        var fontsMissing = 0
         val series = HashSet<String>()
         db.withTransaction {
             val saved = db.sites().all().associateBy { addressKey(it.url) }.toMutableMap()
@@ -276,6 +299,10 @@ class AppBackup @Inject constructor(
             // goes where a failure before it takes the whole transaction with it. A version 1 file has none, which
             // leaves every setting exactly as it was.
             settings.restoreSettings(backup.settings)
+            // A `user:` font is a file on the phone that made the backup, and the file carries no files: a pick naming
+            // one this install does not have letters with nothing. Those are cleared here, inside the transaction and
+            // counted, so the restore screen says how many rather than leaving a page drawing in another font.
+            fontsMissing = dropMissingUserFonts()
         }
         // The two that live outside the DataStore, after the transaction for the same reason the notes and the settings
         // are: they cannot be rolled back, so they go where a failure before them leaves nothing written.
@@ -284,7 +311,32 @@ class AppBackup @Inject constructor(
         return BackupSummary(
             sites, terms, series.size, backup.translationNotes != null,
             mihonFolder = backup.mihonFolder, saveFolder = backup.saveFolder,
+            exportFolder = backup.exportFolder, fontsMissing = fontsMissing,
         )
+    }
+
+    /**
+     * Clears every font choice that names a `user:` font this install does not have, and answers how many it cleared.
+     *
+     * Called inside the restore's transaction: the picks have just been written from the file, and a pick that cannot
+     * draw is worse than no pick at all, which is Auto - the comic font for the target language. A font that is here
+     * (a restore onto the same phone, or one the user added again first) keeps its pick.
+     */
+    private suspend fun dropMissingUserFonts(): Int {
+        val have = db.userFonts().all().mapTo(HashSet()) { it.id }
+        fun missing(id: String?) = id != null && id.startsWith(UserFont.PREFIX) && id !in have
+        val s = settings.current()
+        val gone = listOfNotNull(s.readerFontId, s.fontDialogue, s.fontCaption, s.fontSfx).filter { missing(it) }.distinct()
+        if (gone.isEmpty()) return 0
+        if (missing(s.readerFontId)) settings.setReaderFont(null)
+        for ((role, id) in listOf(
+            FontRole.DIALOGUE to s.fontDialogue,
+            FontRole.CAPTION to s.fontCaption,
+            FontRole.SFX to s.fontSfx,
+        )) {
+            if (missing(id)) settings.setFontFor(role, null)
+        }
+        return gone.size
     }
 
     /**

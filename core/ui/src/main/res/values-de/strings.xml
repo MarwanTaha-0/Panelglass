@@ -792,6 +792,7 @@
     <string name="backup_confirm_action">Wiederherstellen</string>
     <string name="backup_note">Eine Sicherung ist eine Datei, die du aufbewahrst, wo du willst. Sie enthält nie API-Schlüssel, andere Einstellungen, heruntergeladene Modelle oder Studio-Dateien.</string>
     <string name="backup_pick_folders">Wähle diese Ordner auf diesem Telefon erneut: %1$s.</string>
+    <string name="backup_fonts_missing">%1$d Schriftauswahlen wurden ausgelassen: Die Schriftdateien selbst sind nicht in einer Sicherung, deshalb gilt für sie jetzt Auto.</string>
     <string name="set_engines_device">Auf diesem Telefon · kostenlos</string>
     <string name="set_engines_cloud">Cloud · dein eigener Schlüssel</string>
     <string name="set_engine_gemini_sub">Liest die Sprechblasen selbst</string>

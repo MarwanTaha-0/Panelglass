@@ -776,6 +776,7 @@
     <string name="backup_confirm_action">Khôi phục</string>
     <string name="backup_note">Bản sao lưu là một tệp bạn giữ ở bất kỳ đâu. Nó không bao giờ chứa khóa API, cài đặt khác, mô hình đã tải hay tệp Studio.</string>
     <string name="backup_pick_folders">Chọn lại các thư mục này trên điện thoại này: %1$s.</string>
+    <string name="backup_fonts_missing">%1$d lựa chọn phông chữ đã bị bỏ qua: bản thân tệp phông chữ không có trong bản sao lưu, nên giờ chúng dùng Tự động.</string>
     <string name="set_engines_device">Trên điện thoại này · miễn phí</string>
     <string name="set_engines_cloud">Đám mây · khóa của bạn</string>
     <string name="set_engine_gemini_sub">Tự đọc bong bóng thoại</string>

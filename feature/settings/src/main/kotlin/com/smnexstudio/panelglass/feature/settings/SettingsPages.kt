@@ -1217,11 +1217,15 @@ private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
             BackupUi.Working -> stringResource(UiR.string.backup_working) to Tokens.InkSoft
             is BackupUi.Saved -> stringResource(UiR.string.backup_saved) + "\n" + backupCounts(s.summary) to Tokens.Ink
             is BackupUi.Restored -> {
-                // The two folders' grants belong to the phone that made the file, so the restore names them instead of
+                // The three folders' grants belong to the phone that made the file, so the restore names them instead of
                 // writing a permission that does not exist here: he knows exactly which folder to pick again.
-                val again = listOfNotNull(s.summary.mihonFolder, s.summary.saveFolder)
-                val line = stringResource(UiR.string.backup_restored) + "\n" + backupCounts(s.summary) +
-                    if (again.isEmpty()) "" else "\n" + stringResource(UiR.string.backup_pick_folders, again.joinToString(", "))
+                val again = listOfNotNull(s.summary.mihonFolder, s.summary.saveFolder, s.summary.exportFolder)
+                val folders = if (again.isEmpty()) "" else "\n" + stringResource(UiR.string.backup_pick_folders, again.joinToString(", "))
+                // A font choice the restore had to clear, said out loud: the fonts are files on the old phone, so a
+                // pick that named one would letter with nothing.
+                val fonts = if (s.summary.fontsMissing == 0) "" else
+                    "\n" + numberedString(UiR.string.backup_fonts_missing, s.summary.fontsMissing)
+                val line = stringResource(UiR.string.backup_restored) + "\n" + backupCounts(s.summary) + folders + fonts
                 line to Tokens.Ink
             }
             BackupUi.Stopped -> stringResource(UiR.string.backup_stopped) to Tokens.InkSoft
