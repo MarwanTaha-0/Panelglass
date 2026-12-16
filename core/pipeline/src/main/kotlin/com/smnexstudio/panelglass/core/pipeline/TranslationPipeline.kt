@@ -559,7 +559,7 @@ class TranslationPipeline @Inject constructor(
             // A Studio run is a batch nobody watches page by page: a slow on-device model (the CPU on a small phone) may
             // take minutes for a group, which is still progress. The reader keeps its tight cap.
             val out = translateGroups(
-                work, crops, series.resolve(cfg), priorContext, started, onStage = {}, timeoutMs = STUDIO_TIMEOUT_MS,
+                work, crops, series.resolve(cfg), priorContext, started, onStage = {}, timeoutMs = studioTranslationTimeoutMs(cfg.engineId),
                 onGroup = { _, _ -> }, chapterId = chapterId, pageId = nativeHash(bitmap).take(PAGE_ID_CHARS),
             )
             // Durations only (no text).
@@ -674,8 +674,13 @@ class TranslationPipeline @Inject constructor(
         private const val PAGE_ID_CHARS = 16
         private const val TAG = "TranslationPipeline"
         const val STAGE_TIMEOUT_MS = 50_000L
-        /** A Studio group's cap: generous, so only a hung engine fails a page (Qwen on a phone's CPU takes minutes). */
+        /** The unchanged cap for Studio groups handled by engines other than the local LLMs. */
         const val STUDIO_TIMEOUT_MS = 240_000L
+        private const val STUDIO_LOCAL_TIMEOUT_MS = 420_000L
+
+        /** Applies after acquiring the translate permit and warming up, separately to each Studio group. */
+        internal fun studioTranslationTimeoutMs(engineId: EngineId): Long =
+            if (engineId.isLocalLlm) STUDIO_LOCAL_TIMEOUT_MS else STUDIO_TIMEOUT_MS
 
 
         /** Rows of a page the hash reads in full; the rows between them are stepped over. */
