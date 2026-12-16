@@ -264,6 +264,16 @@ object StudioFonts {
     fun sample(tgt: Lang): String = SAMPLES[scriptOf(tgt)] ?: SAMPLES.getValue("latin")
 
     /**
+     * The sample line for [role].
+     *
+     * Arabic draws a different sentence per text type, because a family's preview carries only its own role's sentence:
+     * a row drawn with another role's line would fall through to the system font glyph by glyph and look broken in a way
+     * nobody could attribute. [ROLE_SAMPLES] is the same three sentences `tools/fonts/build_catalogue.py` subsets with.
+     */
+    fun sample(tgt: Lang, role: FontRole): String =
+        if (scriptOf(tgt) == "arabic") ROLE_SAMPLES.getValue(role) else sample(tgt)
+
+    /**
      * The default font for [tgt] and [role] (the plan's core-set table): comic lettering per script for dialogue, a
      * bold display face for sound effects, and the phone's sans (or Plus Jakarta Sans for Latin) for captions.
      */
@@ -483,6 +493,16 @@ object StudioFonts {
         "thai" to "เฮ้! นี่อะไร",
         "arabic" to "مهلاً! ما هذا؟",
         "devanagari" to "अरे! यह क्या है?",
+    )
+
+    /**
+     * One sample line per role, the sentence each preview subset carries. A family that suits two roles gets one subset
+     * per role, so the row has to ask for the sentence its own preview was built from.
+     */
+    val ROLE_SAMPLES = mapOf(
+        FontRole.DIALOGUE to "مهلاً! ما هذا؟",
+        FontRole.SFX to "بام! طاخ!",
+        FontRole.CAPTION to "بعد ساعات…",
     )
 
     /**

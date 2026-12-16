@@ -42,7 +42,7 @@ class FontCatalogueTest {
     }
 
     /**
-     * The wall around the previews, before there are any previews.
+     * The wall around the previews, with the previews shipped.
      *
      * A preview is a subset of a font: it draws its own sample sentence and lets every other glyph fall through to the
      * system font, silently. These three assertions are what stops one ever reaching a page - no lettering file may name a
@@ -138,6 +138,44 @@ class FontCatalogueTest {
             assertTrue("${e.id} draws no Arabic", "arabic" in e.scripts)
             assertTrue("${e.id} is a picker row with no role", e.roles.isNotEmpty())
         }
+    }
+
+    /**
+     * The previews as shipped: one asset per role each family serves, at the path the catalogue names, with the bytes the
+     * catalogue recorded and the licence the family came with.
+     */
+    @Test fun everyRoleHasAPreviewWithItsBytesAndItsLicence() {
+        val json = org.json.JSONObject(File(assets, "catalogue.json").readText()).getJSONArray("fonts")
+        val perRole = HashMap<String, Int>()
+        var files = 0
+        var total = 0L
+        for (i in 0 until json.length()) {
+            val o = json.getJSONObject(i)
+            val id = o.getString("id")
+            val roles = o.getJSONArray("roles").let { a -> (0 until a.length()).map { a.getString(it) } }
+            val previews = o.getJSONObject("preview")
+            val hashes = o.getJSONObject("previewSha256")
+            assertEquals("$id's previews are not one per role", roles.toSet(), previews.keys().asSequence().toSet())
+            for (role in roles) {
+                val path = previews.getString(role)
+                assertTrue("$id/$role previews from $path, which is not a preview path", path.startsWith(FontEntry.PREVIEW_DIR))
+                val file = File(assets, path)
+                assertTrue("missing preview ${file.path}", file.isFile)
+                val sha = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+                assertEquals("${file.path} is not the bytes the catalogue recorded", hashes.getString(role), sha)
+                assertTrue("no licence beside ${file.path}", File(assets, "preview/$id.OFL.txt").isFile)
+                assertTrue("${file.path} is ${file.length()} bytes, over the 65,000 a preview may cost", file.length() <= 65_000)
+                total += file.length()
+                files++
+                perRole[role] = (perRole[role] ?: 0) + 1
+            }
+        }
+        assertEquals("the picker draws 41 previews", 41, files)
+        assertEquals("22 families letter balloons", 22, perRole["dialogue"])
+        assertEquals("12 families letter sound effects", 12, perRole["sfx"])
+        assertEquals("7 families letter captions", 7, perRole["caption"])
+        assertTrue("the previews cost $total bytes together, over the 520,000 the plan allows", total <= 520_000L)
+        assertTrue("the previews cost $total bytes, far below what the picker needs", total > 400_000L)
     }
 
     /**

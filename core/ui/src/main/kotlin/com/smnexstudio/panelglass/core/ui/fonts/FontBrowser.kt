@@ -288,7 +288,7 @@ fun FontBrowser(
         LazyColumn(Modifier.fillMaxWidth().height(FONT_ROW * visibleRows).verticalScrollbar(list), state = list) {
             if (query.isEmpty() && filter == FontFilter.ALL) item(key = "auto") {
                 FontRow(
-                    stringResource(UiR.string.studio_color_auto), fontFamilyOf(null, tgt, role), StudioFonts.sample(tgt),
+                    stringResource(UiR.string.studio_color_auto), fontFamilyOf(null, tgt, role), StudioFonts.sample(tgt, role),
                     selected = fontId == null, fits = true, starred = null, onStar = {},
                     onClick = { onFont(null); onBack() }, onLong = null,
                     note = StudioFonts.entryFor(null, tgt, role)?.let { fontName(it) },
@@ -333,7 +333,7 @@ fun FontBrowser(
                     // The model row uses the same on-device status. The font name has its own line here so longer
                     // family names and their status remain readable on narrow phones.
                     missing && download != null -> stringResource(UiR.string.model_missing, "", westernFileSize(context, download.size)).trim(' ', '·')
-                    ready != null -> StudioFonts.sample(tgt)
+                    ready != null -> StudioFonts.sample(tgt, role)
                     progress != null -> if (progress.bytes > 0 && progress.total > 0) numberedString(
                         UiR.string.set_engine_local_downloading, ((100 * progress.bytes / progress.total).coerceIn(0, 100)).toInt(),
                     ) else stringResource(UiR.string.pack_downloading)
@@ -353,7 +353,7 @@ fun FontBrowser(
                         else -> stringResource(UiR.string.studio_font_no_script, scriptName(StudioFonts.scriptOf(tgt)))
                     },
                     progress = progress, action = action, actionLabel = actionLabel, actionState = state,
-                    preview = if (ready == null && preview != null) StudioFonts.sample(tgt) to family else null,
+                    preview = if (ready == null && preview != null) StudioFonts.sample(tgt, role) to family else null,
                 )
             }
             if (shown.isEmpty()) item(key = "none") {

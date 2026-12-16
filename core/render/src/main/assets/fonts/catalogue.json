@@ -21,7 +21,15 @@
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "dialogue": "preview/amiri.dialogue.ttf",
+    "caption": "preview/amiri.caption.ttf"
+   },
+   "previewSha256": {
+    "dialogue": "e6dcbd83e652c73c2e97a73bb62fa0db2a010155dbf0b6b054beb2b5f410d50b",
+    "caption": "9c143a73430b571c1f526ca765e20c37f7629089cea162507e6c5ae34c801d8e"
+   }
   },
   {
    "id": "noto_naskh_arabic",
@@ -36,14 +44,22 @@
    ],
    "licence": "OFL-1.1",
    "download": {
-    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/notonaskharabic/NotoNaskhArabic%255Bwght%255D.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf",
     "size": 307592,
     "sha256": "67b5a525a661b607971fbd3f96a81b89d3a768e74534fca84f18ac97e6fab72f"
    },
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "dialogue": "preview/noto_naskh_arabic.dialogue.ttf",
+    "caption": "preview/noto_naskh_arabic.caption.ttf"
+   },
+   "previewSha256": {
+    "dialogue": "5aeb3a619ca03b923f06670ce401c9dfa0cdddcd24039162490496329ce906bb",
+    "caption": "ba048fa650606136e2e9654daae502d0f821cffbfe87df684aaa7d4ff6df3a26"
+   }
   },
   {
    "id": "scheherazade_new",
@@ -64,7 +80,13 @@
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "dialogue": "preview/scheherazade_new.dialogue.ttf"
+   },
+   "previewSha256": {
+    "dialogue": "43fdaf54ca15ed7d45ac662fd8162720b910c9ed05841472b24dcb95cc15be83"
+   }
   },
   {
    "id": "lateef",
@@ -85,7 +107,13 @@
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "dialogue": "preview/lateef.dialogue.ttf"
+   },
+   "previewSha256": {
+    "dialogue": "2b12ab1d6079008256a1391b99c33f1b4dbe4468e596c9e021cb2993b660d2f9"
+   }
   },
   {
    "id": "markazi_text",
@@ -100,14 +128,22 @@
    ],
    "licence": "OFL-1.1",
    "download": {
-    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/markazitext/MarkaziText%255Bwght%255D.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/markazitext/MarkaziText%5Bwght%5D.ttf",
     "size": 296896,
     "sha256": "424b7331681160ff2a4b209bfc356ea9564d429a7daea43ee4dc28de8ff4f9fe"
    },
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "dialogue": "preview/markazi_text.dialogue.ttf",
+    "caption": "preview/markazi_text.caption.ttf"
+   },
+   "previewSha256": {
+    "dialogue": "08dca87faaa8ac55ee7309f69613a05874ddf111ca0da709b53c68fce97ab767",
+    "caption": "051f7964f0f927e85c08eca6e6fbb396576e413f0a570f9a1ddc84866a8cb08f"
+   }
   },
   {
    "id": "mirza",
@@ -128,7 +164,13 @@
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "dialogue": "preview/mirza.dialogue.ttf"
+   },
+   "previewSha256": {
+    "dialogue": "d91c50871b6efe6b930075cde78bae6f4060bb2c054c054e6fd0c55b4a0fc21b"
+   }
   },
   {
    "id": "ruwudu",
@@ -149,7 +191,13 @@
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "dialogue": "preview/ruwudu.dialogue.ttf"
+   },
+   "previewSha256": {
+    "dialogue": "e58ef0aa9b7241ed16b8aae3f54d686ba3507e98b41128d78d6ebe1ed9df72ef"
+   }
   },
   {
    "id": "alkalami",
@@ -170,7 +218,13 @@
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "dialogue": "preview/alkalami.dialogue.ttf"
+   },
+   "previewSha256": {
+    "dialogue": "5e8d66b7f49698c8152d3c5c3cc4bee5d8da6e6027937a4abe6f4ebd96478124"
+   }
   },
   {
    "id": "aref_ruqaa",
@@ -191,7 +245,13 @@
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "dialogue": "preview/aref_ruqaa.dialogue.ttf"
+   },
+   "previewSha256": {
+    "dialogue": "b364ba1d7b44f64e73787acce274d26ccec7214078576778a325dd7b4888d2b5"
+   }
   },
   {
    "id": "parastoo",
@@ -205,14 +265,20 @@
    ],
    "licence": "OFL-1.1",
    "download": {
-    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/parastoo/Parastoo%255Bwght%255D.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/parastoo/Parastoo%5Bwght%5D.ttf",
     "size": 170292,
     "sha256": "f29efde7fbdc1ec5d2e2d009371103c6a06ec4f85ed1703306b5fa11d261a8e4"
    },
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "dialogue": "preview/parastoo.dialogue.ttf"
+   },
+   "previewSha256": {
+    "dialogue": "c9bee3558dd8c7dfce96bfe0c14321eec4a9803b88f3344133ec7e14e7be8f8c"
+   }
   },
   {
    "id": "cairo",
@@ -227,14 +293,22 @@
    ],
    "licence": "OFL-1.1",
    "download": {
-    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/cairo/Cairo%255Bslnt%2Cwght%255D.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/cairo/Cairo%5Bslnt%2Cwght%5D.ttf",
     "size": 599548,
     "sha256": "667c987182391c91f4e57a2f455b1794fb5e3ee6ca4ef3383e86bb690fa9c964"
    },
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "dialogue": "preview/cairo.dialogue.ttf",
+    "caption": "preview/cairo.caption.ttf"
+   },
+   "previewSha256": {
+    "dialogue": "99547b5d0d6ed7ae2f891f3ef233cbb7ec1a6f0807f5e9d03590fd6b0b799a99",
+    "caption": "2511687e09c77a113867aaaee368f254d4d5de883cade407b7c5387937794f65"
+   }
   },
   {
    "id": "almarai",
@@ -256,7 +330,15 @@
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "dialogue": "preview/almarai.dialogue.ttf",
+    "caption": "preview/almarai.caption.ttf"
+   },
+   "previewSha256": {
+    "dialogue": "743cb8fb841a44e4f4ab525bfd6f16c4f4f398bd084037c0218deb2553268e89",
+    "caption": "60b260e042e16c2078b5e09ddf35506b43952ec6cd4e2c0eb9f8c9bf6fde6b3b"
+   }
   },
   {
    "id": "tajawal",
@@ -288,7 +370,15 @@
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "dialogue": "preview/tajawal.dialogue.ttf",
+    "caption": "preview/tajawal.caption.ttf"
+   },
+   "previewSha256": {
+    "dialogue": "4179bcc09df2d201cc2f8b1d30ee68132972993f80e39b74bbcdc0b542e11549",
+    "caption": "401cdf2d4d1b8f49c3ecaa8e4857072e5bc2687a4b5d24facedba1be796f592d"
+   }
   },
   {
    "id": "ibm_plex_sans_arabic",
@@ -310,7 +400,15 @@
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "dialogue": "preview/ibm_plex_sans_arabic.dialogue.ttf",
+    "caption": "preview/ibm_plex_sans_arabic.caption.ttf"
+   },
+   "previewSha256": {
+    "dialogue": "b49b5f0974075264ec263c6399377ad748f56f976e92030f18c299405bf77c59",
+    "caption": "2b0d56b20bab64d7311f66b7c359601c9da31bebfe341af0f018ec4f3d8375c1"
+   }
   },
   {
    "id": "noto_sans_arabic",
@@ -324,14 +422,20 @@
    ],
    "licence": "OFL-1.1",
    "download": {
-    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/notosansarabic/NotoSansArabic%255Bwdth%2Cwght%255D.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/notosansarabic/NotoSansArabic%5Bwdth%2Cwght%5D.ttf",
     "size": 844676,
     "sha256": "63111b5b2e074dd48cc67692e0a2726d86ee94c1c37fe8598257b7b4e87e869e"
    },
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "dialogue": "preview/noto_sans_arabic.dialogue.ttf"
+   },
+   "previewSha256": {
+    "dialogue": "1fdfd1ea78ebbb9a4ba3d0760eacaccef16e4f4ec41fb78cca9595faa1c9155e"
+   }
   },
   {
    "id": "noto_kufi_arabic",
@@ -345,14 +449,20 @@
    ],
    "licence": "OFL-1.1",
    "download": {
-    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/notokufiarabic/NotoKufiArabic%255Bwght%255D.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/notokufiarabic/NotoKufiArabic%5Bwght%5D.ttf",
     "size": 434204,
     "sha256": "494f6b61469d7a02a2d63f0fc4930bb007388d8cfe551de5eb98354e100889f3"
    },
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "dialogue": "preview/noto_kufi_arabic.dialogue.ttf"
+   },
+   "previewSha256": {
+    "dialogue": "2ed933a6f3568cbf36aaa0324b3bf055153f538e0e84cf618a6efd7826215224"
+   }
   },
   {
    "id": "readex_pro",
@@ -366,14 +476,20 @@
    ],
    "licence": "OFL-1.1",
    "download": {
-    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/readexpro/ReadexPro%255BHEXP%2Cwght%255D.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/readexpro/ReadexPro%5BHEXP%2Cwght%5D.ttf",
     "size": 278544,
     "sha256": "268bba7e1e8f3b14d798b3fb0e40ebaa3fc39308c9ac0020e2faf6df181cc30e"
    },
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "dialogue": "preview/readex_pro.dialogue.ttf"
+   },
+   "previewSha256": {
+    "dialogue": "d7149a177a761033b1406a973bb3ae005ac482554abd00a30e145cf9fffeba50"
+   }
   },
   {
    "id": "vazirmatn",
@@ -387,14 +503,20 @@
    ],
    "licence": "OFL-1.1",
    "download": {
-    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/vazirmatn/Vazirmatn%255Bwght%255D.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/vazirmatn/Vazirmatn%5Bwght%5D.ttf",
     "size": 241328,
     "sha256": "696249a2c74b39ffdef55de4df2809c5b639d3ff80d618d8160a095d2fd49dca"
    },
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "dialogue": "preview/vazirmatn.dialogue.ttf"
+   },
+   "previewSha256": {
+    "dialogue": "bedfbd99355f988adb55c8d47b729edb826ed0d89cecc9e7427f2ec46c6ff34d"
+   }
   },
   {
    "id": "alexandria",
@@ -408,14 +530,20 @@
    ],
    "licence": "OFL-1.1",
    "download": {
-    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/alexandria/Alexandria%255Bwght%255D.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/alexandria/Alexandria%5Bwght%5D.ttf",
     "size": 332488,
     "sha256": "db8ae03b62d55a65aa4e04307878df8c00d6e5388e4800635cbe0e22b6411b64"
    },
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "dialogue": "preview/alexandria.dialogue.ttf"
+   },
+   "previewSha256": {
+    "dialogue": "c1416477d4cb63d36dd706a0bbb5230744973aefcf9cbdbd249327a453fb1d2f"
+   }
   },
   {
    "id": "playpen_sans_arabic",
@@ -429,14 +557,20 @@
    ],
    "licence": "OFL-1.1",
    "download": {
-    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/playpensansarabic/PlaypenSansArabic%255Bwght%255D.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/playpensansarabic/PlaypenSansArabic%5Bwght%5D.ttf",
     "size": 758132,
     "sha256": "31122f11b6aa8a36a283f95797663a575afffbe2d52b69e496f3a2440942a226"
    },
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "dialogue": "preview/playpen_sans_arabic.dialogue.ttf"
+   },
+   "previewSha256": {
+    "dialogue": "e05e4ba6e9ac97253bb0926969114989b2c9aab2c87d4fbbced1493c9db22427"
+   }
   },
   {
    "id": "marhey",
@@ -450,14 +584,20 @@
    ],
    "licence": "OFL-1.1",
    "download": {
-    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/marhey/Marhey%255Bwght%255D.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/marhey/Marhey%5Bwght%5D.ttf",
     "size": 198704,
     "sha256": "19c30686157ec965797fae8c8feb7bb142b082217227562d1a809c067df447e9"
    },
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "dialogue": "preview/marhey.dialogue.ttf"
+   },
+   "previewSha256": {
+    "dialogue": "8723e1595dc200ff73325fe26843a16122dba401cf3215db9069d921c2666706"
+   }
   },
   {
    "id": "baloo_bhaijaan_2",
@@ -471,14 +611,20 @@
    ],
    "licence": "OFL-1.1",
    "download": {
-    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/baloobhaijaan2/BalooBhaijaan2%255Bwght%255D.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/baloobhaijaan2/BalooBhaijaan2%5Bwght%5D.ttf",
     "size": 285508,
     "sha256": "3e9f07fbc796c0ddcb3e6e0aa26f9c86741d9f5b7f5cb72f4ed3c06e55a19336"
    },
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "dialogue": "preview/baloo_bhaijaan_2.dialogue.ttf"
+   },
+   "previewSha256": {
+    "dialogue": "cb4825a87bdd9510029110a775558e0095ccd16084c42dc47734db58196469fe"
+   }
   },
   {
    "id": "lalezar",
@@ -506,7 +652,13 @@
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "sfx": "preview/lalezar.sfx.ttf"
+   },
+   "previewSha256": {
+    "sfx": "d6108bdb87d80765f5cd4229a94c9d11c30bcd37dbfdfb52158b9c02f463f6e5"
+   }
   },
   {
    "id": "rakkas",
@@ -527,7 +679,13 @@
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "sfx": "preview/rakkas.sfx.ttf"
+   },
+   "previewSha256": {
+    "sfx": "7d0bfd0edad0b26533fc01307e5b1af83e80e415ae5dda8315a72eb997d1ac1e"
+   }
   },
   {
    "id": "jomhuria",
@@ -548,7 +706,13 @@
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "sfx": "preview/jomhuria.sfx.ttf"
+   },
+   "previewSha256": {
+    "sfx": "81ef84311599bc4795ce9ee865f5a45d075243006485afefa2d78dbb36daf56e"
+   }
   },
   {
    "id": "katibeh",
@@ -569,7 +733,13 @@
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "sfx": "preview/katibeh.sfx.ttf"
+   },
+   "previewSha256": {
+    "sfx": "e247ce1fad7a8adcedd4e13bc9441f8846024e9fcfca4ecc8964b318d78eb15a"
+   }
   },
   {
    "id": "badeen_display",
@@ -590,7 +760,13 @@
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "sfx": "preview/badeen_display.sfx.ttf"
+   },
+   "previewSha256": {
+    "sfx": "c4e33798cdb12967d2a18361cbbb25a9dc9809154fc3edb3a3133edf4ed26345"
+   }
   },
   {
    "id": "blaka",
@@ -611,7 +787,13 @@
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "sfx": "preview/blaka.sfx.ttf"
+   },
+   "previewSha256": {
+    "sfx": "6c1e303b3506c38cbf88f0f51709f02c5a22ef1b6e80d1cc96cf0eb481dc319e"
+   }
   },
   {
    "id": "blaka_hollow",
@@ -632,7 +814,13 @@
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "sfx": "preview/blaka_hollow.sfx.ttf"
+   },
+   "previewSha256": {
+    "sfx": "abdf296ba26d88c8d529ab7562a50e2f43e234c21f2219a8abf7acfb48019a4f"
+   }
   },
   {
    "id": "blaka_ink",
@@ -653,7 +841,13 @@
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "sfx": "preview/blaka_ink.sfx.ttf"
+   },
+   "previewSha256": {
+    "sfx": "24b18fbe5fc6f76aab0627d5e362cdf79778b378ed49468412f068d9c5b69156"
+   }
   },
   {
    "id": "oi",
@@ -674,7 +868,13 @@
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "sfx": "preview/oi.sfx.ttf"
+   },
+   "previewSha256": {
+    "sfx": "04e1803fa34fe5f4d2369f0ab0873df099c16f63cc4ef1275f70fa02309abdea"
+   }
   },
   {
    "id": "vibes",
@@ -695,7 +895,13 @@
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "sfx": "preview/vibes.sfx.ttf"
+   },
+   "previewSha256": {
+    "sfx": "67e154a565ca8550eaf665220d6c14faac8e4537967e2556cd68dc9d1b905f97"
+   }
   },
   {
    "id": "handjet",
@@ -709,14 +915,20 @@
    ],
    "licence": "OFL-1.1",
    "download": {
-    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/handjet/Handjet%255BELGR%2CELSH%2Cwght%255D.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/handjet/Handjet%5BELGR%2CELSH%2Cwght%5D.ttf",
     "size": 283912,
     "sha256": "9262749e8bb0b73ebcae0e20428689c3c59576eebeb6c4e1020300d2d41bdf4d"
    },
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "sfx": "preview/handjet.sfx.ttf"
+   },
+   "previewSha256": {
+    "sfx": "45e4a1c3807d4da6bfc12b0ed86a8447490a57f775a2b868b4db8b8857fb2e48"
+   }
   },
   {
    "id": "kufam",
@@ -730,14 +942,20 @@
    ],
    "licence": "OFL-1.1",
    "download": {
-    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/kufam/Kufam%255Bwght%255D.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/214da10a99e5a6d390cb7465c4bd217f4d3f41ce/ofl/kufam/Kufam%5Bwght%5D.ttf",
     "size": 428544,
     "sha256": "f17a89b518c833de289598d0662bb9a07d09cc7d75b7079a15f1305f624bbcda"
    },
    "scripts": [
     "latin",
     "arabic"
-   ]
+   ],
+   "preview": {
+    "sfx": "preview/kufam.sfx.ttf"
+   },
+   "previewSha256": {
+    "sfx": "903476d7b6294be145417e1894f1bb0f37fe09dc0ced7dcb29218d2404deaadf"
+   }
   }
  ]
 }
