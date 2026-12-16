@@ -44,8 +44,10 @@ class SettingsBackupCoverageTest {
     @Test fun everyExclusionNamesASettingTheAppHas() {
         val phantom = left.keys - every
         assertTrue("left out but never stored: $phantom", phantom.isEmpty())
-        val phantomPrefix = prefixes.keys.filter { prefix -> every.none { it.startsWith(prefix) } }
-        assertTrue("left out by a prefix no key starts with: $phantomPrefix", phantomPrefix.isEmpty())
+        // A prefix is a family made at call time, so no registered name can start with one: that is what it means for the
+        // keys it covers to be absent from the registry.
+        val registeredUnderAPrefix = every.filter { name -> prefixes.keys.any { name.startsWith(it) } }
+        assertTrue("registered under a prefix, so it is not a call-time family: $registeredUnderAPrefix", registeredUnderAPrefix.isEmpty())
     }
 
     /**
