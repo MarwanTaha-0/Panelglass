@@ -113,7 +113,7 @@ class TranslateCardBatchScreenshotTest {
                         run = ChapterRun(1L, RunPhase.FAILED, failedPages = 1),
                         onTranslate = { error("Continue must not start the chapter") }, onContinue = { continued = it },
                         onTranslateAgain = { error("A partial chapter must not offer a full redo here") }, onCancel = {},
-                        onAddKey = {}, onDownloadPacks = {}, onReview = {},
+                        onChangeEngine = {}, onAddKey = {}, onDownloadPacks = {}, onReview = {},
                     )
                 }
             }
