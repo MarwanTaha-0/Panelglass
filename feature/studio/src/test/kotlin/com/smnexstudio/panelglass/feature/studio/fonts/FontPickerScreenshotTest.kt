@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import com.smnexstudio.panelglass.core.model.CatalogueFontState
@@ -20,6 +21,8 @@ import com.smnexstudio.panelglass.core.ui.fonts.LocalFontDownloads
 import com.smnexstudio.panelglass.feature.studio.LocalizedFrame
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -79,6 +82,16 @@ class FontPickerScreenshotTest {
             } else {
                 compose.onNodeWithText("On this device").assertExists()
             }
+            // A family that is not on the phone still draws its own sentence: the row's sample line is the family's
+            // preview face, while the row's name stays in the interface typeface.
+            assertNotNull(
+                "Amiri has no dialogue preview, so no row can draw in its own face",
+                StudioFonts.previewFace("cat:amiri", FontRole.DIALOGUE),
+            )
+            assertTrue(
+                "no row drew the dialogue sample, so the previews are not reaching the picker",
+                compose.onAllNodesWithText(StudioFonts.sample(Lang.AR, FontRole.DIALOGUE)).fetchSemanticsNodes().isNotEmpty(),
+            )
             val view = activity.window.decorView
             val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             view.draw(Canvas(bitmap))
