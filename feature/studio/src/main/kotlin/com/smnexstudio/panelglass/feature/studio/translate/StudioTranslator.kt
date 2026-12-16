@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.feature.studio.translate
 
 import com.smnexstudio.panelglass.core.render.BalloonFit
+import com.smnexstudio.panelglass.core.render.CleanTiming
 import com.smnexstudio.panelglass.core.render.PageCleaner
 import com.smnexstudio.panelglass.core.ocr.UnreadableCrops
 import kotlinx.coroutines.withContext
@@ -668,6 +669,7 @@ class StudioTranslator @Inject constructor(
      * that is missing the stage), so a silent failure here comes out later as an export of untranslated pages.
      */
     private suspend fun cleanOff(page: StudioPage): String? {
+        val pageStarted = System.currentTimeMillis()
         // A page with nothing to remove is its own clean layer. Decoding it, running the pass over no bubbles and writing
         // a whole page back out as PNG costs seconds for a layer that would be the original again; copying its bytes is
         // exact and takes a moment. Every page of a chapter with no detected text takes this way out.
@@ -683,38 +685,53 @@ class StudioTranslator @Inject constructor(
         // Decoded mutable on purpose: the cleaner then writes the cleaned pixels into this very page instead of building
         // a second full-page bitmap beside it, which on a page near the phone's budget is the difference between a clean
         // and an OutOfMemoryError. The bitmap is not read again once the layer is written.
+        val decodeStarted = System.currentTimeMillis()
         val loaded = try {
             loader.loadMutable(repo.files.file(page.file), settings.current().pagePixelBudget)
         } catch (e: OutOfMemoryError) {
             null
         } ?: return UNREADABLE_PAGE
+        val decodeMs = System.currentTimeMillis() - decodeStarted
         val replacedEffects: Set<Long>
+        val timing = CleanTiming()
+        var traceMs = 0L
+        var pngMs = 0L
+        var bubbleCount = 0
+        var strokeCount = 0
+        val pageW = loaded.bitmap.width
+        val pageH = loaded.bitmap.height
         try {
             // Speech balloons still shaped as their detected box take the balloon's own outline first: fill, border,
             // cleaning and text then all follow the bubble, not the rectangle around it. The list is read here once and
             // the pass below reads it again on purpose: tracing has just written new outlines, and the layer has to be
             // built from those.
+            val traceStarted = System.currentTimeMillis()
             traceBalloons(repo.bubbleList(page.id), loaded.bitmap, loaded.scale)
+            traceMs = System.currentTimeMillis() - traceStarted
             val bubbles = repo.bubbleList(page.id).map { b ->
                 if (loaded.scale == 1f) b
                 else b.copy(polygon = b.polygon.map { Pt(it.x * loaded.scale, it.y * loaded.scale) }, region = b.region?.let { RegionScale.scale(it, loaded.scale) })
             }
             replacedEffects = bubbles.filter { it.replacesSfxArt }.map { it.id }.toSet()
             val strokes = StrokeStore.scaled(StrokeStore.read(repo.files.file(StudioFiles.layer(page.file, StudioFiles.STROKES))), loaded.scale)
+            bubbleCount = bubbles.size
+            strokeCount = strokes.size
             val clean = try {
-                stages.clean(loaded.bitmap, bubbles, strokes)
+                stages.clean(loaded.bitmap, bubbles, strokes, timing)
             } catch (e: OutOfMemoryError) {
                 return OUT_OF_MEMORY
             }
             try {
                 val target = repo.files.file(StudioFiles.layer(page.file, StudioFiles.CLEAN))
                 val tmp = File(target.path + ".part")
+                val pngStarted = System.currentTimeMillis()
                 try {
                     tmp.outputStream().buffered().use { clean.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 } catch (e: IOException) {
                     tmp.delete()
                     return if (StorageSpace.isFull(e)) STORAGE_FULL else CLEAN_WRITE_FAILED
                 }
+                pngMs = System.currentTimeMillis() - pngStarted
                 if (!tmp.renameTo(target)) {
                     // The layer that is already there is his page as he last saw it, and a retry that deletes it first is
                     // a retry that can lose it: the second attempt goes through the file system's own replace, and a
@@ -735,6 +752,18 @@ class StudioTranslator @Inject constructor(
             repo.files.file(StudioFiles.layer(page.file, StudioFiles.CLEAN)).delete()
             return CLEAN_INPUT_CHANGED
         }
+        // One line for the page, with every step in it. `other` is the total minus the parts that are timed - the
+        // database reads, the scaling of bubbles and strokes, the mark - so the numbers add up rather than leaving a
+        // gap that could be read as a step. Nothing here is estimated: a step that is not timed is in `other`.
+        val total = System.currentTimeMillis() - pageStarted
+        val timed = decodeMs + traceMs + timing.pixelsMs + timing.eraseMs + timing.lamaMs + pngMs
+        val line = "clean ${pageW}x$pageH bubbles=$bubbleCount strokes=$strokeCount ms=$total " +
+            "decode=${decodeMs}ms trace=${traceMs}ms pixels=${timing.pixelsMs}ms erase=${timing.eraseMs}ms " +
+            "lama=${timing.lamaMs}ms png=${pngMs}ms other=${(total - timed).coerceAtLeast(0)}ms " +
+            "fill=${timing.fill} inpaint=${timing.inpaint} halo=${timing.halo} mask=${timing.mask}"
+        Log.i(TAG, line)
+        // The same line where the settings screen can reach it: the app's own log cannot be read on the phone.
+        RunLog.add(line)
         return null
     }
 

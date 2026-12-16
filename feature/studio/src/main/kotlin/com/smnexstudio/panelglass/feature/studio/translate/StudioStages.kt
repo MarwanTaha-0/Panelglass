@@ -9,6 +9,7 @@ import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.ContextPair
 import com.smnexstudio.panelglass.core.model.PageStrokes
 import com.smnexstudio.panelglass.core.model.Pt
+import com.smnexstudio.panelglass.core.render.CleanTiming
 import com.smnexstudio.panelglass.core.render.PageCleaner
 import com.smnexstudio.panelglass.core.engine.local.LocalEngines
 import com.smnexstudio.panelglass.core.ocr.LamaInpainter
@@ -53,6 +54,15 @@ interface StudioStages {
     /** The clean layer of [bitmap]: the bubbles' text removed, then the strokes applied (all in bitmap pixels). */
     fun clean(bitmap: Bitmap, bubbles: List<Bubble>, strokes: List<BrushStroke>): Bitmap
 
+    /**
+     * The same, with [timing] filled as the work happens so the run can write one line for the whole page.
+     *
+     * A stage that does not time its own work - a stand-in in a test - inherits this and leaves [timing] at zero, which
+     * is honest: nothing was measured. The real stage overrides it.
+     */
+    fun clean(bitmap: Bitmap, bubbles: List<Bubble>, strokes: List<BrushStroke>, timing: CleanTiming): Bitmap =
+        clean(bitmap, bubbles, strokes)
+
     /** A run's cleaning is over: whatever cleaning loaded can go. */
     fun cleaningDone() {}
 }
@@ -69,13 +79,16 @@ class PipelineStages @Inject constructor(
      * One heavy model at a time (docs/STUDIO_PLAN.md › Memory): before LaMa runs, an idle on-device translation model
      * and manga-ocr are released.
      */
-    override fun clean(bitmap: Bitmap, bubbles: List<Bubble>, strokes: List<BrushStroke>): Bitmap {
+    override fun clean(bitmap: Bitmap, bubbles: List<Bubble>, strokes: List<BrushStroke>, timing: CleanTiming): Bitmap {
         if (lama.available) {
             locals.releaseIfIdle()
             mangaOcr.releaseIfIdle()
         }
-        return cleaner.clean(bitmap, bubbles, strokes)
+        return cleaner.clean(bitmap, bubbles, strokes, timing)
     }
+
+    override fun clean(bitmap: Bitmap, bubbles: List<Bubble>, strokes: List<BrushStroke>): Bitmap =
+        clean(bitmap, bubbles, strokes, CleanTiming())
 
     override fun cleaningDone() = lama.releaseIfIdle()
     override suspend fun read(bitmap: Bitmap, rect: IntRect, cfg: TranslateConfig, kind: RegionKind) =

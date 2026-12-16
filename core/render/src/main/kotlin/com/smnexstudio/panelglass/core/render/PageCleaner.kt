@@ -1,14 +1,12 @@
 package com.smnexstudio.panelglass.core.render
 
 import android.graphics.Bitmap
-import android.util.Log
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.BrushMode
 import com.smnexstudio.panelglass.core.model.BrushStroke
 import com.smnexstudio.panelglass.core.model.GlyphMask
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.RegionKind
-import com.smnexstudio.panelglass.core.model.RunLog
 import com.smnexstudio.panelglass.core.model.TextRegion
 import com.smnexstudio.panelglass.core.ocr.Inpainter
 import com.smnexstudio.panelglass.core.ocr.raster.Raster
@@ -34,8 +32,6 @@ import kotlin.math.roundToInt
  */
 @Singleton
 class PageCleaner @Inject constructor(private val eraser: TextEraser, private val inpainter: Inpainter) {
-    /** Which erase path each bubble of the page being cleaned took, for the one log line [clean] writes. */
-    private val methodCounts = HashMap<EraseResult.Method, Int>()
 
     /**
      * The page with its text removed.
@@ -46,50 +42,47 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
      * a page that is already near the phone's budget. An **immutable** bitmap is never written to: the page is built
      * fresh (Bitmap.createBitmap(int[]), also immutable), so a caller that draws on it must copy it first, as
      * [StudioRenderer.render] does.
+     *
+     * [timing] is filled as the work happens so the run can write one line with the whole page in it: the pixels, the
+     * eraser and the model are timed here, the decode and the PNG write by the caller. This function writes no log line
+     * of its own for that reason - one page, one line.
      */
-    fun clean(original: Bitmap, bubbles: List<Bubble>, strokes: List<BrushStroke>): Bitmap {
+    fun clean(
+        original: Bitmap,
+        bubbles: List<Bubble>,
+        strokes: List<BrushStroke>,
+        timing: CleanTiming = CleanTiming(),
+    ): Bitmap {
         val w = original.width
         val h = original.height
         val px = IntArray(w * h)
+        val pixelsStarted = System.nanoTime()
         original.getPixels(px, 0, w, 0, 0, w, h)
         val raster = Raster(w, h, px)
         // The pixels just read out of the bitmap are this call's own, so the copy [clean] makes buys nothing here: it is
         // a second full-page buffer, and on a big page that is the difference between holding one and holding two. A
         // brush that brings the original back needs the original, so that case keeps the copy.
         val restores = strokes.any { it.mode == BrushMode.RESTORE }
-        val started = System.currentTimeMillis()
-        methodCounts.clear()
+        timing.pixelsMs += (System.nanoTime() - pixelsStarted) / 1_000_000
         if (original.isMutable && !restores) {
             // In place: the same array, written back into the page the caller handed over. No second bitmap is made.
-            cleanInto(raster, raster, bubbles, strokes)
+            cleanInto(raster, raster, bubbles, strokes, timing)
+            val writeStarted = System.nanoTime()
             original.setPixels(px, 0, w, 0, 0, w, h)
-            logClean(w, h, bubbles, strokes, started)
+            timing.pixelsMs += (System.nanoTime() - writeStarted) / 1_000_000
             return original
         }
-        val out = if (restores) clean(raster, bubbles, strokes) else raster.also { cleanInto(it, it, bubbles, strokes) }
-        logClean(w, h, bubbles, strokes, started)
+        val out = if (restores) clean(raster, bubbles, strokes, timing) else raster.also { cleanInto(it, it, bubbles, strokes, timing) }
         return Bitmap.createBitmap(out.argb, w, h, Bitmap.Config.ARGB_8888)
     }
 
-    /**
-     * One line per page for the Studio's cleaning pass: the size, the bubbles, the milliseconds, and how many bubbles
-     * took each erase path. The paths cost very different amounts - a container fill is a flood, an inpaint is a model -
-     * so a page that suddenly takes seconds says here which one it was, instead of being guessed at.
-     */
-    private fun logClean(w: Int, h: Int, bubbles: List<Bubble>, strokes: List<BrushStroke>, started: Long) {
-        val line = "clean ${w}x$h bubbles=${bubbles.size} strokes=${strokes.size} ms=${System.currentTimeMillis() - started} " +
-            "fill=${methodCounts[EraseResult.Method.CONTAINER_FILL] ?: 0} " +
-            "inpaint=${methodCounts[EraseResult.Method.INPAINT] ?: 0} " +
-            "halo=${methodCounts[EraseResult.Method.HALO_FILL] ?: 0} " +
-            "mask=${methodCounts[EraseResult.Method.NONE] ?: 0}"
-        Log.i(TAG, line)
-        // The same line where the settings screen can reach it: the app's own log cannot be read on the phone.
-        RunLog.add(line)
-    }
-
     /** The same on plain pixels: what the unit tests run. [original] is not changed. */
-    fun clean(original: Raster, bubbles: List<Bubble>, strokes: List<BrushStroke>): Raster =
-        original.copy().also { cleanInto(it, original, bubbles, strokes) }
+    fun clean(
+        original: Raster,
+        bubbles: List<Bubble>,
+        strokes: List<BrushStroke>,
+        timing: CleanTiming = CleanTiming(),
+    ): Raster = original.copy().also { cleanInto(it, original, bubbles, strokes, timing) }
 
     /**
      * Cleans [out] from [original], which may be the same raster when the caller owns both.
@@ -98,15 +91,21 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
      * the same, those would put back what has already been cleaned away, which is why the caller that passes one raster
      * twice is the one that has no restore stroke.
      */
-    private fun cleanInto(out: Raster, original: Raster, bubbles: List<Bubble>, strokes: List<BrushStroke>) {
-        for (b in bubbles) if (cleans(b)) cleanBubble(out, b)
+    private fun cleanInto(
+        out: Raster,
+        original: Raster,
+        bubbles: List<Bubble>,
+        strokes: List<BrushStroke>,
+        timing: CleanTiming,
+    ) {
+        for (b in bubbles) if (cleans(b)) cleanBubble(out, b, timing)
         for (s in strokes) applyStroke(out, original, s)
     }
 
     /** Dismissed bubbles and sound effects not set to Replace keep their original pixels. */
     fun cleans(b: Bubble): Boolean = cleansable(b)
 
-    private fun cleanBubble(out: Raster, b: Bubble) {
+    private fun cleanBubble(out: Raster, b: Bubble, timing: CleanTiming) {
         val poly = b.polygon
         val bounds = PolygonFit.bounds(poly)
         val shape = IntRect(floor(bounds.left).toInt(), floor(bounds.top).toInt(), ceil(bounds.right).toInt(), ceil(bounds.bottom).toInt())
@@ -118,13 +117,20 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
         val pad = max(8, (region.fontSizePx * 0.4f).roundToInt())
         val cropRect = shape.union(region.bbox).inflate(pad).clamp(out.width, out.height)
         val crop = RasterCrop.of(out, cropRect)
+        val eraseStarted = System.nanoTime()
         val result = eraser.erase(crop, cropRect, region)
-        methodCounts[result.method] = (methodCounts[result.method] ?: 0) + 1
+        timing.eraseMs += (System.nanoTime() - eraseStarted) / 1_000_000
+        timing.addErase(result.method)
         // A plain balloon's flat fill is exact; anything over art (free text, a replaced effect, a halo or ray fill)
         // goes to LaMa when it is installed, on exactly the pixels the eraser decided were text.
         // A sound effect's lettering carries thick outlines the glyph test does not count: its mask grows with it.
         val grow = if (b.kind == RegionKind.SFX) max(LAMA_GROW, (region.fontSizePx * SFX_GROW_OF_GLYPH).roundToInt()) else LAMA_GROW
-        if (inpainter.available && result.method != EraseResult.Method.CONTAINER_FILL && lama(out, crop, cropRect, poly, result, grow)) return
+        if (inpainter.available && result.method != EraseResult.Method.CONTAINER_FILL) {
+            val lamaStarted = System.nanoTime()
+            val filled = lama(out, crop, cropRect, poly, result, grow)
+            timing.lamaMs += (System.nanoTime() - lamaStarted) / 1_000_000
+            if (filled) return
+        }
         if (result.erased) {
             forEachInside(poly, cropRect) { x, y -> out.set(x, y, result.raster[x - cropRect.left, y - cropRect.top]) }
         } else {
@@ -229,9 +235,6 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
     }
 
     companion object {
-        /** The tag the cleaning pass logs under: one line per page, with the erase path each bubble took. */
-        const val TAG = "PanelglassClean"
-
         /** How far an inpaint ray reaches for a pixel to copy (page pixels). */
         const val INPAINT_REACH = 64
         /** Pixels LaMa's mask reaches past the text the eraser found (anti-aliased edges, outlines). */
