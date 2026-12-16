@@ -96,7 +96,7 @@ class FontsImportScreenshotTest {
         val root = generateSequence(File(System.getProperty("user.dir")!!).absoluteFile) { it.parentFile }
             .first { File(it, "settings.gradle.kts").isFile }
         PickedFiles.files[name] = File(picked, name).apply {
-            writeBytes(File(root, "core/render/src/main/assets/fonts/comic_neue/$name").readBytes())
+            writeBytes(File(root, "feature/studio/src/test/resources/fonts/$name").readBytes())
         }
         return Uri.parse("content://${PickedFiles.AUTHORITY}/$name")
     }
