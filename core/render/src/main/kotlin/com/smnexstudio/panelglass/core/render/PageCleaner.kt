@@ -169,7 +169,7 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
      * line, or a self-touching shape); that row keeps the per-pixel test, so the result never depends on which of the two
      * ran.
      */
-    private fun fillInside(poly: List<Pt>, within: IntRect, out: Raster, color: Int) {
+    internal fun fillInside(poly: List<com.smnexstudio.panelglass.core.model.Pt>, within: IntRect, out: Raster, color: Int) {
         if (poly.size < 3) return
         val crossings = FloatArray(poly.size)
         for (y in within.top until within.bottom) {
