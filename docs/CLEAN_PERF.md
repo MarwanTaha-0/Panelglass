@@ -84,6 +84,34 @@ progress reporting land. That is a structural change and the user's call, not so
 catch a bubble that became one mid-clean. Skipping its read means deciding nothing changed without looking, and the
 cheaper SQL version of it just restates `replacesSfxArt` - a correctness risk for a few hundred microseconds a page.
 
+## The campaign
+
+`CleanMatrixTest` is the second half: the baseline's own code, compiled beside this branch's, over a matrix of ten shape
+classes and the six consuming paths, every pixel compared. The baseline files live in `baseline/` in the test source set,
+copied from `00fbcf84` with only the package line and two imports changed, and their SHA-256 is pinned by the test so the
+reference cannot be edited to make a difference go away.
+
+Run 49817430662: 60 cells, 60 compared, 0 differing. Per path, with the number of shapes that actually took the path:
+
+| path | cells | differing | took the path |
+| --- | --- | --- | --- |
+| container fill | 10 | 0 | 10 |
+| halo fill | 10 | 0 | 8 |
+| ray inpaint | 10 | 0 | 10 |
+| rejected, then flat mask | 10 | 0 | 10 |
+| stroke clean | 10 | 0 | 10 |
+| stroke restore | 10 | 0 | 10 |
+
+Two halo cells took a different path: the shape clipped by the crop bounds has the halo ring cut by the crop, so the
+surround is not even and the eraser refuses it, and the tiny shape's crop is too small to measure a ring at all, so it
+falls to the ray fill. Both are reported as not-halo rather than counted as coverage, and the path is still reached by
+the other eight shapes.
+
+`theModelIsHandedTheSameMaskAsBefore` covers what the matrix cannot: the real model needs its weights, so a fake one
+records the mask it is handed. That is the branch item 5 rewrote, and a mask that differs is the optimisation changing
+what the model sees. `theComparisonCatchesADifference` proves the comparison itself: one pixel changed has to be found,
+named by its coordinates, and counted.
+
 ## The per-page line
 
 The line the pass writes now carries its own split, so the gain is visible step by step:

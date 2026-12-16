@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.core.render
 import com.smnexstudio.panelglass.core.model.BrushMode
 import com.smnexstudio.panelglass.core.model.BrushStroke
 import com.smnexstudio.panelglass.core.model.Bubble
+import com.smnexstudio.panelglass.core.model.GlyphMask
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.RegionKind
@@ -229,5 +230,78 @@ class CleanMatrixTest {
                 .joinToString("") { "%02x".format(it) }
             assertEquals(want, got, "$name has been edited since it was copied from 00fbcf84")
         }
+    }
+
+    /**
+     * A stand-in for the cleanup model. The real LaMa cannot run in a unit test - it needs its 200 MB of weights - but the
+     * cleaner's side of the bargain can be checked without it: what matters is the mask the model is handed and what the
+     * cleaner does with the pixels that come back. This records the mask as a hash and fills it with one flat colour, so
+     * the two implementations are compared on the mask itself and not only on the picture.
+     */
+    private class RecordingInpainter : Inpainter {
+        override val available = true
+        val masks = mutableListOf<String>()
+
+        override fun inpaint(crop: Raster, mask: GlyphMask): Boolean {
+            val md = MessageDigest.getInstance("SHA-256")
+            md.update("${mask.width}x${mask.height}:".toByteArray())
+            var any = false
+            for (y in 0 until mask.height) for (x in 0 until mask.width) {
+                val on = mask[x, y]
+                md.update(byteArrayOf(if (on) 1 else 0))
+                if (on) { any = true; crop.set(x, y, filled) }
+            }
+            masks += md.digest().joinToString("") { "%02x".format(it) }
+            return any
+        }
+
+        private companion object { val filled = 0xFFFF00FF.toInt() }
+    }
+
+    /**
+     * The model's own path, proved where the matrix cannot: a fake model that records the mask it is given.
+     *
+     * This is the branch item 5 rewrote - which pixels of the crop are inside the shape, and how far the mask grows -
+     * so a mask that comes out different is the optimisation changing what the model sees, whether or not the pixels
+     * still agree afterwards.
+     */
+    @Test fun theModelIsHandedTheSameMaskAsBefore() {
+        var compared = 0
+        var withWork = 0
+        val failures = mutableListOf<String>()
+        for (path in listOf(Path.HALO, Path.RAY, Path.REJECTED)) for ((name, poly) in shapes) {
+            val c = cell(path, poly)
+            val oldModel = RecordingInpainter()
+            val newModel = RecordingInpainter()
+            val before = com.smnexstudio.panelglass.core.render.baseline.PageCleaner(
+                com.smnexstudio.panelglass.core.render.baseline.TextEraser(), oldModel,
+            ).clean(c.raster, c.bubbles, c.strokes)
+            val after = PageCleaner(TextEraser(), newModel).clean(c.raster, c.bubbles, c.strokes, CleanTiming())
+            compared++
+            if (newModel.masks.isNotEmpty()) withWork++
+            if (oldModel.masks != newModel.masks) {
+                failures += "$path/$name: the mask differs, ${oldModel.masks} against ${newModel.masks}"
+            }
+            difference(before, after)?.let { failures += "$path/$name: $it" }
+        }
+        println("LAMA cells=$compared handedWork=$withWork failures=${failures.size}")
+        assertTrue(withWork >= compared / 2, "only $withWork of $compared cells gave the model any work: the comparison is thin")
+        assertTrue(failures.isEmpty(), "the model path differs from the baseline: " + failures.take(4).joinToString(" | "))
+    }
+
+    /**
+     * The comparison itself, proved: a difference of one pixel has to be found, named by its coordinates, and counted.
+     * Without this, "no difference" is a claim about code nobody has seen fail.
+     */
+    @Test fun theComparisonCatchesADifference() {
+        val c = cell(Path.RAY, shapes.first { it.first == "rectangle" }.second)
+        val a = then.clean(c.raster, c.bubbles, c.strokes)
+        val b = now.clean(c.raster, c.bubbles, c.strokes)
+        assertEquals(null, difference(a, b), "the two implementations already differ on this page")
+        b.set(37, 41, b[37, 41] xor 0x000000FF)
+        val diff = difference(a, b)
+        assertTrue(diff != null, "a page with one pixel changed compared equal")
+        assertTrue(diff!!.contains("x=37 y=41"), "the comparison did not name the pixel that changed: $diff")
+        assertTrue(diff.contains("1 pixels differ"), "the comparison did not count the pixels that changed: $diff")
     }
 }
