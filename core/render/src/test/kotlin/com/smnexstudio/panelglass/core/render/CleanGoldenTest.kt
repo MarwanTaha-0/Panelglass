@@ -20,16 +20,21 @@ import java.security.MessageDigest
 import kotlin.random.Random
 
 /**
- * The clean pass's pixels, pinned. Nine fixed pages go through the same code a batch runs, and every pixel of each
- * result is hashed; the hashes were recorded from the baseline commit (`00fbcf84`, see docs/CLEAN_PERF.md) and are
- * compared on every run.
+ * The clean pass's pixels, pinned, and the paths those pixels were made by.
  *
- * The point is the speed work: an optimisation that is supposed to change no pixel has to leave every one of these
- * hashes where it is, and one that moves a hash is fixed or dropped. This is the proof, not the reasoning - a claim
- * about pixels that is not a comparison of pixels is a claim that has already had to be walked back once.
+ * Each fixed page goes through the same code a batch runs and every pixel of the result is hashed; the hashes were
+ * recorded from the baseline commit (`00fbcf84`, see docs/CLEAN_PERF.md) and are compared on every run. The point is the
+ * speed work: an optimisation that is supposed to change no pixel has to leave every hash where it is, and one that
+ * moves a hash is fixed or dropped.
  *
- * With no golden file beside it the test prints the hashes and passes, which is how the baseline's own values were
- * recorded; with one it compares, and a page that is missing from the file or extra in it fails too.
+ * The paths matter as much as the hashes. The first nine pages turned out to reach only the balloon fill and the ray
+ * fill - `mask=0` on all of them - so a green run said nothing about the flat mask at all. Each page therefore records
+ * which erase paths it took, and [everyPathIsReachedBySomePage] fails if any path stops being reached, which is what a
+ * fixture set going blind to a path looks like.
+ *
+ * With no golden file beside it the test prints the hashes and passes, which is how a new page's values are recorded;
+ * with one it compares every page it holds, prints the ones it does not hold yet as NEW, and fails if a recorded page is
+ * no longer cleaned.
  */
 class CleanGoldenTest {
 
@@ -48,7 +53,26 @@ class CleanGoldenTest {
         return r
     }
 
+    /** Dense diagonal hatching with thick black bars in it: a surround the ray fill cannot help but smear. */
+    private fun hatched(): Raster {
+        val r = Raster(300, 300, IntArray(300 * 300) { i ->
+            val x = i % 300
+            val y = i / 300
+            val v = if ((x + y) % 6 < 3) 40 else 210
+            Raster.rgb(v, v, v)
+        })
+        for (y in 120 until 190) for (x in 100 until 200) if ((x / 6 + y / 6) % 2 == 0) r.set(x, y, black)
+        return r
+    }
+
     private val textBox = IntRect(100, 105, 200, 195)
+
+    /** The region of the page drawn on dense hatching: its own box, no balloon around it. */
+    private val hatchedRegion = TextRegion(
+        bbox = IntRect(100, 120, 200, 190), kind = RegionKind.FREE, text = "テスト",
+        bgColor = Raster.rgb(210, 210, 210), fgColor = black,
+        lines = listOf(TextLine(IntRect(100, 120, 200, 190), "テスト", fontSizePx = 30f)),
+    )
     private val region = TextRegion(
         bbox = textBox, kind = RegionKind.ENCLOSED, text = "テスト", container = IntRect(60, 60, 240, 240),
         bgColor = white, fgColor = black, lines = listOf(TextLine(textBox, "テスト", fontSizePx = 30f)),
@@ -56,15 +80,20 @@ class CleanGoldenTest {
 
     private fun rect(l: Float, t: Float, r: Float, b: Float) = listOf(Pt(l, t), Pt(r, t), Pt(r, b), Pt(l, b))
 
+    /**
+     * One bubble. [regionOverride] is only for the pages added after the baseline: every page that was already there
+     * keeps exactly the region it had, because its hash was recorded from it.
+     */
     private fun bubble(
         poly: List<Pt> = rect(70f, 70f, 230f, 230f),
         ignored: Boolean = false,
         kind: RegionKind = RegionKind.ENCLOSED,
         sfx: SfxEdit? = null,
         translated: String = "Test",
+        regionOverride: TextRegion? = null,
     ) = Bubble(
         id = 1, pageId = 1, order = 0, kind = kind, polygon = poly, sourceText = "テスト", translatedText = translated,
-        region = region.copy(kind = kind), ignored = ignored, sfx = sfx,
+        region = regionOverride ?: region.copy(kind = kind), ignored = ignored, sfx = sfx,
     )
 
     /** One named page: the raster, its bubbles and its strokes. */
@@ -78,8 +107,14 @@ class CleanGoldenTest {
         val free = Page(
             "free-paper", freePaper, listOf(bubble(kind = RegionKind.FREE, poly = rect(100f, 40f, 200f, 60f))), emptyList(),
         )
-        // Free text over the hatching itself: the ray fill, or the mask when the fill would smear.
-        val art = Page("free-art", page(), listOf(bubble(kind = RegionKind.FREE, poly = rect(20f, 20f, 80f, 50f))), emptyList())
+        // Free text over the hatching itself: the ray fill.
+        val art = Page(
+            "free-art", page(), listOf(bubble(kind = RegionKind.FREE, poly = rect(20f, 20f, 80f, 50f))), emptyList(),
+        )
+        // Free text over dense hatching: the ray fill smears, the eraser refuses, and the flat mask goes down.
+        val mask = Page(
+            "mask-hatch", hatched(), listOf(bubble(kind = RegionKind.FREE, poly = rect(100f, 120f, 200f, 190f), regionOverride = hatchedRegion)), emptyList(),
+        )
         val sfx = Page(
             "sfx-replace", page(),
             listOf(
@@ -103,15 +138,25 @@ class CleanGoldenTest {
                 BrushStroke(BrushMode.RESTORE, 10f, listOf(Pt(110f, 130f), Pt(110f, 170f))),
             ),
         )
+        // Only a restore: the page's original has to stay readable, so the pass works on a copy and builds a second
+        // bitmap - the branch the other pages do not take.
+        val restoreOnly = Page(
+            "stroke-restore-only", page(), emptyList(),
+            listOf(BrushStroke(BrushMode.RESTORE, 10f, listOf(Pt(110f, 130f), Pt(110f, 170f)))),
+        )
+        // Only a clean stroke on the art outside the balloon.
+        val cleanOnly = Page(
+            "stroke-clean-only", page(), emptyList(),
+            listOf(BrushStroke(BrushMode.CLEAN, 14f, listOf(Pt(25f, 270f), Pt(35f, 270f)))),
+        )
         val empty = Page("no-bubbles", page(), emptyList(), emptyList())
-        return listOf(flat, half, free, art, sfx, dismissed, tiny, strokes, empty)
+        return listOf(flat, half, free, art, mask, sfx, dismissed, tiny, strokes, restoreOnly, cleanOnly, empty)
     }
 
     /** The clean layer of one page, hashed: the size and every pixel, so nothing about the result is left out. */
     private fun hash(r: Raster): String {
         val md = MessageDigest.getInstance("SHA-256")
-        val head = "${r.width}x${r.height}:".toByteArray()
-        md.update(head)
+        md.update("${r.width}x${r.height}:".toByteArray())
         for (y in 0 until r.height) for (x in 0 until r.width) {
             val v = r[x, y]
             md.update(byteArrayOf((v ushr 24).toByte(), (v ushr 16).toByte(), (v ushr 8).toByte(), v.toByte()))
@@ -119,26 +164,77 @@ class CleanGoldenTest {
         return md.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private fun goldenFile() = java.io.File("src/test/resources/clean-golden.txt")
+    private fun file(name: String) = java.io.File("src/test/resources/$name")
 
-    /** "name hash" per line, blank lines and # comments ignored. */
-    private fun recorded(): Map<String, String> =
-        goldenFile().takeIf { it.isFile }?.readLines().orEmpty()
+    /** "name value" per line, blank lines and # comments ignored. */
+    private fun read(name: String): Map<String, String> =
+        file(name).takeIf { it.isFile }?.readLines().orEmpty()
             .map { it.trim() }
             .filter { it.isNotEmpty() && !it.startsWith("#") }
             .associate { line -> line.split(' ').let { it[0] to it[1] } }
 
+    private fun paths(t: CleanTiming) = "fill=${t.fill} inpaint=${t.inpaint} halo=${t.halo} mask=${t.mask}"
+
     @Test fun everyPageHashesToTheRecordedValue() {
-        val results = pages().associate { it.name to hash(cleaner.clean(it.raster, it.bubbles, it.strokes)) }
-        // Printed on every run: this is how the baseline's own values were recorded, and how a moved hash is read.
-        for ((name, hash) in results) println("GOLDEN $name $hash")
-        val recorded = recorded()
+        val recorded = read("clean-golden.txt")
+        val results = pages().associate { page ->
+            val timing = CleanTiming()
+            val hash = hash(cleaner.clean(page.raster, page.bubbles, page.strokes, timing))
+            // Printed on every run: this is how a page's own values are recorded, and how a moved hash is read.
+            println("GOLDEN ${page.name} $hash")
+            println("PATHS ${page.name} ${paths(timing)}")
+            page.name to hash
+        }
+        for ((name, hash) in results) {
+            val want = recorded[name]
+            if (want == null) println("NEW $name $hash") else assertEquals(want, hash, "the clean layer of $name changed")
+        }
+        val gone = recorded.keys - results.keys
+        assertTrue("recorded pages that are no longer cleaned: $gone", gone.isEmpty())
+    }
+
+    /**
+     * Every erase path and both stroke kinds are reached by some page.
+     *
+     * This is the check that would have caught the first fixture set: it reached the balloon fill and the ray fill only,
+     * so the flat mask and the halo had no coverage at all while the hashes stayed green.
+     */
+    @Test fun everyPathIsReachedBySomePage() {
+        val totals = CleanTiming()
+        for (page in pages()) {
+            val t = CleanTiming()
+            cleaner.clean(page.raster, page.bubbles, page.strokes, t)
+            totals.fill += t.fill
+            totals.inpaint += t.inpaint
+            totals.halo += t.halo
+            totals.mask += t.mask
+        }
+        val reached = buildMap {
+            put("fill", totals.fill)
+            put("inpaint", totals.inpaint)
+            put("halo", totals.halo)
+            put("mask", totals.mask)
+        }
+        println("PATHS total ${reached.entries.joinToString(" ") { "${it.key}=${it.value}" }}")
+        val unreached = reached.filterValues { it == 0 }.keys
+        assertTrue("no page reaches these erase paths: $unreached", unreached.isEmpty())
+        assertTrue("no page has a Clean stroke", pages().any { p -> p.strokes.any { it.mode == BrushMode.CLEAN } })
+        assertTrue("no page has a Restore stroke", pages().any { p -> p.strokes.any { it.mode == BrushMode.RESTORE } })
+    }
+
+    /** The recorded path counts, once they exist, so a page cannot quietly stop taking the path it was added for. */
+    @Test fun everyPageTakesTheRecordedPaths() {
+        val recorded = read("clean-paths.txt")
         if (recorded.isEmpty()) {
-            println("GOLDEN no golden file beside this test; the values above are the baseline's")
+            println("PATHS no paths file beside this test; the counts above are the baseline's")
             return
         }
-        assertEquals(recorded.keys, results.keys, "the recorded pages and the pages this test cleans")
-        for ((name, hash) in results) assertEquals(recorded[name], hash, "the clean layer of $name changed")
+        for (page in pages()) {
+            val t = CleanTiming()
+            cleaner.clean(page.raster, page.bubbles, page.strokes, t)
+            val want = recorded[page.name] ?: continue
+            assertEquals(want, paths(t), "the erase paths of ${page.name} changed")
+        }
     }
 
     /** A page with nothing to clean comes out pixel for pixel as it went in. */
