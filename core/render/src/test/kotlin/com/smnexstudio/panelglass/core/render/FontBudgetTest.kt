@@ -3,6 +3,9 @@ package com.smnexstudio.panelglass.core.render
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.io.File
 
 /**
@@ -12,6 +15,8 @@ import java.io.File
  * (`androidResources { noCompress += listOf("ttf", "otf") }`), so the bytes on disk are the bytes in the APK. A resource
  * font is counted once even when both modules carry a copy: resources merge by name, so the APK holds one file.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class FontBudgetTest {
     private val assets = File("src/main/assets/fonts")
     private val entries = StudioFonts.parse(File(assets, "catalogue.json").readText())
