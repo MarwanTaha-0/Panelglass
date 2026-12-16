@@ -68,6 +68,11 @@ internal class CoverOption(
      * starts at the top; a catalogue cover is already framed, so it starts centred.
      */
     val biasY: Float = 0f,
+    /**
+     * A word on the picture when it is not the kind the others are: an anime poster beside manga covers, so the choice is
+     * not blind. Null for the kind the grid is mostly made of.
+     */
+    val badge: String? = null,
     val preview: suspend (targetPx: Int) -> Bitmap?,
 )
 
@@ -341,6 +346,18 @@ private fun OptionTile(
                 Modifier.align(Alignment.TopEnd).padding(5.dp).size(20.dp).clip(CircleShape).background(Tokens.Yellow),
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Filled.Check, null, tint = Tokens.Ink, modifier = Modifier.size(13.dp)) }
+            // The kind of picture, said on the picture: an anime poster and a manga cover of one series are two different
+            // pictures, and which is which is the whole reason both are offered.
+            option.badge?.let { badge ->
+                Box(
+                    Modifier.align(Alignment.TopStart).padding(5.dp).clip(RoundedCornerShape(6.dp))
+                        .background(Tokens.Yellow).padding(horizontal = 5.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        badge, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 9.sp, color = Tokens.Ink,
+                    )
+                }
+            }
         }
         Text(
             option.caption, modifier = Modifier.padding(top = 5.dp), fontFamily = Jakarta, fontSize = 11.sp,

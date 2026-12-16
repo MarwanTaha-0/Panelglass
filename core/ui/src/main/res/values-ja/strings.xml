@@ -1259,4 +1259,5 @@
     <string name="studio_batch_pause_cost">%2$d ページで約 %1$s の待ち時間。</string>
     <string name="studio_cover_only_found">6 件のうち %1$d 件の表紙のみ見つかりました。</string>
     <string name="studio_retry_wait">%1$d 秒後に再試行</string>
+    <string name="studio_cover_anime">アニメ</string>
 </resources>

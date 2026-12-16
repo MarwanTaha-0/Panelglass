@@ -1259,4 +1259,5 @@
     <string name="studio_batch_pause_cost">%2$d 页中约有 %1$s 的停顿。</string>
     <string name="studio_cover_only_found">只找到六个封面中的 %1$d 个。</string>
     <string name="studio_retry_wait">%1$d 秒后重试</string>
+    <string name="studio_cover_anime">动画</string>
 </resources>

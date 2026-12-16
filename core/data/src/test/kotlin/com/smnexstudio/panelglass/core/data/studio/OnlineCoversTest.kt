@@ -132,22 +132,28 @@ class OnlineCoversTest {
         assertEquals("https://media.kitsu.app/m.jpg", found.first().imageUrl)
     }
 
-    @Test fun sixAniListAnswersFillTheTilesAndAskNoOneElse() = runTest {
-        // Six is what the grid shows, so six from the first catalogue is a full answer and the chain stops there.
+    @Test fun twoFromEachCatalogueFillTheGrid() = runTest {
+        // His rule: two from each source, in his order, then the gap from whatever is left. Six AniList hits are two
+        // tiles, not six - one generous catalogue must not take the whole grid.
         anilist.enqueue(MockResponse().setBody(anilistBody(1, 2, 3, 4, 5, 6)))
+        mangaDex.enqueue(MockResponse().setBody(mangaDexBody("a", "b", "c", "d")))
+        kitsu.enqueue(MockResponse().setBody(kitsuBody("k1", "k2", "k3", "k4")))
         val found = OnlineCovers().searchHere("Solo Leveling")
         assertEquals(6, found.size)
-        assertEquals(0, mangaDex.requestCount)
-        assertEquals(0, kitsu.requestCount)
+        assertEquals(2, found.count { it.service == CoverService.ANILIST })
+        assertEquals(2, found.count { it.service == CoverService.MANGADEX })
+        assertEquals(2, found.count { it.service == CoverService.KITSU })
     }
 
     @Test fun aGapLeftByAniListIsFilledFromMangaDex() = runTest {
         anilist.enqueue(MockResponse().setBody(anilistBody(1)))
         mangaDex.enqueue(MockResponse().setBody(mangaDexBody("a", "b", "c", "d", "e")))
+        kitsu.enqueue(MockResponse().setBody(kitsuBody("k1", "k2")))
         val found = OnlineCovers().searchHere("Solo Leveling")
         assertEquals(6, found.size)
-        assertEquals(5, found.count { it.service == CoverService.MANGADEX })
-        assertEquals(0, kitsu.requestCount)
+        // AniList's one, MangaDex's two, Kitsu's two, then MangaDex's spare fills the sixth.
+        assertEquals(3, found.count { it.service == CoverService.MANGADEX })
+        assertEquals(2, found.count { it.service == CoverService.KITSU })
     }
 
     @Test fun kitsuIsAskedOnlyWhenBothOthersLeftTheTilesShort() = runTest {
@@ -263,6 +269,42 @@ class OnlineCoversTest {
         assertEquals(2, anilist.requestCount)
     }
 
+
+
+    /** AniList's anime pass is the same query with one argument changed, and the answer says which kind it is. */
+    @Test fun theAnimePassAsksAniListForTheAnimeType() {
+        assertTrue(CoverSearch.anilistBody("Solo Leveling", anime = true).contains("type:ANIME"), "the anime pass asks for manga")
+        assertTrue(CoverSearch.anilistBody("Solo Leveling").contains("type:MANGA"), "the manga pass no longer asks for manga")
+        val anime = CoverSearch.parseAniList(
+            """{"data":{"Page":{"media":[{"id":9,"title":{"romaji":"Solo Leveling"},"coverImage":{"large":"https://s4.anilist.co/9.jpg"}}]}}}""",
+            anime = true,
+        )
+        assertTrue(anime.single().anime, "an anime answer came back unflagged, so the tile cannot say what it is")
+        val manga = CoverSearch.parseAniList(
+            """{"data":{"Page":{"media":[{"id":9,"title":{"romaji":"Solo Leveling"},"coverImage":{"large":"https://s4.anilist.co/9.jpg"}}]}}}""",
+        )
+        assertTrue(!manga.single().anime, "a manga answer was flagged as anime")
+    }
+
+    /** Shikimori answers a path on its own host, and one shared placeholder for the entries with no poster. */
+    @Test fun shikimoriCompletesItsPosterAndSkipsThePlaceholder() {
+        val body = """[{"id":63316,"name":"Dogulwang","russian":"Король гробниц","image":{"original":"/system/animes/original/63316.jpg?1701803975"}},""" +
+            """{"id":43291,"name":"Mu Wang Zhi Wang","image":{"original":"/assets/globals/missing_original.jpg"}}]"""
+        val found = CoverSearch.parseShikimori(body)
+        assertEquals(1, found.size, "the entry with no poster of its own became a tile")
+        assertEquals("https://shikimori.one/system/animes/original/63316.jpg?1701803975", found.single().imageUrl)
+        assertTrue(found.single().anime, "a Shikimori poster is an anime picture")
+        assertEquals(CoverService.SHIKIMORI, found.single().service)
+    }
+
+    /** Its search answers with other series that share the words, so the name decides before the tile does. */
+    @Test fun aLooseSearchResultIsKeptOnlyWhenTheNameIsTheSeries() {
+        val king = cover(listOf("Dogulwang"), CoverService.SHIKIMORI, "1")
+        val other = cover(listOf("Mu Wang Zhi Wang: You Du Zhan"), CoverService.SHIKIMORI, "2")
+        assertTrue(CoverSearch.looselyMatches("Tomb Raider King", cover(listOf("Tomb Raider King"), CoverService.SHIKIMORI, "3")))
+        assertTrue(!CoverSearch.looselyMatches("Tomb Raider King", other), "a different series was kept")
+        assertTrue(!CoverSearch.looselyMatches("Tomb Raider King", king), "a romaji-only name was kept on a loose match")
+    }
 
     private fun imagesBody(vararg ids: String): String =
         """{"results":[${ids.joinToString(",") { """{"title":"Picture $it","url":"https://images.example/$it.jpg"}""" }}]}"""

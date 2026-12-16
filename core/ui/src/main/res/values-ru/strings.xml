@@ -1346,4 +1346,5 @@
     <string name="studio_batch_pause_cost">Около %1$s пауз на %2$d страниц.</string>
     <string name="studio_cover_only_found">Найдено только %1$d из шести обложек.</string>
     <string name="studio_retry_wait">Повтор через %1$d с</string>
+    <string name="studio_cover_anime">Аниме</string>
 </resources>

@@ -1259,4 +1259,5 @@
     <string name="studio_batch_pause_cost">%2$d페이지 동안 약 %1$s 대기.</string>
     <string name="studio_cover_only_found">6개 중 %1$d개의 표지만 찾았습니다.</string>
     <string name="studio_retry_wait">%1$d초 후 다시 시도</string>
+    <string name="studio_cover_anime">애니</string>
 </resources>

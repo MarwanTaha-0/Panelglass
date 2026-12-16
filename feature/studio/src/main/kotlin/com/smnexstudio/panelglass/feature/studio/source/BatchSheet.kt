@@ -1402,6 +1402,7 @@ private fun GateCoverScreen(
         CoverOption(
             key = WEB_KEY + cover.catalogueId,
             caption = cover.display,
+            badge = if (cover.anime) stringResource(UiR.string.studio_cover_anime) else null,
             // A catalogue cover is already framed, so its window starts centred; the tiles are decoded once, by the
             // search that found them, so the option hands back what is already there instead of fetching it again.
             preview = { _ -> thumbs[cover.catalogueId] },

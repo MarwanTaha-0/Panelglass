@@ -1259,4 +1259,5 @@
     <string name="studio_batch_pause_cost">พักราว %1$s ใน %2$d หน้า</string>
     <string name="studio_cover_only_found">พบปกเพียง %1$d จากหกปก</string>
     <string name="studio_retry_wait">ลองใหม่ใน %1$d วินาที</string>
+    <string name="studio_cover_anime">อนิเมะ</string>
 </resources>

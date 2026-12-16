@@ -1262,4 +1262,5 @@
     <string name="studio_batch_pause_cost">Khoảng %1$s tạm dừng cho %2$d trang.</string>
     <string name="studio_cover_only_found">Chỉ tìm thấy %1$d trong sáu bìa.</string>
     <string name="studio_retry_wait">Thử lại sau %1$d giây</string>
+    <string name="studio_cover_anime">Anime</string>
 </resources>

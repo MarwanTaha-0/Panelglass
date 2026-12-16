@@ -1286,4 +1286,5 @@
     <string name="studio_batch_pause_cost">Environ %1$s de pauses sur %2$d pages.</string>
     <string name="studio_cover_only_found">Seulement %1$d couvertures sur six trouvées.</string>
     <string name="studio_retry_wait">Nouvelle tentative dans %1$d s</string>
+    <string name="studio_cover_anime">Anime</string>
 </resources>

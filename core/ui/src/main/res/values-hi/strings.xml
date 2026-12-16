@@ -1286,4 +1286,5 @@
     <string name="studio_batch_pause_cost">%2$d पेजों पर लगभग %1$s का इंतज़ार।</string>
     <string name="studio_cover_only_found">छह में से केवल %1$d कवर मिले।</string>
     <string name="studio_retry_wait">%1$d सेकंड में फिर कोशिश</string>
+    <string name="studio_cover_anime">एनीमे</string>
 </resources>
