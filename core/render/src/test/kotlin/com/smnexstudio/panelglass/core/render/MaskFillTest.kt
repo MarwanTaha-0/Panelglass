@@ -30,9 +30,9 @@ class MaskFillTest {
     private val box = IntRect(0, 0, w, h)
 
     /** What the pass did before: a point-in-polygon test for every pixel of the box. */
-    private fun reference(poly: List<Pt>): Raster {
+    private fun reference(poly: List<Pt>, within: IntRect = box): Raster {
         val r = Raster.solid(w, h, white)
-        for (y in box.top until box.bottom) for (x in box.left until box.right) {
+        for (y in within.top until within.bottom) for (x in within.left until within.right) {
             if (PolygonFit.contains(poly, x + 0.5f, y + 0.5f)) r.set(x, y, black)
         }
         return r
@@ -45,7 +45,7 @@ class MaskFillTest {
     }
 
     private fun assertSame(poly: List<Pt>, what: String, within: IntRect = box) {
-        val want = reference(poly).argb
+        val want = reference(poly, within).argb
         val got = scanline(poly, within).argb
         if (!want.contentEquals(got)) {
             val first = want.indices.first { want[it] != got[it] }
