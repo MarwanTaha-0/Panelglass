@@ -195,8 +195,10 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
             // The spans inside are the pairs counted from the right: [c[n-2], c[n-1]), [c[n-4], c[n-3]) and so on.
             var k = n - 2
             while (k >= 0) {
-                val from = ceil(crossings[k]).toInt().coerceAtLeast(within.left)
-                val to = (ceil(crossings[k + 1]).toInt() - 1).coerceAtMost(within.right - 1)
+                // The rule compares a pixel centre, x + 0.5, with the crossing, so a span starts at the smallest x with
+                // x + 0.5 >= c: ceil(c - 0.5), not ceil(c), which is one pixel late.
+                val from = ceil(crossings[k] - 0.5f).toInt().coerceAtLeast(within.left)
+                val to = (ceil(crossings[k + 1] - 0.5f).toInt() - 1).coerceAtMost(within.right - 1)
                 if (from <= to) for (x in from..to) out.set(x, y, color)
                 k -= 2
             }
