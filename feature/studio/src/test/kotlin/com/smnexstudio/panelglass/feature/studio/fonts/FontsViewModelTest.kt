@@ -88,7 +88,7 @@ class FontsViewModelTest {
     private fun bundled(name: String): ByteArray {
         var dir: File? = File(System.getProperty("user.dir")!!).absoluteFile
         while (dir != null && !File(dir, "settings.gradle.kts").isFile) dir = dir.parentFile
-        return File(dir, "feature/studio/src/test/resources/fonts/$name").readBytes()
+        return File(dir, "feature/studio/src/test/fixtures/fonts/$name").readBytes()
     }
 
     private fun serve(name: String, bytes: ByteArray): Uri {
