@@ -40,11 +40,13 @@ import org.robolectric.annotation.GraphicsMode
 class ArabicFontsTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
-    /** The five families added for Arabic, by catalogue id. */
-    private val added = listOf("cat:amiri", "cat:almarai", "cat:aref_ruqaa", "cat:tajawal", "cat:rakkas")
-
-    /** Every Arabic family the catalogue offers, the two that were there before included. */
-    private val all = listOf("cat:reem_kufi_fun", "cat:lalezar") + added
+    /**
+     * Every Arabic family the catalogue ships that can actually letter a page, taken from the catalogue rather than from a
+     * list here: the app's own set is what these tests are about, and a family that arrives later is covered by them
+     * without this file changing.
+     */
+    private val all: List<String>
+        get() = StudioFonts.bundled.filter { StudioFonts.fits(it, Lang.AR) && StudioFonts.canLetter(it) }.map { it.id }
 
     private val word = "سلام"
     private val vocalised = "سَلَام"
@@ -134,8 +136,9 @@ class ArabicFontsTest {
     @Test
     fun everyArabicFontIsOfferedInThePickerAsAnArabicChoice() {
         val offered = StudioFonts.bundled.filter { StudioFonts.fits(it, Lang.AR) }.map { it.id }
+        assertTrue("the catalogue ships no Arabic family at all", offered.isNotEmpty())
         for (id in all) assertTrue("$id is not offered for Arabic", id in offered)
-        assertTrue("the picker offers ${offered.size} Arabic faces, fewer than the seven the catalogue ships", offered.size >= 7)
+        assertTrue("the picker offers ${offered.size} Arabic faces for ${all.size} that can letter", offered.size >= all.size)
     }
 
     @Test

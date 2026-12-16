@@ -18,6 +18,10 @@ import java.security.MessageDigest
 class FontCatalogueTest {
     private val assets = File("src/main/assets/fonts")
     private val entries = StudioFonts.parse(File(assets, "catalogue.json").readText())
+
+    @org.junit.Before fun setUp() {
+        StudioFonts.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+    }
     private fun cat(id: String) = entries.first { it.id == id }
 
     @Test fun everyFileIsThereWithItsPinnedHash() {
@@ -78,21 +82,42 @@ class FontCatalogueTest {
         assertEquals("preview/sneaky.dialogue.ttf", parsed.single().preview)
     }
 
+    /**
+     * The app ships Arabic and only Arabic, so the table has two cases now: Arabic resolves to a family in the catalogue
+     * that can actually letter, and every other script resolves to the phone's own font.
+     */
     @Test fun everyLanguageDefaultDrawsItsScript() {
-        for (lang in Lang.entries) for (role in listOf(FontRole.DIALOGUE, FontRole.SFX)) {
-            val id = StudioFonts.defaultId(lang, role)
-            if (id.startsWith(FontEntry.SYS)) continue // the phone's Noto draws every script
-            val f = cat(id)
-            assertTrue("$id cannot draw ${lang.name}", StudioFonts.scriptOf(lang) in f.scripts)
+        for (role in FontRole.entries) {
+            val arabic = StudioFonts.defaultId(Lang.AR, role)
+            assertTrue("$role in Arabic resolves to $arabic, which the catalogue does not ship", entries.any { it.id == arabic })
+            assertTrue("$role in Arabic resolves to $arabic, which cannot letter a page", StudioFonts.canLetter(cat(arabic)))
+            assertTrue("$role in Arabic resolves to $arabic, which does not draw Arabic", "arabic" in cat(arabic).scripts)
+        }
+        for (lang in Lang.entries) for (role in FontRole.entries) {
+            if (lang == Lang.AR) continue
+            assertEquals(
+                "$role in ${lang.name} does not fall to the phone's own font",
+                "${FontEntry.SYS}sans",
+                StudioFonts.defaultId(lang, role),
+            )
         }
     }
 
+    /** The two families the app ships, read out of the catalogue, plus the fields a downloaded family will need. */
     @Test fun rolesAndVariationsAreRead() {
-        assertEquals(FontRole.SFX, cat("cat:bangers").role)
-        assertEquals("'wght' 800", cat("cat:shantell_sans_extrabold").variation)
-        assertEquals("'wght' 700", cat("cat:shantell_sans").boldVariation)
-        assertEquals("coming_soon", cat("cat:coming_soon").res)
-        assertTrue(cat("cat:comic_neue").files.keys.containsAll(listOf("regular", "bold", "italic", "boldItalic")))
+        assertEquals(FontRole.DIALOGUE, cat("cat:tajawal").role)
+        assertEquals(FontRole.SFX, cat("cat:lalezar").role)
+        assertTrue(cat("cat:tajawal").files.keys.containsAll(listOf("regular", "bold")))
+        assertEquals(setOf("lalezar", "tajawal"), entries.map { it.id.removePrefix(FontEntry.CAT) }.toSet())
+        // A res-backed family and a variable family still parse, which is what the downloaded catalogue is made of.
+        val parsed = StudioFonts.parse(
+            """{"fonts":[{"id":"res_one","name":"Res One","role":"sfx","scripts":["latin"],"res":"plus_jakarta_sans"},""" +
+                """{"id":"var_one","name":"Var One","role":"dialogue","scripts":["arabic"],"variation":"'wght' 800",""" +
+                """"boldVariation":"'wght' 700","files":{"regular":"var_one/VarOne.ttf"}}]}""",
+        )
+        assertEquals("plus_jakarta_sans", parsed[0].res)
+        assertEquals("'wght' 800", parsed[1].variation)
+        assertEquals("'wght' 700", parsed[1].boldVariation)
     }
 
     @Test fun searchIgnoresCaseAndAccentsAndNeedsEveryWord() {
@@ -104,8 +129,18 @@ class FontCatalogueTest {
         assertTrue(StudioFonts.matches("", "anything"))
     }
 
-    /** The reader's fonts from before the catalogue: a saved choice must still name a font that is there. */
-    @Test fun everyEarlierReaderFontIsInTheCatalogue() {
-        for (f in com.smnexstudio.panelglass.core.model.BubbleFont.entries) assertTrue(f.fontId, entries.any { it.id == f.fontId })
+    /**
+     * The reader's fonts from before the catalogue. Those families have left the app, so what has to hold now is that a
+     * choice saved back then still draws: it falls to the Arabic default rather than to nothing.
+     */
+    @Test fun anEarlierReaderFontThatLeftStillDraws() {
+        val left = com.smnexstudio.panelglass.core.model.BubbleFont.entries
+            .map { it.fontId }
+            .filter { id -> entries.none { it.id == id } }
+        assertTrue("no earlier reader font left the catalogue, so this test proves nothing", left.isNotEmpty())
+        for (id in left) {
+            val drawn = StudioFonts.entryFor(id, Lang.AR, FontRole.DIALOGUE)
+            assertEquals("a saved $id did not fall back to the Arabic default", "cat:tajawal", drawn?.id)
+        }
     }
 }

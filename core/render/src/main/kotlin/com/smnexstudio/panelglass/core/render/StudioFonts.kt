@@ -184,37 +184,22 @@ object StudioFonts {
         return id.takeIf { it.startsWith(FontEntry.SYS) || find(it) != null } ?: "${FontEntry.SYS}sans"
     }
 
-    /** The plan's table itself, unchecked (tests compare it with the catalogue). */
+    /**
+     * The plan's table itself, unchecked (tests compare it with the catalogue).
+     *
+     * The app ships Arabic and only Arabic: Tajawal for dialogue and captions, Lalezar for sound effects, and the phone's
+     * own sans for every other script. The rest of the catalogue is downloaded on demand, so a target this table does not
+     * name is not a gap - it is a family that arrives when he asks for it.
+     */
     fun defaultId(tgt: Lang, role: FontRole): String {
         // The user's own choice comes first: Auto is their font for this kind of text, not ours.
         roleFonts?.forRole(role)?.let { return it }
         val c = FontEntry.CAT
         val sans = "${FontEntry.SYS}sans"
-        return when (role) {
-            FontRole.DIALOGUE -> when (tgt) {
-                Lang.VI, Lang.RU -> "${c}shantell_sans"
-                Lang.JA -> "${c}zen_antique"
-                Lang.KO -> "${c}gaegu"
-                Lang.ZH -> "${c}zcool_kuaile"
-                Lang.ZH_TW -> "${c}jf_open_huninn"
-                Lang.TH -> "${c}itim"
-                Lang.AR -> "${c}reem_kufi_fun"
-                Lang.HI -> "${c}kalam"
-                else -> "${c}comic_neue"
-            }
-            FontRole.SFX -> when (tgt) {
-                Lang.VI -> "${c}shantell_sans_extrabold"
-                Lang.RU -> "${c}rubik_mono_one"
-                Lang.JA -> "${c}dela_gothic_one"
-                Lang.KO -> "${c}black_han_sans"
-                Lang.ZH -> "${c}smiley_sans"
-                Lang.ZH_TW -> sans // Smiley Sans lacks many Traditional characters
-                Lang.TH -> "${c}kanit_black"
-                Lang.AR -> "${c}lalezar"
-                Lang.HI -> "${c}baloo_2_extrabold"
-                else -> "${c}bangers"
-            }
-            FontRole.CAPTION -> if (scriptOf(tgt) == "latin") "${c}plus_jakarta_sans" else sans
+        return when {
+            tgt != Lang.AR -> sans
+            role == FontRole.SFX -> "${c}lalezar"
+            else -> "${c}tajawal"
         }
     }
 
@@ -375,9 +360,11 @@ object StudioFonts {
         "devanagari" to "अरे! यह क्या है?",
     )
 
+    /**
+     * The faces that are a resource rather than an asset file. Only Plus Jakarta Sans is left: the app's own interface
+     * typeface (Theme.kt), not a lettering font.
+     */
     private val RES = mapOf(
-        "coming_soon" to R.font.coming_soon,
         "plus_jakarta_sans" to R.font.plus_jakarta_sans,
-        "luckiest_guy" to R.font.luckiest_guy,
     )
 }

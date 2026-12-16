@@ -538,7 +538,7 @@ class GateScreenshotTest {
                         rangeOn = false, from = 0, to = 4, count = 5, pages = 100,
                         settings = Settings(),
                         tgt = Lang.AR,
-                        fonts = RoleFonts(dialogue = "cat:tajawal", caption = "cat:almarai", sfx = "cat:rakkas"),
+                        fonts = RoleFonts(dialogue = "cat:tajawal", caption = "cat:tajawal", sfx = "cat:lalezar"),
                         onRow = {}, onFontRow = {}, onToggleRange = {}, onStart = {},
                     )
                 }
