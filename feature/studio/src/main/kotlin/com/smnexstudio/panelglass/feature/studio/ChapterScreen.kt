@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -207,16 +208,21 @@ class ChapterViewModel @Inject constructor(
 
     val userPaused: StateFlow<Boolean> = translator.ownPaused
     fun translate() = translator.start(chapterId)
+    fun translateRemaining(pageIds: Set<Long>) = translator.startRemainingPages(chapterId, pageIds)
     fun pause() = translator.pause()
     fun resume() = translator.resume()
     fun translateAgain(choice: LegacyTranslations?) = translator.start(chapterId, redo = true, legacyChoice = choice)
     fun cancel() = translator.cancel(chapterId)
 
-    /** The missing Google Translate packs, then the run again (it picks up where it stopped). */
-    fun downloadPacks(tags: List<String>) = viewModelScope.launch {
-        packFailed.value = false
-        // A download that failed says so: the button used to do nothing at all, which reads as a dead button.
-        if (packs.downloadNow(tags)) translator.start(chapterId) else packFailed.value = true
+    /** A missing language pack can resume only the same work that asked for it. */
+    fun downloadPacks(tags: List<String>) {
+        val targetPageIds = translator.runs.value[chapterId]?.targetPageIds
+        viewModelScope.launch {
+            packFailed.value = false
+            if (!packs.downloadNow(tags)) packFailed.value = true
+            else if (targetPageIds != null) translator.startRemainingPages(chapterId, targetPageIds)
+            else translator.start(chapterId)
+        }
     }
 
     /** A pack download he asked for failed. */
@@ -263,6 +269,20 @@ fun ChapterScreen(
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else vm.translate()
+    }
+    var pendingPageIds by rememberSaveable { mutableStateOf(LongArray(0)) }
+    val askRemainingNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        val ids = pendingPageIds.toSet()
+        pendingPageIds = LongArray(0)
+        if (ids.isNotEmpty()) vm.translateRemaining(ids)
+    }
+    val translateRemaining: (Set<Long>) -> Unit = { ids ->
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingPageIds = ids.toLongArray()
+            askRemainingNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else vm.translateRemaining(ids)
     }
     var moving by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -313,7 +333,7 @@ fun ChapterScreen(
                     TranslationCard(
                         engine = engine, src = m.srcLang, tgt = c.language ?: m.tgtLang, pages = pages, run = run,
                         batch = batch,
-                        onTranslate = translate, onTranslateAgain = { confirmAgain = true }, onCancel = vm::cancel,
+                        onTranslate = translate, onContinue = translateRemaining, onTranslateAgain = { confirmAgain = true }, onCancel = vm::cancel,
                         userPaused = userPaused, onPause = vm::pause, onResume = vm::resume,
                         onChangeEngine = { onOpenSettings(null) }, onAddKey = { onOpenSettings(it) }, onDownloadPacks = vm::downloadPacks,
                         onReview = { onReview(c.id, pages.firstOrNull { !it.reviewed }?.index ?: 0) },
@@ -380,9 +400,9 @@ fun ChapterScreen(
         )
     }
     if (confirmAgain) ChapterRetranslateDialog(
-        title = stringResource(UiR.string.studio_translate_again),
-        message = stringResource(UiR.string.studio_translate_again_confirm),
-        confirm = stringResource(UiR.string.studio_translate_again),
+        title = stringResource(UiR.string.studio_retranslate_chapter),
+        message = stringResource(UiR.string.studio_retranslate_chapter_confirm),
+        confirm = stringResource(UiR.string.studio_retranslate_chapter),
         chapter = c,
         onDismiss = { confirmAgain = false },
         onConfirm = vm::translateAgain,

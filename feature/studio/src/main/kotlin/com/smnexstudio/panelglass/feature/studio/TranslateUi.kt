@@ -78,6 +78,7 @@ internal fun TranslationCard(
     /** The batch that is going, if one is: the card's own run ends at the chapter boundary and the batch carries on. */
     batch: BatchQueue? = null,
     onTranslate: () -> Unit,
+    onContinue: (Set<Long>) -> Unit,
     onTranslateAgain: () -> Unit,
     onCancel: () -> Unit,
     userPaused: Boolean = false,
@@ -88,7 +89,8 @@ internal fun TranslationCard(
     onDownloadPacks: (List<String>) -> Unit,
     onReview: () -> Unit,
 ) {
-    val translated = pages.count { StudioStage.TRANSLATED in it.stages }
+    val remaining = pages.filterNot { StudioStage.TRANSLATED in it.stages }
+    val translated = pages.size - remaining.size
     val reviewed = pages.count { it.reviewed }
     // Inside the page grid, whose own padding lines it up with the page tiles.
     Column(Modifier.padding(vertical = 6.dp)) {
@@ -185,15 +187,21 @@ internal fun TranslationCard(
                         }
                         Spacer(Modifier.height(10.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                            if (translated > 0) TextAction(stringResource(UiR.string.studio_translate_again), Tokens.InkSoft, onTranslateAgain)
-                            Spacer(Modifier.width(8.dp))
+                            if (pages.isNotEmpty() && remaining.isEmpty()) {
+                                TextAction(stringResource(UiR.string.studio_retranslate_chapter), Tokens.InkSoft, onTranslateAgain)
+                                Spacer(Modifier.width(8.dp))
+                            }
                             when (failure) {
                                 is EngineFailure.MissingKey -> PrimaryPill(stringResource(UiR.string.action_add_key).uppercase(), letterSpaced = true, onClick = { onAddKey(failure.engine) })
                                 is EngineFailure.PackMissing -> PrimaryPill(stringResource(UiR.string.action_download).uppercase(), letterSpaced = true, onClick = { onDownloadPacks(failure.tags) })
-                                else -> if (translated < pages.size && pages.isNotEmpty()) PrimaryPill(
-                                    stringResource(if (translated == 0 && pages.none { StudioStage.DETECTED in it.stages }) UiR.string.studio_translate else UiR.string.studio_translate_continue).uppercase(),
-                                    letterSpaced = true, onClick = onTranslate,
-                                ) else if (pages.isNotEmpty()) PrimaryPill(stringResource(UiR.string.studio_review).uppercase(), letterSpaced = true, onClick = onReview)
+                                else -> if (remaining.isNotEmpty()) {
+                                    val fresh = run == null && translated == 0 && pages.none { StudioStage.DETECTED in it.stages || it.failed != null }
+                                    PrimaryPill(
+                                        stringResource(if (fresh) UiR.string.studio_translate else UiR.string.studio_translate_continue).uppercase(),
+                                        letterSpaced = true,
+                                        onClick = { if (fresh) onTranslate() else onContinue(remaining.mapTo(linkedSetOf()) { it.id }) },
+                                    )
+                                } else if (pages.isNotEmpty()) PrimaryPill(stringResource(UiR.string.studio_review).uppercase(), letterSpaced = true, onClick = onReview)
                             }
                         }
                     }

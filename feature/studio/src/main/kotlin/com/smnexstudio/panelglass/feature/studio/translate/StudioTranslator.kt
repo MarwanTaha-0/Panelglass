@@ -86,6 +86,8 @@ data class ChapterRun(
     val batchOwned: Boolean = false,
     /** Pages this run answered from the translated-pages cache instead of paying the engine for them. */
     val cachedPages: Int = 0,
+    /** A remaining-page action owns only these pages. Null is a chapter or batch run. */
+    val targetPageIds: Set<Long>? = null,
 ) {
     val active: Boolean get() = phase == RunPhase.QUEUED || phase == RunPhase.READING || phase == RunPhase.TRANSLATING ||
         phase == RunPhase.CLEANING
@@ -160,13 +162,24 @@ class StudioTranslator @Inject constructor(
      * [batch] says the run is one chapter of a batch, which is the only kind that takes the pause between pages he set
      * on Settings › Studio: a chapter he started himself is never held.
      */
-    fun start(chapterId: Long, redo: Boolean = false, batch: Boolean = false, legacyChoice: LegacyTranslations? = null) {
+    fun start(chapterId: Long, redo: Boolean = false, batch: Boolean = false, legacyChoice: LegacyTranslations? = null) =
+        enqueue(chapterId, redo, batch, legacyChoice, requestedPageIds = null)
+
+    /** The chapter card's Continue action. An empty or stale selection must never expand to a chapter run. */
+    fun startRemainingPages(chapterId: Long, pageIds: Set<Long>) {
+        if (pageIds.isEmpty()) return
+        enqueue(chapterId, redo = false, batch = false, legacyChoice = null, requestedPageIds = pageIds.toSet())
+    }
+
+    private fun enqueue(
+        chapterId: Long, redo: Boolean, batch: Boolean, legacyChoice: LegacyTranslations?, requestedPageIds: Set<Long>?,
+    ) {
         if (jobs[chapterId]?.isActive == true) return
         // A chapter he starts by hand is never held by a pause left over from an earlier run. A batch's pause is the
         // batch's, not this run's: clearing it here dropped a pause he set at the moment one chapter ended, and the
         // batch went on through the next chapter as though he had never pressed it.
         if (!batch) gate.setOwnPaused(false)
-        set(ChapterRun(chapterId, RunPhase.QUEUED, batchOwned = batch))
+        set(ChapterRun(chapterId, RunPhase.QUEUED, batchOwned = batch, targetPageIds = requestedPageIds))
         host.started(chapterId)
         jobs[chapterId] = scope.launch {
             try {
@@ -175,8 +188,10 @@ class StudioTranslator @Inject constructor(
                     // behind another used to write its id first, and the run that finished ahead of it cleared the
                     // record, so a kill during this chapter offered nothing to carry on. A run the system stopped (the
                     // app killed, which skips `finally`) is the one that leaves it behind.
-                    settings.setStudioRunChapter(chapterId)
-                    run(chapterId, redo, batch, legacyChoice)
+                    // A page request cannot be recovered from a chapter id alone. Do not turn it into a chapter run
+                    // if the process dies; the unfinished page rows will still be there to select again.
+                    if (requestedPageIds == null) settings.setStudioRunChapter(chapterId)
+                    run(chapterId, redo, batch, legacyChoice, requestedPageIds)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -185,12 +200,12 @@ class StudioTranslator @Inject constructor(
                 // fit, a model failed natively) ends this chapter's run and says so. It never reaches the thread's own
                 // handler, which would take the app down and leave the card saying "working" with nothing behind it.
                 Log.w(TAG, "chapter $chapterId stopped by an unexpected error", t)
-                set(ChapterRun(chapterId, RunPhase.FAILED, failure = unexpected(engineForMessage(), t)))
+                set(ChapterRun(chapterId, RunPhase.FAILED, failure = unexpected(engineForMessage(), t), targetPageIds = requestedPageIds))
             } finally {
                 // Only its own record is cleared. A chapter that started behind this one has written its own id by now,
                 // and that is the id the next open has to ask about; clearing the key outright took it with it, so the
                 // prompt never appeared for the chapter that was really interrupted.
-                withContext(NonCancellable) { settings.clearStudioRunChapter(chapterId) }
+                if (requestedPageIds == null) withContext(NonCancellable) { settings.clearStudioRunChapter(chapterId) }
             }
         }
     }
@@ -442,11 +457,25 @@ class StudioTranslator @Inject constructor(
 
     internal suspend fun run(
         chapterId: Long, redo: Boolean = false, batch: Boolean = false, legacyChoice: LegacyTranslations? = null,
+        requestedPageIds: Set<Long>? = null,
     ) {
+        require(requestedPageIds == null || !redo && !batch)
+        // Resolved under the run lock, after any permission dialog or wait behind another chapter. Never pick up
+        // a page omitted at the tap or reprocess a page that has since been translated.
+        val targetPageIds = requestedPageIds?.let { requested ->
+            repo.pageList(chapterId).filter { it.id in requested && StudioStage.TRANSLATED !in it.stages }
+                .mapTo(mutableSetOf()) { it.id }
+        }
+        fun publish(state: ChapterRun) = set(state.copy(targetPageIds = targetPageIds))
+        if (targetPageIds?.isEmpty() == true) {
+            publish(ChapterRun(chapterId, RunPhase.DONE))
+            return
+        }
+        fun selected(page: StudioPage): Boolean = targetPageIds == null || page.id in targetPageIds
         if (redo && repo.getChapter(chapterId)?.legacyTranslations == LegacyTranslations.ASK) {
             if (legacyChoice == null) {
                 // The UI normally collects this before queuing. Never run a destructive refresh without it.
-                set(ChapterRun(chapterId, RunPhase.CANCELLED))
+                publish(ChapterRun(chapterId, RunPhase.CANCELLED))
                 return
             }
             repo.chooseLegacyTranslations(chapterId, legacyChoice)
@@ -454,7 +483,7 @@ class StudioTranslator @Inject constructor(
         val setup = setup(chapterId)
         val cfg = when (setup) {
             is Setup.Ready -> setup.cfg
-            is Setup.Refused -> { set(ChapterRun(chapterId, RunPhase.FAILED, failure = setup.failure)); return }
+            is Setup.Refused -> { publish(ChapterRun(chapterId, RunPhase.FAILED, failure = setup.failure)); return }
             null -> return
         }
         // Re-translate only the words. The existing regions, clean layer and review are still the user's work;
@@ -488,8 +517,8 @@ class StudioTranslator @Inject constructor(
         suspend fun ready(state: ChapterRun, at: Int, gap: Boolean = true) {
             // The counters go with every state this run publishes, the paused one included: the batch reads them off the
             // run, and a pause that dropped them would make it take the same page's work twice when the run came back.
-            set(state.copy(workPages = worked, workMs = workedMs, batchOwned = batch))
-            gate.await(cfg.engineId, batch) { why -> set(state.copy(paused = why, workPages = worked, workMs = workedMs, batchOwned = batch)) }
+            publish(state.copy(workPages = worked, workMs = workedMs, batchOwned = batch))
+            gate.await(cfg.engineId, batch) { why -> publish(state.copy(paused = why, workPages = worked, workMs = workedMs, batchOwned = batch)) }
             // A batch's own breather, after the gate has let it go: between two pages, never before the first (a
             // chapter started by hand is not held at all, and a batch does not wait before its opening page either).
             // It is owed once every [gapEvery] pages, and the count is the page's own place rather than this run's
@@ -503,7 +532,7 @@ class StudioTranslator @Inject constructor(
 
         // ---- read: detector + OCR, every page first ----------------------------------------------------------
         val chapterPages = repo.pageList(chapterId)
-        val toRead = chapterPages.filter { needsReading(it, read) }
+        val toRead = chapterPages.filter { selected(it) && needsReading(it, read) }
         // Where each page sits in the chapter. The three passes walk the same chapter, so a page keeps its place across
         // all of them, which is what makes the breather's count the chapter's own and not one pass's.
         val placeOf = chapterPages.withIndex().associate { (i, page) -> page.id to i }
@@ -523,8 +552,8 @@ class StudioTranslator @Inject constructor(
         // One read of the chapter for both the translating and the cleaning that follows: the stages the read pass
         // just saved are what both of them filter on, and neither pass changes the other's filter.
         val pages = repo.pageList(chapterId)
-        val toTranslate = pages.count { StudioStage.TRANSLATED !in it.stages }
-        val toClean = pages.filter { StudioStage.DETECTED in it.stages && needsCurrentClean(it) }
+        val toTranslate = pages.count { selected(it) && StudioStage.TRANSLATED !in it.stages }
+        val chapterClean = if (targetPageIds == null) pages.filter { StudioStage.DETECTED in it.stages && needsCurrentClean(it) } else null
         // The context of the pages this run skips: their bubbles in one query for the chapter, not one query per page.
         // A page already translated is not written again by this run, so its bubbles cannot change under the map.
         val skipped = repo.bubblesOfPages(pages.filter { StudioStage.TRANSLATED in it.stages }.map { it.id }).groupBy { it.pageId }
@@ -541,6 +570,7 @@ class StudioTranslator @Inject constructor(
                 context = contextOf(skipped[page.id].orEmpty())
                 continue
             }
+            if (!selected(page)) continue
             ready(ChapterRun(chapterId, RunPhase.TRANSLATING, done, toTranslate, last, failedPages, cachedPages = cachedPages), at = place)
             // A page the read pass could not decode carries no detected regions at all, so translating it would do
             // nothing but mark it translated: the chapter would read as finished with an untranslated page inside it,
@@ -576,7 +606,7 @@ class StudioTranslator @Inject constructor(
                     }
                     repo.updatePage(page.copy(failed = encode(f)))
                     if (stopsTheRun(f)) {
-                        set(ChapterRun(chapterId, RunPhase.FAILED, done, toTranslate, f, failedPages + 1))
+                        publish(ChapterRun(chapterId, RunPhase.FAILED, done, toTranslate, f, failedPages + 1))
                         return
                     }
                     failedPages++
@@ -585,7 +615,7 @@ class StudioTranslator @Inject constructor(
                     // them is the engine, so the run stops on a failure the batch stops on, and the chapters behind
                     // this one are held for the user instead of being paid for one at a time.
                     if (++inARow >= PAGES_IN_A_ROW_BEFORE_STOP) {
-                        set(
+                        publish(
                             ChapterRun(
                                 chapterId, RunPhase.FAILED, done, toTranslate,
                                 tooManyPagesFailed(cfg.engineId, inARow), failedPages,
@@ -598,7 +628,9 @@ class StudioTranslator @Inject constructor(
             }
             done++
         }
-        // ---- clean: every read page whose clean layer is missing or out of date -------------------------------
+        // ---- clean: every read page in scope whose clean layer is missing or out of date -----------------------
+        // For a page retry, use its just-saved row: a translated sound effect may have invalidated its old layer.
+        val toClean = chapterClean ?: repo.pageList(chapterId).filter { selected(it) && StudioStage.DETECTED in it.stages && needsCurrentClean(it) }
         try {
             for ((i, page) in toClean.withIndex()) {
                 ready(ChapterRun(chapterId, RunPhase.CLEANING, i, toClean.size, last, failedPages), at = placeOf.getValue(page.id))
@@ -615,7 +647,7 @@ class StudioTranslator @Inject constructor(
                     val failure = EngineFailure.Unavailable(cfg.engineId, reason)
                     repo.getPage(page.id)?.let { repo.updatePage(it.copy(failed = encode(failure))) }
                     if (stopsTheRun(failure)) {
-                        set(ChapterRun(chapterId, RunPhase.FAILED, done, toTranslate, failure, failedPages + 1))
+                        publish(ChapterRun(chapterId, RunPhase.FAILED, done, toTranslate, failure, failedPages + 1))
                         return
                     }
                     failedPages++
@@ -632,7 +664,7 @@ class StudioTranslator @Inject constructor(
         Log.i(TAG, chapterLine)
         // And where the settings screen can reach it: this is the line a run is read by.
         RunLog.add(chapterLine)
-        set(
+        publish(
             ChapterRun(
                 chapterId, if (failedPages > 0) RunPhase.FAILED else RunPhase.DONE, done, toTranslate, last, failedPages,
                 workPages = worked, workMs = workedMs,
