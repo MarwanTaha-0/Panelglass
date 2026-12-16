@@ -255,8 +255,8 @@ class TextEraser(
         // Gate: compare gradient-magnitude statistics inside the patch against the surrounding ring.
         // Ray inpainting fails two ways: it introduces streak edges (variance jumps) or it flattens
         // texture the surround still has (mean drops). Either means the page would look worse.
-        val inside = gradientStats(out.toGray(), glyphDil)
-        val around = gradientStats(gray, ring)
+        val inside = gradientStats(out, glyphDil)
+        val around = gradientStats(crop, ring)
         val varRatio = inside.variance / maxOf(1f, around.variance)
         val meanRatio = inside.mean / maxOf(1f, around.mean)
         val smeared = varRatio > SMEAR_RATIO_MAX || (around.mean > TEXTURED_MEAN && (meanRatio < SMEAR_RATIO_MIN || varRatio < SMEAR_VAR_LOSS))
@@ -320,7 +320,44 @@ class TextEraser(
         return if (n == 0) 0xFFFFFFFF.toInt() else Raster.rgb((r / n).toInt(), (g / n).toInt(), (b / n).toInt())
     }
 
-    private fun gradientStats(gray: Gray, mask: GlyphMask): Stats = maskStats(gray.sobelMagnitude(), mask)
+    /**
+     * Sobel statistics inside [mask], computed over the mask's own pixels and one pixel around them rather than over the
+     * whole crop.
+     *
+     * A Sobel value at a pixel is its neighbours' business, so a window one pixel larger than the mask carries every
+     * value the mask reads - and nothing else. The numbers are the same as greying and differencing the whole crop: the
+     * edge of the window is one pixel outside the mask, and where the mask reaches the crop's edge the window is clamped
+     * to it exactly as the full pass would have been.
+     */
+    private fun gradientStats(r: Raster, mask: GlyphMask): Stats {
+        val box = setBounds(mask) ?: return Stats(0f, 0f, 0)
+        val l = max(0, box.left - 1)
+        val t = max(0, box.top - 1)
+        val rr = min(r.width, box.right + 1)
+        val bb = min(r.height, box.bottom + 1)
+        val sub = Raster(rr - l, bb - t, IntArray((rr - l) * (bb - t)))
+        for (y in t until bb) for (x in l until rr) sub.set(x - l, y - t, r[x, y])
+        val local = GlyphMask.empty(0, 0, sub.width, sub.height)
+        for (y in box.top until box.bottom) for (x in box.left until box.right) {
+            if (mask[x, y]) local.set(x - l, y - t, true)
+        }
+        return maskStats(sub.toGray().sobelMagnitude(), local)
+    }
+
+    /** The box of a mask's set pixels, or null when nothing is set: what a pass over the mask can be limited to. */
+    private fun setBounds(mask: GlyphMask): IntRect? {
+        var l = Int.MAX_VALUE
+        var t = Int.MAX_VALUE
+        var r = Int.MIN_VALUE
+        var b = Int.MIN_VALUE
+        for (y in 0 until mask.height) for (x in 0 until mask.width) if (mask[x, y]) {
+            if (x < l) l = x
+            if (x + 1 > r) r = x + 1
+            if (y < t) t = y
+            if (y + 1 > b) b = y + 1
+        }
+        return if (r <= l || b <= t) null else IntRect(l, t, r, b)
+    }
 
     /** How far past the glyph fill the mask reaches: [glyphDilate] at small sizes, an outline's width on big lettering. */
     internal fun outlineReach(fontSizePx: Float): Int =
