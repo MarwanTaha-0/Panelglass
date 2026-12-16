@@ -92,7 +92,7 @@ class AppBackupTest {
         assertEquals(
             setOf(
                 "format", "version", "createdAt", "appVersion", "sites", "glossary", "seriesNotes", "translationNotes",
-                "settings", "mihonFolder", "saveFolder",
+                "settings", "mihonFolder", "saveFolder", "exportFolder",
             ),
             json.keys,
         )
@@ -103,7 +103,7 @@ class AppBackupTest {
         // What must never be in a file he keeps anywhere: keys, verdicts about this phone's pages, and the folders as
         // permissions. The folders travel as names only, and this phone has none.
         assertFalse("no prefetch verdicts", "prefetchChecks" in settings)
-        assertFalse("no folder permission", "mihonTreeUri" in settings || "studioSaveTreeUri" in settings)
+        assertFalse("no folder permission", "mihonTreeUri" in settings || "studioSaveTreeUri" in settings || "studioExportFolder" in settings)
         assertEquals("2", json["version"]?.jsonPrimitive?.content)
     }
 
