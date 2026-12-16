@@ -180,11 +180,68 @@ class OnlineCoversTest {
 
     @Test fun aSeriesAlreadyAnsweredIsNotAskedAgain() = runTest {
         anilist.enqueue(MockResponse().setBody(anilistBody(1, 2, 3)))
+        mangaDex.enqueue(MockResponse().setBody("""{"result":"ok","data":[]}"""))
+        kitsu.enqueue(MockResponse().setBody("""{"data":[]}"""))
         val covers = OnlineCovers()
         covers.searchHere("Solo Leveling")
         covers.searchHere("solo_leveling")
         assertEquals(1, anilist.requestCount)
     }
+
+    /**
+     * A short answer with a catalogue missing is asked again: the one that did not answer may be the one that fills the
+     * grid, and remembering its absence is how a single bad minute pins a short grid for the rest of the process.
+     */
+    @Test fun aShortAnswerWithACatalogueMissingIsAskedAgain() = runBlocking {
+        fun short() {
+            anilist.enqueue(MockResponse().setBody(anilistBody(1, 2, 3)))
+            mangaDex.enqueue(MockResponse().setResponseCode(500))
+            kitsu.enqueue(MockResponse().setResponseCode(500))
+        }
+        val covers = OnlineCovers()
+        short()
+        covers.searchHere("Solo Leveling")
+        short()
+        covers.searchHere("Solo Leveling")
+        assertEquals(2, anilist.requestCount, "a short answer with a catalogue missing was remembered")
+    }
+
+    /**
+     * The grid's "try again" asks the catalogues again instead of showing what was remembered. A button that re-shows the
+     * same short answer cannot make the grid fuller, which is the only thing it is for.
+     */
+    @Test fun askingAgainAsksTheCataloguesAgain() = runBlocking {
+        fun complete() {
+            anilist.enqueue(MockResponse().setBody(anilistBody(1, 2, 3)))
+            mangaDex.enqueue(MockResponse().setBody("""{"result":"ok","data":[]}"""))
+            kitsu.enqueue(MockResponse().setBody("""{"data":[]}"""))
+        }
+        val covers = OnlineCovers()
+        complete()
+        covers.searchHere("Solo Leveling")
+        covers.searchHere("Solo Leveling")
+        assertEquals(1, anilist.requestCount, "the second open was not answered from what was remembered")
+        complete()
+        covers.coversFor(
+            "Solo Leveling", anilist.url("/").toString(), mangaDex.url("/manga").toString(), kitsu.url("/manga").toString(),
+            fresh = true,
+        )
+        assertEquals(2, anilist.requestCount, "asking again did not ask the catalogue")
+    }
+
+    /** The grid asks for more results than it shows, because repeats are dropped after the pictures are seen. */
+    @Test fun theCatalogueIsAskedForMoreResultsThanTheGridShows() {
+        assertTrue(
+            CoverSearch.anilistBody("Solo Leveling").contains("perPage:${CoverSearch.ANILIST_PAGE}"),
+            "the AniList query does not ask for the page the grid needs",
+        )
+        assertTrue(
+            CoverSearch.ANILIST_PAGE > OnlineCovers.TILES,
+            "the page is no wider than the grid, so a dropped repeat could not be replaced",
+        )
+        assertTrue(OnlineCovers.CANDIDATE_LIMIT > OnlineCovers.TILES, "the other catalogues are asked for no spares")
+    }
+
     /**
      * Every catalogue refusing is not the same answer as every catalogue saying "no such series": the first must not be
      * remembered, or one offline minute would make the series look unknown for the rest of the process.
@@ -256,7 +313,11 @@ class OnlineCoversTest {
         // answer is lost when they do: every name asked again below is answered from what was kept, not asked again.
         val searches = 60
         val spot = 10
-        repeat(searches + spot) { anilist.enqueue(MockResponse().setBody(anilistBody(1, 2, 3))) }
+        repeat(searches + spot) {
+            anilist.enqueue(MockResponse().setBody(anilistBody(1, 2, 3)))
+            mangaDex.enqueue(MockResponse().setBody("""{"result":"ok","data":[]}"""))
+            kitsu.enqueue(MockResponse().setBody("""{"data":[]}"""))
+        }
         val covers = OnlineCovers()
         val names = (1..searches).map { "Series $it" }
         val answers = coroutineScope { names.map { n -> async(Dispatchers.IO) { covers.searchHere(n) } }.awaitAll() }

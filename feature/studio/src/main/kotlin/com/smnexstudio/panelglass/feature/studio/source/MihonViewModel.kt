@@ -513,7 +513,7 @@ class MihonViewModel @Inject constructor(
     /** Those pictures, decoded once for their tiles: a tile that fetched its own would hit the network on every draw. */
     val pictureThumbs = MutableStateFlow<Map<String, android.graphics.Bitmap>>(emptyMap())
 
-    private fun searchOnline(series: SourceSeries) {
+    private fun searchOnline(series: SourceSeries, fresh: Boolean = false) {
         onlineSeries = series
         onlineQuery.value = series.name
         onlineAsked.value = false
@@ -527,7 +527,7 @@ class MihonViewModel @Inject constructor(
         // pictures arriving after the newer one had drawn, and his own stop covered only the search he stopped.
         onlineJob?.cancel()
         onlineJob = viewModelScope.launch {
-            val answer = runCatching { online.coversFor(series.name) }.getOrNull()
+            val answer = runCatching { online.coversFor(series.name, fresh) }.getOrNull()
             coroutineContext.ensureActive()
             // A failure here is the phone being offline or a catalogue being down, which is not an answer about the
             // series; the sheet is told which of the two happened so it never says "nothing found" for a dead network.
@@ -582,7 +582,9 @@ class MihonViewModel @Inject constructor(
     /** Asks the same series again after a stop, without reopening the sheet. */
     fun searchCoversAgain() {
         val series = onlineSeries ?: return
-        searchOnline(series)
+        // Asking again asks the catalogues again: re-reading what was remembered would show him the same short grid and
+        // charge a tap for it.
+        searchOnline(series, fresh = true)
     }
 
     /** Picks a cover, or clears the pick: a second tap on the same picture, and "leave it as it is", both clear it. */

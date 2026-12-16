@@ -81,11 +81,22 @@ object CoverSearch {
     private val json = Json { ignoreUnknownKeys = true }
 
     /**
+     * How many AniList results one request asks for. The grid shows six and drops repeats after the pictures are seen, so
+     * a handful of hits is not enough to fill it; AniList's own maximum is 50, and past a couple of dozen the extra
+     * results are parsed and thrown away.
+     */
+    const val ANILIST_PAGE = 25
+
+    /**
      * AniList answers a GraphQL POST. The page query is asked rather than the single-media one because one request can
-     * then fill the three tiles, and the query is a constant with only the search term interpolated, escaped.
+     * then fill the grid, and the query is a constant with only the search term interpolated, escaped.
+     *
+     * The page is [ANILIST_PAGE] rather than a handful: the grid shows six, but repeats are dropped after the pictures are
+     * seen, so the request has to bring enough candidates that six survive the drops. Anything past that is parsed and
+     * thrown away, which is why this is not AniList's own maximum of 50.
      */
     fun anilistBody(seriesName: String): String =
-        """{"query":"query(${'$'}s:String){Page(perPage:5){media(search:${'$'}s,type:MANGA){id title{romaji english} synonyms startDate{year} coverImage{large}}}}","variables":{"s":${quote(seriesName)}}}"""
+        """{"query":"query(${'$'}s:String){Page(perPage:$ANILIST_PAGE){media(search:${'$'}s,type:MANGA){id title{romaji english} synonyms startDate{year} coverImage{large}}}}","variables":{"s":${quote(seriesName)}}}"""
 
     /** The search term as a JSON string literal, escaped rather than pasted: a folder may be called anything. */
     private fun quote(s: String): String = buildString {
@@ -276,19 +287,25 @@ class OnlineCovers @Inject constructor() {
     private val remembered = ConcurrentHashMap<String, List<OnlineCover>>()
 
     /** Up to [TILES] covers for a series: AniList, then MangaDex, then Kitsu, stopping as soon as the tiles are full. */
-    suspend fun coversFor(seriesName: String): CoverAnswer = coversFor(seriesName, ANILIST, MANGA_DEX, KITSU)
+    suspend fun coversFor(seriesName: String, fresh: Boolean = false): CoverAnswer =
+        coversFor(seriesName, ANILIST, MANGA_DEX, KITSU, fresh)
 
     /**
      * The same chain against given addresses, so a test can answer each step without the network: which catalogue is
      * asked, in what order, and how many requests it costs is exactly what cannot be proven against a live service.
+     *
+     * [fresh] asks the catalogues again instead of answering from what was remembered. The grid's "try again" needs it:
+     * a button that re-shows the same short answer without asking anything cannot make the grid fuller, which is the one
+     * thing the button is for.
      */
     internal suspend fun coversFor(
         seriesName: String,
         anilistUrl: String,
         mangaDexUrl: String,
         kitsuUrl: String,
+        fresh: Boolean = false,
     ): CoverAnswer = withContext(Dispatchers.IO) {
-        remembered[CoverSearch.normalise(seriesName)]?.let {
+        if (!fresh) remembered[CoverSearch.normalise(seriesName)]?.let {
             return@withContext CoverAnswer(it, cataloguesAsked = 0, cataloguesAnswered = 1)
         }
         val found = ArrayList<OnlineCover>()
@@ -330,10 +347,13 @@ class OnlineCovers @Inject constructor() {
         kotlin.coroutines.coroutineContext.ensureActive()
         if (found.size < TILES) add(ask { kitsu(seriesName, kitsuUrl) })
         val answer = found.take(TILES)
-        // An empty answer from a catalogue that answered is remembered: a series the catalogues do not know should not be
-        // asked again on every open. An answer nobody gave is not remembered, because it would make one offline minute
-        // look like "this series does not exist" for the rest of the process.
-        if (answered > 0) remembered[CoverSearch.normalise(seriesName)] = answer
+        // An answer is remembered when it is complete: either the grid filled, or every catalogue that was asked answered.
+        // An answer nobody gave is not remembered - one offline minute must not read as "this series does not exist" for
+        // the rest of the process - and neither is a short answer with a catalogue missing from it, because the missing
+        // one may be the one that would have filled the grid.
+        if (answered > 0 && (found.size >= TILES || answered == asked)) {
+            remembered[CoverSearch.normalise(seriesName)] = answer
+        }
         CoverAnswer(answer, asked, answered)
     }
 
@@ -355,7 +375,7 @@ class OnlineCovers @Inject constructor() {
     private fun mangaDex(seriesName: String, mangaDexUrl: String): List<OnlineCover> {
         val url = mangaDexUrl.toHttpUrlOrNull()!!.newBuilder()
             .addQueryParameter("title", seriesName)
-            .addQueryParameter("limit", "5")
+            .addQueryParameter("limit", CANDIDATE_LIMIT.toString())
             .addQueryParameter("includes[]", "cover_art")
             .build()
         http.newCall(Request.Builder().url(url).header("Accept", "application/json").build()).execute().use { response ->
@@ -367,7 +387,7 @@ class OnlineCovers @Inject constructor() {
     private fun kitsu(seriesName: String, kitsuUrl: String): List<OnlineCover> {
         val url = kitsuUrl.toHttpUrlOrNull()!!.newBuilder()
             .addQueryParameter("filter[text]", seriesName)
-            .addQueryParameter("page[limit]", "5")
+            .addQueryParameter("page[limit]", CANDIDATE_LIMIT.toString())
             .build()
         http.newCall(Request.Builder().url(url).header("Accept", "application/vnd.api+json").build()).execute().use { response ->
             if (!response.isSuccessful) throw IOException("Kitsu ${response.code}")
@@ -428,6 +448,12 @@ class OnlineCovers @Inject constructor() {
     companion object {
         /** The cover grid shows six tiles, three of them from these catalogues. */
         const val TILES = 6
+
+        /**
+         * How many results each catalogue is asked for. Kitsu's own ceiling is 20 per page, so this is the largest ask
+         * that all of them accept; the grid still shows six, and the rest are candidates that repeats are dropped from.
+         */
+        const val CANDIDATE_LIMIT = 20
 
         /** The plain image search offers three, under the three covers. */
         const val PICTURES = 3
