@@ -1,0 +1,16 @@
+# Which erase path each fixed page takes, recorded from run 49813147414 (commit bf2c80d4).
+# CleanGoldenTest fails if a page's counts change, so a page cannot quietly stop taking the path it was added for.
+# Every path is reached by some page in that run: fill=4 inpaint=2 halo=1 mask=2 strokeClean=2 strokeRestore=2.
+balloon-flat fill=1 inpaint=0 halo=0 mask=0 strokeClean=0 strokeRestore=0
+balloon-half fill=1 inpaint=0 halo=0 mask=0 strokeClean=0 strokeRestore=0
+free-paper fill=0 inpaint=0 halo=0 mask=1 strokeClean=0 strokeRestore=0
+free-art fill=0 inpaint=1 halo=0 mask=0 strokeClean=0 strokeRestore=0
+mask-hatch fill=0 inpaint=0 halo=0 mask=1 strokeClean=0 strokeRestore=0
+halo-panel fill=0 inpaint=0 halo=1 mask=0 strokeClean=0 strokeRestore=0
+sfx-replace fill=0 inpaint=1 halo=0 mask=0 strokeClean=0 strokeRestore=0
+dismissed fill=0 inpaint=0 halo=0 mask=0 strokeClean=0 strokeRestore=0
+tiny-shape fill=1 inpaint=0 halo=0 mask=0 strokeClean=0 strokeRestore=0
+strokes fill=1 inpaint=0 halo=0 mask=0 strokeClean=1 strokeRestore=1
+stroke-restore-only fill=0 inpaint=0 halo=0 mask=0 strokeClean=0 strokeRestore=1
+stroke-clean-only fill=0 inpaint=0 halo=0 mask=0 strokeClean=1 strokeRestore=0
+no-bubbles fill=0 inpaint=0 halo=0 mask=0 strokeClean=0 strokeRestore=0

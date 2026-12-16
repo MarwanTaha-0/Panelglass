@@ -191,12 +191,12 @@ class CleanGoldenTest {
 
     private fun file(name: String) = java.io.File("src/test/resources/$name")
 
-    /** "name value" per line, blank lines and # comments ignored. */
+    /** "name value" per line, blank lines and # comments ignored; the value is everything after the first space. */
     private fun read(name: String): Map<String, String> =
         file(name).takeIf { it.isFile }?.readLines().orEmpty()
             .map { it.trim() }
             .filter { it.isNotEmpty() && !it.startsWith("#") }
-            .associate { line -> line.split(' ').let { it[0] to it[1] } }
+            .associate { line -> line.substringBefore(' ') to line.substringAfter(' ') }
 
     private fun paths(t: CleanTiming) =
         "fill=${t.fill} inpaint=${t.inpaint} halo=${t.halo} mask=${t.mask} " +
@@ -262,11 +262,13 @@ class CleanGoldenTest {
             println("PATHS no paths file beside this test; the counts above are the baseline's")
             return
         }
+        // A page with no line is a page whose path nobody recorded: the file has to keep up with the fixtures.
+        val missing = pages().map { it.name } - recorded.keys
+        assertTrue(missing.isEmpty(), "pages with no recorded paths in clean-paths.txt: $missing")
         for (page in pages()) {
             val t = CleanTiming()
             cleaner.clean(page.raster, page.bubbles, page.strokes, t)
-            val want = recorded[page.name] ?: continue
-            assertEquals(want, paths(t), "the erase paths of ${page.name} changed")
+            assertEquals(recorded[page.name], paths(t), "the erase paths of ${page.name} changed")
         }
     }
 
