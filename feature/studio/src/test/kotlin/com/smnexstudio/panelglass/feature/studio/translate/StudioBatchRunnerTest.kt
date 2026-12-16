@@ -248,7 +248,10 @@ class StudioBatchRunnerTest {
         withTimeout(30_000) { runner.queue.first { it != null && !it.active } }
 
         assertNull("nothing is left counting down", runner.autoRetry.value)
-        val rows = settings.studioProblemsFlow.first()
+        // The problem row is written by the batch's own coroutine a moment after the queue goes quiet, so this waits for
+        // the state it is about instead of reading it once: the same assertion, minus the race that failed it once on a
+        // slower machine and would have passed for a reason nobody could point at.
+        val rows = withTimeout(10_000) { settings.studioProblemsFlow.first { it.isNotEmpty() } }
         assertTrue("the row names what happened", rows.isNotEmpty())
         assertEquals(ProblemKind.RUN_STOPPED, rows.first().kind)
 

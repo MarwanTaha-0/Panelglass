@@ -155,6 +155,52 @@ class CoverArabicScreenshotTest {
         }
     }
 
+    /**
+     * The anime badge, on the tile it belongs to.
+     *
+     * He asked for the anime catalogue as well as the manga one because its picture is sometimes the one he wants, and the
+     * two are different pictures of one series - so the tile has to say which it is. This is the picture that proves it:
+     * the badge sits in the corner of the poster, and the second capture has that same poster chosen, where the tick and
+     * the badge are on the screen together.
+     */
+    @Test
+    fun anAnimePosterIsMarkedOnItsTileInArabic() {
+        val mixed = mixed()
+        frameContent("cover-ar-anime-badge") {
+            GateSheetBody(
+                questions = listOf(BatchPreflight.Question.CoverChoice(6)),
+                covers = folder,
+                online = mixed,
+                onlineThumbs = mixed.associate { it.catalogueId to thumb },
+                onlineAsked = true,
+                onlineQuery = "Solo Leveling",
+            )
+        }
+    }
+
+    @Test
+    fun theChosenAnimePosterShowsBothItsTickAndItsBadge() {
+        val mixed = mixed()
+        frameContent("cover-ar-anime-badge-chosen") {
+            GateSheetBody(
+                questions = listOf(BatchPreflight.Question.CoverChoice(6)),
+                covers = folder,
+                online = mixed,
+                onlineThumbs = mixed.associate { it.catalogueId to thumb },
+                onlineAsked = true,
+                onlineQuery = "Solo Leveling",
+                chosenCover = CoverPick.FromCatalogue(mixed[1]),
+            )
+        }
+    }
+
+    /** Three catalogue covers with the middle one an anime poster, which is what the badge is for. */
+    private fun mixed(): List<OnlineCover> = listOf(
+        catalogue[0],
+        catalogue[1].copy(anime = true),
+        catalogue[2],
+    )
+
     /** The same two states in English, so the pair reads as one screen in two languages. */
     @Test
     @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
