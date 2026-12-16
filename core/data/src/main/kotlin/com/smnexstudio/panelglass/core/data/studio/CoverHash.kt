@@ -44,11 +44,17 @@ object CoverHash {
     /** How far two aspect ratios may differ, as a share of the larger, and still be one picture. */
     const val SAME_ASPECT_SHARE = 0.12f
 
-    /** A cover's picture, in the form two of them can be compared by. [aspect] is width over height, [mean] the average
-     * brightness 0..255, and [hash] the 64-bit dHash. */
-    data class Print(val hash: Long, val aspect: Float, val mean: Int) {
+    /**
+     * A cover's picture, in the form two of them can be compared by. [aspect] is width over height, [mean] the average
+     * brightness 0..255, [hash] the 64-bit dHash, and [width]/[height] the picture's own pixel size - the size it was
+     * served at, not the size it was decoded to - which is what tells a sharp copy of a cover from a small one.
+     */
+    data class Print(val hash: Long, val aspect: Float, val mean: Int, val width: Int = 0, val height: Int = 0) {
         /** True when this print carries no shape at all, so it can never be used to call two pictures the same. */
         val degenerate: Boolean get() = hash == 0L || hash == -1L
+
+        /** The picture's pixel area, 0 when its size was never recorded. */
+        val area: Long get() = width.toLong() * height
     }
 
     /** Whether [a] and [b] are the same picture. */
@@ -59,13 +65,16 @@ object CoverHash {
         return java.lang.Long.bitCount(a.hash xor b.hash) <= SAME_PICTURE_BITS
     }
 
-    /** The print of an ARGB image. */
-    fun print(pixels: IntArray, width: Int, height: Int): Print {
+    /**
+     * The print of an ARGB image. [sourceWidth] and [sourceHeight] are the size the picture was served at, which may be
+     * larger than the [width] and [height] it was decoded to; they are what the print remembers as its own size.
+     */
+    fun print(pixels: IntArray, width: Int, height: Int, sourceWidth: Int = width, sourceHeight: Int = height): Print {
         var sum = 0L
         for (px in pixels) sum += luminance(px)
         val mean = if (pixels.isEmpty()) 0 else (sum / pixels.size).toInt()
         val aspect = if (height == 0) 0f else width.toFloat() / height
-        return Print(dhash(pixels, width, height), aspect, mean)
+        return Print(dhash(pixels, width, height), aspect, mean, sourceWidth, sourceHeight)
     }
 
     /**
@@ -114,7 +123,8 @@ object CoverHash {
         val bitmap = runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) }.getOrNull() ?: return null
         val pixels = IntArray(bitmap.width * bitmap.height)
         bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        val print = print(pixels, bitmap.width, bitmap.height)
+        // The shape comes from the pixels that were decoded; the size it reports is the size it was served at.
+        val print = print(pixels, bitmap.width, bitmap.height, bounds.outWidth, bounds.outHeight)
         bitmap.recycle()
         return print
     }

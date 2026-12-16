@@ -30,12 +30,24 @@ forbid imitating a browser; its limits are five requests a second and ninety a m
 
 1. the same catalogue entry (same catalogue, same id) is refused;
 2. the same image address is refused;
-3. the same **picture** is refused, compared by `CoverHash`;
+3. the same **picture** is refused, compared by `CoverHash` - unless the second copy is the sharper one, in which case
+   it takes the place of the tile it repeats and the grid does not grow (below);
 4. a picture that cannot be decoded is refused, so it leaves no hole - the next candidate takes the place;
 5. the grid stops at six.
 
 The name decides nothing. The same series under two catalogues' names is two tiles, which is what the user asked for; the
-picture is what refuses a repeat. Prints are cached by address for the life of the process, so a second open or a
+picture is what refuses a repeat.
+
+## Which copy of a picture stays
+
+The catalogues serve one artwork at different sizes, and the small copy is often the one that arrives first. The rule is
+to keep the better copy rather than the first one: a repeat that is sharper than the tile it repeats is drawn in that
+tile's place, so the grid still shows one tile for the picture and it is the sharpest copy of it the search saw.
+
+Sharper is the picture's own pixel area first (width times height, the size it was served at), then the bytes it arrived
+as. Equal on both counts is not sharper, so the copy already on the grid keeps its place and the grid does not flicker
+between two copies that cannot be told apart. A tile can therefore change a moment after it appears, which is the price
+of deciding a repeat only once the second picture is known; it is redrawn where it is, never added beside itself. Prints are cached by address for the life of the process, so a second open or a
 retry costs no hashing.
 
 ## The print, and why the threshold is 10

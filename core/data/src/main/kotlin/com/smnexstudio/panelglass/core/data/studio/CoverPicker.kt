@@ -1,18 +1,38 @@
 package com.smnexstudio.panelglass.core.data.studio
 
 /**
- * Which of the covers a search found actually reach the grid.
+ * The grid's rule about repeats, decided one candidate at a time.
  *
- * The rules are the user's: the same series twice is fine, the same picture twice is not, and the grid shows six. So this
- * decides on the picture ([CoverHash]) and stops at [cap], and it decides one cover at a time - the grid draws each tile as
- * soon as it is accepted, rather than waiting for the whole search.
+ * His rule is that the same series twice is fine and the same picture twice is not, so a candidate whose picture matches
+ * one already on the grid is not a second tile. What the second copy can still be is the **better** copy: the catalogues
+ * serve one artwork at different sizes, and the sharp copy is often the one that arrives second, so a repeat that is
+ * sharper than the tile it repeats takes that tile's place instead of being thrown away.
  *
- * The same catalogue entry and the same address are refused before the picture is even fetched, which is the cheap part of
- * the rule; the picture itself is what catches one artwork served by two catalogues.
+ * Which of two copies of the same picture is better is the picture's own pixel area first and the bytes it arrived as
+ * second, both of which are already known when the picture is printed. Equal on both counts is not better, so the tile
+ * that is already there stays - the first copy keeps its place, and nothing on screen moves for a coin toss.
  */
 class CoverPicker(private val cap: Int = 6) {
 
-    private val kept = ArrayList<CoverHash.Print>()
+    /** What [offer] did with a candidate. */
+    enum class Verdict {
+        /** A new tile, at [Offer.index]. */
+        TAKEN,
+
+        /** A sharper copy of the picture already at [Offer.index]: that tile now shows this cover. */
+        REPLACED,
+
+        /** Nothing on the grid changed: a repeat that is no better, a picture that could not be read, or no room. */
+        REFUSED,
+    }
+
+    /** Where a candidate landed, so the caller can draw it in that place rather than appending a second tile. */
+    data class Offer(val verdict: Verdict, val index: Int = -1)
+
+    /** A tile: the picture it shows, the bytes it arrived as, and the cover it came from. */
+    private data class Slot(val cover: OnlineCover, val print: CoverHash.Print, val bytes: Int)
+
+    private val kept = ArrayList<Slot>()
     private val entries = HashSet<String>()
     private val addresses = HashSet<String>()
 
@@ -29,20 +49,37 @@ class CoverPicker(private val cap: Int = 6) {
     fun alreadyKnown(cover: OnlineCover): Boolean = entryOf(cover) in entries || cover.imageUrl in addresses
 
     /**
-     * Offers a cover, with the picture's print when it could be decoded.
+     * Offers a cover, with the picture's print when it could be decoded and the size it arrived as.
      *
      * A cover whose picture could not be decoded is not accepted: a tile with no picture is a hole in the grid, and the
      * caller's next candidate should have the place instead.
      */
-    fun offer(cover: OnlineCover, print: CoverHash.Print?): Boolean {
-        if (full) return false
-        if (alreadyKnown(cover)) return false
-        if (print == null) return false
-        if (kept.any { CoverHash.same(it, print) }) return false
-        kept += print
+    fun offer(cover: OnlineCover, print: CoverHash.Print?, bytes: Int = 0): Offer {
+        if (print == null) return Offer(Verdict.REFUSED)
+        if (alreadyKnown(cover)) return Offer(Verdict.REFUSED)
+        val same = kept.indexOfFirst { CoverHash.same(it.print, print) }
+        if (same >= 0) {
+            // The same picture again. It only earns the place if it is the sharper copy, and the grid stays the same size.
+            if (!sharper(print, bytes, kept[same])) return Offer(Verdict.REFUSED)
+            kept[same] = Slot(cover, print, bytes)
+            entries += entryOf(cover)
+            addresses += cover.imageUrl
+            return Offer(Verdict.REPLACED, same)
+        }
+        if (full) return Offer(Verdict.REFUSED)
+        kept += Slot(cover, print, bytes)
         entries += entryOf(cover)
         addresses += cover.imageUrl
-        return true
+        return Offer(Verdict.TAKEN, kept.lastIndex)
+    }
+
+    /**
+     * Whether a second copy of a picture already on the grid is the better copy: the larger picture wins, then the one
+     * that arrived as more bytes, and a tie keeps the copy that is already there.
+     */
+    private fun sharper(print: CoverHash.Print, bytes: Int, than: Slot): Boolean {
+        if (print.area != than.print.area) return print.area > than.print.area
+        return bytes > than.bytes
     }
 
     private fun entryOf(cover: OnlineCover) = "${cover.service}:${cover.catalogueId}"

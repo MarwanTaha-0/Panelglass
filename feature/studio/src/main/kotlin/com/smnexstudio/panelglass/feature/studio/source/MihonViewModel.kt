@@ -538,16 +538,32 @@ class MihonViewModel @Inject constructor(
             // the repeat check. Waiting for the whole list would keep the grid empty until the slowest picture arrived, and
             // a picture that fails to arrive leaves no hole - the next candidate takes the place.
             val picker = CoverPicker(OnlineCovers.TILES)
+            // The whole answer is walked even after the grid is full, because the sharper copy of a picture already on it
+            // can be the one that arrives last: the catalogues serve one artwork at different sizes, and stopping at the
+            // sixth tile would keep the small copy whenever the large one came from a catalogue asked later.
             for (cover in found) {
                 coroutineContext.ensureActive()
-                if (picker.full) break
                 if (picker.alreadyKnown(cover)) continue
                 val bytes = runCatching { online.image(cover.imageUrl) }.getOrNull() ?: continue
                 val print = online.coverPrint(cover.imageUrl, bytes)
                 val thumb = covers.bitmap(bytes, 200) ?: continue
-                if (!picker.offer(cover, print)) continue
-                onlineCovers.value = onlineCovers.value + cover
-                onlineThumbs.value = onlineThumbs.value + (cover.catalogueId to thumb)
+                // A repeat of a picture already on the grid is not a second tile, but it can be the sharper copy of that
+                // picture: his rule is to keep the better one, so the tile it repeats is redrawn in its own place and the
+                // grid does not grow. The thumb goes with it, or the tile would show the old picture.
+                when (val offer = picker.offer(cover, print, bytes.size)) {
+                    CoverPicker.Verdict.TAKEN -> {
+                        onlineCovers.value = onlineCovers.value + cover
+                        onlineThumbs.value = onlineThumbs.value + (cover.catalogueId to thumb)
+                    }
+                    CoverPicker.Verdict.REPLACED -> {
+                        val before = onlineCovers.value.getOrNull(offer.index)
+                        val tiles = onlineCovers.value.toMutableList()
+                        if (offer.index in tiles.indices) tiles[offer.index] = cover
+                        onlineCovers.value = tiles
+                        onlineThumbs.value = onlineThumbs.value - before?.catalogueId.orEmpty() + (cover.catalogueId to thumb)
+                    }
+                    CoverPicker.Verdict.REFUSED -> Unit
+                }
             }
             // The last stage: a plain image search, asked only when the catalogues gave nothing to choose from. Its
             // pictures are kept apart from the covers, because a search that matched a name has not found this series.
