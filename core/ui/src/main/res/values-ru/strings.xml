@@ -507,6 +507,7 @@
     <string name="studio_role_dialogue">Реплики</string>
     <string name="studio_role_sfx">Звуковые эффекты</string>
     <string name="studio_role_caption">Подписи</string>
+    <string name="studio_font_already_local">Уже на устройстве</string>
     <string name="studio_font_removed">Шрифт удалён · используется %1$s</string>
     <string name="studio_my_fonts">Мои шрифты</string>
     <string name="studio_font_filter_all">Все</string>

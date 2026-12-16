@@ -487,6 +487,7 @@
     <string name="studio_role_dialogue">Dialogues</string>
     <string name="studio_role_sfx">Effets sonores</string>
     <string name="studio_role_caption">Récitatifs</string>
+    <string name="studio_font_already_local">Déjà sur cet appareil</string>
     <string name="studio_font_removed">Police supprimée · %1$s utilisée</string>
     <string name="studio_my_fonts">Mes polices</string>
     <string name="studio_font_filter_all">Toutes</string>

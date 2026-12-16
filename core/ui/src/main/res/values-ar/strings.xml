@@ -537,6 +537,7 @@
     <string name="studio_role_dialogue">الحوار</string>
     <string name="studio_role_sfx">المؤثرات الصوتية</string>
     <string name="studio_role_caption">التعليقات</string>
+    <string name="studio_font_already_local">موجود عندك</string>
     <string name="studio_font_removed">حُذف الخط · يُستخدم %1$s</string>
     <string name="studio_my_fonts">خطوطي</string>
     <string name="studio_font_filter_all">الكل</string>

@@ -32,6 +32,7 @@ import com.smnexstudio.panelglass.core.engine.mt.GoogleTranslateEngine
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.ImageSource
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
@@ -50,6 +51,7 @@ import com.smnexstudio.panelglass.core.ocr.TextDetector
 import com.smnexstudio.panelglass.core.render.PatchEncoder
 import com.smnexstudio.panelglass.core.render.RegionRenderer
 import com.smnexstudio.panelglass.core.render.TextEraser
+import com.smnexstudio.panelglass.core.render.StudioFonts
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -249,6 +251,34 @@ class TranslationPipelineTest {
         assertEquals(listOf("kou otsu hei" to "T:kou otsu hei"), page.contextPairs.map { it.source to it.translation })
         assertEquals(1, runner.calls)
         assertEquals(1, detector.calls)
+    }
+
+    @Test fun cacheNamesTheDrawnFaceBeforeAndAfterTheDownload() = runBlocking {
+        val oldDir = StudioFonts.catalogueDir
+        val oldRoleFonts = StudioFonts.roleFonts
+        StudioFonts.init(context)
+        StudioFonts.catalogueDir = File(root, "fonts")
+        StudioFonts.roleFonts = null
+        try {
+            val request = cfg.copy(tgt = Lang.AR, fontId = "cat:amiri")
+            val font = StudioFonts.entry(request.fontId)!!.download!!
+            val before = pipeline.pageCacheKey("page", request, null)
+            val defaults = pipeline.pageCacheKey("page", request.copy(fontId = null), null)
+            assertEquals("missing requested face uses the actual fallback key", defaults, before)
+            val installed = File(StudioFonts.catalogueDir, font.relativePath)
+            installed.parentFile!!.mkdirs()
+            // Model the repository's final (complete and loadable) file without downloading in a renderer test.
+            context.assets.open("fonts/lalezar/Lalezar-Regular.ttf").use { input -> installed.outputStream().use { input.copyTo(it) } }
+            java.io.RandomAccessFile(installed, "rw").use { it.setLength(font.size) }
+            assertEquals(font.id, StudioFonts.resolveFace(font.id, Lang.AR, false, false, FontRole.DIALOGUE).entry.id)
+            val after = pipeline.pageCacheKey("page", request, null)
+            assertTrue("the installed font does not match the fallback cache key", before != after)
+            installed.delete()
+            assertEquals("a retained in-memory Typeface does not keep a deleted face selectable", before, pipeline.pageCacheKey("page", request, null))
+        } finally {
+            StudioFonts.catalogueDir = oldDir
+            StudioFonts.roleFonts = oldRoleFonts
+        }
     }
 
     /** Back-navigation is free: the same pixels again come from the patch cache, with no detection and no engine call. */

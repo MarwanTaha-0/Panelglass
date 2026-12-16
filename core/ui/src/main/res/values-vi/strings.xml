@@ -477,6 +477,7 @@
     <string name="studio_role_dialogue">Lời thoại</string>
     <string name="studio_role_sfx">Hiệu ứng âm thanh</string>
     <string name="studio_role_caption">Chú thích</string>
+    <string name="studio_font_already_local">Đã có trên thiết bị này</string>
     <string name="studio_font_removed">Phông đã bị xóa · đang dùng %1$s</string>
     <string name="studio_my_fonts">Phông của tôi</string>
     <string name="studio_font_filter_all">Tất cả</string>

@@ -477,6 +477,7 @@
     <string name="studio_role_dialogue">セリフ</string>
     <string name="studio_role_sfx">効果音</string>
     <string name="studio_role_caption">キャプション</string>
+    <string name="studio_font_already_local">この端末にあります</string>
     <string name="studio_font_removed">フォントは削除されました · %1$s を使用</string>
     <string name="studio_my_fonts">マイフォント</string>
     <string name="studio_font_filter_all">すべて</string>

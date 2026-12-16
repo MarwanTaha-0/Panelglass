@@ -487,6 +487,7 @@
     <string name="studio_role_dialogue">Dialoghi</string>
     <string name="studio_role_sfx">Effetti sonori</string>
     <string name="studio_role_caption">Didascalie</string>
+    <string name="studio_font_already_local">Già su questo dispositivo</string>
     <string name="studio_font_removed">Carattere rimosso · si usa %1$s</string>
     <string name="studio_my_fonts">I miei caratteri</string>
     <string name="studio_font_filter_all">Tutti</string>

@@ -35,6 +35,7 @@ dependencies {
     api(project(":core:model"))
     implementation(project(":core:ocr"))
     implementation(libs.androidx.core.ktx)
+    api(libs.kotlinx.coroutines.core)
 
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.junit.vintage)

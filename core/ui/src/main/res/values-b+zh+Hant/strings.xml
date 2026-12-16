@@ -477,6 +477,7 @@
     <string name="studio_role_dialogue">對白</string>
     <string name="studio_role_sfx">音效</string>
     <string name="studio_role_caption">旁白</string>
+    <string name="studio_font_already_local">此裝置已有</string>
     <string name="studio_font_removed">字型已刪除 · 改用 %1$s</string>
     <string name="studio_my_fonts">我的字型</string>
     <string name="studio_font_filter_all">全部</string>

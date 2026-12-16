@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -94,6 +95,9 @@ import com.smnexstudio.panelglass.core.ui.AppLocale
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.smnexstudio.panelglass.core.ui.PanelglassTheme
+import com.smnexstudio.panelglass.core.ui.fonts.FontDownloads
+import com.smnexstudio.panelglass.core.ui.fonts.LocalFontDownloads
+import com.smnexstudio.panelglass.core.data.repo.CatalogueFontRepository
 import com.smnexstudio.panelglass.core.ui.Tokens
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -114,6 +118,7 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var settingsRepo: SettingsRepository
+    @Inject lateinit var catalogueFonts: CatalogueFontRepository
     /** Whether the library can be opened at all: what decides between the app and the screen that explains it. */
     @Inject lateinit var databaseHealth: com.smnexstudio.panelglass.core.data.db.DatabaseHealth
     @Inject @com.smnexstudio.panelglass.core.data.cache.PrivatePatches lateinit var privatePatches: com.smnexstudio.panelglass.core.data.cache.PatchCache
@@ -227,6 +232,7 @@ class MainActivity : ComponentActivity() {
         // activity at once and cancelled the first instance's ask before it was made.
         askingNotifications = savedInstanceState?.getBoolean(ASKING_NOTIFICATIONS) == true
         if (startEngine == null && startExtras?.any != true) lifecycleScope.launch { askNotificationsOnce() }
+        val fontDownloads = FontDownloads(catalogueFonts.state, catalogueFonts::download, catalogueFonts::delete)
         setContent {
             // Only the three things this screen itself draws with. Collecting the whole Settings meant every write
             // anywhere in the app - a run's record, a notification flag, a download choice - recomposed the entire
@@ -266,31 +272,33 @@ class MainActivity : ComponentActivity() {
                         ThemeChoiceScreen(onPick = { picked -> lifecycleScope.launch { settingsRepo.setAppTheme(picked) } })
                     }
                     RootScreen.LIBRARY -> {
-                        PanelglassMain(
-                            startUrl, startEngine, startExtras, startChapter,
-                            privateWindowTint = look.privateWindowTint, askCancel = askCancel,
-                            // His call: from outside the window the close is immediate and wipes, with no question. The
-                            // wipe runs here because the parked window's WebView is already gone, and the marker it leaves
-                            // makes a kill mid-close finish the job at the next start.
-                            preparePrivateWindow = {
-                                PrivateBrowserStores.forDevice(this, privatePatches).store.open()
-                            },
-                            onCloseParkedPrivate = {
-                                PrivateWindowSession.clearParked()
-                                // A window with a profile of its own is closed by deleting that profile; the app-wide
-                                // clears are for the fallback store, where the window shares the app's own cookies.
-                                val isolated = PrivateBrowserStores.forDevice(this, privatePatches).store.isolated
-                                // The marker is written before this lambda returns, so a kill in the next few
-                                // milliseconds still owes the wipe; everything the wipe does runs off the click's own
-                                // thread, which is what kept the window from closing while it ran.
-                                PrivateWipePending.mark(this, isolated)
-                                CoroutineScope(Dispatchers.IO).launch {
-                                    PrivateWipePending.closeParked(this@MainActivity, isolated = isolated) {
-                                        CoroutineScope(Dispatchers.IO).launch { privatePatches.clear() }
+                        CompositionLocalProvider(LocalFontDownloads provides fontDownloads) {
+                            PanelglassMain(
+                                startUrl, startEngine, startExtras, startChapter,
+                                privateWindowTint = look.privateWindowTint, askCancel = askCancel,
+                                // His call: from outside the window the close is immediate and wipes, with no question. The
+                                // wipe runs here because the parked window's WebView is already gone, and the marker it leaves
+                                // makes a kill mid-close finish the job at the next start.
+                                preparePrivateWindow = {
+                                    PrivateBrowserStores.forDevice(this, privatePatches).store.open()
+                                },
+                                onCloseParkedPrivate = {
+                                    PrivateWindowSession.clearParked()
+                                    // A window with a profile of its own is closed by deleting that profile; the app-wide
+                                    // clears are for the fallback store, where the window shares the app's own cookies.
+                                    val isolated = PrivateBrowserStores.forDevice(this, privatePatches).store.isolated
+                                    // The marker is written before this lambda returns, so a kill in the next few
+                                    // milliseconds still owes the wipe; everything the wipe does runs off the click's own
+                                    // thread, which is what kept the window from closing while it ran.
+                                    PrivateWipePending.mark(this, isolated)
+                                    CoroutineScope(Dispatchers.IO).launch {
+                                        PrivateWipePending.closeParked(this@MainActivity, isolated = isolated) {
+                                            CoroutineScope(Dispatchers.IO).launch { privatePatches.clear() }
+                                        }
                                     }
-                                }
-                            },
-                        )
+                                },
+                            )
+                        }
                         // A newer release from GitHub, over whatever screen is open (AppUpdates; once a day, never in debug).
                         UpdateHost(update, updates)
                         firstDownloads?.let { items ->

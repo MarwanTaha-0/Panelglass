@@ -477,6 +477,7 @@
     <string name="studio_role_dialogue">บทพูด</string>
     <string name="studio_role_sfx">เสียงประกอบ</string>
     <string name="studio_role_caption">คำบรรยาย</string>
+    <string name="studio_font_already_local">มีอยู่ในอุปกรณ์นี้แล้ว</string>
     <string name="studio_font_removed">ลบแบบอักษรแล้ว · ใช้ %1$s แทน</string>
     <string name="studio_my_fonts">แบบอักษรของฉัน</string>
     <string name="studio_font_filter_all">ทั้งหมด</string>

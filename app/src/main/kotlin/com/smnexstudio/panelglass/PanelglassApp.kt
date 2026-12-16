@@ -17,6 +17,7 @@ import com.smnexstudio.panelglass.feature.browser.PrivateBrowserStores
 import com.smnexstudio.panelglass.feature.browser.block.BlockListRepository
 import com.smnexstudio.panelglass.feature.browser.PrivateWipePending
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.data.repo.CatalogueFontRepository
 import com.smnexstudio.panelglass.core.model.ModelState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +50,7 @@ class PanelglassApp : Application() {
     /** The private window's own patch store: emptied at every start, because a kill never runs the window's close. */
     @Inject @com.smnexstudio.panelglass.core.data.cache.PrivatePatches lateinit var privatePatches: PatchCache
     @Inject lateinit var userFonts: UserFontStore
+    @Inject lateinit var catalogueFonts: CatalogueFontRepository
     @Inject lateinit var lama: LamaInpainter
     @Inject lateinit var mangaOcrStore: MangaOcrStore
     @Inject lateinit var lamaStore: LamaStore
@@ -65,6 +67,7 @@ class PanelglassApp : Application() {
         AppLocale.init(this)
         StudioFonts.init(this)
         userFonts.start()
+        catalogueFonts.resume(StudioFonts.bundled.mapNotNull { it.download })
         // Debug: `files/debug-llm-compare` present -> translate fixed lines with every installed on-device model.
         if (LlmCompare.trigger(this) != null) {
             CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { LlmCompare.run(this@PanelglassApp, locals, modelStores) }

@@ -151,9 +151,27 @@ class FontCatalogueTest {
                 assertTrue("${e.id} is shipped but cannot letter", StudioFonts.canLetter(e))
             } else {
                 assertTrue("${e.id} is downloaded but already names a lettering file", e.files.isEmpty())
+                assertTrue("${e.id} cannot resolve its pinned download", e.download != null)
                 assertFalse("${e.id} is downloaded and claims it can letter", StudioFonts.canLetter(e))
             }
         }
+    }
+
+    @Test fun localMatchingUsesTheOriginalFamilyNameAndNeedsEquality() {
+        val amiri = cat("cat:amiri")
+        val local = amiri.copy(id = "user:already-here", name = "My favourite font", family = "  ＡＭＩＲＩ  ")
+        val partial = local.copy(id = "user:other", family = "Amiri Quran")
+        assertEquals(mapOf(amiri.id to local), StudioFonts.localMatches(entries, listOf(local, partial)))
+        assertTrue(StudioFonts.localMatches(entries, listOf(partial)).isEmpty())
+    }
+
+    @Test fun eitherKindOfFamilyNameCollisionPreventsLocalMatching() {
+        val amiri = cat("cat:amiri")
+        val local = amiri.copy(id = "user:first")
+        val localTwin = local.copy(id = "user:second", family = " amiri ")
+        val catalogueTwin = amiri.copy(id = "cat:another", family = "AMIRI")
+        assertTrue(StudioFonts.localMatches(entries, listOf(local, localTwin)).isEmpty())
+        assertTrue(StudioFonts.localMatches(entries + catalogueTwin, listOf(local)).isEmpty())
     }
 
     @Test fun searchIgnoresCaseAndAccentsAndNeedsEveryWord() {

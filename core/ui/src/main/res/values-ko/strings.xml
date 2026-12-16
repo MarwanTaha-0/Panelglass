@@ -477,6 +477,7 @@
     <string name="studio_role_dialogue">대사</string>
     <string name="studio_role_sfx">효과음</string>
     <string name="studio_role_caption">캡션</string>
+    <string name="studio_font_already_local">이 기기에 이미 있음</string>
     <string name="studio_font_removed">글꼴이 삭제됨 · %1$s 사용</string>
     <string name="studio_my_fonts">내 글꼴</string>
     <string name="studio_font_filter_all">전체</string>

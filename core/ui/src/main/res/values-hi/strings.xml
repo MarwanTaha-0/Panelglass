@@ -487,6 +487,7 @@
     <string name="studio_role_dialogue">संवाद</string>
     <string name="studio_role_sfx">ध्वनि प्रभाव</string>
     <string name="studio_role_caption">कैप्शन</string>
+    <string name="studio_font_already_local">इस डिवाइस पर पहले से है</string>
     <string name="studio_font_removed">फ़ॉन्ट हटाया गया · %1$s इस्तेमाल हो रहा है</string>
     <string name="studio_my_fonts">मेरे फ़ॉन्ट</string>
     <string name="studio_font_filter_all">सभी</string>

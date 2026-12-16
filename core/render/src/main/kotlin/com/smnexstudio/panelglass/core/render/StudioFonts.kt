@@ -5,10 +5,13 @@ import android.graphics.Typeface
 import android.graphics.fonts.Font
 import android.graphics.fonts.FontFamily
 import android.graphics.fonts.FontStyle
+import com.smnexstudio.panelglass.core.model.CatalogueFontDownload
 import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.RoleFonts
 import com.smnexstudio.panelglass.core.model.UserFont
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -55,7 +58,12 @@ data class FontEntry(
     val downloadSha256: String? = null,
     /** Whether the app ships this family's files, so there is nothing to download. */
     val bundled: Boolean = false,
+    /** The name reported by an imported font, unaffected by renaming its row. */
+    val family: String = name,
 ) {
+    val download: CatalogueFontDownload? = if (bundled || downloadUrl == null || downloadSha256 == null) null else
+        runCatching { CatalogueFontDownload(id, downloadUrl, downloadSize, downloadSha256) }.getOrNull()
+
     val isUser: Boolean get() = id.startsWith(USER)
     val isSystem: Boolean get() = id.startsWith(SYS)
 
@@ -81,11 +89,13 @@ data class FontEntry(
 object StudioFonts {
     private var context: Context? = null
     @Volatile private var catalogue: List<FontEntry>? = null
-    @Volatile private var users: List<FontEntry> = emptyList()
+    private val users = MutableStateFlow<List<FontEntry>>(emptyList())
+    val userEntries = users.asStateFlow()
     private val faces = ConcurrentHashMap<String, Typeface>()
     private val broken = ConcurrentHashMap.newKeySet<String>()
     /** Where user font files live, set by the user font store. */
     @Volatile var userDir: File? = null
+    @Volatile var catalogueDir: File? = null
 
     /**
      * The font the user chose for each text type, or null when they chose none. This is what Auto means: a page drawn
@@ -97,6 +107,7 @@ object StudioFonts {
     fun init(context: Context) {
         this.context = context.applicationContext
         if (userDir == null) userDir = File(context.filesDir, "fonts/user")
+        if (catalogueDir == null) catalogueDir = File(context.filesDir, CatalogueFontDownload.DIRECTORY)
     }
 
     /** The phone's own sans and serif (Noto for every script): they draw everything. */
@@ -107,21 +118,27 @@ object StudioFonts {
         )
     }
 
-    /** Bundled fonts, read from the catalogue on first use (none in a JVM test without assets). */
+    /** All catalogue rows, including not yet downloaded families (none in a JVM test without assets). */
     val bundled: List<FontEntry>
         get() = catalogue ?: load().also { catalogue = it }
 
-    val user: List<FontEntry> get() = users
+    val user: List<FontEntry> get() = users.value
 
     /** Every font: the user's first, then the core set, then the phone's own. */
-    val entries: List<FontEntry> get() = users + bundled + system
+    val entries: List<FontEntry> get() = user + bundled + system
 
     /** Replaces the user's fonts (the user font store calls this whenever they change). */
     fun setUserFonts(list: List<UserFont>) {
-        users = list.map { u ->
-            FontEntry(u.id, u.displayName, u.role, u.tags, u.scripts, files = u.files)
+        val next = list.map { u ->
+            FontEntry(u.id, u.displayName, u.role, u.tags, u.scripts, files = u.files, family = u.family)
         }
-        faces.keys.removeIf { it.startsWith(FontEntry.USER) && users.none { u -> it.startsWith(u.id + "|") } }
+        val old = user.associateBy { it.id }
+        val changed = (old.keys + next.map { it.id }).filter { id -> old[id]?.files != next.firstOrNull { it.id == id }?.files }
+        for (id in changed) {
+            faces.keys.removeIf { it.startsWith("$id|") }
+            broken.remove(id)
+        }
+        users.value = next
     }
 
     /** The font for [id], resolving the ids the editor saved before the catalogue (`bundled:<id>`). */
@@ -137,10 +154,8 @@ object StudioFonts {
      * know what a face can draw (the reader's sound effects) asks here rather than guessing from the id.
      */
     fun entryFor(id: String?, tgt: Lang, role: FontRole): FontEntry? {
-        val wanted = find(id)?.takeIf { it.id !in broken && canLetter(it) }
-        if (wanted != null) return wanted
-        val fallback = find(defaultFor(tgt, role))?.takeIf { it.id !in broken && canLetter(it) }
-        return fallback ?: system.firstOrNull()
+        return sequenceOf(id, roleFonts?.forRole(role), builtInDefault(tgt, role))
+            .mapNotNull(::find).firstOrNull { it.id !in broken && canLetter(it) } ?: system.first()
     }
 
     /**
@@ -162,11 +177,47 @@ object StudioFonts {
     fun canLetter(f: FontEntry): Boolean {
         if (f.isSystem) return true
         f.res?.let { return RES.containsKey(it) }
-        val file = f.files["regular"] ?: f.files.values.firstOrNull() ?: return false
-        if (file.startsWith(FontEntry.PREVIEW_DIR)) return false
-        if (f.isUser) return File(userDir ?: return false, file).isFile
-        val ctx = context ?: return false
-        return runCatching { ctx.assets.open("fonts/$file").close() }.isSuccess
+        return letteringFile(f, "regular") != null
+    }
+
+    private sealed interface LetteringFile {
+        data class Asset(val path: String) : LetteringFile
+        data class Disk(val file: File) : LetteringFile
+    }
+
+    /** The single path resolver shared by eligibility and Typeface construction. No preview reaches this path. */
+    private fun letteringFile(f: FontEntry, style: String): LetteringFile? {
+        f.download?.let { download ->
+            if (style != "regular") return null
+            val file = File(catalogueDir ?: return null, download.relativePath)
+            return file.takeIf { it.isFile && it.length() == download.size }?.let { LetteringFile.Disk(it) }
+        }
+        if (!f.bundled && !f.isUser) return null
+        val name = (f.files[style] ?: if (style == "regular") f.files.values.firstOrNull() else null) ?: return null
+        if (name.startsWith(FontEntry.PREVIEW_DIR)) return null
+        if (f.isUser) return File(userDir ?: return null, name).takeIf { it.isFile }?.let { LetteringFile.Disk(it) }
+        val ctx = context ?: return null
+        val asset = "fonts/$name"
+        return asset.takeIf { runCatching { ctx.assets.open(it).close() }.isSuccess }?.let { LetteringFile.Asset(it) }
+    }
+
+    /** A picker sample only. Loading a sample cannot make a family eligible for any lettering. */
+    fun previewTypeface(f: FontEntry): Typeface? {
+        val ctx = context ?: return null
+        val preview = f.preview?.takeIf { it.startsWith(FontEntry.PREVIEW_DIR) } ?: return null
+        return runCatching { Typeface.createFromAsset(ctx.assets, "fonts/$preview") }.getOrNull()
+    }
+
+    /** Use an exact, unambiguous match on the original family name, not a rename or search match. */
+    fun localMatches(catalogue: List<FontEntry>, local: List<FontEntry>): Map<String, FontEntry> {
+        fun key(f: FontEntry) = java.text.Normalizer.normalize(f.family, java.text.Normalizer.Form.NFKC)
+            .lowercase(java.util.Locale.ROOT).trim().replace(Regex("[\\s\\p{Z}]+"), " ")
+        val localByName = local.groupBy(::key)
+        return catalogue.groupBy(::key).mapNotNull { (name, families) ->
+            val cat = families.singleOrNull() ?: return@mapNotNull null
+            val match = localByName[name]?.singleOrNull() ?: return@mapNotNull null
+            if (name.isBlank()) null else cat.id to match
+        }.toMap()
     }
 
     /** The catalogue script [tgt] is written in. */
@@ -206,9 +257,9 @@ object StudioFonts {
      * own sans for every other script. The rest of the catalogue is downloaded on demand, so a target this table does not
      * name is not a gap - it is a family that arrives when he asks for it.
      */
-    fun defaultId(tgt: Lang, role: FontRole): String {
-        // The user's own choice comes first: Auto is their font for this kind of text, not ours.
-        roleFonts?.forRole(role)?.let { return it }
+    fun defaultId(tgt: Lang, role: FontRole): String = roleFonts?.forRole(role) ?: builtInDefault(tgt, role)
+
+    private fun builtInDefault(tgt: Lang, role: FontRole): String {
         val c = FontEntry.CAT
         val sans = "${FontEntry.SYS}sans"
         return when {
@@ -223,18 +274,28 @@ object StudioFonts {
      * bold or italic file uses it; a variable font uses its bold weight; anything else is made bold or slanted by the
      * platform.
      */
-    fun typeface(id: String?, tgt: Lang, bold: Boolean, italic: Boolean, role: FontRole = FontRole.DIALOGUE): Typeface {
-        val entry = entryFor(id, tgt, role) ?: system.first()
-        val key = "${entry.id}|$bold|$italic"
-        faces[key]?.let { return it }
-        val built = runCatching { build(entry, bold, italic) }.getOrNull()
-        if (built == null) {
-            if (entry.isSystem) return Typeface.DEFAULT
-            broken += entry.id // never tried again in this process; the default stands in
-            return typeface(null, tgt, bold, italic, role)
+    fun typeface(id: String?, tgt: Lang, bold: Boolean, italic: Boolean, role: FontRole = FontRole.DIALOGUE): Typeface =
+        resolveFace(id, tgt, bold, italic, role).typeface
+
+    data class ResolvedFace(val entry: FontEntry, val typeface: Typeface) {
+        /** Changed pinned bytes or imported style files must not reuse another face's pixels. */
+        val cacheId: String get() = "${entry.id}:${entry.download?.sha256 ?: entry.files.values.sorted().joinToString(",")}"
+    }
+
+    fun resolveFace(id: String?, tgt: Lang, bold: Boolean, italic: Boolean, role: FontRole): ResolvedFace {
+        while (true) {
+            val entry = entryFor(id, tgt, role) ?: system.first()
+            val key = "${entry.id}|$bold|$italic"
+            faces[key]?.let { return ResolvedFace(entry, it) }
+            val built = runCatching { build(entry, bold, italic) }.getOrNull()
+            if (built != null) {
+                faces[key] = built
+                return ResolvedFace(entry, built)
+            }
+            if (entry.isSystem) return ResolvedFace(system.first(), Typeface.DEFAULT)
+            // A file deleted between the availability check and construction is not a broken font.
+            if (canLetter(entry)) broken += entry.id
         }
-        faces[key] = built
-        return built
     }
 
     /** Whether [id] failed to load ("unusable" in the font list). */
@@ -255,20 +316,20 @@ object StudioFonts {
             variation?.let { builder.setFontVariationSettings(it) }
             fonts += builder.build()
         }
-        fun builder(file: String): Font.Builder = when {
-            f.isUser -> Font.Builder(File(userDir ?: error("no user font directory"), file))
-            else -> Font.Builder(ctx.assets, "fonts/$file")
+        fun builder(file: LetteringFile): Font.Builder = when (file) {
+            is LetteringFile.Disk -> Font.Builder(file.file)
+            is LetteringFile.Asset -> Font.Builder(ctx.assets, file.path)
         }
         if (f.res != null) {
             val resId = RES.getValue(f.res)
             add(Font.Builder(ctx.resources, resId), 400, FontStyle.FONT_SLANT_UPRIGHT, null)
         } else {
-            val regular = f.files["regular"] ?: f.files.values.first()
+            val regular = letteringFile(f, "regular") ?: error("Missing lettering file")
             add(builder(regular), if (f.variation != null) 800 else 400, FontStyle.FONT_SLANT_UPRIGHT, f.variation)
-            f.files["bold"]?.let { add(builder(it), 700, FontStyle.FONT_SLANT_UPRIGHT, null) }
+            letteringFile(f, "bold")?.let { add(builder(it), 700, FontStyle.FONT_SLANT_UPRIGHT, null) }
                 ?: f.boldVariation?.let { add(builder(regular), 700, FontStyle.FONT_SLANT_UPRIGHT, it) }
-            f.files["italic"]?.let { add(builder(it), 400, FontStyle.FONT_SLANT_ITALIC, null) }
-            f.files["boldItalic"]?.let { add(builder(it), 700, FontStyle.FONT_SLANT_ITALIC, null) }
+            letteringFile(f, "italic")?.let { add(builder(it), 400, FontStyle.FONT_SLANT_ITALIC, null) }
+            letteringFile(f, "boldItalic")?.let { add(builder(it), 700, FontStyle.FONT_SLANT_ITALIC, null) }
         }
         val family = FontFamily.Builder(fonts.first()).apply { fonts.drop(1).forEach { runCatching { addFont(it) } } }.build()
         val wantWeight = if (bold) 700 else fonts.first().style.weight

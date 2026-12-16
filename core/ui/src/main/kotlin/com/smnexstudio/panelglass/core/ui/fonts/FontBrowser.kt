@@ -24,6 +24,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
@@ -41,6 +44,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +53,8 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,6 +74,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smnexstudio.panelglass.core.model.CatalogueFontDownload
+import com.smnexstudio.panelglass.core.model.CatalogueFontState
 import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.render.FontEntry
@@ -77,6 +85,9 @@ import com.smnexstudio.panelglass.core.ui.StickerDialog
 import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.uiName
+import com.smnexstudio.panelglass.core.ui.westernFileSize
+import com.smnexstudio.panelglass.core.ui.numberedString
+import kotlinx.coroutines.flow.StateFlow
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /**
@@ -89,6 +100,15 @@ class FontChoices(
     val onFavourite: (String) -> Unit,
     val onManage: () -> Unit,
 )
+
+/** The app supplies one live repository to every picker, without a dependency from UI to data. */
+class FontDownloads(
+    val state: StateFlow<Map<String, CatalogueFontState>>,
+    val download: (CatalogueFontDownload, String, String) -> Unit,
+    val delete: (CatalogueFontDownload) -> Unit,
+)
+
+val LocalFontDownloads = staticCompositionLocalOf<FontDownloads?> { null }
 
 private enum class FontFilter { ALL, DIALOGUE, SFX, CAPTION, FAVOURITES, MINE }
 
@@ -125,21 +145,26 @@ fun roleName(r: FontRole): String = stringResource(
     },
 )
 
-/** The font drawn as Compose text (the same typeface the lettering uses, fallback included). */
+/** The font drawn as Compose text, following the same availability rules as page lettering. */
 @Composable
-fun fontFamilyOf(id: String?, tgt: Lang, role: FontRole = FontRole.DIALOGUE): FontFamily = remember(id, tgt, role) {
-    runCatching { FontFamily(androidx.compose.ui.text.font.Typeface(StudioFonts.typeface(id, tgt, bold = false, italic = false, role = role))) }
-        .getOrDefault(FontFamily.Default)
+fun fontFamilyOf(id: String?, tgt: Lang, role: FontRole = FontRole.DIALOGUE): FontFamily {
+    val transfers = LocalFontDownloads.current?.state?.collectAsState()?.value
+    val local by StudioFonts.userEntries.collectAsState()
+    return remember(id, tgt, role, id?.let { transfers?.get(it) }, local) {
+        runCatching { FontFamily(androidx.compose.ui.text.font.Typeface(StudioFonts.typeface(id, tgt, bold = false, italic = false, role = role))) }
+            .getOrDefault(FontFamily.Default)
+    }
 }
 
-/**
- * The style panel's font field: the font's name in its own face, "Auto · <default>" when the bubble follows the
- * language, or "Font removed · using <default>" when its font was deleted. A tap opens the browser.
- */
+/** The saved font, Auto, or a visible fallback notice when the saved face cannot be drawn. */
 @Composable
 fun FontField(fontId: String?, tgt: Lang, role: FontRole, onClick: () -> Unit) {
-    val entry = StudioFonts.find(fontId)
-    val default = StudioFonts.find(StudioFonts.defaultFor(tgt, role))
+    val transfers = LocalFontDownloads.current?.state?.collectAsState()?.value
+    val local by StudioFonts.userEntries.collectAsState()
+    val entry = remember(fontId, tgt, role, fontId?.let { transfers?.get(it) }, local) {
+        StudioFonts.entry(fontId)?.takeIf { StudioFonts.resolveFace(it.id, tgt, false, false, role).entry.id == it.id }
+    }
+    val default = StudioFonts.entryFor(null, tgt, role)
     val label = when {
         fontId == null -> stringResource(UiR.string.studio_color_auto) + " · " + (default?.let { fontName(it) } ?: "")
         entry == null -> stringResource(UiR.string.studio_font_removed, default?.let { fontName(it) } ?: "")
@@ -175,12 +200,20 @@ fun FontBrowser(
     var fitsOnly by remember { mutableStateOf(true) }
     var details by remember { mutableStateOf<FontEntry?>(null) }
     var findMore by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<FontEntry?>(null) }
+    val library = LocalFontDownloads.current
+    val states = library?.state?.collectAsState()?.value.orEmpty()
+    val local by StudioFonts.userEntries.collectAsState()
+    val context = LocalContext.current
+    val downloadLabel = stringResource(UiR.string.action_download)
     val focus = remember { FocusRequester() }
 
     val roleNames = FontRole.entries.associateWith { roleName(it) }
     val scriptNames = StudioFonts.SCRIPTS.associateWith { scriptName(it) }
-    val names = (StudioFonts.entries).associate { it.id to fontName(it) }
-    val all = remember(choices.userFontsKey) { StudioFonts.entries }
+    val catalogue = StudioFonts.bundled
+    val all = local + catalogue + StudioFonts.system
+    val names = all.associate { it.id to fontName(it) }
+    val localMatches = remember(catalogue, local) { StudioFonts.localMatches(catalogue, local) }
     val shown = all.filter { f ->
         (!fitsOnly || StudioFonts.fits(f, tgt)) &&
             when (filter) {
@@ -254,17 +287,70 @@ fun FontBrowser(
         LazyColumn(Modifier.fillMaxWidth().height(FONT_ROW * visibleRows).verticalScrollbar(list), state = list) {
             if (query.isEmpty() && filter == FontFilter.ALL) item(key = "auto") {
                 FontRow(
-                    stringResource(UiR.string.studio_color_auto), StudioFonts.defaultFor(tgt, role), tgt, role, selected = fontId == null,
-                    fits = true, starred = null, onStar = {}, onClick = { onFont(null); onBack() }, onLong = null,
-                    note = StudioFonts.find(StudioFonts.defaultFor(tgt, role))?.let { fontName(it) },
+                    stringResource(UiR.string.studio_color_auto), fontFamilyOf(null, tgt, role), StudioFonts.sample(tgt),
+                    selected = fontId == null, fits = true, starred = null, onStar = {},
+                    onClick = { onFont(null); onBack() }, onLong = null,
+                    note = StudioFonts.entryFor(null, tgt, role)?.let { fontName(it) },
                 )
             }
             items(shown, key = { it.id }) { f ->
+                val download = f.download
+                val usable = StudioFonts.canLetter(f)
+                val state = if (download == null) null else states[f.id]
+                    ?: if (usable) CatalogueFontState.Ready else CatalogueFontState.Missing
+                val existing = localMatches[f.id]?.takeIf { StudioFonts.canLetter(it) && !StudioFonts.isBroken(it.id) }
+                val ready = existing ?: f.takeIf { usable && state !is CatalogueFontState.Downloading && !StudioFonts.isBroken(it.id) }
+                val name = names.getValue(f.id)
+                val start: () -> Unit = { if (download != null) library?.download?.invoke(download, name, downloadLabel) }
+                val action: (() -> Unit)? = when (state) {
+                    CatalogueFontState.Missing, CatalogueFontState.Failed -> if (library != null && existing == null) start else null
+                    CatalogueFontState.Ready -> if (library != null) ({ deleting = f }) else null
+                    else -> null
+                }
+                val actionLabel = when (state) {
+                    CatalogueFontState.Missing -> downloadLabel
+                    CatalogueFontState.Failed -> stringResource(UiR.string.action_retry)
+                    CatalogueFontState.Ready -> stringResource(UiR.string.action_delete)
+                    else -> null
+                }
+                val rowClick: (() -> Unit)? = when {
+                    ready != null -> ({
+                        // Recheck what's actually drawn: a delete or a build failure cannot select a fallback by accident.
+                        if (StudioFonts.resolveFace(ready.id, tgt, false, false, role).entry.id == ready.id) {
+                            onFont(ready.id); onBack()
+                        } else if (download != null && !StudioFonts.canLetter(f)) start()
+                    })
+                    state == CatalogueFontState.Missing || state == CatalogueFontState.Failed -> if (library != null) start else null
+                    else -> null
+                }
+                val preview = remember(f) { StudioFonts.previewTypeface(f) }
+                val family = if (ready != null) fontFamilyOf(ready.id, tgt, role) else
+                    preview?.let { FontFamily(androidx.compose.ui.text.font.Typeface(it)) } ?: Jakarta
+                val progress = (state as? CatalogueFontState.Downloading)?.takeIf { ready == null }
+                val rowName = if (ready == null && state == CatalogueFontState.Missing && download != null) {
+                    stringResource(UiR.string.model_missing, name, westernFileSize(context, download.size))
+                } else name
+                val sample = when {
+                    ready != null || preview != null && state == CatalogueFontState.Missing -> StudioFonts.sample(tgt)
+                    progress != null -> if (progress.bytes > 0 && progress.total > 0) numberedString(
+                        UiR.string.set_engine_local_downloading, ((100 * progress.bytes / progress.total).coerceIn(0, 100)).toInt(),
+                    ) else stringResource(UiR.string.pack_downloading)
+                    state == CatalogueFontState.Failed -> stringResource(UiR.string.download_failed)
+                    (state != CatalogueFontState.Missing && !usable) || StudioFonts.isBroken(f.id) -> stringResource(UiR.string.studio_font_unusable)
+                    else -> roleNames.getValue(f.role)
+                }
+                val fits = StudioFonts.fits(ready ?: f, tgt)
                 FontRow(
-                    names.getValue(f.id), f.id, tgt, role, selected = f.id == StudioFonts.find(fontId)?.id,
-                    fits = StudioFonts.fits(f, tgt), starred = f.id in choices.favourites,
-                    onStar = { choices.onFavourite(f.id) }, onClick = { onFont(f.id); onBack() }, onLong = { details = f },
-                    note = if (StudioFonts.fits(f, tgt)) roleNames.getValue(f.role) else stringResource(UiR.string.studio_font_no_script, scriptName(StudioFonts.scriptOf(tgt))),
+                    rowName, family, sample, selected = (ready?.id ?: f.id) == StudioFonts.find(fontId)?.id,
+                    fits = fits, starred = f.id in choices.favourites, onStar = { choices.onFavourite(f.id) },
+                    onClick = rowClick, onLong = { details = f },
+                    note = when {
+                        existing != null -> stringResource(UiR.string.studio_font_already_local)
+                        ready == null -> null
+                        fits -> roleNames.getValue(f.role)
+                        else -> stringResource(UiR.string.studio_font_no_script, scriptName(StudioFonts.scriptOf(tgt)))
+                    },
+                    progress = progress, action = action, actionLabel = actionLabel, actionState = state,
                 )
             }
             if (shown.isEmpty()) item(key = "none") {
@@ -288,6 +374,19 @@ fun FontBrowser(
                 )
             }
             TextAction(stringResource(UiR.string.studio_find_more_fonts), onClick = { findMore = true })
+        }
+    }
+    deleting?.let { f ->
+        StickerDialog(onDismiss = { deleting = null }) {
+            Text(stringResource(UiR.string.studio_font_delete_title, fontName(f)), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(12.dp))
+            Row {
+                TextAction(stringResource(UiR.string.action_cancel), onClick = { deleting = null })
+                TextAction(stringResource(UiR.string.action_delete), onClick = {
+                    f.download?.let { library?.delete?.invoke(it) }
+                    deleting = null
+                })
+            }
         }
     }
     details?.let { f -> FontDetails(f, onDismiss = { details = null }) }
@@ -338,14 +437,16 @@ private fun Modifier.dashedBorder(color: Color, radius: Dp): Modifier = drawBehi
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FontRow(
-    name: String, id: String, tgt: Lang, role: FontRole, selected: Boolean, fits: Boolean, starred: Boolean?,
-    onStar: () -> Unit, onClick: () -> Unit, onLong: (() -> Unit)?, note: String?,
+    name: String, family: FontFamily, sample: String, selected: Boolean, fits: Boolean, starred: Boolean?,
+    onStar: () -> Unit, onClick: (() -> Unit)?, onLong: (() -> Unit)?, note: String?,
+    progress: CatalogueFontState.Downloading? = null, action: (() -> Unit)? = null,
+    actionLabel: String? = null, actionState: CatalogueFontState? = null,
 ) {
-    val family = fontFamilyOf(id, tgt, role)
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
             .background(if (selected) Tokens.Yellow.copy(alpha = 0.35f) else Color.Transparent)
-            .combinedClickable(onClick = onClick, onLongClick = onLong).padding(start = 10.dp, top = 6.dp, bottom = 6.dp),
+            .then(if (onClick != null || onLong != null) Modifier.combinedClickable(onClick = onClick ?: {}, onLongClick = onLong) else Modifier)
+            .padding(start = 10.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -356,7 +457,19 @@ private fun FontRow(
                     Text(it, fontFamily = Jakarta, fontSize = 11.sp, color = if (fits) Tokens.MutedText else Tokens.ErrorText, maxLines = 1)
                 }
             }
-            Text(StudioFonts.sample(tgt), fontFamily = family, fontSize = 14.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sample, fontFamily = if (progress == null) family else Jakarta, fontSize = 14.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (progress != null) {
+                val fraction = if (progress.total > 0) (progress.bytes.toFloat() / progress.total).coerceIn(0f, 1f) else 0f
+                if (fraction > 0f) LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth(0.75f).height(3.dp))
+                else LinearProgressIndicator(modifier = Modifier.fillMaxWidth(0.75f).height(3.dp))
+            }
+        }
+        if (action != null) IconButton(onClick = action, modifier = Modifier.size(44.dp)) {
+            Icon(when (actionState) {
+                CatalogueFontState.Ready -> Icons.Filled.DeleteOutline
+                CatalogueFontState.Failed -> Icons.Filled.Refresh
+                else -> Icons.Filled.Download
+            }, actionLabel, tint = Tokens.InkSoft)
         }
         if (starred != null) IconButton(onClick = onStar, modifier = Modifier.size(40.dp)) {
             Icon(

@@ -552,6 +552,7 @@
     <string name="studio_role_dialogue">Dialogue</string>
     <string name="studio_role_sfx">Sound effects</string>
     <string name="studio_role_caption">Captions</string>
+    <string name="studio_font_already_local">Already on this device</string>
     <string name="studio_font_removed">Font removed · using %1$s</string>
     <string name="studio_my_fonts">My fonts</string>
     <string name="studio_font_filter_all">All</string>
