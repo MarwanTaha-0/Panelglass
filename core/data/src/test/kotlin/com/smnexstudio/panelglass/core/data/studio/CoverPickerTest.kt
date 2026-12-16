@@ -91,7 +91,7 @@ class CoverPickerTest {
     @Test fun aSharperRepeatStillReplacesWhenTheGridIsFull() {
         val picker = CoverPicker()
         repeat(6) { i -> picker.offer(cover("$i"), picture(i, 230, 326), bytes = 41_000) }
-        assertTrue(picker.full, "the grid did not report itself full at six")
+        assertTrue("the grid did not report itself full at six", picker.full)
         val sharper = picker.offer(cover("sharper", service = CoverService.KITSU), picture(3, 920, 1304), bytes = 300_000)
         assertEquals("a full grid refused the sharper copy of one of its pictures", CoverPicker.Verdict.REPLACED, sharper.verdict)
         assertEquals(3, sharper.index)
@@ -127,7 +127,7 @@ class CoverPickerTest {
                 picker.offer(cover("$i"), picture(i, 230, 326), bytes = 41_000).verdict,
             )
         }
-        assertTrue(picker.full, "the grid did not report itself full at six")
+        assertTrue("the grid did not report itself full at six", picker.full)
         assertEquals(
             "a seventh, different cover was accepted",
             CoverPicker.Verdict.REFUSED,
