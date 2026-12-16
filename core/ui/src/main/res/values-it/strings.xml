@@ -854,6 +854,11 @@
     <string name="set_export_folder_note">Ogni manga può sceglierne una propria</string>
     <string name="set_my_fonts">I miei caratteri</string>
     <string name="set_my_fonts_note">Aggiungi e gestisci i tuoi caratteri nello Studio</string>
+    <string name="set_studio_help">Aiuto</string>
+    <string name="set_share_log">Condividi il registro dell’esecuzione</string>
+    <string name="set_share_log_note">Le ultime righe scritte da un’esecuzione dello Studio: quanto ha richiesto ogni pagina, cosa ha fatto la pulizia e cosa ha letto il motore. Apre il menu di condivisione.</string>
+    <string name="set_share_log_empty">Non c’è ancora niente registrato: avvia prima un capitolo nello Studio.</string>
+    <string name="set_share_log_failed">Non è stato possibile scrivere il registro.</string>
     <string name="set_storage_uses">Panelglass usa</string>
     <string name="set_storage_free">%1$s liberi su questo telefono</string>
     <string name="set_storage_breakdown">Cosa occupa spazio</string>

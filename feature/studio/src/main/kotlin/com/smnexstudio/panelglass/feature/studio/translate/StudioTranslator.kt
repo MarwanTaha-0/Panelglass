@@ -29,6 +29,7 @@ import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.RegionItem
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.RoleFonts
+import com.smnexstudio.panelglass.core.model.RunLog
 import com.smnexstudio.panelglass.core.model.SfxEditMode
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.render.SfxRenderer
@@ -624,11 +625,12 @@ class StudioTranslator @Inject constructor(
             // Whatever ended the pass, the inpainter it loaded is let go: a stop part-way must not keep it in memory.
             if (toClean.isNotEmpty()) stages.cleaningDone()
         }
-        Log.i(
-            TAG,
+        val chapterLine =
             "chapter $chapterId pages=${pages.size} read=${readMs}ms translate=${translateMs}ms clean=${cleanMs}ms " +
-                "work=${workedMs}ms worked=$worked failed=$failedPages cached=$cachedPages",
-        )
+                "work=${workedMs}ms worked=$worked failed=$failedPages cached=$cachedPages"
+        Log.i(TAG, chapterLine)
+        // And where the settings screen can reach it: this is the line a run is read by.
+        RunLog.add(chapterLine)
         set(
             ChapterRun(
                 chapterId, if (failedPages > 0) RunPhase.FAILED else RunPhase.DONE, done, toTranslate, last, failedPages,

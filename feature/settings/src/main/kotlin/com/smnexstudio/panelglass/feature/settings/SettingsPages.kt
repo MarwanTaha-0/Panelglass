@@ -54,6 +54,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -89,6 +90,7 @@ import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.ModelState
 import com.smnexstudio.panelglass.core.model.QwenBackend
+import com.smnexstudio.panelglass.core.model.RunLog
 import com.smnexstudio.panelglass.core.model.SaveFormat
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.runsOnCpu
@@ -103,6 +105,9 @@ import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.SectionLabel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.StickerDialog
 import com.smnexstudio.panelglass.core.data.backup.BackupSummary
@@ -1013,6 +1018,44 @@ private fun StudioPage(vm: SettingsViewModel, onBack: (() -> Unit)?, onManageFon
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Tokens.InkFaint, modifier = Modifier.size(20.dp))
             }
         }
+
+        // The one way a run's lines leave the phone: the app's log needs a computer, and a Studio run is the thing
+        // worth reading. It writes the lines the run already keeps and opens the share sheet; no permission is asked.
+        SectionLabel(stringResource(UiR.string.set_studio_help))
+        var logNote by remember { mutableStateOf(0) }
+        val scope = rememberCoroutineScope()
+        TokenCard(Modifier.padding(horizontal = 16.dp)) {
+            LinkRow(stringResource(UiR.string.set_share_log), stringResource(UiR.string.set_share_log_note), external = false) {
+                val lines = RunLog.snapshot()
+                if (lines.isEmpty()) {
+                    logNote = UiR.string.set_share_log_empty
+                } else {
+                    scope.launch {
+                        val text = RunLogShare.text(
+                            header = listOf(
+                                "Panelglass " + vm.appVersion,
+                                "Android " + android.os.Build.VERSION.RELEASE +
+                                    " (SDK " + android.os.Build.VERSION.SDK_INT + ")",
+                                android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL,
+                                "written " + java.time.LocalDateTime.now(),
+                            ),
+                            lines = lines,
+                        )
+                        val file = runCatching { withContext(Dispatchers.IO) { RunLogShare.write(context, text) } }.getOrNull()
+                        if (file == null) {
+                            logNote = UiR.string.set_share_log_failed
+                        } else {
+                            logNote = 0
+                            RunLogShare.share(context, file)
+                        }
+                    }
+                }
+            }
+        }
+        if (logNote != 0) Text(
+            stringResource(logNote), style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
+        )
     }
 }
 

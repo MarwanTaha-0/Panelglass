@@ -944,6 +944,11 @@
     <string name="set_export_folder_note">يمكن لكل مانغا اختيار مجلدها</string>
     <string name="set_my_fonts">خطوطي</string>
     <string name="set_my_fonts_note">أضف خطوطك وأدِرها في الاستوديو</string>
+    <string name="set_studio_help">مساعدة</string>
+    <string name="set_share_log">شارك سجل التشغيل</string>
+    <string name="set_share_log_note">آخر الأسطر التي كتبها تشغيل في الاستوديو: كم أخذت كل صفحة، وماذا فعل التنظيف، وماذا قرأ المحرك. يفتح قائمة المشاركة.</string>
+    <string name="set_share_log_empty">لا شيء مسجّل بعد: شغّل فصلاً في الاستوديو أولاً.</string>
+    <string name="set_share_log_failed">لم يتم كتابة السجل.</string>
     <string name="set_storage_uses">يستخدم Panelglass</string>
     <string name="set_storage_free">%1$s متاحة على هذا الهاتف</string>
     <string name="set_storage_breakdown">ما الذي يشغل المساحة</string>

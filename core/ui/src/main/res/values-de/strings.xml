@@ -854,6 +854,11 @@
     <string name="set_export_folder_note">Jeder Manga kann einen eigenen wählen</string>
     <string name="set_my_fonts">Meine Schriften</string>
     <string name="set_my_fonts_note">Eigene Schriften im Studio hinzufügen und verwalten</string>
+    <string name="set_studio_help">Hilfe</string>
+    <string name="set_share_log">Laufprotokoll teilen</string>
+    <string name="set_share_log_note">Die letzten Zeilen eines Studio-Laufs: wie lange jede Seite brauchte, was die Bereinigung tat und was die Engine las. Öffnet das Teilen-Menü.</string>
+    <string name="set_share_log_empty">Noch nichts aufgezeichnet: Starte zuerst ein Kapitel im Studio.</string>
+    <string name="set_share_log_failed">Das Protokoll konnte nicht geschrieben werden.</string>
     <string name="set_storage_uses">Panelglass belegt</string>
     <string name="set_storage_free">%1$s frei auf diesem Telefon</string>
     <string name="set_storage_breakdown">Was Platz belegt</string>

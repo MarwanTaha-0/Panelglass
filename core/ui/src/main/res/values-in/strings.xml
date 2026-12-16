@@ -838,6 +838,11 @@
     <string name="set_export_folder_note">Tiap manga bisa memilih sendiri</string>
     <string name="set_my_fonts">Font saya</string>
     <string name="set_my_fonts_note">Tambah dan kelola font sendiri di Studio</string>
+    <string name="set_studio_help">Bantuan</string>
+    <string name="set_share_log">Bagikan log jalannya</string>
+    <string name="set_share_log_note">Baris terakhir yang ditulis sebuah jalannya Studio: berapa lama tiap halaman, apa yang dilakukan pembersihan, dan apa yang dibaca mesin. Membuka lembar berbagi.</string>
+    <string name="set_share_log_empty">Belum ada yang tercatat: jalankan satu bab di Studio dulu.</string>
+    <string name="set_share_log_failed">Lognya tidak bisa ditulis.</string>
     <string name="set_storage_uses">Panelglass memakai</string>
     <string name="set_storage_free">%1$s kosong di ponsel ini</string>
     <string name="set_storage_breakdown">Yang memakan ruang</string>

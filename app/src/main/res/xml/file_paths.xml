@@ -2,4 +2,6 @@
 <paths>
     <!-- AppUpdates.DIR: the downloaded release APK, handed to the package installer. -->
     <external-files-path name="updates" path="updates/" />
+    <!-- RunLogShare: the run's log Settings › Studio writes and hands to the share sheet. -->
+    <files-path name="runlogs" path="logs/" />
 </paths>

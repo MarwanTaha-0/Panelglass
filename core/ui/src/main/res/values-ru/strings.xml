@@ -886,6 +886,11 @@
     <string name="set_export_folder_note">Для каждой манги можно выбрать свою</string>
     <string name="set_my_fonts">Мои шрифты</string>
     <string name="set_my_fonts_note">Добавляйте свои шрифты и управляйте ими в Студии</string>
+    <string name="set_studio_help">Справка</string>
+    <string name="set_share_log">Поделиться журналом запуска</string>
+    <string name="set_share_log_note">Последние строки, которые записал запуск в Studio: сколько заняла каждая страница, что сделала очистка и что прочитал движок. Открывает меню «Поделиться».</string>
+    <string name="set_share_log_empty">Пока ничего не записано: сначала запустите главу в Studio.</string>
+    <string name="set_share_log_failed">Не удалось записать журнал.</string>
     <string name="set_storage_uses">Panelglass занимает</string>
     <string name="set_storage_free">Свободно на телефоне: %1$s</string>
     <string name="set_storage_breakdown">Что занимает место</string>

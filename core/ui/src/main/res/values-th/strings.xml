@@ -838,6 +838,11 @@
     <string name="set_export_folder_note">มังงะแต่ละเรื่องเลือกเองได้</string>
     <string name="set_my_fonts">แบบอักษรของฉัน</string>
     <string name="set_my_fonts_note">เพิ่มและจัดการแบบอักษรของคุณในสตูดิโอ</string>
+    <string name="set_studio_help">ช่วยเหลือ</string>
+    <string name="set_share_log">แชร์บันทึกการทำงาน</string>
+    <string name="set_share_log_note">บรรทัดท้าย ๆ ที่การทำงานใน Studio เขียนไว้: แต่ละหน้าใช้เวลานานเท่าไร การล้างทำอะไร และเอนจินอ่านอะไรได้ เปิดแผ่นแชร์</string>
+    <string name="set_share_log_empty">ยังไม่มีอะไรถูกบันทึก: ให้รันตอนหนึ่งใน Studio ก่อน</string>
+    <string name="set_share_log_failed">เขียนบันทึกไม่ได้</string>
     <string name="set_storage_uses">Panelglass ใช้พื้นที่</string>
     <string name="set_storage_free">ว่าง %1$s บนโทรศัพท์นี้</string>
     <string name="set_storage_breakdown">สิ่งที่ใช้พื้นที่</string>

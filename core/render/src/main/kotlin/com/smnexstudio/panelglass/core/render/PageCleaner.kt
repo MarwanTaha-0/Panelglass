@@ -8,6 +8,7 @@ import com.smnexstudio.panelglass.core.model.BrushStroke
 import com.smnexstudio.panelglass.core.model.GlyphMask
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.RegionKind
+import com.smnexstudio.panelglass.core.model.RunLog
 import com.smnexstudio.panelglass.core.model.TextRegion
 import com.smnexstudio.panelglass.core.ocr.Inpainter
 import com.smnexstudio.panelglass.core.ocr.raster.Raster
@@ -76,13 +77,14 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
      * so a page that suddenly takes seconds says here which one it was, instead of being guessed at.
      */
     private fun logClean(w: Int, h: Int, bubbles: List<Bubble>, strokes: List<BrushStroke>, started: Long) {
-        Log.i(
-            TAG, "clean ${w}x$h bubbles=${bubbles.size} strokes=${strokes.size} ms=${System.currentTimeMillis() - started} " +
-                "fill=${methodCounts[EraseResult.Method.CONTAINER_FILL] ?: 0} " +
-                "inpaint=${methodCounts[EraseResult.Method.INPAINT] ?: 0} " +
-                "halo=${methodCounts[EraseResult.Method.HALO_FILL] ?: 0} " +
-                "mask=${methodCounts[EraseResult.Method.NONE] ?: 0}",
-        )
+        val line = "clean ${w}x$h bubbles=${bubbles.size} strokes=${strokes.size} ms=${System.currentTimeMillis() - started} " +
+            "fill=${methodCounts[EraseResult.Method.CONTAINER_FILL] ?: 0} " +
+            "inpaint=${methodCounts[EraseResult.Method.INPAINT] ?: 0} " +
+            "halo=${methodCounts[EraseResult.Method.HALO_FILL] ?: 0} " +
+            "mask=${methodCounts[EraseResult.Method.NONE] ?: 0}"
+        Log.i(TAG, line)
+        // The same line where the settings screen can reach it: the app's own log cannot be read on the phone.
+        RunLog.add(line)
     }
 
     /** The same on plain pixels: what the unit tests run. [original] is not changed. */

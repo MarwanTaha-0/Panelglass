@@ -838,6 +838,11 @@
     <string name="set_export_folder_note">Mỗi truyện có thể chọn riêng</string>
     <string name="set_my_fonts">Phông chữ của tôi</string>
     <string name="set_my_fonts_note">Thêm và quản lý phông chữ riêng trong Studio</string>
+    <string name="set_studio_help">Trợ giúp</string>
+    <string name="set_share_log">Chia sẻ nhật ký chạy</string>
+    <string name="set_share_log_note">Những dòng cuối một lượt chạy trong Studio đã ghi: mỗi trang mất bao lâu, bước dọn đã làm gì và máy dịch đã đọc gì. Mở bảng chia sẻ.</string>
+    <string name="set_share_log_empty">Chưa ghi được gì: hãy chạy một chương trong Studio trước.</string>
+    <string name="set_share_log_failed">Không ghi được nhật ký.</string>
     <string name="set_storage_uses">Panelglass dùng</string>
     <string name="set_storage_free">Còn trống %1$s trên điện thoại</string>
     <string name="set_storage_breakdown">Thứ chiếm dung lượng</string>

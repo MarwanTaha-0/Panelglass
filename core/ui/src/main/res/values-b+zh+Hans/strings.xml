@@ -838,6 +838,11 @@
     <string name="set_export_folder_note">每部漫画都可以选择自己的文件夹</string>
     <string name="set_my_fonts">我的字体</string>
     <string name="set_my_fonts_note">在工作室中添加和管理你自己的字体</string>
+    <string name="set_studio_help">帮助</string>
+    <string name="set_share_log">分享运行日志</string>
+    <string name="set_share_log_note">Studio 运行写入的最后几行：每页花了多久、清理做了什么、引擎读到了什么。打开分享面板。</string>
+    <string name="set_share_log_empty">还没有记录：请先在 Studio 里运行一个章节。</string>
+    <string name="set_share_log_failed">无法写入日志。</string>
     <string name="set_storage_uses">Panelglass 占用</string>
     <string name="set_storage_free">本机可用 %1$s</string>
     <string name="set_storage_breakdown">空间占用情况</string>

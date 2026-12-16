@@ -854,6 +854,11 @@
     <string name="set_export_folder_note">हर मंगा अपना फ़ोल्डर चुन सकता है</string>
     <string name="set_my_fonts">मेरे फ़ॉन्ट</string>
     <string name="set_my_fonts_note">स्टूडियो में अपने फ़ॉन्ट जोड़ें और सँभालें</string>
+    <string name="set_studio_help">सहायता</string>
+    <string name="set_share_log">रन का लॉग साझा करें</string>
+    <string name="set_share_log_note">Studio रन ने लिखी आख़िरी पंक्तियाँ: हर पृष्ठ में कितना समय लगा, सफ़ाई ने क्या किया और इंजन ने क्या पढ़ा। शेयर शीट खोलता है।</string>
+    <string name="set_share_log_empty">अभी कुछ दर्ज नहीं हुआ: पहले Studio में कोई अध्याय चलाएँ।</string>
+    <string name="set_share_log_failed">लॉग लिखा नहीं जा सका।</string>
     <string name="set_storage_uses">Panelglass उपयोग करता है</string>
     <string name="set_storage_free">इस फ़ोन पर %1$s खाली</string>
     <string name="set_storage_breakdown">जगह किसमें लगी है</string>

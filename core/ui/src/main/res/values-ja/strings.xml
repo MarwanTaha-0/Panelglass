@@ -838,6 +838,11 @@
     <string name="set_export_folder_note">マンガごとに選べます</string>
     <string name="set_my_fonts">マイフォント</string>
     <string name="set_my_fonts_note">スタジオで自分のフォントを追加・管理します</string>
+    <string name="set_studio_help">ヘルプ</string>
+    <string name="set_share_log">実行ログを共有</string>
+    <string name="set_share_log_note">Studio の実行が書き残した最後の数行：各ページの所要時間、クリーンアップの内容、エンジンが読んだ文字。共有シートを開きます。</string>
+    <string name="set_share_log_empty">まだ記録がありません。先に Studio で章を実行してください。</string>
+    <string name="set_share_log_failed">ログを書き出せませんでした。</string>
     <string name="set_storage_uses">Panelglass の使用量</string>
     <string name="set_storage_free">この端末の空き %1$s</string>
     <string name="set_storage_breakdown">容量の内訳</string>
