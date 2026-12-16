@@ -46,8 +46,16 @@ class TextEraser(
     /**
      * @param crop pixels covering [cropRect]; [region] bbox is in image space and lies inside [cropRect].
      */
-    fun erase(crop: Raster, cropRect: IntRect, region: TextRegion): EraseResult = when (region.kind) {
-        RegionKind.ENCLOSED, RegionKind.CAPTION -> eraseContainer(crop, cropRect, region)
+    /**
+     * @param crop pixels covering [cropRect]; [region] bbox is in image space and lies inside [cropRect].
+     * @param inPlace lets the container fill write into [crop] itself instead of a copy of it, for a caller that will not
+     * read the crop's original pixels again. The caller has to know that: [PageCleaner] passes it only where the cleanup
+     * model will not run, because the model's mask is built from what the eraser changed against what it was. Every path
+     * that does not fill - a refusal, or the free-text path the container hands over to - leaves [crop] as it was, so a
+     * refused result still has its original beside it.
+     */
+    fun erase(crop: Raster, cropRect: IntRect, region: TextRegion, inPlace: Boolean = false): EraseResult = when (region.kind) {
+        RegionKind.ENCLOSED, RegionKind.CAPTION -> eraseContainer(crop, cropRect, region, inPlace)
         RegionKind.FREE, RegionKind.IN_SCENE, RegionKind.SFX -> eraseFree(crop, cropRect, region)
     }
 
@@ -80,7 +88,7 @@ class TextEraser(
         return meanColor(crop, reached, nearBox)
     }
 
-    private fun eraseContainer(crop: Raster, cropRect: IntRect, region: TextRegion): EraseResult {
+    private fun eraseContainer(crop: Raster, cropRect: IntRect, region: TextRegion, inPlace: Boolean): EraseResult {
         val gray = crop.toGray()
         val local = region.bbox.offset(-cropRect.left, -cropRect.top).clamp(crop.width, crop.height)
         val reached = GlyphMask.empty(0, 0, crop.width, crop.height)
@@ -132,7 +140,9 @@ class TextEraser(
         }
         if (ink > 0 && inkCovered < ink * MIN_INK_COVERED) return eraseFree(crop, cropRect, region)
 
-        val out = crop.copy()
+        // The fill writes a copy unless the caller said it will not read the original again: the balloon's own fill is the
+        // one path where nothing downstream needs the pixels as they were, and a copy per bubble is a whole crop of work.
+        val out = if (inPlace) crop else crop.copy()
         // Paint with the flooded interior's own colour near the text: the ring average behind bgColor picks up
         // outline and hatching and would leave a visibly tinted rectangle once the whole text box is filled.
         val nearBox = local.inflate(max(4, region.fontSizePx.roundToInt()))

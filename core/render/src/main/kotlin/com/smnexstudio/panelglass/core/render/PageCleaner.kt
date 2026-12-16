@@ -118,7 +118,11 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
         val cropRect = shape.union(region.bbox).inflate(pad).clamp(out.width, out.height)
         val crop = RasterCrop.of(out, cropRect)
         val eraseStarted = System.nanoTime()
-        val result = eraser.erase(crop, cropRect, region)
+        // A balloon's own fill is the one path whose crop nobody reads again: the model is skipped for it, and the mask
+        // fallback is the eraser's refusal, which leaves the crop untouched. So the fill writes into the crop itself
+        // instead of a copy of it - one crop of copying per balloon, on every page.
+        val balloonFill = b.kind == RegionKind.ENCLOSED || b.kind == RegionKind.CAPTION
+        val result = eraser.erase(crop, cropRect, region, inPlace = balloonFill)
         timing.eraseMs += (System.nanoTime() - eraseStarted) / 1_000_000
         timing.addErase(result.method)
         // A plain balloon's flat fill is exact; anything over art (free text, a replaced effect, a halo or ray fill)
