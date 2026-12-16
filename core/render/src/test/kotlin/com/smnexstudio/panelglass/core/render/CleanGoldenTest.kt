@@ -190,7 +190,7 @@ class CleanGoldenTest {
             if (want == null) println("NEW $name $hash") else assertEquals(want, hash, "the clean layer of $name changed")
         }
         val gone = recorded.keys - results.keys
-        assertTrue("recorded pages that are no longer cleaned: $gone", gone.isEmpty())
+        assertTrue(gone.isEmpty(), "recorded pages that are no longer cleaned: $gone")
     }
 
     /**
@@ -217,9 +217,9 @@ class CleanGoldenTest {
         }
         println("PATHS total ${reached.entries.joinToString(" ") { "${it.key}=${it.value}" }}")
         val unreached = reached.filterValues { it == 0 }.keys
-        assertTrue("no page reaches these erase paths: $unreached", unreached.isEmpty())
-        assertTrue("no page has a Clean stroke", pages().any { p -> p.strokes.any { it.mode == BrushMode.CLEAN } })
-        assertTrue("no page has a Restore stroke", pages().any { p -> p.strokes.any { it.mode == BrushMode.RESTORE } })
+        assertTrue(unreached.isEmpty(), "no page reaches these erase paths: $unreached")
+        assertTrue(pages().any { p -> p.strokes.any { it.mode == BrushMode.CLEAN } }, "no page has a Clean stroke")
+        assertTrue(pages().any { p -> p.strokes.any { it.mode == BrushMode.RESTORE } }, "no page has a Restore stroke")
     }
 
     /** The recorded path counts, once they exist, so a page cannot quietly stop taking the path it was added for. */
