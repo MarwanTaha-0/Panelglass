@@ -29,6 +29,12 @@ class CleanTiming {
     var halo = 0
     var mask = 0
 
+    /** Of the [mask] bubbles, the ones the eraser refused because the fill would have smeared the art. */
+    var rejected = 0
+
+    /** Of the [mask] bubbles, the ones where the eraser found no text to remove at all. */
+    var none = 0
+
     /** Strokes that inpainted what they cover. */
     var strokeClean = 0
 
@@ -40,7 +46,8 @@ class CleanTiming {
             EraseResult.Method.CONTAINER_FILL -> fill++
             EraseResult.Method.INPAINT -> inpaint++
             EraseResult.Method.HALO_FILL -> halo++
-            else -> mask++
+            EraseResult.Method.REJECTED_SMEAR -> { mask++; rejected++ }
+            else -> { mask++; none++ }
         }
     }
 }
