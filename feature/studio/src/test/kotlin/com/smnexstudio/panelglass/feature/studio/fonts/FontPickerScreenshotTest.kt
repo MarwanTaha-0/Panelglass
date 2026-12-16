@@ -73,6 +73,12 @@ class FontPickerScreenshotTest {
                 }
             }
             compose.waitForIdle()
+            if (language == "ar") {
+                compose.onNodeWithText("37 خطًا").assertExists()
+                compose.onNodeWithText("موجود عندك").assertExists()
+            } else {
+                compose.onNodeWithText("On this device").assertExists()
+            }
             val view = activity.window.decorView
             val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             view.draw(Canvas(bitmap))
