@@ -578,11 +578,13 @@ jobs:
                 --no-configuration-cache --stacktrace \
                 -Dorg.gradle.internal.repository.max.retries=10 \
                 -Dorg.gradle.internal.repository.initial.backoff=3000 > "$log" 2>&1 || drew=0
-            # The Backup page's list of fonts a restore could not use: a screen the picture is the review of.
+            # The Backup page's list of fonts a restore could not use, and Storage's font list: two screens the pictures
+            # are the review of, and both drawn in every theme.
             if [ "$drew" = 1 ]; then
               ./gradlew :feature:settings:testDebugUnitTest \
                   ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
                   --tests '*RestoredFontsScreenshotTest*' \
+                  --tests '*FontStorageScreenshotTest*' \
                   --no-configuration-cache --stacktrace \
                   -Dorg.gradle.internal.repository.max.retries=10 \
                   -Dorg.gradle.internal.repository.initial.backoff=3000 > "$log" 2>&1 || drew=0
