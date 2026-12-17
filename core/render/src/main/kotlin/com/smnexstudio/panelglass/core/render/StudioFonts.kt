@@ -274,13 +274,25 @@ object StudioFonts {
         if (scriptOf(tgt) == "arabic") ROLE_SAMPLES.getValue(role) else sample(tgt)
 
     /**
-     * The default font for [tgt] and [role] (the plan's core-set table): comic lettering per script for dialogue, a
-     * bold display face for sound effects, and the phone's sans (or Plus Jakarta Sans for Latin) for captions.
+     * What a saved pick for [role] actually letters with, which is the one rule for all four saved picks: the reader's
+     * own font, and the Studio's dialogue, captions and sound effects.
+     *
+     * A pick that can letter a page is the answer. A pick that cannot - its family is not on this phone, or the
+     * catalogue no longer has it - is not an error to report and not a question to ask: it resolves to Auto, and Auto
+     * is the app's own default for that target and kind of text ([builtInDefault]): Tajawal for Arabic dialogue and
+     * captions, Lalezar for Arabic sound effects, the phone's own sans for every other language. Only a catalogue that
+     * cannot answer at all, which a JVM test has, falls all the way to the phone's sans.
+     *
+     * Nothing here writes a setting: the pick stays where it is, so the font field can still say
+     * "Font removed · using Tajawal" and the row he picked is the row the list shows marked.
      */
     fun defaultFor(tgt: Lang, role: FontRole = FontRole.DIALOGUE): String {
         val id = defaultId(tgt, role)
-        // A catalogue missing (a JVM test) or a font removed from it: the phone's sans.
-        return id.takeIf { it.startsWith(FontEntry.SYS) || find(it) != null } ?: "${FontEntry.SYS}sans"
+        if (id.startsWith(FontEntry.SYS)) return id
+        val picked = find(id)
+        if (picked != null && canLetter(picked)) return id
+        val auto = builtInDefault(tgt, role)
+        return if (auto.startsWith(FontEntry.SYS) || find(auto)?.let { canLetter(it) } == true) auto else "${FontEntry.SYS}sans"
     }
 
     /**

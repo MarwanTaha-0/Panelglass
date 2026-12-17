@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.core.render
 
 import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.RoleFonts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -267,6 +268,56 @@ class FontCatalogueTest {
      * The reader's fonts from before the catalogue. Those families have left the app, so what has to hold now is that a
      * choice saved back then still draws: it falls to the Arabic default rather than to nothing.
      */
+    /**
+     * The rule for the four saved picks - the reader's font, and the Studio's dialogue, captions and sound effects -
+     * when the family a pick names cannot letter a page.
+     *
+     * It resolves to Auto, silently: no sheet, no question, and the pick itself is not cleared. Auto is the app's own
+     * default for that kind of text, which is Tajawal for Arabic dialogue and captions and Lalezar for Arabic sound
+     * effects - not the phone's sans, which is what a pick the catalogue had lost used to fall to.
+     */
+    @Test fun aSavedPickThatCannotLetterResolvesToTheAppsOwnDefault() {
+        val before = StudioFonts.roleFonts
+        try {
+            // One pick per kind of text, each naming a family this catalogue does not have at all.
+            StudioFonts.roleFonts = RoleFonts("cat:gone_dialogue", "cat:gone_caption", "cat:gone_sfx")
+            for ((role, auto) in listOf(
+                FontRole.DIALOGUE to "cat:tajawal",
+                FontRole.CAPTION to "cat:tajawal",
+                FontRole.SFX to "cat:lalezar",
+            )) {
+                assertEquals(
+                    "a saved ${role.name.lowercase()} that left the catalogue did not resolve to $auto",
+                    auto, StudioFonts.defaultFor(Lang.AR, role),
+                )
+                assertEquals(
+                    "the lettering path and defaultFor disagree about ${role.name.lowercase()}",
+                    auto, StudioFonts.entryFor(StudioFonts.defaultId(Lang.AR, role), Lang.AR, role)?.id,
+                )
+            }
+            // The reader's own pick is the fourth one, and the same rule answers it.
+            assertEquals(
+                "the reader's pick is not resolved the way dialogue is",
+                "cat:tajawal", StudioFonts.entryFor("cat:gone_reader", Lang.AR, FontRole.DIALOGUE)?.id,
+            )
+            // A family the catalogue still has but this phone has not downloaded resolves the same way.
+            StudioFonts.roleFonts = RoleFonts(dialogue = "cat:almarai")
+            assertFalse("Almarai is on this phone in this test, so it proves nothing", StudioFonts.canLetter(cat("cat:almarai")))
+            assertEquals(
+                "a pick whose family is not on the phone did not resolve to the default",
+                "cat:tajawal", StudioFonts.defaultFor(Lang.AR, FontRole.DIALOGUE),
+            )
+            // Outside Arabic the app's own default is the phone's sans, and the rule still answers Auto rather than an
+            // Arabic family the page could not draw.
+            assertEquals("a pick for a Japanese page did not resolve to the phone's sans", "sys:sans", StudioFonts.defaultFor(Lang.JA, FontRole.DIALOGUE))
+            // A pick that can letter is left alone: this is a rule for what cannot, not a reset of what can.
+            StudioFonts.roleFonts = RoleFonts(dialogue = "cat:tajawal")
+            assertEquals("a pick that can letter was replaced", "cat:tajawal", StudioFonts.defaultFor(Lang.AR, FontRole.DIALOGUE))
+        } finally {
+            StudioFonts.roleFonts = before
+        }
+    }
+
     @Test fun anEarlierReaderFontThatLeftStillDraws() {
         val left = com.smnexstudio.panelglass.core.model.BubbleFont.entries
             .map { it.fontId }
