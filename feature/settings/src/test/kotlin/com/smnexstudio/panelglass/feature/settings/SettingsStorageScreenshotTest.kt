@@ -177,6 +177,45 @@ class SettingsStorageScreenshotTest {
         capture(name)
     }
 
+    /**
+     * The Custom AI row with a provider and a model saved, at the narrowest width the app is used at, which is the state
+     * that read as broken: the name split over two lines ("Custom" then "AI") and the model id split mid-token
+     * ("gpt-4.1-mi" then "ni"). The row keeps the name on one line and ends the subtitle with an ellipsis.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theCustomAiRowIsDrawnInArabic() = customAiRow("settings-engine-custom-ar")
+
+    /** The same row in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theCustomAiRowIsDrawnInEnglish() = customAiRow("settings-engine-custom-en")
+
+    private fun customAiRow(name: String) {
+        rig = SettingsRig(ApplicationProvider.getApplicationContext())
+        val vm = rig.vm()
+        // The state his phone is in: the OpenAI address, a model id, and a key saved for it.
+        runBlocking {
+            rig.settings.setCustomBaseUrl("https://api.openai.com/v1")
+            rig.settings.setModel(EngineId.CUSTOM, "gpt-4.1-mini")
+            rig.registry.setKey(EngineId.CUSTOM, "sk-test-not-a-real-key")
+        }
+        compose.setContent {
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) { SettingsScreen(vm = vm) }
+            }
+        }
+        compose.onNodeWithText(compose.activity.getString(UiR.string.set_page_engine)).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        // The row is on screen whole: its name on one line, its subtitle on the next.
+        assertTrue(
+            "the Custom AI row is not on the engine page",
+            compose.onAllNodesWithText("Custom AI").fetchSemanticsNodes().isNotEmpty(),
+        )
+        capture(name)
+    }
+
     /** The languages page in Arabic: what is translated and what it is translated into. */
     @Test
     fun theLanguagesPageIsDrawnInArabic() = languagesPage("settings-languages-ar")

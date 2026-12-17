@@ -359,8 +359,17 @@ private fun EngineOption(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(name, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink)
-                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(top = 2.dp))
+                    // One line each, ending in an ellipsis when there is no room: a name that wraps ("Custom" over "AI")
+                    // and a model id split mid-token ("gpt-4.1-mi" over "ni") read as a broken row, and neither is
+                    // information the row needs to give twice - the sheet has both in full.
+                    Text(
+                        name, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        subtitle, style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp),
+                    )
                 }
             }
             trailing()
