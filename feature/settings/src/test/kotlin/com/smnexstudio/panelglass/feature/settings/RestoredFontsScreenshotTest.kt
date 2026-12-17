@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -47,13 +48,14 @@ import com.smnexstudio.panelglass.core.ui.R as UiR
 class RestoredFontsScreenshotTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun theArabicListDrawsEveryState() = capture("ar")
+    /** Every theme, because this sheet is read at night as often as by day and a row that vanishes on a dark card is a row lost. */
+    @Test fun theArabicListDrawsEveryStateInEveryTheme() = capture("ar", AppTheme.entries.toList())
 
     @Test
     @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
-    fun theEnglishListDrawsEveryState() = capture("en")
+    fun theEnglishListDrawsEveryState() = capture("en", listOf(AppTheme.DEFAULT))
 
-    private fun capture(language: String) {
+    private fun capture(language: String, themes: List<AppTheme>) {
         val activity = compose.activity
         StudioFonts.init(activity)
         val rows = listOf(
@@ -62,13 +64,14 @@ class RestoredFontsScreenshotTest {
             PendingFontRow(RestoredFont("user:0123456789abcdef", FontSlot.READER, downloadable = false), null, 0L, null),
         )
         val states = mapOf("cat:amiri" to CatalogueFontState.Downloading(180_000, 431_116))
+        val theme = mutableStateOf(themes.first())
         compose.setContent {
             // The direction follows the language, as the app's does: Robolectric gives the resources the qualifier's
             // locale but leaves the window left to right, so an Arabic capture without this draws Arabic in an English
             // layout - a picture of a screen nobody will ever see.
             val arabic = LocalConfiguration.current.locales[0].language == "ar"
             CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                PanelglassTheme(AppTheme.DEFAULT) {
+                PanelglassTheme(theme.value) {
                     Box(Modifier.fillMaxWidth().background(Tokens.Card)) {
                         RestoredFontsList(rows, states, onDownload = {}, onIgnore = {}, onDone = {})
                     }
@@ -92,12 +95,17 @@ class RestoredFontsScreenshotTest {
             compose.onAllNodesWithText(activity.getString(UiR.string.backup_fonts_ignore)).fetchSemanticsNodes().size >= 3,
         )
 
-        val view = activity.window.decorView
-        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-        view.draw(Canvas(bitmap))
-        File("build/screenshots").apply { mkdirs() }.resolve("settings-restored-fonts-$language.png").outputStream()
-            .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        bitmap.recycle()
+        for (identity in themes) {
+            theme.value = identity
+            compose.waitForIdle()
+            val view = activity.window.decorView
+            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(bitmap))
+            File("build/screenshots").apply { mkdirs() }
+                .resolve("settings-restored-fonts-$language-${identity.id}.png").outputStream()
+                .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+        }
     }
 
     /** One row as the screen shows it: the family's name here, and the pinned download the catalogue carries. */
