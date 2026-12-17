@@ -39,17 +39,18 @@ import java.io.File
 @Config(sdk = [34])
 class RestoredFontsTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private lateinit var rig: SettingsRig
+    private var rig: SettingsRig? = null
 
     @get:Rule val rules: RuleChain =
-        RuleChain.outerRule(object : ExternalResource() { override fun after() = if (::rig.isInitialized) rig.close() })
+        RuleChain.outerRule(object : ExternalResource() { override fun after() { rig?.close() } })
 
     /** A fresh catalogue directory per test: StudioFonts is one object, so a path from a test before this one is stale. */
     private fun rigWithFonts(): SettingsRig {
-        rig = SettingsRig(context)
+        val fresh = SettingsRig(context)
+        rig = fresh
         StudioFonts.init(context)
         StudioFonts.catalogueDir = File(context.filesDir, "fonts/catalogue").apply { deleteRecursively() }
-        return rig
+        return fresh
     }
 
     /**
