@@ -36,6 +36,7 @@ import com.smnexstudio.panelglass.core.engine.mt.PairTranslator
 import com.smnexstudio.panelglass.core.ocr.LamaStore
 import com.smnexstudio.panelglass.core.ocr.MangaOcrStore
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import java.io.File
@@ -139,7 +140,12 @@ internal class SettingsRig(private val context: Context) {
             NavigationAllowList.onDisk(context),
             // The folders' own names for a backup's hint: the real reader, as the studio tests use it.
             com.smnexstudio.panelglass.core.data.source.SystemSourceFolders(context),
-        ))
+        )).also {
+            // The storage flow's own thread. Left at production's IO, a screenshot test can be drawing while a worker
+            // emits into the tree, and the capture then fails with CalledFromWrongThreadException at
+            // ViewRootImpl.checkThread. Main is this test's own thread, so the emission lands where the frame runs.
+            it.storageDispatcher = Dispatchers.Main
+        }
     }
 
     /** Whether a view model this rig made is still finishing; the screen's tests wait on this before resetting Main. */

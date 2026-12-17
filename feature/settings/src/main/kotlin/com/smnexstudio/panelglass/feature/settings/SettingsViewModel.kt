@@ -63,6 +63,7 @@ import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.TranslateRequest
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import android.net.Uri
 import android.content.Intent
@@ -773,10 +774,20 @@ class SettingsViewModel @Inject constructor(
     val browsingWipe: StateFlow<BrowsingWipe> = _browsingWipe
 
     /**
+     * Where the storage flow is combined. Production leaves it at [Dispatchers.IO]. A test replaces it, because a
+     * StateFlow that emits from a worker thread while a Compose test is drawing makes the test's frame clock run the
+     * recomposition on that worker, and Android refuses the `requestLayout` that follows from a thread that did not
+     * build the view tree: `CalledFromWrongThreadException` at `ViewRootImpl.checkThread`. A phone is not exposed to
+     * it, because its frame clock delivers every frame on the main thread whatever thread changed the state. Read
+     * when the flow is first collected, so a test can set it after the view model is built.
+     */
+    internal var storageDispatcher: CoroutineDispatcher = Dispatchers.IO
+
+    /**
      * What Panelglass takes. Models and packs follow their stores as they change (a download finishing or a model
      * deleted on the Models page shows at once); the Studio and the cache are as [loadStorage] last measured them.
      */
-    val storage: StateFlow<StorageSummary?> = combine(
+    val storage: StateFlow<StorageSummary?> by lazy { combine(
         measured,
         combine((modelStates.values + mangaOcrState + lamaState).toList()) { states -> states.sumOf { (it as? ModelState.Ready)?.sizeBytes ?: 0L } },
         packState,
@@ -796,7 +807,7 @@ class SettingsViewModel @Inject constructor(
             fontCount = m.fontCount,
             free = runCatching { android.os.StatFs(context.filesDir.path).availableBytes }.getOrNull(),
         )
-    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    }.flowOn(storageDispatcher).stateIn(viewModelScope, SharingStarted.Eagerly, null) }
 
     /**
      * Measures the Studio's pages (it walks every page file), the page cache and the reader's browsing data. One
