@@ -56,6 +56,7 @@ import com.smnexstudio.panelglass.core.ui.StickerDialog
 import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.ToggleCardRow
 import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.ValueRow
 import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
@@ -179,7 +180,7 @@ private fun CustomKeyRow(
         }
         Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onKey).padding(4.dp)) {
             StatusChip(
-                stringResource(if (hasKey) UiR.string.set_key_saved else UiR.string.set_custom_no_key),
+                stringResource(if (hasKey) UiR.string.set_key_saved else UiR.string.set_key_missing),
                 good = hasKey,
             )
         }
