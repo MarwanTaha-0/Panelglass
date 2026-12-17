@@ -125,13 +125,89 @@ Read a Mihon library, translate its chapters, write them back.
   title, number and credits.
 - Translate a chapter, then review it bubble by bubble: correct the original and the translation, re-translate one
   bubble, add a missed region, remove a wrong one, compare the original, cleaned and final page, undo and redo.
-- Lettering: the bundled font catalogue or your own TTF, OTF and TTC files, with size, weight, italic and colour,
-  outlines, fills, borders and rounded corners; sound effects can be moved, rotated, stretched and bent; a balloon is
-  traced to its real shape for text placement; leftover lettering can be brushed away and LaMa inpainting rebuilds the
-  art under it.
+- Lettering: the app's font catalogue (two families inside the app, the rest downloaded when you pick one) or your own
+  TTF, OTF and TTC files, with size, weight, italic and colour, outlines, fills, borders and rounded corners; sound
+  effects can be moved, rotated, stretched and bent; a balloon is traced to its real shape for text placement; leftover
+  lettering can be brushed away and LaMa inpainting rebuilds the art under it.
 - Export a chapter as images, CBZ or ZIP, with `ComicInfo.xml` and a cover so comic libraries pick up the details.
 - Deleted manga, chapters and pages wait in a trash you can restore from; how long it keeps them and how much room it
   may take are settings.
+
+### Fonts
+
+The app letters a page with one font per kind of text, and it ships two of them.
+
+- **What ships.** Tajawal (dialogue and captions) and Lalezar (sound effects) are inside the app, so Arabic lettering
+  works on the first page with nothing downloaded. They are part of the app: they cannot be deleted and they are not
+  on the storage page.
+- **What downloads.** The catalogue lists 34 families, every one of them with Arabic. The other 32 arrive when you pick
+  one. Each is pinned to one commit of Google's font repository with its size and SHA-256, and a download is checked
+  against both before it is used. A download that fails says "Download failed", and the row offers the download again.
+- **Data.** A download may use a mobile connection. When the phone is not on Wi-Fi the row says "Uses mobile data", so
+  the choice is yours before the transfer starts.
+- **One pick per kind of text.** Dialogue, captions and sound effects are picked separately, and the reader has its own
+  pick for the pages it draws. A family that serves two kinds appears under both, and Auto means the language's
+  default.
+- **Preview.** A family that is not on the phone still draws its own sample line in the picker. That sample is a
+  subset carrying only the sentence it shows, and it is never used to letter a page (see the next section).
+- **Your own fonts.** Add .ttf, .otf or .ttc files from My fonts. They are copied into the app's storage, listed beside
+  the catalogue and can be starred. Deleting one removes its files and clears every pick that named it.
+- **Storage.** Settings › Storage › Fonts lists every font byte the app keeps, with its size and a delete: downloaded
+  families, the fonts you added, and the leftovers of a download that never finished. The two families the app ships
+  are not there, because they are part of the app. A delete that cannot finish names the family it could not remove.
+- **Backup and restore.** A backup carries your font choices, not the font files. When a restore finds a choice this
+  phone cannot draw, it does not letter in something you did not pick: the choice waits in Settings › Backup › "Fonts
+  from your backup", each row with the kind of text it was chosen for, a download for a catalogue family, and Ignore.
+  A font you added on the other phone cannot be fetched; its row says to add it again from My fonts.
+
+### The font catalogue
+
+`core/render/src/main/assets/fonts/catalogue.json` is the one list the app reads. `tools/fonts/build_catalogue.py`
+writes it and `tools/fonts/check_previews.py` checks the previews it ships.
+
+**What an entry holds.** One entry per family: `id` (stored as `cat:<id>` wherever a choice is kept), `name`, `roles`
+(dialogue, sfx, caption), `tags`, `licence`, `scripts`, `download` (`url`, `size`, `sha256`), `preview` (role to asset
+path) and `previewSha256`. Tajawal and Lalezar also carry `bundled: true`, `files` (regular, bold) and a `sha256` per
+file, because their files are in the app.
+
+**The generator.** `python tools/fonts/build_catalogue.py` rebuilds the catalogue and the previews; add `--verify` to
+check the shipped files against the catalogue without writing anything. It needs Python, fontTools and the network.
+
+- Every family is pinned to one commit of google/fonts (`PIN`), and the generator records the size and SHA-256 of the
+  file it found there. A file that does not match the recorded size stops the run instead of being written.
+- `scripts` is read from the font's own character map against one sample line per script (Latin and Arabic), so the
+  picker's script filter follows the files rather than a hand-written list.
+- Previews are cut with `fontTools.subset` from one sample sentence per role, with all layout features kept
+  (`--layout-features=*`) so the joins survive: dialogue "مهلاً! ما هذا؟", sound effects "بام! طاخ!", captions
+  "بعد ساعات…". A family gets one preview per role it serves, 41 in all: 22 dialogue, 12 sound effects, 7 captions.
+- The previews may cost 520,000 bytes together and 65,000 each, and the run stops if either is exceeded. They cost
+  503,832 bytes today.
+- Each family's `OFL.txt` is fetched from the same pinned commit and written beside its previews.
+- A subset cannot keep a name its licence reserves for the unmodified file, so IBM Plex Sans Arabic's previews are
+  renamed to "IBM Sans Arabic"; the run fails if the reserved name is still inside.
+
+**The checks.** `python tools/fonts/check_previews.py` shapes each role's sentence twice with HarfBuzz, once with the
+full pinned file and once with the shipped preview, and compares clusters, advances and offsets. Subsetting renumbers
+glyph ids, so the comparison is on shape rather than id. A preview that lost a glyph, a join or a mark fails here, in
+the repository, instead of on a phone.
+
+`FontBudgetTest` holds everything the APK carries as a font to 1,150,000 bytes: 410,368 for the two shipped families,
+503,832 for the previews and 176,288 for the interface face, 1,090,488 in all. A resource font is counted once even
+though two modules carry a copy, because resources merge by name.
+
+**How a preview is kept out of the lettering path.** A subset draws its own sentence and lets every other glyph fall
+back to the system font, glyph by glyph, with nothing on the page saying so. Three guards, so that cannot happen:
+
+1. `FontEntry.parse` drops any `files` path under `preview/`, so a preview cannot arrive as a lettering file, and the
+   generator refuses to write one there.
+2. `FontEntry.preview` is a separate field, and its only reader is `StudioFonts.previewFace`, which builds a Typeface
+   for a picker row and nothing else.
+3. `StudioFonts.letteringFile` returns null for any path under `preview/`, and the `Font.Builder` call that loads a
+   lettering face checks the same thing again, so a preview that reached `files` would fail loudly.
+
+**Adding or changing a family.** Add it to `FAMILIES` in the generator with the pinned file's path and size, run the
+generator, run the checker, and commit the catalogue, the previews and their `OFL.txt` files together. Do not edit
+`catalogue.json` by hand: the next run overwrites it.
 
 ### Translation engines
 
@@ -144,6 +220,15 @@ Read a Mihon library, translate its chapters, write them back.
 | Custom AI | Your OpenAI-compatible server | HTTPS address, model name, key | Text only; no image ever leaves the phone |
 
 DeepL and OpenRouter exist in the code as placeholders and are not offered in the picker.
+
+**Settings the on-device engines read.** Settings › Models holds the Qwen backend (GPU or CPU) and CPU threads, whose
+"Not specified" leaves the count to the engine; the count is used only while a model runs on the CPU, which means Qwen
+set to CPU or a GPU that could not load. Settings › Languages holds the page size limit (8, 12, 18 or 24 megapixels; a
+bigger page is shrunk before it is read, and a lower limit can lose very small text on long strips) and patch quality
+(100, 90, 75 or 60, where 100 is lossless), both of which take effect from the next chapter. Settings › Studio holds
+the pause between pages and how many pages apart it comes, "Pause while the phone is hot or the battery is low" (the
+run waits, says why, and carries on by itself), and "Studio runs only while charging", which holds a Studio chapter on
+Qwen or Gemma until the charger is in and leaves the reader, Gemini and ML Kit alone.
 
 ### Languages
 
@@ -225,6 +310,22 @@ unsigned. `versionCode` is derived from `versionName`, so every release installs
 
 On `mihon-batch`, each push gets its own run: the concurrency group is keyed by commit, so a newer push neither
 cancels nor displaces an older commit's verdict.
+
+### Where the debug APK comes from
+
+`.github/workflows/debug-apk.yml` builds it, and its run page is where you download it. The workflow runs on every push
+to `mihon-batch` and can be started by hand from the Actions tab (`workflow_dispatch`), which is how a commit on
+another branch is built: choose the branch or give the ref. Each run uploads three artifacts:
+
+| Artifact | Holds | Kept |
+|---|---|---|
+| `panelglass-debug-apk` | `panelglass-0.7.0-debug.apk` and `SHA256SUMS.txt` | 30 days |
+| `unit-test-results-<group>` | the JVM and Robolectric test reports, one per group | 14 days |
+| `screenshots` | the pictures the screenshot tests captured | 14 days |
+
+The debug APK installs beside a release build rather than over it: it is signed with the debug key, carries the
+`.debug` application id suffix and its own data, keys and model downloads, and holds the `arm64-v8a` libraries only,
+which is also the only ABI the release ships. The release artifacts are not built by this workflow.
 
 ## Project layout
 
@@ -355,7 +456,9 @@ Third-party pieces the app relies on, with their licences recorded in [NOTICE](N
 - [LaMa](https://github.com/advimman/lama) inpainting for the Studio's cleanup.
 - Block lists by [AdGuard](https://github.com/AdguardTeam/AdGuardSDNSFilter),
   [HaGeZi](https://github.com/hagezi/dns-blocklists) and [StevenBlack](https://github.com/StevenBlack/hosts).
-- The bundled lettering fonts, each under its own licence (SIL Open Font License 1.1 or Apache-2.0).
+- The lettering fonts: 34 families under the SIL Open Font License 1.1, every one with its copyright line in NOTICE
+  and its licence text beside its previews. Tajawal (Boutros International) and Lalezar ship inside the app; the other
+  32 are downloaded from Google's font repository when picked, and the interface face is Plus Jakarta Sans.
 
 ## Disclaimer
 
@@ -366,6 +469,8 @@ rights of the creators and publishers, and support official releases where they 
 
 Copyright 2026 smnexstudio. Panelglass is licensed under the [Apache License 2.0](LICENSE).
 
-The licence covers the source code and documentation in this repository. Third-party files (the two detector models,
-the bundled fonts) keep their own licences; see [LICENSES.md](LICENSES.md) and [NOTICE](NOTICE). Downloaded models keep
-theirs.
+The licence covers the source code and documentation in this repository. Third-party files keep their own licences:
+the detector and OCR models, the two bundled font families and the preview subsets cut from all 34, the interface
+typeface and the archive libraries. [LICENSES.md](LICENSES.md) lists them by licence and [NOTICE](NOTICE) carries each
+font's copyright line and the path of its licence text. Downloaded models and downloaded fonts keep their own licences
+on the phone.
