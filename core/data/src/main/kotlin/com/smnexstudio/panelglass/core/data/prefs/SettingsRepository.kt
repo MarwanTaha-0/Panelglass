@@ -13,6 +13,7 @@ import com.smnexstudio.panelglass.core.model.offscreenEntry
 import com.smnexstudio.panelglass.core.model.prefetchEntry
 import com.smnexstudio.panelglass.core.model.prefetchScaleKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.smnexstudio.panelglass.core.data.backup.RestoredFont
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.model.PrivateWindowTint
 import com.smnexstudio.panelglass.core.model.BubbleFont
@@ -168,6 +169,11 @@ class SettingsRepository @Inject constructor(
         val studioExportQuality = reg(stringPreferencesKey("studioExportQuality"))
         val studioExportContent = reg(stringPreferencesKey("studioExportContent"))
         val fontFavourites = reg(stringPreferencesKey("fontFavourites"))
+        /**
+         * The font picks a restore could not use, as JSON: the ids the file named and the lettering each was chosen for,
+         * waiting for him to download or ignore them. Empty between restores, and cleared as he decides.
+         */
+        val restoredFontsPending = reg(stringPreferencesKey("restoredFontsPending"))
         val qwenBackend = reg(stringPreferencesKey("qwenBackend"))
         val automaticPacks = reg(booleanPreferencesKey("automaticPacksDone"))
         val automaticModels = reg(booleanPreferencesKey("automaticModelsDone"))
@@ -773,6 +779,38 @@ class SettingsRepository @Inject constructor(
     }
 
     /**
+     * The font picks a restore could not use, waiting for him to download or ignore each one.
+     *
+     * Empty when a restore found nothing missing, and cleared as he decides, so the Backup page only shows its row while
+     * there is something to answer. Kept in the store rather than in the screen, because a process death between the
+     * restore and his decision must not lose the offer.
+     */
+    val restoredFontsPending: Flow<List<RestoredFont>> = dataStore.data.map { p -> pendingFontsOf(p[K.restoredFontsPending]) }
+
+    /** Replaces the list a restore leaves behind; an empty one clears the key. */
+    suspend fun setPendingFonts(fonts: List<RestoredFont>) {
+        dataStore.edit { p ->
+            if (fonts.isEmpty()) p.remove(K.restoredFontsPending)
+            else p[K.restoredFontsPending] = pendingFontsJson.encodeToString(ListSerializer(RestoredFont.serializer()), fonts)
+        }
+    }
+
+    /** Takes one decided pick off the list: downloaded, ignored, or gone with a family the catalogue no longer has. */
+    suspend fun dropPendingFont(font: RestoredFont) {
+        dataStore.edit { p ->
+            val left = pendingFontsOf(p[K.restoredFontsPending]).filterNot { it == font }
+            if (left.isEmpty()) p.remove(K.restoredFontsPending)
+            else p[K.restoredFontsPending] = pendingFontsJson.encodeToString(ListSerializer(RestoredFont.serializer()), left)
+        }
+    }
+
+    /** A list written by a version that knew other fields reads as far as this one understands it. */
+    private fun pendingFontsOf(raw: String?): List<RestoredFont> =
+        raw?.takeIf { it.isNotBlank() }
+            ?.let { runCatching { pendingFontsJson.decodeFromString(ListSerializer(RestoredFont.serializer()), it) }.getOrNull() }
+            .orEmpty()
+
+    /**
      * Removes the keys renamed or removed features left in the store, once per install.
      *
      * The request profiles are the wide one: the first ladder wrote one per model under `profile_<engine>_<model>`, the
@@ -912,6 +950,9 @@ class SettingsRepository @Inject constructor(
 
     private val batchJson = Json { ignoreUnknownKeys = true }
 
+    /** The list of picks a restore could not use, written and read as JSON under its own key. */
+    private val pendingFontsJson = Json { ignoreUnknownKeys = true }
+
     /** A batch record that cannot be read (an older or corrupt write) reads as no batch rather than failing the app. */
     private fun batchOf(raw: String): BatchQueue? =
         runCatching { batchJson.decodeFromString(BatchQueue.serializer(), raw) }.getOrNull()
@@ -978,6 +1019,7 @@ class SettingsRepository @Inject constructor(
             "mihonTreeUri" to "a folder permission this phone granted; the folder's name travels in the file's own field",
             "studioSaveTreeUri" to "a folder permission this phone granted; the folder's name travels in the file's own field",
             "studioExportFolder" to "a folder permission this phone granted; the folder's name travels in the file's own field",
+            "restoredFontsPending" to "a one-time list of the picks a restore could not use; it names fonts and roles only, and it is cleared as he decides",
             "recentPairs" to "the language pairs last picked: a convenience list, not a setting",
             "pairEditedAt" to "when From or To was last changed alone; bookkeeping for that list",
         )

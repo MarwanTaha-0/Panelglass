@@ -8,13 +8,14 @@ import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.FontRole
+import com.smnexstudio.panelglass.core.model.FontSlot
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Pronoun
 import com.smnexstudio.panelglass.core.model.SeriesNotes
 import com.smnexstudio.panelglass.core.model.Site
 import com.smnexstudio.panelglass.core.model.TranslationNotes
-import com.smnexstudio.panelglass.core.model.UserFont
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -39,8 +40,19 @@ class AppBackupTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val opened = mutableListOf<PanelglassDb>()
 
-    private class Phone(val db: PanelglassDb, val settings: SettingsRepository) {
-        val backup = AppBackup(db, settings).apply { now = { 1_700_000_000_000 } }
+    /**
+     * The catalogue and its files, which a data-layer test has none of: a family in [known] is one the catalogue offers,
+     * and one in [here] is a family whose lettering file this phone has.
+     */
+    private class Fonts : FontPresence {
+        val known = mutableSetOf<String>()
+        val here = mutableSetOf<String>()
+        override fun known(id: String) = id in known
+        override fun here(id: String) = id in here
+    }
+
+    private class Phone(val db: PanelglassDb, val settings: SettingsRepository, val fonts: Fonts = Fonts()) {
+        val backup = AppBackup(db, settings, fonts = fonts).apply { now = { 1_700_000_000_000 } }
     }
 
     private fun phone(): Phone {
@@ -330,29 +342,92 @@ class AppBackupTest {
     }
 
     /**
-     * A `user:` font is a file on the phone that made the backup, and a backup carries no files: a pick naming one this
-     * install does not have is cleared to Auto and counted, instead of lettering a page with nothing.
+     * A backup carries no font files, so a pick naming a catalogue family this phone has not downloaded cannot letter a
+     * page: it is cleared to Auto and offered back - family and lettering - so the restore screen can ask about it.
      */
-    @Test fun aFontChoiceThisPhoneDoesNotHaveIsClearedAndCounted() = runBlocking {
+    @Test fun aCatalogueFontThisPhoneDoesNotHaveIsClearedAndOfferedBack() = runBlocking {
+        val old = phone()
+        old.settings.setFontFor(FontRole.DIALOGUE, "cat:amiri")
+        val new = phone().also { it.fonts.known += "cat:amiri" }
+        val summary = new.backup.restore(new.backup.read(ByteArrayInputStream(bytes(old, old.backup.create("1.2.3")))))
+        assertEquals(1, summary.fontsMissing)
+        assertEquals(listOf(RestoredFont("cat:amiri", FontSlot.DIALOGUE, downloadable = true)), summary.pendingFonts)
+        assertNull(new.settings.current().fontDialogue)
+        assertEquals("the list outlives the screen", summary.pendingFonts, new.settings.restoredFontsPending.first())
+    }
+
+    /** A bundled family is a file the app ships, so there is nothing to fetch and nothing to ask: the pick stands. */
+    @Test fun aBundledFamilyNeedsNoFileAndKeepsItsPick() = runBlocking {
+        val old = phone()
+        old.settings.setReaderFont("cat:lalezar")
+        old.settings.setFontFor(FontRole.DIALOGUE, "cat:tajawal")
+        val new = phone().also { it.fonts.known += setOf("cat:lalezar", "cat:tajawal"); it.fonts.here += setOf("cat:lalezar", "cat:tajawal") }
+        val summary = new.backup.restore(new.backup.read(ByteArrayInputStream(bytes(old, old.backup.create("1.2.3")))))
+        assertEquals(0, summary.fontsMissing)
+        assertTrue(summary.pendingFonts.isEmpty())
+        assertEquals("cat:lalezar", new.settings.current().readerFontId)
+        assertEquals("cat:tajawal", new.settings.current().fontDialogue)
+        assertTrue(new.settings.restoredFontsPending.first().isEmpty())
+    }
+
+    /**
+     * A `user:` font is a file on the phone that made the backup, and a backup carries no files: the pick is cleared and
+     * listed, with the one thing this phone cannot do about it said plainly.
+     */
+    @Test fun aFontHeAddedOnTheOtherPhoneIsClearedAndListedAsNotDownloadable() = runBlocking {
         val old = phone()
         old.settings.setReaderFont("user:missing")
         old.settings.setFontFor(FontRole.CAPTION, "user:missing")
-        old.settings.setFontFor(FontRole.SFX, "cat:komika")
         val new = phone()
         val summary = new.backup.restore(new.backup.read(ByteArrayInputStream(bytes(old, old.backup.create("1.2.3")))))
-        assertEquals(1, summary.fontsMissing)
+        assertEquals("two picks, one font: each lettering is its own answer", 2, summary.fontsMissing)
+        assertEquals(
+            listOf(
+                RestoredFont("user:missing", FontSlot.READER, downloadable = false),
+                RestoredFont("user:missing", FontSlot.CAPTION, downloadable = false),
+            ),
+            summary.pendingFonts,
+        )
         assertNull(new.settings.current().readerFontId)
         assertNull(new.settings.current().fontCaption)
-        assertEquals("a bundled font needs no file of its own", "cat:komika", new.settings.current().fontSfx)
     }
 
-    @Test fun aFontThisPhoneHasKeepsItsPick() = runBlocking {
+    /** An id no catalogue knows has nothing to offer, so it is cleared and left off the list rather than dangled. */
+    @Test fun aCatalogueIdNoCatalogueKnowsIsClearedAndNotOffered() = runBlocking {
         val old = phone()
-        old.settings.setReaderFont("user:here")
+        old.settings.setFontFor(FontRole.SFX, "cat:dropped_from_a_later_version")
         val new = phone()
-        new.db.userFonts().upsert(UserFont(id = "user:here", displayName = "Mine", family = "Mine", files = emptyMap()))
         val summary = new.backup.restore(new.backup.read(ByteArrayInputStream(bytes(old, old.backup.create("1.2.3")))))
         assertEquals(0, summary.fontsMissing)
-        assertEquals("user:here", new.settings.current().readerFontId)
+        assertTrue(summary.pendingFonts.isEmpty())
+        assertNull(new.settings.current().fontSfx)
+    }
+
+    /** A second file replaces the first one's list: the picks it describes are the ones just written, not the old ones. */
+    @Test fun aSecondRestoreReplacesTheListInsteadOfAddingToIt() = runBlocking {
+        val first = phone().also { it.settings.setFontFor(FontRole.DIALOGUE, "cat:amiri") }
+        val second = phone().also { it.settings.setFontFor(FontRole.SFX, "cat:handjet") }
+        val new = phone().also { it.fonts.known += setOf("cat:amiri", "cat:handjet") }
+        new.backup.restore(new.backup.read(ByteArrayInputStream(bytes(first, first.backup.create("1.2.3")))))
+        assertEquals(1, new.settings.restoredFontsPending.first().size)
+        new.backup.restore(new.backup.read(ByteArrayInputStream(bytes(second, second.backup.create("1.2.3")))))
+        assertEquals(listOf(RestoredFont("cat:handjet", FontSlot.SFX, downloadable = true)), new.settings.restoredFontsPending.first())
+    }
+
+    /** A backup made here with every font on the phone restores with nothing to ask about. */
+    @Test fun aRestoreWithEveryFontHereLeavesNothingPending() = runBlocking {
+        val old = phone()
+        old.settings.setReaderFont("cat:amiri")
+        old.settings.setFontFor(FontRole.DIALOGUE, "cat:amiri")
+        old.settings.setFontFor(FontRole.SFX, "cat:lalezar")
+        old.settings.setFontFor(FontRole.CAPTION, "cat:noto_naskh_arabic")
+        val all = setOf("cat:amiri", "cat:lalezar", "cat:noto_naskh_arabic")
+        val new = phone().also { it.fonts.known += all; it.fonts.here += all }
+        val summary = new.backup.restore(new.backup.read(ByteArrayInputStream(bytes(old, old.backup.create("1.2.3")))))
+        assertEquals(0, summary.fontsMissing)
+        assertTrue(summary.pendingFonts.isEmpty())
+        assertTrue(new.settings.restoredFontsPending.first().isEmpty())
+        assertEquals("cat:amiri", new.settings.current().fontDialogue)
+        assertEquals("cat:amiri", new.settings.current().readerFontId)
     }
 }

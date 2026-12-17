@@ -5,14 +5,14 @@ import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.work.StopSignal
 import com.smnexstudio.panelglass.core.model.EngineId
-import com.smnexstudio.panelglass.core.model.FontRole
+import com.smnexstudio.panelglass.core.model.FontId
+import com.smnexstudio.panelglass.core.model.FontSlot
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Pronoun
 import com.smnexstudio.panelglass.core.model.SeriesNotes
 import com.smnexstudio.panelglass.core.model.Site
 import com.smnexstudio.panelglass.core.model.TranslationNotes
-import com.smnexstudio.panelglass.core.model.UserFont
 import com.smnexstudio.panelglass.core.model.WebUrl
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -101,12 +101,52 @@ data class BackupSummary(
     val saveFolder: String? = null,
     val exportFolder: String? = null,
     /**
-     * Font choices this restore had to clear: a `user:` font is a file on the phone that made the backup, and a backup
-     * carries no files, so a pick naming one this install does not have lettered with nothing. The screen says how many
-     * so the change is his to see instead of a page that draws in another font for no stated reason.
+     * Font choices this restore had to clear: a backup carries no font files, so a pick naming a family this phone does
+     * not have could not letter a page. Cleared is not the end of it - each one is in [pendingFonts], and the screen
+     * offers them back.
      */
     val fontsMissing: Int = 0,
+    /**
+     * The picks behind [fontsMissing], each with the lettering it was chosen for, so the Backup page can list them and he
+     * decides family by family: download it, or leave that kind of text on Auto.
+     */
+    val pendingFonts: List<RestoredFont> = emptyList(),
 )
+
+/**
+ * A font pick a restore could not use, waiting for his decision.
+ *
+ * [id] is the id the file named; [slot] is the lettering it was chosen for. [downloadable] separates a family of the
+ * app's catalogue, which this phone can fetch again, from a font he added on the other phone, whose file a backup never
+ * carries and which has to be added here again.
+ */
+@Serializable
+data class RestoredFont(
+    val id: String,
+    val slot: FontSlot,
+    val downloadable: Boolean,
+)
+
+/**
+ * What the data layer asks the font layer about a restored pick.
+ *
+ * The catalogue and the files it ships live in the rendering layer, which this one cannot see, so the two questions a
+ * restore needs answered are filled in where both layers are visible - the same seam, and for the same reason, as
+ * [ExtraSettings].
+ */
+interface FontPresence {
+    /** Whether [id] names a family of the app's catalogue: bundled with it, or offered for download. */
+    fun known(id: String): Boolean
+
+    /** Whether that family can letter a page on this phone now: a bundled family always can, a downloaded one once its file is. */
+    fun here(id: String): Boolean
+
+    /** A build without the font layer: nothing is known, so every catalogue pick is treated as missing. */
+    object None : FontPresence {
+        override fun known(id: String): Boolean = false
+        override fun here(id: String): Boolean = false
+    }
+}
 
 /** Why a file could not be read as a backup. */
 enum class BackupProblem {
@@ -137,6 +177,8 @@ class AppBackup @Inject constructor(
     private val settings: SettingsRepository,
     /** The two settings that live in their own preference files; see [ExtraSettings]. */
     private val extra: ExtraSettings = ExtraSettings.None,
+    /** The catalogue and its files, which live behind the renderer; see [FontPresence]. */
+    private val fonts: FontPresence = FontPresence.None,
 ) {
     /** The clock of [create]; swapped in tests. */
     internal var now: () -> Long = System::currentTimeMillis
@@ -233,7 +275,7 @@ class AppBackup @Inject constructor(
     suspend fun restore(backup: BackupFile, stop: StopSignal? = null): BackupSummary {
         var sites = 0
         var terms = 0
-        var fontsMissing = 0
+        var pending = emptyList<RestoredFont>()
         val series = HashSet<String>()
         db.withTransaction {
             val saved = db.sites().all().associateBy { addressKey(it.url) }.toMutableMap()
@@ -299,44 +341,71 @@ class AppBackup @Inject constructor(
             // goes where a failure before it takes the whole transaction with it. A version 1 file has none, which
             // leaves every setting exactly as it was.
             settings.restoreSettings(backup.settings)
-            // A `user:` font is a file on the phone that made the backup, and the file carries no files: a pick naming
-            // one this install does not have letters with nothing. Those are cleared here, inside the transaction and
-            // counted, so the restore screen says how many rather than leaving a page drawing in another font.
-            fontsMissing = dropMissingUserFonts()
+            // A backup carries no font files, so a pick naming a family this phone does not have cannot letter a page.
+            // Those are cleared here, inside the transaction and after the file's settings are written, and each one is
+            // answered back so the screen can offer it again rather than leaving the page drawing in another font for
+            // no stated reason.
+            pending = clearFontsThisPhoneCannotUse()
         }
         // The two that live outside the DataStore, after the transaction for the same reason the notes and the settings
         // are: they cannot be rolled back, so they go where a failure before them leaves nothing written.
         extra.write(backup.settings)
+        // The list of picks the restore could not use, after the transaction like the settings above: it describes what
+        // was just written and cannot be rolled back with it. A restore with nothing missing writes an empty one, so a
+        // second file replaces the first one's list instead of adding to it.
+        settings.setPendingFonts(pending)
         // The folders are named back, not restored: their grants are this phone's, and the screen says which to pick.
         return BackupSummary(
             sites, terms, series.size, backup.translationNotes != null,
             mihonFolder = backup.mihonFolder, saveFolder = backup.saveFolder,
-            exportFolder = backup.exportFolder, fontsMissing = fontsMissing,
+            exportFolder = backup.exportFolder, fontsMissing = pending.size, pendingFonts = pending,
         )
     }
 
     /**
-     * Clears every font choice that names a `user:` font this install does not have, and answers how many it cleared.
+     * Clears every font choice this phone cannot draw, and answers what was cleared so the screen can offer it back.
      *
-     * Called inside the restore's transaction: the picks have just been written from the file, and a pick that cannot
-     * draw is worse than no pick at all, which is Auto - the comic font for the target language. A font that is here
-     * (a restore onto the same phone, or one the user added again first) keeps its pick.
+     * Called inside the restore's transaction, after the picks have just been written from the file: a pick that cannot
+     * draw is worse than no pick at all, which is Auto - the font the app ships for that kind of text. What is cleared is
+     * also reported, so the choice is his to see and to take back instead of a silent fallback.
+     *
+     * Each pick is judged on its own, because two of them can name one family and each has its own answer:
+     * - `cat:` a family of the app's catalogue. Kept when its file is on this phone (a bundled family always is), else
+     *   cleared and offered for download. A `cat:` id no catalogue knows is cleared and not offered: there is nothing
+     *   to fetch.
+     * - `user:` a font he added. Kept when this install has it, else cleared and reported as not downloadable, because
+     *   the file lives on the phone that made the backup.
+     * - `sys:` one of the phone's own faces: always here.
+     * - anything else (an id from a version that wrote `bundled:`): cleared, and nothing to offer.
      */
-    private suspend fun dropMissingUserFonts(): Int {
-        val have = db.userFonts().all().mapTo(HashSet()) { it.id }
-        fun missing(id: String?) = id != null && id.startsWith(UserFont.PREFIX) && id !in have
+    private suspend fun clearFontsThisPhoneCannotUse(): List<RestoredFont> {
         val s = settings.current()
-        val gone = listOfNotNull(s.readerFontId, s.fontDialogue, s.fontCaption, s.fontSfx).filter { missing(it) }.distinct()
-        if (gone.isEmpty()) return 0
-        if (missing(s.readerFontId)) settings.setReaderFont(null)
-        for ((role, id) in listOf(
-            FontRole.DIALOGUE to s.fontDialogue,
-            FontRole.CAPTION to s.fontCaption,
-            FontRole.SFX to s.fontSfx,
-        )) {
-            if (missing(id)) settings.setFontFor(role, null)
+        val local = db.userFonts().all().mapTo(HashSet()) { it.id }
+        val pending = mutableListOf<RestoredFont>()
+        fun unusable(id: String?, slot: FontSlot): Boolean {
+            if (id.isNullOrEmpty() || id.startsWith(FontId.SYSTEM)) return false
+            if (id.startsWith(FontId.CATALOGUE)) {
+                if (fonts.known(id) && fonts.here(id)) return false
+                if (fonts.known(id)) pending += RestoredFont(id, slot, downloadable = true)
+                return true
+            }
+            if (id.startsWith(FontId.USER)) {
+                if (id in local) return false
+                pending += RestoredFont(id, slot, downloadable = false)
+                return true
+            }
+            return true
         }
-        return gone.size
+        if (unusable(s.readerFontId, FontSlot.READER)) settings.setReaderFont(null)
+        for (slot in listOf(FontSlot.DIALOGUE, FontSlot.CAPTION, FontSlot.SFX)) {
+            val id = when (slot) {
+                FontSlot.DIALOGUE -> s.fontDialogue
+                FontSlot.CAPTION -> s.fontCaption
+                else -> s.fontSfx
+            }
+            if (unusable(id, slot)) settings.setFontFor(slot.role!!, null)
+        }
+        return pending
     }
 
     /**
