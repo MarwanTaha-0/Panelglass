@@ -237,6 +237,35 @@ data class PageStrokes(val strokes: List<BrushStroke> = emptyList())
 enum class FontRole { DIALOGUE, SFX, CAPTION }
 
 /**
+ * Which lettering a font pick belongs to, for the picks a restore has to ask about.
+ *
+ * [FontRole] is the Studio's three kinds of text; this adds the reader's page, whose font a backup carries in its own
+ * setting, because one screen asks about all four and has to say which one a font was chosen for.
+ */
+@Serializable
+enum class FontSlot {
+    READER, DIALOGUE, CAPTION, SFX;
+
+    /** The Studio text type this slot lettering is, or null for the reader's page. */
+    val role: FontRole?
+        get() = when (this) {
+            READER -> null
+            DIALOGUE -> FontRole.DIALOGUE
+            CAPTION -> FontRole.CAPTION
+            SFX -> FontRole.SFX
+        }
+
+    companion object {
+        /** The slot one of the Studio's text types fills. */
+        fun of(role: FontRole): FontSlot = when (role) {
+            FontRole.DIALOGUE -> DIALOGUE
+            FontRole.CAPTION -> CAPTION
+            FontRole.SFX -> SFX
+        }
+    }
+}
+
+/**
  * The font each kind of lettering is drawn with, one per text type.
  *
  * The three types are the ones the Studio asks about, and they are not the same kind of text: a balloon holds speech, a
@@ -286,4 +315,9 @@ data class UserFont(
     val role: FontRole = FontRole.DIALOGUE,
     val tags: List<String> = emptyList(),
     val addedAt: Long = 0,
-)
+) {
+    companion object {
+        /** What every user font's id starts with; the rest is the sha256 of its regular file. */
+        const val PREFIX = "user:"
+    }
+}

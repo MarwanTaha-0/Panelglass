@@ -23,7 +23,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** Where a cover picture came from, kept with the pick so the screen can say it and offer to remove it. */
-enum class CoverService { ANILIST, MANGADEX, KITSU }
+enum class CoverService { ANILIST, MANGADEX, KITSU, SHIKIMORI }
 
 /**
  * One cover a catalogue offers for a series.
@@ -38,7 +38,23 @@ data class OnlineCover(
     val service: CoverService,
     val catalogueId: String,
     val imageUrl: String,
+    /**
+     * Whether this picture is an anime's poster rather than a book's cover.
+     *
+     * He asked for the anime as well as the manga, because sometimes the anime's picture is the one he wants, and the two
+     * are different pictures of the same series: the tile says which it is so the choice is not blind.
+     */
+    val anime: Boolean = false,
 ) {
+    /**
+     * What tells this cover from every other one on the grid: the catalogue and the entry, in that order.
+     *
+     * The entry number alone is not it. Each catalogue numbers its own entries, so AniList's 151807, Kitsu's 46231 and
+     * Shikimori's 46231 are three unrelated series, and the chain asks all of them: two catalogues that happen to use
+     * one number would otherwise share a tile's picture, share its chosen state and hand the wrong cover back on a tap.
+     */
+    val key: String get() = "$service:$catalogueId"
+
     /** What the tile says: the catalogue's own name, not the folder's. */
     val display: String get() = titles.firstOrNull().orEmpty()
 
@@ -81,11 +97,28 @@ object CoverSearch {
     private val json = Json { ignoreUnknownKeys = true }
 
     /**
-     * AniList answers a GraphQL POST. The page query is asked rather than the single-media one because one request can
-     * then fill the three tiles, and the query is a constant with only the search term interpolated, escaped.
+     * How many AniList results one request asks for. The grid shows six and drops repeats after the pictures are seen, so
+     * a handful of hits is not enough to fill it; AniList's own maximum is 50, and past a couple of dozen the extra
+     * results are parsed and thrown away.
      */
-    fun anilistBody(seriesName: String): String =
-        """{"query":"query(${'$'}s:String){Page(perPage:5){media(search:${'$'}s,type:MANGA){id title{romaji english} synonyms startDate{year} coverImage{large}}}}","variables":{"s":${quote(seriesName)}}}"""
+    const val ANILIST_PAGE = 25
+
+    /** Shikimori answers posters as paths on its own host, and this is the host they are completed with. */
+    const val SHIKIMORI_HOST = "https://shikimori.one"
+
+    /** The one picture Shikimori serves for an entry that has no poster of its own. */
+    const val MISSING_POSTER = "/missing_original.jpg"
+
+    /**
+     * AniList answers a GraphQL POST. The page query is asked rather than the single-media one because one request can
+     * then fill the grid, and the query is a constant with only the search term interpolated, escaped.
+     *
+     * The page is [ANILIST_PAGE] rather than a handful: the grid shows six, but repeats are dropped after the pictures are
+     * seen, so the request has to bring enough candidates that six survive the drops. Anything past that is parsed and
+     * thrown away, which is why this is not AniList's own maximum of 50.
+     */
+    fun anilistBody(seriesName: String, anime: Boolean = false): String =
+        """{"query":"query(${'$'}s:String){Page(perPage:$ANILIST_PAGE){media(search:${'$'}s,type:${if (anime) "ANIME" else "MANGA"}){id title{romaji english} synonyms startDate{year} coverImage{large}}}}","variables":{"s":${quote(seriesName)}}}"""
 
     /** The search term as a JSON string literal, escaped rather than pasted: a folder may be called anything. */
     private fun quote(s: String): String = buildString {
@@ -121,7 +154,7 @@ object CoverSearch {
     }
 
     /** AniList's page of results in its own order. An error body, a missing page and an empty page all read as none. */
-    fun parseAniList(body: String): List<OnlineCover> {
+    fun parseAniList(body: String, anime: Boolean = false): List<OnlineCover> {
         val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return emptyList()
         val page = root["data"]?.let { runCatching { it.jsonObject["Page"]?.jsonObject }.getOrNull() } ?: return emptyList()
         val media = page["media"]?.let { runCatching { it.jsonArray }.getOrNull() } ?: return emptyList()
@@ -144,7 +177,7 @@ object CoverSearch {
             if (titles.isEmpty()) return@mapNotNull null
             val id = m["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
             val year = m["startDate"]?.let { d -> runCatching { d.jsonObject["year"]?.jsonPrimitive?.intOrNull }.getOrNull() }
-            OnlineCover(titles.distinct(), year, CoverService.ANILIST, id, image)
+            OnlineCover(titles.distinct(), year, CoverService.ANILIST, id, image, anime)
         }
     }
 
@@ -188,7 +221,7 @@ object CoverSearch {
      * Kitsu answers JSON:API: titles in `titles`, a start date as text, and a poster under `posterImage`. Its `data: []`
      * is how it says it found nothing.
      */
-    fun parseKitsu(body: String): List<OnlineCover> {
+    fun parseKitsu(body: String, anime: Boolean = false): List<OnlineCover> {
         val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return emptyList()
         val data = root["data"]?.let { runCatching { it.jsonArray }.getOrNull() } ?: return emptyList()
         return data.mapNotNull { element ->
@@ -211,7 +244,52 @@ object CoverSearch {
             if (titles.isEmpty()) return@mapNotNull null
             val id = m["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
             val year = attrs["startDate"]?.jsonPrimitive?.contentOrNull?.take(4)?.toIntOrNull()
-            OnlineCover(titles.distinct(), year, CoverService.KITSU, id, image)
+            OnlineCover(titles.distinct(), year, CoverService.KITSU, id, image, anime)
+        }
+    }
+
+    /**
+     * Shikimori answers a list of anime: an `id`, a `name`, a `russian` name, and a poster under `image.original`.
+     *
+     * Two things about that answer decide the code. The poster is a **path on Shikimori's own host**, not an address, so
+     * it has to be completed before it can be fetched. And an entry with no poster answers with one shared placeholder
+     * image, which would otherwise become a tile of the same grey picture for every such entry - it is not a cover.
+     *
+     * Its search is the loosest of the four catalogues: "Tomb Raider King" returns a different series that shares the
+     * words. [looselyMatches] is what the caller keeps.
+     */
+    fun parseShikimori(body: String, host: String = SHIKIMORI_HOST): List<OnlineCover> {
+        val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
+        val data = when {
+            root == null -> runCatching { json.parseToJsonElement(body).jsonArray }.getOrNull()
+            else -> root["data"]?.let { runCatching { it.jsonArray }.getOrNull() }
+        } ?: return emptyList()
+        return data.mapNotNull { element ->
+            val m = runCatching { element.jsonObject }.getOrNull() ?: return@mapNotNull null
+            val id = m["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            val path = m["image"]?.let { img -> runCatching { img.jsonObject["original"]?.jsonPrimitive?.contentOrNull }.getOrNull() }
+            if (path.isNullOrBlank() || path.endsWith(MISSING_POSTER)) return@mapNotNull null
+            val image = if (path.startsWith("https://")) path else host + path
+            val titles = ArrayList<String>()
+            m["name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let(titles::add)
+            m["russian"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let(titles::add)
+            if (titles.isEmpty()) return@mapNotNull null
+            OnlineCover(titles.distinct(), null, CoverService.SHIKIMORI, id, image, anime = true)
+        }
+    }
+
+    /**
+     * Whether a cover's own name is the series' name, allowing the catalogue to have written it inside a longer title.
+     *
+     * Only for the catalogues whose search is loose enough to answer with a different series; AniList and MangaDex
+     * answer closely enough that the picture and the tile's caption are the check.
+     */
+    fun looselyMatches(seriesName: String, cover: OnlineCover): Boolean {
+        val folder = normalise(seriesName)
+        if (folder.length < 4) return false
+        return cover.titles.any { title ->
+            val own = normalise(title)
+            own.isNotEmpty() && (own == folder || own.contains(folder))
         }
     }
 
@@ -275,72 +353,137 @@ class OnlineCovers @Inject constructor() {
      */
     private val remembered = ConcurrentHashMap<String, List<OnlineCover>>()
 
-    /** Up to [TILES] covers for a series: AniList, then MangaDex, then Kitsu, stopping as soon as the tiles are full. */
-    suspend fun coversFor(seriesName: String): CoverAnswer = coversFor(seriesName, ANILIST, MANGA_DEX, KITSU)
+    /**
+     * One print per picture address, kept for the life of the process.
+     *
+     * A second open of the same series, or "try again", asks for the same addresses again, and the print of a picture
+     * never changes: eight bytes an address buys a comparison that needs no download at all.
+     */
+    private val prints = ConcurrentHashMap<String, CoverHash.Print>()
+
+    /** The print of a picture, from the cache when it has been seen, otherwise computed from its bytes. */
+    fun coverPrint(imageUrl: String, bytes: ByteArray): CoverHash.Print? =
+        prints[imageUrl] ?: CoverHash.print(bytes)?.also { prints[imageUrl] = it }
+
+    /** One catalogue in the chain: which one, where it is asked, and whether its answers are anime posters. */
+    internal data class Step(val kind: Kind, val anime: Boolean, val url: String)
+
+    internal enum class Kind { ANILIST, MANGADEX, KITSU, SHIKIMORI }
 
     /**
-     * The same chain against given addresses, so a test can answer each step without the network: which catalogue is
-     * asked, in what order, and how many requests it costs is exactly what cannot be proven against a live service.
+     * The chain the grid asks, in the order he set: AniList's manga, AniList's anime, MangaDex, Kitsu's manga, Kitsu's
+     * anime, then Shikimori.
+     *
+     * The anime pass is second on purpose. It is one more request to a host the app already calls, and the whole reason he
+     * wanted an anime source is that its picture is sometimes the one he prefers - behind three manga catalogues it would
+     * run only when they came back short, which is rarely.
+     */
+    private val SOURCES = listOf(
+        Step(Kind.ANILIST, anime = false, url = ANILIST),
+        Step(Kind.ANILIST, anime = true, url = ANILIST),
+        Step(Kind.MANGADEX, anime = false, url = MANGA_DEX),
+        Step(Kind.KITSU, anime = false, url = KITSU),
+        Step(Kind.KITSU, anime = true, url = KITSU_ANIME),
+        Step(Kind.SHIKIMORI, anime = true, url = SHIKIMORI),
+    )
+
+    /** The covers the grid offers for a series, in the order it may show them. */
+    suspend fun coversFor(seriesName: String, fresh: Boolean = false): CoverAnswer =
+        chain(seriesName, SOURCES, fresh)
+
+    /**
+     * The same chain over the three manga catalogues, which is what the chain's own tests pin: which catalogue is asked,
+     * in what order, and how many requests it costs is exactly what cannot be proven against a live service.
      */
     internal suspend fun coversFor(
         seriesName: String,
         anilistUrl: String,
         mangaDexUrl: String,
         kitsuUrl: String,
-    ): CoverAnswer = withContext(Dispatchers.IO) {
-        remembered[CoverSearch.normalise(seriesName)]?.let {
-            return@withContext CoverAnswer(it, cataloguesAsked = 0, cataloguesAnswered = 1)
-        }
-        val found = ArrayList<OnlineCover>()
-        var asked = 0
-        var answered = 0
-        // A catalogue that throws answered nothing: an unreachable catalogue and a catalogue with no such series are
-        // different answers, and the screen has to be able to tell them apart, so the count is kept rather than lost.
-        suspend fun ask(step: suspend () -> List<OnlineCover>): List<OnlineCover> {
-            asked += 1
-            // A cancelled search is not a catalogue that failed: runCatching would swallow the cancellation and walk on
-            // to the next catalogue, so a stop would keep asking after the screen had ended the search.
-            val more = try {
-                step()
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                return emptyList()
-            }
-            answered += 1
-            return more
-        }
-        fun add(more: List<OnlineCover>) {
-            for (cover in more) {
-                if (found.size >= TILES) return
-                val sameEntry = found.any { it.service == cover.service && it.catalogueId == cover.catalogueId }
-                // The same title from two catalogues is one series, and two tiles of it would waste a third of the grid.
-                val sameTitle = found.any { CoverSearch.normalise(it.display) == CoverSearch.normalise(cover.display) }
-                // The same picture served by two catalogues is one cover however it is named, so the address decides too.
-                val samePicture = found.any { it.imageUrl == cover.imageUrl }
-                if (!sameEntry && !sameTitle && !samePicture) found += cover
-            }
-        }
-        // The requests themselves block, so a cancelled search is not noticed while one is in flight: the check between
-        // the stages is what makes a stop stop the chain instead of walking on to the next catalogue after it returns.
-        kotlin.coroutines.coroutineContext.ensureActive()
-        add(ask { anilist(seriesName, anilistUrl) })
-        kotlin.coroutines.coroutineContext.ensureActive()
-        if (found.size < TILES) add(ask { mangaDex(seriesName, mangaDexUrl) })
-        kotlin.coroutines.coroutineContext.ensureActive()
-        if (found.size < TILES) add(ask { kitsu(seriesName, kitsuUrl) })
-        val answer = found.take(TILES)
-        // An empty answer from a catalogue that answered is remembered: a series the catalogues do not know should not be
-        // asked again on every open. An answer nobody gave is not remembered, because it would make one offline minute
-        // look like "this series does not exist" for the rest of the process.
-        if (answered > 0) remembered[CoverSearch.normalise(seriesName)] = answer
-        CoverAnswer(answer, asked, answered)
-    }
+        fresh: Boolean = false,
+    ): CoverAnswer = chain(
+        seriesName,
+        listOf(
+            Step(Kind.ANILIST, anime = false, url = anilistUrl),
+            Step(Kind.MANGADEX, anime = false, url = mangaDexUrl),
+            Step(Kind.KITSU, anime = false, url = kitsuUrl),
+        ),
+        fresh,
+    )
 
-    private fun anilist(seriesName: String, anilistUrl: String): List<OnlineCover> {
+    /**
+     * [fresh] asks the catalogues again instead of answering from what was remembered. The grid's "try again" needs it: a
+     * button that re-shows the same short answer without asking anything cannot make the grid fuller.
+     */
+    internal suspend fun chain(seriesName: String, steps: List<Step>, fresh: Boolean = false): CoverAnswer =
+        withContext(Dispatchers.IO) {
+            if (!fresh) remembered[CoverSearch.normalise(seriesName)]?.let {
+                return@withContext CoverAnswer(it, cataloguesAsked = 0, cataloguesAnswered = 1)
+            }
+            val kept = ArrayList<OnlineCover>()
+            val spares = ArrayList<OnlineCover>()
+            var asked = 0
+            var answered = 0
+            // A catalogue that throws answered nothing: an unreachable catalogue and a catalogue with no such series are
+            // different answers, and the screen has to be able to tell them apart, so the count is kept rather than lost.
+            suspend fun ask(step: Step): List<OnlineCover> {
+                asked += 1
+                val more = try {
+                    when (step.kind) {
+                        Kind.ANILIST -> anilist(seriesName, step.url, step.anime)
+                        Kind.MANGADEX -> mangaDex(seriesName, step.url)
+                        Kind.KITSU -> kitsu(seriesName, step.url, step.anime)
+                        Kind.SHIKIMORI -> shikimori(seriesName, step.url)
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    return emptyList()
+                }
+                answered += 1
+                return more
+            }
+            fun known(cover: OnlineCover) =
+                kept.any { sameEntryOrAddress(it, cover) } || spares.any { sameEntryOrAddress(it, cover) }
+            // Two from each catalogue, in his order, so one catalogue's generous answer cannot take the whole grid and the
+            // anime pass is never starved by a manga catalogue that happened to return twenty hits.
+            for (step in steps) {
+                if (kept.size >= TILES) break
+                kotlin.coroutines.coroutineContext.ensureActive()
+                var taken = 0
+                for (cover in ask(step)) {
+                    if (known(cover)) continue
+                    if (taken < PER_SOURCE && kept.size < TILES) {
+                        kept += cover
+                        taken++
+                    } else if (spares.size < SPARES) {
+                        spares += cover
+                    }
+                }
+            }
+            // The gap, filled from what the catalogues offered beyond their two.
+            for (cover in spares) {
+                if (kept.size >= TILES) break
+                if (kept.none { sameEntryOrAddress(it, cover) }) kept += cover
+            }
+            val answer = kept
+            // An answer is remembered when it is complete: enough candidates arrived to fill the grid even after repeats
+            // are dropped, or every catalogue asked answered. An answer nobody gave is not remembered - one offline minute
+            // must not read as "this series does not exist" - and neither is a short answer with a catalogue missing.
+            if (answered > 0 && (kept.size >= TILES || answered == asked)) {
+                remembered[CoverSearch.normalise(seriesName)] = answer
+            }
+            CoverAnswer(answer, asked, answered)
+        }
+
+    /** The same catalogue entry, or the same address: the two repeats that need no picture to refuse. */
+    private fun sameEntryOrAddress(a: OnlineCover, b: OnlineCover): Boolean =
+        a.key == b.key || a.imageUrl == b.imageUrl
+
+    private fun anilist(seriesName: String, anilistUrl: String, anime: Boolean): List<OnlineCover> {
         val request = Request.Builder()
             .url(anilistUrl)
-            .post(CoverSearch.anilistBody(seriesName).toRequestBody(JSON))
+            .post(CoverSearch.anilistBody(seriesName, anime).toRequestBody(JSON))
             .header("Accept", "application/json")
             .build()
         http.newCall(request).execute().use { response ->
@@ -348,14 +491,14 @@ class OnlineCovers @Inject constructor() {
             // AniList answers "no such series" with 404, which is a real answer; every other refusal is the catalogue
             // not answering, and must not be read as "this series does not exist".
             if (!response.isSuccessful && response.code != 404) throw IOException("AniList ${response.code}")
-            return CoverSearch.parseAniList(response.body?.string().orEmpty())
+            return CoverSearch.parseAniList(response.body?.string().orEmpty(), anime)
         }
     }
 
     private fun mangaDex(seriesName: String, mangaDexUrl: String): List<OnlineCover> {
         val url = mangaDexUrl.toHttpUrlOrNull()!!.newBuilder()
             .addQueryParameter("title", seriesName)
-            .addQueryParameter("limit", "5")
+            .addQueryParameter("limit", CANDIDATE_LIMIT.toString())
             .addQueryParameter("includes[]", "cover_art")
             .build()
         http.newCall(Request.Builder().url(url).header("Accept", "application/json").build()).execute().use { response ->
@@ -364,14 +507,36 @@ class OnlineCovers @Inject constructor() {
         }
     }
 
-    private fun kitsu(seriesName: String, kitsuUrl: String): List<OnlineCover> {
+    private fun kitsu(seriesName: String, kitsuUrl: String, anime: Boolean): List<OnlineCover> {
         val url = kitsuUrl.toHttpUrlOrNull()!!.newBuilder()
             .addQueryParameter("filter[text]", seriesName)
-            .addQueryParameter("page[limit]", "5")
+            .addQueryParameter("page[limit]", CANDIDATE_LIMIT.toString())
             .build()
         http.newCall(Request.Builder().url(url).header("Accept", "application/vnd.api+json").build()).execute().use { response ->
             if (!response.isSuccessful) throw IOException("Kitsu ${response.code}")
-            return CoverSearch.parseKitsu(response.body?.string().orEmpty())
+            return CoverSearch.parseKitsu(response.body?.string().orEmpty(), anime)
+        }
+    }
+
+    /**
+     * Shikimori's search is loose enough to answer with another series, so its results are kept only when the name is
+     * really the series'. Its own terms require the application's name in the User-Agent and forbid imitating a browser;
+     * its limits are five requests a second and ninety a minute, which one request per open is nowhere near.
+     */
+    private fun shikimori(seriesName: String, shikimoriUrl: String): List<OnlineCover> {
+        val url = shikimoriUrl.toHttpUrlOrNull()!!.newBuilder()
+            .addQueryParameter("search", seriesName)
+            .addQueryParameter("limit", CANDIDATE_LIMIT.toString())
+            .build()
+        val request = Request.Builder()
+            .url(url)
+            .header("Accept", "application/json")
+            .header("User-Agent", AGENT)
+            .build()
+        http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("Shikimori ${response.code}")
+            return CoverSearch.parseShikimori(response.body?.string().orEmpty())
+                .filter { CoverSearch.looselyMatches(seriesName, it) }
         }
     }
 
@@ -429,11 +594,34 @@ class OnlineCovers @Inject constructor() {
         /** The cover grid shows six tiles, three of them from these catalogues. */
         const val TILES = 6
 
+        /**
+         * How many candidates beyond the six are carried, so a tile dropped as a repeat of one already shown can be
+         * replaced by the next candidate instead of leaving the grid short.
+         */
+        const val SPARES = 3
+
+        /**
+         * How many results each catalogue is asked for. Kitsu's own ceiling is 20 per page, so this is the largest ask
+         * that all of them accept; the grid still shows six, and the rest are candidates that repeats are dropped from.
+         */
+        const val CANDIDATE_LIMIT = 20
+
         /** The plain image search offers three, under the three covers. */
         const val PICTURES = 3
+        /**
+         * How many tiles one catalogue may contribute before the others get their turn. He asked for the spread: with a
+         * single catalogue asked for twenty-five, one generous answer would otherwise take the whole grid.
+         */
+        const val PER_SOURCE = 2
+
         private const val ANILIST = "https://graphql.anilist.co"
         private const val MANGA_DEX = "https://api.mangadex.org/manga"
         private const val KITSU = "https://kitsu.io/api/edge/manga"
+        private const val KITSU_ANIME = "https://kitsu.io/api/edge/anime"
+        private const val SHIKIMORI = "https://shikimori.one/api/animes"
+
+        /** Shikimori's terms: the application's own name, and no imitating a browser. */
+        private const val AGENT = "Panelglass (Android manga reader; cover search)"
         private const val OPENVERSE = "https://api.openverse.org/v1/images/"
 
         /** Larger than any cover: a real one is under two megabytes, and this is only here to refuse the rest. */

@@ -30,6 +30,9 @@ class SecureKeyStore @Inject constructor(
 ) {
     private val cache = HashMap<EngineId, String?>()
 
+    /** The same cache for the Custom AI entries, keyed by entry id. */
+    private val customCache = HashMap<String, String?>()
+
     fun observeKeyPresence(): Flow<Set<EngineId>> =
         dataStore.data.map { prefs -> EngineId.entries.filter { prefs[prefKey(it)] != null }.toSet() }
 
@@ -49,7 +52,66 @@ class SecureKeyStore @Inject constructor(
         synchronized(cache) { cache[engine] = trimmed }
     }
 
+    // ---- the Custom AI engine's own keys: one blob per entry ------------------------------------
+
+    /**
+     * The Custom AI entries that have a key saved, so a row can say which of his own keys are there.
+     *
+     * The blob name is the only record: an entry with no blob is one he has not filled in yet, and nothing else has to
+     * be kept in step with it.
+     */
+    fun observeCustomKeys(): Flow<Set<String>> = dataStore.data.map { prefs -> customIds(prefs) }
+
+    suspend fun getCustom(id: String): String? {
+        synchronized(cache) { if (customCache.containsKey(id)) return customCache[id] }
+        val blob = dataStore.data.first()[customKey(id)]
+        val value = blob?.let { runCatching { crypto.decrypt(it) }.getOrNull() }
+        synchronized(cache) { customCache[id] = value }
+        return value
+    }
+
+    suspend fun setCustom(id: String, apiKey: String?) {
+        val trimmed = apiKey?.trim()?.takeIf { it.isNotEmpty() }
+        dataStore.edit { prefs ->
+            if (trimmed == null) prefs.remove(customKey(id)) else prefs[customKey(id)] = crypto.encrypt(trimmed)
+        }
+        synchronized(cache) { customCache[id] = trimmed }
+    }
+
+    /** Forgets one entry's key for good: deleting an entry must not leave its secret on the phone. */
+    suspend fun deleteCustom(id: String) = setCustom(id, null)
+
+    /**
+     * Moves the key an older version kept for its single Custom AI onto the first entry, once.
+     *
+     * Written as a move rather than a copy so the secret exists in one place: the new blob is written and the old one
+     * removed in the same edit, and a run that finds nothing to move does nothing. Safe to call on every start.
+     */
+    suspend fun adoptLegacyCustomKey(entryId: String) {
+        dataStore.edit { prefs ->
+            val legacy = prefs[prefKey(EngineId.CUSTOM)] ?: return@edit
+            if (prefs[customKey(entryId)] == null) prefs[customKey(entryId)] = legacy
+            prefs.remove(prefKey(EngineId.CUSTOM))
+        }
+        synchronized(cache) {
+            customCache.remove(entryId)
+            cache.remove(EngineId.CUSTOM)
+        }
+    }
+
+    private fun customIds(prefs: Preferences): Set<String> =
+        prefs.asMap().keys.mapNotNull { key ->
+            key.name.takeIf { it.startsWith(CUSTOM_PREFIX) }?.removePrefix(CUSTOM_PREFIX)?.takeIf { it.isNotEmpty() }
+        }.toSet()
+
     private fun prefKey(engine: EngineId) = stringPreferencesKey("key_blob_" + engine.name)
+
+    private fun customKey(id: String) = stringPreferencesKey(CUSTOM_PREFIX + id)
+
+    private companion object {
+        /** The blob name an entry's key is stored under: "key_blob_custom_<entry id>". */
+        const val CUSTOM_PREFIX = "key_blob_custom_"
+    }
 }
 
 /** Encrypts opaque strings. Abstracted so the repository can be unit-tested without a hardware keystore. */

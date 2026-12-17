@@ -17,6 +17,7 @@ import com.smnexstudio.panelglass.feature.browser.PrivateBrowserStores
 import com.smnexstudio.panelglass.feature.browser.block.BlockListRepository
 import com.smnexstudio.panelglass.feature.browser.PrivateWipePending
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.data.repo.CatalogueFontRepository
 import com.smnexstudio.panelglass.core.model.ModelState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,12 +44,15 @@ class PanelglassApp : Application() {
     @Inject lateinit var modelStores: ModelStores
     @Inject lateinit var packs: LanguagePackStore
     @Inject lateinit var settingsRepo: SettingsRepository
+    /** The encrypted API keys: the start moves an older version's single Custom AI key onto its entry. */
+    @Inject lateinit var keyStore: com.smnexstudio.panelglass.core.data.secure.SecureKeyStore
     /** The library's own state: whether the file can be opened at all, and why not when it cannot. */
     @Inject lateinit var databaseHealth: com.smnexstudio.panelglass.core.data.db.DatabaseHealth
     @Inject lateinit var patchCache: PatchCache
     /** The private window's own patch store: emptied at every start, because a kill never runs the window's close. */
     @Inject @com.smnexstudio.panelglass.core.data.cache.PrivatePatches lateinit var privatePatches: PatchCache
     @Inject lateinit var userFonts: UserFontStore
+    @Inject lateinit var catalogueFonts: CatalogueFontRepository
     @Inject lateinit var lama: LamaInpainter
     @Inject lateinit var mangaOcrStore: MangaOcrStore
     @Inject lateinit var lamaStore: LamaStore
@@ -65,6 +69,7 @@ class PanelglassApp : Application() {
         AppLocale.init(this)
         StudioFonts.init(this)
         userFonts.start()
+        catalogueFonts.resume(StudioFonts.bundled.mapNotNull { it.download })
         // Debug: `files/debug-llm-compare` present -> translate fixed lines with every installed on-device model.
         if (LlmCompare.trigger(this) != null) {
             CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { LlmCompare.run(this@PanelglassApp, locals, modelStores) }
@@ -158,6 +163,7 @@ class PanelglassApp : Application() {
     fun startupDownloads() {
         val tasks = StartupTasks(
             settingsRepo,
+            keyStore,
             // Waits for the store's first read rather than reading its placeholder: the stores fill their state on IO
             // now, and this decision is taken once, at the start of the very same launch.
             qwenOnPhone = { modelStores[LocalModel.QWEN15].awaitState() !is ModelState.Missing },

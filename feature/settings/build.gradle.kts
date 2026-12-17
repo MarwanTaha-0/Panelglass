@@ -71,6 +71,9 @@ dependencies {
     api(project(":core:model"))
     implementation(project(":core:ui"))
     implementation(project(":core:data"))
+    // The font catalogue: the Backup page names a restored family and offers its pinned download, which only the
+    // rendering layer knows. core:ui already reaches it at runtime; this is the compile-time edge.
+    implementation(project(":core:render"))
     implementation(project(":core:engine"))
     implementation(project(":core:ocr"))
     implementation(libs.androidx.core.ktx)

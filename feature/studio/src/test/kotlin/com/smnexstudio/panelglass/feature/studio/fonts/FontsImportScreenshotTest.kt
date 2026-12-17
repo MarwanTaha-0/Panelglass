@@ -47,7 +47,7 @@ class FontsImportScreenshotTest {
 
     @Before fun setUp() {
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
-        store = UserFontStore(context, UserFontRepository(db, SettingsRepository(MemoryDataStore())))
+        store = UserFontStore(context, UserFontRepository(db, SettingsRepository(MemoryDataStore()), context))
         store.dir.deleteRecursively()
         picked = File(context.filesDir, "picked-fonts").apply { deleteRecursively(); mkdirs() }
         PickedFiles.files.clear()
@@ -96,7 +96,7 @@ class FontsImportScreenshotTest {
         val root = generateSequence(File(System.getProperty("user.dir")!!).absoluteFile) { it.parentFile }
             .first { File(it, "settings.gradle.kts").isFile }
         PickedFiles.files[name] = File(picked, name).apply {
-            writeBytes(File(root, "core/render/src/main/assets/fonts/comic_neue/$name").readBytes())
+            writeBytes(File(root, "feature/studio/src/test/fixtures/fonts/$name").readBytes())
         }
         return Uri.parse("content://${PickedFiles.AUTHORITY}/$name")
     }

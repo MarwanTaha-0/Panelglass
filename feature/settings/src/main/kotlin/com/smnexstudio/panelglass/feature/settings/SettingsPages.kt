@@ -24,9 +24,12 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -44,7 +47,10 @@ import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -54,6 +60,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -86,12 +93,13 @@ import com.smnexstudio.panelglass.core.model.CpuThreads
 import com.smnexstudio.panelglass.core.model.CustomProvider
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.EngineTarget
+import com.smnexstudio.panelglass.core.model.CatalogueFontState
 import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.ModelState
 import com.smnexstudio.panelglass.core.model.QwenBackend
+import com.smnexstudio.panelglass.core.model.RunLog
 import com.smnexstudio.panelglass.core.model.SaveFormat
 import com.smnexstudio.panelglass.core.model.Settings
-import com.smnexstudio.panelglass.core.model.runsOnCpu
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.model.TranslationNotes
 import com.smnexstudio.panelglass.core.ui.ActionRow
@@ -103,6 +111,9 @@ import com.smnexstudio.panelglass.core.ui.Jakarta
 import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.SectionLabel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.StickerDialog
 import com.smnexstudio.panelglass.core.data.backup.BackupSummary
@@ -112,6 +123,7 @@ import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.westernFileSize
 import com.smnexstudio.panelglass.core.ui.ValueRow
 import com.smnexstudio.panelglass.core.ui.fonts.FontField
+import com.smnexstudio.panelglass.core.ui.fonts.roleName
 import com.smnexstudio.panelglass.core.ui.languageName
 import com.smnexstudio.panelglass.core.ui.shortName
 import com.smnexstudio.panelglass.core.ui.tileTint
@@ -234,16 +246,22 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                 EngineOption(e, selected,
                     when (e) {
                         EngineId.GEMINI -> stringResource(UiR.string.set_engine_gemini_sub)
-                        // A named provider says which, and the model when one is set: "DeepSeek · deepseek-chat".
-                        EngineId.CUSTOM -> CustomProvider.of(s.customBaseUrl).takeIf { it.isPreset }
+                        // Which of his keys is in use, and what it runs: "Custom AI 2 · deepseek-chat". Before the
+                        // first start has written the list, the single address of an older version is what there is.
+                        EngineId.CUSTOM -> s.customKeyInUse()?.let { entry ->
+                            listOf(
+                                CustomAiEntry.label(s.customKeyIndex(entry.id)),
+                                entry.model.ifBlank { entry.baseUrl },
+                            ).filter { it.isNotBlank() }.joinToString(" · ")
+                        } ?: CustomProvider.of(s.customBaseUrl).takeIf { it.isPreset }
                             ?.let { p -> listOf(p.displayName, s.modelFor(e)).filter { it.isNotBlank() }.joinToString(" · ") }
-                            ?: stringResource(UiR.string.set_engine_custom_sub)
+                        ?: stringResource(UiR.string.set_engine_custom_sub)
                         else -> s.modelFor(e)
                     },
                     onSelect = { vm.selectEngine(EngineTarget.BROWSING, e) },
                     onOpen = toggleDetails,
                     trailing = {
-                        Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable { sheets.keyFor = e }.padding(4.dp)) {
+                        Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable { sheets.openKey(e, s) }.padding(4.dp)) {
                             StatusChip(stringResource(if (hasKey) UiR.string.set_key_saved else UiR.string.set_key_missing), good = hasKey)
                         }
                         IconButton(onClick = toggleDetails) {
@@ -254,7 +272,15 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                             )
                         }
                     },
-                    below = if (!open) null else ({ CloudDetails(e, s, hasKey) { sheets.keyFor = e } }),
+                    // Custom AI's own section: his keys, the one in use, the switch and the order. Every other cloud
+                    // provider keeps the read-only details and one key.
+                    below = if (!open) {
+                        null
+                    } else if (e == EngineId.CUSTOM) {
+                        ({ CustomKeysSection(vm, sheets, s) })
+                    } else {
+                        ({ CloudDetails(e, s, hasKey) { sheets.keyFor = e } })
+                    },
                 )
             }
         }
@@ -262,7 +288,7 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
         SectionLabel(stringResource(UiR.string.settings_try))
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
             TryBox(
-                tryState, onInput = { vm.setTryInput(it) }, onRun = { vm.tryTranslate() }, onCancel = { vm.cancelTry() }, onAddKey = { sheets.keyFor = it },
+                tryState, onInput = { vm.setTryInput(it) }, onRun = { vm.tryTranslate() }, onCancel = { vm.cancelTry() }, onAddKey = { sheets.openKey(it, s) },
                 onUseOnDevice = { vm.selectEngine(vm.tryTarget, EngineId.GOOGLE) }, onDownloadPacks = { vm.downloadPacksAndTry(it) },
             )
         }
@@ -278,7 +304,7 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
             onSelect = { e -> vm.selectEngine(target, e) },
             onNeedsKey = { e -> vm.selectEngine(target, e) },
             onDismiss = { picking = null },
-            onConfigure = { e -> picking = null; sheets.keyFor = e },
+            onConfigure = { e -> picking = null; sheets.openKey(e, s) },
             hidden = vm.hiddenEngines,
             ready = ready,
         )
@@ -348,8 +374,17 @@ private fun EngineOption(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(name, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink)
-                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(top = 2.dp))
+                    // One line each, ending in an ellipsis when there is no room: a name that wraps ("Custom" over "AI")
+                    // and a model id split mid-token ("gpt-4.1-mi" over "ni") read as a broken row, and neither is
+                    // information the row needs to give twice - the sheet has both in full.
+                    Text(
+                        name, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        subtitle, style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp),
+                    )
                 }
             }
             trailing()
@@ -568,11 +603,6 @@ private fun NotesEditor(saved: String, vm: SettingsViewModel) {
 
 // ---- models & downloads ----------------------------------------------------------------------
 
-internal fun showsCpuThreads(settings: Settings, qwenAutoOnCpu: Boolean): Boolean =
-    listOf(settings.readerEngineId, settings.batchEngineId).any {
-        it.isLocalLlm && settings.qwenBackend.runsOnCpu(it == EngineId.QWEN15_LOCAL && qwenAutoOnCpu)
-    }
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ModelsPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: (() -> Unit)?) {
@@ -637,13 +667,9 @@ private fun ModelsPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
             // same thing would disagree the moment he set them differently.
             CardDivider()
             QwenBackendChoice(s.qwenBackend, vm)
-            // Only while an on-device model is one of the two engines translating, and only where the CPU is the backend
-            // it runs on: a count the choice makes irrelevant is a control that does nothing. Either choice counts, the
-            // reader's and the batch's: a run on Qwen needs the count just as a page read with it does.
-            if (showsCpuThreads(s, vm.qwenAutoOnCpu)) {
-                CardDivider()
-                CpuThreadsRow(s.localCpuThreads, vm)
-            }
+            // Keep the preference visible even when no engine is currently using the CPU. The note says when it applies.
+            CardDivider()
+            CpuThreadsRow(s.localCpuThreads, vm)
         }
 
         SectionLabel(stringResource(UiR.string.set_models_reading))
@@ -695,7 +721,7 @@ private fun QwenBackendChoice(current: QwenBackend, vm: SettingsViewModel) {
 // ---- reader ----------------------------------------------------------------------------------
 
 /**
- * How many CPU threads an on-device model may use, as a row that opens a list: Automatic, then the counts the phone can
+ * How many CPU threads an on-device model may use, as a row that opens a list: Not specified, then the counts the phone can
  * actually run. It is a list rather than a segmented row because a phone with eight cores has six choices, which do not
  * fit across a phone's width.
  */
@@ -703,12 +729,12 @@ private fun QwenBackendChoice(current: QwenBackend, vm: SettingsViewModel) {
 private fun CpuThreadsRow(current: Int?, vm: SettingsViewModel) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     val cores = remember { Runtime.getRuntime().availableProcessors() }
-    val automatic = stringResource(UiR.string.set_cpu_threads_auto)
+    val unspecified = stringResource(UiR.string.set_cpu_threads_auto)
     val labels = CpuThreads.offered(cores).associateWith { count ->
-        if (count == null) automatic else numberedString(UiR.string.set_cpu_threads_count, count)
+        if (count == null) unspecified else numberedString(UiR.string.set_cpu_threads_count, count)
     }
     Column(Modifier.fillMaxWidth()) {
-        ValueRow(stringResource(UiR.string.set_cpu_threads), labels[current] ?: automatic, onClick = { choosing = true })
+        ValueRow(stringResource(UiR.string.set_cpu_threads), labels[current] ?: unspecified, onClick = { choosing = true })
         Text(
             stringResource(UiR.string.set_cpu_threads_note),
             style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft,
@@ -718,7 +744,7 @@ private fun CpuThreadsRow(current: Int?, vm: SettingsViewModel) {
     if (choosing) {
         ChoiceSheet(
             stringResource(UiR.string.set_cpu_threads), CpuThreads.offered(cores), current,
-            render = { labels[it] ?: automatic },
+            render = { labels[it] ?: unspecified },
             onPick = { vm.setLocalCpuThreads(it) },
             onDismiss = { choosing = false },
         )
@@ -1013,6 +1039,44 @@ private fun StudioPage(vm: SettingsViewModel, onBack: (() -> Unit)?, onManageFon
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Tokens.InkFaint, modifier = Modifier.size(20.dp))
             }
         }
+
+        // The one way a run's lines leave the phone: the app's log needs a computer, and a Studio run is the thing
+        // worth reading. It writes the lines the run already keeps and opens the share sheet; no permission is asked.
+        SectionLabel(stringResource(UiR.string.set_studio_help))
+        var logNote by remember { mutableStateOf(0) }
+        val scope = rememberCoroutineScope()
+        TokenCard(Modifier.padding(horizontal = 16.dp)) {
+            LinkRow(stringResource(UiR.string.set_share_log), stringResource(UiR.string.set_share_log_note), external = false) {
+                val lines = RunLog.snapshot()
+                if (lines.isEmpty()) {
+                    logNote = UiR.string.set_share_log_empty
+                } else {
+                    scope.launch {
+                        val text = RunLogShare.text(
+                            header = listOf(
+                                "Panelglass " + vm.appVersion,
+                                "Android " + android.os.Build.VERSION.RELEASE +
+                                    " (SDK " + android.os.Build.VERSION.SDK_INT + ")",
+                                android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL,
+                                "written " + java.time.LocalDateTime.now(),
+                            ),
+                            lines = lines,
+                        )
+                        val file = runCatching { withContext(Dispatchers.IO) { RunLogShare.write(context, text) } }.getOrNull()
+                        if (file == null) {
+                            logNote = UiR.string.set_share_log_failed
+                        } else {
+                            logNote = 0
+                            RunLogShare.share(context, file)
+                        }
+                    }
+                }
+            }
+        }
+        if (logNote != 0) Text(
+            stringResource(logNote), style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
+        )
     }
 }
 
@@ -1087,6 +1151,8 @@ private fun StoragePage(
                         // The sites' own data, between the library and the app's cache: it is the one part of this bar
                         // that no screen used to show at all.
                         st.browsing.toFloat() / st.total to Tokens.Orange,
+                        // The fonts he downloaded or added: bytes the screen showed nowhere before step 5.
+                        st.fonts.toFloat() / st.total to Tokens.YellowDeep,
                         st.cache.toFloat() / st.total to Tokens.Card,
                     ),
                     Tokens.Card.copy(alpha = 0.18f), height = 12,
@@ -1106,6 +1172,14 @@ private fun StoragePage(
             StorageLine(Tokens.SkyDeep, stringResource(UiR.string.settings_studio_storage),
                 studioList?.let { numberedString(UiR.string.set_storage_manga, it.size) } ?: "…", st?.let { size(it.studio) })
             CardDivider()
+            // The catalogue's downloaded families and his own fonts, with the leftovers of downloads that never
+            // finished: all three places the bytes can sit, so the number is never short of what is really on the phone.
+            StorageLine(
+                Tokens.YellowDeep, stringResource(UiR.string.set_storage_fonts),
+                st?.let { numberedString(UiR.string.set_storage_fonts_sub, it.fontCount, size(it.fonts)) } ?: "…",
+                st?.let { size(it.fonts) },
+            ) { sheets.fontStorage = true }
+            CardDivider()
             // What is waiting to be thrown away, and the way to get it back: the only place a delete can be undone.
             StorageLine(
                 Tokens.InkSoft, stringResource(UiR.string.studio_trash),
@@ -1120,6 +1194,104 @@ private fun StoragePage(
 
         StudioStorage(studioList, onDelete = { sheets.deleting = it })
         PageNote(stringResource(UiR.string.set_storage_delete_note))
+    }
+
+    if (sheets.fontStorage) FontStorageSheet(vm, onDismiss = { sheets.fontStorage = false })
+}
+
+/**
+ * Settings › Storage › Fonts: every font byte the app keeps that is not the app itself - the families he downloaded,
+ * his own fonts, and the leftovers of a download that never finished - each with its size and a delete. Deleting goes
+ * through the layer that owns the bytes, never through this screen.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FontStorageSheet(vm: SettingsViewModel, onDismiss: () -> Unit) {
+    val rows by vm.fontStorage.collectAsStateWithLifecycle()
+    // A delete that did not happen says so, with the family's name: the row going away is the only other evidence, and a
+    // row that stays where it was reads as a tap that was not heard.
+    val failed by vm.fontDeleteFailed.collectAsStateWithLifecycle()
+    // Opened fresh, so a failure from the last visit is not read as this one's.
+    LaunchedEffect(Unit) { vm.clearFontDeleteFailure() }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = Tokens.Card,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        FontStorageList(
+            rows = rows, failed = failed,
+            onDelete = { row -> vm.deleteFontRow(row) }, onDone = onDismiss,
+        )
+    }
+}
+
+/**
+ * What the sheet draws, on its own: the rows, the one that could not be deleted, and the way out.
+ *
+ * Apart from the sheet for the same reason the restored-fonts list is: a Robolectric capture reads the activity's window
+ * and a bottom sheet is a dialog's, so the picture that proves this screen reads in all eight themes is drawn from here.
+ */
+@Composable
+internal fun FontStorageList(
+    rows: List<FontStorageRow>,
+    failed: String?,
+    onDelete: (FontStorageRow) -> Unit,
+    onDone: () -> Unit,
+) {
+    val context = LocalContext.current
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp).padding(bottom = 20.dp),
+    ) {
+        Text(stringResource(UiR.string.set_storage_fonts_title), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 18.sp, color = Tokens.Ink)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            stringResource(UiR.string.set_storage_fonts_note),
+            fontFamily = Jakarta, fontSize = 13.sp, lineHeight = 18.sp, color = Tokens.InkSoft,
+        )
+        Spacer(Modifier.height(12.dp))
+        TokenCard {
+            rows.forEachIndexed { i, row ->
+                if (i > 0) CardDivider()
+                FontStorageLine(row, westernFileSize(context, row.bytes), onDelete = { onDelete(row) })
+            }
+        }
+        failed?.let { name ->
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(UiR.string.set_storage_fonts_delete_failed, name),
+                fontFamily = Jakarta, fontSize = 12.sp, lineHeight = 16.sp, color = Tokens.ErrorText,
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextAction(stringResource(UiR.string.backup_fonts_done), Tokens.AccentText, onDone)
+        }
+    }
+}
+
+/** One font on the Storage list: its name, what it takes, and the one action that applies to it. */
+@Composable
+private fun FontStorageLine(row: FontStorageRow, size: String, onDelete: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(
+                row.title, fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 15.sp, color = Tokens.Ink,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            if (row.kind == FontStorageKind.LEFTOVER) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    stringResource(UiR.string.set_storage_fonts_leftover),
+                    fontFamily = Jakarta, fontSize = 12.sp, lineHeight = 16.sp, color = Tokens.InkSoft,
+                )
+            }
+        }
+        Text(size, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink)
+        TextAction(stringResource(UiR.string.action_delete), Tokens.Error, onDelete)
     }
 }
 
@@ -1196,6 +1368,8 @@ private fun AppearancePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack
 @Composable
 private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
     val state by vm.backup.collectAsStateWithLifecycle()
+    val pending by vm.pendingFonts.collectAsStateWithLifecycle()
+    var fontsOpen by remember { mutableStateOf(false) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) vm.saveBackup(uri)
     }
@@ -1217,11 +1391,15 @@ private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
             BackupUi.Working -> stringResource(UiR.string.backup_working) to Tokens.InkSoft
             is BackupUi.Saved -> stringResource(UiR.string.backup_saved) + "\n" + backupCounts(s.summary) to Tokens.Ink
             is BackupUi.Restored -> {
-                // The two folders' grants belong to the phone that made the file, so the restore names them instead of
+                // The three folders' grants belong to the phone that made the file, so the restore names them instead of
                 // writing a permission that does not exist here: he knows exactly which folder to pick again.
-                val again = listOfNotNull(s.summary.mihonFolder, s.summary.saveFolder)
-                val line = stringResource(UiR.string.backup_restored) + "\n" + backupCounts(s.summary) +
-                    if (again.isEmpty()) "" else "\n" + stringResource(UiR.string.backup_pick_folders, again.joinToString(", "))
+                val again = listOfNotNull(s.summary.mihonFolder, s.summary.saveFolder, s.summary.exportFolder)
+                val folders = if (again.isEmpty()) "" else "\n" + stringResource(UiR.string.backup_pick_folders, again.joinToString(", "))
+                // The font choices the restore had to clear, said out loud and pointed at the row below: a backup
+                // carries no font files, so a pick naming one this phone does not have could not letter a page.
+                val fonts = if (s.summary.fontsMissing == 0) "" else
+                    "\n" + numberedString(UiR.string.backup_fonts_missing, s.summary.fontsMissing)
+                val line = stringResource(UiR.string.backup_restored) + "\n" + backupCounts(s.summary) + folders + fonts
                 line to Tokens.Ink
             }
             BackupUi.Stopped -> stringResource(UiR.string.backup_stopped) to Tokens.InkSoft
@@ -1246,13 +1424,26 @@ private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
                 if (state == BackupUi.Working) TextAction(stringResource(UiR.string.action_cancel), Tokens.AccentText) { vm.cancelBackup() }
             }
         }
+        // The fonts the file named that this phone does not have: a row while there is something to decide, and the
+        // sheet behind it. It sits above the note so the decision is not buried under the explanation.
+        if (pending.isNotEmpty()) {
+            TokenCard(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+                LinkRow(
+                    stringResource(UiR.string.backup_fonts_row, pending.size),
+                    stringResource(UiR.string.backup_fonts_row_sub),
+                    external = false,
+                ) { fontsOpen = true }
+            }
+        }
         PageNote(stringResource(UiR.string.backup_note))
     }
 
-    (state as? BackupUi.Confirm)?.let { pending ->
+    if (fontsOpen && pending.isNotEmpty()) RestoredFontsSheet(vm, onDismiss = { fontsOpen = false })
+
+    (state as? BackupUi.Confirm)?.let { confirm ->
         // A file written by hand may have no date: the dialog leaves the date out rather than showing 1970.
-        val day = remember(pending.file.createdAt) {
-            pending.file.createdAt.takeIf { it > 0 }?.let {
+        val day = remember(confirm.file.createdAt) {
+            confirm.file.createdAt.takeIf { it > 0 }?.let {
                 com.smnexstudio.panelglass.core.ui.westernDigits(
                     java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(it)),
                 )
@@ -1263,7 +1454,7 @@ private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
             Text(stringResource(UiR.string.backup_confirm_title), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 17.sp, color = Tokens.Ink)
             Spacer(Modifier.height(8.dp))
             Text(
-                made + stringResource(UiR.string.backup_confirm_body) + "\n\n" + backupCounts(pending.summary),
+                made + stringResource(UiR.string.backup_confirm_body) + "\n\n" + backupCounts(confirm.summary),
                 fontFamily = Jakarta, fontSize = 13.sp, lineHeight = 18.sp, color = Tokens.InkSoft,
             )
             Spacer(Modifier.height(18.dp))
@@ -1272,6 +1463,134 @@ private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
                 Spacer(Modifier.width(4.dp))
                 TextAction(stringResource(UiR.string.backup_confirm_action), Tokens.AccentText) { vm.confirmRestore() }
             }
+        }
+    }
+}
+
+/**
+ * The fonts a backup named that this phone does not have: one row per pick, with the family, the lettering it was chosen
+ * for and the size of the download. Downloading puts the pick back where it came from; ignoring leaves that kind of text
+ * on Auto, which is what the restore already wrote, so the second answer is a decision and not a silent fallback. A font
+ * he added on the other phone cannot be downloaded - the backup carries no files - so its row says so and offers that
+ * second answer alone.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RestoredFontsSheet(vm: SettingsViewModel, onDismiss: () -> Unit) {
+    val rows by vm.pendingFonts.collectAsStateWithLifecycle()
+    val states by vm.fontDownloads.collectAsStateWithLifecycle()
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = Tokens.Card,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        RestoredFontsList(
+            rows, states,
+            onDownload = { vm.downloadPendingFont(it) },
+            onDownloadNow = { vm.downloadPendingFontNow(it) },
+            onIgnore = { vm.ignorePendingFont(it) },
+            onDone = onDismiss,
+        )
+    }
+}
+
+/**
+ * What the sheet draws, on its own: the rows, their transfers and the way out.
+ *
+ * Apart from the sheet so a picture of it can be drawn without a dialog window, which a Robolectric capture cannot see;
+ * the screen test draws this at 360 dp in both languages.
+ */
+@Composable
+internal fun RestoredFontsList(
+    rows: List<PendingFontRow>,
+    states: Map<String, CatalogueFontState>,
+    onDownload: (PendingFontRow) -> Unit,
+    onDownloadNow: (PendingFontRow) -> Unit,
+    onIgnore: (PendingFontRow) -> Unit,
+    onDone: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp).padding(bottom = 20.dp),
+    ) {
+        Text(stringResource(UiR.string.backup_fonts_title), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 18.sp, color = Tokens.Ink)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            stringResource(UiR.string.backup_fonts_note),
+            fontFamily = Jakarta, fontSize = 13.sp, lineHeight = 18.sp, color = Tokens.InkSoft,
+        )
+        Spacer(Modifier.height(12.dp))
+        TokenCard {
+            rows.forEachIndexed { i, row ->
+                if (i > 0) CardDivider()
+                RestoredFontRow(
+                    row, states[row.font.id],
+                    onDownload = { onDownload(row) }, onDownloadNow = { onDownloadNow(row) }, onIgnore = { onIgnore(row) },
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextAction(stringResource(UiR.string.backup_fonts_done), Tokens.AccentText, onDone)
+        }
+    }
+}
+
+/** One pending pick: what it is, what it was chosen for, and the two answers. */
+@Composable
+private fun RestoredFontRow(
+    row: PendingFontRow,
+    state: CatalogueFontState?,
+    onDownload: () -> Unit,
+    onDownloadNow: () -> Unit,
+    onIgnore: () -> Unit,
+) {
+    val context = LocalContext.current
+    val role = row.font.slot.role
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(
+                row.name ?: stringResource(UiR.string.backup_fonts_local_name),
+                fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 15.sp, color = Tokens.Ink,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                if (row.download == null) {
+                    stringResource(UiR.string.backup_fonts_local_note)
+                } else {
+                    stringResource(
+                        UiR.string.backup_fonts_row_note,
+                        if (role == null) stringResource(UiR.string.backup_fonts_reader) else roleName(role),
+                        westernFileSize(context, row.size),
+                    )
+                },
+                fontFamily = Jakarta, fontSize = 12.sp, lineHeight = 16.sp, color = Tokens.InkSoft,
+            )
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            when {
+                row.download == null -> Unit
+                state is CatalogueFontState.Downloading -> Text(
+                    stringResource(UiR.string.backup_fonts_downloading),
+                    fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 13.sp, color = Tokens.InkSoft,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                )
+                state is CatalogueFontState.Failed -> TextAction(stringResource(UiR.string.backup_fonts_retry), Tokens.AccentText, onDownload)
+                state is CatalogueFontState.WaitingForWifi -> {
+                    Text(
+                        stringResource(UiR.string.download_waiting_wifi),
+                        fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 13.sp, color = Tokens.InkSoft,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    )
+                    TextAction(stringResource(UiR.string.font_download_now), Tokens.AccentText, onDownloadNow)
+                }
+                else -> TextAction(stringResource(UiR.string.action_download), Tokens.AccentText, onDownload)
+            }
+            TextAction(stringResource(UiR.string.backup_fonts_ignore), Tokens.InkSoft, onIgnore)
         }
     }
 }

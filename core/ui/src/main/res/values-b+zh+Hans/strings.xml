@@ -45,7 +45,7 @@
     <string name="qwen_backend_gpu_note">约快 3 倍；需要约 3 GB 可用内存</string>
     <string name="qwen_backend_cpu_note">约慢 3 倍；占用内存少得多</string>
     <string name="set_cpu_threads">CPU 线程</string>
-    <string name="set_cpu_threads_auto">自动</string>
+    <string name="set_cpu_threads_auto">未指定</string>
     <string name="set_cpu_threads_count">%1$d 线程</string>
     <string name="set_cpu_threads_note">仅在模型使用 CPU 时生效：Qwen 设为 CPU，或 GPU 无法加载。线程越少越凉，越多越快。</string>
 
@@ -137,11 +137,18 @@
     </plurals>
     <string name="key_models_hint">模型列表将通过你的密钥加载</string>
     <string name="key_refresh">刷新列表</string>
+    <string name="key_gemini_compat_note">通过兼容 OpenAI 的端点使用 Gemini。</string>
+    <string name="key_model_needed">请先填写模型 ID</string>
+    <string name="key_test_note">测试会发送一个小请求并消耗少量 token。</string>
+    <string name="key_test_ok">可用，用时 %1$s</string>
+    <string name="key_test_running">正在测试…</string>
+    <string name="key_test">测试</string>
     <string name="key_note">加密保存在此设备上。使用此密钥的请求会直接发送到 %1$s，Panelglass 不会查看或存储你的流量。</string>
     <string name="key_remove">移除密钥</string>
     <string name="key_models_error_key">请输入有效的密钥以列出模型</string>
     <string name="key_models_error_network">无法连接 %1$s，未能列出模型</string>
     <string name="key_models_error">无法列出模型</string>
+    <string name="key_models_empty">此服务器没有返回任何模型</string>
 
     <string name="settings_title">设置</string>
     <string name="settings_translation_model">翻译模型</string>
@@ -477,6 +484,12 @@
     <string name="studio_role_dialogue">对白</string>
     <string name="studio_role_sfx">音效</string>
     <string name="studio_role_caption">旁白</string>
+    <string name="studio_font_already_local">此设备已有</string>
+    <!-- What the font picker's row buttons say, with the family: the same word on every row says nothing. -->
+    <string name="cd_font_download">下载 %1$s</string>
+    <string name="cd_font_delete">删除 %1$s</string>
+    <string name="font_download_uses_data">使用移动数据</string>
+    <string name="font_download_now">使用移动数据</string>
     <string name="studio_font_removed">字体已删除 · 改用 %1$s</string>
     <string name="studio_my_fonts">我的字体</string>
     <string name="studio_font_filter_all">全部</string>
@@ -776,11 +789,44 @@
     <string name="backup_confirm_action">恢复</string>
     <string name="backup_note">备份是保存在你所选位置的文件。它不包含 API 密钥、其他设置、已下载的模型或工作室文件。</string>
     <string name="backup_pick_folders">请在这台手机上重新选择这些文件夹：%1$s。</string>
+    <string name="backup_fonts_missing">此备份中有 %1$d 个字体选择在本机上没有。打开“来自备份的字体”以下载它们，或保留自动。</string>
+    <string name="backup_fonts_done">完成</string>
+    <string name="backup_fonts_retry">重试</string>
+    <string name="backup_fonts_downloading">正在下载…</string>
+    <string name="backup_fonts_ignore">忽略</string>
+    <string name="backup_fonts_local_note">在另一台手机上添加；其文件不在备份中。请从“我的字体”重新添加。</string>
+    <string name="backup_fonts_local_name">你添加的字体</string>
+    <string name="backup_fonts_reader">阅读器</string>
+    <string name="backup_fonts_row_note">%1$s · %2$s</string>
+    <string name="backup_fonts_note">备份指定了这些字体，而本机没有。下载某个字体家族即可再次使用，忽略则这类文字继续使用应用自带的字体。</string>
+    <string name="backup_fonts_title">来自备份的字体</string>
+    <string name="backup_fonts_row_sub">本机无法绘制的选择，等待你的决定</string>
+    <string name="backup_fonts_row">来自备份的字体（%1$d）</string>
     <string name="set_engines_device">在本机 · 免费</string>
     <string name="set_engines_cloud">云端 · 使用你自己的密钥</string>
     <string name="set_engine_gemini_sub">自行读取对话框</string>
     <string name="set_engine_custom_sub">你自己的 OpenAI 兼容服务器</string>
     <string name="set_engine_custom_note">适用于 OpenAI、DeepSeek、Groq 或家用服务器。仅发送文字：对话框在本机读取，不发送任何图片。</string>
+    <string name="set_custom_add">添加密钥</string>
+    <string name="set_custom_full">Custom AI 最多可保存 %1$d 个密钥。删除一个即可再添加。</string>
+    <string name="set_custom_delete_title">删除 %1$s？</string>
+    <string name="set_custom_delete_takes_over">将由 %1$s 接替。</string>
+    <string name="set_custom_delete_last">Custom AI 将不再有任何密钥。</string>
+    <string name="set_custom_delete_cd">删除 %1$s</string>
+    <string name="set_custom_auto">自动切换密钥</string>
+    <string name="set_custom_auto_note">密钥被拒绝或配额用尽时，会切换到顺序中的下一个密钥并重新翻译该页。服务器繁忙或连接中断不会切换密钥。</string>
+    <string name="set_custom_auto_on_note">自动切换已开启：正在使用的是你顺序中的第一个密钥。</string>
+    <string name="set_custom_pick_note">选择 Custom AI 翻译时使用的密钥。</string>
+    <string name="set_custom_order">顺序</string>
+    <string name="set_custom_order_note">自动切换按此顺序进行，先试第一个。你的顺序不会自行改变。</string>
+    <string name="set_custom_move_up">上移 %1$s</string>
+    <string name="set_custom_move_down">下移 %1$s</string>
+    <string name="set_custom_in_use">使用中</string>
+    <string name="error_all_custom_keys">所有 Custom AI 密钥都失败了</string>
+    <string name="error_model_not_found_short">%1$s 不提供此模型</string>
+    <string name="error_limited_short">%1$s 已被限流</string>
+    <string name="error_busy_short">%1$s 繁忙</string>
+    <string name="error_custom_more_keys">另有 %1$d 个密钥失败</string>
     <string name="set_engine_local_missing">在本机 · 需下载 %1$s</string>
     <string name="set_engine_local_downloading">正在下载 · %1$d%%</string>
     <string name="set_ready">就绪</string>
@@ -837,12 +883,23 @@
     <string name="set_export_folder_note">每部漫画都可以选择自己的文件夹</string>
     <string name="set_my_fonts">我的字体</string>
     <string name="set_my_fonts_note">在工作室中添加和管理你自己的字体</string>
+    <string name="set_studio_help">帮助</string>
+    <string name="set_share_log">分享运行日志</string>
+    <string name="set_share_log_note">Studio 运行写入的最后几行：每页花了多久、清理做了什么、引擎读到了什么。打开分享面板。</string>
+    <string name="set_share_log_empty">还没有记录：请先在 Studio 里运行一个章节。</string>
+    <string name="set_share_log_failed">无法写入日志。</string>
     <string name="set_storage_uses">Panelglass 占用</string>
     <string name="set_storage_free">本机可用 %1$s</string>
     <string name="set_storage_breakdown">空间占用情况</string>
     <string name="set_storage_models">模型与语言包</string>
     <string name="set_storage_packs">语言包：%1$d（约 %2$s）</string>
     <string name="set_storage_manga">漫画：%1$d</string>
+    <string name="set_storage_fonts">字体</string>
+    <string name="set_storage_fonts_sub">%1$d 个字体家族 · %2$s</string>
+    <string name="set_storage_fonts_title">本机上的字体</string>
+    <string name="set_storage_fonts_leftover">未完成的下载</string>
+    <string name="set_storage_fonts_note">删除一个字体家族会移除其文件，并清除任何指定它的字体选择。应用自带的家族属于应用本身，不在此处。</string>
+    <string name="set_storage_fonts_delete_failed">无法删除 %1$s；其文件仍在此手机上。</string>
     <string name="set_storage_delete_note">删除漫画会移除其页面、翻译和封面。已导出的文件保留在你保存的位置。</string>
     <string name="set_browsing_title">浏览数据</string>
     <string name="set_browsing_note">Cookie、站点存储、缓存，以及你在所读页面中输入的内容 · %1$s</string>
@@ -1012,6 +1069,7 @@
     <string name="studio_gate_start_answers_note">上面留空的章节不会运行。文件夹里已有的内容不会有任何改动，只有你在上面选择的部分会变。</string>
     <string name="studio_retranslate_chapter">重新翻译这一话</string>
     <string name="studio_retranslate_chapter_confirm">只重新翻译未编辑的气泡？已编辑的气泡和编辑标记不变，已审阅的页面仍保持已审阅。</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · 本章每一页都会重新翻译</string>
     <string name="studio_retranslate_legacy_explain">这一话是在开始记录编辑前翻译的。可保留已有文字并只翻译空白气泡，也可替换旧译文。无论选择哪项，更新后做的编辑都会保留。</string>
     <string name="studio_retranslate_legacy_keep">保留旧文字，仅填补空白</string>
     <string name="studio_retranslate_legacy_replace">替换旧译文</string>
@@ -1253,4 +1311,5 @@
     <string name="studio_batch_pause_cost">%2$d 页中约有 %1$s 的停顿。</string>
     <string name="studio_cover_only_found">只找到六个封面中的 %1$d 个。</string>
     <string name="studio_retry_wait">%1$d 秒后重试</string>
+    <string name="studio_cover_anime">动画</string>
 </resources>

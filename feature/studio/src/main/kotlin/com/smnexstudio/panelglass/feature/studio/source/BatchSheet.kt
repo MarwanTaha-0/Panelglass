@@ -1400,11 +1400,13 @@ private fun GateCoverScreen(
 ) {
     val webOptions = online.map { cover ->
         CoverOption(
-            key = WEB_KEY + cover.catalogueId,
+            // The catalogue and the entry, not the entry alone: two catalogues number their own entries.
+            key = WEB_KEY + cover.key,
             caption = cover.display,
+            badge = if (cover.anime) stringResource(UiR.string.studio_cover_anime) else null,
             // A catalogue cover is already framed, so its window starts centred; the tiles are decoded once, by the
             // search that found them, so the option hands back what is already there instead of fetching it again.
-            preview = { _ -> thumbs[cover.catalogueId] },
+            preview = { _ -> thumbs[cover.key] },
         )
     }
     val pageOptions = covers.map { candidate ->
@@ -1425,7 +1427,7 @@ private fun GateCoverScreen(
     }
     val picked = when (chosen) {
         is CoverPick.FromFolder -> PAGE_KEY + chosen.uri
-        is CoverPick.FromCatalogue -> WEB_KEY + chosen.cover.catalogueId
+        is CoverPick.FromCatalogue -> WEB_KEY + chosen.cover.key
         is CoverPick.FromPicture -> PICTURE_KEY + chosen.url
         null -> null
     }
@@ -1453,7 +1455,7 @@ private fun GateCoverScreen(
             onChoose(
                 when {
                     key == null -> null
-                    key.startsWith(WEB_KEY) -> online.firstOrNull { WEB_KEY + it.catalogueId == key }
+                    key.startsWith(WEB_KEY) -> online.firstOrNull { WEB_KEY + it.key == key }
                         ?.let(CoverPick::FromCatalogue)
                     key.startsWith(PICTURE_KEY) -> CoverPick.FromPicture(key.removePrefix(PICTURE_KEY))
                     else -> covers.firstOrNull { PAGE_KEY + it.uri == key }?.let { CoverPick.FromFolder(it.uri) }
@@ -1520,7 +1522,8 @@ private fun CoverGrid(
     rowEdges: SheetRows? = null,
 ) {
     val gapPx = with(LocalDensity.current) { 8.dp.toPx() }
-    val pickedCatalogue = (chosen as? CoverPick.FromCatalogue)?.cover?.catalogueId
+    // The chosen cover's own key, so a catalogue that reuses another's entry number cannot show as the picked one.
+    val pickedOnline = (chosen as? CoverPick.FromCatalogue)?.cover?.key
     val pickedFolder = (chosen as? CoverPick.FromFolder)?.uri
     // Where this grid sits inside the scrolling content. The rows measure against the grid, so without this their edges
     // would all start at the grid's top and the scroll would stop in the wrong place.
@@ -1582,13 +1585,13 @@ private fun CoverGrid(
                 row.forEach { item ->
                     when (item) {
                         is OnlineCover -> CoverTile(
-                            picked = item.catalogueId == pickedCatalogue,
+                            picked = item.key == pickedOnline,
                             onClick = {
-                                val same = item.catalogueId == pickedCatalogue
+                                val same = item.key == pickedOnline
                                 onChoose(if (same) null else CoverPick.FromCatalogue(item))
                             },
                             modifier = Modifier.weight(1f),
-                            picture = thumbs[item.catalogueId]?.let { bitmap -> { CoverBitmap(bitmap) } },
+                            picture = thumbs[item.key]?.let { bitmap -> { CoverBitmap(bitmap) } },
                             title = item.display,
                             meta = listOfNotNull(item.year?.toString(), item.service.label()).joinToString(" · "),
                         )
@@ -1611,7 +1614,7 @@ private fun CoverGrid(
         // What he picked, spelled out under the grid: the tiles carry only what tells two of them apart, and the other
         // name a catalogue lists belongs here, where it has a whole line and cannot be cut to "Na Honjaman Lev…".
         val pickedLine = when {
-            pickedCatalogue != null -> online.firstOrNull { it.catalogueId == pickedCatalogue }?.let { cover ->
+            pickedOnline != null -> online.firstOrNull { it.key == pickedOnline }?.let { cover ->
                 val head = listOfNotNull(cover.display, cover.year?.toString(), cover.service.label()).joinToString(" · ")
                 cover.alias?.let { head + " · " + numberedString(UiR.string.studio_cover_also, it) } ?: head
             }
@@ -1718,6 +1721,7 @@ private fun CoverService.label(): String = when (this) {
     CoverService.ANILIST -> "AniList"
     CoverService.MANGADEX -> "MangaDex"
     CoverService.KITSU -> "Kitsu"
+    CoverService.SHIKIMORI -> "Shikimori"
 }
 
 /** One question as the sentence it is; the strings carry the names, so a question never reads as a bare code. */

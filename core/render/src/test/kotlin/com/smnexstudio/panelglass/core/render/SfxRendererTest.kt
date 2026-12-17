@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.core.render
 import android.graphics.Bitmap
 import android.graphics.Color
 import com.smnexstudio.panelglass.core.model.Bubble
+import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.RegionKind
@@ -73,6 +74,23 @@ class SfxRendererTest {
         val angle = Math.toDegrees(atan2((f[1].y - f[0].y).toDouble(), (f[1].x - f[0].x).toDouble()))
         assertEquals(30.0, angle, 0.5)
         assertEquals(200f, (f[0].x + f[2].x) / 2f, 0.5f)
+    }
+
+    /**
+     * A preset names an Arabic display face. The faces it used to name were Latin and have left the app, so what has to
+     * hold now is that every preset draws Arabic in a family that can letter Arabic - not in the phone's sans, which is
+     * what a missing family would quietly fall back to.
+     */
+    @Test fun everyPresetDrawsArabicInAFaceThatCanLetterIt() {
+        StudioFonts.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        val b = sfx()
+        for (preset in SfxPreset.entries) {
+            val id = preset.apply(b.sfx!!, b, Lang.AR).style.fontId
+            val drawn = StudioFonts.entryFor(id, Lang.AR, FontRole.SFX)
+            assertTrue("$preset resolved to no face at all", drawn != null)
+            assertTrue("$preset draws Arabic in ${drawn!!.id}, which does not draw Arabic", "arabic" in drawn.scripts)
+            assertTrue("$preset resolved to ${drawn.id}, which cannot letter a page", StudioFonts.canLetter(drawn))
+        }
     }
 
     @Test fun presetsSetTheLookAndKeepThePlace() {

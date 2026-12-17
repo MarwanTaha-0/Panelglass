@@ -5,6 +5,7 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.util.Log
 import com.smnexstudio.panelglass.core.model.GlyphMask
+import com.smnexstudio.panelglass.core.model.RunLog
 import com.smnexstudio.panelglass.core.ocr.raster.Raster
 import java.nio.FloatBuffer
 import java.util.concurrent.locks.ReentrantLock
@@ -54,7 +55,14 @@ class LamaInpainter @Inject constructor(private val store: LamaStore) : Inpainte
         return lock.withLock {
             val started = System.nanoTime()
             runCatching { fill(crop, mask, b) }
-                .onSuccess { if (it) Log.i(TAG, "filled ${b[2] - b[0]}x${b[3] - b[1]} px in ${(System.nanoTime() - started) / 1_000_000} ms") }
+                .onSuccess {
+                    if (it) {
+                        val line = "filled ${b[2] - b[0]}x${b[3] - b[1]} px in ${(System.nanoTime() - started) / 1_000_000} ms"
+                        Log.i(TAG, line)
+                        // Where the settings screen can reach it: a fill is the heaviest thing a clean does.
+                        RunLog.add("LaMa $line")
+                    }
+                }
                 .onFailure { Log.w(TAG, "inpaint failed: ${it.javaClass.simpleName}") }
                 .getOrDefault(false)
         }

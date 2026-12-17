@@ -88,11 +88,38 @@ sealed class EngineFailure {
      * automatically: the user downloads it (one tap) before it is used. [tags] are ML Kit language tags.
      */
     @Serializable data class PackMissing(override val engine: EngineId, val tags: List<String>) : EngineFailure()
+    /**
+     * Every one of the user's own Custom AI keys refused this request. Carries each key's own reason, so the screen can
+     * say what happened to each of them instead of showing one provider's error as if it were the whole story.
+     */
+    @Serializable data class CustomKeysExhausted(
+        override val engine: EngineId,
+        val keys: List<KeyTrouble> = emptyList(),
+    ) : EngineFailure()
     @Serializable data class Unavailable(override val engine: EngineId, val reason: String = "") : EngineFailure() {
         /** HTTP 404: the provider does not know the model (retired, renamed, or not open to this key). */
         val isModelNotFound: Boolean get() = reason.startsWith("HTTP 404")
     }
 }
+
+/** One of the user's own keys and why it did not answer, for [EngineFailure.CustomKeysExhausted]. */
+@Serializable
+data class KeyTrouble(val label: String, val failure: EngineFailure)
+
+/**
+ * Whether the next Custom AI key may be tried after this failure.
+ *
+ * Only when the failure is about the key itself: a key the provider refuses, or a quota that is spent. Everything else
+ * fails closed - a busy provider, a connection that dropped, a request of ours the provider would not take, a retired
+ * model, a reply that could not be read - because the next key would fail in exactly the same way, and walking his keys
+ * would spend all of them on one bad day. A failure this list does not name switches nothing, so a status code added
+ * later cannot quietly start burning them.
+ */
+val EngineFailure.maySwitchKey: Boolean
+    get() = when (this) {
+        is EngineFailure.MissingKey, is EngineFailure.QuotaExceeded -> true
+        else -> false
+    }
 
 /** Why a call produced no reply. */
 @Serializable

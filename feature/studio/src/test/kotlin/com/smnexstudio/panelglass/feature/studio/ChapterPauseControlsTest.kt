@@ -42,7 +42,7 @@ class ChapterPauseControlsTest {
             TranslationCard(
                 engine = EngineId.QWEN15_LOCAL, src = Lang.JA, tgt = Lang.EN, pages = emptyList(),
                 run = ChapterRun(1, RunPhase.TRANSLATING, total = 2, batchOwned = batchOwned),
-                onTranslate = {}, onTranslateAgain = {}, onCancel = {}, onChangeEngine = {},
+                onTranslate = {}, onContinue = {}, onTranslateAgain = {}, onCancel = {}, onChangeEngine = {},
                 onAddKey = {}, onDownloadPacks = {}, onReview = {},
             )
         }

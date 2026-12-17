@@ -1241,6 +1241,9 @@ class StudioBatchRunner @Inject constructor(
         is EngineFailure.QuotaExceeded, is EngineFailure.RateLimited, is EngineFailure.ModelMissing,
         is EngineFailure.PackMissing,
         -> failure::class.simpleName.orEmpty()
+        // Every one of his own keys was tried: the record keeps how many, which is what says the batch cannot go on
+        // without a new key. The reader's row names each key and its own reason.
+        is EngineFailure.CustomKeysExhausted -> "CustomKeysExhausted(${failure.keys.size})"
     }
 
     /**

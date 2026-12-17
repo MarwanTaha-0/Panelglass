@@ -45,7 +45,7 @@
     <string name="qwen_backend_gpu_note">約 3 倍高速。約 3 GB の空きメモリが必要</string>
     <string name="qwen_backend_cpu_note">約 3 倍低速。メモリ使用量は大幅に少ない</string>
     <string name="set_cpu_threads">CPU スレッド</string>
-    <string name="set_cpu_threads_auto">自動</string>
+    <string name="set_cpu_threads_auto">未指定</string>
     <string name="set_cpu_threads_count">%1$d スレッド</string>
     <string name="set_cpu_threads_note">モデルが CPU で動くときだけ使います（Qwen を CPU に設定した場合、または GPU を読み込めなかった場合）。少ないほど熱くなりにくく、多いほど速くなります。</string>
 
@@ -137,11 +137,18 @@
     </plurals>
     <string name="key_models_hint">モデルの一覧はキーから読み込まれます</string>
     <string name="key_refresh">一覧を更新</string>
+    <string name="key_gemini_compat_note">OpenAI 互換エンドポイント経由の Gemini です。</string>
+    <string name="key_model_needed">先にモデル ID を入力してください</string>
+    <string name="key_test_note">テストは小さなリクエストを 1 回送り、少数のトークンを使います。</string>
+    <string name="key_test_ok">%1$s で応答しました</string>
+    <string name="key_test_running">テスト中…</string>
+    <string name="key_test">テスト</string>
     <string name="key_note">この端末に暗号化して保存されます。このキーを使うリクエストは %1$s に直接送られ、Panelglass が通信内容を見たり保存したりすることはありません。</string>
     <string name="key_remove">キーを削除</string>
     <string name="key_models_error_key">モデルを表示するには有効なキーを入力してください</string>
     <string name="key_models_error_network">%1$s に接続できず、モデルを取得できませんでした</string>
     <string name="key_models_error">モデルの一覧を取得できませんでした</string>
+    <string name="key_models_empty">このサーバーはモデルを返しませんでした</string>
 
     <string name="settings_title">設定</string>
     <string name="settings_translation_model">翻訳モデル</string>
@@ -477,6 +484,12 @@
     <string name="studio_role_dialogue">セリフ</string>
     <string name="studio_role_sfx">効果音</string>
     <string name="studio_role_caption">キャプション</string>
+    <string name="studio_font_already_local">この端末にあります</string>
+    <!-- What the font picker's row buttons say, with the family: the same word on every row says nothing. -->
+    <string name="cd_font_download">%1$s をダウンロード</string>
+    <string name="cd_font_delete">%1$s を削除</string>
+    <string name="font_download_uses_data">モバイルデータを使用します</string>
+    <string name="font_download_now">モバイルデータを使用</string>
     <string name="studio_font_removed">フォントは削除されました · %1$s を使用</string>
     <string name="studio_my_fonts">マイフォント</string>
     <string name="studio_font_filter_all">すべて</string>
@@ -776,11 +789,44 @@
     <string name="backup_confirm_action">復元</string>
     <string name="backup_note">バックアップは好きな場所に保存するファイルです。API キー、その他の設定、ダウンロードしたモデル、スタジオのファイルは含まれません。</string>
     <string name="backup_pick_folders">この端末でこれらのフォルダをもう一度選んでください：%1$s。</string>
+    <string name="backup_fonts_missing">このバックアップのフォント選択 %1$d 件がこの端末にありません。「バックアップのフォント」を開いてダウンロードするか、自動のままにしてください。</string>
+    <string name="backup_fonts_done">完了</string>
+    <string name="backup_fonts_retry">再試行</string>
+    <string name="backup_fonts_downloading">ダウンロード中…</string>
+    <string name="backup_fonts_ignore">無視</string>
+    <string name="backup_fonts_local_note">別の端末で追加されました。ファイルはバックアップに含まれません。「マイフォント」からもう一度追加してください。</string>
+    <string name="backup_fonts_local_name">あなたが追加したフォント</string>
+    <string name="backup_fonts_reader">リーダー</string>
+    <string name="backup_fonts_row_note">%1$s · %2$s</string>
+    <string name="backup_fonts_note">バックアップがこれらのフォントを指定していますが、この端末にはありません。ファミリーをダウンロードすれば再び使え、無視すればその種類のテキストはアプリ内蔵のフォントのままになります。</string>
+    <string name="backup_fonts_title">バックアップのフォント</string>
+    <string name="backup_fonts_row_sub">この端末で描けなかった選択です。あなたの返答待ちです</string>
+    <string name="backup_fonts_row">バックアップのフォント（%1$d）</string>
     <string name="set_engines_device">この端末で・無料</string>
     <string name="set_engines_cloud">クラウド・自分のキー</string>
     <string name="set_engine_gemini_sub">吹き出しを自分で読む</string>
     <string name="set_engine_custom_sub">自分の OpenAI 互換サーバー</string>
     <string name="set_engine_custom_note">OpenAI、DeepSeek、Groq、自宅サーバーで使えます。送るのは文字だけ：吹き出しはこの端末で読み取り、画像は送信しません。</string>
+    <string name="set_custom_add">キーを追加</string>
+    <string name="set_custom_full">Custom AI は最大 %1$d 個のキーを保存できます。追加するには 1 つ削除してください。</string>
+    <string name="set_custom_delete_title">%1$s を削除しますか？</string>
+    <string name="set_custom_delete_takes_over">%1$s が引き継ぎます。</string>
+    <string name="set_custom_delete_last">Custom AI のキーがなくなります。</string>
+    <string name="set_custom_delete_cd">%1$s を削除</string>
+    <string name="set_custom_auto">キーを自動で切り替える</string>
+    <string name="set_custom_auto_note">拒否されたキーや割り当てを使い切ったキーは、並び順の次のキーに切り替わり、ページはもう一度翻訳されます。サーバーが混雑しているときや接続が切れたときはキーを切り替えません。</string>
+    <string name="set_custom_auto_on_note">自動切り替えがオンです。使用中のキーは並び順の 1 番目のキーです。</string>
+    <string name="set_custom_pick_note">Custom AI が翻訳に使うキーを選びます。</string>
+    <string name="set_custom_order">並び順</string>
+    <string name="set_custom_order_note">自動切り替えはこの順に進み、1 番目のキーから試します。並び順が自動で変わることはありません。</string>
+    <string name="set_custom_move_up">%1$s を上へ</string>
+    <string name="set_custom_move_down">%1$s を下へ</string>
+    <string name="set_custom_in_use">使用中</string>
+    <string name="error_all_custom_keys">Custom AI のすべてのキーが失敗しました</string>
+    <string name="error_model_not_found_short">%1$s はこのモデルを提供していません</string>
+    <string name="error_limited_short">%1$s は回数制限中です</string>
+    <string name="error_busy_short">%1$s は混雑しています</string>
+    <string name="error_custom_more_keys">ほかに %1$d 個のキーが失敗しました</string>
     <string name="set_engine_local_missing">この端末で・%1$s のダウンロードが必要</string>
     <string name="set_engine_local_downloading">ダウンロード中・%1$d%%</string>
     <string name="set_ready">準備完了</string>
@@ -837,12 +883,23 @@
     <string name="set_export_folder_note">マンガごとに選べます</string>
     <string name="set_my_fonts">マイフォント</string>
     <string name="set_my_fonts_note">スタジオで自分のフォントを追加・管理します</string>
+    <string name="set_studio_help">ヘルプ</string>
+    <string name="set_share_log">実行ログを共有</string>
+    <string name="set_share_log_note">Studio の実行が書き残した最後の数行：各ページの所要時間、クリーンアップの内容、エンジンが読んだ文字。共有シートを開きます。</string>
+    <string name="set_share_log_empty">まだ記録がありません。先に Studio で章を実行してください。</string>
+    <string name="set_share_log_failed">ログを書き出せませんでした。</string>
     <string name="set_storage_uses">Panelglass の使用量</string>
     <string name="set_storage_free">この端末の空き %1$s</string>
     <string name="set_storage_breakdown">容量の内訳</string>
     <string name="set_storage_models">モデルと言語パック</string>
     <string name="set_storage_packs">言語パック：%1$d（約 %2$s）</string>
     <string name="set_storage_manga">マンガ：%1$d</string>
+    <string name="set_storage_fonts">フォント</string>
+    <string name="set_storage_fonts_sub">%1$d ファミリー · %2$s</string>
+    <string name="set_storage_fonts_title">この端末のフォント</string>
+    <string name="set_storage_fonts_leftover">未完了のダウンロード</string>
+    <string name="set_storage_fonts_note">ファミリーを削除するとそのファイルが消え、それを指定したフォント選択も消えます。アプリ内蔵のファミリーはアプリの一部で、ここには出ません。</string>
+    <string name="set_storage_fonts_delete_failed">%1$s を削除できませんでした。ファイルはまだ端末に残っています。</string>
     <string name="set_storage_delete_note">マンガを削除すると、ページ・翻訳・表紙が消えます。書き出したファイルは保存した場所に残ります。</string>
     <string name="set_browsing_title">閲覧データ</string>
     <string name="set_browsing_note">読んだページの Cookie、サイトのストレージ、キャッシュ、入力した内容 · %1$s</string>
@@ -1012,6 +1069,7 @@
     <string name="studio_gate_start_answers_note">上で外した章は実行されません。フォルダにあるものは、上で選んだもの以外は変わりません。</string>
     <string name="studio_retranslate_chapter">このチャプターを翻訳し直す</string>
     <string name="studio_retranslate_chapter_confirm">未編集の吹き出しだけを再翻訳しますか？編集済みの吹き出しと印はそのままです。確認済みのページもそのままです。</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · すべてのページを翻訳し直します</string>
     <string name="studio_retranslate_legacy_explain">この章は編集の記録を始める前に翻訳されました。既存の文章を残して空の吹き出しだけを翻訳するか、古い訳を置き換えてください。更新後の編集はどちらを選んでも残ります。</string>
     <string name="studio_retranslate_legacy_keep">古い文章を残して空欄だけ埋める</string>
     <string name="studio_retranslate_legacy_replace">古い訳を置き換える</string>
@@ -1253,4 +1311,5 @@
     <string name="studio_batch_pause_cost">%2$d ページで約 %1$s の待ち時間。</string>
     <string name="studio_cover_only_found">6 件のうち %1$d 件の表紙のみ見つかりました。</string>
     <string name="studio_retry_wait">%1$d 秒後に再試行</string>
+    <string name="studio_cover_anime">アニメ</string>
 </resources>

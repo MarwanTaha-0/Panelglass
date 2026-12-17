@@ -419,6 +419,7 @@ jobs:
           path: |
             **/build/test-results/testDebugUnitTest/**
             **/build/test-results/test/**
+            feature/settings/build/screenshots/settings-cpu-threads-ar.png
           if-no-files-found: warn
           retention-days: 14
 
@@ -573,9 +574,24 @@ jobs:
                 ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
                 --tests '*GateScreenshotTest*' \
                 --tests '*TranslateCardBatchScreenshotTest*' \
+                --tests '*FontPickerScreenshotTest*' \
                 --no-configuration-cache --stacktrace \
                 -Dorg.gradle.internal.repository.max.retries=10 \
                 -Dorg.gradle.internal.repository.initial.backoff=3000 > "$log" 2>&1 || drew=0
+            # The Backup page's list of fonts a restore could not use, Storage's font list, and the Settings pages
+            # themselves: every screen the pictures are the review of, drawn in every theme.
+            # SettingsStorageScreenshotTest draws the hub, About and the reader's cache rows, and its captures were never
+            # published, because the class ran only in the tests job and that job uploads reports rather than pictures.
+            if [ "$drew" = 1 ]; then
+              ./gradlew :feature:settings:testDebugUnitTest \
+                  ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
+                  --tests '*RestoredFontsScreenshotTest*' \
+                  --tests '*FontStorageScreenshotTest*' \
+                  --tests '*SettingsStorageScreenshotTest*' \
+                  --no-configuration-cache --stacktrace \
+                  -Dorg.gradle.internal.repository.max.retries=10 \
+                  -Dorg.gradle.internal.repository.initial.backoff=3000 > "$log" 2>&1 || drew=0
+            fi
             if [ "$drew" = 1 ]; then
               ./gradlew :feature:browser:testDebugUnitTest \
                   ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
@@ -611,11 +627,60 @@ jobs:
           path: |
             feature/studio/build/screenshots/
             feature/browser/build/screenshots/
+            feature/settings/build/screenshots/
           # Ignore, not error: when the draw never ran - a fetch that failed six times, say - there is nothing to upload
           # and that is already reported by the step above. An upload that fails on top of it adds a second red for the
           # same event, and the second one reads as "the pictures are missing" rather than "the draw never happened".
           if-no-files-found: ignore
           retention-days: 14
+
+  fonts:
+    # What it proves: every preview the app ships draws exactly the sentence its full pinned font draws, shaped with
+    # HarfBuzz, and the generator still reproduces those previews byte for byte from the files at the pinned commit.
+    # Nothing else runs either tool, so without this job the only proof that a preview is not a subset that fell back
+    # to the system font glyph by glyph is a step someone remembers to take by hand.
+    name: fonts (previews shape like their fonts, and regenerate byte for byte)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # 3.10, because that is the minor the shipped previews were generated under: the same fontTools on 3.12 makes
+      # the same shapes and different bytes, and this job's job is the bytes the app ships.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      # Pinned to the versions this pair of tools was proved on, so a release upstream cannot turn this job red on its
+      # own. Wheels only: a missing wheel fails here at once instead of building HarfBuzz from source on the runner.
+      # lxml is fontTools.subset's own dependency for a font whose glyphs are SVG documents (Blaka Ink's are), and
+      # without it the subset stops with "No module named 'lxml', required to subset SVG".
+      - name: Install the two tools' libraries
+        run: 'python3 -m pip install --only-binary=:all: fonttools==4.65.0 uharfbuzz==0.56.4 lxml==6.2.1'
+
+      # Both tools fetch the families the app does not ship from the pinned commit. A rate limit or a dropped
+      # connection is worth another attempt; a preview that does not shape like its font, or a generator that no longer
+      # reproduces the shipped bytes, is deterministic and is reported on the first attempt.
+      - name: The previews shape like their fonts, and regenerate byte for byte
+        run: |
+          set -uo pipefail
+          run() {
+            python3 "$@" > /tmp/fonts.log 2>&1
+            code=$?
+            cat /tmp/fonts.log
+            return $code
+          }
+          for attempt in 1 2 3; do
+            if run tools/fonts/build_catalogue.py --verify && run tools/fonts/check_previews.py; then
+              exit 0
+            fi
+            if ! grep -qiE "URLError|Temporary failure|Connection reset|timed out|status code 429|Remote end closed|SSL" /tmp/fonts.log; then
+              exit 1
+            fi
+            echo "attempt $attempt lost a fetch, not a preview: asking again"
+            sleep $((attempt * 20))
+          done
+          exit 1
 
   retry:
     # The three jobs above, by the ids in this file.

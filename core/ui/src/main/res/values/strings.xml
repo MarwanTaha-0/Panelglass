@@ -58,7 +58,7 @@
     <string name="qwen_backend_gpu_note">About 3× faster; needs about 3 GB of free memory</string>
     <string name="qwen_backend_cpu_note">About 3× slower; needs much less memory</string>
     <string name="set_cpu_threads">CPU threads</string>
-    <string name="set_cpu_threads_auto">Automatic</string>
+    <string name="set_cpu_threads_auto">Not specified</string>
     <string name="set_cpu_threads_count">%1$d threads</string>
     <string name="set_cpu_threads_note">Used only while the model runs on the CPU: Qwen set to CPU, or a GPU that could not load. Fewer threads run cooler; more run faster.</string>
 
@@ -188,11 +188,18 @@
     </plurals>
     <string name="key_models_hint">Model list loads from your key</string>
     <string name="key_refresh">Refresh list</string>
+    <string name="key_gemini_compat_note">Gemini through its OpenAI-compatible endpoint.</string>
+    <string name="key_model_needed">Type a model id first</string>
+    <string name="key_test_note">Test sends one small request and uses a few tokens.</string>
+    <string name="key_test_ok">Works, in %1$s</string>
+    <string name="key_test_running">Testing…</string>
+    <string name="key_test">Test</string>
     <string name="key_note">Stored encrypted on this device. Requests using this key go straight to %1$s — Panelglass never sees or stores your traffic.</string>
     <string name="key_remove">Remove key</string>
     <string name="key_models_error_key">Enter a valid key to list models</string>
     <string name="key_models_error_network">Could not reach %1$s to list models</string>
     <string name="key_models_error">Could not list models</string>
+    <string name="key_models_empty">This server returned no models</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
@@ -552,6 +559,12 @@
     <string name="studio_role_dialogue">Dialogue</string>
     <string name="studio_role_sfx">Sound effects</string>
     <string name="studio_role_caption">Captions</string>
+    <string name="studio_font_already_local">On this device</string>
+    <!-- What the font picker's row buttons say, with the family: the same word on every row says nothing. -->
+    <string name="cd_font_download">Download %1$s</string>
+    <string name="cd_font_delete">Delete %1$s</string>
+    <string name="font_download_uses_data">Uses mobile data</string>
+    <string name="font_download_now">Use mobile data</string>
     <string name="studio_font_removed">Font removed · using %1$s</string>
     <string name="studio_my_fonts">My fonts</string>
     <string name="studio_font_filter_all">All</string>
@@ -861,11 +874,44 @@
     <string name="backup_confirm_action">Restore</string>
     <string name="backup_note">A backup is a file you keep wherever you choose. It never holds API keys, other settings, downloaded models or Studio files.</string>
     <string name="backup_pick_folders">Pick these folders again on this phone: %1$s.</string>
+    <string name="backup_fonts_missing">%1$d font choices in this backup are not on this phone. Open “Fonts from your backup” to download them, or keep Auto.</string>
+    <string name="backup_fonts_done">Done</string>
+    <string name="backup_fonts_retry">Try again</string>
+    <string name="backup_fonts_downloading">Downloading…</string>
+    <string name="backup_fonts_ignore">Ignore</string>
+    <string name="backup_fonts_local_note">Added on the other phone; its file is not in the backup. Add it again from My fonts.</string>
+    <string name="backup_fonts_local_name">A font you added</string>
+    <string name="backup_fonts_reader">Reader</string>
+    <string name="backup_fonts_row_note">%1$s · %2$s</string>
+    <string name="backup_fonts_note">The backup named these fonts, and this phone does not have them. Download a family to use it again, or ignore it and that kind of text stays on the font the app ships.</string>
+    <string name="backup_fonts_title">Fonts from your backup</string>
+    <string name="backup_fonts_row_sub">Choices this phone could not draw, waiting for your answer</string>
+    <string name="backup_fonts_row">Fonts from your backup (%1$d)</string>
     <string name="set_engines_device">On this phone · free</string>
     <string name="set_engines_cloud">Cloud · your own key</string>
     <string name="set_engine_gemini_sub">Reads the bubbles itself</string>
     <string name="set_engine_custom_sub">Your own OpenAI-compatible server</string>
     <string name="set_engine_custom_note">Works with OpenAI, DeepSeek, Groq or a home server. Text only: the bubbles are read on this phone, no image is sent.</string>
+    <string name="set_custom_add">Add a key</string>
+    <string name="set_custom_full">Custom AI holds up to %1$d keys. Delete one to add another.</string>
+    <string name="set_custom_delete_title">Delete %1$s?</string>
+    <string name="set_custom_delete_takes_over">%1$s takes over.</string>
+    <string name="set_custom_delete_last">No key will be left for Custom AI.</string>
+    <string name="set_custom_delete_cd">Delete %1$s</string>
+    <string name="set_custom_auto">Switch keys automatically</string>
+    <string name="set_custom_auto_note">A key that is refused, or whose quota is spent, hands over to the next key in your order and the page is translated again. A busy server or a dropped connection never switches keys.</string>
+    <string name="set_custom_auto_on_note">Auto-switch is on: the key in use is the first one in your order.</string>
+    <string name="set_custom_pick_note">Pick the key Custom AI translates with.</string>
+    <string name="set_custom_order">Order</string>
+    <string name="set_custom_order_note">Auto-switch follows this order, first key first. Your order never rearranges itself.</string>
+    <string name="set_custom_move_up">Move %1$s up</string>
+    <string name="set_custom_move_down">Move %1$s down</string>
+    <string name="set_custom_in_use">In use</string>
+    <string name="error_all_custom_keys">Every Custom AI key failed</string>
+    <string name="error_model_not_found_short">%1$s does not offer this model</string>
+    <string name="error_limited_short">%1$s is rate limited</string>
+    <string name="error_busy_short">%1$s is busy</string>
+    <string name="error_custom_more_keys">and %1$d more keys failed</string>
     <string name="set_engine_local_missing">On this phone · %1$s to download</string>
     <string name="set_engine_local_downloading">Downloading · %1$d%%</string>
     <string name="set_ready">Ready</string>
@@ -983,12 +1029,23 @@
     <string name="set_save_format_note">How a finished chapter is written into the Mihon library: a folder of images, or one archive (CBZ or ZIP, which Mihon opens the same way). New batches use this, and the Studio\'s own export picks its format each time it runs.</string>
     <string name="set_my_fonts">My fonts</string>
     <string name="set_my_fonts_note">Add your own fonts and manage them in the Studio</string>
+    <string name="set_studio_help">Help</string>
+    <string name="set_share_log">Share the run’s log</string>
+    <string name="set_share_log_note">The last lines a Studio run wrote: how long each page took, what the cleanup did, and what the engine read. Opens the share sheet.</string>
+    <string name="set_share_log_empty">Nothing recorded yet: run a chapter in the Studio first.</string>
+    <string name="set_share_log_failed">The log could not be written.</string>
     <string name="set_storage_uses">Panelglass uses</string>
     <string name="set_storage_free">%1$s free on this phone</string>
     <string name="set_storage_breakdown">What takes the space</string>
     <string name="set_storage_models">Models &amp; language packs</string>
     <string name="set_storage_packs">Language packs: %1$d (about %2$s)</string>
     <string name="set_storage_manga">Manga: %1$d</string>
+    <string name="set_storage_fonts">Fonts</string>
+    <string name="set_storage_fonts_sub">%1$d families · %2$s</string>
+    <string name="set_storage_fonts_title">Fonts on this phone</string>
+    <string name="set_storage_fonts_leftover">An unfinished download</string>
+    <string name="set_storage_fonts_note">Deleting a family removes its files and clears any font choice that names it. The families the app ships are part of the app, not here.</string>
+    <string name="set_storage_fonts_delete_failed">Could not delete %1$s; its files are still on the phone.</string>
     <string name="set_storage_delete_note">Deleting a manga removes its pages, translations and cover. Exported files stay where you saved them.</string>
     <string name="set_browsing_title">Browsing data</string>
     <string name="set_browsing_note">Cookies, site storage, cache and what you typed into the pages you read · %1$s</string>
@@ -1216,6 +1273,7 @@
     <string name="studio_gate_start_answers_note">The chapters left out above do not run. Nothing already in the folder changes except what you chose above.</string>
     <string name="studio_retranslate_chapter">Re-translate this chapter</string>
     <string name="studio_retranslate_chapter_confirm">Re-translate only bubbles you haven’t edited? Edited bubbles stay unchanged and marked as edited. Reviewed pages stay reviewed.</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · every page is translated again</string>
     <string name="studio_retranslate_legacy_explain">This chapter was translated before edits were tracked. Keep the text already there and translate only empty bubbles, or replace the old translations. Edits made since the update are kept either way.</string>
     <string name="studio_retranslate_legacy_keep">Keep old text and fill blanks</string>
     <string name="studio_retranslate_legacy_replace">Replace old translations</string>
@@ -1316,4 +1374,5 @@
     <string name="studio_batch_pause_cost">About %1$s of pauses across %2$d pages.</string>
     <string name="studio_cover_only_found">Only %1$d of six covers were found.</string>
     <string name="studio_retry_wait">Trying again in %1$d s</string>
+    <string name="studio_cover_anime">Anime</string>
 </resources>

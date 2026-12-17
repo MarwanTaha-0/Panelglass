@@ -47,9 +47,9 @@
     <string name="qwen_backend_gpu_note">أسرع بنحو 3 مرات؛ يحتاج إلى نحو 3 غيغابايت من الذاكرة الحرة</string>
     <string name="qwen_backend_cpu_note">أبطأ بنحو 3 مرات؛ يحتاج إلى ذاكرة أقل بكثير</string>
     <string name="set_cpu_threads">أنوية المعالج</string>
-    <string name="set_cpu_threads_auto">تلقائي</string>
+    <string name="set_cpu_threads_auto">غير محدد</string>
     <string name="set_cpu_threads_count">%1$d أنوية</string>
-    <string name="set_cpu_threads_note">يُستخدم فقط عندما يعمل النموذج على المعالج (CPU): Qwen مضبوط على CPU، أو وحدة رسومات لم تُحمَّل. الأنوية الأقل أبرد، والأكثر أسرع.</string>
+    <string name="set_cpu_threads_note">يُطبَّق هذا العدد فقط عندما يعمل النموذج على المعالج (CPU)، سواء اخترته أنت أو عاد التطبيق إليه لأن النموذج لم يعمل على معالج الرسومات. الأنوية الأقل تقلل السخونة، والأكثر قد تسرّع الترجمة.</string>
 
     <string name="library_subtitle">قائمة قراءتك</string>
     <string name="library_search">ابحث عن موقع أو أدخِل عنوان URL</string>
@@ -163,11 +163,18 @@
     </plurals>
     <string name="key_models_hint">تُحمَّل قائمة النماذج من مفتاحك</string>
     <string name="key_refresh">تحديث القائمة</string>
+    <string name="key_gemini_compat_note">Gemini عبر نقطة النهاية المتوافقة مع OpenAI.</string>
+    <string name="key_model_needed">اكتب معرّف طراز أولًا</string>
+    <string name="key_test_note">يرسل الاختبار طلبًا صغيرًا واحدًا ويستهلك بضع وحدات.</string>
+    <string name="key_test_ok">يعمل، في %1$s</string>
+    <string name="key_test_running">جارٍ الاختبار…</string>
+    <string name="key_test">اختبار</string>
     <string name="key_note">يُحفظ مشفّرًا على هذا الجهاز. تُرسَل الطلبات التي تستخدم هذا المفتاح مباشرةً إلى %1$s، ولا يطّلع Panelglass على بياناتك أو يخزّنها أبدًا.</string>
     <string name="key_remove">إزالة المفتاح</string>
     <string name="key_models_error_key">أدخِل مفتاحًا صالحًا لعرض النماذج</string>
     <string name="key_models_error_network">تعذّر الاتصال بـ %1$s لعرض النماذج</string>
     <string name="key_models_error">تعذّر عرض النماذج</string>
+    <string name="key_models_empty">لم يُرجع هذا الخادم أي طراز</string>
 
     <string name="settings_title">الإعدادات</string>
     <string name="settings_translation_model">نموذج الترجمة</string>
@@ -537,6 +544,12 @@
     <string name="studio_role_dialogue">الحوار</string>
     <string name="studio_role_sfx">المؤثرات الصوتية</string>
     <string name="studio_role_caption">التعليقات</string>
+    <string name="studio_font_already_local">موجود عندك</string>
+    <!-- What the font picker's row buttons say, with the family: the same word on every row says nothing. -->
+    <string name="cd_font_download">تنزيل %1$s</string>
+    <string name="cd_font_delete">حذف %1$s</string>
+    <string name="font_download_uses_data">يستخدم بيانات الهاتف</string>
+    <string name="font_download_now">استخدام بيانات الهاتف</string>
     <string name="studio_font_removed">حُذف الخط · يُستخدم %1$s</string>
     <string name="studio_my_fonts">خطوطي</string>
     <string name="studio_font_filter_all">الكل</string>
@@ -874,11 +887,44 @@
     <string name="backup_confirm_action">استعادة</string>
     <string name="backup_note">النسخة الاحتياطية ملف تحتفظ به أينما شئت. لا تحتوي أبدًا على مفاتيح API أو إعدادات أخرى أو نماذج منزّلة أو ملفات الاستوديو.</string>
     <string name="backup_pick_folders">اختر هذه المجلدات مرة أخرى على هذا الهاتف: %1$s.</string>
+    <string name="backup_fonts_missing">%1$d من اختيارات الخطوط في هذه النسخة الاحتياطية غير موجودة على هذا الهاتف. افتح «خطوط من نسختك الاحتياطية» لتنزيلها أو لتبقى تلقائي.</string>
+    <string name="backup_fonts_done">تم</string>
+    <string name="backup_fonts_retry">حاول مرة أخرى</string>
+    <string name="backup_fonts_downloading">جارٍ التنزيل…</string>
+    <string name="backup_fonts_ignore">تجاهل</string>
+    <string name="backup_fonts_local_note">أُضيف على الهاتف الآخر؛ ملفه ليس في النسخة الاحتياطية. أضفه مرة أخرى من «خطوطي».</string>
+    <string name="backup_fonts_local_name">خط أضفته أنت</string>
+    <string name="backup_fonts_reader">القراءة</string>
+    <string name="backup_fonts_row_note">%1$s · %2$s</string>
+    <string name="backup_fonts_note">النسخة الاحتياطية سمّت هذه الخطوط، وهذا الهاتف لا يملكها. نزّل العائلة لتستخدمها مرة أخرى، أو تجاهلها فيبقى هذا النوع من النص على الخط الذي يأتي مع التطبيق.</string>
+    <string name="backup_fonts_title">خطوط من نسختك الاحتياطية</string>
+    <string name="backup_fonts_row_sub">اختيارات لم يستطع هذا الهاتف رسمها، بانتظار قرارك</string>
+    <string name="backup_fonts_row">خطوط من نسختك الاحتياطية (%1$d)</string>
     <string name="set_engines_device">على هذا الهاتف · مجانًا</string>
     <string name="set_engines_cloud">السحابة · مفتاحك الخاص</string>
     <string name="set_engine_gemini_sub">يقرأ الفقاعات بنفسه</string>
     <string name="set_engine_custom_sub">خادمك المتوافق مع OpenAI</string>
     <string name="set_engine_custom_note">يعمل مع OpenAI وDeepSeek وGroq أو خادم منزلي. نص فقط: تُقرأ الفقاعات على هذا الهاتف ولا تُرسل أي صورة.</string>
+    <string name="set_custom_add">إضافة مفتاح</string>
+    <string name="set_custom_full">يستوعب Custom AI حتى %1$d مفتاحًا. احذف واحدًا لإضافة غيره.</string>
+    <string name="set_custom_delete_title">حذف %1$s؟</string>
+    <string name="set_custom_delete_takes_over">سينتقل الاستخدام إلى %1$s.</string>
+    <string name="set_custom_delete_last">لن يبقى أي مفتاح لـ Custom AI.</string>
+    <string name="set_custom_delete_cd">حذف %1$s</string>
+    <string name="set_custom_auto">تبديل المفاتيح تلقائيًا</string>
+    <string name="set_custom_auto_note">المفتاح المرفوض أو المنتهي رصيده ينتقل إلى المفتاح التالي في ترتيبك ويُترجم الصفحة مرة أخرى. الخادم المشغول أو انقطاع الاتصال لا يبدّل المفاتيح.</string>
+    <string name="set_custom_auto_on_note">التبديل التلقائي مفعّل: المفتاح المستخدم هو الأول في ترتيبك.</string>
+    <string name="set_custom_pick_note">اختر المفتاح الذي يترجم به Custom AI.</string>
+    <string name="set_custom_order">الترتيب</string>
+    <string name="set_custom_order_note">يتبع التبديل التلقائي هذا الترتيب، الأول أولًا. ترتيبك لا يعيد ترتيب نفسه.</string>
+    <string name="set_custom_move_up">نقل %1$s لأعلى</string>
+    <string name="set_custom_move_down">نقل %1$s لأسفل</string>
+    <string name="set_custom_in_use">قيد الاستخدام</string>
+    <string name="error_all_custom_keys">فشلت كل مفاتيح Custom AI</string>
+    <string name="error_model_not_found_short">%1$s لا يوفّر هذا الطراز</string>
+    <string name="error_limited_short">%1$s محدود المعدل</string>
+    <string name="error_busy_short">%1$s مشغول</string>
+    <string name="error_custom_more_keys">وفشلت %1$d مفاتيح أخرى</string>
     <string name="set_engine_local_missing">على هذا الهاتف · %1$s للتنزيل</string>
     <string name="set_engine_local_downloading">جارٍ التنزيل · %1$d%%</string>
     <string name="set_ready">جاهز</string>
@@ -943,12 +989,23 @@
     <string name="set_export_folder_note">يمكن لكل مانغا اختيار مجلدها</string>
     <string name="set_my_fonts">خطوطي</string>
     <string name="set_my_fonts_note">أضف خطوطك وأدِرها في الاستوديو</string>
+    <string name="set_studio_help">مساعدة</string>
+    <string name="set_share_log">شارك سجل التشغيل</string>
+    <string name="set_share_log_note">آخر الأسطر التي كتبها تشغيل في الاستوديو: كم أخذت كل صفحة، وماذا فعل التنظيف، وماذا قرأ المحرك. يفتح قائمة المشاركة.</string>
+    <string name="set_share_log_empty">لا شيء مسجّل بعد: شغّل فصلاً في الاستوديو أولاً.</string>
+    <string name="set_share_log_failed">لم يتم كتابة السجل.</string>
     <string name="set_storage_uses">يستخدم Panelglass</string>
     <string name="set_storage_free">%1$s متاحة على هذا الهاتف</string>
     <string name="set_storage_breakdown">ما الذي يشغل المساحة</string>
     <string name="set_storage_models">النماذج وحزم اللغات</string>
     <string name="set_storage_packs">حزم اللغات: %1$d (نحو %2$s)</string>
     <string name="set_storage_manga">المانغا: %1$d</string>
+    <string name="set_storage_fonts">الخطوط</string>
+    <string name="set_storage_fonts_sub">%1$d عائلة · %2$s</string>
+    <string name="set_storage_fonts_title">الخطوط على هذا الهاتف</string>
+    <string name="set_storage_fonts_leftover">تنزيل لم يكتمل</string>
+    <string name="set_storage_fonts_note">حذف عائلة يزيل ملفاتها ويمسح أي اختيار خط يسميها. العائلات التي تأتي مع التطبيق جزء من التطبيق وليست هنا.</string>
+    <string name="set_storage_fonts_delete_failed">تعذّر حذف %1$s؛ ملفاته ما زالت على الهاتف.</string>
     <string name="set_storage_delete_note">حذف مانغا يزيل صفحاتها وترجماتها وغلافها. تبقى الملفات المصدّرة حيث حفظتها.</string>
     <string name="set_browsing_title">بيانات التصفح</string>
     <string name="set_browsing_note">الكوكيز وتخزين المواقع والكاش وما يُحفظ من إدخالاتك في الصفحات التي تقرأها · %1$s</string>
@@ -1142,6 +1199,7 @@
     <string name="studio_gate_start_answers_note">الفصول اللي سايبها فوق مش هتشتغل. ومفيش حاجة موجودة في المجلد هتتغيّر غير اللي اخترته فوق.</string>
     <string name="studio_retranslate_chapter">ترجم الفصل ده تاني</string>
     <string name="studio_retranslate_chapter_confirm">نعيد ترجمة الفقاعات اللي ما عدّلتهاش بس؟ الفقاعات اللي عدّلتها هتفضل زي ما هي ومتعلّمة كمعدّلة، والصفحات اللي راجعتها هتفضل متراجعة.</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · تُترجَم كل صفحة من الفصل مرة أخرى</string>
     <string name="studio_retranslate_legacy_explain">الفصل ده اترجم قبل ما التطبيق يسجّل تعديلاتك. خليك على النص الموجود وترجم الفقاعات الفاضية بس، أو استبدل الترجمات القديمة. أي تعديل عملته بعد التحديث هيفضل زي ما هو في الحالتين.</string>
     <string name="studio_retranslate_legacy_keep">خلي النص القديم واملأ الفاضي</string>
     <string name="studio_retranslate_legacy_replace">استبدل الترجمات القديمة</string>
@@ -1408,4 +1466,5 @@
     <string name="studio_batch_pause_cost">نحو %1$s من الوقفات على مدى %2$d صفحة.</string>
     <string name="studio_cover_only_found">لم يُعثر إلا على %1$d من ستة أغلفة.</string>
     <string name="studio_retry_wait">هيحاول تاني بعد %1$d ثانية</string>
+    <string name="studio_cover_anime">أنمي</string>
 </resources>

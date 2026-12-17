@@ -36,19 +36,38 @@ abstract class LlmEngine(
     /** Provider host used for the pre-warm TLS handshake. */
     protected abstract val warmUrl: String
 
+    /**
+     * What one attempt needs from the settings and the key store: the key, and - for a provider whose address and model
+     * the user names himself - the address and model that go with that key.
+     */
+    data class Credential(val key: String, val baseUrl: String = "", val model: String = "")
+
+    /** The credential to try next, or null when this provider has nothing to try with. */
+    protected open suspend fun credential(): Credential? = keys.get(id)?.let { Credential(it) }
+
     /** One call. [maxOutputTokens] caps the reply ([LlmContract.outputBudget]): the provider bills what it writes. */
-    protected abstract suspend fun complete(apiKey: String, system: String, turns: List<Turn>, maxOutputTokens: Int): String
+    protected abstract suspend fun complete(c: Credential, system: String, turns: List<Turn>, maxOutputTokens: Int): String
 
     override suspend fun translate(req: TranslateRequest): List<TranslatedItem> {
         if (req.items.isEmpty()) return emptyList()
+        val c = credential() ?: throw EngineException(EngineFailure.MissingKey(id))
+        return translateOnce(req, c)
+    }
+
+    /**
+     * One attempt with one credential, from the prompt to the checked reply.
+     *
+     * A provider that walks several of the user's keys repeats this for the same [req], which is what makes a key that
+     * dies mid-run cost the page's next key and not the page itself.
+     */
+    protected suspend fun translateOnce(req: TranslateRequest, c: Credential): List<TranslatedItem> {
         // Every reply passes the same check the on-device prompt makes: a line that repeats the source, or holds a
         // writing system the target cannot use, is not lettered into a bubble.
-        return TextCheck.tidy(ask(req), req)
+        return TextCheck.tidy(ask(req, c), req)
     }
 
     /** The reply as the provider wrote it: one call, and at most one repair when it does not match the contract. */
-    private suspend fun ask(req: TranslateRequest): List<TranslatedItem> {
-        val key = keys.get(id) ?: throw EngineException(EngineFailure.MissingKey(id))
+    private suspend fun ask(req: TranslateRequest, c: Credential): List<TranslatedItem> {
         val system = LlmContract.systemPrompt(req)
         val montage = if (acceptsImages) req.sfxMontage else null
         val crops = if (acceptsImages) req.readImages.entries.sortedBy { it.key }.map { "Item ${it.key}" to it.value } else emptyList()
@@ -57,7 +76,7 @@ abstract class LlmEngine(
         )
         val turns = mutableListOf(Turn("user", payload, montage, crops))
         val budget = LlmContract.outputBudget(req.items.size)
-        val first = complete(key, system, turns, budget)
+        val first = complete(c, system, turns, budget)
         return try {
             LlmContract.parse(id, first, req.items)
         } catch (e: EngineException) {
@@ -83,7 +102,7 @@ abstract class LlmEngine(
                 ),
                 montage, crops.filter { (label, _) -> label.removePrefix("Item ").toIntOrNull() in missingIds },
             ))
-            val rest = LlmContract.parse(id, complete(key, system, again, LlmContract.outputBudget(missing.size)), missing)
+            val rest = LlmContract.parse(id, complete(c, system, again, LlmContract.outputBudget(missing.size)), missing)
                 .associateBy { it.i }
             req.items.map { kept[it.i] ?: rest.getValue(it.i) }
         }

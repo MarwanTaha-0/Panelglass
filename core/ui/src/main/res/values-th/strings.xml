@@ -45,7 +45,7 @@
     <string name="qwen_backend_gpu_note">เร็วกว่าประมาณ 3 เท่า ต้องมีหน่วยความจำว่างราว 3 GB</string>
     <string name="qwen_backend_cpu_note">ช้ากว่าประมาณ 3 เท่า ใช้หน่วยความจำน้อยกว่ามาก</string>
     <string name="set_cpu_threads">เธรด CPU</string>
-    <string name="set_cpu_threads_auto">อัตโนมัติ</string>
+    <string name="set_cpu_threads_auto">ไม่ได้ระบุ</string>
     <string name="set_cpu_threads_count">%1$d เธรด</string>
     <string name="set_cpu_threads_note">ใช้เฉพาะเมื่อโมเดลทำงานบน CPU: ตั้ง Qwen เป็น CPU หรือ GPU โหลดไม่สำเร็จ เธรดน้อยเครื่องเย็นกว่า เธรดมากเร็วกว่า</string>
 
@@ -137,11 +137,18 @@
     </plurals>
     <string name="key_models_hint">รายการโมเดลจะโหลดจากคีย์ของคุณ</string>
     <string name="key_refresh">รีเฟรชรายการ</string>
+    <string name="key_gemini_compat_note">Gemini ผ่านปลายทางที่เข้ากันได้กับ OpenAI</string>
+    <string name="key_model_needed">พิมพ์รหัสโมเดลก่อน</string>
+    <string name="key_test_note">การทดสอบส่งคำขอเล็ก ๆ หนึ่งครั้งและใช้โทเคนเล็กน้อย</string>
+    <string name="key_test_ok">ใช้ได้ ใน %1$s</string>
+    <string name="key_test_running">กำลังทดสอบ…</string>
+    <string name="key_test">ทดสอบ</string>
     <string name="key_note">จัดเก็บแบบเข้ารหัสไว้ในอุปกรณ์นี้ คำขอที่ใช้คีย์นี้จะส่งตรงไปยัง %1$s โดย Panelglass ไม่เคยเห็นหรือจัดเก็บการรับส่งข้อมูลของคุณ</string>
     <string name="key_remove">นำคีย์ออก</string>
     <string name="key_models_error_key">ป้อนคีย์ที่ถูกต้องเพื่อดูรายการโมเดล</string>
     <string name="key_models_error_network">เชื่อมต่อ %1$s เพื่อดูรายการโมเดลไม่ได้</string>
     <string name="key_models_error">ดูรายการโมเดลไม่ได้</string>
+    <string name="key_models_empty">เซิร์ฟเวอร์นี้ไม่ได้ส่งรายการโมเดลกลับมา</string>
 
     <string name="settings_title">การตั้งค่า</string>
     <string name="settings_translation_model">โมเดลการแปล</string>
@@ -477,6 +484,12 @@
     <string name="studio_role_dialogue">บทพูด</string>
     <string name="studio_role_sfx">เสียงประกอบ</string>
     <string name="studio_role_caption">คำบรรยาย</string>
+    <string name="studio_font_already_local">มีอยู่ในอุปกรณ์นี้แล้ว</string>
+    <!-- What the font picker's row buttons say, with the family: the same word on every row says nothing. -->
+    <string name="cd_font_download">ดาวน์โหลด %1$s</string>
+    <string name="cd_font_delete">ลบ %1$s</string>
+    <string name="font_download_uses_data">ใช้ข้อมูลมือถือ</string>
+    <string name="font_download_now">ใช้ข้อมูลมือถือ</string>
     <string name="studio_font_removed">ลบแบบอักษรแล้ว · ใช้ %1$s แทน</string>
     <string name="studio_my_fonts">แบบอักษรของฉัน</string>
     <string name="studio_font_filter_all">ทั้งหมด</string>
@@ -776,11 +789,44 @@
     <string name="backup_confirm_action">กู้คืน</string>
     <string name="backup_note">ไฟล์สำรองคือไฟล์ที่คุณเก็บไว้ที่ใดก็ได้ ไฟล์นี้ไม่มีคีย์ API การตั้งค่าอื่น โมเดลที่ดาวน์โหลด หรือไฟล์ของสตูดิโอ</string>
     <string name="backup_pick_folders">เลือกโฟลเดอร์เหล่านี้ใหม่บนมือถือเครื่องนี้: %1$s</string>
+    <string name="backup_fonts_missing">มี %1$d ตัวเลือกแบบอักษรในไฟล์สำรองนี้ที่ไม่มีในเครื่องนี้ เปิด «แบบอักษรจากไฟล์สำรองของคุณ» เพื่อดาวน์โหลด หรือเก็บเป็นอัตโนมัติ</string>
+    <string name="backup_fonts_done">เสร็จ</string>
+    <string name="backup_fonts_retry">ลองอีกครั้ง</string>
+    <string name="backup_fonts_downloading">กำลังดาวน์โหลด…</string>
+    <string name="backup_fonts_ignore">เพิกเฉย</string>
+    <string name="backup_fonts_local_note">เพิ่มบนอีกเครื่อง ไฟล์ไม่ได้อยู่ในไฟล์สำรอง เพิ่มอีกครั้งจาก «แบบอักษรของฉัน»</string>
+    <string name="backup_fonts_local_name">แบบอักษรที่คุณเพิ่ม</string>
+    <string name="backup_fonts_reader">หน้าอ่าน</string>
+    <string name="backup_fonts_row_note">%1$s · %2$s</string>
+    <string name="backup_fonts_note">ไฟล์สำรองระบุแบบอักษรเหล่านี้ แต่เครื่องนี้ไม่มี ดาวน์โหลดตระกูลหนึ่งเพื่อใช้อีกครั้ง หรือเพิกเฉยแล้วข้อความชนิดนั้นจะใช้แบบอักษรที่มากับแอป</string>
+    <string name="backup_fonts_title">แบบอักษรจากไฟล์สำรองของคุณ</string>
+    <string name="backup_fonts_row_sub">ตัวเลือกที่เครื่องนี้วาดไม่ได้ กำลังรอคำตอบของคุณ</string>
+    <string name="backup_fonts_row">แบบอักษรจากไฟล์สำรองของคุณ (%1$d)</string>
     <string name="set_engines_device">บนโทรศัพท์นี้ · ฟรี</string>
     <string name="set_engines_cloud">คลาวด์ · คีย์ของคุณเอง</string>
     <string name="set_engine_gemini_sub">อ่านบอลลูนเองได้</string>
     <string name="set_engine_custom_sub">เซิร์ฟเวอร์ที่รองรับ OpenAI ของคุณเอง</string>
     <string name="set_engine_custom_note">ใช้ได้กับ OpenAI, DeepSeek, Groq หรือเซิร์ฟเวอร์ที่บ้าน ส่งเฉพาะข้อความ: อ่านบอลลูนบนโทรศัพท์นี้ ไม่ส่งรูปภาพใด ๆ</string>
+    <string name="set_custom_add">เพิ่มคีย์</string>
+    <string name="set_custom_full">Custom AI เก็บคีย์ได้สูงสุด %1$d คีย์ ลบหนึ่งคีย์เพื่อเพิ่มคีย์ใหม่</string>
+    <string name="set_custom_delete_title">ลบ %1$s?</string>
+    <string name="set_custom_delete_takes_over">%1$s จะถูกใช้แทน</string>
+    <string name="set_custom_delete_last">Custom AI จะไม่เหลือคีย์เลย</string>
+    <string name="set_custom_delete_cd">ลบ %1$s</string>
+    <string name="set_custom_auto">สลับคีย์อัตโนมัติ</string>
+    <string name="set_custom_auto_note">คีย์ที่ถูกปฏิเสธหรือโควตาหมดจะส่งต่อไปยังคีย์ถัดไปตามลำดับของคุณและแปลหน้านั้นใหม่ เซิร์ฟเวอร์ไม่ว่างหรือการเชื่อมต่อขาดจะไม่สลับคีย์</string>
+    <string name="set_custom_auto_on_note">สลับอัตโนมัติเปิดอยู่: คีย์ที่ใช้คือคีย์แรกในลำดับของคุณ</string>
+    <string name="set_custom_pick_note">เลือกคีย์ที่ Custom AI ใช้แปล</string>
+    <string name="set_custom_order">ลำดับ</string>
+    <string name="set_custom_order_note">การสลับอัตโนมัติเป็นไปตามลำดับนี้ เริ่มที่คีย์แรก ลำดับของคุณจะไม่เรียงใหม่เอง</string>
+    <string name="set_custom_move_up">เลื่อน %1$s ขึ้น</string>
+    <string name="set_custom_move_down">เลื่อน %1$s ลง</string>
+    <string name="set_custom_in_use">กำลังใช้</string>
+    <string name="error_all_custom_keys">คีย์ Custom AI ทุกคีย์ล้มเหลว</string>
+    <string name="error_model_not_found_short">%1$s ไม่มีโมเดลนี้</string>
+    <string name="error_limited_short">%1$s ถูกจำกัดจำนวนครั้ง</string>
+    <string name="error_busy_short">%1$s ไม่ว่าง</string>
+    <string name="error_custom_more_keys">และมีอีก %1$d คีย์ที่ล้มเหลว</string>
     <string name="set_engine_local_missing">บนโทรศัพท์นี้ · ต้องดาวน์โหลด %1$s</string>
     <string name="set_engine_local_downloading">กำลังดาวน์โหลด · %1$d%%</string>
     <string name="set_ready">พร้อม</string>
@@ -837,12 +883,23 @@
     <string name="set_export_folder_note">มังงะแต่ละเรื่องเลือกเองได้</string>
     <string name="set_my_fonts">แบบอักษรของฉัน</string>
     <string name="set_my_fonts_note">เพิ่มและจัดการแบบอักษรของคุณในสตูดิโอ</string>
+    <string name="set_studio_help">ช่วยเหลือ</string>
+    <string name="set_share_log">แชร์บันทึกการทำงาน</string>
+    <string name="set_share_log_note">บรรทัดท้าย ๆ ที่การทำงานใน Studio เขียนไว้: แต่ละหน้าใช้เวลานานเท่าไร การล้างทำอะไร และเอนจินอ่านอะไรได้ เปิดแผ่นแชร์</string>
+    <string name="set_share_log_empty">ยังไม่มีอะไรถูกบันทึก: ให้รันตอนหนึ่งใน Studio ก่อน</string>
+    <string name="set_share_log_failed">เขียนบันทึกไม่ได้</string>
     <string name="set_storage_uses">Panelglass ใช้พื้นที่</string>
     <string name="set_storage_free">ว่าง %1$s บนโทรศัพท์นี้</string>
     <string name="set_storage_breakdown">สิ่งที่ใช้พื้นที่</string>
     <string name="set_storage_models">โมเดลและแพ็กภาษา</string>
     <string name="set_storage_packs">แพ็กภาษา: %1$d (ประมาณ %2$s)</string>
     <string name="set_storage_manga">มังงะ: %1$d</string>
+    <string name="set_storage_fonts">แบบอักษร</string>
+    <string name="set_storage_fonts_sub">%1$d ตระกูล · %2$s</string>
+    <string name="set_storage_fonts_title">แบบอักษรในเครื่องนี้</string>
+    <string name="set_storage_fonts_leftover">การดาวน์โหลดที่ยังไม่เสร็จ</string>
+    <string name="set_storage_fonts_note">การลบตระกูลจะลบไฟล์และล้างการเลือกแบบอักษรที่อ้างถึงตระกูลนั้น ตระกูลที่มากับแอปเป็นส่วนหนึ่งของแอป ไม่ได้อยู่ที่นี่</string>
+    <string name="set_storage_fonts_delete_failed">ลบ %1$s ไม่ได้ ไฟล์ยังอยู่ในโทรศัพท์</string>
     <string name="set_storage_delete_note">การลบมังงะจะลบหน้า คำแปล และปก ไฟล์ที่ส่งออกยังอยู่ที่เดิม</string>
     <string name="set_browsing_title">ข้อมูลการท่องเว็บ</string>
     <string name="set_browsing_note">คุกกี้ ที่จัดเก็บของเว็บไซต์ แคช และสิ่งที่คุณพิมพ์ในหน้าที่อ่าน · %1$s</string>
@@ -1012,6 +1069,7 @@
     <string name="studio_gate_start_answers_note">ตอนที่เว้นไว้ข้างบนจะไม่ทำงาน ไม่มีอะไรในโฟลเดอร์เปลี่ยน ยกเว้นสิ่งที่คุณเลือกไว้ข้างบน</string>
     <string name="studio_retranslate_chapter">แปลตอนนี้ใหม่</string>
     <string name="studio_retranslate_chapter_confirm">แปลใหม่เฉพาะช่องคำพูดที่ไม่ได้แก้ไขใช่ไหม ช่องที่แก้ไขและเครื่องหมายจะคงเดิม หน้าที่ตรวจแล้วจะยังคงสถานะเดิม</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · ทุกหน้าจะถูกแปลใหม่</string>
     <string name="studio_retranslate_legacy_explain">บทนี้ถูกแปลก่อนที่แอปจะบันทึกการแก้ไข เก็บข้อความเดิมไว้แล้วแปลเฉพาะช่องว่าง หรือแทนที่คำแปลเก่า ไม่ว่าจะเลือกแบบไหน การแก้ไขหลังอัปเดตจะยังอยู่</string>
     <string name="studio_retranslate_legacy_keep">เก็บข้อความเดิมและเติมช่องว่าง</string>
     <string name="studio_retranslate_legacy_replace">แทนที่คำแปลเก่า</string>
@@ -1253,4 +1311,5 @@
     <string name="studio_batch_pause_cost">พักราว %1$s ใน %2$d หน้า</string>
     <string name="studio_cover_only_found">พบปกเพียง %1$d จากหกปก</string>
     <string name="studio_retry_wait">ลองใหม่ใน %1$d วินาที</string>
+    <string name="studio_cover_anime">อนิเมะ</string>
 </resources>

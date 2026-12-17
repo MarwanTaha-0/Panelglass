@@ -242,7 +242,7 @@ class CoverArabicScreenshotTest {
             initialScroll = initialScroll,
             covers = folder,
             online = catalogue,
-            onlineThumbs = catalogue.associate { it.catalogueId to thumb },
+            onlineThumbs = catalogue.associate { it.key to thumb },
             onlineAsked = true,
             onlineQuery = "Solo Leveling",
             chosenCover = CoverPick.FromCatalogue(catalogue[0]),

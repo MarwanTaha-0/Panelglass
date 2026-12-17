@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.data.studio.CoverPicker
 import com.smnexstudio.panelglass.core.data.studio.CoverSearch
 import com.smnexstudio.panelglass.core.data.studio.OnlineCover
 import com.smnexstudio.panelglass.core.data.studio.OnlineCovers
@@ -513,7 +514,7 @@ class MihonViewModel @Inject constructor(
     /** Those pictures, decoded once for their tiles: a tile that fetched its own would hit the network on every draw. */
     val pictureThumbs = MutableStateFlow<Map<String, android.graphics.Bitmap>>(emptyMap())
 
-    private fun searchOnline(series: SourceSeries) {
+    private fun searchOnline(series: SourceSeries, fresh: Boolean = false) {
         onlineSeries = series
         onlineQuery.value = series.name
         onlineAsked.value = false
@@ -527,23 +528,48 @@ class MihonViewModel @Inject constructor(
         // pictures arriving after the newer one had drawn, and his own stop covered only the search he stopped.
         onlineJob?.cancel()
         onlineJob = viewModelScope.launch {
-            val answer = runCatching { online.coversFor(series.name) }.getOrNull()
+            val answer = runCatching { online.coversFor(series.name, fresh) }.getOrNull()
             coroutineContext.ensureActive()
             // A failure here is the phone being offline or a catalogue being down, which is not an answer about the
             // series; the sheet is told which of the two happened so it never says "nothing found" for a dead network.
             onlineReached.value = answer?.reached ?: false
             val found = answer?.covers.orEmpty()
-            onlineCovers.value = found
-            // The three pictures are fetched here rather than while the grid draws: a tile that loaded its own image
-            // would hit the network on every recomposition and show nothing the first time it was looked at.
-            onlineThumbs.value = found.mapNotNull { cover ->
-                runCatching { online.image(cover.imageUrl) }.getOrNull()
-                    ?.let { bytes -> covers.bitmap(bytes, 200)?.let { cover.catalogueId to it } }
-            }.toMap()
+            // One tile at a time: each candidate is fetched, its picture printed, and the tile shown the moment it passes
+            // the repeat check. Waiting for the whole list would keep the grid empty until the slowest picture arrived, and
+            // a picture that fails to arrive leaves no hole - the next candidate takes the place.
+            val picker = CoverPicker(OnlineCovers.TILES)
+            // The whole answer is walked even after the grid is full, because the sharper copy of a picture already on it
+            // can be the one that arrives last: the catalogues serve one artwork at different sizes, and stopping at the
+            // sixth tile would keep the small copy whenever the large one came from a catalogue asked later.
+            for (cover in found) {
+                coroutineContext.ensureActive()
+                if (picker.alreadyKnown(cover)) continue
+                val bytes = runCatching { online.image(cover.imageUrl) }.getOrNull() ?: continue
+                val print = online.coverPrint(cover.imageUrl, bytes)
+                val thumb = covers.bitmap(bytes, 200) ?: continue
+                // A repeat of a picture already on the grid is not a second tile, but it can be the sharper copy of that
+                // picture: his rule is to keep the better one, so the tile it repeats is redrawn in its own place and the
+                // grid does not grow. The thumb goes with it, or the tile would show the old picture.
+                val offer = picker.offer(cover, print, bytes.size)
+                when (offer.verdict) {
+                    CoverPicker.Verdict.TAKEN -> {
+                        onlineCovers.value = onlineCovers.value + cover
+                        onlineThumbs.value = onlineThumbs.value + (cover.key to thumb)
+                    }
+                    CoverPicker.Verdict.REPLACED -> {
+                        val before = onlineCovers.value.getOrNull(offer.index)
+                        val tiles = onlineCovers.value.toMutableList()
+                        if (offer.index in tiles.indices) tiles[offer.index] = cover
+                        onlineCovers.value = tiles
+                        onlineThumbs.value = onlineThumbs.value - before?.key.orEmpty() + (cover.key to thumb)
+                    }
+                    CoverPicker.Verdict.REFUSED -> Unit
+                }
+            }
             // The last stage: a plain image search, asked only when the catalogues gave nothing to choose from. Its
             // pictures are kept apart from the covers, because a search that matched a name has not found this series.
             coroutineContext.ensureActive()
-            onlinePictures.value = if (found.isEmpty()) {
+            onlinePictures.value = if (picker.size == 0) {
                 runCatching { online.picturesFor(series.name) }.getOrDefault(emptyList())
             } else {
                 emptyList()
@@ -582,7 +608,9 @@ class MihonViewModel @Inject constructor(
     /** Asks the same series again after a stop, without reopening the sheet. */
     fun searchCoversAgain() {
         val series = onlineSeries ?: return
-        searchOnline(series)
+        // Asking again asks the catalogues again: re-reading what was remembered would show him the same short grid and
+        // charge a tap for it.
+        searchOnline(series, fresh = true)
     }
 
     /** Picks a cover, or clears the pick: a second tap on the same picture, and "leave it as it is", both clear it. */

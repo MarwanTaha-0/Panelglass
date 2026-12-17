@@ -42,6 +42,13 @@ class StringParityTest {
     }
 
     @Test
+    fun everyLocaleHasALocalFontBadge() {
+        for (locale in listOf(default) + locales) {
+            assertTrue("missing local font badge in ${locale.name}", !stringsIn(locale)["studio_font_already_local"].isNullOrBlank())
+        }
+    }
+
+    @Test
     fun everyPrepareAheadStatusMessageHasText() {
         for (locale in listOf(default) + locales) {
             val blank = stringsIn(locale).filter { (name, value) ->

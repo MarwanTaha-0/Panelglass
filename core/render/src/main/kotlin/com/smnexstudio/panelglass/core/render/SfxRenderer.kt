@@ -161,8 +161,11 @@ object SfxRenderer {
 
 /**
  * Starting points for a sound effect's look (the plan's presets). Each sets the font, colours, outlines, spacing and
- * slant; everything stays editable after. For a target whose script the preset's font cannot draw, that script's
- * sound-effect default stands in.
+ * slant; everything stays editable after.
+ *
+ * Each preset names an Arabic display face, because Arabic is the script the app letters. Until that family is downloaded
+ * [font] answers null, which leaves the effect in the script's own sound-effect default - Lalezar for Arabic - so a preset
+ * never silently drops the face it asked for and never letters Arabic in a Latin one.
  */
 enum class SfxPreset {
     IMPACT, PUNCH, HORROR, SOFT, RUMBLE, MATCH;
@@ -177,27 +180,27 @@ enum class SfxPreset {
         return when (this) {
             IMPACT -> e.copy(
                 preset = name,
-                style = base.copy(fontId = font("cat:bangers"), textColor = 0xFFFFD21F.toInt(), outlineColor = Color.BLACK),
+                style = base.copy(fontId = font("cat:rakkas"), textColor = 0xFFFFD21F.toInt(), outlineColor = Color.BLACK),
                 transform = t.copy(skewX = -0.15f),
             )
             PUNCH -> e.copy(
                 preset = name,
-                style = base.copy(fontId = font("cat:luckiest_guy"), textColor = Color.WHITE, outlineColor = Color.BLACK),
+                style = base.copy(fontId = font("cat:badeen_display"), textColor = Color.WHITE, outlineColor = Color.BLACK),
                 transform = t.copy(skewX = 0f),
             )
             HORROR -> e.copy(
                 preset = name,
-                style = base.copy(fontId = font("cat:bangers"), textColor = 0xFF8B0000.toInt(), outlineColor = Color.BLACK, outerOutlineColor = Color.WHITE),
+                style = base.copy(fontId = font("cat:blaka_hollow"), textColor = 0xFF8B0000.toInt(), outlineColor = Color.BLACK, outerOutlineColor = Color.WHITE),
                 transform = t.copy(skewX = 0.22f),
             )
             SOFT -> e.copy(
                 preset = name,
-                style = base.copy(fontId = font("cat:comic_neue"), bold = true, uppercase = false, textColor = Color.BLACK, outlineColor = Color.TRANSPARENT),
+                style = base.copy(fontId = font("cat:katibeh"), bold = true, uppercase = false, textColor = Color.BLACK, outlineColor = Color.TRANSPARENT),
                 transform = t.copy(skewX = 0f),
             )
             RUMBLE -> e.copy(
                 preset = name,
-                style = base.copy(fontId = font("cat:rubik_mono_one"), textColor = 0xFF333333.toInt(), outlineColor = Color.WHITE, letterSpacing = 0.15f),
+                style = base.copy(fontId = font("cat:handjet"), textColor = 0xFF333333.toInt(), outlineColor = Color.WHITE, letterSpacing = 0.15f),
                 transform = t.copy(skewX = 0f),
             )
             MATCH -> {

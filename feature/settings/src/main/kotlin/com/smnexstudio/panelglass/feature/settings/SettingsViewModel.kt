@@ -8,6 +8,7 @@ import com.smnexstudio.panelglass.core.data.backup.BackupException
 import com.smnexstudio.panelglass.core.data.backup.BackupFile
 import com.smnexstudio.panelglass.core.data.backup.BackupProblem
 import com.smnexstudio.panelglass.core.data.backup.BackupSummary
+import com.smnexstudio.panelglass.core.data.backup.RestoredFont
 import com.smnexstudio.panelglass.core.data.block.BlockListOutcome
 import com.smnexstudio.panelglass.core.data.block.BlockListUpdater
 import com.smnexstudio.panelglass.core.data.browser.BrowsingData
@@ -18,7 +19,9 @@ import com.smnexstudio.panelglass.core.data.cache.PatchCache
 import androidx.lifecycle.viewModelScope
 import com.smnexstudio.panelglass.core.data.prefs.NavigationAllowList
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.data.repo.CatalogueFontRepository
 import com.smnexstudio.panelglass.core.data.repo.HistoryRepository
+import com.smnexstudio.panelglass.core.data.repo.UserFontRepository
 import com.smnexstudio.panelglass.core.data.repo.MangaStorage
 import com.smnexstudio.panelglass.core.data.repo.SfxCacheRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
@@ -27,7 +30,11 @@ import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.engine.EngineRegistry
 import com.smnexstudio.panelglass.core.engine.EngineResolution
 import com.smnexstudio.panelglass.core.engine.llm.GeminiEngine
+import com.smnexstudio.panelglass.core.render.StudioFonts
 import com.smnexstudio.panelglass.core.ui.message
+import com.smnexstudio.panelglass.core.ui.bidiIsolated
+import com.smnexstudio.panelglass.core.ui.reasonFor
+import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.model.ModelState
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.data.update.AppUpdates
@@ -40,12 +47,17 @@ import com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore
 import com.smnexstudio.panelglass.core.ocr.MangaOcrStore
 import com.smnexstudio.panelglass.core.ocr.LamaStore
 import com.smnexstudio.panelglass.core.engine.mt.PackState
+import com.smnexstudio.panelglass.core.model.CatalogueFontDownload
+import com.smnexstudio.panelglass.core.model.CatalogueFontState
 import com.smnexstudio.panelglass.core.model.EngineException
+import com.smnexstudio.panelglass.core.model.FontId
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.NetworkKind
-import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.CustomEndpoint
+import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.QwenBackend
 import com.smnexstudio.panelglass.core.model.RegionItem
@@ -55,6 +67,7 @@ import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.TranslateRequest
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import android.net.Uri
 import android.content.Intent
@@ -67,11 +80,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.ui.uiName
 import javax.inject.Inject
 
@@ -127,16 +141,43 @@ data class StorageSummary(
     val historyCount: Int = 0,
     /** Sound-effect translations the cache keeps: rows too, with the same limits of their own. */
     val sfxCount: Int = 0,
+    /**
+     * The fonts he downloaded from the catalogue and the fonts he added himself, with the leftovers of downloads that
+     * never finished. The bundled families are the app, not his storage, so they are not counted here.
+     */
+    val fonts: Long = 0,
+    /** How many font families those bytes are, leftovers excluded: they belong to no family he can use. */
+    val fontCount: Int = 0,
     /** Free space on the phone's storage; null when it cannot be read. */
     val free: Long? = null,
 ) {
-    val total: Long get() = models + packs + studio + cache + browsing
+    val total: Long get() = models + packs + studio + cache + browsing + fonts
 
     companion object {
         /** What one ML Kit language pack takes, roughly (the ML Kit documentation's figure). */
         const val PACK_BYTES = 30L * 1024 * 1024
     }
 }
+
+/**
+ * One font pick a restore could not use, as the Backup page's list shows it.
+ *
+ * [name] is the family's name on this phone, or null for a font he added on the other phone, which this install has no
+ * record of. [download] is the catalogue's pinned transfer, and null for that font: it cannot be fetched here, so the row
+ * offers the one answer left.
+ */
+data class PendingFontRow(
+    val font: RestoredFont,
+    val name: String?,
+    val size: Long,
+    val download: CatalogueFontDownload?,
+)
+
+/** What one row of the Storage page's font list is: a family he downloaded, a font he added, or a download that never finished. */
+enum class FontStorageKind { FAMILY, MINE, LEFTOVER }
+
+/** One row of that list: what it is called, the bytes it takes, and what deleting it has to go through. */
+data class FontStorageRow(val id: String, val title: String, val bytes: Long, val kind: FontStorageKind)
 
 /** Settings › Backup & restore: what the page shows under its two rows. */
 sealed interface BackupUi {
@@ -178,6 +219,18 @@ enum class BrowsingWipe { IDLE, RUNNING, CLEARED, PARTIAL }
 internal const val TRY_TIMEOUT_MS = 45_000L
 
 /** The model dropdown's content for the key sheet: the key's own model list, fetched on demand. */
+/** One of his entries' test call, as its sheet shows it. */
+data class CustomTestState(val running: Boolean = false, val ms: Long? = null, val error: String? = null) {
+    /** "Works in 1.2 s", in the sheet's own words, or the failure's sentence. */
+    fun line(ok: (String) -> String): String? = when {
+        running -> null
+        error != null -> error
+        // The time is a Latin run inside a sentence that may read right to left: isolated, or Arabic shows "s 1.2".
+        ms != null -> ok(bidiIsolated(String.format(java.util.Locale.US, "%.1f s", ms / 1000.0)))
+        else -> null
+    }
+}
+
 data class ModelChoices(
     val loading: Boolean = false,
     val models: List<Pair<String, String>> = emptyList(),
@@ -190,6 +243,7 @@ class SettingsViewModel @Inject constructor(
     private val history: HistoryRepository,
     private val registry: EngineRegistry,
     private val gemini: GeminiEngine,
+    private val custom: CustomOpenAiEngine,
     @ApplicationContext private val context: Context,
     private val modelStores: ModelStores,
     private val packStore: LanguagePackStore,
@@ -202,6 +256,10 @@ class SettingsViewModel @Inject constructor(
     private val glossary: GlossaryRepository,
     private val blockLists: BlockListUpdater,
     private val backups: AppBackup,
+    /** The catalogue's files: one repository, so a family downloaded here is the same download the picker shows. */
+    private val fonts: CatalogueFontRepository,
+    /** The fonts he added himself, which the Storage page counts beside the catalogue's. */
+    private val userFonts: UserFontRepository,
     private val browsing: BrowsingData,
     /** The hosts the reader may move to by itself: the row on the Reader page is the way to take them all back. */
     private val allowedHosts: NavigationAllowList,
@@ -245,6 +303,10 @@ class SettingsViewModel @Inject constructor(
         modelStores.all.forEach { it.refresh() }; packStore.refresh()
         // The Try box speaks the source language: its sample follows Settings' source language (on open and on every
         // change). Text the user typed is theirs and stays; only an empty box or another language's sample is replaced.
+        // A restored font that arrives after the restore takes its pick back without being asked again; the transfers
+        // are what says it arrived, and the first pass covers a file that landed before this screen was opened.
+        viewModelScope.launch { fonts.state.collect { settleRestoredFonts() } }
+        viewModelScope.launch { settleRestoredFonts() }
         viewModelScope.launch {
             repo.settings.map { it.defaultSourceLang }.distinctUntilChanged().collect { src ->
                 _tryState.update { t ->
@@ -325,13 +387,14 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             show(run, BackupUi.Working)
             val result = try {
-                // The two folders travel as names: their grants are this phone's, so the file keeps what they were
+                // The three folders travel as names: their grants are this phone's, so the file keeps what they were
                 // called and restore asks for them again rather than writing a permission that does not exist.
                 val now = repo.current()
                 val file = backups.create(
                     appVersion,
                     mihonFolder = now.mihonTreeUri?.let { runCatching { folders.name(it) }.getOrNull() },
                     saveFolder = now.studioSaveTreeUri?.let { runCatching { folders.name(it) }.getOrNull() },
+                    exportFolder = now.studioExportFolder?.let { runCatching { folders.name(it) }.getOrNull() },
                 )
                 // Asked once the file is built and before the target is opened: a stop here writes nothing at all,
                 // where one landing between two chunks leaves a partial file that has to be deleted again.
@@ -486,7 +549,13 @@ class SettingsViewModel @Inject constructor(
     fun setSendImagesToEngine(v: Boolean) = viewModelScope.launch { repo.setSendImagesToEngine(v) }
 
     /** Settings › About: the installed version, and a check for a newer release (shown by the app-wide dialog). */
-    val appVersion: String get() = updates.currentVersion
+    /**
+     * The version the About page shows, and what a release link is built from. Production reads the installed
+     * package's version; a test sets this, because a Robolectric test package has no versionName and the row then drew
+     * a bare "Version" label with nothing after it and nothing failed.
+     */
+    internal var appVersionOverride: String? = null
+    val appVersion: String get() = appVersionOverride ?: updates.currentVersion
     fun checkForUpdates() = updates.checkNow()
     fun setAutoUpdateCheck(v: Boolean) = viewModelScope.launch { repo.setAutoUpdateCheck(v) }
     /** What Automatic picks on this phone (by its RAM), shown next to the choice. */
@@ -529,6 +598,124 @@ class SettingsViewModel @Inject constructor(
     val deleteRefused = MutableStateFlow<StudioDeleteRefused?>(null)
 
     fun dismissDeleteRefused() { deleteRefused.value = null }
+
+
+    // ---- fonts a restore could not use ----------------------------------------------------------
+
+    /**
+     * The font picks a restore could not use, in the order the restore found them: a catalogue family is offered for
+     * download, a font he added on the other phone for the one answer left. Empty when there is nothing to decide, which
+     * is what keeps the Backup page's row off the screen.
+     */
+    val pendingFonts: StateFlow<List<PendingFontRow>> = repo.restoredFontsPending
+        .map { list -> list.mapNotNull(::pendingFontRow) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Each pending family's transfer, for the row that shows it: the picker's own states, so one download is one. */
+    val fontDownloads: StateFlow<Map<String, CatalogueFontState>> = fonts.state
+
+    /** What the sheet draws for one pick, or null for a catalogue family the catalogue itself no longer has. */
+    private fun pendingFontRow(f: RestoredFont): PendingFontRow? =
+        if (f.id.startsWith(FontId.USER)) PendingFontRow(f, null, 0L, null)
+        // The size the restore wrote with the pick, and the catalogue's only for an entry from before it carried one.
+        else StudioFonts.find(f.id)?.let { PendingFontRow(f, it.name, f.size.takeIf { n -> n > 0 } ?: it.downloadSize, it.download) }
+
+    /**
+     * Fetches one pending family. Its row shows the transfer; [settleRestoredFonts] puts the pick back when it lands, so
+     * a choice the backup made is not lost to a slow download.
+     */
+    fun downloadPendingFont(row: PendingFontRow) {
+        val font = row.download ?: return
+        fonts.download(font, row.name ?: font.id, context.getString(UiR.string.action_download))
+    }
+
+    /**
+     * Fetches one pending family now, on the connection the phone is on, for the row that is waiting for Wi-Fi: the same
+     * way past the switch the picker offers, so the sheet is never a place where a download looks stuck.
+     */
+    fun downloadPendingFontNow(row: PendingFontRow) {
+        val font = row.download ?: return
+        fonts.downloadNow(font, row.name ?: font.id, context.getString(UiR.string.action_download))
+    }
+
+    /**
+     * Leaves that lettering on Auto for good. The restore already wrote Auto there, so this writes nothing: taking the
+     * offer off the list is the whole decision, and it is not asked again.
+     */
+    fun ignorePendingFont(row: PendingFontRow) = viewModelScope.launch { repo.dropPendingFont(row.font) }
+
+    /** The rows the Storage page lists, measured with the rest of the page and again after a delete. */
+    private val _fontStorage = MutableStateFlow<List<FontStorageRow>>(emptyList())
+    val fontStorage: StateFlow<List<FontStorageRow>> = _fontStorage
+
+    /**
+     * Deletes one row, and only through the layer that owns those bytes: a family through the catalogue's repository
+     * (which forgets the picks that named it first), a font of his through the one that keeps its files, a leftover
+     * through the same repository that left it. The page is measured again, so the number drops as the row goes.
+     */
+    /**
+     * A font the page could not delete, by the name the row showed, until the sheet is closed or another delete runs.
+     *
+     * A tap that leaves the row exactly where it was, with nothing said, is the one outcome this page cannot have: either
+     * the bytes go or the row says why they did not.
+     */
+    private val _fontDeleteFailed = MutableStateFlow<String?>(null)
+    val fontDeleteFailed: StateFlow<String?> = _fontDeleteFailed
+
+    fun clearFontDeleteFailure() { _fontDeleteFailed.value = null }
+
+    /**
+     * Deletes one row, and only through the layer that owns those bytes: a family through the catalogue's repository
+     * (which forgets the picks that named it first), a font of his through the one that keeps its files, a leftover
+     * through the same repository that left it. The page is measured again, so the number drops as the row goes - and
+     * when the bytes are still there, the sheet says so by name.
+     */
+    fun deleteFontRow(row: FontStorageRow) = viewModelScope.launch {
+        _fontDeleteFailed.value = null
+        val gone = when (row.kind) {
+            // A family the catalogue no longer carries has no pinned download to name its file, so the folder itself goes.
+            FontStorageKind.FAMILY -> StudioFonts.find(row.id)?.download?.let { fonts.remove(it) } ?: fonts.removeFamily(row.id)
+            FontStorageKind.MINE -> userFonts.all().firstOrNull { it.id == row.id }?.let { font -> userFonts.delete(font); true } ?: true
+            FontStorageKind.LEFTOVER -> fonts.deleteLeftover(row.id)
+        }
+        if (!gone) _fontDeleteFailed.value = row.title
+        loadStorage()
+    }
+
+    /**
+     * The font rows, measured: the families whose files are here, his own fonts, and the leftovers of a download that
+     * never finished. A family the catalogue no longer has is still listed by its id, because its bytes are real.
+     */
+    private suspend fun measureFonts(): List<FontStorageRow> {
+        val catalogue = fonts.sizes()
+        val installed = catalogue.filterNot { it.leftover }.groupBy { it.id }.map { (id, files) ->
+            FontStorageRow(id, StudioFonts.find(id)?.name ?: id.removePrefix(FontId.CATALOGUE), files.sumOf { it.bytes }, FontStorageKind.FAMILY)
+        }
+        val leftovers = catalogue.filter { it.leftover }.map {
+            FontStorageRow(it.id, StudioFonts.find(it.id)?.name ?: it.id.removePrefix(FontId.CATALOGUE), it.bytes, FontStorageKind.LEFTOVER)
+        }
+        val mine = userFonts.all().map { FontStorageRow(it.id, it.displayName, userFonts.bytes(it), FontStorageKind.MINE) }
+        return (installed + mine + leftovers).sortedByDescending { it.bytes }
+    }
+
+    /**
+     * A pick whose family is here now - the download just finished, or he added the font again - goes back to the
+     * lettering it came from. A pick naming a family the catalogue no longer has leaves the list here: nothing can be
+     * named, fetched or kept for it.
+     */
+    private suspend fun settleRestoredFonts() {
+        for (f in repo.restoredFontsPending.first()) {
+            val entry = StudioFonts.find(f.id)
+            if (entry == null && f.id.startsWith(FontId.CATALOGUE)) {
+                repo.dropPendingFont(f)
+                continue
+            }
+            if (entry == null || !StudioFonts.canLetter(entry)) continue
+            val role = f.slot.role
+            if (role == null) repo.setReaderFont(f.id) else repo.setFontFor(role, f.id)
+            repo.dropPendingFont(f)
+        }
+    }
 
     // ---- translation --------------------------------------------------------------------------
     /** One side, read and written in one edit (two quick picks never undo each other); see [SettingsRepository.setSource]. */
@@ -597,8 +784,16 @@ class SettingsViewModel @Inject constructor(
         blockListStop?.ask()
     }
 
-    /** What [SettingsViewModel.loadStorage] measured once: three sizes in bytes, two counts of rows. */
-    private data class Measured(val studio: Long, val cache: Long, val history: Int, val sfx: Int, val browsing: Long)
+    /** What [SettingsViewModel.loadStorage] measured once: sizes in bytes, and the counts of rows and font families. */
+    private data class Measured(
+        val studio: Long,
+        val cache: Long,
+        val history: Int,
+        val sfx: Int,
+        val browsing: Long,
+        val fonts: Long,
+        val fontCount: Int,
+    )
 
     // ---- storage --------------------------------------------------------------------------------
     /** The Studio's pages, the page cache, the browsing data and the two row counts, as last measured ([loadStorage]); null until then. */
@@ -611,10 +806,20 @@ class SettingsViewModel @Inject constructor(
     val browsingWipe: StateFlow<BrowsingWipe> = _browsingWipe
 
     /**
+     * Where the storage flow is combined. Production leaves it at [Dispatchers.IO]. A test replaces it, because a
+     * StateFlow that emits from a worker thread while a Compose test is drawing makes the test's frame clock run the
+     * recomposition on that worker, and Android refuses the `requestLayout` that follows from a thread that did not
+     * build the view tree: `CalledFromWrongThreadException` at `ViewRootImpl.checkThread`. A phone is not exposed to
+     * it, because its frame clock delivers every frame on the main thread whatever thread changed the state. Read
+     * when the flow is first collected, so a test can set it after the view model is built.
+     */
+    internal var storageDispatcher: CoroutineDispatcher = Dispatchers.IO
+
+    /**
      * What Panelglass takes. Models and packs follow their stores as they change (a download finishing or a model
      * deleted on the Models page shows at once); the Studio and the cache are as [loadStorage] last measured them.
      */
-    val storage: StateFlow<StorageSummary?> = combine(
+    val storage: StateFlow<StorageSummary?> by lazy { combine(
         measured,
         combine((modelStates.values + mangaOcrState + lamaState).toList()) { states -> states.sumOf { (it as? ModelState.Ready)?.sizeBytes ?: 0L } },
         packState,
@@ -630,9 +835,11 @@ class SettingsViewModel @Inject constructor(
             browsing = m.browsing,
             historyCount = m.history,
             sfxCount = m.sfx,
+            fonts = m.fonts,
+            fontCount = m.fontCount,
             free = runCatching { android.os.StatFs(context.filesDir.path).availableBytes }.getOrNull(),
         )
-    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    }.flowOn(storageDispatcher).stateIn(viewModelScope, SharingStarted.Eagerly, null) }
 
     /**
      * Measures the Studio's pages (it walks every page file), the page cache and the reader's browsing data. One
@@ -646,6 +853,9 @@ class SettingsViewModel @Inject constructor(
         // the database refuses - used to take the whole measurement with it, and every number on the page then read
         // "…" until the page was opened again. What it held last is a better answer than nothing.
         val before = measured.value
+        // Measured first, so the two figures on the page and the list behind them are the same measurement.
+        val fontRows = orLast(_fontStorage.value) { measureFonts() }
+        _fontStorage.value = fontRows
         val studioList = try {
             studio.storage()
         } catch (e: CancellationException) {
@@ -661,6 +871,9 @@ class SettingsViewModel @Inject constructor(
             sfx = orLast(before?.sfx ?: 0) { sfx.count() },
             // The WebView's own files: the only honest answer for data the platform gives no size call for.
             browsing = orLast(before?.browsing ?: 0L) { browsing.bytes() },
+            // The fonts in all three places they can be: installed families, unfinished downloads, and his own.
+            fonts = fontRows.sumOf { it.bytes },
+            fontCount = fontRows.count { it.kind != FontStorageKind.LEFTOVER },
         )
     }.also { storageJob = it }
 
@@ -775,6 +988,183 @@ class SettingsViewModel @Inject constructor(
     fun removeKey(id: EngineId) {
         _needsKey.value = null
         viewModelScope.launch { registry.setKey(id, null) }
+    }
+
+    // ---- Custom AI: his own keys, in his order --------------------------------------------------
+
+    /** Which of his Custom AI entries hold a saved key, by entry id: each row's chip reads this. */
+    val customKeysWithKey: StateFlow<Set<String>> =
+        registry.observeCustomKeyPresence().stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    /**
+     * Adds an entry ([entryId] null) or changes the one named, and saves the key typed in its sheet.
+     *
+     * The address is normalized first and a blank or unusable one changes nothing, as the single Custom AI's sheet
+     * already did. A new entry goes at the end of his order - that is where he put it - and becomes the one in use when
+     * it is the only one. His order is never rearranged here.
+     */
+    fun saveCustomEntry(entryId: String?, key: String?, model: String?, baseUrl: String?) {
+        val address = CustomEndpoint.normalize(baseUrl ?: return) ?: return
+        val completesSelection = _needsKey.value == EngineId.CUSTOM
+        _needsKey.value = null
+        // A saved key or model makes what a running Try waits on stale: stop it, as saving an engine's key does.
+        cancelTry()
+        _tryState.update { it.copy(output = null, via = null, failure = null) }
+        viewModelScope.launch {
+            val s = settings.value
+            val id = entryId ?: CustomAiEntry.nextId(s.customKeys)
+            if (entryId == null && s.customKeys.size >= CustomAiEntry.MAX) return@launch
+            val entry = CustomAiEntry(id, address, model?.trim().orEmpty())
+            val list = if (entryId == null) {
+                s.customKeys + entry
+            } else {
+                s.customKeys.map { if (it.id == id) entry else it }
+            }
+            repo.setCustomKeys(list)
+            if (key != null) registry.setCustomKey(id, key)
+            if (completesSelection) repo.setEngine(needsKeyTarget, EngineId.CUSTOM)
+        }
+    }
+
+    /**
+     * Deletes one entry and its key. When it was the one in use, the next in his order takes over (the one before it
+     * when it was last), which is the entry the confirmation named; a key before the pointer leaves the pointer alone.
+     */
+    fun deleteCustomEntry(id: String) {
+        viewModelScope.launch {
+            val s = settings.value
+            if (s.customKeyIndex(id) < 0) return@launch
+            val wasInUse = s.customKeyInUse()?.id == id
+            val successor = s.customSuccessor(id)
+            repo.setCustomKeys(s.customKeys.filterNot { it.id == id })
+            registry.deleteCustomKey(id)
+            // Nothing about an entry outlives it, its cached model list included.
+            repo.forgetCustomModelList(id)
+            if (wasInUse && successor != null) repo.setCustomSelectedKey(successor.id)
+        }
+    }
+
+    /** Moves an entry one place up or down his order. The key in use does not change: only the order does. */
+    fun moveCustomEntry(id: String, up: Boolean) {
+        viewModelScope.launch {
+            val list = settings.value.customKeys.toMutableList()
+            val from = list.indexOfFirst { it.id == id }
+            val to = if (up) from - 1 else from + 1
+            if (from < 0 || to !in list.indices) return@launch
+            val entry = list.removeAt(from)
+            list.add(to, entry)
+            repo.setCustomKeys(list)
+        }
+    }
+
+    /** Picks the entry the app translates with. Only reachable with auto-switch off: on, the pointer follows the order. */
+    fun selectCustomEntry(id: String) {
+        viewModelScope.launch { repo.setCustomSelectedKey(id) }
+    }
+
+    /**
+     * Each entry's model list as its sheet shows it, by entry id: the list its server last answered with, or the reason
+     * the list is empty. Kept beside the cached ids so the sheet opens on what it knows without asking again.
+     */
+    private val _customModels = MutableStateFlow<Map<String, ModelChoices>>(emptyMap())
+    val customModels: StateFlow<Map<String, ModelChoices>> = _customModels
+
+    private var customModelsJob: Job? = null
+
+    /**
+     * Asks one entry's own server for its model list, with the key typed in the sheet or the one saved for that entry.
+     *
+     * The address is the entry's saved one and nothing else: his key goes to the server he saved it for, never to an
+     * address that was only typed. A failure leaves the field free text and says in one line why the list is empty;
+     * saving the entry never waits for this.
+     */
+    fun loadCustomModels(entryId: String, typedKey: String?) {
+        val entry = settings.value.customKeys.firstOrNull { it.id == entryId } ?: return
+        customModelsJob?.cancel()
+        customModelsJob = viewModelScope.launch {
+            _customModels.update { it + (entryId to ModelChoices(loading = true)) }
+            val key = typedKey?.trim()?.takeIf { it.isNotEmpty() } ?: registry.customKey(entryId)
+            if (key == null) {
+                _customModels.update { it + (entryId to ModelChoices(error = context.getString(UiR.string.key_models_error_key))) }
+                return@launch
+            }
+            val next = try {
+                val ids = custom.listModels(entry, key)
+                if (ids.isEmpty()) {
+                    ModelChoices(error = context.getString(UiR.string.key_models_empty))
+                } else {
+                    // Only the ids are kept, so the next time the sheet opens the list is already there.
+                    repo.setCustomModelList(entryId, ids)
+                    ModelChoices(models = ids.map { it to it })
+                }
+            } catch (e: EngineException) {
+                ModelChoices(error = modelsError(e.failure))
+            }
+            _customModels.update { it + (entryId to next) }
+        }
+    }
+
+    /**
+     * One entry's test call as its sheet shows it: running, the time it took, or why it failed.
+     */
+    private val _customTest = MutableStateFlow<Map<String, CustomTestState>>(emptyMap())
+    val customTest: StateFlow<Map<String, CustomTestState>> = _customTest
+
+    private var customTestJob: Job? = null
+
+    /**
+     * Asks the entry's own server, with the key as it stands in the sheet, whether that key and model answer.
+     *
+     * One small request through the entry's own address and nothing else: it saves nothing, moves no pointer and
+     * switches no key, and the failure it reports is worded by the same function the ring's per-key lines use, so the
+     * two can never say different things about the same failure. A second tap while one is in flight is ignored.
+     */
+    fun testCustomEntry(entryId: String, typedKey: String?, model: String?) {
+        val entry = settings.value.customKeys.firstOrNull { it.id == entryId } ?: return
+        if (_customTest.value[entryId]?.running == true) return
+        customTestJob = viewModelScope.launch {
+            _customTest.update { it + (entryId to CustomTestState(running = true)) }
+            val key = typedKey?.trim()?.takeIf { it.isNotEmpty() } ?: registry.customKey(entryId)
+            val chosen = model?.trim()?.takeIf { it.isNotEmpty() } ?: entry.model
+            val label = CustomAiEntry.label(settings.value.customKeyIndex(entryId))
+            val next = when {
+                key == null -> CustomTestState(error = context.getString(UiR.string.key_models_error_key))
+                chosen.isBlank() -> CustomTestState(error = context.getString(UiR.string.key_model_needed))
+                else -> try {
+                    CustomTestState(ms = custom.testModel(entry, key, chosen))
+                } catch (e: EngineException) {
+                    CustomTestState(error = e.failure.reasonFor(context, label, { it.joinToString() }))
+                }
+            }
+            _customTest.update { it + (entryId to next) }
+        }
+    }
+
+    /** The one line a sheet says when a model list could not be had, in the UI's language. */
+    private fun modelsError(failure: EngineFailure): String = when (failure) {
+        is EngineFailure.MissingKey -> context.getString(UiR.string.key_models_error_key)
+        is EngineFailure.Network -> if (failure.kind == NetworkKind.UNREACHABLE) {
+            context.getString(UiR.string.key_models_error_network, EngineId.CUSTOM.displayName)
+        } else {
+            failure.message(context, { it.joinToString() })
+        }
+        // A server with no list at all says so plainly; every other reason is worded as the rest of the app words it.
+        is EngineFailure.Unavailable -> if (failure.reason.startsWith("This server has no model list")) {
+            context.getString(UiR.string.key_models_empty)
+        } else {
+            failure.message(context, { it.joinToString() })
+        }
+        else -> context.getString(UiR.string.key_models_error)
+    }
+
+    /** Forgets one entry's key and keeps the entry: his address and model stay, the row says it has no key. */
+    fun removeCustomEntryKey(id: String) {
+        viewModelScope.launch { registry.deleteCustomKey(id) }
+    }
+
+    /** Auto-switch on or off. Turning it on puts the pointer back at the head of his order, as his spec says. */
+    fun setAutoSwitchCustom(on: Boolean) {
+        viewModelScope.launch { repo.setAutoSwitchCustomKeys(on) }
     }
 
     private val _modelChoices = MutableStateFlow(ModelChoices())

@@ -13,10 +13,12 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,6 +26,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
@@ -41,6 +46,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,7 +55,10 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,7 +69,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -68,6 +79,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.smnexstudio.panelglass.core.model.CatalogueFontDownload
+import com.smnexstudio.panelglass.core.model.CatalogueFontState
 import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.render.FontEntry
@@ -77,6 +90,9 @@ import com.smnexstudio.panelglass.core.ui.StickerDialog
 import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.uiName
+import com.smnexstudio.panelglass.core.ui.westernFileSize
+import com.smnexstudio.panelglass.core.ui.numberedString
+import kotlinx.coroutines.flow.StateFlow
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /**
@@ -89,6 +105,25 @@ class FontChoices(
     val onFavourite: (String) -> Unit,
     val onManage: () -> Unit,
 )
+
+/**
+ * The app supplies one live repository to every picker, without a dependency from UI to data.
+ *
+ * [metered] and [wifiOnly] answer what a transfer started here would do: on mobile data with "download over Wi-Fi only"
+ * on, it waits for Wi-Fi like a model or a language pack, so the row says what it is waiting for and offers [downloadNow]
+ * instead of a button that looks dead. With the switch off a font goes over any connection, and the row says that before
+ * the tap rather than after the bill. The picker cannot ask the network itself.
+ */
+class FontDownloads(
+    val state: StateFlow<Map<String, CatalogueFontState>>,
+    val download: (CatalogueFontDownload, String, String) -> Unit,
+    val downloadNow: (CatalogueFontDownload, String, String) -> Unit,
+    val delete: (CatalogueFontDownload) -> Unit,
+    val metered: () -> Boolean = { false },
+    val wifiOnly: () -> Boolean = { true },
+)
+
+val LocalFontDownloads = staticCompositionLocalOf<FontDownloads?> { null }
 
 private enum class FontFilter { ALL, DIALOGUE, SFX, CAPTION, FAVOURITES, MINE }
 
@@ -125,21 +160,26 @@ fun roleName(r: FontRole): String = stringResource(
     },
 )
 
-/** The font drawn as Compose text (the same typeface the lettering uses, fallback included). */
+/** The font drawn as Compose text, following the same availability rules as page lettering. */
 @Composable
-fun fontFamilyOf(id: String?, tgt: Lang, role: FontRole = FontRole.DIALOGUE): FontFamily = remember(id, tgt, role) {
-    runCatching { FontFamily(androidx.compose.ui.text.font.Typeface(StudioFonts.typeface(id, tgt, bold = false, italic = false, role = role))) }
-        .getOrDefault(FontFamily.Default)
+fun fontFamilyOf(id: String?, tgt: Lang, role: FontRole = FontRole.DIALOGUE): FontFamily {
+    val transfers = LocalFontDownloads.current?.state?.collectAsState()?.value
+    val local by StudioFonts.userEntries.collectAsState()
+    return remember(id, tgt, role, id?.let { transfers?.get(it) }, local) {
+        runCatching { FontFamily(androidx.compose.ui.text.font.Typeface(StudioFonts.typeface(id, tgt, bold = false, italic = false, role = role))) }
+            .getOrDefault(FontFamily.Default)
+    }
 }
 
-/**
- * The style panel's font field: the font's name in its own face, "Auto · <default>" when the bubble follows the
- * language, or "Font removed · using <default>" when its font was deleted. A tap opens the browser.
- */
+/** The saved font, Auto, or a visible fallback notice when the saved face cannot be drawn. */
 @Composable
 fun FontField(fontId: String?, tgt: Lang, role: FontRole, onClick: () -> Unit) {
-    val entry = StudioFonts.find(fontId)
-    val default = StudioFonts.find(StudioFonts.defaultFor(tgt, role))
+    val transfers = LocalFontDownloads.current?.state?.collectAsState()?.value
+    val local by StudioFonts.userEntries.collectAsState()
+    val entry = remember(fontId, tgt, role, fontId?.let { transfers?.get(it) }, local) {
+        StudioFonts.entry(fontId)?.takeIf { StudioFonts.resolveFace(it.id, tgt, false, false, role).entry.id == it.id }
+    }
+    val default = StudioFonts.entryFor(null, tgt, role)
     val label = when {
         fontId == null -> stringResource(UiR.string.studio_color_auto) + " · " + (default?.let { fontName(it) } ?: "")
         entry == null -> stringResource(UiR.string.studio_font_removed, default?.let { fontName(it) } ?: "")
@@ -175,19 +215,29 @@ fun FontBrowser(
     var fitsOnly by remember { mutableStateOf(true) }
     var details by remember { mutableStateOf<FontEntry?>(null) }
     var findMore by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<FontEntry?>(null) }
+    val library = LocalFontDownloads.current
+    val states = library?.state?.collectAsState()?.value.orEmpty()
+    val local by StudioFonts.userEntries.collectAsState()
+    val context = LocalContext.current
+    val downloadLabel = stringResource(UiR.string.action_download)
     val focus = remember { FocusRequester() }
 
     val roleNames = FontRole.entries.associateWith { roleName(it) }
     val scriptNames = StudioFonts.SCRIPTS.associateWith { scriptName(it) }
-    val names = (StudioFonts.entries).associate { it.id to fontName(it) }
-    val all = remember(choices.userFontsKey) { StudioFonts.entries }
+    val catalogue = StudioFonts.bundled
+    val all = local + catalogue + StudioFonts.system
+    val names = all.associate { it.id to fontName(it) }
+    val localMatches = remember(catalogue, local) { StudioFonts.localMatches(catalogue, local) }
     val shown = all.filter { f ->
         (!fitsOnly || StudioFonts.fits(f, tgt)) &&
             when (filter) {
                 FontFilter.ALL -> true
-                FontFilter.DIALOGUE -> f.role == FontRole.DIALOGUE
-                FontFilter.SFX -> f.role == FontRole.SFX
-                FontFilter.CAPTION -> f.role == FontRole.CAPTION
+                // A family may suit two roles (Amiri letters captions and balloons), so the tabs ask what it suits
+                // rather than what its one role is: a shared family appears under both, which is what the catalogue means.
+                FontFilter.DIALOGUE -> f.suits(FontRole.DIALOGUE)
+                FontFilter.SFX -> f.suits(FontRole.SFX)
+                FontFilter.CAPTION -> f.suits(FontRole.CAPTION)
                 FontFilter.FAVOURITES -> f.id in choices.favourites
                 FontFilter.MINE -> f.isUser
             } &&
@@ -205,12 +255,19 @@ fun FontBrowser(
     // long list never pushes "Add your own font" out of reach.
     val width = LocalConfiguration.current.screenWidthDp
     val visibleRows = when {
-        width >= 840 -> 9
-        width >= 600 -> 7
-        else -> 5
+        width >= 840 -> 7
+        width >= 600 -> 5
+        else -> 4
     }
+    // A whole number of rows, measured rather than assumed. A row that carries the family's own sample line and the
+    // mobile-data line is taller than one that carries neither, and a viewport sized for the shorter row sliced the last
+    // row in it through the middle. The tallest row drawn sets the height of every row, so the viewport is a whole number
+    // of equal rows and the last one is never cut; the height only ever grows, so this settles in a pass or two.
+    var rowPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val rowHeight = with(density) { maxOf(rowPx, FONT_ROW.roundToPx()).toDp() }
     val list = rememberLazyListState()
-    Column {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(UiR.string.cd_back), tint = Tokens.Ink)
@@ -249,20 +306,87 @@ fun FontBrowser(
             numberedPlural(UiR.plurals.studio_font_count, shown.size, shown.size), fontFamily = Jakarta, fontSize = 12.sp,
             color = Tokens.InkSoft, modifier = Modifier.padding(bottom = 4.dp),
         )
-        LazyColumn(Modifier.fillMaxWidth().height(FONT_ROW * visibleRows).verticalScrollbar(list), state = list) {
+        LazyColumn(
+            Modifier.fillMaxWidth().height(rowHeight * visibleRows).verticalScrollbar(list), state = list,
+            // Room under the last row, so scrolling to the end never leaves a row tucked against the footer.
+            contentPadding = PaddingValues(bottom = 12.dp),
+        ) {
             if (query.isEmpty() && filter == FontFilter.ALL) item(key = "auto") {
                 FontRow(
-                    stringResource(UiR.string.studio_color_auto), StudioFonts.defaultFor(tgt, role), tgt, role, selected = fontId == null,
-                    fits = true, starred = null, onStar = {}, onClick = { onFont(null); onBack() }, onLong = null,
-                    note = StudioFonts.find(StudioFonts.defaultFor(tgt, role))?.let { fontName(it) },
+                    stringResource(UiR.string.studio_color_auto), fontFamilyOf(null, tgt, role), StudioFonts.sample(tgt, role),
+                    selected = fontId == null, fits = true, starred = null, onStar = {},
+                    onClick = { onFont(null); onBack() }, onLong = null,
+                    note = StudioFonts.entryFor(null, tgt, role)?.let { fontName(it) },
+                    height = rowHeight, onHeight = { if (it > rowPx) rowPx = it },
                 )
             }
             items(shown, key = { it.id }) { f ->
+                val download = f.download
+                val usable = StudioFonts.canLetter(f)
+                val state = if (download == null) null else states[f.id]
+                    ?: if (usable) CatalogueFontState.Ready else CatalogueFontState.Missing
+                val existing = localMatches[f.id]?.takeIf { StudioFonts.canLetter(it) && !StudioFonts.isBroken(it.id) }
+                val ready = existing ?: f.takeIf { usable && state !is CatalogueFontState.Downloading && !StudioFonts.isBroken(it.id) }
+                val name = names.getValue(f.id)
+                val start: () -> Unit = { if (download != null) library?.download?.invoke(download, name, downloadLabel) }
+                val waiting = state == CatalogueFontState.WaitingForWifi
+                val action: (() -> Unit)? = when (state) {
+                    CatalogueFontState.Missing, CatalogueFontState.Failed -> if (library != null && existing == null) start else null
+                    CatalogueFontState.Ready -> if (library != null) ({ deleting = f }) else null
+                    // A waiting transfer has nothing to press on this side: the row's own line offers to start it now.
+                    else -> null
+                }
+                val useMobileData: (() -> Unit)? =
+                    if (waiting && download != null && library != null) ({ library.downloadNow(download, name, downloadLabel) }) else null
+                val rowClick: (() -> Unit)? = when {
+                    ready != null -> ({
+                        // Recheck what's actually drawn: a delete or a build failure cannot select a fallback by accident.
+                        if (StudioFonts.resolveFace(ready.id, tgt, false, false, role).entry.id == ready.id) {
+                            onFont(ready.id); onBack()
+                        } else if (download != null && !StudioFonts.canLetter(f)) start()
+                    })
+                    state == CatalogueFontState.Missing || state == CatalogueFontState.Failed -> if (library != null) start else null
+                    else -> null
+                }
+                val preview = remember(f.id, role) { StudioFonts.previewFace(f.id, role) }
+                val family = if (ready != null) fontFamilyOf(ready.id, tgt, role) else
+                    preview?.let { FontFamily(androidx.compose.ui.text.font.Typeface(it)) } ?: Jakarta
+                val progress = (state as? CatalogueFontState.Downloading)?.takeIf { ready == null }
+                val missing = ready == null && state == CatalogueFontState.Missing && download != null
+                val sample = when {
+                    // The model row uses the same on-device status. The font name has its own line here so longer
+                    // family names and their status remain readable on narrow phones.
+                    missing && download != null -> stringResource(UiR.string.model_missing, "", westernFileSize(context, download.size)).trim(' ', '·')
+                    ready != null -> StudioFonts.sample(tgt, role)
+                    progress != null -> if (progress.bytes > 0 && progress.total > 0) numberedString(
+                        UiR.string.set_engine_local_downloading, ((100 * progress.bytes / progress.total).coerceIn(0, 100)).toInt(),
+                    ) else stringResource(UiR.string.pack_downloading)
+                    state == CatalogueFontState.Failed -> stringResource(UiR.string.download_failed)
+                    waiting -> stringResource(UiR.string.download_waiting_wifi)
+                    !usable || StudioFonts.isBroken(f.id) -> stringResource(UiR.string.studio_font_unusable)
+                    else -> roleNames.getValue(f.role)
+                }
+                val fits = StudioFonts.fits(ready ?: f, tgt)
+                // A download this row offers, on a connection that is his data: said before the tap, not after the bill.
+                // Only when the Wi-Fi-only switch lets it use that connection; with the switch on the row waits instead,
+                // and a row that waits is not a row that spends his data.
+                val usesData = download != null && ready == null &&
+                    (state == CatalogueFontState.Missing || state == CatalogueFontState.Failed) &&
+                    library?.metered?.invoke() == true && library?.wifiOnly?.invoke() == false
                 FontRow(
-                    names.getValue(f.id), f.id, tgt, role, selected = f.id == StudioFonts.find(fontId)?.id,
-                    fits = StudioFonts.fits(f, tgt), starred = f.id in choices.favourites,
-                    onStar = { choices.onFavourite(f.id) }, onClick = { onFont(f.id); onBack() }, onLong = { details = f },
-                    note = if (StudioFonts.fits(f, tgt)) roleNames.getValue(f.role) else stringResource(UiR.string.studio_font_no_script, scriptName(StudioFonts.scriptOf(tgt))),
+                    name, if (ready != null) family else Jakarta, sample, selected = (ready?.id ?: f.id) == StudioFonts.find(fontId)?.id,
+                    fits = fits, starred = f.id in choices.favourites, onStar = { choices.onFavourite(f.id) },
+                    onClick = rowClick, onLong = { details = f },
+                    note = when {
+                        existing != null -> stringResource(UiR.string.studio_font_already_local)
+                        ready == null -> null
+                        fits -> roleNames.getValue(f.role)
+                        else -> stringResource(UiR.string.studio_font_no_script, scriptName(StudioFonts.scriptOf(tgt)))
+                    },
+                    progress = progress, action = action, actionState = state,
+                    preview = if (ready == null && preview != null) StudioFonts.sample(tgt, role) to family else null,
+                    usesData = usesData, onUseMobileData = useMobileData,
+                    height = rowHeight, onHeight = { if (it > rowPx) rowPx = it },
                 )
             }
             if (shown.isEmpty()) item(key = "none") {
@@ -272,10 +396,10 @@ fun FontBrowser(
                 )
             }
         }
-        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp)) {
             Row(
-                Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).dashedBorder(Tokens.YellowDeep, 14.dp).clickable(onClick = choices.onManage)
-                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).dashedBorder(Tokens.YellowDeep, 14.dp)
+                    .clickable(onClick = choices.onManage).padding(horizontal = 12.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Filled.Add, null, tint = Tokens.Ink, modifier = Modifier.size(18.dp))
@@ -283,9 +407,25 @@ fun FontBrowser(
                 Text(
                     stringResource(UiR.string.studio_add_own_font), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp,
                     color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
             }
-            TextAction(stringResource(UiR.string.studio_find_more_fonts), onClick = { findMore = true })
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp)) {
+                TextAction(stringResource(UiR.string.studio_find_more_fonts), onClick = { findMore = true })
+            }
+        }
+    }
+    deleting?.let { f ->
+        StickerDialog(onDismiss = { deleting = null }) {
+            Text(stringResource(UiR.string.studio_font_delete_title, fontName(f)), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(12.dp))
+            Row {
+                TextAction(stringResource(UiR.string.action_cancel), onClick = { deleting = null })
+                TextAction(stringResource(UiR.string.action_delete), onClick = {
+                    f.download?.let { library?.delete?.invoke(it) }
+                    deleting = null
+                })
+            }
         }
     }
     details?.let { f -> FontDetails(f, onDismiss = { details = null }) }
@@ -309,8 +449,12 @@ fun FontBrowserSheet(
     }
 }
 
-/** One row of the font list: its name and a sample line in its own face. */
-private val FONT_ROW = 54.dp
+/**
+ * The height a row needs before anything is measured: a name line, the sample line, and - for a family that is not on
+ * the phone - the family's own sample drawn in its preview face. A row may need more than this, which is why the list
+ * measures the tallest row it draws instead of trusting this number.
+ */
+private val FONT_ROW = 78.dp
 
 @Composable
 private fun FilterChip(text: String, on: Boolean, outlined: Boolean = false, onClick: () -> Unit) {
@@ -336,25 +480,80 @@ private fun Modifier.dashedBorder(color: Color, radius: Dp): Modifier = drawBehi
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FontRow(
-    name: String, id: String, tgt: Lang, role: FontRole, selected: Boolean, fits: Boolean, starred: Boolean?,
-    onStar: () -> Unit, onClick: () -> Unit, onLong: (() -> Unit)?, note: String?,
+    name: String, family: FontFamily, sample: String, selected: Boolean, fits: Boolean, starred: Boolean?,
+    onStar: () -> Unit, onClick: (() -> Unit)?, onLong: (() -> Unit)?, note: String?,
+    progress: CatalogueFontState.Downloading? = null, action: (() -> Unit)? = null,
+    actionState: CatalogueFontState? = null, preview: Pair<String, FontFamily>? = null,
+    usesData: Boolean = false, onUseMobileData: (() -> Unit)? = null,
+    height: Dp = FONT_ROW, onHeight: (Int) -> Unit = {},
 ) {
-    val family = fontFamilyOf(id, tgt, role)
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+        Modifier.fillMaxWidth().heightIn(min = height).onSizeChanged { onHeight(it.height) }.clip(RoundedCornerShape(10.dp))
             .background(if (selected) Tokens.Yellow.copy(alpha = 0.35f) else Color.Transparent)
-            .combinedClickable(onClick = onClick, onLongClick = onLong).padding(start = 10.dp, top = 6.dp, bottom = 6.dp),
+            .then(if (onClick != null || onLong != null) Modifier.combinedClickable(onClick = onClick ?: {}, onLongClick = onLong) else Modifier)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(end = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(name, fontFamily = family, fontSize = 17.sp, color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 note?.let {
                     Spacer(Modifier.width(8.dp))
-                    Text(it, fontFamily = Jakarta, fontSize = 11.sp, color = if (fits) Tokens.MutedText else Tokens.ErrorText, maxLines = 1)
+                    Text(
+                        it, fontFamily = Jakarta, fontSize = 11.sp, color = if (fits) Tokens.MutedText else Tokens.ErrorText,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(0.6f, fill = false),
+                    )
                 }
             }
-            Text(StudioFonts.sample(tgt), fontFamily = family, fontSize = 14.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    sample, fontFamily = if (progress == null) family else Jakarta, fontSize = 14.sp, color = Tokens.InkSoft,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                )
+                // A transfer held for Wi-Fi offers the way past it on the same line as the wait: the row keeps the height the
+                // list assumes for it, and the wait is stated where the tap is instead of a button that does nothing.
+                onUseMobileData?.let { useNow ->
+                    Text(" · ", fontFamily = Jakarta, fontSize = 12.sp, color = Tokens.MutedText)
+                    Text(
+                        stringResource(UiR.string.font_download_now), fontFamily = Jakarta, fontWeight = FontWeight.W700,
+                        fontSize = 12.sp, color = Tokens.AccentText, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = useNow).padding(horizontal = 2.dp),
+                    )
+                }
+            }
+            preview?.let { (line, face) ->
+                Text(
+                    line, fontFamily = face, fontSize = 14.sp, color = Tokens.InkSoft,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (usesData) {
+                Text(
+                    stringResource(UiR.string.font_download_uses_data), fontFamily = Jakarta, fontSize = 11.sp,
+                    color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (progress != null) {
+                val fraction = if (progress.total > 0) (progress.bytes.toFloat() / progress.total).coerceIn(0f, 1f) else 0f
+                if (fraction > 0f) LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth(0.75f).height(3.dp))
+                else LinearProgressIndicator(modifier = Modifier.fillMaxWidth(0.75f).height(3.dp))
+            }
+        }
+        if (action != null) IconButton(onClick = action, modifier = Modifier.size(44.dp)) {
+            // The family's name is part of what the button says: a screen reader on this list would otherwise hear the
+            // same "Download" on every row, with nothing to say which font it belongs to.
+            Icon(
+                when (actionState) {
+                    CatalogueFontState.Ready -> Icons.Filled.DeleteOutline
+                    CatalogueFontState.Failed -> Icons.Filled.Refresh
+                    else -> Icons.Filled.Download
+                },
+                stringResource(
+                    if (actionState == CatalogueFontState.Ready) UiR.string.cd_font_delete else UiR.string.cd_font_download,
+                    name,
+                ),
+                tint = Tokens.InkSoft,
+            )
         }
         if (starred != null) IconButton(onClick = onStar, modifier = Modifier.size(40.dp)) {
             Icon(

@@ -198,9 +198,44 @@ data class Settings(
     val studioSaveFormat: SaveFormat = SaveFormat.CBZ,
     /** Models and language packs download over Wi-Fi only (Settings › Models & downloads); off allows mobile data too. */
     val downloadWifiOnly: Boolean = true,
-    /** Server address for Custom AI; not a secret. */
+    /**
+     * Server address for Custom AI; not a secret. Read only while [customKeys] is empty: it is what the single Custom AI
+     * of an older version left behind, and the engine falls back to it until the first start writes the entry.
+     */
     val customBaseUrl: String = "",
+    /**
+     * His own OpenAI-compatible servers, in the order he arranged them. The order is his and never reorders itself; what
+     * the app translates with is [customSelectedId], which moves through it when auto-switch is on.
+     */
+    val customKeys: List<CustomAiEntry> = emptyList(),
+    /** Which of [customKeys] the app translates with; null, or an entry that has since gone, means the head of the order. */
+    val customSelectedId: String? = null,
+    /** Whether a key that fails hands over to the next one in his order. Off: he picks the key and a failure changes nothing. */
+    val autoSwitchCustomKeys: Boolean = false,
+    /**
+     * The last model list each of his entries answered with, by entry id: the sheet opens on what it knows and asks the
+     * server again only when he taps Refresh. A cache, never a source of truth.
+     */
+    val customModels: Map<String, List<String>> = emptyMap(),
 ) {
+    /** The Custom AI entry the app translates with: the selected one, else the head of his order. */
+    fun customKeyInUse(): CustomAiEntry? =
+        customSelectedId?.let { id -> customKeys.firstOrNull { it.id == id } } ?: customKeys.firstOrNull()
+
+    /** Where [id] sits in his order, 0-based; -1 when it is not in it. */
+    fun customKeyIndex(id: String): Int = customKeys.indexOfFirst { it.id == id }
+
+    /**
+     * The entry that takes over when [id] is deleted: the next one in his order, or the one before it when it was the
+     * last. Null when nothing is left. One rule, so the delete's confirmation and the delete itself cannot disagree.
+     */
+    fun customSuccessor(id: String): CustomAiEntry? {
+        val index = customKeyIndex(id)
+        if (index < 0) return null
+        val rest = customKeys.filterNot { it.id == id }
+        return rest.getOrNull(index) ?: rest.lastOrNull()
+    }
+
     /**
      * The model to call for [id]: the user's choice, else the provider's default; blank when neither exists. A
      * stored id the provider has since retired (an old default a user saved as-is) resolves to the current default

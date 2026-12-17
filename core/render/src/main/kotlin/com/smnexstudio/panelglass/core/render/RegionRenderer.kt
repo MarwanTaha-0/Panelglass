@@ -84,9 +84,12 @@ class RegionRenderer @Inject constructor(
         // The font for this region's text type; the caller's single choice when it made none (see [RoleFonts]).
         fonts: RoleFonts = RoleFonts.single(cfg.fontId),
         debug: ((String) -> Unit)? = null,
+        faceOverride: StudioFonts.ResolvedFace? = null,
     ): Patch? {
         val text = translated.trim()
         if (text.isEmpty()) return null
+        val face = faceOverride ?: StudioFonts.resolveFace(fonts.forKind(region.kind), cfg.tgt, false, false, region.kind.letteringRole())
+        val typeface = face.typeface
         when (region.kind) {
             RegionKind.FREE, RegionKind.IN_SCENE -> if (cfg.freeTextMode == FreeTextMode.OFF) return null
             RegionKind.SFX -> {
@@ -95,8 +98,7 @@ class RegionRenderer @Inject constructor(
                 // that does not draw that script would put a fallback face - or empty boxes - where a large drawn word
                 // belongs, and by the time it is drawn the original lettering is already gone: the effect stays as drawn
                 // instead. Judged by script, so it holds for Arabic, Japanese, Thai and every other non-Latin target.
-                val face = StudioFonts.entryFor(fonts.forKind(RegionKind.SFX), cfg.tgt, FontRole.SFX)
-                if (!Fonts.canLetter(face, cfg.tgt)) return null
+                if (!StudioFonts.fits(face.entry, cfg.tgt)) return null
             }
             else -> Unit
         }
@@ -138,7 +140,7 @@ class RegionRenderer @Inject constructor(
         }
         // A vertical column of free text is a poor box for a horizontal sentence: the fit ends at a few pixels.
         // Only then does the box widen, by the least that makes the text legible, and the mask grows with it.
-        val widened = if (balloon == null && region.vertical && region.kind != RegionKind.SFX) legibleBox(region, text, cfg, page.width, page.height, avoid, fonts) else null
+        val widened = if (balloon == null && region.vertical && region.kind != RegionKind.SFX) legibleBox(region, text, page.width, page.height, avoid, typeface) else null
         if (widened != null) cropRect = cropRect.union(widened.inflate(pad)).clamp(page.width, page.height)
         // Should the eraser refuse, the fallback is a mask over the source text's own footprint - and over the balloon's
         // interior when there is one, inset by the outline's own width so the outline is never painted over. A line the
@@ -170,8 +172,8 @@ class RegionRenderer @Inject constructor(
         // balloon whose paper is not found (a caption on art, a dark balloon) keeps its box.
         val shape = if (erased && ownBalloon != null && region.kind == RegionKind.ENCLOSED) balloonShapeOf(raster, cropRect, ownBalloon) else null
         val shaped = shape?.boxes
-            ?.filter { legibleIn(it, text, cfg, fonts.forKind(region.kind)) }
-            ?.maxByOrNull { fittedSize(it, text, region, cfg, fonts) }
+            ?.filter { legibleIn(it, text, typeface) }
+            ?.maxByOrNull { fittedSize(it, text, region, cfg, typeface) }
         debug?.invoke("render crop=$cropRect target=$target balloon=$balloon shaped=$shaped of ${shape?.boxes?.size ?: 0} erase=${erase?.method} erased=$erased panel=$panel maskBox=$maskBox")
 
         // The patch is transparent wherever the page is unchanged: only erased pixels, masks and lettering are
@@ -206,16 +208,16 @@ class RegionRenderer @Inject constructor(
                         }
                     } else null
                     if (clip != null) { canvas.save(); canvas.clipPath(clip) }
-                    drawFitted(canvas, local, text, region, cfg, fonts, outline = outline, onPanel = panel, debug = debug)
+                    drawFitted(canvas, local, text, region, cfg, typeface, outline = outline, onPanel = panel, debug = debug)
                     if (clip != null) canvas.restore()
                 }
-                RegionKind.FREE -> drawFitted(canvas, local, text, region, cfg, fonts, outline = outline, onPanel = panel, debug = debug)
+                RegionKind.FREE -> drawFitted(canvas, local, text, region, cfg, typeface, outline = outline, onPanel = panel, debug = debug)
                 RegionKind.IN_SCENE -> {
                     canvas.save(); canvas.rotate(region.angle, local.centerX, local.centerY)
-                    drawFitted(canvas, local, text, region, cfg, fonts, outline = outline, onPanel = panel, debug = debug); canvas.restore()
+                    drawFitted(canvas, local, text, region, cfg, typeface, outline = outline, onPanel = panel, debug = debug); canvas.restore()
                 }
                 RegionKind.SFX -> drawSfx(
-                    canvas, local, text, region, erase?.glyphMask, Fonts.sfx(cfg.tgt, fonts.forKind(RegionKind.SFX)),
+                    canvas, local, text, region, erase?.glyphMask, typeface,
                 )
             }
             return patchOf(bmp, cropRect, page, cfg)
@@ -271,9 +273,9 @@ class RegionRenderer @Inject constructor(
     private fun panelInk(region: TextRegion): Int = panelInk(region.fgColor, maskColor(region))
 
     /** The size [drawFitted] letters [text] at in [box]. */
-    private fun fittedSize(box: IntRect, text: String, region: TextRegion, cfg: TranslateConfig, fonts: RoleFonts): Float {
+    private fun fittedSize(box: IntRect, text: String, region: TextRegion, cfg: TranslateConfig, typeface: Typeface): Float {
         val tp = paints.get()!!.text
-        tp.typeface = StudioFonts.typeface(fonts.forKind(region.kind), cfg.tgt, bold = false, italic = false)
+        tp.typeface = typeface
         val inset = max(1, (min(box.width, box.height) * 0.04f).toInt())
         val inner = box.inflate(-inset)
         val maxSize = max(10f, region.fontSizePx * (if (region.container != null) 1.3f else 1.2f))
@@ -282,9 +284,9 @@ class RegionRenderer @Inject constructor(
     }
 
     /** Whether [text] fits [box] (inset as [drawFitted] insets it) at [MIN_LEGIBLE_PX], whole words and all. */
-    private fun legibleIn(box: IntRect, text: String, cfg: TranslateConfig, fontId: String?): Boolean {
+    private fun legibleIn(box: IntRect, text: String, typeface: Typeface): Boolean {
         val tp = paints.get()!!.text
-        tp.typeface = StudioFonts.typeface(fontId, cfg.tgt, bold = false, italic = false)
+        tp.typeface = typeface
         tp.textSize = MIN_LEGIBLE_PX
         val inset = max(1, (min(box.width, box.height) * 0.04f).toInt())
         val inner = box.inflate(-inset)
@@ -292,12 +294,12 @@ class RegionRenderer @Inject constructor(
     }
 
     private fun drawFitted(
-        canvas: Canvas, box: IntRect, text: String, region: TextRegion, cfg: TranslateConfig, fonts: RoleFonts,
+        canvas: Canvas, box: IntRect, text: String, region: TextRegion, cfg: TranslateConfig, typeface: Typeface,
         outline: Boolean, onPanel: Boolean = false, debug: ((String) -> Unit)? = null,
     ) {
         val p = paints.get()!!
         val tp = p.text
-        tp.typeface = StudioFonts.typeface(fonts.forKind(region.kind), cfg.tgt, bold = false, italic = false)
+        tp.typeface = typeface
         tp.color = when { onPanel -> panelInk(region); outline -> darkOrLight(region.fgColor); else -> region.fgColor }
         val inset = max(1, (min(box.width, box.height) * 0.04f).toInt())
         val inner = box.inflate(-inset)
@@ -333,11 +335,11 @@ class RegionRenderer @Inject constructor(
      * height. Kept inside the page.
      */
     private fun legibleBox(
-        region: TextRegion, text: String, cfg: TranslateConfig, pageW: Int, pageH: Int, avoid: List<IntRect>, fonts: RoleFonts,
+        region: TextRegion, text: String, pageW: Int, pageH: Int, avoid: List<IntRect>, typeface: Typeface,
     ): IntRect? {
         val box = region.bbox
         val tp = paints.get()!!.text
-        tp.typeface = StudioFonts.typeface(fonts.forKind(region.kind), cfg.tgt, bold = false, italic = false)
+        tp.typeface = typeface
         val inset = max(1, (min(box.width, box.height) * 0.04f).toInt())
         val minLegible = max(MIN_LEGIBLE_PX, region.fontSizePx * MIN_LEGIBLE_OF_SOURCE)
         val w0 = box.width - 2 * inset; val h0 = box.height - 2 * inset
@@ -520,10 +522,18 @@ object Fonts {
      * comic's lettering reads as a mistake and an empty box reads worse, so an effect this answers no to is left as
      * drawn rather than erased for something the face cannot write.
      */
-    fun canLetter(face: FontEntry?, tgt: Lang): Boolean = face != null && StudioFonts.fits(face, tgt)
+    fun canLetter(face: FontEntry?, tgt: Lang): Boolean =
+        face != null && StudioFonts.canLetter(face) && StudioFonts.fits(face, tgt)
 
     /** The face an effect in [tgt] is lettered with. */
     fun sfx(tgt: Lang, id: String? = null): Typeface =
         StudioFonts.typeface(id, tgt, bold = false, italic = false, role = FontRole.SFX)
 }
 
+
+/** Reader fitting and cache lookup must use the same role for every region. */
+fun RegionKind.letteringRole(): FontRole = when (this) {
+    RegionKind.CAPTION -> FontRole.CAPTION
+    RegionKind.SFX -> FontRole.SFX
+    else -> FontRole.DIALOGUE
+}

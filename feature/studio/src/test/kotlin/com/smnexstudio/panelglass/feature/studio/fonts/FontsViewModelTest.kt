@@ -54,7 +54,7 @@ class FontsViewModelTest {
     @Before fun setUp() {
         Dispatchers.setMain(main)
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
-        store = UserFontStore(context, UserFontRepository(db, SettingsRepository(MemoryDataStore())))
+        store = UserFontStore(context, UserFontRepository(db, SettingsRepository(MemoryDataStore()), context))
         store.dir.deleteRecursively()
         picked = File(context.filesDir, "picked-fonts").apply { deleteRecursively(); mkdirs() }
         PickedFiles.files.clear()
@@ -80,11 +80,15 @@ class FontsViewModelTest {
         Dispatchers.resetMain()
     }
 
-    /** A bundled font file of core:render (the tests run from the module's directory). */
+    /**
+     * A real font file to import, kept beside this module's tests rather than borrowed from the app's assets: the app no
+     * longer ships Comic Neue (it carries Arabic only now), and an import test needs a file whose name table says
+     * "Comic Neue" in a style, which is exactly what this fixture is.
+     */
     private fun bundled(name: String): ByteArray {
         var dir: File? = File(System.getProperty("user.dir")!!).absoluteFile
         while (dir != null && !File(dir, "settings.gradle.kts").isFile) dir = dir.parentFile
-        return File(dir, "core/render/src/main/assets/fonts/comic_neue/$name").readBytes()
+        return File(dir, "feature/studio/src/test/fixtures/fonts/$name").readBytes()
     }
 
     private fun serve(name: String, bytes: ByteArray): Uri {

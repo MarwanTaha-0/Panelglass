@@ -890,7 +890,8 @@ private fun ReaderBottomBar(
             // The escape hatch is Google Translate (ML Kit, on-device, no key) — named as such, since the failing
             // engine may itself be the on-device model — and only offered while it is not the one that failed.
             is EngineFailure.QuotaExceeded -> ErrorRow(stringResource(UiR.string.error_quota, failure.engine.uiName()), stringResource(UiR.string.action_use_google_translate)) { vm.switchToOnDevice(captureScreen) }
-            is EngineFailure.Unavailable, is EngineFailure.Network, is EngineFailure.Overloaded -> {
+            // His own keys, all of them: the row names each one and its reason, with the on-device engine as the way out.
+            is EngineFailure.Unavailable, is EngineFailure.Network, is EngineFailure.Overloaded, is EngineFailure.CustomKeysExhausted -> {
                 val message = vm.failureMessage(failure)
                 when {
                     failure.engine == EngineId.GOOGLE -> ErrorRow(message, null, null)

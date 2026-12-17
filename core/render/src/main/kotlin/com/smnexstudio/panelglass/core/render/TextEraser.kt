@@ -46,8 +46,16 @@ class TextEraser(
     /**
      * @param crop pixels covering [cropRect]; [region] bbox is in image space and lies inside [cropRect].
      */
-    fun erase(crop: Raster, cropRect: IntRect, region: TextRegion): EraseResult = when (region.kind) {
-        RegionKind.ENCLOSED, RegionKind.CAPTION -> eraseContainer(crop, cropRect, region)
+    /**
+     * @param crop pixels covering [cropRect]; [region] bbox is in image space and lies inside [cropRect].
+     * @param inPlace lets the container fill write into [crop] itself instead of a copy of it, for a caller that will not
+     * read the crop's original pixels again. The caller has to know that: [PageCleaner] passes it only where the cleanup
+     * model will not run, because the model's mask is built from what the eraser changed against what it was. Every path
+     * that does not fill - a refusal, or the free-text path the container hands over to - leaves [crop] as it was, so a
+     * refused result still has its original beside it.
+     */
+    fun erase(crop: Raster, cropRect: IntRect, region: TextRegion, inPlace: Boolean = false): EraseResult = when (region.kind) {
+        RegionKind.ENCLOSED, RegionKind.CAPTION -> eraseContainer(crop, cropRect, region, inPlace)
         RegionKind.FREE, RegionKind.IN_SCENE, RegionKind.SFX -> eraseFree(crop, cropRect, region)
     }
 
@@ -80,7 +88,7 @@ class TextEraser(
         return meanColor(crop, reached, nearBox)
     }
 
-    private fun eraseContainer(crop: Raster, cropRect: IntRect, region: TextRegion): EraseResult {
+    private fun eraseContainer(crop: Raster, cropRect: IntRect, region: TextRegion, inPlace: Boolean): EraseResult {
         val gray = crop.toGray()
         val local = region.bbox.offset(-cropRect.left, -cropRect.top).clamp(crop.width, crop.height)
         val reached = GlyphMask.empty(0, 0, crop.width, crop.height)
@@ -132,7 +140,9 @@ class TextEraser(
         }
         if (ink > 0 && inkCovered < ink * MIN_INK_COVERED) return eraseFree(crop, cropRect, region)
 
-        val out = crop.copy()
+        // The fill writes a copy unless the caller said it will not read the original again: the balloon's own fill is the
+        // one path where nothing downstream needs the pixels as they were, and a copy per bubble is a whole crop of work.
+        val out = if (inPlace) crop else crop.copy()
         // Paint with the flooded interior's own colour near the text: the ring average behind bgColor picks up
         // outline and hatching and would leave a visibly tinted rectangle once the whole text box is filled.
         val nearBox = local.inflate(max(4, region.fontSizePx.roundToInt()))
@@ -245,8 +255,8 @@ class TextEraser(
         // Gate: compare gradient-magnitude statistics inside the patch against the surrounding ring.
         // Ray inpainting fails two ways: it introduces streak edges (variance jumps) or it flattens
         // texture the surround still has (mean drops). Either means the page would look worse.
-        val inside = gradientStats(out.toGray(), glyphDil)
-        val around = gradientStats(gray, ring)
+        val inside = gradientStats(out, glyphDil)
+        val around = gradientStats(crop, ring)
         val varRatio = inside.variance / maxOf(1f, around.variance)
         val meanRatio = inside.mean / maxOf(1f, around.mean)
         val smeared = varRatio > SMEAR_RATIO_MAX || (around.mean > TEXTURED_MEAN && (meanRatio < SMEAR_RATIO_MIN || varRatio < SMEAR_VAR_LOSS))
@@ -310,7 +320,44 @@ class TextEraser(
         return if (n == 0) 0xFFFFFFFF.toInt() else Raster.rgb((r / n).toInt(), (g / n).toInt(), (b / n).toInt())
     }
 
-    private fun gradientStats(gray: Gray, mask: GlyphMask): Stats = maskStats(gray.sobelMagnitude(), mask)
+    /**
+     * Sobel statistics inside [mask], computed over the mask's own pixels and one pixel around them rather than over the
+     * whole crop.
+     *
+     * A Sobel value at a pixel is its neighbours' business, so a window one pixel larger than the mask carries every
+     * value the mask reads - and nothing else. The numbers are the same as greying and differencing the whole crop: the
+     * edge of the window is one pixel outside the mask, and where the mask reaches the crop's edge the window is clamped
+     * to it exactly as the full pass would have been.
+     */
+    private fun gradientStats(r: Raster, mask: GlyphMask): Stats {
+        val box = setBounds(mask) ?: return Stats(0f, 0f, 0)
+        val l = max(0, box.left - 1)
+        val t = max(0, box.top - 1)
+        val rr = min(r.width, box.right + 1)
+        val bb = min(r.height, box.bottom + 1)
+        val sub = Raster(rr - l, bb - t, IntArray((rr - l) * (bb - t)))
+        for (y in t until bb) for (x in l until rr) sub.set(x - l, y - t, r[x, y])
+        val local = GlyphMask.empty(0, 0, sub.width, sub.height)
+        for (y in box.top until box.bottom) for (x in box.left until box.right) {
+            if (mask[x, y]) local.set(x - l, y - t, true)
+        }
+        return maskStats(sub.toGray().sobelMagnitude(), local)
+    }
+
+    /** The box of a mask's set pixels, or null when nothing is set: what a pass over the mask can be limited to. */
+    private fun setBounds(mask: GlyphMask): IntRect? {
+        var l = Int.MAX_VALUE
+        var t = Int.MAX_VALUE
+        var r = Int.MIN_VALUE
+        var b = Int.MIN_VALUE
+        for (y in 0 until mask.height) for (x in 0 until mask.width) if (mask[x, y]) {
+            if (x < l) l = x
+            if (x + 1 > r) r = x + 1
+            if (y < t) t = y
+            if (y + 1 > b) b = y + 1
+        }
+        return if (r <= l || b <= t) null else IntRect(l, t, r, b)
+    }
 
     /** How far past the glyph fill the mask reaches: [glyphDilate] at small sizes, an outline's width on big lettering. */
     internal fun outlineReach(fontSizePx: Float): Int =

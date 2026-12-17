@@ -45,7 +45,7 @@
     <string name="qwen_backend_gpu_note">Circa 3× più veloce; richiede circa 3 GB di memoria libera</string>
     <string name="qwen_backend_cpu_note">Circa 3× più lento; usa molta meno memoria</string>
     <string name="set_cpu_threads">Thread CPU</string>
-    <string name="set_cpu_threads_auto">Automatico</string>
+    <string name="set_cpu_threads_auto">Non specificato</string>
     <string name="set_cpu_threads_count">%1$d thread</string>
     <string name="set_cpu_threads_note">Si usa solo quando il modello gira sulla CPU: Qwen impostato su CPU, o una GPU che non è riuscita a caricare. Meno thread scalda meno; più thread è più veloce.</string>
 
@@ -141,11 +141,18 @@
     </plurals>
     <string name="key_models_hint">L’elenco dei modelli viene caricato dalla tua chiave</string>
     <string name="key_refresh">Aggiorna elenco</string>
+    <string name="key_gemini_compat_note">Gemini tramite il suo endpoint compatibile OpenAI.</string>
+    <string name="key_model_needed">Scrivi prima un id di modello</string>
+    <string name="key_test_note">La prova invia una piccola richiesta e consuma qualche token.</string>
+    <string name="key_test_ok">Funziona, in %1$s</string>
+    <string name="key_test_running">Prova in corso…</string>
+    <string name="key_test">Prova</string>
     <string name="key_note">Salvata in forma crittografata su questo dispositivo. Le richieste con questa chiave vanno direttamente a %1$s: Panelglass non vede né memorizza mai il tuo traffico.</string>
     <string name="key_remove">Rimuovi chiave</string>
     <string name="key_models_error_key">Inserisci una chiave valida per vedere i modelli</string>
     <string name="key_models_error_network">Impossibile raggiungere %1$s per vedere i modelli</string>
     <string name="key_models_error">Impossibile ottenere l’elenco dei modelli</string>
+    <string name="key_models_empty">Questo server non ha restituito nessun modello</string>
 
     <string name="settings_title">Impostazioni</string>
     <string name="settings_translation_model">Modello di traduzione</string>
@@ -487,6 +494,12 @@
     <string name="studio_role_dialogue">Dialoghi</string>
     <string name="studio_role_sfx">Effetti sonori</string>
     <string name="studio_role_caption">Didascalie</string>
+    <string name="studio_font_already_local">Già su questo dispositivo</string>
+    <!-- What the font picker's row buttons say, with the family: the same word on every row says nothing. -->
+    <string name="cd_font_download">Scarica %1$s</string>
+    <string name="cd_font_delete">Elimina %1$s</string>
+    <string name="font_download_uses_data">Usa dati mobili</string>
+    <string name="font_download_now">Usa i dati mobili</string>
     <string name="studio_font_removed">Carattere rimosso · si usa %1$s</string>
     <string name="studio_my_fonts">I miei caratteri</string>
     <string name="studio_font_filter_all">Tutti</string>
@@ -792,11 +805,44 @@
     <string name="backup_confirm_action">Ripristina</string>
     <string name="backup_note">Un backup è un file che conservi dove vuoi. Non contiene mai chiavi API, altre impostazioni, modelli scaricati o file dello Studio.</string>
     <string name="backup_pick_folders">Scegli di nuovo queste cartelle su questo telefono: %1$s.</string>
+    <string name="backup_fonts_missing">%1$d scelte di carattere di questo backup non sono su questo telefono. Apri «Caratteri dal tuo backup» per scaricarle, o tieni Auto.</string>
+    <string name="backup_fonts_done">Fatto</string>
+    <string name="backup_fonts_retry">Riprova</string>
+    <string name="backup_fonts_downloading">Download in corso…</string>
+    <string name="backup_fonts_ignore">Ignora</string>
+    <string name="backup_fonts_local_note">Aggiunto sull’altro telefono; il suo file non è nel backup. Aggiungilo di nuovo da «I miei caratteri».</string>
+    <string name="backup_fonts_local_name">Un carattere che hai aggiunto</string>
+    <string name="backup_fonts_reader">Lettore</string>
+    <string name="backup_fonts_row_note">%1$s · %2$s</string>
+    <string name="backup_fonts_note">Il backup nomina questi caratteri e questo telefono non li ha. Scarica una famiglia per usarla di nuovo, oppure ignora: quel tipo di testo resterà sul carattere fornito con l’app.</string>
+    <string name="backup_fonts_title">Caratteri dal tuo backup</string>
+    <string name="backup_fonts_row_sub">Scelte che questo telefono non ha potuto disegnare, in attesa della tua risposta</string>
+    <string name="backup_fonts_row">Caratteri dal tuo backup (%1$d)</string>
     <string name="set_engines_device">Su questo telefono · gratis</string>
     <string name="set_engines_cloud">Cloud · la tua chiave</string>
     <string name="set_engine_gemini_sub">Legge da sé i balloon</string>
     <string name="set_engine_custom_sub">Il tuo server compatibile con OpenAI</string>
     <string name="set_engine_custom_note">Funziona con OpenAI, DeepSeek, Groq o un server di casa. Solo testo: i balloon vengono letti sul telefono, nessuna immagine viene inviata.</string>
+    <string name="set_custom_add">Aggiungi una chiave</string>
+    <string name="set_custom_full">Custom AI tiene fino a %1$d chiavi. Eliminane una per aggiungerne altre.</string>
+    <string name="set_custom_delete_title">Eliminare %1$s?</string>
+    <string name="set_custom_delete_takes_over">%1$s subentra.</string>
+    <string name="set_custom_delete_last">Custom AI resterà senza chiavi.</string>
+    <string name="set_custom_delete_cd">Elimina %1$s</string>
+    <string name="set_custom_auto">Cambia chiave automaticamente</string>
+    <string name="set_custom_auto_note">Una chiave rifiutata o con la quota esaurita passa alla chiave successiva del tuo ordine e la pagina viene tradotta di nuovo. Un server occupato o una connessione caduta non cambia mai chiave.</string>
+    <string name="set_custom_auto_on_note">Il cambio automatico è attivo: la chiave in uso è la prima del tuo ordine.</string>
+    <string name="set_custom_pick_note">Scegli la chiave con cui traduce Custom AI.</string>
+    <string name="set_custom_order">Ordine</string>
+    <string name="set_custom_order_note">Il cambio automatico segue questo ordine, prima la prima chiave. Il tuo ordine non si riordina mai da solo.</string>
+    <string name="set_custom_move_up">Sposta %1$s in alto</string>
+    <string name="set_custom_move_down">Sposta %1$s in basso</string>
+    <string name="set_custom_in_use">In uso</string>
+    <string name="error_all_custom_keys">Tutte le chiavi Custom AI hanno fallito</string>
+    <string name="error_model_not_found_short">%1$s non offre questo modello</string>
+    <string name="error_limited_short">%1$s è limitato</string>
+    <string name="error_busy_short">%1$s è occupato</string>
+    <string name="error_custom_more_keys">e altre %1$d chiavi hanno fallito</string>
     <string name="set_engine_local_missing">Sul telefono · %1$s da scaricare</string>
     <string name="set_engine_local_downloading">Download · %1$d%%</string>
     <string name="set_ready">Pronto</string>
@@ -853,12 +899,23 @@
     <string name="set_export_folder_note">Ogni manga può sceglierne una propria</string>
     <string name="set_my_fonts">I miei caratteri</string>
     <string name="set_my_fonts_note">Aggiungi e gestisci i tuoi caratteri nello Studio</string>
+    <string name="set_studio_help">Aiuto</string>
+    <string name="set_share_log">Condividi il registro dell’esecuzione</string>
+    <string name="set_share_log_note">Le ultime righe scritte da un’esecuzione dello Studio: quanto ha richiesto ogni pagina, cosa ha fatto la pulizia e cosa ha letto il motore. Apre il menu di condivisione.</string>
+    <string name="set_share_log_empty">Non c’è ancora niente registrato: avvia prima un capitolo nello Studio.</string>
+    <string name="set_share_log_failed">Non è stato possibile scrivere il registro.</string>
     <string name="set_storage_uses">Panelglass usa</string>
     <string name="set_storage_free">%1$s liberi su questo telefono</string>
     <string name="set_storage_breakdown">Cosa occupa spazio</string>
     <string name="set_storage_models">Modelli e pacchetti lingua</string>
     <string name="set_storage_packs">Pacchetti lingua: %1$d (circa %2$s)</string>
     <string name="set_storage_manga">Manga: %1$d</string>
+    <string name="set_storage_fonts">Caratteri</string>
+    <string name="set_storage_fonts_sub">%1$d famiglie · %2$s</string>
+    <string name="set_storage_fonts_title">Caratteri su questo telefono</string>
+    <string name="set_storage_fonts_leftover">Un download non finito</string>
+    <string name="set_storage_fonts_note">Eliminare una famiglia rimuove i suoi file e cancella ogni scelta di carattere che la nomina. Le famiglie fornite con l’app fanno parte dell’app, non sono qui.</string>
+    <string name="set_storage_fonts_delete_failed">Impossibile eliminare %1$s; i suoi file sono ancora sul telefono.</string>
     <string name="set_storage_delete_note">Eliminare un manga ne rimuove pagine, traduzioni e copertina. I file esportati restano dove li hai salvati.</string>
     <string name="set_browsing_title">Dati di navigazione</string>
     <string name="set_browsing_note">Cookie, archiviazione dei siti, cache e quello che digiti nelle pagine che leggi · %1$s</string>
@@ -1030,6 +1087,7 @@
     <string name="studio_gate_start_answers_note">I capitoli lasciati fuori qui sopra non partono. Nella cartella non cambia niente, tranne quello che hai scelto qui sopra.</string>
     <string name="studio_retranslate_chapter">Ritraduci questo capitolo</string>
     <string name="studio_retranslate_chapter_confirm">Ritradurre solo i fumetti che non hai modificato? Quelli modificati restano invariati e contrassegnati. Le pagine già riviste restano tali.</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · ogni pagina viene ritradotta</string>
     <string name="studio_retranslate_legacy_explain">Il capitolo è stato tradotto prima che venissero registrate le modifiche. Mantieni il testo e riempi solo i fumetti vuoti, oppure sostituisci le vecchie traduzioni. In entrambi i casi, le modifiche fatte dopo l’aggiornamento saranno conservate.</string>
     <string name="studio_retranslate_legacy_keep">Mantieni il testo e riempi i fumetti vuoti</string>
     <string name="studio_retranslate_legacy_replace">Sostituisci le vecchie traduzioni</string>
@@ -1280,4 +1338,5 @@
     <string name="studio_batch_pause_cost">Circa %1$s di pause su %2$d pagine.</string>
     <string name="studio_cover_only_found">Trovate solo %1$d copertine su sei.</string>
     <string name="studio_retry_wait">Nuovo tentativo tra %1$d s</string>
+    <string name="studio_cover_anime">Anime</string>
 </resources>

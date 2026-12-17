@@ -23,31 +23,48 @@ formal notices, with each file's path, revision and SHA-256, are in [NOTICE](NOT
 
 ## Fonts
 
-The app's own fonts:
+The app's own font:
 
 - **Plus Jakarta Sans**, The Plus Jakarta Sans Project Authors: SIL Open Font License 1.1.
-- **Coming Soon**, Open Window: Apache License 2.0.
-- **Luckiest Guy**, Astigmatic: Apache License 2.0.
 
-Studio and reader lettering fonts, each under the SIL Open Font License 1.1:
+All 34 families are under the SIL Open Font License 1.1. Tajawal and Lalezar are
+bundled in the app; the other 32 are downloaded when one is picked. The copyright line for each is in NOTICE, and each one's
+licence text ships beside its preview in `assets/fonts/preview/` in the render module.
 
-- **Baloo 2**, The Baloo 2 Project Authors
-- **Bangers**, The Bangers Project Authors
-- **Black Han Sans**, The Black Han Sans Project Authors
-- **Comic Neue**, The Comic Neue Project Authors
-- **Dela Gothic One**, The Dela Gothic Project Authors
-- **Gaegu**, The Gaegu Project Authors
-- **Itim**, Cadson Demak and Pablo Impallari
-- **jf open 粉圓 (Huninn)**, justfont (from Varela Round and Kosugi Maru)
-- **Kalam**, Indian Type Foundry
-- **Kanit**, The Kanit Project Authors
+- **Amiri**, The Amiri Project Authors
+- **Noto Naskh Arabic**, The Noto Project Authors
+- **Scheherazade New**, SIL Global
+- **Lateef**, SIL Global
+- **Markazi Text**, The Markazi Text Project Authors
+- **Mirza**, The Mirza Project Authors
+- **Ruwudu**, SIL International
+- **Alkalami**, SIL International
+- **Aref Ruqaa**, The Aref Ruqaa Project Authors
+- **Parastoo**, The Parastoo Project Authors
+- **Cairo**, The Cairo Project Authors
+- **Almarai**, The Almarai Project Authors
+- **Tajawal**, Boutros International
+- **IBM Plex Sans Arabic**, 2017 IBM Corp
+- **Noto Sans Arabic**, The Noto Project Authors
+- **Noto Kufi Arabic**, The Noto Project Authors
+- **Readex Pro**, The Readex Pro Project Authors
+- **Vazirmatn**, The Vazirmatn Project Authors
+- **Alexandria**, The Alexandria Project Authors
+- **Playpen Sans Arabic**, The Playpen Sans Project Authors
+- **Marhey**, The Marhey Project Authors
+- **Baloo Bhaijaan 2**, The Baloo 2 Project Authors
 - **Lalezar**, The Lalezar Project Authors
-- **Reem Kufi Fun**, The Reem Kufi Project Authors
-- **Rubik Mono One**, The Rubik Project Authors
-- **Shantell Sans**, The Shantell Sans Project Authors
-- **Smiley Sans (得意黑)**, atelierAnchor
-- **ZCOOL KuaiLe**, The ZCOOL KuaiLe Project Authors
-- **Zen Antique**, The Zen Antique Project Authors
+- **Rakkas**, Zeynep Akay
+- **Jomhuria**, KB-Studio
+- **Katibeh**, KB-Studio
+- **Badeen Display**, The Badeen Project Authors
+- **Blaka**, The Blaka Project Authors
+- **Blaka Hollow**, The Blaka Project Authors
+- **Blaka Ink**, The Blaka Project Authors
+- **Oi**, The Oi! Project Authors
+- **Vibes**, The Vibes Project Authors
+- **Handjet**, The Handjet Project Authors
+- **Kufam**, The Kufam Project Authors
 
 The full text of the SIL Open Font License 1.1 is at https://openfontlicense.org.
 

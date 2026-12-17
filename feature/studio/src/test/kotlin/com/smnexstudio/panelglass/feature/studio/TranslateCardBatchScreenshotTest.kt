@@ -10,13 +10,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.LayoutDirection
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.StudioPage
+import com.smnexstudio.panelglass.core.model.StudioStage
+import com.smnexstudio.panelglass.core.ui.R as UiR
+import com.smnexstudio.panelglass.feature.studio.translate.ChapterRun
+import com.smnexstudio.panelglass.feature.studio.translate.RunPhase
 import com.smnexstudio.panelglass.core.ui.PanelglassTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,6 +69,7 @@ class TranslateCardBatchScreenshotTest {
                         run = null,
                         batch = batch(),
                         onTranslate = {},
+                        onContinue = {},
                         onTranslateAgain = {},
                         onCancel = {},
                         onChangeEngine = {},
@@ -85,4 +95,35 @@ class TranslateCardBatchScreenshotTest {
         compose.waitForIdle()
         save("studio-card-batch-ar", compose.activity.window.decorView)
     }
+
+    @Test
+    fun continueCapturesOnlyTheRemainingPageWithoutOfferingAChapterRedo() {
+        val pages = List(3) { index ->
+            StudioPage(
+                id = index + 10L, chapterId = 1L, index = index, file = "page-$index.png", width = 800, height = 1200,
+                stages = if (index == 2) setOf(StudioStage.DETECTED, StudioStage.READ, StudioStage.CLEANED) else StudioStage.entries.toSet(),
+            )
+        }
+        var continued: Set<Long>? = null
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    TranslationCard(
+                        engine = EngineId.QWEN15_LOCAL, src = Lang.EN, tgt = Lang.AR, pages = pages,
+                        run = ChapterRun(1L, RunPhase.FAILED, failedPages = 1),
+                        onTranslate = { error("Continue must not start the chapter") }, onContinue = { continued = it },
+                        onTranslateAgain = { error("A partial chapter must not offer a full redo here") }, onCancel = {},
+                        onChangeEngine = {}, onAddKey = {}, onDownloadPacks = {}, onReview = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        save("studio-card-one-page-remaining-ar", compose.activity.window.decorView)
+        compose.onNodeWithText(compose.activity.getString(UiR.string.studio_retranslate_chapter)).assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(UiR.string.studio_translate_continue).uppercase())
+            .performSemanticsAction(SemanticsActions.OnClick)
+        compose.runOnIdle { assertEquals(setOf(12L), continued) }
+    }
+
 }

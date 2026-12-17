@@ -38,7 +38,10 @@ class SystemDownloads @Inject constructor(@ApplicationContext private val contex
      * Queues [url] into `root()/[relativePath]`. The file is written as `…part` and renamed by [await] once complete,
      * so a half-written file is never mistaken for a model. Starting an already queued key is a no-op.
      */
-    override fun start(key: String, url: String, relativePath: String, title: String, description: String) {
+    override fun start(key: String, url: String, relativePath: String, title: String, description: String) =
+        start(key, url, relativePath, title, description, wifiOnly = DownloadNetwork.wifiOnly, allowRoaming = false)
+
+    fun start(key: String, url: String, relativePath: String, title: String, description: String, wifiOnly: Boolean, allowRoaming: Boolean) {
         if (isActive(key)) return
         if (!url.startsWith("https://", ignoreCase = true)) throw IOException("Only HTTPS downloads are allowed")
         val root = root() ?: throw IOException("Storage unavailable")
@@ -50,9 +53,9 @@ class SystemDownloads @Inject constructor(@ApplicationContext private val contex
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalFilesDir(context, null, "$relativePath.part")
             // Wi-Fi only unless the user allowed mobile data (DownloadNetwork; the system then shows "waiting for Wi-Fi").
-            .setAllowedOverMetered(!DownloadNetwork.wifiOnly)
-            .setAllowedOverRoaming(false)
-        ids.edit().putLong(key, dm.enqueue(req)).putBoolean(key + WIFI, DownloadNetwork.wifiOnly).apply()
+            .setAllowedOverMetered(!wifiOnly)
+            .setAllowedOverRoaming(allowRoaming)
+        ids.edit().putLong(key, dm.enqueue(req)).putBoolean(key + WIFI, wifiOnly).apply()
     }
 
     private fun forget(key: String) = ids.edit().remove(key).remove(key + WIFI).apply()
@@ -109,7 +112,10 @@ class SystemDownloads @Inject constructor(@ApplicationContext private val contex
      * `root()/[relativePath]` and returned; on failure an [IOException] carries a short reason. Cancelling the caller
      * only stops following: the download itself continues until [cancel].
      */
-    override suspend fun await(key: String, relativePath: String, minBytes: Long, sha256: String, onProgress: (Progress) -> Unit): File {
+    override suspend fun await(key: String, relativePath: String, minBytes: Long, sha256: String, onProgress: (Progress) -> Unit): File =
+        await(key, relativePath, minBytes, sha256, exactSize = false, onProgress = onProgress)
+
+    suspend fun await(key: String, relativePath: String, minBytes: Long, sha256: String, exactSize: Boolean, onProgress: (Progress) -> Unit): File {
         val id = ids.getLong(key, -1L)
         if (id < 0) throw IOException("No download")
         while (true) {
@@ -117,15 +123,19 @@ class SystemDownloads @Inject constructor(@ApplicationContext private val contex
             if (row == null) { forget(key); throw IOException("Download was cancelled") }
             when (row.status) {
                 DownloadManager.STATUS_SUCCESSFUL -> {
-                    forget(key)
-                    val root = root() ?: throw IOException("Storage unavailable")
-                    // The system may write `name-1.part` when `name.part` exists (an earlier, removed download): take
-                    // the file it reports, as long as it is ours, beside the one asked for.
-                    val asked = File(root, "$relativePath.part")
-                    val part = row.file?.takeIf { it.parentFile?.canonicalPath == asked.parentFile?.canonicalPath } ?: asked
-                    if (part.length() < minBytes) { part.delete(); throw IOException("Incomplete file") }
-                    onProgress(Progress(row.total, row.total, CHECKING))
-                    return place(part, relativePath, sha256).also { dropStrayParts(it) }
+                    // Keep the download id until verification has finished, so a process restart can pick it back up.
+                    try {
+                        val root = root() ?: throw IOException("Storage unavailable")
+                        // The system may write `name-1.part` when `name.part` exists (an earlier, removed download): take
+                        // the file it reports, as long as it is ours, beside the one asked for.
+                        val asked = File(root, "$relativePath.part")
+                        val part = row.file?.takeIf { it.parentFile?.canonicalPath == asked.parentFile?.canonicalPath } ?: asked
+                        if (part.length() < minBytes || (exactSize && part.length() != minBytes)) { part.delete(); throw IOException("Incomplete file") }
+                        onProgress(Progress(row.total, row.total, CHECKING))
+                        return place(part, relativePath, sha256).also { dropStrayParts(it) }
+                    } finally {
+                        forget(key)
+                    }
                 }
                 DownloadManager.STATUS_FAILED -> {
                     forget(key)
@@ -159,7 +169,7 @@ class SystemDownloads @Inject constructor(@ApplicationContext private val contex
     fun place(src: File, relativePath: String, sha256: String): File {
         val target = finalFile(relativePath) ?: throw IOException("Storage unavailable")
         target.parentFile?.mkdirs()
-        if (!hashOf(src).equals(sha256, ignoreCase = true)) { src.delete(); throw IOException(CORRUPT) }
+        if (!hasHash(src, sha256)) { src.delete(); throw IOException(CORRUPT) }
         if (src != target) {
             target.delete()
             if (!src.renameTo(target)) { src.delete(); throw IOException("Could not move the file into place") }
@@ -190,6 +200,8 @@ class SystemDownloads @Inject constructor(@ApplicationContext private val contex
     private fun stamp(file: File, sha256: String) = sha256.lowercase() + ":" + file.length() + ":" + file.lastModified()
 
     private val verified get() = context.getSharedPreferences("verified_files", Context.MODE_PRIVATE)
+
+    internal fun hasHash(file: File, sha256: String): Boolean = hashOf(file).equals(sha256, ignoreCase = true)
 
     private fun hashOf(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")

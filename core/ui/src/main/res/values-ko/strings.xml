@@ -45,7 +45,7 @@
     <string name="qwen_backend_gpu_note">약 3배 빠름. 여유 메모리 약 3 GB 필요</string>
     <string name="qwen_backend_cpu_note">약 3배 느림. 메모리를 훨씬 적게 사용</string>
     <string name="set_cpu_threads">CPU 스레드</string>
-    <string name="set_cpu_threads_auto">자동</string>
+    <string name="set_cpu_threads_auto">지정 안 함</string>
     <string name="set_cpu_threads_count">%1$d개 스레드</string>
     <string name="set_cpu_threads_note">모델이 CPU에서 실행될 때만 적용됩니다(Qwen을 CPU로 설정했거나 GPU를 불러오지 못한 경우). 스레드가 적으면 덜 뜨겁고, 많으면 더 빠릅니다.</string>
 
@@ -137,11 +137,18 @@
     </plurals>
     <string name="key_models_hint">모델 목록은 키에서 불러옵니다</string>
     <string name="key_refresh">목록 새로고침</string>
+    <string name="key_gemini_compat_note">OpenAI 호환 엔드포인트를 통한 Gemini입니다.</string>
+    <string name="key_model_needed">먼저 모델 ID를 입력하세요</string>
+    <string name="key_test_note">테스트는 작은 요청 하나를 보내고 토큰을 조금 사용합니다.</string>
+    <string name="key_test_ok">%1$s 만에 작동합니다</string>
+    <string name="key_test_running">테스트 중…</string>
+    <string name="key_test">테스트</string>
     <string name="key_note">이 기기에 암호화되어 저장됩니다. 이 키를 사용하는 요청은 %1$s(으)로 바로 전송되며, Panelglass는 트래픽을 보거나 저장하지 않습니다.</string>
     <string name="key_remove">키 삭제</string>
     <string name="key_models_error_key">모델을 불러오려면 올바른 키를 입력하세요</string>
     <string name="key_models_error_network">%1$s에 연결하지 못해 모델을 불러올 수 없습니다</string>
     <string name="key_models_error">모델 목록을 불러올 수 없습니다</string>
+    <string name="key_models_empty">이 서버는 모델을 반환하지 않았습니다</string>
 
     <string name="settings_title">설정</string>
     <string name="settings_translation_model">번역 모델</string>
@@ -477,6 +484,12 @@
     <string name="studio_role_dialogue">대사</string>
     <string name="studio_role_sfx">효과음</string>
     <string name="studio_role_caption">캡션</string>
+    <string name="studio_font_already_local">이 기기에 이미 있음</string>
+    <!-- What the font picker's row buttons say, with the family: the same word on every row says nothing. -->
+    <string name="cd_font_download">%1$s 다운로드</string>
+    <string name="cd_font_delete">%1$s 삭제</string>
+    <string name="font_download_uses_data">모바일 데이터를 사용합니다</string>
+    <string name="font_download_now">모바일 데이터 사용</string>
     <string name="studio_font_removed">글꼴이 삭제됨 · %1$s 사용</string>
     <string name="studio_my_fonts">내 글꼴</string>
     <string name="studio_font_filter_all">전체</string>
@@ -776,11 +789,44 @@
     <string name="backup_confirm_action">복원</string>
     <string name="backup_note">백업은 원하는 곳에 보관하는 파일입니다. API 키, 다른 설정, 다운로드한 모델, 스튜디오 파일은 포함되지 않습니다.</string>
     <string name="backup_pick_folders">이 휴대전화에서 이 폴더를 다시 선택하세요: %1$s.</string>
+    <string name="backup_fonts_missing">이 백업의 글꼴 선택 %1$d개가 이 기기에 없습니다. ‘백업의 글꼴’을 열어 내려받거나 자동으로 두세요.</string>
+    <string name="backup_fonts_done">완료</string>
+    <string name="backup_fonts_retry">다시 시도</string>
+    <string name="backup_fonts_downloading">내려받는 중…</string>
+    <string name="backup_fonts_ignore">무시</string>
+    <string name="backup_fonts_local_note">다른 기기에서 추가되었습니다. 파일이 백업에 없습니다. ‘내 글꼴’에서 다시 추가하세요.</string>
+    <string name="backup_fonts_local_name">직접 추가한 글꼴</string>
+    <string name="backup_fonts_reader">리더</string>
+    <string name="backup_fonts_row_note">%1$s · %2$s</string>
+    <string name="backup_fonts_note">백업이 이 글꼴들을 지정했지만 이 기기에는 없습니다. 글꼴 패밀리를 내려받으면 다시 사용할 수 있고, 무시하면 그 종류의 텍스트는 앱에 포함된 글꼴을 그대로 씁니다.</string>
+    <string name="backup_fonts_title">백업의 글꼴</string>
+    <string name="backup_fonts_row_sub">이 기기에서 그릴 수 없었던 선택이며, 결정을 기다리고 있습니다</string>
+    <string name="backup_fonts_row">백업의 글꼴 (%1$d)</string>
     <string name="set_engines_device">이 휴대폰에서 · 무료</string>
     <string name="set_engines_cloud">클라우드 · 내 키</string>
     <string name="set_engine_gemini_sub">말풍선을 직접 읽음</string>
     <string name="set_engine_custom_sub">내 OpenAI 호환 서버</string>
     <string name="set_engine_custom_note">OpenAI, DeepSeek, Groq 또는 집 서버에서 작동합니다. 텍스트만: 말풍선은 이 휴대폰에서 읽고 이미지는 보내지 않습니다.</string>
+    <string name="set_custom_add">키 추가</string>
+    <string name="set_custom_full">Custom AI는 최대 %1$d개의 키를 보관합니다. 추가하려면 하나를 삭제하세요.</string>
+    <string name="set_custom_delete_title">%1$s 삭제할까요?</string>
+    <string name="set_custom_delete_takes_over">%1$s이 이어받습니다.</string>
+    <string name="set_custom_delete_last">Custom AI에 남는 키가 없습니다.</string>
+    <string name="set_custom_delete_cd">%1$s 삭제</string>
+    <string name="set_custom_auto">키 자동 전환</string>
+    <string name="set_custom_auto_note">거부되었거나 할당량을 다 쓴 키는 순서의 다음 키로 넘어가고 페이지를 다시 번역합니다. 서버가 붐비거나 연결이 끊긴 경우에는 키를 전환하지 않습니다.</string>
+    <string name="set_custom_auto_on_note">자동 전환이 켜져 있습니다. 사용 중인 키는 순서의 첫 번째 키입니다.</string>
+    <string name="set_custom_pick_note">Custom AI가 번역에 사용할 키를 고르세요.</string>
+    <string name="set_custom_order">순서</string>
+    <string name="set_custom_order_note">자동 전환은 이 순서를 따르며 첫 번째 키부터 시도합니다. 순서는 스스로 바뀌지 않습니다.</string>
+    <string name="set_custom_move_up">%1$s 위로</string>
+    <string name="set_custom_move_down">%1$s 아래로</string>
+    <string name="set_custom_in_use">사용 중</string>
+    <string name="error_all_custom_keys">Custom AI 키가 모두 실패했습니다</string>
+    <string name="error_model_not_found_short">%1$s은 이 모델을 제공하지 않습니다</string>
+    <string name="error_limited_short">%1$s의 요청이 제한되었습니다</string>
+    <string name="error_busy_short">%1$s이 붐빕니다</string>
+    <string name="error_custom_more_keys">키 %1$d개가 더 실패했습니다</string>
     <string name="set_engine_local_missing">이 휴대폰에서 · %1$s 다운로드 필요</string>
     <string name="set_engine_local_downloading">다운로드 중 · %1$d%%</string>
     <string name="set_ready">준비됨</string>
@@ -837,12 +883,23 @@
     <string name="set_export_folder_note">만화마다 따로 고를 수 있습니다</string>
     <string name="set_my_fonts">내 글꼴</string>
     <string name="set_my_fonts_note">스튜디오에서 내 글꼴을 추가하고 관리합니다</string>
+    <string name="set_studio_help">도움말</string>
+    <string name="set_share_log">실행 로그 공유</string>
+    <string name="set_share_log_note">Studio 실행이 남긴 마지막 줄들: 페이지마다 걸린 시간, 정리가 한 일, 엔진이 읽은 내용. 공유 시트를 엽니다.</string>
+    <string name="set_share_log_empty">아직 기록이 없습니다. 먼저 Studio에서 장을 실행하세요.</string>
+    <string name="set_share_log_failed">로그를 쓰지 못했습니다.</string>
     <string name="set_storage_uses">Panelglass 사용량</string>
     <string name="set_storage_free">이 휴대폰에 %1$s 남음</string>
     <string name="set_storage_breakdown">공간을 차지하는 항목</string>
     <string name="set_storage_models">모델 및 언어 팩</string>
     <string name="set_storage_packs">언어 팩: %1$d(약 %2$s)</string>
     <string name="set_storage_manga">만화: %1$d</string>
+    <string name="set_storage_fonts">글꼴</string>
+    <string name="set_storage_fonts_sub">%1$d개 패밀리 · %2$s</string>
+    <string name="set_storage_fonts_title">이 기기의 글꼴</string>
+    <string name="set_storage_fonts_leftover">끝나지 않은 다운로드</string>
+    <string name="set_storage_fonts_note">패밀리를 삭제하면 그 파일이 사라지고 그 이름을 쓰는 글꼴 선택도 지워집니다. 앱에 포함된 패밀리는 앱의 일부이며 여기에 나오지 않습니다.</string>
+    <string name="set_storage_fonts_delete_failed">%1$s을(를) 삭제하지 못했습니다. 파일이 아직 휴대전화에 남아 있습니다.</string>
     <string name="set_storage_delete_note">만화를 삭제하면 페이지, 번역, 표지가 지워집니다. 내보낸 파일은 저장한 곳에 그대로 남습니다.</string>
     <string name="set_browsing_title">탐색 데이터</string>
     <string name="set_browsing_note">읽은 페이지의 쿠키, 사이트 저장소, 캐시, 입력한 내용 · %1$s</string>
@@ -1012,6 +1069,7 @@
     <string name="studio_gate_start_answers_note">위에서 뺀 장은 실행되지 않습니다. 폴더에 이미 있는 것은 위에서 고른 것 말고는 바뀌지 않습니다.</string>
     <string name="studio_retranslate_chapter">이 챕터 다시 번역</string>
     <string name="studio_retranslate_chapter_confirm">편집하지 않은 말풍선만 다시 번역할까요? 편집한 말풍선과 편집 표시는 그대로 유지됩니다. 검토를 마친 페이지도 그대로 유지됩니다.</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · 모든 페이지를 다시 번역합니다</string>
     <string name="studio_retranslate_legacy_explain">이 챕터는 편집을 기록하기 전에 번역되었습니다. 기존 텍스트를 두고 빈 말풍선만 번역하거나, 이전 번역을 바꿀 수 있습니다. 업데이트 이후의 편집은 어느 쪽을 골라도 유지됩니다.</string>
     <string name="studio_retranslate_legacy_keep">기존 텍스트 유지 및 빈 말풍선 채우기</string>
     <string name="studio_retranslate_legacy_replace">이전 번역 바꾸기</string>
@@ -1253,4 +1311,5 @@
     <string name="studio_batch_pause_cost">%2$d페이지 동안 약 %1$s 대기.</string>
     <string name="studio_cover_only_found">6개 중 %1$d개의 표지만 찾았습니다.</string>
     <string name="studio_retry_wait">%1$d초 후 다시 시도</string>
+    <string name="studio_cover_anime">애니</string>
 </resources>

@@ -45,7 +45,7 @@
     <string name="qwen_backend_gpu_note">Nhanh hơn khoảng 3 lần; cần khoảng 3 GB bộ nhớ trống</string>
     <string name="qwen_backend_cpu_note">Chậm hơn khoảng 3 lần; dùng ít bộ nhớ hơn nhiều</string>
     <string name="set_cpu_threads">Luồng CPU</string>
-    <string name="set_cpu_threads_auto">Tự động</string>
+    <string name="set_cpu_threads_auto">Chưa chỉ định</string>
     <string name="set_cpu_threads_count">%1$d luồng</string>
     <string name="set_cpu_threads_note">Chỉ áp dụng khi mô hình chạy trên CPU: Qwen đặt về CPU, hoặc GPU không tải được. Ít luồng thì mát hơn, nhiều luồng thì nhanh hơn.</string>
 
@@ -137,11 +137,18 @@
     </plurals>
     <string name="key_models_hint">Danh sách mô hình được tải từ khóa của bạn</string>
     <string name="key_refresh">Làm mới danh sách</string>
+    <string name="key_gemini_compat_note">Gemini qua điểm cuối tương thích OpenAI.</string>
+    <string name="key_model_needed">Nhập id mô hình trước</string>
+    <string name="key_test_note">Kiểm tra gửi một yêu cầu nhỏ và dùng vài token.</string>
+    <string name="key_test_ok">Hoạt động, trong %1$s</string>
+    <string name="key_test_running">Đang kiểm tra…</string>
+    <string name="key_test">Kiểm tra</string>
     <string name="key_note">Được lưu mã hóa trên thiết bị này. Các yêu cầu dùng khóa này được gửi thẳng tới %1$s — Panelglass không bao giờ xem hay lưu lưu lượng của bạn.</string>
     <string name="key_remove">Xóa khóa</string>
     <string name="key_models_error_key">Nhập khóa hợp lệ để xem danh sách mô hình</string>
     <string name="key_models_error_network">Không thể kết nối tới %1$s để lấy danh sách mô hình</string>
     <string name="key_models_error">Không thể lấy danh sách mô hình</string>
+    <string name="key_models_empty">Máy chủ này không trả về mô hình nào</string>
 
     <string name="settings_title">Cài đặt</string>
     <string name="settings_translation_model">Mô hình dịch</string>
@@ -477,6 +484,12 @@
     <string name="studio_role_dialogue">Lời thoại</string>
     <string name="studio_role_sfx">Hiệu ứng âm thanh</string>
     <string name="studio_role_caption">Chú thích</string>
+    <string name="studio_font_already_local">Đã có trên thiết bị này</string>
+    <!-- What the font picker's row buttons say, with the family: the same word on every row says nothing. -->
+    <string name="cd_font_download">Tải %1$s</string>
+    <string name="cd_font_delete">Xoá %1$s</string>
+    <string name="font_download_uses_data">Dùng dữ liệu di động</string>
+    <string name="font_download_now">Dùng dữ liệu di động</string>
     <string name="studio_font_removed">Phông đã bị xóa · đang dùng %1$s</string>
     <string name="studio_my_fonts">Phông của tôi</string>
     <string name="studio_font_filter_all">Tất cả</string>
@@ -776,11 +789,44 @@
     <string name="backup_confirm_action">Khôi phục</string>
     <string name="backup_note">Bản sao lưu là một tệp bạn giữ ở bất kỳ đâu. Nó không bao giờ chứa khóa API, cài đặt khác, mô hình đã tải hay tệp Studio.</string>
     <string name="backup_pick_folders">Chọn lại các thư mục này trên điện thoại này: %1$s.</string>
+    <string name="backup_fonts_missing">%1$d lựa chọn phông chữ trong bản sao lưu này không có trên điện thoại này. Mở “Phông chữ từ bản sao lưu” để tải chúng, hoặc giữ Tự động.</string>
+    <string name="backup_fonts_done">Xong</string>
+    <string name="backup_fonts_retry">Thử lại</string>
+    <string name="backup_fonts_downloading">Đang tải…</string>
+    <string name="backup_fonts_ignore">Bỏ qua</string>
+    <string name="backup_fonts_local_note">Được thêm trên điện thoại kia; tệp của nó không có trong bản sao lưu. Hãy thêm lại từ “Phông chữ của tôi”.</string>
+    <string name="backup_fonts_local_name">Phông chữ bạn đã thêm</string>
+    <string name="backup_fonts_reader">Trình đọc</string>
+    <string name="backup_fonts_row_note">%1$s · %2$s</string>
+    <string name="backup_fonts_note">Bản sao lưu nêu tên những phông chữ này, và điện thoại này không có chúng. Tải một họ phông để dùng lại, hoặc bỏ qua thì loại văn bản đó vẫn dùng phông đi kèm ứng dụng.</string>
+    <string name="backup_fonts_title">Phông chữ từ bản sao lưu</string>
+    <string name="backup_fonts_row_sub">Những lựa chọn điện thoại này không vẽ được, đang chờ bạn quyết định</string>
+    <string name="backup_fonts_row">Phông chữ từ bản sao lưu (%1$d)</string>
     <string name="set_engines_device">Trên điện thoại này · miễn phí</string>
     <string name="set_engines_cloud">Đám mây · khóa của bạn</string>
     <string name="set_engine_gemini_sub">Tự đọc bong bóng thoại</string>
     <string name="set_engine_custom_sub">Máy chủ tương thích OpenAI của bạn</string>
     <string name="set_engine_custom_note">Dùng được với OpenAI, DeepSeek, Groq hoặc máy chủ tại nhà. Chỉ văn bản: bong bóng được đọc trên điện thoại này, không gửi hình ảnh.</string>
+    <string name="set_custom_add">Thêm khóa</string>
+    <string name="set_custom_full">Custom AI lưu tối đa %1$d khóa. Xóa một khóa để thêm khóa khác.</string>
+    <string name="set_custom_delete_title">Xóa %1$s?</string>
+    <string name="set_custom_delete_takes_over">%1$s sẽ được dùng thay.</string>
+    <string name="set_custom_delete_last">Custom AI sẽ không còn khóa nào.</string>
+    <string name="set_custom_delete_cd">Xóa %1$s</string>
+    <string name="set_custom_auto">Tự động đổi khóa</string>
+    <string name="set_custom_auto_note">Khóa bị từ chối hoặc hết hạn mức sẽ chuyển sang khóa kế tiếp trong thứ tự của bạn và trang được dịch lại. Máy chủ bận hoặc mất kết nối không đổi khóa.</string>
+    <string name="set_custom_auto_on_note">Tự động đổi đang bật: khóa đang dùng là khóa đầu tiên trong thứ tự của bạn.</string>
+    <string name="set_custom_pick_note">Chọn khóa mà Custom AI dùng để dịch.</string>
+    <string name="set_custom_order">Thứ tự</string>
+    <string name="set_custom_order_note">Tự động đổi đi theo thứ tự này, thử khóa đầu tiên trước. Thứ tự của bạn không bao giờ tự sắp xếp lại.</string>
+    <string name="set_custom_move_up">Đưa %1$s lên</string>
+    <string name="set_custom_move_down">Đưa %1$s xuống</string>
+    <string name="set_custom_in_use">Đang dùng</string>
+    <string name="error_all_custom_keys">Mọi khóa Custom AI đều thất bại</string>
+    <string name="error_model_not_found_short">%1$s không cung cấp mô hình này</string>
+    <string name="error_limited_short">%1$s bị giới hạn tần suất</string>
+    <string name="error_busy_short">%1$s đang bận</string>
+    <string name="error_custom_more_keys">và %1$d khóa khác đã thất bại</string>
     <string name="set_engine_local_missing">Trên điện thoại · cần tải %1$s</string>
     <string name="set_engine_local_downloading">Đang tải · %1$d%%</string>
     <string name="set_ready">Sẵn sàng</string>
@@ -837,12 +883,23 @@
     <string name="set_export_folder_note">Mỗi truyện có thể chọn riêng</string>
     <string name="set_my_fonts">Phông chữ của tôi</string>
     <string name="set_my_fonts_note">Thêm và quản lý phông chữ riêng trong Studio</string>
+    <string name="set_studio_help">Trợ giúp</string>
+    <string name="set_share_log">Chia sẻ nhật ký chạy</string>
+    <string name="set_share_log_note">Những dòng cuối một lượt chạy trong Studio đã ghi: mỗi trang mất bao lâu, bước dọn đã làm gì và máy dịch đã đọc gì. Mở bảng chia sẻ.</string>
+    <string name="set_share_log_empty">Chưa ghi được gì: hãy chạy một chương trong Studio trước.</string>
+    <string name="set_share_log_failed">Không ghi được nhật ký.</string>
     <string name="set_storage_uses">Panelglass dùng</string>
     <string name="set_storage_free">Còn trống %1$s trên điện thoại</string>
     <string name="set_storage_breakdown">Thứ chiếm dung lượng</string>
     <string name="set_storage_models">Mô hình &amp; gói ngôn ngữ</string>
     <string name="set_storage_packs">Gói ngôn ngữ: %1$d (khoảng %2$s)</string>
     <string name="set_storage_manga">Truyện: %1$d</string>
+    <string name="set_storage_fonts">Phông chữ</string>
+    <string name="set_storage_fonts_sub">%1$d họ phông · %2$s</string>
+    <string name="set_storage_fonts_title">Phông chữ trên điện thoại này</string>
+    <string name="set_storage_fonts_leftover">Bản tải chưa xong</string>
+    <string name="set_storage_fonts_note">Xóa một họ sẽ xóa tệp của nó và xóa mọi lựa chọn phông có nhắc đến nó. Những họ đi kèm ứng dụng là một phần của ứng dụng, không ở đây.</string>
+    <string name="set_storage_fonts_delete_failed">Không xoá được %1$s; các tệp vẫn còn trên điện thoại.</string>
     <string name="set_storage_delete_note">Xóa truyện sẽ xóa trang, bản dịch và bìa. Tệp đã xuất vẫn ở chỗ bạn lưu.</string>
     <string name="set_browsing_title">Dữ liệu duyệt web</string>
     <string name="set_browsing_note">Cookie, bộ nhớ trang, bộ nhớ đệm và những gì bạn nhập vào những trang bạn đọc · %1$s</string>
@@ -1013,6 +1070,7 @@
     <string name="studio_gate_start_answers_note">Các chương bỏ trống ở trên sẽ không chạy. Không có gì trong thư mục thay đổi, ngoài những gì bạn chọn ở trên.</string>
     <string name="studio_retranslate_chapter">Dịch lại chương này</string>
     <string name="studio_retranslate_chapter_confirm">Chỉ dịch lại những ô thoại bạn chưa sửa? Các ô đã sửa vẫn giữ nguyên nội dung và đánh dấu. Các trang đã duyệt vẫn giữ nguyên trạng thái.</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · mọi trang sẽ được dịch lại</string>
     <string name="studio_retranslate_legacy_explain">Chương này được dịch trước khi ứng dụng ghi nhận chỉnh sửa. Giữ văn bản cũ và chỉ điền ô thoại trống, hoặc thay bản dịch cũ. Các chỉnh sửa từ khi cập nhật sẽ được giữ lại với cả hai lựa chọn.</string>
     <string name="studio_retranslate_legacy_keep">Giữ văn bản cũ và điền ô trống</string>
     <string name="studio_retranslate_legacy_replace">Thay bản dịch cũ</string>
@@ -1256,4 +1314,5 @@
     <string name="studio_batch_pause_cost">Khoảng %1$s tạm dừng cho %2$d trang.</string>
     <string name="studio_cover_only_found">Chỉ tìm thấy %1$d trong sáu bìa.</string>
     <string name="studio_retry_wait">Thử lại sau %1$d giây</string>
+    <string name="studio_cover_anime">Anime</string>
 </resources>

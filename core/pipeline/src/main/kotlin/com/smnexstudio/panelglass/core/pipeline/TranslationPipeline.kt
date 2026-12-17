@@ -21,6 +21,9 @@ import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.PageResult
 import com.smnexstudio.panelglass.core.model.Patch
 import com.smnexstudio.panelglass.core.model.RoleFonts
+import com.smnexstudio.panelglass.core.model.FontRole
+import com.smnexstudio.panelglass.core.render.StudioFonts
+import com.smnexstudio.panelglass.core.render.letteringRole
 import com.smnexstudio.panelglass.core.model.ReadState
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.RenderKey
@@ -204,16 +207,18 @@ class TranslationPipeline @Inject constructor(
      * notes digest, the render flags, and the provider's model. A translation made for any other combination of those
      * cannot answer this request, so it is not found under this key.
      */
-    internal suspend fun pageCacheKey(
-        hash: String, cfg: TranslateConfig, fonts: RoleFonts?,
+    internal suspend fun pageCacheKey(hash: String, cfg: TranslateConfig, fonts: RoleFonts?): String =
+        pageCacheKeyForFaces(hash, cfg, resolvePageFaces(cfg, fonts))
+
+    private fun resolvePageFaces(cfg: TranslateConfig, fonts: RoleFonts?): Map<FontRole, StudioFonts.ResolvedFace> {
+        val requested = fonts ?: RoleFonts.single(cfg.fontId)
+        return FontRole.entries.associateWith { role -> StudioFonts.resolveFace(requested.forRole(role), cfg.tgt, false, false, role) }
+    }
+
+    private suspend fun pageCacheKeyForFaces(
+        hash: String, cfg: TranslateConfig, faces: Map<FontRole, StudioFonts.ResolvedFace>,
     ): String {
-        // The per-type fonts are part of what a patch is drawn with, so a page rendered with another caption font is not
-        // served from the cache entry of the page before it. With no per-type choice the key is the single font it always
-        // was: [PatchCache.key] reads null as Auto, and a page that names no font must keep saying Auto rather than the
-        // word "null", or every entry written before the per-type choice would be orphaned and the cache never hit again.
-        val fontKey = if (fonts == null) cfg.fontId else fontKeyOf(cfg.fontId, fonts)
-        // The render flags are part of the key: a page drawn with sound effects replaced is not the page drawn with
-        // them kept, and changing that setting must not serve the old picture.
+        val fontKey = FontRole.entries.joinToString("|") { faces.getValue(it).cacheId }
         return patchCache.key(
             hash, cfg.src, cfg.tgt, cfg.engineId, PIPELINE_VERSION, fontKey, SeriesResolver.digest(cfg), RenderKey.of(cfg),
             registry.profileKey(cfg.engineId),
@@ -263,7 +268,10 @@ class TranslationPipeline @Inject constructor(
         val cfg = series.resolve(baseCfg)
         // Hashed once: the same value names the entry and is the page id the engine's groups carry.
         val pageHash = nativeHash(native, hashIgnore)
-        val cacheKey = pageCacheKey(pageHash, cfg, fonts)
+        // Keep the resolved Typefaces for the whole page. A download or deletion during the engine call must not
+        // change which face draws the patches already keyed here.
+        val faces = resolvePageFaces(cfg, fonts)
+        val cacheKey = pageCacheKeyForFaces(pageHash, cfg, faces)
         // A private window reads the normal cache too - a page cached in an ordinary window leaks nothing back - and
         // then its own store, so going back inside one private session costs no engine call. A normal window never
         // reads the private store: those pages belong to a window that may be gone.
@@ -357,8 +365,8 @@ class TranslationPipeline @Inject constructor(
                             val avoid = boxesByRegion.filterIndexed { j, _ -> j != i }.flatten()
                             val patch = renderer.render(
                                 canvas, region, text, cfg, energy, avoid,
-                                fonts = fonts ?: RoleFonts.single(cfg.fontId),
                                 debug = noteFor(i, dump, debug),
+                                faceOverride = faces.getValue(region.kind.letteringRole()),
                             ) ?: continue
                             dump?.patch(i, patch)
                             patches += patch
@@ -420,13 +428,6 @@ class TranslationPipeline @Inject constructor(
             crops.values.forEach { it.recycle() }
         }
     }
-
-    /**
-     * The font part of a patch cache key when the page is drawn with a per-type choice: the config's single font and the
-     * three ids, each saying `auto` where nothing was chosen, so a key never contains the word "null".
-     */
-    private fun fontKeyOf(single: String?, fonts: RoleFonts): String =
-        listOf(single, fonts.dialogue, fonts.caption, fonts.sfx).joinToString("|") { it ?: "auto" }
 
     /** What [translateGroups] did: one translation per region (null = none) and where the time went. */
     private class GroupsOutcome(val translated: Array<String?>, val translateStart: Long, val translateMs: Long, val groups: Int, val context: List<ContextPair>)
@@ -558,7 +559,7 @@ class TranslationPipeline @Inject constructor(
             // A Studio run is a batch nobody watches page by page: a slow on-device model (the CPU on a small phone) may
             // take minutes for a group, which is still progress. The reader keeps its tight cap.
             val out = translateGroups(
-                work, crops, series.resolve(cfg), priorContext, started, onStage = {}, timeoutMs = STUDIO_TIMEOUT_MS,
+                work, crops, series.resolve(cfg), priorContext, started, onStage = {}, timeoutMs = studioTranslationTimeoutMs(cfg.engineId),
                 onGroup = { _, _ -> }, chapterId = chapterId, pageId = nativeHash(bitmap).take(PAGE_ID_CHARS),
             )
             // Durations only (no text).
@@ -655,7 +656,7 @@ class TranslationPipeline @Inject constructor(
         }
 
         /** Bump whenever rendering changes so stale patches are not served from the disk cache. */
-        const val PIPELINE_VERSION = 15
+        const val PIPELINE_VERSION = 16
         const val MIN_EDGE = 96
         /** Bubbles per on-device call on a viewport: small enough that the first patches come early. */
         const val LOCAL_GROUP = 4
@@ -673,8 +674,13 @@ class TranslationPipeline @Inject constructor(
         private const val PAGE_ID_CHARS = 16
         private const val TAG = "TranslationPipeline"
         const val STAGE_TIMEOUT_MS = 50_000L
-        /** A Studio group's cap: generous, so only a hung engine fails a page (Qwen on a phone's CPU takes minutes). */
+        /** The unchanged cap for Studio groups handled by engines other than the local LLMs. */
         const val STUDIO_TIMEOUT_MS = 240_000L
+        private const val STUDIO_LOCAL_TIMEOUT_MS = 420_000L
+
+        /** Applies after acquiring the translate permit and warming up, separately to each Studio group. */
+        internal fun studioTranslationTimeoutMs(engineId: EngineId): Long =
+            if (engineId.isLocalLlm) STUDIO_LOCAL_TIMEOUT_MS else STUDIO_TIMEOUT_MS
 
 
         /** Rows of a page the hash reads in full; the rows between them are stepped over. */

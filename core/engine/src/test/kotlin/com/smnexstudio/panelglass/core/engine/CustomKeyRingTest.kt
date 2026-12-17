@@ -1,0 +1,205 @@
+package com.smnexstudio.panelglass.core.engine
+
+import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
+import com.smnexstudio.panelglass.core.model.EngineException
+import com.smnexstudio.panelglass.core.model.EngineFailure
+import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.RegionItem
+import com.smnexstudio.panelglass.core.model.RegionKind
+import com.smnexstudio.panelglass.core.model.TranslateRequest
+import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+
+/**
+ * The walk over his own Custom AI keys, at the wire: a real engine, a real key store, and a server that answers.
+ *
+ * What each test pins down is a decision, not an implementation: a key the provider refuses hands over and the same
+ * page is translated once; with auto-switch off nothing moves; a busy server or a status nobody classified never walks
+ * his keys; when every key has been tried the failure carries each one; and the pointer that moved is still there after
+ * a restart while his order is exactly as he arranged it.
+ */
+class CustomKeyRingTest {
+    private lateinit var server: MockWebServer
+    private val ds = MemoryDataStore()
+    private val keys = testKeyStore(ds)
+    private val settings = testSettings(ds)
+    private val items = listOf(
+        RegionItem(0, "img", RegionKind.ENCLOSED, "こんにちは"),
+        RegionItem(1, "img", RegionKind.ENCLOSED, "ありがとう"),
+    )
+    private val req = TranslateRequest(items, Lang.JA, Lang.EN)
+
+    private val ok = """{"choices":[{"message":{"content":"[{\"i\":0,\"text\":\"Hello\"},{\"i\":1,\"text\":\"Thanks\"}]"}}]}"""
+
+    @BeforeEach fun start() { server = MockWebServer(); server.start() }
+    @AfterEach fun stop() { server.shutdown() }
+
+    /** Three of his entries on the test server, each with its own key, in his order. */
+    private suspend fun threeKeys(): CustomOpenAiEngine {
+        val base = server.url("/v1").toString()
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", base, "m-one"),
+                CustomAiEntry("c2", base, "m-two"),
+                CustomAiEntry("c3", base, "m-three"),
+            ),
+        )
+        keys.setCustom("c1", "k-one")
+        keys.setCustom("c2", "k-two")
+        keys.setCustom("c3", "k-three")
+        return CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
+    }
+
+    private fun refused() = MockResponse().setResponseCode(401).setBody("""{"error":{"message":"bad key"}}""")
+
+    @Test
+    fun aRefusedKeyHandsOverAndTheSamePageIsTranslatedOnce() = runBlocking {
+        val engine = threeKeys()
+        settings.setAutoSwitchCustomKeys(true)
+        settings.setCustomSelectedKey("c2")
+        server.enqueue(refused())
+        server.enqueue(MockResponse().setBody(ok))
+
+        val out = engine.translate(req)
+
+        // Both bubbles came back from the second key: the page was not split, and the run did not start over.
+        assertEquals(listOf("Hello", "Thanks"), out.sortedBy { it.i }.map { it.text })
+        assertEquals(2, server.requestCount)
+        assertEquals("Bearer k-two", server.takeRequest().getHeader("Authorization"))
+        assertEquals("Bearer k-three", server.takeRequest().getHeader("Authorization"))
+        // The pointer moved to the key that answered; his order did not.
+        assertEquals("c3", settings.current().customSelectedId)
+        assertEquals(listOf("c1", "c2", "c3"), settings.current().customKeys.map { it.id })
+    }
+
+    @Test
+    fun withAutoSwitchOffARefusedKeyChangesNothing() = runBlocking {
+        val engine = threeKeys()
+        settings.setCustomSelectedKey("c2")
+        server.enqueue(refused())
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+
+        assertTrue(e.failure is EngineFailure.MissingKey, "${e.failure}")
+        assertEquals(1, server.requestCount)
+        assertEquals("c2", settings.current().customSelectedId)
+        assertEquals(listOf("c1", "c2", "c3"), settings.current().customKeys.map { it.id })
+    }
+
+    @Test
+    fun everyKeyFailingCostsExactlyOneCallPerKeyAndNamesThem() = runBlocking {
+        val engine = threeKeys()
+        settings.setAutoSwitchCustomKeys(true)
+        settings.setCustomSelectedKey("c1")
+        repeat(3) { server.enqueue(refused()) }
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+
+        val failure = e.failure
+        assertTrue(failure is EngineFailure.CustomKeysExhausted, "$failure")
+        val troubles = (failure as EngineFailure.CustomKeysExhausted).keys
+        assertEquals(listOf("Custom AI 1", "Custom AI 2", "Custom AI 3"), troubles.map { it.label })
+        assertTrue(troubles.all { it.failure is EngineFailure.MissingKey })
+        // Three keys, three calls: no key is tried twice and none is skipped.
+        assertEquals(3, server.requestCount)
+        // Every key refused, so the pointer stays where it was.
+        assertEquals("c1", settings.current().customSelectedId)
+    }
+
+    @Test
+    fun aBusyServerDoesNotWalkHisKeys() = runBlocking {
+        val engine = threeKeys()
+        settings.setAutoSwitchCustomKeys(true)
+        server.enqueue(MockResponse().setResponseCode(503).setBody("""{"error":"overloaded"}"""))
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+
+        assertTrue(e.failure is EngineFailure.Overloaded, "${e.failure}")
+        assertEquals(1, server.requestCount)
+        // Auto-switch on stores no selection: the head of his order is what is used, and a failure did not move it.
+        assertEquals("c1", settings.current().customKeyInUse()?.id)
+    }
+
+    @Test
+    fun aStatusNobodyClassifiedSwitchesNothing() = runBlocking {
+        val engine = threeKeys()
+        settings.setAutoSwitchCustomKeys(true)
+        // A code no rule mentions: it must not be read as a key problem and spend the rest of his keys.
+        server.enqueue(MockResponse().setResponseCode(418).setBody("""{"error":"teapot"}"""))
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+
+        assertTrue(e.failure is EngineFailure.Unavailable, "${e.failure}")
+        assertEquals(1, server.requestCount)
+        assertEquals("c1", settings.current().customKeyInUse()?.id)
+    }
+
+    @Test
+    fun aRetiredModelDoesNotWalkHisKeys() = runBlocking {
+        val engine = threeKeys()
+        settings.setAutoSwitchCustomKeys(true)
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"error":"no such model"}"""))
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+
+        assertTrue((e.failure as? EngineFailure.Unavailable)?.isModelNotFound == true, "${e.failure}")
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun anEntryWithNoKeyIsSkippedAndNamedWhenTheKeysRunOut() = runBlocking {
+        val base = server.url("/v1").toString()
+        settings.setCustomKeys(listOf(CustomAiEntry("c1", base, "m-one"), CustomAiEntry("c2", base, "m-two")))
+        keys.setCustom("c2", "k-two")
+        settings.setAutoSwitchCustomKeys(true)
+        settings.setCustomSelectedKey("c1")
+        val engine = CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
+
+        server.enqueue(MockResponse().setBody(ok))
+        val out = engine.translate(req)
+
+        // The empty entry is not a call at all: it hands over without spending a request.
+        assertEquals(listOf("Hello", "Thanks"), out.sortedBy { it.i }.map { it.text })
+        assertEquals(1, server.requestCount)
+        assertEquals("c2", settings.current().customSelectedId)
+        assertNull(keys.getCustom("c1"))
+    }
+
+    @Test
+    fun thePointerThatMovedIsStillThereAfterARestart() = runBlocking {
+        val engine = threeKeys()
+        settings.setAutoSwitchCustomKeys(true)
+        settings.setCustomSelectedKey("c1")
+        server.enqueue(refused())
+        server.enqueue(MockResponse().setBody(ok))
+        engine.translate(req)
+
+        // A second repository over the same store is what a restart reads: the pointer is stored, not remembered.
+        assertEquals("c2", testSettings(ds).current().customSelectedId)
+    }
+
+    @Test
+    fun aSingleKeyOfAnOlderVersionStillWorksBeforeTheListIsWritten() = runBlocking {
+        // The state a phone is in before its first start has migrated: one address, one model, one key.
+        settings.setCustomBaseUrl(server.url("/v1").toString())
+        settings.setModel(EngineId.CUSTOM, "m-one")
+        keys.set(EngineId.CUSTOM, "k-old")
+        server.enqueue(MockResponse().setBody(ok))
+        val engine = CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
+
+        val out = engine.translate(req)
+
+        assertEquals(listOf("Hello", "Thanks"), out.sortedBy { it.i }.map { it.text })
+        assertEquals("Bearer k-old", server.takeRequest().getHeader("Authorization"))
+    }
+}

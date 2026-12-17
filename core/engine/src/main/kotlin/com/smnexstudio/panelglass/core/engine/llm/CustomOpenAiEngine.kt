@@ -5,10 +5,13 @@ import com.smnexstudio.panelglass.core.data.secure.SecureKeyStore
 import com.smnexstudio.panelglass.core.engine.http.HttpEngineSupport
 import com.smnexstudio.panelglass.core.model.CustomEndpoint
 import com.smnexstudio.panelglass.core.model.EngineException
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Settings
+import com.smnexstudio.panelglass.core.model.TranslatedItem
+import com.smnexstudio.panelglass.core.model.TranslateRequest
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -53,22 +56,83 @@ class CustomOpenAiEngine @Inject constructor(
     /** The normalized base address from Settings, or null when the user has not set a usable one. */
     private fun baseUrl(s: Settings): String? = CustomEndpoint.normalize(s.customBaseUrl, allowHttpForTests)
 
+    /**
+     * Translates with the entry the app is set to use, and - when auto-switch is on - with the next one in his order
+     * when that key is the reason the call failed.
+     *
+     * The same [req] is attempted again, so a key that dies mid-run costs the page's next key and not the page. A
+     * failure that is not about the key (a busy provider, the connection, our own request, a retired model) stops here
+     * rather than walking his keys: see [maySwitchKey]. When every key has been tried, the failure names each of them.
+     */
+    override suspend fun translate(req: TranslateRequest): List<TranslatedItem> {
+        if (req.items.isEmpty()) return emptyList()
+        return CustomKeyRing(settings, keys).withKey(id) { entry, key ->
+            translateOnce(req, Credential(key, entry.baseUrl, entry.model))
+        }
+    }
+
+    /**
+     * One small request through the entry's own address, timed, to see that the key and model answer.
+     *
+     * The smallest call the OpenAI shape allows: one user turn, a handful of output tokens. It saves nothing, moves
+     * nothing and switches nothing - it is a question, not a translation - and its failure is the same typed failure the
+     * ring decides on, so the sheet and the switch can never disagree about what a failure means. Nothing about the key
+     * or the reply is logged.
+     */
+    suspend fun testModel(entry: CustomAiEntry, key: String, model: String): Long {
+        val base = CustomEndpoint.normalize(entry.baseUrl, allowHttpForTests)
+            ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
+        if (model.isBlank()) throw EngineException(EngineFailure.Unavailable(id, "No model configured"))
+        val body = buildJsonObject {
+            put("model", s(model))
+            put("max_tokens", n(TEST_TOKENS))
+            put("messages", buildJsonArray { add(obj("role" to s("user"), "content" to s("Reply with the single word OK."))) })
+        }
+        val started = System.currentTimeMillis()
+        support.post(
+            id, base.trimEnd('/') + "/chat/completions",
+            mapOf("Authorization" to "Bearer $key", "Content-Type" to "application/json"), body,
+        )
+        return System.currentTimeMillis() - started
+    }
+
+    /**
+     * The models the entry's own server offers, from `GET {baseUrl}/models` with that entry's key.
+     *
+     * Only ever the entry's own address: the key is the user's, and it goes to the server he saved it for and nowhere
+     * else. The reply is the OpenAI shape (`{"data":[{"id": "..."}]}`); a server that answers without one has no list,
+     * which is a reason to keep typing the id by hand, not an error to hide. The list is sorted and capped so a server
+     * with hundreds of models still gives a usable dropdown, and nothing about the request or the reply is logged.
+     */
+    suspend fun listModels(entry: CustomAiEntry, key: String): List<String> {
+        val base = CustomEndpoint.normalize(entry.baseUrl, allowHttpForTests)
+            ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
+        val reply = support.get(
+            id, base.trimEnd('/') + "/models",
+            mapOf("Authorization" to "Bearer $key", "Accept" to "application/json"),
+        )
+        val data = reply.at("data") as? JsonArray
+            ?: throw EngineException(EngineFailure.Unavailable(id, "This server has no model list"))
+        return data.mapNotNull { it.at("id")?.asString()?.trim()?.takeIf { id -> id.isNotEmpty() } }
+            .distinct().sorted().take(MAX_LISTED)
+    }
+
     override suspend fun warmUp(src: Lang, tgt: Lang) {
         val base = baseUrl(settings.current()) ?: return
         lastBase = base
         support.warm(warmUrl)
     }
 
-    override suspend fun complete(apiKey: String, system: String, turns: List<Turn>, maxOutputTokens: Int): String {
-        val s = settings.current()
-        val model = s.modelFor(id)
+    override suspend fun complete(c: Credential, system: String, turns: List<Turn>, maxOutputTokens: Int): String {
+        val model = c.model.ifBlank { settings.current().modelFor(id) }
         if (model.isBlank()) throw EngineException(EngineFailure.Unavailable(id, "No model configured"))
-        val base = baseUrl(s) ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
+        val base = CustomEndpoint.normalize(c.baseUrl, allowHttpForTests) ?: baseUrl(settings.current())
+            ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
         lastBase = base
         val url = CustomEndpoint.completionsUrl(base)
 
         val headers = mapOf(
-            "Authorization" to "Bearer $apiKey",
+            "Authorization" to "Bearer ${c.key}",
             "Content-Type" to "application/json",
         )
         val reply = try {
@@ -103,6 +167,14 @@ class CustomOpenAiEngine @Inject constructor(
             return text.ifEmpty { null }
         }
         return content.asString()
+    }
+
+    companion object {
+        /** How many model ids one entry's dropdown may hold: a server with hundreds still gives a list you can use. */
+        const val MAX_LISTED = 500
+
+        /** What a test call may write: the point is a reply, not an answer. */
+        private const val TEST_TOKENS = 8
     }
 
     /** The element at [key] of an object, or at [index] of a list. */

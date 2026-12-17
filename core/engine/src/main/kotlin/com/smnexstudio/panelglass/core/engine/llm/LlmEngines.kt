@@ -62,10 +62,10 @@ class GeminiEngine @Inject constructor(support: HttpEngineSupport, keys: SecureK
      */
     fun alternativeTo(model: String): String? = GeminiModelAdvice.alternative(model, listedIds, health)
 
-    override suspend fun complete(apiKey: String, system: String, turns: List<Turn>, maxOutputTokens: Int): String {
+    override suspend fun complete(c: Credential, system: String, turns: List<Turn>, maxOutputTokens: Int): String {
         val typed = settings.current().modelFor(id)
         if (typed.isBlank()) throw EngineException(EngineFailure.Unavailable(id, "No model configured"))
-        val model = resolveModel(apiKey, typed)
+        val model = resolveModel(c.key, typed)
         var level = optionsFor[model]
             ?: settings.requestProfile(id, profileKey(model))?.let { saved -> Options.entries.firstOrNull { it.name == saved } }?.also { optionsFor[model] = it }
             ?: GeminiRequestRules.start(model)
@@ -76,7 +76,7 @@ class GeminiEngine @Inject constructor(support: HttpEngineSupport, keys: SecureK
                 val resp = try {
                     support.post(
                         id, "$baseUrl/models/$model:generateContent",
-                        mapOf("x-goog-api-key" to apiKey, "Content-Type" to "application/json"), body(model, level, system, turns, maxOutputTokens),
+                        mapOf("x-goog-api-key" to c.key, "Content-Type" to "application/json"), body(model, level, system, turns, maxOutputTokens),
                     )
                 } finally {
                     // Durations and shapes only: no key, no URL, no page text.
@@ -258,7 +258,7 @@ abstract class OpenAiCompatibleEngine(
     /** Provider-specific headers beyond Authorization / Content-Type. */
     protected open fun extraHeaders(): Map<String, String> = emptyMap()
 
-    override suspend fun complete(apiKey: String, system: String, turns: List<Turn>, maxOutputTokens: Int): String {
+    override suspend fun complete(c: Credential, system: String, turns: List<Turn>, maxOutputTokens: Int): String {
         val model = model()
         if (model.isBlank()) throw EngineException(EngineFailure.Unavailable(id, "No model configured"))
         val body = buildJsonObject {
@@ -280,7 +280,7 @@ abstract class OpenAiCompatibleEngine(
             })
         }
         val headers = HashMap<String, String>(extraHeaders())
-        headers["Authorization"] = "Bearer $apiKey"
+        headers["Authorization"] = "Bearer ${c.key}"
         headers["Content-Type"] = "application/json"
         val resp = support.post(id, endpoint, headers, body)
         // A provider that cut the reply at max_tokens says so in choices[0].finish_reason, and the content behind it is

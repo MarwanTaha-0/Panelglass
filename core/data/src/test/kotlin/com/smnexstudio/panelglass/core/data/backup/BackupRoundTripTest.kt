@@ -33,6 +33,10 @@ import java.io.ByteArrayOutputStream
  * The values are seeded where the app reads them rather than through each setter, so this covers the keys the file is
  * meant to carry rather than the setters a screen happens to have. Names the app would reject are still carried here:
  * the file stores what the app stores, and what a screen offers is the settings tests' business, not this one's.
+ *
+ * The four font picks are the exception, and they are the app's own bundled families: a restore clears a pick naming a
+ * font this phone cannot draw (that has its own test in AppBackupTest), so a made-up id here would come back as Auto and
+ * this test would be measuring the clearing rather than the round trip.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -45,6 +49,14 @@ class BackupRoundTripTest {
         Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build().also { opened += it }
 
     @After fun tearDown() = opened.forEach { it.close() }
+
+    /** The fonts this phone can draw: the app's bundled families, which need no file of their own. */
+    private class Bundled : FontPresence {
+        private val ids = setOf("cat:tajawal", "cat:lalezar")
+        override fun known(id: String) = id in ids
+        override fun here(id: String) = id in ids
+        override fun size(id: String) = 0L
+    }
 
     /** Stands in for the two settings kept in their own files above the data layer. */
     private class Extras(var language: String, var hosts: Set<String>) : ExtraSettings {
@@ -72,7 +84,7 @@ class BackupRoundTripTest {
     @Test fun everyBackedUpSettingComesBackOnAFreshInstall() = runBlocking {
         val before = MemoryDataStore()
         seed(before)
-        val phoneA = AppBackup(db(), SettingsRepository(before), Extras("ar", setOf("one.example", "two.example")))
+        val phoneA = AppBackup(db(), SettingsRepository(before), Extras("ar", setOf("one.example", "two.example")), fonts = Bundled())
         val settingsA = SettingsRepository(before).backupSettings()
         // The file carries every key this test seeded: a setting added to the export without a value here fails below.
         assertEquals(STRINGS.keys + INTS.keys + BOOLS.keys, settingsA.keys - setOf(ExtraSettings.APP_LANGUAGE, ExtraSettings.ALLOWED_HOSTS))
@@ -83,7 +95,7 @@ class BackupRoundTripTest {
         // A fresh install: an empty store, a new database, and neither of the two files the extras live in.
         val after = MemoryDataStore()
         val extras = Extras("en", emptySet())
-        val phoneB = AppBackup(db(), SettingsRepository(after), extras)
+        val phoneB = AppBackup(db(), SettingsRepository(after), extras, fonts = Bundled())
         val summary = phoneB.restore(phoneB.read(ByteArrayInputStream(bytes)))
 
         val settingsB = SettingsRepository(after).backupSettings()
@@ -106,10 +118,10 @@ class BackupRoundTripTest {
             "defaultTargetLang" to "FR",
             "readerEngineId" to "GEMINI",
             "batchEngineId" to "DEEPL",
-            "readerFont" to "font-a",
-            "fontDialogue" to "font-b",
-            "fontCaption" to "font-c",
-            "fontSfx" to "font-d",
+            "readerFont" to "cat:tajawal",
+            "fontDialogue" to "cat:tajawal",
+            "fontCaption" to "cat:tajawal",
+            "fontSfx" to "cat:lalezar",
             "sfxMode" to "WHOLE_WORD",
             "freeTextMode" to "FREE",
             "contextMode" to "WHOLE",

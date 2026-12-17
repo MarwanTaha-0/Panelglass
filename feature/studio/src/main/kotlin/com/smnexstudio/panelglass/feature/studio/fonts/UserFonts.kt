@@ -99,8 +99,7 @@ class UserFontStore @Inject constructor(
 
     /** Deletes the font and its files; bubbles using it letter with the language default from now on. */
     suspend fun delete(font: UserFont) = lock.withLock {
-        repo.delete(font)
-        withContext(Dispatchers.IO) { font.files.values.forEach { File(dir, it).delete() } }
+        withContext(Dispatchers.IO) { repo.delete(font) }
     }
 
     /**

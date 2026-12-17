@@ -281,6 +281,47 @@ class StudioTranslatorTest {
         assertTrue(StudioStage.TRANSLATED in ps[2].stages)
     }
 
+    @Test fun continuingSelectedPagesCannotRedoOrCleanAnyOtherPage() = runBlocking<Unit> {
+        val ch = chapter(4)
+        settings.setBatchEngine(EngineId.QWEN15_LOCAL)
+        val timeout = EngineFailure.Unavailable(EngineId.QWEN15_LOCAL, "Watchdog: translate 240s")
+        stages.failOn["p2"] = timeout
+        stages.failOn["p4"] = timeout
+        val t = translator()
+        t.run(ch)
+        val before = pages(ch)
+        assertEquals(listOf(true, false, true, false), before.map { StudioStage.TRANSLATED in it.stages })
+        val alreadyTranslated = before[0]
+        val selected = before[1]
+        val untouched = before.filterNot { it.id == selected.id }.associateWith { bubbles(it) }
+        val oldUnrelatedLayer = repo.files.file(StudioFiles.layer(alreadyTranslated.file, StudioFiles.CLEAN))
+        val selectedLayer = repo.files.file(StudioFiles.layer(selected.file, StudioFiles.CLEAN))
+        assertTrue(oldUnrelatedLayer.delete())
+        assertTrue(selectedLayer.delete())
+        stages.failOn.clear()
+        stages.log.clear()
+        stages.cleaned.clear()
+        var resumeMarker: Long? = -1L
+        stages.beforeReply = { resumeMarker = settings.studioRunChapter() }
+
+        // The stale first ID must be discarded, and the unselected fourth page must stay failed.
+        t.startRemainingPages(ch, setOf(alreadyTranslated.id, selected.id))
+        val finished = withTimeout(10_000) { t.runs.first { it[ch]?.phase == RunPhase.DONE }.getValue(ch) }
+        assertEquals(setOf(selected.id), finished.targetPageIds)
+        assertEquals(1, finished.total)
+        assertEquals(listOf("translate p2"), stages.log)
+        assertEquals(listOf("p2"), stages.cleaned.map { it.first })
+        assertNull("no chapter resume marker even while working", resumeMarker)
+        val updated = repo.getPage(selected.id)!!
+        assertTrue(StudioStage.TRANSLATED in updated.stages)
+        assertNull(updated.failed)
+        assertFalse(oldUnrelatedLayer.exists())
+        for ((page, originalBubbles) in untouched) {
+            assertEquals(page, repo.getPage(page.id))
+            assertEquals(originalBubbles, bubbles(page))
+        }
+    }
+
     /**
      * An engine that has stopped answering properly used to fail every page of the chapter and pay for each of them,
      * with a repair call behind every one. [StudioTranslator.PAGES_IN_A_ROW_BEFORE_STOP] failures in a row end the run

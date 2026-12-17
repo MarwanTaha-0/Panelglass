@@ -1,6 +1,8 @@
 package com.smnexstudio.panelglass
 
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.data.secure.SecureKeyStore
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.EngineId
 
 /**
@@ -20,6 +22,7 @@ import com.smnexstudio.panelglass.core.model.EngineId
  */
 internal class StartupTasks(
     private val settings: SettingsRepository,
+    private val keys: SecureKeyStore,
     private val qwenOnPhone: suspend () -> Boolean,
     private val fetchAutomaticPacks: suspend () -> Boolean,
     private val fetchAutomaticModels: suspend () -> Boolean,
@@ -31,6 +34,13 @@ internal class StartupTasks(
         if (!settings.hasEngineChoice() && qwenOnPhone()) settings.setBothEngines(EngineId.QWEN15_LOCAL)
         // After the choice above, which writes what the split is seeded from: both of the two read it from then on.
         settings.splitEngineChoice()
+        // The one Custom AI of an older version becomes his first entry, and the key saved for it moves to that entry's
+        // own blob. Both steps are safe to run twice: the entry is written once behind a flag in the same edit, and the
+        // key is moved only while it is still under the old name.
+        if (settings.needsCustomKeyMigration()) {
+            settings.migrateCustomKeysOnce()
+            keys.adoptLegacyCustomKey(CustomAiEntry.FIRST_ID)
+        }
         // Nothing is fetched before the first-open setup is answered (what, how big, which network: MainActivity).
         if (!settings.firstDownloadsChosen()) return
         // The models first: queuing returns at once, while the pack fetch waits for the packs to finish.

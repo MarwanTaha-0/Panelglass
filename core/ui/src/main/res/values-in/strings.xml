@@ -45,7 +45,7 @@
     <string name="qwen_backend_gpu_note">Sekitar 3× lebih cepat; butuh sekitar 3 GB memori kosong</string>
     <string name="qwen_backend_cpu_note">Sekitar 3× lebih lambat; memakai memori jauh lebih sedikit</string>
     <string name="set_cpu_threads">Thread CPU</string>
-    <string name="set_cpu_threads_auto">Otomatis</string>
+    <string name="set_cpu_threads_auto">Tidak ditentukan</string>
     <string name="set_cpu_threads_count">%1$d thread</string>
     <string name="set_cpu_threads_note">Hanya berlaku saat model berjalan di CPU: Qwen disetel ke CPU, atau GPU yang gagal dimuat. Thread lebih sedikit lebih dingin; lebih banyak lebih cepat.</string>
 
@@ -137,11 +137,18 @@
     </plurals>
     <string name="key_models_hint">Daftar model dimuat dari kunci Anda</string>
     <string name="key_refresh">Muat ulang daftar</string>
+    <string name="key_gemini_compat_note">Gemini lewat endpoint yang kompatibel dengan OpenAI.</string>
+    <string name="key_model_needed">Tulis id model dulu</string>
+    <string name="key_test_note">Uji mengirim satu permintaan kecil dan memakai sedikit token.</string>
+    <string name="key_test_ok">Berhasil, dalam %1$s</string>
+    <string name="key_test_running">Menguji…</string>
+    <string name="key_test">Uji</string>
     <string name="key_note">Disimpan terenkripsi di perangkat ini. Permintaan dengan kunci ini langsung dikirim ke %1$s — Panelglass tidak pernah melihat atau menyimpan lalu lintas Anda.</string>
     <string name="key_remove">Hapus kunci</string>
     <string name="key_models_error_key">Masukkan kunci yang valid untuk melihat daftar model</string>
     <string name="key_models_error_network">Tidak dapat menghubungi %1$s untuk melihat daftar model</string>
     <string name="key_models_error">Tidak dapat memuat daftar model</string>
+    <string name="key_models_empty">Server ini tidak mengembalikan model apa pun</string>
 
     <string name="settings_title">Setelan</string>
     <string name="settings_translation_model">Model terjemahan</string>
@@ -477,6 +484,12 @@
     <string name="studio_role_dialogue">Dialog</string>
     <string name="studio_role_sfx">Efek suara</string>
     <string name="studio_role_caption">Keterangan</string>
+    <string name="studio_font_already_local">Sudah ada di perangkat ini</string>
+    <!-- What the font picker's row buttons say, with the family: the same word on every row says nothing. -->
+    <string name="cd_font_download">Unduh %1$s</string>
+    <string name="cd_font_delete">Hapus %1$s</string>
+    <string name="font_download_uses_data">Memakai data seluler</string>
+    <string name="font_download_now">Pakai data seluler</string>
     <string name="studio_font_removed">Font dihapus · memakai %1$s</string>
     <string name="studio_my_fonts">Font saya</string>
     <string name="studio_font_filter_all">Semua</string>
@@ -776,11 +789,44 @@
     <string name="backup_confirm_action">Pulihkan</string>
     <string name="backup_note">Cadangan adalah file yang Anda simpan di mana saja. Cadangan tidak pernah berisi kunci API, pengaturan lain, model yang diunduh, atau file Studio.</string>
     <string name="backup_pick_folders">Pilih lagi folder ini di ponsel ini: %1$s.</string>
+    <string name="backup_fonts_missing">%1$d pilihan font di cadangan ini tidak ada di ponsel ini. Buka “Font dari cadangan Anda” untuk mengunduhnya, atau biarkan Otomatis.</string>
+    <string name="backup_fonts_done">Selesai</string>
+    <string name="backup_fonts_retry">Coba lagi</string>
+    <string name="backup_fonts_downloading">Mengunduh…</string>
+    <string name="backup_fonts_ignore">Abaikan</string>
+    <string name="backup_fonts_local_note">Ditambahkan di ponsel lain; berkasnya tidak ada di cadangan. Tambahkan lagi dari “Font saya”.</string>
+    <string name="backup_fonts_local_name">Font yang Anda tambahkan</string>
+    <string name="backup_fonts_reader">Pembaca</string>
+    <string name="backup_fonts_row_note">%1$s · %2$s</string>
+    <string name="backup_fonts_note">Cadangan menyebut font ini, dan ponsel ini tidak memilikinya. Unduh satu keluarga untuk memakainya lagi, atau abaikan dan jenis teks itu tetap memakai font bawaan aplikasi.</string>
+    <string name="backup_fonts_title">Font dari cadangan Anda</string>
+    <string name="backup_fonts_row_sub">Pilihan yang tidak bisa digambar ponsel ini, menunggu jawaban Anda</string>
+    <string name="backup_fonts_row">Font dari cadangan Anda (%1$d)</string>
     <string name="set_engines_device">Di ponsel ini · gratis</string>
     <string name="set_engines_cloud">Cloud · kunci Anda sendiri</string>
     <string name="set_engine_gemini_sub">Membaca balon sendiri</string>
     <string name="set_engine_custom_sub">Server Anda yang kompatibel dengan OpenAI</string>
     <string name="set_engine_custom_note">Berfungsi dengan OpenAI, DeepSeek, Groq, atau server rumah. Hanya teks: balon dibaca di ponsel ini, tidak ada gambar yang dikirim.</string>
+    <string name="set_custom_add">Tambah kunci</string>
+    <string name="set_custom_full">Custom AI menyimpan hingga %1$d kunci. Hapus satu untuk menambah lagi.</string>
+    <string name="set_custom_delete_title">Hapus %1$s?</string>
+    <string name="set_custom_delete_takes_over">%1$s akan dipakai.</string>
+    <string name="set_custom_delete_last">Custom AI tidak akan punya kunci lagi.</string>
+    <string name="set_custom_delete_cd">Hapus %1$s</string>
+    <string name="set_custom_auto">Ganti kunci otomatis</string>
+    <string name="set_custom_auto_note">Kunci yang ditolak atau kuotanya habis akan beralih ke kunci berikutnya dalam urutanmu dan halaman diterjemahkan ulang. Server sibuk atau koneksi terputus tidak mengganti kunci.</string>
+    <string name="set_custom_auto_on_note">Ganti otomatis aktif: kunci yang dipakai adalah kunci pertama dalam urutanmu.</string>
+    <string name="set_custom_pick_note">Pilih kunci yang dipakai Custom AI untuk menerjemahkan.</string>
+    <string name="set_custom_order">Urutan</string>
+    <string name="set_custom_order_note">Ganti otomatis mengikuti urutan ini, kunci pertama lebih dulu. Urutanmu tidak pernah berubah sendiri.</string>
+    <string name="set_custom_move_up">Naikkan %1$s</string>
+    <string name="set_custom_move_down">Turunkan %1$s</string>
+    <string name="set_custom_in_use">Dipakai</string>
+    <string name="error_all_custom_keys">Semua kunci Custom AI gagal</string>
+    <string name="error_model_not_found_short">%1$s tidak menyediakan model ini</string>
+    <string name="error_limited_short">%1$s dibatasi</string>
+    <string name="error_busy_short">%1$s sibuk</string>
+    <string name="error_custom_more_keys">dan %1$d kunci lain gagal</string>
     <string name="set_engine_local_missing">Di ponsel ini · unduh %1$s</string>
     <string name="set_engine_local_downloading">Mengunduh · %1$d%%</string>
     <string name="set_ready">Siap</string>
@@ -837,12 +883,23 @@
     <string name="set_export_folder_note">Tiap manga bisa memilih sendiri</string>
     <string name="set_my_fonts">Font saya</string>
     <string name="set_my_fonts_note">Tambah dan kelola font sendiri di Studio</string>
+    <string name="set_studio_help">Bantuan</string>
+    <string name="set_share_log">Bagikan log jalannya</string>
+    <string name="set_share_log_note">Baris terakhir yang ditulis sebuah jalannya Studio: berapa lama tiap halaman, apa yang dilakukan pembersihan, dan apa yang dibaca mesin. Membuka lembar berbagi.</string>
+    <string name="set_share_log_empty">Belum ada yang tercatat: jalankan satu bab di Studio dulu.</string>
+    <string name="set_share_log_failed">Lognya tidak bisa ditulis.</string>
     <string name="set_storage_uses">Panelglass memakai</string>
     <string name="set_storage_free">%1$s kosong di ponsel ini</string>
     <string name="set_storage_breakdown">Yang memakan ruang</string>
     <string name="set_storage_models">Model &amp; paket bahasa</string>
     <string name="set_storage_packs">Paket bahasa: %1$d (sekitar %2$s)</string>
     <string name="set_storage_manga">Manga: %1$d</string>
+    <string name="set_storage_fonts">Font</string>
+    <string name="set_storage_fonts_sub">%1$d keluarga · %2$s</string>
+    <string name="set_storage_fonts_title">Font di ponsel ini</string>
+    <string name="set_storage_fonts_leftover">Unduhan yang belum selesai</string>
+    <string name="set_storage_fonts_note">Menghapus keluarga akan menghapus berkasnya dan menghapus pilihan font yang menyebutnya. Keluarga bawaan aplikasi adalah bagian dari aplikasi, bukan di sini.</string>
+    <string name="set_storage_fonts_delete_failed">%1$s tidak dapat dihapus; berkasnya masih ada di ponsel.</string>
     <string name="set_storage_delete_note">Menghapus manga menghapus halaman, terjemahan, dan sampulnya. File ekspor tetap di tempat Anda menyimpannya.</string>
     <string name="set_browsing_title">Data penjelajahan</string>
     <string name="set_browsing_note">Cookie, penyimpanan situs, cache, dan yang kamu ketik di halaman yang kamu baca · %1$s</string>
@@ -1013,6 +1070,7 @@
     <string name="studio_gate_start_answers_note">Chapter yang dilewati di atas tidak akan dijalankan. Tidak ada yang berubah di folder, kecuali yang Anda pilih di atas.</string>
     <string name="studio_retranslate_chapter">Terjemahkan ulang bab ini</string>
     <string name="studio_retranslate_chapter_confirm">Terjemahkan ulang hanya balon yang belum Anda edit? Balon yang diedit tetap sama dan tetap ditandai. Halaman yang sudah ditinjau tetap ditandai.</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · setiap halaman diterjemahkan ulang</string>
     <string name="studio_retranslate_legacy_explain">Bab ini diterjemahkan sebelum edit dicatat. Simpan teks lama dan isi balon kosong saja, atau ganti terjemahan lama. Edit sejak pembaruan tetap disimpan pada kedua pilihan.</string>
     <string name="studio_retranslate_legacy_keep">Simpan teks lama dan isi balon kosong</string>
     <string name="studio_retranslate_legacy_replace">Ganti terjemahan lama</string>
@@ -1254,4 +1312,5 @@
     <string name="studio_batch_pause_cost">Sekitar %1$s jeda untuk %2$d halaman.</string>
     <string name="studio_cover_only_found">Hanya %1$d dari enam sampul ditemukan.</string>
     <string name="studio_retry_wait">Mencoba lagi dalam %1$d dtk</string>
+    <string name="studio_cover_anime">Anime</string>
 </resources>

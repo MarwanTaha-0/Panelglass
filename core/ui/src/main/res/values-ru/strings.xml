@@ -45,7 +45,7 @@
     <string name="qwen_backend_gpu_note">Примерно в 3 раза быстрее; нужно около 3 ГБ свободной памяти</string>
     <string name="qwen_backend_cpu_note">Примерно в 3 раза медленнее; расходует гораздо меньше памяти</string>
     <string name="set_cpu_threads">Потоки ЦП</string>
-    <string name="set_cpu_threads_auto">Автоматически</string>
+    <string name="set_cpu_threads_auto">Не указано</string>
     <string name="set_cpu_threads_count">%1$d потоков</string>
     <string name="set_cpu_threads_note">Действует, только когда модель работает на ЦП: Qwen переключён на ЦП или графический ускоритель не загрузился. Меньше потоков — холоднее, больше — быстрее.</string>
 
@@ -149,11 +149,18 @@
     </plurals>
     <string name="key_models_hint">Список моделей загружается по вашему ключу</string>
     <string name="key_refresh">Обновить список</string>
+    <string name="key_gemini_compat_note">Gemini через совместимую с OpenAI конечную точку.</string>
+    <string name="key_model_needed">Сначала укажите id модели</string>
+    <string name="key_test_note">Проверка отправляет один небольшой запрос и тратит несколько токенов.</string>
+    <string name="key_test_ok">Работает, за %1$s</string>
+    <string name="key_test_running">Проверяем…</string>
+    <string name="key_test">Проверить</string>
     <string name="key_note">Хранится в зашифрованном виде на этом устройстве. Запросы с этим ключом идут напрямую в %1$s — Panelglass никогда не видит и не хранит ваш трафик.</string>
     <string name="key_remove">Удалить ключ</string>
     <string name="key_models_error_key">Введите действительный ключ, чтобы увидеть модели</string>
     <string name="key_models_error_network">Не удалось подключиться к %1$s, чтобы получить модели</string>
     <string name="key_models_error">Не удалось получить список моделей</string>
+    <string name="key_models_empty">Сервер не вернул ни одной модели</string>
 
     <string name="settings_title">Настройки</string>
     <string name="settings_translation_model">Модель перевода</string>
@@ -507,6 +514,12 @@
     <string name="studio_role_dialogue">Реплики</string>
     <string name="studio_role_sfx">Звуковые эффекты</string>
     <string name="studio_role_caption">Подписи</string>
+    <string name="studio_font_already_local">Уже на устройстве</string>
+    <!-- What the font picker's row buttons say, with the family: the same word on every row says nothing. -->
+    <string name="cd_font_download">Скачать %1$s</string>
+    <string name="cd_font_delete">Удалить %1$s</string>
+    <string name="font_download_uses_data">Использует мобильные данные</string>
+    <string name="font_download_now">Использовать мобильные данные</string>
     <string name="studio_font_removed">Шрифт удалён · используется %1$s</string>
     <string name="studio_my_fonts">Мои шрифты</string>
     <string name="studio_font_filter_all">Все</string>
@@ -824,11 +837,44 @@
     <string name="backup_confirm_action">Восстановить</string>
     <string name="backup_note">Резервная копия — это файл, который вы храните где угодно. В ней никогда нет ключей API, других настроек, скачанных моделей и файлов Студии.</string>
     <string name="backup_pick_folders">Выберите эти папки заново на этом телефоне: %1$s.</string>
+    <string name="backup_fonts_missing">%1$d выборов шрифта из этой резервной копии нет на этом телефоне. Откройте «Шрифты из резервной копии», чтобы скачать их, или оставьте Авто.</string>
+    <string name="backup_fonts_done">Готово</string>
+    <string name="backup_fonts_retry">Повторить</string>
+    <string name="backup_fonts_downloading">Скачивание…</string>
+    <string name="backup_fonts_ignore">Пропустить</string>
+    <string name="backup_fonts_local_note">Добавлен на другом телефоне; его файла нет в резервной копии. Добавьте его снова в «Моих шрифтах».</string>
+    <string name="backup_fonts_local_name">Шрифт, который вы добавили</string>
+    <string name="backup_fonts_reader">Читалка</string>
+    <string name="backup_fonts_row_note">%1$s · %2$s</string>
+    <string name="backup_fonts_note">Резервная копия называет эти шрифты, а на этом телефоне их нет. Скачайте семейство, чтобы снова им пользоваться, или пропустите: этот вид текста останется на шрифте, который поставляется с приложением.</string>
+    <string name="backup_fonts_title">Шрифты из резервной копии</string>
+    <string name="backup_fonts_row_sub">Выборы, которые этот телефон не смог нарисовать, ждут вашего ответа</string>
+    <string name="backup_fonts_row">Шрифты из резервной копии (%1$d)</string>
     <string name="set_engines_device">На этом телефоне · бесплатно</string>
     <string name="set_engines_cloud">Облако · ваш ключ</string>
     <string name="set_engine_gemini_sub">Сам читает пузыри</string>
     <string name="set_engine_custom_sub">Ваш сервер, совместимый с OpenAI</string>
     <string name="set_engine_custom_note">Работает с OpenAI, DeepSeek, Groq или домашним сервером. Только текст: пузыри читаются на телефоне, изображения не отправляются.</string>
+    <string name="set_custom_add">Добавить ключ</string>
+    <string name="set_custom_full">Custom AI хранит до %1$d ключей. Удалите один, чтобы добавить ещё.</string>
+    <string name="set_custom_delete_title">Удалить %1$s?</string>
+    <string name="set_custom_delete_takes_over">Использоваться будет %1$s.</string>
+    <string name="set_custom_delete_last">У Custom AI не останется ключей.</string>
+    <string name="set_custom_delete_cd">Удалить %1$s</string>
+    <string name="set_custom_auto">Переключать ключи автоматически</string>
+    <string name="set_custom_auto_note">Ключ, который отклонён или чья квота исчерпана, передаёт работу следующему ключу в вашем порядке, и страница переводится заново. Занятый сервер или оборванное соединение ключи не переключают.</string>
+    <string name="set_custom_auto_on_note">Автопереключение включено: используется первый ключ в вашем порядке.</string>
+    <string name="set_custom_pick_note">Выберите ключ, которым переводит Custom AI.</string>
+    <string name="set_custom_order">Порядок</string>
+    <string name="set_custom_order_note">Автопереключение идёт по этому порядку, начиная с первого ключа. Ваш порядок никогда не меняется сам.</string>
+    <string name="set_custom_move_up">Выше: %1$s</string>
+    <string name="set_custom_move_down">Ниже: %1$s</string>
+    <string name="set_custom_in_use">Используется</string>
+    <string name="error_all_custom_keys">Все ключи Custom AI не сработали</string>
+    <string name="error_model_not_found_short">%1$s не предлагает эту модель</string>
+    <string name="error_limited_short">%1$s ограничен по частоте</string>
+    <string name="error_busy_short">%1$s перегружен</string>
+    <string name="error_custom_more_keys">и ещё %1$d ключей не сработали</string>
     <string name="set_engine_local_missing">На телефоне · нужно скачать %1$s</string>
     <string name="set_engine_local_downloading">Загрузка · %1$d%%</string>
     <string name="set_ready">Готово</string>
@@ -885,12 +931,23 @@
     <string name="set_export_folder_note">Для каждой манги можно выбрать свою</string>
     <string name="set_my_fonts">Мои шрифты</string>
     <string name="set_my_fonts_note">Добавляйте свои шрифты и управляйте ими в Студии</string>
+    <string name="set_studio_help">Справка</string>
+    <string name="set_share_log">Поделиться журналом запуска</string>
+    <string name="set_share_log_note">Последние строки, которые записал запуск в Studio: сколько заняла каждая страница, что сделала очистка и что прочитал движок. Открывает меню «Поделиться».</string>
+    <string name="set_share_log_empty">Пока ничего не записано: сначала запустите главу в Studio.</string>
+    <string name="set_share_log_failed">Не удалось записать журнал.</string>
     <string name="set_storage_uses">Panelglass занимает</string>
     <string name="set_storage_free">Свободно на телефоне: %1$s</string>
     <string name="set_storage_breakdown">Что занимает место</string>
     <string name="set_storage_models">Модели и языковые пакеты</string>
     <string name="set_storage_packs">Языковых пакетов: %1$d (около %2$s)</string>
     <string name="set_storage_manga">Манги: %1$d</string>
+    <string name="set_storage_fonts">Шрифты</string>
+    <string name="set_storage_fonts_sub">%1$d семейств · %2$s</string>
+    <string name="set_storage_fonts_title">Шрифты на этом телефоне</string>
+    <string name="set_storage_fonts_leftover">Незавершённая загрузка</string>
+    <string name="set_storage_fonts_note">Удаление семейства убирает его файлы и сбрасывает любой выбор шрифта, который его называет. Семейства, поставляемые с приложением, — часть приложения, не здесь.</string>
+    <string name="set_storage_fonts_delete_failed">Не удалось удалить %1$s; файлы всё ещё на телефоне.</string>
     <string name="set_storage_delete_note">Удаление манги стирает её страницы, переводы и обложку. Экспортированные файлы остаются там, где вы их сохранили.</string>
     <string name="set_browsing_title">Данные браузера</string>
     <string name="set_browsing_note">Cookie, хранилище сайтов, кеш и то, что вы вводите на страницах, которые читаете · %1$s</string>
@@ -1068,6 +1125,7 @@
     <string name="studio_gate_start_answers_note">Главы, пропущенные выше, не запустятся. В папке ничего не изменится, кроме того, что вы выбрали выше.</string>
     <string name="studio_retranslate_chapter">Перевести эту главу заново</string>
     <string name="studio_retranslate_chapter_confirm">Заново перевести только те реплики, которые вы не правили? Исправленные реплики и их отметки не изменятся. Проверенные страницы останутся проверенными.</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · все страницы будут переведены заново</string>
     <string name="studio_retranslate_legacy_explain">Эта глава была переведена до того, как приложение начало записывать правки. Сохраните имеющийся текст и заполните только пустые реплики или замените старые переводы. Правки после обновления сохранятся в обоих случаях.</string>
     <string name="studio_retranslate_legacy_keep">Сохранить текст и заполнить пустые реплики</string>
     <string name="studio_retranslate_legacy_replace">Заменить старые переводы</string>
@@ -1340,4 +1398,5 @@
     <string name="studio_batch_pause_cost">Около %1$s пауз на %2$d страниц.</string>
     <string name="studio_cover_only_found">Найдено только %1$d из шести обложек.</string>
     <string name="studio_retry_wait">Повтор через %1$d с</string>
+    <string name="studio_cover_anime">Аниме</string>
 </resources>
