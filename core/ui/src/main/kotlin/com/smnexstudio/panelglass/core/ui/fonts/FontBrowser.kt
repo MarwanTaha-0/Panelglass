@@ -493,10 +493,22 @@ private fun FontRow(
                     )
                 }
             }
-            Text(
-                sample, fontFamily = if (progress == null) family else Jakarta, fontSize = 14.sp, color = Tokens.InkSoft,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    sample, fontFamily = if (progress == null) family else Jakarta, fontSize = 14.sp, color = Tokens.InkSoft,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                )
+                // A transfer held for Wi-Fi offers the way past it on the same line as the wait: the row keeps the height the
+                // list assumes for it, and the wait is stated where the tap is instead of a button that does nothing.
+                onUseMobileData?.let { useNow ->
+                    Text(" · ", fontFamily = Jakarta, fontSize = 12.sp, color = Tokens.MutedText)
+                    Text(
+                        stringResource(UiR.string.font_download_now), fontFamily = Jakarta, fontWeight = FontWeight.W700,
+                        fontSize = 12.sp, color = Tokens.AccentText, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = useNow).padding(horizontal = 2.dp),
+                    )
+                }
+            }
             preview?.let { (line, face) ->
                 Text(
                     line, fontFamily = face, fontSize = 14.sp, color = Tokens.InkSoft,
@@ -508,11 +520,6 @@ private fun FontRow(
                     stringResource(UiR.string.font_download_uses_data), fontFamily = Jakarta, fontSize = 11.sp,
                     color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(),
                 )
-            }
-            // A transfer held for Wi-Fi says so and offers to go now: the row states the wait instead of leaving a button
-            // that does nothing, and the way past it is his tap, not a setting he has to go and find.
-            onUseMobileData?.let { useNow ->
-                TextAction(stringResource(UiR.string.font_download_now), Tokens.AccentText, useNow)
             }
             if (progress != null) {
                 val fraction = if (progress.total > 0) (progress.bytes.toFloat() / progress.total).coerceIn(0f, 1f) else 0f
