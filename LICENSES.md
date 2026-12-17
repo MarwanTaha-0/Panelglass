@@ -29,8 +29,7 @@ The app's own font:
 
 All 34 families are under the SIL Open Font License 1.1. Tajawal and Lalezar are
 bundled in the app; the other 32 are downloaded when one is picked. The copyright line for each is in NOTICE, and each one's
-licence text ships beside its preview in
-`core/render/src/main/assets/fonts/preview/`.
+licence text ships beside its preview in `assets/fonts/preview/` in the render module.
 
 - **Amiri**, The Amiri Project Authors
 - **Noto Naskh Arabic**, The Noto Project Authors
