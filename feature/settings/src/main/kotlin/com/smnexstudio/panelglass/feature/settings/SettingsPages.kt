@@ -24,6 +24,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -245,16 +246,22 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                 EngineOption(e, selected,
                     when (e) {
                         EngineId.GEMINI -> stringResource(UiR.string.set_engine_gemini_sub)
-                        // A named provider says which, and the model when one is set: "DeepSeek · deepseek-chat".
-                        EngineId.CUSTOM -> CustomProvider.of(s.customBaseUrl).takeIf { it.isPreset }
+                        // Which of his keys is in use, and what it runs: "Custom AI 2 · deepseek-chat". Before the
+                        // first start has written the list, the single address of an older version is what there is.
+                        EngineId.CUSTOM -> s.customKeyInUse()?.let { entry ->
+                            listOf(
+                                CustomAiEntry.label(s.customKeyIndex(entry.id)),
+                                entry.model.ifBlank { entry.baseUrl },
+                            ).filter { it.isNotBlank() }.joinToString(" · ")
+                        } ?: CustomProvider.of(s.customBaseUrl).takeIf { it.isPreset }
                             ?.let { p -> listOf(p.displayName, s.modelFor(e)).filter { it.isNotBlank() }.joinToString(" · ") }
-                            ?: stringResource(UiR.string.set_engine_custom_sub)
+                        ?: stringResource(UiR.string.set_engine_custom_sub)
                         else -> s.modelFor(e)
                     },
                     onSelect = { vm.selectEngine(EngineTarget.BROWSING, e) },
                     onOpen = toggleDetails,
                     trailing = {
-                        Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable { sheets.keyFor = e }.padding(4.dp)) {
+                        Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable { sheets.openKey(e, s) }.padding(4.dp)) {
                             StatusChip(stringResource(if (hasKey) UiR.string.set_key_saved else UiR.string.set_key_missing), good = hasKey)
                         }
                         IconButton(onClick = toggleDetails) {
@@ -265,7 +272,15 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                             )
                         }
                     },
-                    below = if (!open) null else ({ CloudDetails(e, s, hasKey) { sheets.keyFor = e } }),
+                    // Custom AI's own section: his keys, the one in use, the switch and the order. Every other cloud
+                    // provider keeps the read-only details and one key.
+                    below = if (!open) {
+                        null
+                    } else if (e == EngineId.CUSTOM) {
+                        ({ CustomKeysSection(vm, sheets, s) })
+                    } else {
+                        ({ CloudDetails(e, s, hasKey) { sheets.keyFor = e } })
+                    },
                 )
             }
         }
@@ -273,7 +288,7 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
         SectionLabel(stringResource(UiR.string.settings_try))
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
             TryBox(
-                tryState, onInput = { vm.setTryInput(it) }, onRun = { vm.tryTranslate() }, onCancel = { vm.cancelTry() }, onAddKey = { sheets.keyFor = it },
+                tryState, onInput = { vm.setTryInput(it) }, onRun = { vm.tryTranslate() }, onCancel = { vm.cancelTry() }, onAddKey = { sheets.openKey(it, s) },
                 onUseOnDevice = { vm.selectEngine(vm.tryTarget, EngineId.GOOGLE) }, onDownloadPacks = { vm.downloadPacksAndTry(it) },
             )
         }
@@ -289,7 +304,7 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
             onSelect = { e -> vm.selectEngine(target, e) },
             onNeedsKey = { e -> vm.selectEngine(target, e) },
             onDismiss = { picking = null },
-            onConfigure = { e -> picking = null; sheets.keyFor = e },
+            onConfigure = { e -> picking = null; sheets.openKey(e, s) },
             hidden = vm.hiddenEngines,
             ready = ready,
         )

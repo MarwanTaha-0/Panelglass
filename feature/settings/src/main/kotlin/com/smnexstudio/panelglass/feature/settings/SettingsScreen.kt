@@ -68,6 +68,7 @@ import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.ModelState
+import com.smnexstudio.panelglass.core.model.Settings
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.smnexstudio.panelglass.core.ui.ActionRow
@@ -108,6 +109,20 @@ internal class SettingsSheets {
 
     /** Settings › Storage › Fonts: the list of every font byte the app keeps. */
     var fontStorage by mutableStateOf(false)
+
+    /** Custom AI's own key sheet: one of his entries, or the one that adds another. */
+    var customKeyFor by mutableStateOf<CustomKeyTarget?>(null)
+
+    /** Custom AI's order: the list he arranges, with the entry in use marked. */
+    var customOrder by mutableStateOf(false)
+}
+
+/**
+ * Opens the key sheet a provider needs: Custom AI's own entry sheet - the key, address and model of one of his entries -
+ * for Custom AI, and the engine's single key sheet for every other provider.
+ */
+internal fun SettingsSheets.openKey(engine: EngineId, s: Settings) {
+    if (engine == EngineId.CUSTOM) customKeyFor = CustomKeyTarget(s.customKeyInUse()?.id) else keyFor = engine
 }
 
 /**
@@ -132,7 +147,7 @@ fun SettingsScreen(
     val wide = widthClass() == WidthClass.EXPANDED
 
     // Picking a keyed engine without a key routes here: open the dialog, and the selection completes on save.
-    LaunchedEffect(needsKey) { needsKey?.let { sheets.keyFor = it } }
+    LaunchedEffect(needsKey) { needsKey?.let { sheets.openKey(it, vm.settings.value) } }
     LaunchedEffect(openKeyFor) {
         openKeyFor?.let { name -> runCatching { EngineId.valueOf(name) }.getOrNull()?.let { page = SettingsPage.ENGINE; vm.selectEngine(EngineTarget.BROWSING, it) } }
     }
@@ -230,6 +245,22 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
             currentBaseUrl = s.customBaseUrl,
         )
     }
+    // Custom AI's own sheet: one of his entries (key, address, model), or a new one. Nothing here touches the single
+    // address an older version stored; the entry is the thing that holds a key.
+    sheets.customKeyFor?.let { target ->
+        val keyed by vm.customKeysWithKey.collectAsStateWithLifecycle()
+        val entry = target.entryId?.let { id -> s.customKeys.firstOrNull { it.id == id } }
+        ApiKeyDialog(
+            engine = EngineId.CUSTOM,
+            hasKey = entry != null && entry.id in keyed,
+            currentModel = entry?.model.orEmpty(),
+            onSave = { key, model, baseUrl -> vm.saveCustomEntry(entry?.id, key, model, baseUrl) },
+            onRemove = if (entry != null && entry.id in keyed) ({ vm.removeCustomEntryKey(entry.id) }) else null,
+            onDismiss = { sheets.customKeyFor = null; vm.clearNeedsKey() },
+            currentBaseUrl = entry?.baseUrl.orEmpty(),
+        )
+    }
+    if (sheets.customOrder) CustomOrderSheet(vm, s, onDismiss = { sheets.customOrder = false })
 }
 
 /** Switches the app's language; the activity recreates itself in it. */

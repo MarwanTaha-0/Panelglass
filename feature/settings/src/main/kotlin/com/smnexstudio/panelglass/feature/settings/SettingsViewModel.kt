@@ -52,8 +52,9 @@ import com.smnexstudio.panelglass.core.model.FontId
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.NetworkKind
-import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.CustomEndpoint
+import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.QwenBackend
 import com.smnexstudio.panelglass.core.model.RegionItem
@@ -971,6 +972,86 @@ class SettingsViewModel @Inject constructor(
     fun removeKey(id: EngineId) {
         _needsKey.value = null
         viewModelScope.launch { registry.setKey(id, null) }
+    }
+
+    // ---- Custom AI: his own keys, in his order --------------------------------------------------
+
+    /** Which of his Custom AI entries hold a saved key, by entry id: each row's chip reads this. */
+    val customKeysWithKey: StateFlow<Set<String>> =
+        registry.observeCustomKeyPresence().stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    /**
+     * Adds an entry ([entryId] null) or changes the one named, and saves the key typed in its sheet.
+     *
+     * The address is normalized first and a blank or unusable one changes nothing, as the single Custom AI's sheet
+     * already did. A new entry goes at the end of his order - that is where he put it - and becomes the one in use when
+     * it is the only one. His order is never rearranged here.
+     */
+    fun saveCustomEntry(entryId: String?, key: String?, model: String?, baseUrl: String?) {
+        val address = CustomEndpoint.normalize(baseUrl ?: return) ?: return
+        val completesSelection = _needsKey.value == EngineId.CUSTOM
+        _needsKey.value = null
+        // A saved key or model makes what a running Try waits on stale: stop it, as saving an engine's key does.
+        cancelTry()
+        _tryState.update { it.copy(output = null, via = null, failure = null) }
+        viewModelScope.launch {
+            val s = settings.value
+            val id = entryId ?: CustomAiEntry.nextId(s.customKeys)
+            if (entryId == null && s.customKeys.size >= CustomAiEntry.MAX) return@launch
+            val entry = CustomAiEntry(id, address, model?.trim().orEmpty())
+            val list = if (entryId == null) {
+                s.customKeys + entry
+            } else {
+                s.customKeys.map { if (it.id == id) entry else it }
+            }
+            repo.setCustomKeys(list)
+            if (key != null) registry.setCustomKey(id, key)
+            if (completesSelection) repo.setEngine(needsKeyTarget, EngineId.CUSTOM)
+        }
+    }
+
+    /**
+     * Deletes one entry and its key. When it was the one in use, the next in his order takes over (the one before it
+     * when it was last), which is the entry the confirmation named; a key before the pointer leaves the pointer alone.
+     */
+    fun deleteCustomEntry(id: String) {
+        viewModelScope.launch {
+            val s = settings.value
+            if (s.customKeyIndex(id) < 0) return@launch
+            val wasInUse = s.customKeyInUse()?.id == id
+            val successor = s.customSuccessor(id)
+            repo.setCustomKeys(s.customKeys.filterNot { it.id == id })
+            registry.deleteCustomKey(id)
+            if (wasInUse && successor != null) repo.setCustomSelectedKey(successor.id)
+        }
+    }
+
+    /** Moves an entry one place up or down his order. The key in use does not change: only the order does. */
+    fun moveCustomEntry(id: String, up: Boolean) {
+        viewModelScope.launch {
+            val list = settings.value.customKeys.toMutableList()
+            val from = list.indexOfFirst { it.id == id }
+            val to = if (up) from - 1 else from + 1
+            if (from < 0 || to !in list.indices) return@launch
+            val entry = list.removeAt(from)
+            list.add(to, entry)
+            repo.setCustomKeys(list)
+        }
+    }
+
+    /** Picks the entry the app translates with. Only reachable with auto-switch off: on, the pointer follows the order. */
+    fun selectCustomEntry(id: String) {
+        viewModelScope.launch { repo.setCustomSelectedKey(id) }
+    }
+
+    /** Forgets one entry's key and keeps the entry: his address and model stay, the row says it has no key. */
+    fun removeCustomEntryKey(id: String) {
+        viewModelScope.launch { registry.deleteCustomKey(id) }
+    }
+
+    /** Auto-switch on or off. Turning it on puts the pointer back at the head of his order, as his spec says. */
+    fun setAutoSwitchCustom(on: Boolean) {
+        viewModelScope.launch { repo.setAutoSwitchCustomKeys(on) }
     }
 
     private val _modelChoices = MutableStateFlow(ModelChoices())

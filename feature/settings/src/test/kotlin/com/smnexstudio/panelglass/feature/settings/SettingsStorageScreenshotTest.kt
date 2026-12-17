@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalConfiguration
@@ -19,6 +20,24 @@ import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.QwenBackend
 import com.smnexstudio.panelglass.core.ui.PanelglassTheme
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
+import com.smnexstudio.panelglass.core.model.Settings
+import com.smnexstudio.panelglass.core.ui.TokenCard
+import com.smnexstudio.panelglass.core.ui.Tokens
 import org.junit.Rule
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -460,6 +479,160 @@ class SettingsStorageScreenshotTest {
     }
 
     /** The window is drawn into a bitmap directly: captureToImage waits for a redraw Robolectric never performs. */
+
+    // ---- Custom AI: his own keys ---------------------------------------------------------------
+
+    /**
+     * Thirty keys, which is the cap: the row that adds another stays and says why it cannot be used, rather than
+     * vanishing. The capture is scrolled to the end of the list, where that row is.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun thirtyCustomKeysAreDrawnInArabic() = customKeys("custom-keys-full-ar", expect = UiR.string.set_custom_full, expectArg = CustomAiEntry.MAX, scrollToEnd = true) { rig ->
+        rig.settings.setCustomKeys((1..30).map { CustomAiEntry("c$it", "https://api.deepseek.com/v1", "deepseek-chat") })
+        rig.settings.setCustomSelectedKey("c30")
+        (1..30).forEach { rig.registry.setCustomKey("c$it", "sk-test-$it") }
+    }
+
+    /** The same state in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun thirtyCustomKeysAreDrawnInEnglish() = customKeys("custom-keys-full-en", expect = UiR.string.set_custom_full, expectArg = CustomAiEntry.MAX, scrollToEnd = true) { rig ->
+        rig.settings.setCustomKeys((1..30).map { CustomAiEntry("c$it", "https://api.deepseek.com/v1", "deepseek-chat") })
+        rig.settings.setCustomSelectedKey("c30")
+        (1..30).forEach { rig.registry.setCustomKey("c$it", "sk-test-$it") }
+    }
+
+    /**
+     * Auto-switch off, three entries, the third in use and the second without a key yet: the discs are his to tap, the
+     * key in use is marked where it is, and the row with no key says so instead of looking ready.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun customKeysWithAutoSwitchOffAreDrawnInArabic() = customKeys("custom-keys-off-ar", expect = UiR.string.set_custom_pick_note) { rig ->
+        threeEntries(rig, keyed = setOf("c1", "c3"), auto = false, selected = "c3")
+    }
+
+    /** The same state in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun customKeysWithAutoSwitchOffAreDrawnInEnglish() = customKeys("custom-keys-off-en", expect = UiR.string.set_custom_pick_note) { rig ->
+        threeEntries(rig, keyed = setOf("c1", "c3"), auto = false, selected = "c3")
+    }
+
+    /**
+     * Auto-switch on and the pointer moved on to the second key: the marker is not on the head of his order, which is
+     * the state that has to be readable as "this is in use, that is the order".
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun customKeysWithAutoSwitchOnAreDrawnInArabic() = customKeys("custom-keys-on-ar", expect = UiR.string.set_custom_auto_on_note) { rig ->
+        threeEntries(rig, auto = true, selected = "c2")
+    }
+
+    /** The same state in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun customKeysWithAutoSwitchOnAreDrawnInEnglish() = customKeys("custom-keys-on-en", expect = UiR.string.set_custom_auto_on_note) { rig ->
+        threeEntries(rig, auto = true, selected = "c2")
+    }
+
+    /** The delete question, naming the key that takes over. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theCustomKeyDeleteQuestionIsDrawnInArabic() = customKeys("custom-keys-delete-ar", card = { _, _, _ ->
+        CustomKeyDeleteCard("Custom AI 2", "Custom AI 3", onDismiss = {}, onConfirm = {})
+    }) { rig ->
+        threeEntries(rig, auto = false, selected = "c1")
+    }
+
+    /** The same question in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theCustomKeyDeleteQuestionIsDrawnInEnglish() = customKeys("custom-keys-delete-en", card = { _, _, _ ->
+        CustomKeyDeleteCard("Custom AI 2", "Custom AI 3", onDismiss = {}, onConfirm = {})
+    }) { rig ->
+        threeEntries(rig, auto = false, selected = "c1")
+    }
+
+    /** His order, with the entry in use marked and the two moves on every row. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theCustomKeyOrderIsDrawnInArabic() = customKeys("custom-keys-order-ar", card = { vm, _, st ->
+        CustomOrderCard(vm, st, onDismiss = {})
+    }) { rig ->
+        threeEntries(rig, auto = true, selected = "c2")
+    }
+
+    /** The same order in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theCustomKeyOrderIsDrawnInEnglish() = customKeys("custom-keys-order-en", card = { vm, _, st ->
+        CustomOrderCard(vm, st, onDismiss = {})
+    }) { rig ->
+        threeEntries(rig, auto = true, selected = "c2")
+    }
+
+    /** Three entries in his order: the second has no key when [keyed] leaves it out. */
+    private suspend fun threeEntries(rig: SettingsRig, keyed: Set<String> = setOf("c1", "c2", "c3"), auto: Boolean, selected: String?) {
+        rig.settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", "https://api.deepseek.com/v1", "deepseek-chat"),
+                CustomAiEntry("c2", "https://api.openai.com/v1", "gpt-4.1-mini"),
+                CustomAiEntry("c3", "https://api.groq.com/openai/v1", "llama-3.3-70b"),
+            ),
+        )
+        // Auto-switch on puts the pointer at the head; the selection after it is what a switch would have written.
+        if (auto) rig.settings.setAutoSwitchCustomKeys(true)
+        if (selected != null) rig.settings.setCustomSelectedKey(selected)
+        keyed.forEach { rig.registry.setCustomKey(it, "sk-test-$it") }
+    }
+
+    /**
+     * The section as the engine page draws it, at 360 dp, with an optional card drawn over it.
+     *
+     * The card is drawn inside the screen because a dialog is a window of its own and a capture reaches only the
+     * activity's window: a frame of the dialog itself came out blank.
+     */
+    private fun customKeys(
+        name: String,
+        expect: Int? = null,
+        expectArg: Int? = null,
+        scrollToEnd: Boolean = false,
+        card: (@Composable (SettingsViewModel, SettingsSheets, Settings) -> Unit)? = null,
+        setup: suspend (SettingsRig) -> Unit,
+    ) {
+        rig = SettingsRig(ApplicationProvider.getApplicationContext())
+        val vm = rig.vm()
+        runBlocking { setup(rig) }
+        val scroll = ScrollState(0)
+        compose.setContent {
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            val sheets = remember { SettingsSheets() }
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    val st by vm.settings.collectAsStateWithLifecycle()
+                    Box(Modifier.fillMaxSize().background(Tokens.Canvas)) {
+                        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(12.dp)) {
+                            TokenCard { CustomKeysSection(vm, sheets, st) }
+                        }
+                        card?.let { over -> Box(Modifier.align(Alignment.Center).padding(16.dp)) { over(vm, sheets, st) } }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        if (scrollToEnd) runBlocking { scroll.scrollTo(scroll.maxValue) }
+        compose.waitForIdle()
+        // The state the picture is meant to show is on the screen, not only in the store: a capture of the wrong state
+        // is worse than none.
+        if (expect != null) {
+            val text = if (expectArg != null) compose.activity.getString(expect, expectArg) else compose.activity.getString(expect)
+            assertTrue("missing from the picture: $text", compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty())
+        }
+        capture(name)
+    }
+
     private fun capture(name: String) {
         val dir = File("build/screenshots").apply { mkdirs() }
         runCatching {

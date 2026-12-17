@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.core.ui
 import android.content.Context
 import android.util.Log
 import com.smnexstudio.panelglass.core.model.EngineFailure
+import com.smnexstudio.panelglass.core.model.KeyTrouble
 import com.smnexstudio.panelglass.core.model.NetworkKind
 
 /**
@@ -28,13 +29,18 @@ fun EngineFailure.message(context: Context, packNames: (List<String>) -> String,
         is EngineFailure.ModelMissing -> context.getString(R.string.error_model_missing)
         is EngineFailure.PackMissing -> context.getString(R.string.error_pack_missing, packNames(tags))
         is EngineFailure.QuotaExceeded -> plain(R.string.error_quota)
-        // His own keys, all of them. One key's own reason is that key's reason, and saying it is the whole story; with
-        // several, the screen says they all failed and each key's reason goes to the log, where a bug report finds it.
-        is EngineFailure.CustomKeysExhausted -> if (keys.size == 1) {
-            keys.first().failure.message(context, packNames, inReader)
-        } else {
-            keys.forEach { Log.w(TAG, "${it.label} failed: ${it.failure}") }
-            plain(R.string.error_all_custom_keys)
+        // His own keys, all of them: he keeps up to thirty, so the screen has to say which ones failed and why, or he
+        // cannot tell which to replace. One short line per key, stopping at a readable length and saying how many are
+        // left, so thirty keys are a small block rather than a wall. Every key's failure in full goes to the log.
+        is EngineFailure.CustomKeysExhausted -> {
+            val shown = keys.take(KEY_LINES)
+            buildList {
+                add(context.getString(R.string.error_all_custom_keys))
+                shown.forEach { add(keyReason(context, it, packNames)) }
+                val more = keys.size - shown.size
+                if (more > 0) add(context.getString(R.string.error_custom_more_keys, more))
+                keys.forEach { Log.w(TAG, "${it.label} failed: ${it.failure}") }
+            }.joinToString("\n")
         }
         is EngineFailure.RateLimited -> plain(R.string.error_rate_limited)
         is EngineFailure.Overloaded ->
@@ -51,6 +57,41 @@ fun EngineFailure.message(context: Context, packNames: (List<String>) -> String,
             reason.startsWith("Watchdog") -> plain(R.string.error_too_long)
             else -> reasoned(R.string.error_unavailable, reason)
         }
+    }
+}
+
+/** How many of his keys the screen names before it counts the rest: a list he can read, not a wall of them. */
+private const val KEY_LINES = 6
+
+/**
+ * How one of his keys failed, in a few words: the label he reads stands where an engine's name would, so a line says
+ * "Custom AI 3 quota exhausted" and nothing has to be guessed from the key that happened to be first.
+ */
+private fun keyReason(context: Context, trouble: KeyTrouble, packNames: (List<String>) -> String): String {
+    val label = trouble.label
+    return when (val failure = trouble.failure) {
+        is EngineFailure.MissingKey -> context.getString(R.string.error_needs_key, label)
+        is EngineFailure.QuotaExceeded -> context.getString(R.string.error_quota, label)
+        is EngineFailure.RateLimited -> context.getString(R.string.error_limited_short, label)
+        is EngineFailure.Overloaded -> context.getString(R.string.error_busy_short, label)
+        is EngineFailure.Malformed -> context.getString(R.string.error_malformed, label)
+        is EngineFailure.Network -> context.getString(
+            when (failure.kind) {
+                NetworkKind.TIMEOUT -> R.string.error_too_long
+                NetworkKind.SECURE -> R.string.error_secure
+                NetworkKind.UNREACHABLE -> R.string.error_network
+            },
+            label,
+        )
+        is EngineFailure.ModelMissing -> context.getString(R.string.error_model_missing)
+        is EngineFailure.PackMissing -> context.getString(R.string.error_pack_missing, packNames(failure.tags))
+        is EngineFailure.Unavailable ->
+            if (failure.isModelNotFound) {
+                context.getString(R.string.error_model_not_found_short, label)
+            } else {
+                context.getString(R.string.error_unavailable, label)
+            }
+        is EngineFailure.CustomKeysExhausted -> context.getString(R.string.error_all_custom_keys)
     }
 }
 
