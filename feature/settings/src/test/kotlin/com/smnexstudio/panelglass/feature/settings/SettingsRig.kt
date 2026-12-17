@@ -48,14 +48,6 @@ import java.io.IOException
  * nothing here reaches the internet.
  */
 internal class SettingsRig(private val context: Context) {
-    init {
-        // The About page shows the installed version, and a unit test's package carries none: the capture drew a bare
-        // "الإصدار" / "Version" label and nothing failed. Give the package a version, so the capture tests can hold the
-        // row to it.
-        org.robolectric.Shadows.shadowOf(context.packageManager)
-            .getInternalMutablePackageInfo(context.packageName)?.versionName = TEST_VERSION
-    }
-
     val root = File(context.filesDir, "settings-rig").apply { deleteRecursively(); mkdirs() }
     val db: PanelglassDb = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
     val settings = SettingsRepository(MemoryDataStore())
@@ -153,6 +145,9 @@ internal class SettingsRig(private val context: Context) {
             // emits into the tree, and the capture then fails with CalledFromWrongThreadException at
             // ViewRootImpl.checkThread. Main is this test's own thread, so the emission lands where the frame runs.
             it.storageDispatcher = Dispatchers.Main
+            // The version the About page shows: a unit test's package has none, so the row drew a bare label and
+            // nothing failed.
+            it.appVersionOverride = TEST_VERSION
         }
     }
 

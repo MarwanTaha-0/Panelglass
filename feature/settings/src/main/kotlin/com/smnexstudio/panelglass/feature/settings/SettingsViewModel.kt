@@ -532,7 +532,13 @@ class SettingsViewModel @Inject constructor(
     fun setSendImagesToEngine(v: Boolean) = viewModelScope.launch { repo.setSendImagesToEngine(v) }
 
     /** Settings › About: the installed version, and a check for a newer release (shown by the app-wide dialog). */
-    val appVersion: String get() = updates.currentVersion
+    /**
+     * The version the About page shows, and what a release link is built from. Production reads the installed
+     * package's version; a test sets this, because a Robolectric test package has no versionName and the row then drew
+     * a bare "Version" label with nothing after it and nothing failed.
+     */
+    internal var appVersionOverride: String? = null
+    val appVersion: String get() = appVersionOverride ?: updates.currentVersion
     fun checkForUpdates() = updates.checkNow()
     fun setAutoUpdateCheck(v: Boolean) = viewModelScope.launch { repo.setAutoUpdateCheck(v) }
     /** What Automatic picks on this phone (by its RAM), shown next to the choice. */
