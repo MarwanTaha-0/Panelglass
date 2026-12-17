@@ -1037,6 +1037,7 @@
     <string name="studio_gate_start_answers_note">위에서 뺀 장은 실행되지 않습니다. 폴더에 이미 있는 것은 위에서 고른 것 말고는 바뀌지 않습니다.</string>
     <string name="studio_retranslate_chapter">이 챕터 다시 번역</string>
     <string name="studio_retranslate_chapter_confirm">편집하지 않은 말풍선만 다시 번역할까요? 편집한 말풍선과 편집 표시는 그대로 유지됩니다. 검토를 마친 페이지도 그대로 유지됩니다.</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · 모든 페이지를 다시 번역합니다</string>
     <string name="studio_retranslate_legacy_explain">이 챕터는 편집을 기록하기 전에 번역되었습니다. 기존 텍스트를 두고 빈 말풍선만 번역하거나, 이전 번역을 바꿀 수 있습니다. 업데이트 이후의 편집은 어느 쪽을 골라도 유지됩니다.</string>
     <string name="studio_retranslate_legacy_keep">기존 텍스트 유지 및 빈 말풍선 채우기</string>
     <string name="studio_retranslate_legacy_replace">이전 번역 바꾸기</string>

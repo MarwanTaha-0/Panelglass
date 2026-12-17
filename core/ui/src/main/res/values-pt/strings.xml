@@ -1055,6 +1055,7 @@
     <string name="studio_gate_start_answers_note">Os capítulos deixados de fora acima não correm. Nada do que já está na pasta muda, exceto o que escolheu acima.</string>
     <string name="studio_retranslate_chapter">Traduzir este capítulo de novo</string>
     <string name="studio_retranslate_chapter_confirm">Retraduzir apenas os balões que você não editou? Os balões editados e suas marcas não mudam. As páginas revisadas continuam marcadas.</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · todas as páginas são traduzidas de novo</string>
     <string name="studio_retranslate_legacy_explain">Este capítulo foi traduzido antes de o app registrar as edições. Mantenha o texto e preencha só os balões vazios, ou substitua as traduções antigas. As edições feitas desde a atualização são mantidas nas duas opções.</string>
     <string name="studio_retranslate_legacy_keep">Manter o texto e preencher os balões vazios</string>
     <string name="studio_retranslate_legacy_replace">Substituir as traduções antigas</string>

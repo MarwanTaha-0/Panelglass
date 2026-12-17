@@ -402,6 +402,8 @@ fun ChapterScreen(
     if (confirmAgain) ChapterRetranslateDialog(
         title = stringResource(UiR.string.studio_retranslate_chapter),
         message = stringResource(UiR.string.studio_retranslate_chapter_confirm),
+        // The same sentence the chapter row's menu shows, so the two ways in ask the same question.
+        scope = numberedString(UiR.string.studio_retranslate_chapter_scope, chapterName(c)),
         confirm = stringResource(UiR.string.studio_retranslate_chapter),
         chapter = c,
         onDismiss = { confirmAgain = false },

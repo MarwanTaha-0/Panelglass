@@ -1167,6 +1167,7 @@
     <string name="studio_gate_start_answers_note">الفصول اللي سايبها فوق مش هتشتغل. ومفيش حاجة موجودة في المجلد هتتغيّر غير اللي اخترته فوق.</string>
     <string name="studio_retranslate_chapter">ترجم الفصل ده تاني</string>
     <string name="studio_retranslate_chapter_confirm">نعيد ترجمة الفقاعات اللي ما عدّلتهاش بس؟ الفقاعات اللي عدّلتها هتفضل زي ما هي ومتعلّمة كمعدّلة، والصفحات اللي راجعتها هتفضل متراجعة.</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · تُترجَم كل صفحة من الفصل مرة أخرى</string>
     <string name="studio_retranslate_legacy_explain">الفصل ده اترجم قبل ما التطبيق يسجّل تعديلاتك. خليك على النص الموجود وترجم الفقاعات الفاضية بس، أو استبدل الترجمات القديمة. أي تعديل عملته بعد التحديث هيفضل زي ما هو في الحالتين.</string>
     <string name="studio_retranslate_legacy_keep">خلي النص القديم واملأ الفاضي</string>
     <string name="studio_retranslate_legacy_replace">استبدل الترجمات القديمة</string>

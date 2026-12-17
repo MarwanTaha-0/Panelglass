@@ -1241,6 +1241,7 @@
     <string name="studio_gate_start_answers_note">The chapters left out above do not run. Nothing already in the folder changes except what you chose above.</string>
     <string name="studio_retranslate_chapter">Re-translate this chapter</string>
     <string name="studio_retranslate_chapter_confirm">Re-translate only bubbles you haven’t edited? Edited bubbles stay unchanged and marked as edited. Reviewed pages stay reviewed.</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · every page is translated again</string>
     <string name="studio_retranslate_legacy_explain">This chapter was translated before edits were tracked. Keep the text already there and translate only empty bubbles, or replace the old translations. Edits made since the update are kept either way.</string>
     <string name="studio_retranslate_legacy_keep">Keep old text and fill blanks</string>
     <string name="studio_retranslate_legacy_replace">Replace old translations</string>

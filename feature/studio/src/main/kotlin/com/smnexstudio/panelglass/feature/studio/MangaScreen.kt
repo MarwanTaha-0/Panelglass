@@ -774,11 +774,15 @@ fun MangaScreen(
         )
     }
     retranslatingChapter?.let { c ->
+        val row = chapters.firstOrNull { it.chapter.id == c.id }
+        val chapter = row?.chapter ?: c
         ChapterRetranslateDialog(
             title = stringResource(UiR.string.studio_retranslate_chapter),
             message = stringResource(UiR.string.studio_retranslate_chapter_confirm),
+            // What it redoes, said before the question: this chapter, every page of it.
+            scope = numberedString(UiR.string.studio_retranslate_chapter_scope, chapterName(chapter)),
             confirm = stringResource(UiR.string.studio_retranslate),
-            chapter = chapters.firstOrNull { it.chapter.id == c.id }?.chapter ?: c,
+            chapter = chapter,
             onDismiss = { retranslatingChapter = null },
         ) { choice -> vm.retranslate(c, choice) }
     }

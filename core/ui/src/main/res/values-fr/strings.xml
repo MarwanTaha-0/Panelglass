@@ -1055,6 +1055,7 @@
     <string name="studio_gate_start_answers_note">Les chapitres laissés de côté ci-dessus ne sont pas traités. Rien de ce qui est déjà dans le dossier ne change, sauf ce que vous avez choisi ci-dessus.</string>
     <string name="studio_retranslate_chapter">Retraduire ce chapitre</string>
     <string name="studio_retranslate_chapter_confirm">Retraduire uniquement les bulles non modifiées ? Les bulles modifiées et leur marque restent intactes. Les pages relues restent marquées comme relues.</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · toutes les pages sont retraduites</string>
     <string name="studio_retranslate_legacy_explain">Ce chapitre a été traduit avant le suivi des modifications. Gardez le texte existant et remplissez seulement les bulles vides, ou remplacez les anciennes traductions. Les modifications faites depuis la mise à jour sont conservées dans les deux cas.</string>
     <string name="studio_retranslate_legacy_keep">Garder le texte et remplir les bulles vides</string>
     <string name="studio_retranslate_legacy_replace">Remplacer les anciennes traductions</string>

@@ -1055,6 +1055,7 @@
     <string name="studio_gate_start_answers_note">Die oben ausgelassenen Kapitel laufen nicht. Im Ordner ändert sich nichts, außer dem, was du oben gewählt hast.</string>
     <string name="studio_retranslate_chapter">Dieses Kapitel neu übersetzen</string>
     <string name="studio_retranslate_chapter_confirm">Nur unbearbeitete Sprechblasen neu übersetzen? Bearbeitete Blasen bleiben unverändert und als bearbeitet markiert. Geprüfte Seiten bleiben geprüft.</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · jede Seite wird erneut übersetzt</string>
     <string name="studio_retranslate_legacy_explain">Dieses Kapitel wurde übersetzt, bevor Bearbeitungen erfasst wurden. Behalte den vorhandenen Text und fülle nur leere Blasen, oder ersetze alte Übersetzungen. Bearbeitungen seit dem Update bleiben in beiden Fällen erhalten.</string>
     <string name="studio_retranslate_legacy_keep">Alten Text behalten und Lücken füllen</string>
     <string name="studio_retranslate_legacy_replace">Alte Übersetzungen ersetzen</string>

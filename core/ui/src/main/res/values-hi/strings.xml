@@ -1055,6 +1055,7 @@
     <string name="studio_gate_start_answers_note">ऊपर छोड़े गए चैप्टर नहीं चलेंगे। फ़ोल्डर में पहले से जो है वह नहीं बदलेगा, सिर्फ़ वह बदलेगा जो आपने ऊपर चुना है।</string>
     <string name="studio_retranslate_chapter">इस अध्याय का अनुवाद फिर से करें</string>
     <string name="studio_retranslate_chapter_confirm">सिर्फ़ उन बुलबुलों का फिर से अनुवाद करें जिन्हें आपने नहीं बदला? बदले हुए बुलबुले और उनके निशान वैसे ही रहेंगे। समीक्षा किए गए पेजों की स्थिति नहीं बदलेगी।</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · हर पृष्ठ फिर से अनूदित होगा</string>
     <string name="studio_retranslate_legacy_explain">इस अध्याय का अनुवाद तब हुआ था जब ऐप बदलाव दर्ज नहीं करता था। मौजूदा टेक्स्ट रखकर केवल खाली बुलबुले भरें, या पुराने अनुवाद बदलें। अपडेट के बाद किए गए बदलाव दोनों स्थितियों में बने रहेंगे।</string>
     <string name="studio_retranslate_legacy_keep">पुराना टेक्स्ट रखें और खाली बुलबुले भरें</string>
     <string name="studio_retranslate_legacy_replace">पुराने अनुवाद बदलें</string>

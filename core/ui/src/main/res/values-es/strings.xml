@@ -1055,6 +1055,7 @@
     <string name="studio_gate_start_answers_note">Los capítulos que dejes fuera arriba no se ejecutan. Nada de lo que ya hay en la carpeta cambia, salvo lo que elijas arriba.</string>
     <string name="studio_retranslate_chapter">Volver a traducir este capítulo</string>
     <string name="studio_retranslate_chapter_confirm">¿Volver a traducir solo los bocadillos que no editaste? Los editados no cambian y siguen marcados. Las páginas revisadas siguen como revisadas.</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · todas las páginas se traducen de nuevo</string>
     <string name="studio_retranslate_legacy_explain">Este capítulo se tradujo antes de registrar las ediciones. Conserva el texto y traduce solo los bocadillos vacíos, o reemplaza las traducciones antiguas. En ambos casos se conservan las ediciones hechas desde la actualización.</string>
     <string name="studio_retranslate_legacy_keep">Conservar el texto y llenar los bocadillos vacíos</string>
     <string name="studio_retranslate_legacy_replace">Reemplazar las traducciones antiguas</string>

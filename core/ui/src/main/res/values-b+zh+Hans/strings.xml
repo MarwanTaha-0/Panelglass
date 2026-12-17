@@ -1037,6 +1037,7 @@
     <string name="studio_gate_start_answers_note">上面留空的章节不会运行。文件夹里已有的内容不会有任何改动，只有你在上面选择的部分会变。</string>
     <string name="studio_retranslate_chapter">重新翻译这一话</string>
     <string name="studio_retranslate_chapter_confirm">只重新翻译未编辑的气泡？已编辑的气泡和编辑标记不变，已审阅的页面仍保持已审阅。</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · 本章每一页都会重新翻译</string>
     <string name="studio_retranslate_legacy_explain">这一话是在开始记录编辑前翻译的。可保留已有文字并只翻译空白气泡，也可替换旧译文。无论选择哪项，更新后做的编辑都会保留。</string>
     <string name="studio_retranslate_legacy_keep">保留旧文字，仅填补空白</string>
     <string name="studio_retranslate_legacy_replace">替换旧译文</string>

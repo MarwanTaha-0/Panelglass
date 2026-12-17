@@ -1055,6 +1055,7 @@
     <string name="studio_gate_start_answers_note">I capitoli lasciati fuori qui sopra non partono. Nella cartella non cambia niente, tranne quello che hai scelto qui sopra.</string>
     <string name="studio_retranslate_chapter">Ritraduci questo capitolo</string>
     <string name="studio_retranslate_chapter_confirm">Ritradurre solo i fumetti che non hai modificato? Quelli modificati restano invariati e contrassegnati. Le pagine già riviste restano tali.</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · ogni pagina viene ritradotta</string>
     <string name="studio_retranslate_legacy_explain">Il capitolo è stato tradotto prima che venissero registrate le modifiche. Mantieni il testo e riempi solo i fumetti vuoti, oppure sostituisci le vecchie traduzioni. In entrambi i casi, le modifiche fatte dopo l’aggiornamento saranno conservate.</string>
     <string name="studio_retranslate_legacy_keep">Mantieni il testo e riempi i fumetti vuoti</string>
     <string name="studio_retranslate_legacy_replace">Sostituisci le vecchie traduzioni</string>

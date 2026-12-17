@@ -1038,6 +1038,7 @@
     <string name="studio_gate_start_answers_note">Chapter yang dilewati di atas tidak akan dijalankan. Tidak ada yang berubah di folder, kecuali yang Anda pilih di atas.</string>
     <string name="studio_retranslate_chapter">Terjemahkan ulang bab ini</string>
     <string name="studio_retranslate_chapter_confirm">Terjemahkan ulang hanya balon yang belum Anda edit? Balon yang diedit tetap sama dan tetap ditandai. Halaman yang sudah ditinjau tetap ditandai.</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · setiap halaman diterjemahkan ulang</string>
     <string name="studio_retranslate_legacy_explain">Bab ini diterjemahkan sebelum edit dicatat. Simpan teks lama dan isi balon kosong saja, atau ganti terjemahan lama. Edit sejak pembaruan tetap disimpan pada kedua pilihan.</string>
     <string name="studio_retranslate_legacy_keep">Simpan teks lama dan isi balon kosong</string>
     <string name="studio_retranslate_legacy_replace">Ganti terjemahan lama</string>

@@ -1037,6 +1037,7 @@
     <string name="studio_gate_start_answers_note">上面留空的章節不會執行。資料夾裡已有的內容不會有任何變動，只有你在上面選擇的部分會變。</string>
     <string name="studio_retranslate_chapter">重新翻譯這一話</string>
     <string name="studio_retranslate_chapter_confirm">只重新翻譯未編輯的氣泡？已編輯的氣泡和編輯標記不變，已審閱的頁面仍保持已審閱。</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · 本章每一頁都會重新翻譯</string>
     <string name="studio_retranslate_legacy_explain">這一話是在開始記錄編輯前翻譯的。可保留已有文字並只翻譯空白氣泡，也可替換舊譯文。無論選哪項，更新後做的編輯都會保留。</string>
     <string name="studio_retranslate_legacy_keep">保留舊文字，僅填補空白</string>
     <string name="studio_retranslate_legacy_replace">替換舊譯文</string>

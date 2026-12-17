@@ -1037,6 +1037,7 @@
     <string name="studio_gate_start_answers_note">ตอนที่เว้นไว้ข้างบนจะไม่ทำงาน ไม่มีอะไรในโฟลเดอร์เปลี่ยน ยกเว้นสิ่งที่คุณเลือกไว้ข้างบน</string>
     <string name="studio_retranslate_chapter">แปลตอนนี้ใหม่</string>
     <string name="studio_retranslate_chapter_confirm">แปลใหม่เฉพาะช่องคำพูดที่ไม่ได้แก้ไขใช่ไหม ช่องที่แก้ไขและเครื่องหมายจะคงเดิม หน้าที่ตรวจแล้วจะยังคงสถานะเดิม</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · ทุกหน้าจะถูกแปลใหม่</string>
     <string name="studio_retranslate_legacy_explain">บทนี้ถูกแปลก่อนที่แอปจะบันทึกการแก้ไข เก็บข้อความเดิมไว้แล้วแปลเฉพาะช่องว่าง หรือแทนที่คำแปลเก่า ไม่ว่าจะเลือกแบบไหน การแก้ไขหลังอัปเดตจะยังอยู่</string>
     <string name="studio_retranslate_legacy_keep">เก็บข้อความเดิมและเติมช่องว่าง</string>
     <string name="studio_retranslate_legacy_replace">แทนที่คำแปลเก่า</string>

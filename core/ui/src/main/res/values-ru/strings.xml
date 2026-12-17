@@ -1093,6 +1093,7 @@
     <string name="studio_gate_start_answers_note">Главы, пропущенные выше, не запустятся. В папке ничего не изменится, кроме того, что вы выбрали выше.</string>
     <string name="studio_retranslate_chapter">Перевести эту главу заново</string>
     <string name="studio_retranslate_chapter_confirm">Заново перевести только те реплики, которые вы не правили? Исправленные реплики и их отметки не изменятся. Проверенные страницы останутся проверенными.</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · все страницы будут переведены заново</string>
     <string name="studio_retranslate_legacy_explain">Эта глава была переведена до того, как приложение начало записывать правки. Сохраните имеющийся текст и заполните только пустые реплики или замените старые переводы. Правки после обновления сохранятся в обоих случаях.</string>
     <string name="studio_retranslate_legacy_keep">Сохранить текст и заполнить пустые реплики</string>
     <string name="studio_retranslate_legacy_replace">Заменить старые переводы</string>

@@ -1038,6 +1038,7 @@
     <string name="studio_gate_start_answers_note">Các chương bỏ trống ở trên sẽ không chạy. Không có gì trong thư mục thay đổi, ngoài những gì bạn chọn ở trên.</string>
     <string name="studio_retranslate_chapter">Dịch lại chương này</string>
     <string name="studio_retranslate_chapter_confirm">Chỉ dịch lại những ô thoại bạn chưa sửa? Các ô đã sửa vẫn giữ nguyên nội dung và đánh dấu. Các trang đã duyệt vẫn giữ nguyên trạng thái.</string>
+    <string name="studio_retranslate_chapter_scope">%1$s · mọi trang sẽ được dịch lại</string>
     <string name="studio_retranslate_legacy_explain">Chương này được dịch trước khi ứng dụng ghi nhận chỉnh sửa. Giữ văn bản cũ và chỉ điền ô thoại trống, hoặc thay bản dịch cũ. Các chỉnh sửa từ khi cập nhật sẽ được giữ lại với cả hai lựa chọn.</string>
     <string name="studio_retranslate_legacy_keep">Giữ văn bản cũ và điền ô trống</string>
     <string name="studio_retranslate_legacy_replace">Thay bản dịch cũ</string>

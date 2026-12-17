@@ -125,18 +125,26 @@ internal fun StudioField(
     )
 }
 
-/** Both chapter menus use the same one-time choice for text created before authorship was tracked. */
+/**
+ * Both chapter menus use the same one-time choice for text created before authorship was tracked.
+ *
+ * [scope] says what is about to be redone - the chapter's name and that every page of it is translated again - before
+ * either answer is offered: the question underneath is which bubbles survive, and a person should be able to see the
+ * size of the thing they are answering about without going back to the row.
+ */
 @Composable
 internal fun ChapterRetranslateDialog(
-    title: String, message: String, confirm: String, chapter: Chapter,
+    title: String, message: String, scope: String, confirm: String, chapter: Chapter,
     onDismiss: () -> Unit, onConfirm: (LegacyTranslations?) -> Unit,
 ) {
     if (chapter.legacyTranslations != LegacyTranslations.ASK) {
-        ConfirmDialog(title, message, confirm, onDismiss) { onConfirm(null) }
+        ConfirmDialog(title, scope + "\n\n" + message, confirm, onDismiss) { onConfirm(null) }
         return
     }
     StickerDialog(onDismiss) {
         Text(title, fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink)
+        Spacer(Modifier.height(6.dp))
+        Text(scope, style = MaterialTheme.typography.bodyMedium, color = Tokens.Ink, fontWeight = FontWeight.W600)
         Spacer(Modifier.height(10.dp))
         Text(stringResource(UiR.string.studio_retranslate_legacy_explain), style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft)
         Spacer(Modifier.height(16.dp))
