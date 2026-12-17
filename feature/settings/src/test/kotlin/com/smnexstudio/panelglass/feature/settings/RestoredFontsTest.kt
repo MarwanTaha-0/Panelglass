@@ -8,12 +8,18 @@ import com.smnexstudio.panelglass.core.data.backup.FontPresence
 import com.smnexstudio.panelglass.core.data.backup.RestoredFont
 import com.smnexstudio.panelglass.core.model.FontSlot
 import com.smnexstudio.panelglass.core.render.StudioFonts
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -35,11 +41,20 @@ import java.io.File
  * the downloader would install it: the lettering path asks a font for its size, and the hash is the downloader's check on
  * the way in, not this one's, so the repository reports Ready without a network.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class RestoredFontsTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private var rig: SettingsRig? = null
+
+    /**
+     * The view model's own scope runs on the main dispatcher, which a unit test has to supply: unconfined, so a write
+     * from a test thread is seen at once rather than waiting for a looper that nothing pumps here.
+     */
+    @Before fun setUp() { Dispatchers.setMain(UnconfinedTestDispatcher()) }
+
+    @After fun tearDownMain() { Dispatchers.resetMain() }
 
     @get:Rule val rules: RuleChain =
         RuleChain.outerRule(object : ExternalResource() { override fun after() { rig?.close() } })

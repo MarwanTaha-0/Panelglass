@@ -8,6 +8,7 @@ import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.UserFont
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -294,6 +295,8 @@ class SettingsViewModelTest {
         java.io.File(catalogue, "incoming.part").writeBytes(ByteArray(1_024))
         val mine = java.io.File(context.filesDir, "fonts/user").apply { mkdirs() }
         java.io.File(mine, "0123.ttf").writeBytes(ByteArray(2_048))
+        // A file with no row is not a font he has: the count reads the rows, and the bytes read the folder.
+        rig.db.userFonts().upsert(UserFont("user:0123", "Mine", "Mine", mapOf("regular" to "0123.ttf")))
 
         val vm = vm()
         vm.loadStorage().join()
