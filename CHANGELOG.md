@@ -5,7 +5,7 @@ versions follow [Semantic Versioning](https://semver.org/). A pull request adds 
 release time a maintainer renames that heading to the version and date (see CONTRIBUTING › Releases). The release
 workflow publishes the version's section as the GitHub Release notes.
 
-## [Unreleased]
+## [0.8.14] - 2026-12-17
 
 ### Added
 
@@ -36,6 +36,14 @@ workflow publishes the version's section as the GitHub Release notes.
 - **Arabic and Russian counts** read right at every number: three items or three days no longer take the singular form in Arabic, and Russian no longer says "3 объектов".
 - **The scrollbar** sits on the left in an Arabic interface, where every other bar on the phone is, instead of on the right.
 - **A batch that cannot reach its save folder** tells you to pick the folder again and try that chapter, in Arabic as in English, instead of telling you to carry on without it.
+
+- **A Custom AI key that fails mid-page** no longer costs the page: the same request is attempted again with the next key in your order, and only a failure that is about the key itself hands over, so one bad day cannot spend every key you saved.
+- **Every Custom AI key failing** used to show nothing at all in the reader's error row, because that row had no case for it. It now shows the per-key list with the on-device engine as the way out.
+- **An engine row's name and its subtitle** each stay on one line, ending in an ellipsis rather than splitting a name over two lines ("Custom" over "AI") or a model id mid-token ("gpt-4.1-mi" over "ni").
+- **A font picker's rows** are sized by the height a row really draws, so the list no longer cuts its last row in half.
+- **Font downloads follow the Wi-Fi-only switch**, as every other download does, and a pick that cannot be lettered resolves to Auto instead of leaving the page unlettered.
+- **A server address in an Arabic key sheet** shows in full: it is drawn left to right like the model id beside it, instead of scrolling to its end and showing "tps://api.openai.com/v1" with the leading h outside the field.
+- **A test's duration in an Arabic sheet** reads "1.2 s" instead of "s 1.2".
 
 ### Changed
 
@@ -76,7 +84,11 @@ workflow publishes the version's section as the GitHub Release notes.
 - **First-open setup.** After the notification question, the app lists what it still needs (manga-ocr ~140 MB, LaMa ~208 MB on phones with 4 GB of RAM or more, the Japanese, Korean and Chinese language packs) with the total size, and asks Wi-Fi only (the default) or Wi-Fi or mobile data. Nothing downloads before that answer; Later asks again at the next open. A model you delete afterwards is not downloaded again.
 - **Download over Wi-Fi only** (Settings › Models & downloads, on by default): every model and language-pack download waits for Wi-Fi unless it is turned off. Changing it applies to downloads already waiting too: those that have received nothing are queued again under the new choice, ML Kit's language packs included. A model row says "waiting for Wi-Fi" while it is held back.
 - **Default export folder.** Settings › Studio › Default folder can now be changed: Downloads (`Download/Panelglass`) or any folder you pick. Every manga without a folder of its own exports there; the export screen's folder choice offers "Default: <folder>" beside picking one for the manga.
-- **Custom AI providers.** The Custom AI key sheet offers DeepSeek, Grok, GPT, Claude and OpenRouter by name: picking one fills in its address (locked), and **Custom** takes any other. Settings › Engine & keys shows the provider with the model ("DeepSeek · deepseek-chat"). Nothing new is stored: the provider is read from the saved address.
+- **Thirty Custom AI keys, in your order.** The Custom AI engine keeps up to thirty of your own keys, each with its own server address, model and key. The list is named by position (Custom AI 1, Custom AI 2, and so on) and the order is the one you arrange, in its own sheet with a move on every row; it never rearranges itself. What the app translates with is marked above the list: with auto-switch off you pick it and a failure changes nothing, and with auto-switch on a key that is refused or whose quota is spent hands over to the next key in your order and the same page is translated again. Busy servers, dropped connections, a model the server no longer offers and a reply that cannot be read never switch a key, and when every key has failed the error names each one with its own reason instead of showing one sentence. Deleting a key asks first and names the key that takes over. An older version's single Custom AI server and key become the first entry once, at the next start.
+- **A model list for every Custom AI key.** Each entry's sheet asks its own server for the models it offers (`GET {baseUrl}/models`), remembers the answer so the sheet opens on it, and refreshes on the button. A server that fails, refuses the key or has no list leaves the field free text with one line saying why, and saving never waits for the list.
+- **A test button in a Custom AI key sheet.** One small request through that entry's own address, with the key as it stands in the field even if it is not saved yet: it answers "Works, in 1.2 s" or the reason it failed, in the same words the key-switching error uses. It saves nothing, switches nothing, and says that it spends a request and a few tokens.
+- **Gemini among the Custom AI providers**, so a Gemini key can live in your own list and get the order and the auto-switch. It uses Google's OpenAI-compatible endpoint (`https://generativelanguage.googleapis.com/v1beta/openai`), which serves both the chat calls and the model list. The dedicated Gemini row is unchanged.
+- **Custom AI providers.** The Custom AI key sheet offers DeepSeek, Grok, GPT, Claude, Gemini and OpenRouter by name: picking one fills in its address (locked), and **Custom** takes any other. Settings › Engine & keys shows the provider with the model ("DeepSeek · deepseek-chat"). Nothing new is stored: the provider is read from the saved address.
 - **Custom AI**, a translation engine for your own OpenAI-compatible server. Name its address and the model in Settings and paste your key: the app sends a plain text Chat Completions request to `<your address>/chat/completions` and reads the text on the device, so no image ever leaves the phone. The address must be HTTPS; a pasted `…/chat/completions` address is accepted and no `/v1` is added for you. Replies from home servers are read tolerantly (a bare object, a fenced or wrapped array, text parts), a malformed reply is retried in one self-contained request that asks only for the bubbles the reply missed or garbled (the good ones are kept, so a bad reply never costs the whole page twice), and the key sheet warns when the model name gives away a model of about a billion parameters or less (saving is still allowed).
 - **Privacy policy and licences in the app**: Settings › About & updates › Privacy and Licences open the [privacy policy](PRIVACY.md) and the [licences](LICENSES.md) that shipped with your version, readable offline, with a link to the same page on GitHub. The policy now also says what Google's ML Kit libraries report to Google (diagnostics such as the device model and app version; never your text or pages).
 
