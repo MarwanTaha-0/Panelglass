@@ -29,8 +29,10 @@ Plus Jakarta Sans
 
 -------------------------------------------------------------------------------
 Studio fonts (core/render/src/main/assets/fonts; files, versions and SHA-256s in
-catalogue.json, rebuilt by tools/fonts/build_catalogue.py). Each family keeps
-its own licence; the files are bundled, never sold on their own.
+catalogue.json, rebuilt by tools/fonts/build_catalogue.py). Thirty-four families:
+Tajawal and Lalezar are bundled in the app, the other thirty-two are downloaded
+when one is picked. Each family keeps its own licence; the files are bundled or
+downloaded for use in the app, never sold on their own.
 
 The picker's preview subsets (core/render/src/main/assets/fonts/preview) are cut
 from those same files by the same script: one per family per role it serves, each
@@ -38,92 +40,215 @@ carrying its family's OFL.txt beside it, and each under the terms of the family
 it came from. They draw a sample line in the picker and are never used to letter
 a page.
 
-Baloo 2
-  core/render/src/main/assets/fonts/baloo_2_extrabold/
+Amiri
+  fonts/amiri/ in the app's font storage (downloaded)
+  Copyright 2010-2022 The Amiri Project Authors (https://github.com/aliftype/amiri).
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/amiri.OFL.txt). Roles: dialogue, caption.
+
+Noto Naskh Arabic
+  fonts/noto_naskh_arabic/ in the app's font storage (downloaded)
+  Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic)
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/noto_naskh_arabic.OFL.txt). Roles: dialogue, caption.
+
+Scheherazade New
+  fonts/scheherazade_new/ in the app's font storage (downloaded)
+  Copyright (c) 1994-2026, SIL Global (https://www.sil.org/),
+  with Reserved Font Names "Scheherazade" and "SIL".
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/scheherazade_new.OFL.txt). Roles: dialogue.
+
+Lateef
+  fonts/lateef/ in the app's font storage (downloaded)
+  Copyright (c) 1994-2025, SIL Global (https://www.sil.org/), with
+  Reserved Font Names "Lateef" and "SIL".
+  Latin glyphs copyright (c) 2018 The Crimson Pro Project Authors
+  (https://github.com/Fonthausen/CrimsonPro)
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/lateef.OFL.txt). Roles: dialogue.
+
+Markazi Text
+  fonts/markazi_text/ in the app's font storage (downloaded)
+  Copyright 2017 The Markazi Text Project Authors (https://github.com/BornaIz/markazitext)
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/markazi_text.OFL.txt). Roles: dialogue, caption.
+
+Mirza
+  fonts/mirza/ in the app's font storage (downloaded)
+  Copyright 2015 The Mirza Project Authors (https://github.com/Tarobish/Mirza)
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/mirza.OFL.txt). Roles: dialogue.
+
+Ruwudu
+  fonts/ruwudu/ in the app's font storage (downloaded)
+  Copyright (c) 2015-2023, SIL International (http://www.sil.org/),
+  with Reserved Font Names "Ruwudu" and "SIL".
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/ruwudu.OFL.txt). Roles: dialogue.
+
+Alkalami
+  fonts/alkalami/ in the app's font storage (downloaded)
+  Copyright (c) 2015-2023, SIL International (http://www.sil.org/),
+  with Reserved Font Names "Alkalami" and "SIL".
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/alkalami.OFL.txt). Roles: dialogue.
+
+Aref Ruqaa
+  fonts/aref_ruqaa/ in the app's font storage (downloaded)
+  Copyright 2015-2020 The Aref Ruqaa Project Authors (https://github.com/alif-type/aref-ruqaa), with Reserved Font Name EURM10.
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/aref_ruqaa.OFL.txt). Roles: dialogue.
+
+Parastoo
+  fonts/parastoo/ in the app's font storage (downloaded)
+  Copyright 2015 The Parastoo Project Authors (https://github.com/googlefonts/parastoo-font)
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/parastoo.OFL.txt). Roles: dialogue.
+
+Cairo
+  fonts/cairo/ in the app's font storage (downloaded)
+  Copyright 2009 The Cairo Project Authors (https://github.com/Gue3bara/Cairo)
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/cairo.OFL.txt). Roles: dialogue, caption.
+
+Almarai
+  fonts/almarai/ in the app's font storage (downloaded)
+  Copyright 2019 The Almarai Project Authors (https://github.com/JuergenWillrodt/Almarai)
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/almarai.OFL.txt). Roles: dialogue, caption.
+
+Tajawal
+  core/render/src/main/assets/fonts/tajawal/ (bundled)
+  Copyright 2018 Boutros International. (http://www.boutrosfonts.com)
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/tajawal.OFL.txt). Roles: dialogue, caption.
+
+IBM Plex Sans Arabic
+  fonts/ibm_plex_sans_arabic/ in the app's font storage (downloaded)
+  Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/ibm_plex_sans_arabic.OFL.txt). Roles: dialogue, caption.
+
+Noto Sans Arabic
+  fonts/noto_sans_arabic/ in the app's font storage (downloaded)
+  Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic)
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/noto_sans_arabic.OFL.txt). Roles: dialogue.
+
+Noto Kufi Arabic
+  fonts/noto_kufi_arabic/ in the app's font storage (downloaded)
+  Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic)
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/noto_kufi_arabic.OFL.txt). Roles: dialogue.
+
+Readex Pro
+  fonts/readex_pro/ in the app's font storage (downloaded)
+  Copyright 2018 The Readex Pro Project Authors (https://github.com/ThomasJockin/readexpro), with Reserved Font Name “RevReading Lexend”.
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/readex_pro.OFL.txt). Roles: dialogue.
+
+Vazirmatn
+  fonts/vazirmatn/ in the app's font storage (downloaded)
+  Copyright 2015 The Vazirmatn Project Authors (https://github.com/rastikerdar/vazirmatn)
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/vazirmatn.OFL.txt). Roles: dialogue.
+
+Alexandria
+  fonts/alexandria/ in the app's font storage (downloaded)
+  Copyright 2022 The Alexandria Project Authors (https://github.com/Gue3bara/Alexandria)
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/alexandria.OFL.txt). Roles: dialogue.
+
+Playpen Sans Arabic
+  fonts/playpen_sans_arabic/ in the app's font storage (downloaded)
+  Copyright 2023 The Playpen Sans Project Authors (https://github.com/TypeTogether/Playpen-Sans)
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/playpen_sans_arabic.OFL.txt). Roles: dialogue.
+
+Marhey
+  fonts/marhey/ in the app's font storage (downloaded)
+  Copyright 2022 The Marhey Project Authors (https://github.com/namelatype/Marhey)
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/marhey.OFL.txt). Roles: dialogue.
+
+Baloo Bhaijaan 2
+  fonts/baloo_bhaijaan_2/ in the app's font storage (downloaded)
   Copyright 2019 The Baloo 2 Project Authors (https://github.com/EkType/Baloo2)
-  Licensed under the SIL Open Font License, Version 1.1 (OFL.txt beside the files).
-
-Bangers
-  core/render/src/main/assets/fonts/bangers/
-  Copyright 2010 The Bangers Project Authors (https://github.com/googlefonts/bangers)
-  Licensed under the SIL Open Font License, Version 1.1 (OFL.txt beside the files).
-
-Black Han Sans
-  core/render/src/main/assets/fonts/black_han_sans/
-  Copyright 2015 The Black Han Sans Project Authors (https://github.com/zesstype/Black-Han-Sans)
-  Licensed under the SIL Open Font License, Version 1.1 (OFL.txt beside the files).
-
-Comic Neue
-  core/render/src/main/assets/fonts/comic_neue/
-  Copyright 2014 The Comic Neue Project Authors (https://github.com/crozynski/comicneue)
-  Licensed under the SIL Open Font License, Version 1.1 (OFL.txt beside the files).
-
-Dela Gothic One
-  core/render/src/main/assets/fonts/dela_gothic_one/
-  Copyright 2020 The Dela Gothic Project Authors (https://github.com/syakuzen/DelaGothic)
-  Licensed under the SIL Open Font License, Version 1.1 (OFL.txt beside the files).
-
-Gaegu
-  core/render/src/main/assets/fonts/gaegu/
-  Copyright 2018 The Gaegu Project Authors
-  Licensed under the SIL Open Font License, Version 1.1 (OFL.txt beside the files).
-
-Itim
-  core/render/src/main/assets/fonts/itim/
-  Copyright (c) 2015, Cadson Demak (info@cadsondemak.com), Copyright (c) 2014, Pablo Impallari (www.impallari.com|impallari@gmail.com)
-  Licensed under the SIL Open Font License, Version 1.1 (OFL.txt beside the files).
-
-jf open 粉圓 (Huninn)
-  core/render/src/main/assets/fonts/jf_open_huninn/
-  Copyright (c) 2010 MOTOYA CO.,LTD.
-  Copyright (c) 2011-2016 The Varela Round Project Authors (https://github.com/alefalefalef/Varela-Round-Hebrew/), with Reserved Font Names 'Varela' and 'Varela Round'.
-  Copyright (c) 2020-2024 The jf open huninn font is redistributed by justfont Co., LTD., with Reserved Font Names 'open huninn' and 'huninn'. under SIL Open Font License. The Hanzi part of this project was derived from Kosugi Maru under Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0).
-  Licensed under the SIL Open Font License, Version 1.1 (OFL.txt beside the files).
-
-Kalam
-  core/render/src/main/assets/fonts/kalam/
-  Copyright (c) 2014, Indian Type Foundry (info@indiantypefoundry.com).
-  Licensed under the SIL Open Font License, Version 1.1 (OFL.txt beside the files).
-
-Kanit
-  core/render/src/main/assets/fonts/kanit_black/
-  Copyright 2020 The Kanit Project Authors (https://github.com/cadsondemak/kanit)
-  Licensed under the SIL Open Font License, Version 1.1 (OFL.txt beside the files).
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/baloo_bhaijaan_2.OFL.txt). Roles: dialogue.
 
 Lalezar
-  core/render/src/main/assets/fonts/lalezar/
+  core/render/src/main/assets/fonts/lalezar/ (bundled)
   Copyright 2015 The Lalezar Project Authors (https://github.com/BornaIz/Lalezar)
-  Licensed under the SIL Open Font License, Version 1.1 (OFL.txt beside the files).
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/lalezar.OFL.txt). Roles: sound effect.
 
-Reem Kufi Fun
-  core/render/src/main/assets/fonts/reem_kufi_fun/
-  Copyright 2015-2022 The Reem Kufi Project Authors (https://github.com/aliftype/reem-kufi), with Reserved Font Name "Josefin Sans".
-  Licensed under the SIL Open Font License, Version 1.1 (OFL.txt beside the files).
+Rakkas
+  fonts/rakkas/ in the app's font storage (downloaded)
+  Copyright 2016 Zeynep Akay
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/rakkas.OFL.txt). Roles: sound effect.
 
-Rubik Mono One
-  core/render/src/main/assets/fonts/rubik_mono_one/
-  Copyright 2015 The Rubik Project Authors (mail@hubertfischer.com)
-  Licensed under the SIL Open Font License, Version 1.1 (OFL.txt beside the files).
+Jomhuria
+  fonts/jomhuria/ in the app's font storage (downloaded)
+  Copyright 2015 KB-Studio (www.k-b-studio.com|tarobish@gmail.com). Copyright 2015 Lasse Fister (lasse@graphicore.de). Copyright 2015 Sorkin Type Co (www.sorkintype.com). Copyright 2010-2015 Khaled Hosny (khaledhosny@eglug.org).
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/jomhuria.OFL.txt). Roles: sound effect.
 
-Shantell Sans
-  core/render/src/main/assets/fonts/shantell_sans/
-  Copyright 2022 The Shantell Sans Project Authors (https://github.com/arrowtype/shantell-sans)
-  Licensed under the SIL Open Font License, Version 1.1 (OFL.txt beside the files).
+Katibeh
+  fonts/katibeh/ in the app's font storage (downloaded)
+  Copyright 2015, 2016 KB-Studio (www.k-b-studio.com|tarobish@gmail.com). Copyright 2015, 2016 Lasse Fister (lasse@graphicore.de). Copyright 2015, 2016 Eduardo Tunni(edu@tipo.net.ar).
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/katibeh.OFL.txt). Roles: sound effect.
 
-Smiley Sans (得意黑)
-  core/render/src/main/assets/fonts/smiley_sans/
-  Copyright (c) 2022--2024, atelierAnchor <https://atelier-anchor.com>,
-  Licensed under the SIL Open Font License, Version 1.1 (OFL.txt beside the files).
+Badeen Display
+  fonts/badeen_display/ in the app's font storage (downloaded)
+  Copyright 2024 The Badeen Project Authors (https://github.com/haniadnansd/Badeen-Display)
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/badeen_display.OFL.txt). Roles: sound effect.
 
-ZCOOL KuaiLe
-  core/render/src/main/assets/fonts/zcool_kuaile/
-  Copyright 2018 The ZCOOL KuaiLe Project Authors (https://github.com/googlefonts/zcool-kuaile)
-  Licensed under the SIL Open Font License, Version 1.1 (OFL.txt beside the files).
+Blaka
+  fonts/blaka/ in the app's font storage (downloaded)
+  Copyright 2019 The Blaka Project Authors (https://github.com/Gue3bara/Blaka)
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/blaka.OFL.txt). Roles: sound effect.
 
-Zen Antique
-  core/render/src/main/assets/fonts/zen_antique/
-  Copyright 2021 The Zen Antique Project Authors (https://github.com/googlefonts/zen-antique)
-  Licensed under the SIL Open Font License, Version 1.1 (OFL.txt beside the files).
+Blaka Hollow
+  fonts/blaka_hollow/ in the app's font storage (downloaded)
+  Copyright 2019 The Blaka Project Authors (https://github.com/Gue3bara/Blaka)
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/blaka_hollow.OFL.txt). Roles: sound effect.
+
+Blaka Ink
+  fonts/blaka_ink/ in the app's font storage (downloaded)
+  Copyright 2019 The Blaka Project Authors (https://github.com/Gue3bara/Blaka)
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/blaka_ink.OFL.txt). Roles: sound effect.
+
+Oi
+  fonts/oi/ in the app's font storage (downloaded)
+  Copyright 2019 The Oi! Project Authors (https://github.com/kosbarts/Oi)
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/oi.OFL.txt). Roles: sound effect.
+
+Vibes
+  fonts/vibes/ in the app's font storage (downloaded)
+  Copyright 2019 The Vibes Project Authors (https://github.com/bluemix/vibes-typeface)
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/vibes.OFL.txt). Roles: sound effect.
+
+Handjet
+  fonts/handjet/ in the app's font storage (downloaded)
+  Copyright 2018 The Handjet Project Authors (https://github.com/rosettatype/Handjet/)
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/handjet.OFL.txt). Roles: sound effect.
+
+Kufam
+  fonts/kufam/ in the app's font storage (downloaded)
+  Copyright 2019 The Kufam Project Authors (https://github.com/originaltype/kufam)
+  Licensed under the SIL Open Font License, Version 1.1
+  (core/render/src/main/assets/fonts/preview/kufam.OFL.txt). Roles: sound effect.
 
 -------------------------------------------------------------------------------
 Comic shown in the documentation (not part of the app)
