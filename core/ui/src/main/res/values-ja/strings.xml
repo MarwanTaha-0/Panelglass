@@ -862,6 +862,8 @@
     <string name="set_storage_models">モデルと言語パック</string>
     <string name="set_storage_packs">言語パック：%1$d（約 %2$s）</string>
     <string name="set_storage_manga">マンガ：%1$d</string>
+    <string name="set_storage_fonts">フォント</string>
+    <string name="set_storage_fonts_sub">%1$d ファミリー · %2$s</string>
     <string name="set_storage_delete_note">マンガを削除すると、ページ・翻訳・表紙が消えます。書き出したファイルは保存した場所に残ります。</string>
     <string name="set_browsing_title">閲覧データ</string>
     <string name="set_browsing_note">読んだページの Cookie、サイトのストレージ、キャッシュ、入力した内容 · %1$s</string>

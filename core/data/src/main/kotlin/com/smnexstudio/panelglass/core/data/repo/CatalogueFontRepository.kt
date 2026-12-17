@@ -125,7 +125,44 @@ class CatalogueFontRepository @Inject constructor(
         }
     }
 
+    /** One place a font's bytes are on the phone: a family that is installed, or the leftover of one that never finished. */
+    data class FontBytes(val id: String, val bytes: Long, val leftover: Boolean)
+
+    /**
+     * Every byte the catalogue's fonts take, wherever they are, because a count that misses one place shows a family as
+     * absent while its bytes sit on disk with nothing able to delete them:
+     *
+     * - the installed families, one folder per family under [dir];
+     * - the `incoming.part` a failed install left in a family's folder, beside the file it never replaced;
+     * - the staging copy Android's downloader writes under `externalFilesDir/font-downloads`, before anything is
+     *   installed. It is the only one of the three outside internal storage, and it is why the two directories are
+     *   walked rather than one.
+     */
+    fun sizes(): List<FontBytes> = buildList {
+        for (family in dir.listFiles().orEmpty()) {
+            if (!family.isDirectory) continue
+            val id = CatalogueFontDownload.PREFIX + family.name
+            for (file in family.listFiles().orEmpty()) {
+                if (file.isFile) add(FontBytes(id, file.length(), leftover = file.name.endsWith(PART)))
+            }
+        }
+        val staging = downloads.root()?.let { File(it, STAGING) } ?: return@buildList
+        for (file in staging.walkTopDown()) {
+            if (!file.isFile) continue
+            val family = file.parentFile?.name ?: continue
+            add(FontBytes(CatalogueFontDownload.PREFIX + family, file.length(), leftover = true))
+        }
+    }
+
     private fun set(font: CatalogueFontDownload, value: CatalogueFontState) = states.update { it + (font.id to value) }
-    private fun stage(font: CatalogueFontDownload) = "font-downloads/${font.relativePath}"
+    private fun stage(font: CatalogueFontDownload) = "$STAGING/${font.relativePath}"
     private fun key(font: CatalogueFontDownload) = "font:${font.id}:${font.sha256}"
+
+    private companion object {
+        /** Where Android's downloader stages a family before it is verified and installed. */
+        const val STAGING = "font-downloads"
+
+        /** The name an unfinished install leaves beside the file it never replaced. */
+        const val PART = ".part"
+    }
 }

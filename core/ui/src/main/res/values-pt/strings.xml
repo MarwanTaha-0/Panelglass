@@ -878,6 +878,8 @@
     <string name="set_storage_models">Modelos e pacotes de idioma</string>
     <string name="set_storage_packs">Pacotes de idioma: %1$d (cerca de %2$s)</string>
     <string name="set_storage_manga">Mangas: %1$d</string>
+    <string name="set_storage_fonts">Fontes</string>
+    <string name="set_storage_fonts_sub">%1$d famílias · %2$s</string>
     <string name="set_storage_delete_note">Eliminar um manga remove as páginas, traduções e capa. Os ficheiros exportados ficam onde os guardou.</string>
     <string name="set_browsing_title">Dados de navegação</string>
     <string name="set_browsing_note">Cookies, armazenamento dos sites, cache e o que você digita nas páginas que lê · %1$s</string>

@@ -968,6 +968,8 @@
     <string name="set_storage_models">النماذج وحزم اللغات</string>
     <string name="set_storage_packs">حزم اللغات: %1$d (نحو %2$s)</string>
     <string name="set_storage_manga">المانغا: %1$d</string>
+    <string name="set_storage_fonts">الخطوط</string>
+    <string name="set_storage_fonts_sub">%1$d عائلة · %2$s</string>
     <string name="set_storage_delete_note">حذف مانغا يزيل صفحاتها وترجماتها وغلافها. تبقى الملفات المصدّرة حيث حفظتها.</string>
     <string name="set_browsing_title">بيانات التصفح</string>
     <string name="set_browsing_note">الكوكيز وتخزين المواقع والكاش وما يُحفظ من إدخالاتك في الصفحات التي تقرأها · %1$s</string>

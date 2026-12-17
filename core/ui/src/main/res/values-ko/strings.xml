@@ -862,6 +862,8 @@
     <string name="set_storage_models">모델 및 언어 팩</string>
     <string name="set_storage_packs">언어 팩: %1$d(약 %2$s)</string>
     <string name="set_storage_manga">만화: %1$d</string>
+    <string name="set_storage_fonts">글꼴</string>
+    <string name="set_storage_fonts_sub">%1$d개 패밀리 · %2$s</string>
     <string name="set_storage_delete_note">만화를 삭제하면 페이지, 번역, 표지가 지워집니다. 내보낸 파일은 저장한 곳에 그대로 남습니다.</string>
     <string name="set_browsing_title">탐색 데이터</string>
     <string name="set_browsing_note">읽은 페이지의 쿠키, 사이트 저장소, 캐시, 입력한 내용 · %1$s</string>

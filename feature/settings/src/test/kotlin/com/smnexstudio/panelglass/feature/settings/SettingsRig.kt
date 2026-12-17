@@ -17,6 +17,7 @@ import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.HistoryRepository
 import com.smnexstudio.panelglass.core.data.repo.SfxCacheRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.data.repo.UserFontRepository
 import com.smnexstudio.panelglass.core.data.secure.BlobCrypto
 import com.smnexstudio.panelglass.core.data.secure.SecureKeyStore
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
@@ -123,8 +124,9 @@ internal class SettingsRig(private val context: Context) {
                 }
             },
             backup,
-            // The catalogue's files, the same repository the picker downloads through.
+            // The catalogue's files, the same repository the picker downloads through, and his own fonts beside them.
             CatalogueFontRepository(context, downloads, settings),
+            UserFontRepository(db, settings, context),
             object : BrowsingData {
                 override suspend fun erase(): Int {
                     browsingWipes++

@@ -878,6 +878,8 @@
     <string name="set_storage_models">मॉडल और भाषा पैक</string>
     <string name="set_storage_packs">भाषा पैक: %1$d (लगभग %2$s)</string>
     <string name="set_storage_manga">मंगा: %1$d</string>
+    <string name="set_storage_fonts">फ़ॉन्ट</string>
+    <string name="set_storage_fonts_sub">%1$d परिवार · %2$s</string>
     <string name="set_storage_delete_note">मंगा हटाने से उसके पेज, अनुवाद और कवर हट जाते हैं। एक्सपोर्ट की गई फ़ाइलें जहाँ सहेजी थीं वहीं रहती हैं।</string>
     <string name="set_browsing_title">ब्राउज़िंग डेटा</string>
     <string name="set_browsing_note">कुकीज़, साइट स्टोरेज, कैश और जो आप पढ़े जाने वाले पेजों में लिखते हैं · %1$s</string>

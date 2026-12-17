@@ -1008,6 +1008,8 @@
     <string name="set_storage_models">Models &amp; language packs</string>
     <string name="set_storage_packs">Language packs: %1$d (about %2$s)</string>
     <string name="set_storage_manga">Manga: %1$d</string>
+    <string name="set_storage_fonts">Fonts</string>
+    <string name="set_storage_fonts_sub">%1$d families · %2$s</string>
     <string name="set_storage_delete_note">Deleting a manga removes its pages, translations and cover. Exported files stay where you saved them.</string>
     <string name="set_browsing_title">Browsing data</string>
     <string name="set_browsing_note">Cookies, site storage, cache and what you typed into the pages you read · %1$s</string>

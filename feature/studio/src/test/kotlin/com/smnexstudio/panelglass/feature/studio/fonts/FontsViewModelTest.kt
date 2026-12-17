@@ -54,7 +54,7 @@ class FontsViewModelTest {
     @Before fun setUp() {
         Dispatchers.setMain(main)
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
-        store = UserFontStore(context, UserFontRepository(db, SettingsRepository(MemoryDataStore())))
+        store = UserFontStore(context, UserFontRepository(db, SettingsRepository(MemoryDataStore()), context))
         store.dir.deleteRecursively()
         picked = File(context.filesDir, "picked-fonts").apply { deleteRecursively(); mkdirs() }
         PickedFiles.files.clear()

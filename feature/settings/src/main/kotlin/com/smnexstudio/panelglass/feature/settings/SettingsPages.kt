@@ -1127,6 +1127,8 @@ private fun StoragePage(
                         // The sites' own data, between the library and the app's cache: it is the one part of this bar
                         // that no screen used to show at all.
                         st.browsing.toFloat() / st.total to Tokens.Orange,
+                        // The fonts he downloaded or added: bytes the screen showed nowhere before step 5.
+                        st.fonts.toFloat() / st.total to Tokens.YellowDeep,
                         st.cache.toFloat() / st.total to Tokens.Card,
                     ),
                     Tokens.Card.copy(alpha = 0.18f), height = 12,
@@ -1145,6 +1147,14 @@ private fun StoragePage(
             CardDivider()
             StorageLine(Tokens.SkyDeep, stringResource(UiR.string.settings_studio_storage),
                 studioList?.let { numberedString(UiR.string.set_storage_manga, it.size) } ?: "…", st?.let { size(it.studio) })
+            CardDivider()
+            // The catalogue's downloaded families and his own fonts, with the leftovers of downloads that never
+            // finished: all three places the bytes can sit, so the number is never short of what is really on the phone.
+            StorageLine(
+                Tokens.YellowDeep, stringResource(UiR.string.set_storage_fonts),
+                st?.let { numberedString(UiR.string.set_storage_fonts_sub, it.fontCount, size(it.fonts)) } ?: "…",
+                st?.let { size(it.fonts) },
+            )
             CardDivider()
             // What is waiting to be thrown away, and the way to get it back: the only place a delete can be undone.
             StorageLine(

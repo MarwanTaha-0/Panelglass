@@ -862,6 +862,8 @@
     <string name="set_storage_models">模型與語言包</string>
     <string name="set_storage_packs">語言包：%1$d（約 %2$s）</string>
     <string name="set_storage_manga">漫畫：%1$d</string>
+    <string name="set_storage_fonts">字型</string>
+    <string name="set_storage_fonts_sub">%1$d 個字型家族 · %2$s</string>
     <string name="set_storage_delete_note">刪除漫畫會移除其頁面、翻譯和封面。已匯出的檔案保留在你儲存的位置。</string>
     <string name="set_browsing_title">瀏覽資料</string>
     <string name="set_browsing_note">Cookie、網站儲存、快取，以及你在所讀頁面中輸入的內容 · %1$s</string>

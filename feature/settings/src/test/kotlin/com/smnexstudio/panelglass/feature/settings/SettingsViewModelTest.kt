@@ -282,12 +282,33 @@ class SettingsViewModelTest {
         assertEquals(2, summary.series)
     }
 
+    /**
+     * The fonts are part of the figure, in all three places their bytes can sit: a downloaded family, his own font, and
+     * the leftover of a download that never finished. A count that missed one would show a font as absent while its
+     * bytes sat on the phone.
+     */
+    @Test fun theFontsAreMeasuredWhereverTheirBytesAre() = runBlocking<Unit> {
+        val catalogue = java.io.File(context.filesDir, "fonts/catalogue/amiri").apply { mkdirs() }
+        java.io.File(catalogue, "Amiri-Regular.ttf").writeBytes(ByteArray(4_096))
+        // An install that failed after its transfer: the part file it left beside the family.
+        java.io.File(catalogue, "incoming.part").writeBytes(ByteArray(1_024))
+        val mine = java.io.File(context.filesDir, "fonts/user").apply { mkdirs() }
+        java.io.File(mine, "0123.ttf").writeBytes(ByteArray(2_048))
+
+        val vm = vm()
+        vm.loadStorage().join()
+        val st = withTimeout(5_000) { vm.storage.first { it != null } }!!
+        assertEquals("both fonts and the leftover", 4_096L + 1_024L + 2_048L, st.fonts)
+        assertEquals("one downloaded family and one of his own", 2, st.fontCount)
+        assertTrue("the total has to carry them", st.total >= st.fonts)
+    }
+
     @Test fun storageIsMeasuredFromThePhone() = runBlocking<Unit> {
         val vm = vm()
         vm.loadStorage().join()
         val st = withTimeout(5_000) { vm.storage.first { it != null } }!!
         assertEquals(0L, st.cache)
-        assertEquals(st.models + st.packs + st.studio + st.cache + st.browsing, st.total)
+        assertEquals(st.models + st.packs + st.studio + st.cache + st.browsing + st.fonts, st.total)
         assertEquals(st.packCount * StorageSummary.PACK_BYTES, st.packs)
     }
 
@@ -301,7 +322,7 @@ class SettingsViewModelTest {
         vm.loadStorage().join()
         val st = withTimeout(5_000) { vm.storage.first { it != null } }!!
         assertEquals(7_000_000L, st.browsing)
-        assertEquals(st.models + st.packs + st.studio + st.cache + st.browsing, st.total)
+        assertEquals(st.models + st.packs + st.studio + st.cache + st.browsing + st.fonts, st.total)
     }
 
     /**

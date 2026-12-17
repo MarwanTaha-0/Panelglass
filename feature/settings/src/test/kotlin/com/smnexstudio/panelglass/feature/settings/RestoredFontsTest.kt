@@ -63,6 +63,7 @@ class RestoredFontsTest {
             override fun here(id: String) = false
             override fun size(id: String) = StudioFonts.find(id)?.downloadSize ?: 0L
         }
+        val rig = rig ?: error("the rig is made before anything is restored into it")
         AppBackup(rig.db, rig.settings, fonts = presence).restore(BackupFile(settings = settings.toMap()))
     }
 

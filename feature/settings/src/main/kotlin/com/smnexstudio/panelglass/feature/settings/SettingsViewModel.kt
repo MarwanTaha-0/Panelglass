@@ -21,6 +21,7 @@ import com.smnexstudio.panelglass.core.data.prefs.NavigationAllowList
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.CatalogueFontRepository
 import com.smnexstudio.panelglass.core.data.repo.HistoryRepository
+import com.smnexstudio.panelglass.core.data.repo.UserFontRepository
 import com.smnexstudio.panelglass.core.data.repo.MangaStorage
 import com.smnexstudio.panelglass.core.data.repo.SfxCacheRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
@@ -135,10 +136,17 @@ data class StorageSummary(
     val historyCount: Int = 0,
     /** Sound-effect translations the cache keeps: rows too, with the same limits of their own. */
     val sfxCount: Int = 0,
+    /**
+     * The fonts he downloaded from the catalogue and the fonts he added himself, with the leftovers of downloads that
+     * never finished. The bundled families are the app, not his storage, so they are not counted here.
+     */
+    val fonts: Long = 0,
+    /** How many font families those bytes are, leftovers excluded: they belong to no family he can use. */
+    val fontCount: Int = 0,
     /** Free space on the phone's storage; null when it cannot be read. */
     val free: Long? = null,
 ) {
-    val total: Long get() = models + packs + studio + cache + browsing
+    val total: Long get() = models + packs + studio + cache + browsing + fonts
 
     companion object {
         /** What one ML Kit language pack takes, roughly (the ML Kit documentation's figure). */
@@ -226,6 +234,8 @@ class SettingsViewModel @Inject constructor(
     private val backups: AppBackup,
     /** The catalogue's files: one repository, so a family downloaded here is the same download the picker shows. */
     private val fonts: CatalogueFontRepository,
+    /** The fonts he added himself, which the Storage page counts beside the catalogue's. */
+    private val userFonts: UserFontRepository,
     private val browsing: BrowsingData,
     /** The hosts the reader may move to by itself: the row on the Reader page is the way to take them all back. */
     private val allowedHosts: NavigationAllowList,
@@ -681,8 +691,16 @@ class SettingsViewModel @Inject constructor(
         blockListStop?.ask()
     }
 
-    /** What [SettingsViewModel.loadStorage] measured once: three sizes in bytes, two counts of rows. */
-    private data class Measured(val studio: Long, val cache: Long, val history: Int, val sfx: Int, val browsing: Long)
+    /** What [SettingsViewModel.loadStorage] measured once: sizes in bytes, and the counts of rows and font families. */
+    private data class Measured(
+        val studio: Long,
+        val cache: Long,
+        val history: Int,
+        val sfx: Int,
+        val browsing: Long,
+        val fonts: Long,
+        val fontCount: Int,
+    )
 
     // ---- storage --------------------------------------------------------------------------------
     /** The Studio's pages, the page cache, the browsing data and the two row counts, as last measured ([loadStorage]); null until then. */
@@ -714,6 +732,8 @@ class SettingsViewModel @Inject constructor(
             browsing = m.browsing,
             historyCount = m.history,
             sfxCount = m.sfx,
+            fonts = m.fonts,
+            fontCount = m.fontCount,
             free = runCatching { android.os.StatFs(context.filesDir.path).availableBytes }.getOrNull(),
         )
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -745,6 +765,11 @@ class SettingsViewModel @Inject constructor(
             sfx = orLast(before?.sfx ?: 0) { sfx.count() },
             // The WebView's own files: the only honest answer for data the platform gives no size call for.
             browsing = orLast(before?.browsing ?: 0L) { browsing.bytes() },
+            // The fonts in all three places they can be: installed families, unfinished downloads, and his own.
+            fonts = orLast(before?.fonts ?: 0L) { fonts.sizes().sumOf { it.bytes } + userFonts.bytes() },
+            fontCount = orLast(before?.fontCount ?: 0) {
+                fonts.sizes().filterNot { it.leftover }.map { it.id }.distinct().size + userFonts.all().size
+            },
         )
     }.also { storageJob = it }
 
