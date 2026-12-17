@@ -5,6 +5,7 @@ import com.smnexstudio.panelglass.core.data.secure.SecureKeyStore
 import com.smnexstudio.panelglass.core.engine.http.HttpEngineSupport
 import com.smnexstudio.panelglass.core.model.CustomEndpoint
 import com.smnexstudio.panelglass.core.model.EngineException
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
@@ -53,22 +54,37 @@ class CustomOpenAiEngine @Inject constructor(
     /** The normalized base address from Settings, or null when the user has not set a usable one. */
     private fun baseUrl(s: Settings): String? = CustomEndpoint.normalize(s.customBaseUrl, allowHttpForTests)
 
+    /**
+     * Translates with the entry the app is set to use, and - when auto-switch is on - with the next one in his order
+     * when that key is the reason the call failed.
+     *
+     * The same [req] is attempted again, so a key that dies mid-run costs the page's next key and not the page. A
+     * failure that is not about the key (a busy provider, the connection, our own request, a retired model) stops here
+     * rather than walking his keys: see [maySwitchKey]. When every key has been tried, the failure names each of them.
+     */
+    override suspend fun translate(req: TranslateRequest): List<TranslatedItem> {
+        if (req.items.isEmpty()) return emptyList()
+        return CustomKeyRing(settings, keys).withKey(id) { entry, key ->
+            translateOnce(req, Credential(key, entry.baseUrl, entry.model))
+        }
+    }
+
     override suspend fun warmUp(src: Lang, tgt: Lang) {
         val base = baseUrl(settings.current()) ?: return
         lastBase = base
         support.warm(warmUrl)
     }
 
-    override suspend fun complete(apiKey: String, system: String, turns: List<Turn>, maxOutputTokens: Int): String {
-        val s = settings.current()
-        val model = s.modelFor(id)
+    override suspend fun complete(c: Credential, system: String, turns: List<Turn>, maxOutputTokens: Int): String {
+        val model = c.model.ifBlank { settings.current().modelFor(id) }
         if (model.isBlank()) throw EngineException(EngineFailure.Unavailable(id, "No model configured"))
-        val base = baseUrl(s) ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
+        val base = CustomEndpoint.normalize(c.baseUrl, allowHttpForTests) ?: baseUrl(settings.current())
+            ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
         lastBase = base
         val url = CustomEndpoint.completionsUrl(base)
 
         val headers = mapOf(
-            "Authorization" to "Bearer $apiKey",
+            "Authorization" to "Bearer ${c.key}",
             "Content-Type" to "application/json",
         )
         val reply = try {

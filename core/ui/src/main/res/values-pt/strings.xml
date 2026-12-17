@@ -816,6 +816,7 @@
     <string name="set_engine_gemini_sub">Lê os balões sozinho</string>
     <string name="set_engine_custom_sub">O seu servidor compatível com OpenAI</string>
     <string name="set_engine_custom_note">Funciona com OpenAI, DeepSeek, Groq ou um servidor doméstico. Só texto: os balões são lidos no telemóvel e nenhuma imagem é enviada.</string>
+    <string name="error_all_custom_keys">Todas as chaves do Custom AI falharam</string>
     <string name="set_engine_local_missing">No telemóvel · %1$s para transferir</string>
     <string name="set_engine_local_downloading">A transferir · %1$d%%</string>
     <string name="set_ready">Pronto</string>

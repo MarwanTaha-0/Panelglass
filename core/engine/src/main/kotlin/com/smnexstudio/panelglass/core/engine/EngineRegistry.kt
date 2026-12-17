@@ -17,6 +17,8 @@ import com.smnexstudio.panelglass.core.model.TranslateRequest
 import com.smnexstudio.panelglass.core.model.TranslatedItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -49,9 +51,39 @@ class EngineRegistry @Inject constructor(
 
     operator fun get(id: EngineId): TranslationEngine = engines.getValue(id)
 
-    fun observeKeys(): Flow<Set<EngineId>> = keys.observeKeyPresence()
-    suspend fun hasKey(id: EngineId): Boolean = keys.get(id) != null
+    /**
+     * Which engines have a key. The Custom AI engine answers about his own entries: it has one when any of them does,
+     * which is what the row's chip and the picker ask about.
+     */
+    fun observeKeys(): Flow<Set<EngineId>> =
+        combine(keys.observeKeyPresence(), keys.observeCustomKeys()) { engines, custom ->
+            if (custom.isEmpty()) engines - EngineId.CUSTOM else engines + EngineId.CUSTOM
+        }
+
+    suspend fun hasKey(id: EngineId): Boolean = if (id == EngineId.CUSTOM) anyCustomKey() else keys.get(id) != null
+
     suspend fun setKey(id: EngineId, key: String?) = keys.set(id, key)
+
+    /** Which of his Custom AI entries hold a saved key, by entry id: what each row's chip and the section's notes read. */
+    fun observeCustomKeyPresence(): Flow<Set<String>> = keys.observeCustomKeys()
+
+    /** Saves the key of one of his entries. */
+    suspend fun setCustomKey(entryId: String, key: String?) = keys.setCustom(entryId, key)
+
+    /** Forgets one entry's key, leaving his other keys and his order alone. */
+    suspend fun deleteCustomKey(entryId: String) = keys.deleteCustom(entryId)
+
+    /** The model the Custom AI engine runs: the one its entry names, or the single model of an older version. */
+    private fun modelInUse(s: Settings, id: EngineId): String =
+        if (id == EngineId.CUSTOM) s.customKeyInUse()?.model?.takeIf { it.isNotBlank() } ?: s.modelFor(id) else s.modelFor(id)
+
+    /** The address the Custom AI engine calls: the one its entry names, or the single address of an older version. */
+    private fun customAddress(s: Settings): String? =
+        s.customKeyInUse()?.baseUrl?.let { CustomEndpoint.normalize(it) } ?: CustomEndpoint.normalize(s.customBaseUrl)
+
+    /** Whether any of his own keys is saved; the single key an older version kept counts until a start moves it. */
+    private suspend fun anyCustomKey(): Boolean =
+        keys.get(EngineId.CUSTOM) != null || keys.observeCustomKeys().first().isNotEmpty()
 
     /** The engine the reader translates pages with: the browsing choice in Settings. */
     override suspend fun resolveSelected(): EngineResolution = resolve(settings.current().readerEngineId)
@@ -61,18 +93,19 @@ class EngineRegistry @Inject constructor(
         // A planned engine (still stored from an older version, or pinned by a launch intent) is not offered: say so
         // rather than switch to another provider behind the user's back.
         if (!id.offered) return EngineResolution.Failed(EngineFailure.Unavailable(id, "Not offered yet; pick Gemini, Google Translate or an on-device model"))
-        if (id.needsKey && keys.get(id) == null) return EngineResolution.Failed(EngineFailure.MissingKey(id))
+        if (id.needsKey && !hasKey(id)) return EngineResolution.Failed(EngineFailure.MissingKey(id))
         // An on-device model the phone cannot hold: refused here, with the memory it asks for, rather than started and
         // left to run out of memory on the first page. The picker hides these, but a restored backup can still name one.
         val local = LocalModel.of(id)
         if (local != null && !locals.fits(local)) {
             return EngineResolution.Failed(EngineFailure.Unavailable(id, "Needs ${local.minRamGb} GB of RAM"))
         }
-        if (id.hasModel && settings.current().modelFor(id).isBlank()) {
+        val current = settings.current()
+        if (id.hasModel && modelInUse(current, id).isBlank()) {
             return EngineResolution.Failed(EngineFailure.Unavailable(id, "No model configured"))
         }
         // The user's own server: without a usable HTTPS address there is nothing to call.
-        if (id == EngineId.CUSTOM && CustomEndpoint.normalize(settings.current().customBaseUrl) == null) {
+        if (id == EngineId.CUSTOM && customAddress(current) == null) {
             return EngineResolution.Failed(EngineFailure.Unavailable(id, "No server address configured"))
         }
         return EngineResolution.Ready(engine)
@@ -85,8 +118,8 @@ class EngineRegistry @Inject constructor(
      */
     suspend fun profileKey(id: EngineId): String {
         val s = settings.current()
-        val model = if (id.hasModel) s.modelFor(id) else ""
-        val server = if (id == EngineId.CUSTOM) CustomEndpoint.normalize(s.customBaseUrl).orEmpty() else ""
+        val model = if (id.hasModel) modelInUse(s, id) else ""
+        val server = if (id == EngineId.CUSTOM) customAddress(s).orEmpty() else ""
         return listOf(model, server, s.contextMode.name).joinToString("|")
     }
 

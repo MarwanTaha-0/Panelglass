@@ -800,6 +800,7 @@
     <string name="set_engine_gemini_sub">Tự đọc bong bóng thoại</string>
     <string name="set_engine_custom_sub">Máy chủ tương thích OpenAI của bạn</string>
     <string name="set_engine_custom_note">Dùng được với OpenAI, DeepSeek, Groq hoặc máy chủ tại nhà. Chỉ văn bản: bong bóng được đọc trên điện thoại này, không gửi hình ảnh.</string>
+    <string name="error_all_custom_keys">Mọi khóa Custom AI đều thất bại</string>
     <string name="set_engine_local_missing">Trên điện thoại · cần tải %1$s</string>
     <string name="set_engine_local_downloading">Đang tải · %1$d%%</string>
     <string name="set_ready">Sẵn sàng</string>

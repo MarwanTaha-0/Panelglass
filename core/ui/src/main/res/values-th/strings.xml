@@ -800,6 +800,7 @@
     <string name="set_engine_gemini_sub">อ่านบอลลูนเองได้</string>
     <string name="set_engine_custom_sub">เซิร์ฟเวอร์ที่รองรับ OpenAI ของคุณเอง</string>
     <string name="set_engine_custom_note">ใช้ได้กับ OpenAI, DeepSeek, Groq หรือเซิร์ฟเวอร์ที่บ้าน ส่งเฉพาะข้อความ: อ่านบอลลูนบนโทรศัพท์นี้ ไม่ส่งรูปภาพใด ๆ</string>
+    <string name="error_all_custom_keys">คีย์ Custom AI ทุกคีย์ล้มเหลว</string>
     <string name="set_engine_local_missing">บนโทรศัพท์นี้ · ต้องดาวน์โหลด %1$s</string>
     <string name="set_engine_local_downloading">กำลังดาวน์โหลด · %1$d%%</string>
     <string name="set_ready">พร้อม</string>

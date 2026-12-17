@@ -816,6 +816,7 @@
     <string name="set_engine_gemini_sub">Legge da sé i balloon</string>
     <string name="set_engine_custom_sub">Il tuo server compatibile con OpenAI</string>
     <string name="set_engine_custom_note">Funziona con OpenAI, DeepSeek, Groq o un server di casa. Solo testo: i balloon vengono letti sul telefono, nessuna immagine viene inviata.</string>
+    <string name="error_all_custom_keys">Tutte le chiavi Custom AI hanno fallito</string>
     <string name="set_engine_local_missing">Sul telefono · %1$s da scaricare</string>
     <string name="set_engine_local_downloading">Download · %1$d%%</string>
     <string name="set_ready">Pronto</string>

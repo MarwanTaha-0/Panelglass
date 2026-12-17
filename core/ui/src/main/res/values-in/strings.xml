@@ -800,6 +800,7 @@
     <string name="set_engine_gemini_sub">Membaca balon sendiri</string>
     <string name="set_engine_custom_sub">Server Anda yang kompatibel dengan OpenAI</string>
     <string name="set_engine_custom_note">Berfungsi dengan OpenAI, DeepSeek, Groq, atau server rumah. Hanya teks: balon dibaca di ponsel ini, tidak ada gambar yang dikirim.</string>
+    <string name="error_all_custom_keys">Semua kunci Custom AI gagal</string>
     <string name="set_engine_local_missing">Di ponsel ini · unduh %1$s</string>
     <string name="set_engine_local_downloading">Mengunduh · %1$d%%</string>
     <string name="set_ready">Siap</string>

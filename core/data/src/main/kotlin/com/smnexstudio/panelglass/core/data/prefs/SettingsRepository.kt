@@ -22,6 +22,7 @@ import com.smnexstudio.panelglass.core.model.StudioCovers
 import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.CpuThreads
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.FreeTextMode
@@ -81,6 +82,9 @@ private val DEAD_KEYS_PURGED = booleanPreferencesKey("deadKeysPurged")
 
 /** Set once the one engine setting was split into the browsing and batch choices. */
 private val ENGINE_SPLIT_DONE = booleanPreferencesKey("engineSplitDone")
+
+/** The single Custom AI of an older version has been written as the first entry of the list, once per install. */
+private val CUSTOM_KEYS_MIGRATED = booleanPreferencesKey("customKeysMigrated")
 
 /** The pauses between two pages of a batch that Settings › Studio offers, in seconds; 0 is off. */
 val STUDIO_PAGE_GAP_SECONDS = 0..180
@@ -210,6 +214,12 @@ class SettingsRepository @Inject constructor(
         val studioCovers = reg(stringPreferencesKey("studioCovers"))
         /** The user's own OpenAI-compatible server for the "Custom AI" engine; an address, not a secret. */
         val customBaseUrl = reg(stringPreferencesKey("customBaseUrl"))
+        /** His own OpenAI-compatible servers, in his order, as JSON: the "Custom AI" engine's entries. */
+        val customKeys = reg(stringPreferencesKey("customKeys"))
+        /** Which entry the app translates with; absent means the head of the order. */
+        val customSelectedId = reg(stringPreferencesKey("customSelectedId"))
+        /** Whether a key that fails hands over to the next one in his order. */
+        val autoSwitchCustom = reg(booleanPreferencesKey("autoSwitchCustomKeys"))
         /** The language pairs last set in Settings, newest first (`JA>EN KO>EN`). */
         val recentPairs = reg(stringPreferencesKey("recentPairs"))
         /** When From or To was last changed alone ([setSource] / [setTarget]). */
@@ -280,7 +290,23 @@ class SettingsRepository @Inject constructor(
             studioSaveFormat = p[K.studioSaveFormat]?.let { enumOrNull<SaveFormat>(it) } ?: d.studioSaveFormat,
             downloadWifiOnly = p[K.downloadWifiOnly] ?: d.downloadWifiOnly,
             customBaseUrl = p[K.customBaseUrl] ?: d.customBaseUrl,
+            customKeys = customKeysOf(p[K.customKeys]),
+            customSelectedId = p[K.customSelectedId]?.takeIf { it.isNotBlank() },
+            autoSwitchCustomKeys = p[K.autoSwitchCustom] ?: d.autoSwitchCustomKeys,
         )
+    }
+
+    /**
+     * The entries as stored, or none when the write cannot be read (an older or corrupt value): an unreadable list must
+     * not take the app down, and the engine falls back to the single address an older version left behind.
+     */
+    private fun customKeysOf(raw: String?): List<CustomAiEntry> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching { customKeysJson.decodeFromString<List<CustomAiEntry>>(raw) }
+            .getOrDefault(emptyList())
+            .filter { it.id.isNotBlank() && it.baseUrl.isNotBlank() }
+            .distinctBy { it.id }
+            .take(CustomAiEntry.MAX)
     }
 
     suspend fun current(): Settings = settings.first()
@@ -906,6 +932,87 @@ class SettingsRepository @Inject constructor(
     }
 
     /**
+     * His own servers, in his order: the whole list is written at once, because the order is the list.
+     *
+     * The selection is kept only while it still names an entry; when it does not, the head of the order is what the app
+     * uses, so a delete can never leave the engine pointing at nothing.
+     */
+    suspend fun setCustomKeys(entries: List<CustomAiEntry>) {
+        val kept = entries.filter { it.id.isNotBlank() && it.baseUrl.isNotBlank() }.distinctBy { it.id }.take(CustomAiEntry.MAX)
+        dataStore.edit { p ->
+            if (kept.isEmpty()) p.remove(K.customKeys) else p[K.customKeys] = customKeysJson.encodeToString(kept)
+            val selected = p[K.customSelectedId]
+            if (selected != null && kept.none { it.id == selected }) p.remove(K.customSelectedId)
+            // Whatever the app uses after this write - the entry still selected, or the head - is the one the single
+            // address of an older version describes, so a reader of that address is never left describing a deleted one.
+            mirrorCustomAddress(p, kept, p[K.customSelectedId])
+        }
+    }
+
+    /** Which entry the app translates with; null puts it back at the head of his order. */
+    suspend fun setCustomSelectedKey(id: String?) {
+        dataStore.edit { p ->
+            if (id.isNullOrBlank()) {
+                p.remove(K.customSelectedId)
+            } else {
+                p[K.customSelectedId] = id
+            }
+            mirrorCustomAddress(p, customKeysOf(p[K.customKeys]), p[K.customSelectedId])
+        }
+    }
+
+    /**
+     * Writes the entry the app uses into the single address and model an older version stored.
+     *
+     * Those two keys are what the rest of the app still reads for the Custom AI engine (the row's subtitle, the server
+     * a page's cache key names), and with several entries they describe the one in use rather than a copy that could
+     * drift. Nothing else is touched: the entries themselves stay in his order.
+     */
+    private fun mirrorCustomAddress(
+        p: androidx.datastore.preferences.core.MutablePreferences,
+        entries: List<CustomAiEntry>,
+        selectedId: String?,
+    ) {
+        val active = entries.firstOrNull { it.id == selectedId } ?: entries.firstOrNull() ?: return
+        if (active.baseUrl.isNotBlank()) p[K.customBaseUrl] = active.baseUrl
+        if (active.model.isNotBlank()) p[K.model(EngineId.CUSTOM)] = active.model else p.remove(K.model(EngineId.CUSTOM))
+    }
+
+    /** Auto-switch on or off. Turning it on puts the selection back at the head of his order, as his spec says. */
+    suspend fun setAutoSwitchCustomKeys(on: Boolean) {
+        dataStore.edit { p ->
+            p[K.autoSwitchCustom] = on
+            if (on) p.remove(K.customSelectedId)
+        }
+    }
+
+    /**
+     * The single Custom AI of an older version becomes the first entry of the new list, once per install.
+     *
+     * Safe to run twice: the flag is written in the same edit as the entry, so a start that dies halfway runs it again
+     * rather than leaving the list half written, and a phone that already has entries is left alone. The old address and
+     * model stay where they are, so a version that does not know the list still opens on the same server.
+     */
+    suspend fun migrateCustomKeysOnce() {
+        dataStore.edit { p ->
+            if (p[CUSTOM_KEYS_MIGRATED] == true) return@edit
+            if (p[K.customKeys] == null) {
+                val base = p[K.customBaseUrl]?.trim().orEmpty()
+                if (base.isNotEmpty()) {
+                    val model = p[K.model(EngineId.CUSTOM)]?.trim().orEmpty()
+                    val entry = CustomAiEntry(CustomAiEntry.FIRST_ID, base, model)
+                    p[K.customKeys] = customKeysJson.encodeToString(listOf(entry))
+                    p[K.customSelectedId] = entry.id
+                }
+            }
+            p[CUSTOM_KEYS_MIGRATED] = true
+        }
+    }
+
+    /** Whether the entries an older version's single Custom AI becomes have not been written yet. */
+    suspend fun needsCustomKeyMigration(): Boolean = dataStore.data.first()[CUSTOM_KEYS_MIGRATED] != true
+
+    /**
      * The settings a backup carries: every setting a user would name, as the value the app stores, so a file from
      * another version opens and a key this version does not know is ignored instead of failing the restore.
      *
@@ -950,6 +1057,9 @@ class SettingsRepository @Inject constructor(
 
     private val batchJson = Json { ignoreUnknownKeys = true }
 
+    /** His own servers, written and read as JSON under one key: the order is the array's order. */
+    private val customKeysJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
     /** The list of picks a restore could not use, written and read as JSON under its own key. */
     private val pendingFontsJson = Json { ignoreUnknownKeys = true }
 
@@ -981,13 +1091,13 @@ class SettingsRepository @Inject constructor(
             K.readerFont, K.fontDialogue, K.fontCaption, K.fontSfx, K.sfx, K.free,
             K.contextMode, K.theme, K.privateTint, K.pageTarget,
             K.studioExportFormat, K.studioExportQuality, K.studioExportContent, K.studioSaveFormat,
-            K.qwenBackend, K.customBaseUrl, K.fontFavourites,
+            K.qwenBackend, K.customBaseUrl, K.fontFavourites, K.customKeys, K.customSelectedId,
         )
         private val BACKUP_INTS: List<Preferences.Key<Int>> =
             listOf(K.quality, K.pageBudget, K.localCpuThreads, K.studioPageGap, K.studioPageGapPages)
         private val BACKUP_BOOLS: List<Preferences.Key<Boolean>> = listOf(
             K.adBlock, K.hideAdBoxes, K.themeChosen, K.prefetchWifiOnly, K.translateOnOpen, K.sendImages, K.autoUpdateCheck,
-            K.downloadWifiOnly, K.studioOnlyWhileCharging, K.studioAutoPause,
+            K.downloadWifiOnly, K.studioOnlyWhileCharging, K.studioAutoPause, K.autoSwitchCustom,
         )
         /** The four with a range of their own: written back through the same clamp each setting's own setter applies. */
         private val BACKUP_CLAMPED: List<Preferences.Key<Int>> =

@@ -848,6 +848,7 @@
     <string name="set_engine_gemini_sub">Сам читает пузыри</string>
     <string name="set_engine_custom_sub">Ваш сервер, совместимый с OpenAI</string>
     <string name="set_engine_custom_note">Работает с OpenAI, DeepSeek, Groq или домашним сервером. Только текст: пузыри читаются на телефоне, изображения не отправляются.</string>
+    <string name="error_all_custom_keys">Все ключи Custom AI не сработали</string>
     <string name="set_engine_local_missing">На телефоне · нужно скачать %1$s</string>
     <string name="set_engine_local_downloading">Загрузка · %1$d%%</string>
     <string name="set_ready">Готово</string>

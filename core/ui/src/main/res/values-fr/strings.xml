@@ -816,6 +816,7 @@
     <string name="set_engine_gemini_sub">Lit lui-même les bulles</string>
     <string name="set_engine_custom_sub">Votre propre serveur compatible OpenAI</string>
     <string name="set_engine_custom_note">Fonctionne avec OpenAI, DeepSeek, Groq ou un serveur maison. Texte seulement : les bulles sont lues sur le téléphone, aucune image n’est envoyée.</string>
+    <string name="error_all_custom_keys">Toutes les clés Custom AI ont échoué</string>
     <string name="set_engine_local_missing">Sur le téléphone · %1$s à télécharger</string>
     <string name="set_engine_local_downloading">Téléchargement · %1$d %%</string>
     <string name="set_ready">Prêt</string>

@@ -898,6 +898,7 @@
     <string name="set_engine_gemini_sub">يقرأ الفقاعات بنفسه</string>
     <string name="set_engine_custom_sub">خادمك المتوافق مع OpenAI</string>
     <string name="set_engine_custom_note">يعمل مع OpenAI وDeepSeek وGroq أو خادم منزلي. نص فقط: تُقرأ الفقاعات على هذا الهاتف ولا تُرسل أي صورة.</string>
+    <string name="error_all_custom_keys">فشلت كل مفاتيح Custom AI</string>
     <string name="set_engine_local_missing">على هذا الهاتف · %1$s للتنزيل</string>
     <string name="set_engine_local_downloading">جارٍ التنزيل · %1$d%%</string>
     <string name="set_ready">جاهز</string>

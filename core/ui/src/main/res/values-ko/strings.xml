@@ -800,6 +800,7 @@
     <string name="set_engine_gemini_sub">말풍선을 직접 읽음</string>
     <string name="set_engine_custom_sub">내 OpenAI 호환 서버</string>
     <string name="set_engine_custom_note">OpenAI, DeepSeek, Groq 또는 집 서버에서 작동합니다. 텍스트만: 말풍선은 이 휴대폰에서 읽고 이미지는 보내지 않습니다.</string>
+    <string name="error_all_custom_keys">Custom AI 키가 모두 실패했습니다</string>
     <string name="set_engine_local_missing">이 휴대폰에서 · %1$s 다운로드 필요</string>
     <string name="set_engine_local_downloading">다운로드 중 · %1$d%%</string>
     <string name="set_ready">준비됨</string>

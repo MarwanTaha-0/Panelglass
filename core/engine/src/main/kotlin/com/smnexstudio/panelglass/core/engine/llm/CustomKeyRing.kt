@@ -1,0 +1,64 @@
+package com.smnexstudio.panelglass.core.engine.llm
+
+import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.data.secure.SecureKeyStore
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
+import com.smnexstudio.panelglass.core.model.EngineException
+import com.smnexstudio.panelglass.core.model.EngineFailure
+import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.KeyTrouble
+import com.smnexstudio.panelglass.core.model.maySwitchKey
+
+/**
+ * The walk over the user's own Custom AI keys.
+ *
+ * Two things are separate and this is where they meet. His **order** is the list he arranged, and nothing here ever
+ * reorders it. What the app translates with is the **selection**, which is one entry's id: he sets it himself, or - with
+ * auto-switch on - it moves along his order when a key is the reason a call failed. So a switch moves a pointer through
+ * the order; it never rewrites the order.
+ *
+ * One request tries the selected key, and with auto-switch on the rest of the order after it and then the ones before it,
+ * each key at most once, always with the same request: a key that dies mid-run costs the page's next key, not the page.
+ * A failure that is not about the key stops the walk where it is ([maySwitchKey]) - a busy provider, a dropped
+ * connection or a request of ours the provider would not take would fail the same way on every key, and walking his keys
+ * would spend all of them on one bad day. When every key has been tried the failure carries each one's own reason.
+ */
+class CustomKeyRing(private val settings: SettingsRepository, private val keys: SecureKeyStore) {
+
+    /** Runs [attempt] with a key, walking his order when auto-switch allows it, and answers what the first success did. */
+    suspend fun <T> withKey(engine: EngineId, attempt: suspend (entry: CustomAiEntry, key: String) -> T): T {
+        val s = settings.current()
+        val order = s.customKeys
+        // Before the first start has written the list there is one address and one key, as an older version kept them.
+        // That is the same state EngineRegistry describes, so the engine calls what the settings screen shows.
+        if (order.isEmpty()) {
+            val key = keys.get(engine) ?: throw EngineException(EngineFailure.MissingKey(engine))
+            return attempt(CustomAiEntry(CustomAiEntry.FIRST_ID, s.customBaseUrl, s.modelFor(engine)), key)
+        }
+        val selectedId = s.customKeyInUse()?.id
+        val start = order.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
+        val walk = if (s.autoSwitchCustomKeys) order.drop(start) + order.take(start) else listOf(order[start])
+
+        val troubles = mutableListOf<KeyTrouble>()
+        for (entry in walk) {
+            val label = CustomAiEntry.label(order.indexOf(entry))
+            val key = keys.getCustom(entry.id)
+            if (key == null) {
+                val failure = EngineFailure.MissingKey(engine)
+                if (!s.autoSwitchCustomKeys) throw EngineException(failure)
+                troubles += KeyTrouble(label, failure)
+                continue
+            }
+            try {
+                val value = attempt(entry, key)
+                // The key that answered is the one the app uses from now on, and his order is left exactly as he set it.
+                if (entry.id != selectedId) settings.setCustomSelectedKey(entry.id)
+                return value
+            } catch (e: EngineException) {
+                if (!s.autoSwitchCustomKeys || !e.failure.maySwitchKey) throw e
+                troubles += KeyTrouble(label, e.failure)
+            }
+        }
+        throw EngineException(EngineFailure.CustomKeysExhausted(engine, troubles))
+    }
+}

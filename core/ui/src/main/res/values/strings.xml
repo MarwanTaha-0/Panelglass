@@ -885,6 +885,7 @@
     <string name="set_engine_gemini_sub">Reads the bubbles itself</string>
     <string name="set_engine_custom_sub">Your own OpenAI-compatible server</string>
     <string name="set_engine_custom_note">Works with OpenAI, DeepSeek, Groq or a home server. Text only: the bubbles are read on this phone, no image is sent.</string>
+    <string name="error_all_custom_keys">Every Custom AI key failed</string>
     <string name="set_engine_local_missing">On this phone · %1$s to download</string>
     <string name="set_engine_local_downloading">Downloading · %1$d%%</string>
     <string name="set_ready">Ready</string>

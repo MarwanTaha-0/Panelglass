@@ -816,6 +816,7 @@
     <string name="set_engine_gemini_sub">बबल ख़ुद पढ़ता है</string>
     <string name="set_engine_custom_sub">आपका अपना OpenAI-संगत सर्वर</string>
     <string name="set_engine_custom_note">OpenAI, DeepSeek, Groq या घर के सर्वर के साथ काम करता है। केवल टेक्स्ट: बबल इसी फ़ोन पर पढ़े जाते हैं, कोई तस्वीर नहीं भेजी जाती।</string>
+    <string name="error_all_custom_keys">Custom AI की सभी कुंजियाँ विफल रहीं</string>
     <string name="set_engine_local_missing">इस फ़ोन पर · %1$s डाउनलोड करना है</string>
     <string name="set_engine_local_downloading">डाउनलोड हो रहा है · %1$d%%</string>
     <string name="set_ready">तैयार</string>

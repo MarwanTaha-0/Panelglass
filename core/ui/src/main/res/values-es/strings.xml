@@ -816,6 +816,7 @@
     <string name="set_engine_gemini_sub">Lee los bocadillos por sí mismo</string>
     <string name="set_engine_custom_sub">Tu propio servidor compatible con OpenAI</string>
     <string name="set_engine_custom_note">Funciona con OpenAI, DeepSeek, Groq o un servidor doméstico. Solo texto: los bocadillos se leen en el teléfono y no se envía ninguna imagen.</string>
+    <string name="error_all_custom_keys">Fallaron todas las claves de Custom AI</string>
     <string name="set_engine_local_missing">En el teléfono · %1$s por descargar</string>
     <string name="set_engine_local_downloading">Descargando · %1$d %%</string>
     <string name="set_ready">Listo</string>

@@ -800,6 +800,7 @@
     <string name="set_engine_gemini_sub">自行讀取對話框</string>
     <string name="set_engine_custom_sub">你自己的 OpenAI 相容伺服器</string>
     <string name="set_engine_custom_note">適用於 OpenAI、DeepSeek、Groq 或家用伺服器。僅傳送文字：對話框在本機讀取，不傳送任何圖片。</string>
+    <string name="error_all_custom_keys">所有 Custom AI 金鑰都失敗了</string>
     <string name="set_engine_local_missing">在本機 · 需下載 %1$s</string>
     <string name="set_engine_local_downloading">正在下載 · %1$d%%</string>
     <string name="set_ready">就緒</string>

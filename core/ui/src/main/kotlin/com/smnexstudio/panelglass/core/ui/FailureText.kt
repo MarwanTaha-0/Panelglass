@@ -28,6 +28,14 @@ fun EngineFailure.message(context: Context, packNames: (List<String>) -> String,
         is EngineFailure.ModelMissing -> context.getString(R.string.error_model_missing)
         is EngineFailure.PackMissing -> context.getString(R.string.error_pack_missing, packNames(tags))
         is EngineFailure.QuotaExceeded -> plain(R.string.error_quota)
+        // His own keys, all of them. One key's own reason is that key's reason, and saying it is the whole story; with
+        // several, the screen says they all failed and each key's reason goes to the log, where a bug report finds it.
+        is EngineFailure.CustomKeysExhausted -> if (keys.size == 1) {
+            keys.first().failure.message(context, packNames, inReader)
+        } else {
+            keys.forEach { Log.w(TAG, "${it.label} failed: ${it.failure}") }
+            plain(R.string.error_all_custom_keys)
+        }
         is EngineFailure.RateLimited -> plain(R.string.error_rate_limited)
         is EngineFailure.Overloaded ->
             if (inReader) plain(R.string.error_overloaded_scroll) else reasoned(R.string.error_overloaded, reason)

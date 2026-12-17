@@ -816,6 +816,7 @@
     <string name="set_engine_gemini_sub">Liest die Sprechblasen selbst</string>
     <string name="set_engine_custom_sub">Dein eigener OpenAI-kompatibler Server</string>
     <string name="set_engine_custom_note">Funktioniert mit OpenAI, DeepSeek, Groq oder einem Heimserver. Nur Text: Die Sprechblasen werden auf dem Telefon gelesen, kein Bild wird gesendet.</string>
+    <string name="error_all_custom_keys">Alle Custom AI-Schlüssel sind fehlgeschlagen</string>
     <string name="set_engine_local_missing">Auf dem Telefon · %1$s herunterladen</string>
     <string name="set_engine_local_downloading">Lädt · %1$d %%</string>
     <string name="set_ready">Bereit</string>

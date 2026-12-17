@@ -800,6 +800,7 @@
     <string name="set_engine_gemini_sub">吹き出しを自分で読む</string>
     <string name="set_engine_custom_sub">自分の OpenAI 互換サーバー</string>
     <string name="set_engine_custom_note">OpenAI、DeepSeek、Groq、自宅サーバーで使えます。送るのは文字だけ：吹き出しはこの端末で読み取り、画像は送信しません。</string>
+    <string name="error_all_custom_keys">Custom AI のすべてのキーが失敗しました</string>
     <string name="set_engine_local_missing">この端末で・%1$s のダウンロードが必要</string>
     <string name="set_engine_local_downloading">ダウンロード中・%1$d%%</string>
     <string name="set_ready">準備完了</string>

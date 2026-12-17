@@ -44,6 +44,8 @@ class PanelglassApp : Application() {
     @Inject lateinit var modelStores: ModelStores
     @Inject lateinit var packs: LanguagePackStore
     @Inject lateinit var settingsRepo: SettingsRepository
+    /** The encrypted API keys: the start moves an older version's single Custom AI key onto its entry. */
+    @Inject lateinit var keyStore: com.smnexstudio.panelglass.core.data.secure.SecureKeyStore
     /** The library's own state: whether the file can be opened at all, and why not when it cannot. */
     @Inject lateinit var databaseHealth: com.smnexstudio.panelglass.core.data.db.DatabaseHealth
     @Inject lateinit var patchCache: PatchCache
@@ -161,6 +163,7 @@ class PanelglassApp : Application() {
     fun startupDownloads() {
         val tasks = StartupTasks(
             settingsRepo,
+            keyStore,
             // Waits for the store's first read rather than reading its placeholder: the stores fill their state on IO
             // now, and this decision is taken once, at the start of the very same launch.
             qwenOnPhone = { modelStores[LocalModel.QWEN15].awaitState() !is ModelState.Missing },
