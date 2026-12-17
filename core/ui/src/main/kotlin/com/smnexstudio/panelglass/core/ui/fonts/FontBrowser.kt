@@ -103,11 +103,17 @@ class FontChoices(
     val onManage: () -> Unit,
 )
 
-/** The app supplies one live repository to every picker, without a dependency from UI to data. */
+/**
+ * The app supplies one live repository to every picker, without a dependency from UI to data.
+ *
+ * [metered] answers whether the phone is on mobile data now. A font's transfer is allowed over any connection - his
+ * rule - so the row has to say so where he taps it, and the picker cannot ask the network itself.
+ */
 class FontDownloads(
     val state: StateFlow<Map<String, CatalogueFontState>>,
     val download: (CatalogueFontDownload, String, String) -> Unit,
     val delete: (CatalogueFontDownload) -> Unit,
+    val metered: () -> Boolean = { false },
 )
 
 val LocalFontDownloads = staticCompositionLocalOf<FontDownloads?> { null }
@@ -315,12 +321,6 @@ fun FontBrowser(
                     CatalogueFontState.Ready -> if (library != null) ({ deleting = f }) else null
                     else -> null
                 }
-                val actionLabel = when (state) {
-                    CatalogueFontState.Missing -> downloadLabel
-                    CatalogueFontState.Failed -> stringResource(UiR.string.action_retry)
-                    CatalogueFontState.Ready -> stringResource(UiR.string.action_delete)
-                    else -> null
-                }
                 val rowClick: (() -> Unit)? = when {
                     ready != null -> ({
                         // Recheck what's actually drawn: a delete or a build failure cannot select a fallback by accident.
@@ -349,6 +349,10 @@ fun FontBrowser(
                     else -> roleNames.getValue(f.role)
                 }
                 val fits = StudioFonts.fits(ready ?: f, tgt)
+                // A download this row offers, on a connection that is his data: said before the tap, not after the bill.
+                val usesData = download != null && ready == null &&
+                    (state == CatalogueFontState.Missing || state == CatalogueFontState.Failed) &&
+                    library?.metered?.invoke() == true
                 FontRow(
                     name, if (ready != null) family else Jakarta, sample, selected = (ready?.id ?: f.id) == StudioFonts.find(fontId)?.id,
                     fits = fits, starred = f.id in choices.favourites, onStar = { choices.onFavourite(f.id) },
@@ -359,8 +363,9 @@ fun FontBrowser(
                         fits -> roleNames.getValue(f.role)
                         else -> stringResource(UiR.string.studio_font_no_script, scriptName(StudioFonts.scriptOf(tgt)))
                     },
-                    progress = progress, action = action, actionLabel = actionLabel, actionState = state,
+                    progress = progress, action = action, actionState = state,
                     preview = if (ready == null && preview != null) StudioFonts.sample(tgt, role) to family else null,
+                    usesData = usesData,
                 )
             }
             if (shown.isEmpty()) item(key = "none") {
@@ -456,7 +461,8 @@ private fun FontRow(
     name: String, family: FontFamily, sample: String, selected: Boolean, fits: Boolean, starred: Boolean?,
     onStar: () -> Unit, onClick: (() -> Unit)?, onLong: (() -> Unit)?, note: String?,
     progress: CatalogueFontState.Downloading? = null, action: (() -> Unit)? = null,
-    actionLabel: String? = null, actionState: CatalogueFontState? = null, preview: Pair<String, FontFamily>? = null,
+    actionState: CatalogueFontState? = null, preview: Pair<String, FontFamily>? = null,
+    usesData: Boolean = false,
 ) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = FONT_ROW).clip(RoundedCornerShape(10.dp))
@@ -486,6 +492,12 @@ private fun FontRow(
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(),
                 )
             }
+            if (usesData) {
+                Text(
+                    stringResource(UiR.string.font_download_uses_data), fontFamily = Jakarta, fontSize = 11.sp,
+                    color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(),
+                )
+            }
             if (progress != null) {
                 val fraction = if (progress.total > 0) (progress.bytes.toFloat() / progress.total).coerceIn(0f, 1f) else 0f
                 if (fraction > 0f) LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth(0.75f).height(3.dp))
@@ -493,11 +505,20 @@ private fun FontRow(
             }
         }
         if (action != null) IconButton(onClick = action, modifier = Modifier.size(44.dp)) {
-            Icon(when (actionState) {
-                CatalogueFontState.Ready -> Icons.Filled.DeleteOutline
-                CatalogueFontState.Failed -> Icons.Filled.Refresh
-                else -> Icons.Filled.Download
-            }, actionLabel, tint = Tokens.InkSoft)
+            // The family's name is part of what the button says: a screen reader on this list would otherwise hear the
+            // same "Download" on every row, with nothing to say which font it belongs to.
+            Icon(
+                when (actionState) {
+                    CatalogueFontState.Ready -> Icons.Filled.DeleteOutline
+                    CatalogueFontState.Failed -> Icons.Filled.Refresh
+                    else -> Icons.Filled.Download
+                },
+                stringResource(
+                    if (actionState == CatalogueFontState.Ready) UiR.string.cd_font_delete else UiR.string.cd_font_download,
+                    name,
+                ),
+                tint = Tokens.InkSoft,
+            )
         }
         if (starred != null) IconButton(onClick = onStar, modifier = Modifier.size(40.dp)) {
             Icon(

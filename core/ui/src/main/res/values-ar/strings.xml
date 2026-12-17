@@ -538,6 +538,10 @@
     <string name="studio_role_sfx">المؤثرات الصوتية</string>
     <string name="studio_role_caption">التعليقات</string>
     <string name="studio_font_already_local">موجود عندك</string>
+    <!-- What the font picker's row buttons say, with the family: the same word on every row says nothing. -->
+    <string name="cd_font_download">تنزيل %1$s</string>
+    <string name="cd_font_delete">حذف %1$s</string>
+    <string name="font_download_uses_data">يستخدم بيانات الهاتف</string>
     <string name="studio_font_removed">حُذف الخط · يُستخدم %1$s</string>
     <string name="studio_my_fonts">خطوطي</string>
     <string name="studio_font_filter_all">الكل</string>

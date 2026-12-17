@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import com.smnexstudio.panelglass.core.model.CatalogueFontState
@@ -19,6 +20,7 @@ import com.smnexstudio.panelglass.core.ui.fonts.FontChoices
 import com.smnexstudio.panelglass.core.ui.fonts.FontDownloads
 import com.smnexstudio.panelglass.core.ui.fonts.LocalFontDownloads
 import com.smnexstudio.panelglass.feature.studio.LocalizedFrame
+import com.smnexstudio.panelglass.core.ui.R as UiR
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -59,10 +61,13 @@ class FontPickerScreenshotTest {
         val states = MutableStateFlow<Map<String, CatalogueFontState>>(mapOf(
             "cat:noto_naskh_arabic" to CatalogueFontState.Downloading(42, 100),
             "cat:scheherazade_new" to CatalogueFontState.Failed,
+            // A family already on the phone, which is the row that offers the delete.
+            "cat:amiri" to CatalogueFontState.Ready,
         ))
         var requested: String? = null
         var selected: String? = null
-        val downloads = FontDownloads(states, { font, _, _ -> requested = font.id }, {})
+        // On mobile data, so the row that offers a download is the row that says so: the sentence is part of the picture.
+        val downloads = FontDownloads(states, { font, _, _ -> requested = font.id }, {}, metered = { true })
         try {
             compose.setContent {
                 LocalizedFrame {
@@ -91,6 +96,17 @@ class FontPickerScreenshotTest {
             assertTrue(
                 "no row drew the dialogue sample, so the previews are not reaching the picker",
                 compose.onAllNodesWithText(StudioFonts.sample(Lang.AR, FontRole.DIALOGUE)).fetchSemanticsNodes().isNotEmpty(),
+            )
+            // The row's button names its family: without it a screen reader hears the same "Download" on every row and
+            // cannot say which font it is about to fetch, or which one it is about to delete.
+            compose.onNodeWithContentDescription(activity.getString(UiR.string.cd_font_download, "Lateef")).assertExists()
+            compose.onNodeWithContentDescription(activity.getString(UiR.string.cd_font_delete, "Amiri")).assertExists()
+            // On mobile data, the row that offers the download says so before the tap: his rule is that a font may use
+            // any connection, so the cost is stated rather than taken away.
+            assertTrue(
+                "a row offering a download on mobile data does not say so",
+                compose.onAllNodesWithText(activity.getString(UiR.string.font_download_uses_data))
+                    .fetchSemanticsNodes().isNotEmpty(),
             )
             val view = activity.window.decorView
             val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)

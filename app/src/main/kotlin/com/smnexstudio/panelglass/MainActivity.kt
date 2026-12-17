@@ -232,7 +232,12 @@ class MainActivity : ComponentActivity() {
         // activity at once and cancelled the first instance's ask before it was made.
         askingNotifications = savedInstanceState?.getBoolean(ASKING_NOTIFICATIONS) == true
         if (startEngine == null && startExtras?.any != true) lifecycleScope.launch { askNotificationsOnce() }
-        val fontDownloads = FontDownloads(catalogueFonts.state, catalogueFonts::download, catalogueFonts::delete)
+        // The picker says when a font's transfer would use his mobile data, so the choice is made visibly: his rule is
+        // that a font may be fetched over any connection.
+        val fontDownloads = FontDownloads(
+            catalogueFonts.state, catalogueFonts::download, catalogueFonts::delete,
+            metered = { DownloadNetwork.metered },
+        )
         setContent {
             // Only the three things this screen itself draws with. Collecting the whole Settings meant every write
             // anywhere in the app - a run's record, a notification flag, a download choice - recomposed the entire

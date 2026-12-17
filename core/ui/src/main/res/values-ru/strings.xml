@@ -508,6 +508,10 @@
     <string name="studio_role_sfx">Звуковые эффекты</string>
     <string name="studio_role_caption">Подписи</string>
     <string name="studio_font_already_local">Уже на устройстве</string>
+    <!-- What the font picker's row buttons say, with the family: the same word on every row says nothing. -->
+    <string name="cd_font_download">Скачать %1$s</string>
+    <string name="cd_font_delete">Удалить %1$s</string>
+    <string name="font_download_uses_data">Использует мобильные данные</string>
     <string name="studio_font_removed">Шрифт удалён · используется %1$s</string>
     <string name="studio_my_fonts">Мои шрифты</string>
     <string name="studio_font_filter_all">Все</string>

@@ -488,6 +488,10 @@
     <string name="studio_role_sfx">Effets sonores</string>
     <string name="studio_role_caption">Récitatifs</string>
     <string name="studio_font_already_local">Déjà sur cet appareil</string>
+    <!-- What the font picker's row buttons say, with the family: the same word on every row says nothing. -->
+    <string name="cd_font_download">Télécharger %1$s</string>
+    <string name="cd_font_delete">Supprimer %1$s</string>
+    <string name="font_download_uses_data">Utilise les données mobiles</string>
     <string name="studio_font_removed">Police supprimée · %1$s utilisée</string>
     <string name="studio_my_fonts">Mes polices</string>
     <string name="studio_font_filter_all">Toutes</string>

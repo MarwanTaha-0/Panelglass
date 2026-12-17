@@ -478,6 +478,10 @@
     <string name="studio_role_sfx">Efek suara</string>
     <string name="studio_role_caption">Keterangan</string>
     <string name="studio_font_already_local">Sudah ada di perangkat ini</string>
+    <!-- What the font picker's row buttons say, with the family: the same word on every row says nothing. -->
+    <string name="cd_font_download">Unduh %1$s</string>
+    <string name="cd_font_delete">Hapus %1$s</string>
+    <string name="font_download_uses_data">Memakai data seluler</string>
     <string name="studio_font_removed">Font dihapus · memakai %1$s</string>
     <string name="studio_my_fonts">Font saya</string>
     <string name="studio_font_filter_all">Semua</string>

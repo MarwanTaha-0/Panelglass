@@ -488,6 +488,10 @@
     <string name="studio_role_sfx">Soundeffekte</string>
     <string name="studio_role_caption">Beschriftungen</string>
     <string name="studio_font_already_local">Bereits auf diesem Gerät</string>
+    <!-- What the font picker's row buttons say, with the family: the same word on every row says nothing. -->
+    <string name="cd_font_download">%1$s herunterladen</string>
+    <string name="cd_font_delete">%1$s löschen</string>
+    <string name="font_download_uses_data">Verbraucht mobile Daten</string>
     <string name="studio_font_removed">Schrift entfernt · %1$s wird verwendet</string>
     <string name="studio_my_fonts">Meine Schriften</string>
     <string name="studio_font_filter_all">Alle</string>
