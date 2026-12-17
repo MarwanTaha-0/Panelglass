@@ -24,6 +24,7 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
@@ -78,6 +79,13 @@ internal fun LegalPage(title: String, doc: LegalDoc, onBack: (() -> Unit)?, open
 
 @Composable
 private fun MdBlockView(block: MarkdownLite.Block) {
+    // The theme's typography carries the app's direction (RTL in Arabic), and a direction set in the style wins over the
+    // layout direction around it. The documents are English, so their text resolves its own direction from its first
+    // strong character: an English paragraph keeps its full stops at the end of the sentence and its paths in one piece,
+    // while an Arabic word inside it still reads right to left.
+    val body = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content)
+    val lead = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content)
+    val labelStyle = MaterialTheme.typography.labelMedium.copy(textDirection = TextDirection.Content)
     when (block) {
         is MarkdownLite.Block.Heading -> Text(
             annotated(block.spans), fontFamily = Jakarta, fontWeight = FontWeight.W800, color = Tokens.Ink,
@@ -85,12 +93,12 @@ private fun MdBlockView(block: MarkdownLite.Block) {
             modifier = Modifier.padding(top = 18.dp, bottom = 6.dp),
         )
         is MarkdownLite.Block.Paragraph -> Text(
-            annotated(block.spans), style = MaterialTheme.typography.bodyMedium, color = Tokens.Ink,
+            annotated(block.spans), style = body, color = Tokens.Ink,
             modifier = Modifier.padding(vertical = 5.dp),
         )
         is MarkdownLite.Block.Bullet -> Row(Modifier.padding(vertical = 3.dp)) {
-            Text("•", style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft, modifier = Modifier.width(16.dp))
-            Text(annotated(block.spans), style = MaterialTheme.typography.bodyMedium, color = Tokens.Ink, modifier = Modifier.weight(1f))
+            Text("•", style = body, color = Tokens.InkSoft, modifier = Modifier.width(16.dp))
+            Text(annotated(block.spans), style = body, color = Tokens.Ink, modifier = Modifier.weight(1f))
         }
         // A phone is too narrow for columns: each row is a card entry, its first cell the title and the others
         // labelled with their column's header.
@@ -100,11 +108,11 @@ private fun MdBlockView(block: MarkdownLite.Block) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
                     row.forEachIndexed { c, cell ->
                         if (c == 0) {
-                            Text(annotated(cell), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.W700, color = Tokens.Ink)
+                            Text(annotated(cell), style = lead, fontWeight = FontWeight.W700, color = Tokens.Ink)
                         } else {
-                            val label = block.header.getOrNull(c)?.joinToString("") { it.text }.orEmpty()
-                            Text(label, style = MaterialTheme.typography.labelMedium, color = Tokens.InkSoft, modifier = Modifier.padding(top = 6.dp))
-                            Text(annotated(cell), style = MaterialTheme.typography.bodyMedium, color = Tokens.Ink)
+                            val header = block.header.getOrNull(c)?.joinToString("") { it.text }.orEmpty()
+                            Text(header, style = labelStyle, color = Tokens.InkSoft, modifier = Modifier.padding(top = 6.dp))
+                            Text(annotated(cell), style = body, color = Tokens.Ink)
                         }
                     }
                 }
