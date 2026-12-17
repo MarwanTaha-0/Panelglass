@@ -249,7 +249,13 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
     // address an older version stored; the entry is the thing that holds a key.
     sheets.customKeyFor?.let { target ->
         val keyed by vm.customKeysWithKey.collectAsStateWithLifecycle()
+        val loaded by vm.customModels.collectAsStateWithLifecycle()
         val entry = target.entryId?.let { id -> s.customKeys.firstOrNull { it.id == id } }
+        // The list it last answered with, from the cache; the button asks the server again. A new entry has no address
+        // to ask yet, so its field stays free text until it is saved.
+        val list = loaded[entry?.id]
+        val tested = vm.customTest.collectAsStateWithLifecycle().value[entry?.id]
+        val cached = entry?.id?.let { s.customModels[it] }.orEmpty()
         ApiKeyDialog(
             engine = EngineId.CUSTOM,
             hasKey = entry != null && entry.id in keyed,
@@ -258,6 +264,17 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
             onRemove = if (entry != null && entry.id in keyed) ({ vm.removeCustomEntryKey(entry.id) }) else null,
             onDismiss = { sheets.customKeyFor = null; vm.clearNeedsKey() },
             currentBaseUrl = entry?.baseUrl.orEmpty(),
+            modelChoices = (list?.models?.map { it.first } ?: cached).map { it to it },
+            modelsLoading = list?.loading == true,
+            modelsError = list?.error,
+            onLoadModels = entry?.let { e -> { typed -> vm.loadCustomModels(e.id, typed) } },
+            entryKey = entry?.id,
+            // A cached list opens on what the server last said; the button is how it is asked again.
+            autoLoadModels = false,
+            testing = tested?.running == true,
+            testResult = tested?.line { context.getString(UiR.string.key_test_ok, it) },
+            testFailed = tested?.error != null,
+            onTest = entry?.let { e -> { typed, model -> vm.testCustomEntry(e.id, typed, model) } },
         )
     }
     if (sheets.customOrder) CustomOrderSheet(vm, s, onDismiss = { sheets.customOrder = false })

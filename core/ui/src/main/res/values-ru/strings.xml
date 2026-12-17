@@ -149,11 +149,18 @@
     </plurals>
     <string name="key_models_hint">Список моделей загружается по вашему ключу</string>
     <string name="key_refresh">Обновить список</string>
+    <string name="key_gemini_compat_note">Gemini через совместимую с OpenAI конечную точку.</string>
+    <string name="key_model_needed">Сначала укажите id модели</string>
+    <string name="key_test_note">Проверка отправляет один небольшой запрос и тратит несколько токенов.</string>
+    <string name="key_test_ok">Работает, за %1$s</string>
+    <string name="key_test_running">Проверяем…</string>
+    <string name="key_test">Проверить</string>
     <string name="key_note">Хранится в зашифрованном виде на этом устройстве. Запросы с этим ключом идут напрямую в %1$s — Panelglass никогда не видит и не хранит ваш трафик.</string>
     <string name="key_remove">Удалить ключ</string>
     <string name="key_models_error_key">Введите действительный ключ, чтобы увидеть модели</string>
     <string name="key_models_error_network">Не удалось подключиться к %1$s, чтобы получить модели</string>
     <string name="key_models_error">Не удалось получить список моделей</string>
+    <string name="key_models_empty">Сервер не вернул ни одной модели</string>
 
     <string name="settings_title">Настройки</string>
     <string name="settings_translation_model">Модель перевода</string>

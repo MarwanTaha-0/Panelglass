@@ -212,6 +212,11 @@ data class Settings(
     val customSelectedId: String? = null,
     /** Whether a key that fails hands over to the next one in his order. Off: he picks the key and a failure changes nothing. */
     val autoSwitchCustomKeys: Boolean = false,
+    /**
+     * The last model list each of his entries answered with, by entry id: the sheet opens on what it knows and asks the
+     * server again only when he taps Refresh. A cache, never a source of truth.
+     */
+    val customModels: Map<String, List<String>> = emptyMap(),
 ) {
     /** The Custom AI entry the app translates with: the selected one, else the head of his order. */
     fun customKeyInUse(): CustomAiEntry? =

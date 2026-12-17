@@ -634,6 +634,123 @@ class SettingsStorageScreenshotTest {
         capture(name)
     }
 
+
+    // ---- Custom AI's key sheet: the list, the empty line, the address, the test ------------------
+
+    /**
+     * The sheet as it opens for one of his entries, with the list its server last answered with: the model in the field,
+     * how many the server offers, and the Refresh and Test actions.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theCustomKeySheetWithAListIsDrawnInArabic() = keySheet("custom-sheet-list-ar") { card(models = sampleModels) }
+
+    /** The same sheet in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theCustomKeySheetWithAListIsDrawnInEnglish() = keySheet("custom-sheet-list-en") { card(models = sampleModels) }
+
+    /** A server that answered without a list: the field stays free text and one line says why the list is empty. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theCustomKeySheetWithNoListIsDrawnInArabic() =
+        keySheet("custom-sheet-empty-ar") { card(models = emptyList(), error = "لم يُرجع هذا الخادم أي طراز") }
+
+    /** The same state in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theCustomKeySheetWithNoListIsDrawnInEnglish() =
+        keySheet("custom-sheet-empty-en") { card(models = emptyList(), error = "This server returned no models") }
+
+    /** The address in the field, whole: the defect he saw was "tps://api.openai.com/v1", the h outside the field. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theCustomKeySheetAddressIsWholeInArabic() = keySheet("custom-sheet-address-ar") {
+        card(models = sampleModels, baseUrl = "https://api.openai.com/v1")
+    }
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theCustomKeySheetAddressIsWholeInEnglish() = keySheet("custom-sheet-address-en") {
+        card(models = sampleModels, baseUrl = "https://api.openai.com/v1")
+    }
+
+    /** The test call in its three states: running, failed with the ring's own sentence, and working with its time. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theCustomKeySheetTestStatesAreDrawnInArabic() {
+        keySheet("custom-sheet-test-running-ar") { card(models = sampleModels, testing = true) }
+        keySheet("custom-sheet-test-failed-ar") {
+            card(models = sampleModels, testResult = "Custom AI 1 يحتاج إلى مفتاح", testFailed = true)
+        }
+        keySheet("custom-sheet-test-ok-ar") { card(models = sampleModels, testResult = "يعمل، في 1.2 s") }
+    }
+
+    /** The same three states in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theCustomKeySheetTestStatesAreDrawnInEnglish() {
+        keySheet("custom-sheet-test-running-en") { card(models = sampleModels, testing = true) }
+        keySheet("custom-sheet-test-failed-en") {
+            card(models = sampleModels, testResult = "Custom AI 1 needs an API key", testFailed = true)
+        }
+        keySheet("custom-sheet-test-ok-en") { card(models = sampleModels, testResult = "Works, in 1.2 s") }
+    }
+
+    private val sampleModels = listOf("gpt-4.1-mini", "gpt-4.1", "gpt-4o-mini", "o4-mini")
+
+    /** The sheet's card, drawn inside the screen so a capture can reach it: a dialog is a window of its own. */
+    @Composable
+    private fun card(
+        models: List<String>,
+        error: String? = null,
+        baseUrl: String = "https://api.openai.com/v1",
+        testing: Boolean = false,
+        testResult: String? = null,
+        testFailed: Boolean = false,
+    ) {
+        com.smnexstudio.panelglass.core.ui.ApiKeyCard(
+            engine = EngineId.CUSTOM,
+            hasKey = true,
+            currentModel = models.firstOrNull().orEmpty(),
+            onSave = { _, _, _ -> },
+            onRemove = {},
+            onDismiss = {},
+            modelChoices = models.map { it to it },
+            modelsLoading = false,
+            modelsError = error,
+            onLoadModels = {},
+            currentBaseUrl = baseUrl,
+            entryKey = "c1",
+            autoLoadModels = false,
+            testing = testing,
+            testResult = testResult,
+            testFailed = testFailed,
+            onTest = { _, _ -> },
+        )
+    }
+
+    private fun keySheet(name: String, content: @Composable () -> Unit) {
+        rig = SettingsRig(ApplicationProvider.getApplicationContext())
+        rig.vm()
+        compose.setContent {
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    Box(
+                        Modifier.fillMaxSize().themeBackground(AppTheme.DEFAULT).padding(6.dp),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        Column(Modifier.fillMaxWidth().verticalScroll(ScrollState(0))) { content() }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        capture(name)
+    }
+
     private fun capture(name: String) {
         val dir = File("build/screenshots").apply { mkdirs() }
         runCatching {

@@ -188,11 +188,18 @@
     </plurals>
     <string name="key_models_hint">Model list loads from your key</string>
     <string name="key_refresh">Refresh list</string>
+    <string name="key_gemini_compat_note">Gemini through its OpenAI-compatible endpoint.</string>
+    <string name="key_model_needed">Type a model id first</string>
+    <string name="key_test_note">Test sends one small request and uses a few tokens.</string>
+    <string name="key_test_ok">Works, in %1$s</string>
+    <string name="key_test_running">Testing…</string>
+    <string name="key_test">Test</string>
     <string name="key_note">Stored encrypted on this device. Requests using this key go straight to %1$s — Panelglass never sees or stores your traffic.</string>
     <string name="key_remove">Remove key</string>
     <string name="key_models_error_key">Enter a valid key to list models</string>
     <string name="key_models_error_network">Could not reach %1$s to list models</string>
     <string name="key_models_error">Could not list models</string>
+    <string name="key_models_empty">This server returned no models</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>

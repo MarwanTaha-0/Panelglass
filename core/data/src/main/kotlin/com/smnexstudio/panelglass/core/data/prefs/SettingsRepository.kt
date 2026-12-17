@@ -85,6 +85,7 @@ private val ENGINE_SPLIT_DONE = booleanPreferencesKey("engineSplitDone")
 
 /** The single Custom AI of an older version has been written as the first entry of the list, once per install. */
 private val CUSTOM_KEYS_MIGRATED = booleanPreferencesKey("customKeysMigrated")
+private val CUSTOM_MODEL_LISTS = stringPreferencesKey("customModelLists")
 
 /** The pauses between two pages of a batch that Settings › Studio offers, in seconds; 0 is off. */
 val STUDIO_PAGE_GAP_SECONDS = 0..180
@@ -216,6 +217,7 @@ class SettingsRepository @Inject constructor(
         val customBaseUrl = reg(stringPreferencesKey("customBaseUrl"))
         /** His own OpenAI-compatible servers, in his order, as JSON: the "Custom AI" engine's entries. */
         val customKeys = reg(stringPreferencesKey("customKeys"))
+        val customModelLists = reg(stringPreferencesKey("customModelLists"))
         /** Which entry the app translates with; absent means the head of the order. */
         val customSelectedId = reg(stringPreferencesKey("customSelectedId"))
         /** Whether a key that fails hands over to the next one in his order. */
@@ -291,6 +293,7 @@ class SettingsRepository @Inject constructor(
             downloadWifiOnly = p[K.downloadWifiOnly] ?: d.downloadWifiOnly,
             customBaseUrl = p[K.customBaseUrl] ?: d.customBaseUrl,
             customKeys = customKeysOf(p[K.customKeys]),
+            customModels = customModelsOf(p[K.customModelLists]),
             customSelectedId = p[K.customSelectedId]?.takeIf { it.isNotBlank() },
             autoSwitchCustomKeys = p[K.autoSwitchCustom] ?: d.autoSwitchCustomKeys,
         )
@@ -300,6 +303,13 @@ class SettingsRepository @Inject constructor(
      * The entries as stored, or none when the write cannot be read (an older or corrupt value): an unreadable list must
      * not take the app down, and the engine falls back to the single address an older version left behind.
      */
+    /** The last model list each entry answered with; a value this version cannot read is no list, never a crash. */
+    private fun customModelsOf(raw: String?): Map<String, List<String>> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching { customModelListsJson.decodeFromString<Map<String, List<String>>>(raw) }
+            .getOrDefault(emptyMap())
+    }
+
     private fun customKeysOf(raw: String?): List<CustomAiEntry> {
         if (raw.isNullOrBlank()) return emptyList()
         return runCatching { customKeysJson.decodeFromString<List<CustomAiEntry>>(raw) }
@@ -949,6 +959,30 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    /**
+     * Remembers the models one entry answered with, so its sheet opens on the list it last saw.
+     *
+     * Only the ids are kept: no key, no reply body, nothing a server said beyond the names it offers. An empty list is
+     * stored as nothing at all, so a server that has no list is asked again next time rather than remembered as empty.
+     */
+    suspend fun setCustomModelList(entryId: String, models: List<String>) {
+        if (entryId.isBlank()) return
+        dataStore.edit { p ->
+            val all = customModelsOf(p[K.customModelLists]).toMutableMap()
+            if (models.isEmpty()) all.remove(entryId) else all[entryId] = models.take(CustomAiEntry.MAX_MODELS)
+            if (all.isEmpty()) p.remove(K.customModelLists) else p[K.customModelLists] = customModelListsJson.encodeToString(all)
+        }
+    }
+
+    /** Forgets one entry's list, for a delete: nothing about an entry outlives the entry. */
+    suspend fun forgetCustomModelList(entryId: String) {
+        dataStore.edit { p ->
+            val all = customModelsOf(p[K.customModelLists]).toMutableMap()
+            if (all.remove(entryId) == null) return@edit
+            if (all.isEmpty()) p.remove(K.customModelLists) else p[K.customModelLists] = customModelListsJson.encodeToString(all)
+        }
+    }
+
     /** Which entry the app translates with; null puts it back at the head of his order. */
     suspend fun setCustomSelectedKey(id: String?) {
         dataStore.edit { p ->
@@ -1059,6 +1093,7 @@ class SettingsRepository @Inject constructor(
 
     /** His own servers, written and read as JSON under one key: the order is the array's order. */
     private val customKeysJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val customModelListsJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     /** The list of picks a restore could not use, written and read as JSON under its own key. */
     private val pendingFontsJson = Json { ignoreUnknownKeys = true }
@@ -1115,6 +1150,7 @@ class SettingsRepository @Inject constructor(
             "engineId" to "the one engine the app had before it was split in two; read only while the reader's and the batch's choice are unset, then migrated into them",
             "bubbleFont" to "the font name from before the Studio's fonts; read only while the reader's font is unset, and it names a font this phone has",
             "prefetchChecks" to "what this phone's pages answered when they were checked for prepare-ahead: evidence, not a preference",
+            "customModelLists" to "the last model list each of his own Custom AI servers answered with: a cache the sheet opens on, fetched again on demand and never a source of truth",
             "blockListUpdatedAt" to "when the block lists were last fetched; bookkeeping",
             "automaticPacksDone" to "a one-time first-run flag for the language packs",
             "automaticModelsDone" to "a one-time first-run flag for the models",

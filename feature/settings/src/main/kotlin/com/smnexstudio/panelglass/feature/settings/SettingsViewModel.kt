@@ -32,6 +32,7 @@ import com.smnexstudio.panelglass.core.engine.EngineResolution
 import com.smnexstudio.panelglass.core.engine.llm.GeminiEngine
 import com.smnexstudio.panelglass.core.render.StudioFonts
 import com.smnexstudio.panelglass.core.ui.message
+import com.smnexstudio.panelglass.core.ui.reasonFor
 import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.model.ModelState
 import com.smnexstudio.panelglass.core.model.SfxMode
@@ -52,6 +53,7 @@ import com.smnexstudio.panelglass.core.model.FontId
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.NetworkKind
+import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.CustomEndpoint
 import com.smnexstudio.panelglass.core.model.EngineId
@@ -216,6 +218,17 @@ enum class BrowsingWipe { IDLE, RUNNING, CLEARED, PARTIAL }
 internal const val TRY_TIMEOUT_MS = 45_000L
 
 /** The model dropdown's content for the key sheet: the key's own model list, fetched on demand. */
+/** One of his entries' test call, as its sheet shows it. */
+data class CustomTestState(val running: Boolean = false, val ms: Long? = null, val error: String? = null) {
+    /** "Works in 1.2 s", in the sheet's own words, or the failure's sentence. */
+    fun line(ok: (String) -> String): String? = when {
+        running -> null
+        error != null -> error
+        ms != null -> ok(String.format(java.util.Locale.US, "%.1f s", ms / 1000.0))
+        else -> null
+    }
+}
+
 data class ModelChoices(
     val loading: Boolean = false,
     val models: List<Pair<String, String>> = emptyList(),
@@ -228,6 +241,7 @@ class SettingsViewModel @Inject constructor(
     private val history: HistoryRepository,
     private val registry: EngineRegistry,
     private val gemini: GeminiEngine,
+    private val custom: CustomOpenAiEngine,
     @ApplicationContext private val context: Context,
     private val modelStores: ModelStores,
     private val packStore: LanguagePackStore,
@@ -1022,6 +1036,8 @@ class SettingsViewModel @Inject constructor(
             val successor = s.customSuccessor(id)
             repo.setCustomKeys(s.customKeys.filterNot { it.id == id })
             registry.deleteCustomKey(id)
+            // Nothing about an entry outlives it, its cached model list included.
+            repo.forgetCustomModelList(id)
             if (wasInUse && successor != null) repo.setCustomSelectedKey(successor.id)
         }
     }
@@ -1042,6 +1058,101 @@ class SettingsViewModel @Inject constructor(
     /** Picks the entry the app translates with. Only reachable with auto-switch off: on, the pointer follows the order. */
     fun selectCustomEntry(id: String) {
         viewModelScope.launch { repo.setCustomSelectedKey(id) }
+    }
+
+    /**
+     * Each entry's model list as its sheet shows it, by entry id: the list its server last answered with, or the reason
+     * the list is empty. Kept beside the cached ids so the sheet opens on what it knows without asking again.
+     */
+    private val _customModels = MutableStateFlow<Map<String, ModelChoices>>(emptyMap())
+    val customModels: StateFlow<Map<String, ModelChoices>> = _customModels
+
+    private var customModelsJob: Job? = null
+
+    /**
+     * Asks one entry's own server for its model list, with the key typed in the sheet or the one saved for that entry.
+     *
+     * The address is the entry's saved one and nothing else: his key goes to the server he saved it for, never to an
+     * address that was only typed. A failure leaves the field free text and says in one line why the list is empty;
+     * saving the entry never waits for this.
+     */
+    fun loadCustomModels(entryId: String, typedKey: String?) {
+        val entry = settings.value.customKeys.firstOrNull { it.id == entryId } ?: return
+        customModelsJob?.cancel()
+        customModelsJob = viewModelScope.launch {
+            _customModels.update { it + (entryId to ModelChoices(loading = true)) }
+            val key = typedKey?.trim()?.takeIf { it.isNotEmpty() } ?: registry.customKey(entryId)
+            if (key == null) {
+                _customModels.update { it + (entryId to ModelChoices(error = context.getString(UiR.string.key_models_error_key))) }
+                return@launch
+            }
+            val next = try {
+                val ids = custom.listModels(entry, key)
+                if (ids.isEmpty()) {
+                    ModelChoices(error = context.getString(UiR.string.key_models_empty))
+                } else {
+                    // Only the ids are kept, so the next time the sheet opens the list is already there.
+                    repo.setCustomModelList(entryId, ids)
+                    ModelChoices(models = ids.map { it to it })
+                }
+            } catch (e: EngineException) {
+                ModelChoices(error = modelsError(e.failure))
+            }
+            _customModels.update { it + (entryId to next) }
+        }
+    }
+
+    /**
+     * One entry's test call as its sheet shows it: running, the time it took, or why it failed.
+     */
+    private val _customTest = MutableStateFlow<Map<String, CustomTestState>>(emptyMap())
+    val customTest: StateFlow<Map<String, CustomTestState>> = _customTest
+
+    private var customTestJob: Job? = null
+
+    /**
+     * Asks the entry's own server, with the key as it stands in the sheet, whether that key and model answer.
+     *
+     * One small request through the entry's own address and nothing else: it saves nothing, moves no pointer and
+     * switches no key, and the failure it reports is worded by the same function the ring's per-key lines use, so the
+     * two can never say different things about the same failure. A second tap while one is in flight is ignored.
+     */
+    fun testCustomEntry(entryId: String, typedKey: String?, model: String?) {
+        val entry = settings.value.customKeys.firstOrNull { it.id == entryId } ?: return
+        if (_customTest.value[entryId]?.running == true) return
+        customTestJob = viewModelScope.launch {
+            _customTest.update { it + (entryId to CustomTestState(running = true)) }
+            val key = typedKey?.trim()?.takeIf { it.isNotEmpty() } ?: registry.customKey(entryId)
+            val chosen = model?.trim()?.takeIf { it.isNotEmpty() } ?: entry.model
+            val label = CustomAiEntry.label(settings.value.customKeyIndex(entryId))
+            val next = when {
+                key == null -> CustomTestState(error = context.getString(UiR.string.key_models_error_key))
+                chosen.isBlank() -> CustomTestState(error = context.getString(UiR.string.key_model_needed))
+                else -> try {
+                    CustomTestState(ms = custom.testModel(entry, key, chosen))
+                } catch (e: EngineException) {
+                    CustomTestState(error = e.failure.reasonFor(context, label, { it.joinToString() }))
+                }
+            }
+            _customTest.update { it + (entryId to next) }
+        }
+    }
+
+    /** The one line a sheet says when a model list could not be had, in the UI's language. */
+    private fun modelsError(failure: EngineFailure): String = when (failure) {
+        is EngineFailure.MissingKey -> context.getString(UiR.string.key_models_error_key)
+        is EngineFailure.Network -> if (failure.kind == NetworkKind.UNREACHABLE) {
+            context.getString(UiR.string.key_models_error_network, EngineId.CUSTOM.displayName)
+        } else {
+            failure.message(context, { it.joinToString() })
+        }
+        // A server with no list at all says so plainly; every other reason is worded as the rest of the app words it.
+        is EngineFailure.Unavailable -> if (failure.reason.startsWith("This server has no model list")) {
+            context.getString(UiR.string.key_models_empty)
+        } else {
+            failure.message(context, { it.joinToString() })
+        }
+        else -> context.getString(UiR.string.key_models_error)
     }
 
     /** Forgets one entry's key and keeps the entry: his address and model stay, the row says it has no key. */

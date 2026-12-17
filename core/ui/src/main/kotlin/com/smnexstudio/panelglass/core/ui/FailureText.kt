@@ -67,9 +67,17 @@ private const val KEY_LINES = 6
  * How one of his keys failed, in a few words: the label he reads stands where an engine's name would, so a line says
  * "Custom AI 3 quota exhausted" and nothing has to be guessed from the key that happened to be first.
  */
-private fun keyReason(context: Context, trouble: KeyTrouble, packNames: (List<String>) -> String): String {
-    val label = trouble.label
-    return when (val failure = trouble.failure) {
+private fun keyReason(context: Context, trouble: KeyTrouble, packNames: (List<String>) -> String): String =
+    trouble.failure.reasonFor(context, trouble.label, packNames)
+
+/**
+ * How one of his keys failed, in a few words, with the label he reads standing where an engine's name would.
+ *
+ * Public because the Custom AI sheet words its own failures with it: a test call and the ring's per-key lines then say
+ * the same thing about the same failure, and cannot drift apart.
+ */
+fun EngineFailure.reasonFor(context: Context, label: String, packNames: (List<String>) -> String): String =
+    when (val failure = this) {
         is EngineFailure.MissingKey -> context.getString(R.string.error_needs_key, label)
         is EngineFailure.QuotaExceeded -> context.getString(R.string.error_quota, label)
         is EngineFailure.RateLimited -> context.getString(R.string.error_limited_short, label)
@@ -93,7 +101,6 @@ private fun keyReason(context: Context, trouble: KeyTrouble, packNames: (List<St
             }
         is EngineFailure.CustomKeysExhausted -> context.getString(R.string.error_all_custom_keys)
     }
-}
 
 private const val TAG = "EngineFailure"
 

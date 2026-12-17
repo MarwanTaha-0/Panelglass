@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import com.smnexstudio.panelglass.core.model.CustomProvider
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.selection.selectableGroup
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -99,14 +101,21 @@ fun StickerCard(content: @Composable () -> Unit) {
 /** A model smaller than this is warned about: it is unlikely to follow the translation format. */
 private const val SMALL_MODEL_BILLIONS = 2.0
 
+/**
+ * The key sheet's card, without the window around it.
+ *
+ * Drawn on its own for the same reason [StickerCard] is: a dialog is a window of its own, and a capture taken in a test
+ * reaches only the activity's window, so a frame of the dialog itself came out blank. [ApiKeyDialog] is the window.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ApiKeyDialog(
+fun ApiKeyCard(
     engine: EngineId,
     hasKey: Boolean,
     currentModel: String,
     onSave: (key: String?, model: String?, baseUrl: String?) -> Unit,
     onRemove: (() -> Unit)?,
+    /** Closes the sheet: the card's own buttons call it, and the window around the card is the caller's. */
     onDismiss: () -> Unit,
     /** (id, display name) pairs for the model dropdown; empty leaves the field as plain text. */
     modelChoices: List<Pair<String, String>> = emptyList(),
@@ -116,18 +125,30 @@ fun ApiKeyDialog(
     onLoadModels: ((typedKey: String?) -> Unit)? = null,
     /** The server's address, for the "Custom AI" engine; null for every other engine. */
     currentBaseUrl: String = "",
+    /** Which of the user's Custom AI entries this sheet is for, so one entry's typed values never carry to another. */
+    entryKey: String? = null,
+    /** Whether the list is asked for as the sheet opens; a Custom AI entry opens on the list it last answered with. */
+    autoLoadModels: Boolean = true,
+    /** Whether a test call is in flight; the button is not offered while it is, so a second tap cannot double it. */
+    testing: Boolean = false,
+    /** What the test said: works and how long it took, or why it failed. Null until one has run. */
+    testResult: String? = null,
+    /** Whether [testResult] is a failure, so it is drawn as one. */
+    testFailed: Boolean = false,
+    /** Asks the entry's own server whether the key and model in the fields answer. Null: no test offered. */
+    onTest: ((typedKey: String?, model: String?) -> Unit)? = null,
 ) {
-    var key by remember(engine) { mutableStateOf("") }
-    var model by remember(engine) { mutableStateOf(currentModel) }
+    var key by remember(engine, entryKey) { mutableStateOf("") }
+    var model by remember(engine, entryKey) { mutableStateOf(currentModel) }
     // Custom AI: the provider is read from the saved address; a sheet with none saved starts on the default preset.
     val startProvider = if (currentBaseUrl.isBlank()) CustomProvider.DEFAULT else CustomProvider.of(currentBaseUrl)
-    var provider by remember(engine) { mutableStateOf(startProvider) }
-    var baseUrl by remember(engine) { mutableStateOf(if (startProvider.isPreset) startProvider.baseUrl else currentBaseUrl) }
-    var menuOpen by remember(engine) { mutableStateOf(false) }
+    var provider by remember(engine, entryKey) { mutableStateOf(startProvider) }
+    var baseUrl by remember(engine, entryKey) { mutableStateOf(if (startProvider.isPreset) startProvider.baseUrl else currentBaseUrl) }
+    var menuOpen by remember(engine, entryKey) { mutableStateOf(false) }
     // (saved host, new host) while the sheet asks whether the saved key may go to the new server.
-    var hostPrompt by remember(engine) { mutableStateOf<Pair<String, String>?>(null) }
+    var hostPrompt by remember(engine, entryKey) { mutableStateOf<Pair<String, String>?>(null) }
     val keyFocus = remember { FocusRequester() }
-    LaunchedEffect(engine) { if (hasKey) onLoadModels?.invoke(null) }
+    LaunchedEffect(engine, entryKey) { if (autoLoadModels && hasKey) onLoadModels?.invoke(null) }
     val wantsBaseUrl = engine == EngineId.CUSTOM
     val canSave = apiKeyCanSave(engine, hasKey, key, model, baseUrl)
     val fieldColors = OutlinedTextFieldDefaults.colors(
@@ -135,7 +156,7 @@ fun ApiKeyDialog(
         focusedTextColor = Tokens.Ink, unfocusedTextColor = Tokens.Ink, cursorColor = Tokens.Ink,
         focusedPlaceholderColor = Tokens.MutedText, unfocusedPlaceholderColor = Tokens.MutedText,
     )
-    StickerDialog(onDismiss) {
+    StickerCard {
         Text(
             numberedString(R.string.key_title, engine.uiName()), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
@@ -178,6 +199,9 @@ fun ApiKeyDialog(
                     },
                     label = { Text(stringResource(R.string.key_model)) },
                     singleLine = true,
+                    // A model id is a left-to-right token. In a right-to-left layout the field scrolled to its end, so
+                    // the id read backwards and its first characters fell outside the field.
+                    textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr, textAlign = TextAlign.Start),
                     trailingIcon = if (modelChoices.isNotEmpty()) ({ ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuOpen) }) else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
                     shape = RoundedCornerShape(14.dp), colors = fieldColors,
@@ -213,6 +237,24 @@ fun ApiKeyDialog(
                     )
                 }
             }
+            if (onTest != null) {
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        when {
+                            testing -> stringResource(R.string.key_test_running)
+                            testResult != null -> testResult
+                            else -> stringResource(R.string.key_test_note)
+                        },
+                        fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp,
+                        color = if (testFailed && !testing) Tokens.ErrorText else Tokens.MutedText,
+                        modifier = Modifier.weight(1f),
+                    )
+                    // Not offered while a test is in flight: one request at a time, and no way to send a second by tapping.
+                    if (!testing) TextAction(stringResource(R.string.key_test), Tokens.AccentText) {
+                        onTest(key.trim().ifEmpty { null }, model.trim())
+                    }
+                }
+            }
             if (onLoadModels != null) {
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -239,6 +281,9 @@ fun ApiKeyDialog(
                 label = { Text(stringResource(R.string.key_base_url)) },
                 leadingIcon = if (provider.isPreset) ({ Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(18.dp)) }) else null,
                 singleLine = true,
+                // An address is left to right: in a right-to-left layout the field scrolled to its end and showed
+                // "tps://api.openai.com/v1", with the leading h outside it.
+                textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr, textAlign = TextAlign.Start),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -251,7 +296,8 @@ fun ApiKeyDialog(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                if (provider.isPreset) stringResource(R.string.key_base_url_set_by, provider.displayName)
+                if (provider == CustomProvider.GEMINI) stringResource(R.string.key_gemini_compat_note)
+                else if (provider.isPreset) stringResource(R.string.key_base_url_set_by, provider.displayName)
                 else stringResource(R.string.key_base_url_note),
                 fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp, color = Tokens.MutedText,
             )
@@ -296,6 +342,43 @@ fun ApiKeyDialog(
                 })
             }
         }
+    }
+}
+
+/**
+ * The key sheet as a dialog: [ApiKeyCard] inside the app's sticker window. Every argument is the card's, and
+ * [onDismiss] closes the window.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ApiKeyDialog(
+    engine: EngineId,
+    hasKey: Boolean,
+    currentModel: String,
+    onSave: (key: String?, model: String?, baseUrl: String?) -> Unit,
+    onRemove: (() -> Unit)?,
+    onDismiss: () -> Unit,
+    modelChoices: List<Pair<String, String>> = emptyList(),
+    modelsLoading: Boolean = false,
+    modelsError: String? = null,
+    onLoadModels: ((typedKey: String?) -> Unit)? = null,
+    currentBaseUrl: String = "",
+    entryKey: String? = null,
+    autoLoadModels: Boolean = true,
+    testing: Boolean = false,
+    testResult: String? = null,
+    testFailed: Boolean = false,
+    onTest: ((typedKey: String?, model: String?) -> Unit)? = null,
+) {
+    StickerDialog(onDismiss) {
+        ApiKeyCard(
+            engine = engine, hasKey = hasKey, currentModel = currentModel, onSave = onSave, onRemove = onRemove,
+            onDismiss = onDismiss,
+            modelChoices = modelChoices, modelsLoading = modelsLoading, modelsError = modelsError,
+            onLoadModels = onLoadModels, currentBaseUrl = currentBaseUrl, entryKey = entryKey,
+            autoLoadModels = autoLoadModels, testing = testing, testResult = testResult, testFailed = testFailed,
+            onTest = onTest,
+        )
     }
 }
 

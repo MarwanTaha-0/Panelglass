@@ -137,11 +137,18 @@
     </plurals>
     <string name="key_models_hint">モデルの一覧はキーから読み込まれます</string>
     <string name="key_refresh">一覧を更新</string>
+    <string name="key_gemini_compat_note">OpenAI 互換エンドポイント経由の Gemini です。</string>
+    <string name="key_model_needed">先にモデル ID を入力してください</string>
+    <string name="key_test_note">テストは小さなリクエストを 1 回送り、少数のトークンを使います。</string>
+    <string name="key_test_ok">%1$s で応答しました</string>
+    <string name="key_test_running">テスト中…</string>
+    <string name="key_test">テスト</string>
     <string name="key_note">この端末に暗号化して保存されます。このキーを使うリクエストは %1$s に直接送られ、Panelglass が通信内容を見たり保存したりすることはありません。</string>
     <string name="key_remove">キーを削除</string>
     <string name="key_models_error_key">モデルを表示するには有効なキーを入力してください</string>
     <string name="key_models_error_network">%1$s に接続できず、モデルを取得できませんでした</string>
     <string name="key_models_error">モデルの一覧を取得できませんでした</string>
+    <string name="key_models_empty">このサーバーはモデルを返しませんでした</string>
 
     <string name="settings_title">設定</string>
     <string name="settings_translation_model">翻訳モデル</string>

@@ -137,11 +137,18 @@
     </plurals>
     <string name="key_models_hint">Daftar model dimuat dari kunci Anda</string>
     <string name="key_refresh">Muat ulang daftar</string>
+    <string name="key_gemini_compat_note">Gemini lewat endpoint yang kompatibel dengan OpenAI.</string>
+    <string name="key_model_needed">Tulis id model dulu</string>
+    <string name="key_test_note">Uji mengirim satu permintaan kecil dan memakai sedikit token.</string>
+    <string name="key_test_ok">Berhasil, dalam %1$s</string>
+    <string name="key_test_running">Menguji…</string>
+    <string name="key_test">Uji</string>
     <string name="key_note">Disimpan terenkripsi di perangkat ini. Permintaan dengan kunci ini langsung dikirim ke %1$s — Panelglass tidak pernah melihat atau menyimpan lalu lintas Anda.</string>
     <string name="key_remove">Hapus kunci</string>
     <string name="key_models_error_key">Masukkan kunci yang valid untuk melihat daftar model</string>
     <string name="key_models_error_network">Tidak dapat menghubungi %1$s untuk melihat daftar model</string>
     <string name="key_models_error">Tidak dapat memuat daftar model</string>
+    <string name="key_models_empty">Server ini tidak mengembalikan model apa pun</string>
 
     <string name="settings_title">Setelan</string>
     <string name="settings_translation_model">Model terjemahan</string>

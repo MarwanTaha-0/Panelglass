@@ -14,6 +14,12 @@ enum class CustomProvider(val displayName: String, val baseUrl: String, val mode
     GPT("GPT", "https://api.openai.com/v1", "gpt-4o-mini"),
     CLAUDE("Claude", "https://api.anthropic.com/v1", "claude-sonnet-5-5"),
     OPENROUTER("OpenRouter", "https://openrouter.ai/api/v1", "provider/model-name"),
+    /**
+     * Gemini through its OpenAI-compatible endpoint, so a Gemini key can live in his own list and get the ordering and
+     * the auto-switch. Google documents the address, the Bearer key and `GET /models` for this layer
+     * (https://ai.google.dev/gemini-api/docs/openai). The direct Gemini row above is untouched.
+     */
+    GEMINI("Gemini", "https://generativelanguage.googleapis.com/v1beta/openai/", "gemini-3.6-flash"),
     CUSTOM("", "", "provider/model-name");
 
     /** False for [CUSTOM], whose address the user types. */

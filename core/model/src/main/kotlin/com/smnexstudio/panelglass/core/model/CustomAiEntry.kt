@@ -18,6 +18,9 @@ data class CustomAiEntry(
         /** How many of his own keys the Custom AI engine may hold. */
         const val MAX = 30
 
+        /** How many model ids one entry's list keeps: a server with hundreds still gives a dropdown you can use. */
+        const val MAX_MODELS = 500
+
         /** The id the single Custom AI of an older version becomes. */
         const val FIRST_ID = "c1"
 

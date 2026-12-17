@@ -137,11 +137,18 @@
     </plurals>
     <string name="key_models_hint">Danh sách mô hình được tải từ khóa của bạn</string>
     <string name="key_refresh">Làm mới danh sách</string>
+    <string name="key_gemini_compat_note">Gemini qua điểm cuối tương thích OpenAI.</string>
+    <string name="key_model_needed">Nhập id mô hình trước</string>
+    <string name="key_test_note">Kiểm tra gửi một yêu cầu nhỏ và dùng vài token.</string>
+    <string name="key_test_ok">Hoạt động, trong %1$s</string>
+    <string name="key_test_running">Đang kiểm tra…</string>
+    <string name="key_test">Kiểm tra</string>
     <string name="key_note">Được lưu mã hóa trên thiết bị này. Các yêu cầu dùng khóa này được gửi thẳng tới %1$s — Panelglass không bao giờ xem hay lưu lưu lượng của bạn.</string>
     <string name="key_remove">Xóa khóa</string>
     <string name="key_models_error_key">Nhập khóa hợp lệ để xem danh sách mô hình</string>
     <string name="key_models_error_network">Không thể kết nối tới %1$s để lấy danh sách mô hình</string>
     <string name="key_models_error">Không thể lấy danh sách mô hình</string>
+    <string name="key_models_empty">Máy chủ này không trả về mô hình nào</string>
 
     <string name="settings_title">Cài đặt</string>
     <string name="settings_translation_model">Mô hình dịch</string>

@@ -141,11 +141,18 @@
     </plurals>
     <string name="key_models_hint">Die Modellliste wird über deinen Schlüssel geladen</string>
     <string name="key_refresh">Liste aktualisieren</string>
+    <string name="key_gemini_compat_note">Gemini über seinen OpenAI-kompatiblen Endpunkt.</string>
+    <string name="key_model_needed">Zuerst eine Modell-ID eingeben</string>
+    <string name="key_test_note">Der Test sendet eine kleine Anfrage und verbraucht einige Token.</string>
+    <string name="key_test_ok">Funktioniert, in %1$s</string>
+    <string name="key_test_running">Wird getestet…</string>
+    <string name="key_test">Testen</string>
     <string name="key_note">Verschlüsselt auf diesem Gerät gespeichert. Anfragen mit diesem Schlüssel gehen direkt an %1$s – Panelglass sieht oder speichert deinen Datenverkehr nie.</string>
     <string name="key_remove">Schlüssel entfernen</string>
     <string name="key_models_error_key">Gib einen gültigen Schlüssel ein, um Modelle anzuzeigen</string>
     <string name="key_models_error_network">%1$s nicht erreichbar, Modelle konnten nicht geladen werden</string>
     <string name="key_models_error">Modelle konnten nicht geladen werden</string>
+    <string name="key_models_empty">Dieser Server hat keine Modelle zurückgegeben</string>
 
     <string name="settings_title">Einstellungen</string>
     <string name="settings_translation_model">Übersetzungsmodell</string>

@@ -141,11 +141,18 @@
     </plurals>
     <string name="key_models_hint">मॉडल की सूची आपकी कुंजी से लोड होती है</string>
     <string name="key_refresh">सूची रीफ़्रेश करें</string>
+    <string name="key_gemini_compat_note">OpenAI-संगत एंडपॉइंट से Gemini।</string>
+    <string name="key_model_needed">पहले मॉडल आईडी लिखें</string>
+    <string name="key_test_note">जाँच एक छोटा अनुरोध भेजती है और कुछ टोकन खर्च करती है।</string>
+    <string name="key_test_ok">काम करता है, %1$s में</string>
+    <string name="key_test_running">जाँच हो रही है…</string>
+    <string name="key_test">जाँचें</string>
     <string name="key_note">इस डिवाइस पर एन्क्रिप्ट करके सेव की जाती है। इस कुंजी वाले अनुरोध सीधे %1$s को जाते हैं — Panelglass आपका ट्रैफ़िक कभी नहीं देखता या सेव करता।</string>
     <string name="key_remove">कुंजी हटाएं</string>
     <string name="key_models_error_key">मॉडल देखने के लिए मान्य कुंजी डालें</string>
     <string name="key_models_error_network">मॉडल देखने के लिए %1$s से कनेक्ट नहीं हो सका</string>
     <string name="key_models_error">मॉडल की सूची नहीं मिल सकी</string>
+    <string name="key_models_empty">इस सर्वर ने कोई मॉडल नहीं लौटाया</string>
 
     <string name="settings_title">सेटिंग</string>
     <string name="settings_translation_model">अनुवाद मॉडल</string>

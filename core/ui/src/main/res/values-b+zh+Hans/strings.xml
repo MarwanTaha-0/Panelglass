@@ -137,11 +137,18 @@
     </plurals>
     <string name="key_models_hint">模型列表将通过你的密钥加载</string>
     <string name="key_refresh">刷新列表</string>
+    <string name="key_gemini_compat_note">通过兼容 OpenAI 的端点使用 Gemini。</string>
+    <string name="key_model_needed">请先填写模型 ID</string>
+    <string name="key_test_note">测试会发送一个小请求并消耗少量 token。</string>
+    <string name="key_test_ok">可用，用时 %1$s</string>
+    <string name="key_test_running">正在测试…</string>
+    <string name="key_test">测试</string>
     <string name="key_note">加密保存在此设备上。使用此密钥的请求会直接发送到 %1$s，Panelglass 不会查看或存储你的流量。</string>
     <string name="key_remove">移除密钥</string>
     <string name="key_models_error_key">请输入有效的密钥以列出模型</string>
     <string name="key_models_error_network">无法连接 %1$s，未能列出模型</string>
     <string name="key_models_error">无法列出模型</string>
+    <string name="key_models_empty">此服务器没有返回任何模型</string>
 
     <string name="settings_title">设置</string>
     <string name="settings_translation_model">翻译模型</string>

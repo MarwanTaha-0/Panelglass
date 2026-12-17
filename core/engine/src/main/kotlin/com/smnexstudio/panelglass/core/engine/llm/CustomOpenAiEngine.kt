@@ -71,6 +71,52 @@ class CustomOpenAiEngine @Inject constructor(
         }
     }
 
+    /**
+     * One small request through the entry's own address, timed, to see that the key and model answer.
+     *
+     * The smallest call the OpenAI shape allows: one user turn, a handful of output tokens. It saves nothing, moves
+     * nothing and switches nothing - it is a question, not a translation - and its failure is the same typed failure the
+     * ring decides on, so the sheet and the switch can never disagree about what a failure means. Nothing about the key
+     * or the reply is logged.
+     */
+    suspend fun testModel(entry: CustomAiEntry, key: String, model: String): Long {
+        val base = CustomEndpoint.normalize(entry.baseUrl, allowHttpForTests)
+            ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
+        if (model.isBlank()) throw EngineException(EngineFailure.Unavailable(id, "No model configured"))
+        val body = buildJsonObject {
+            put("model", s(model))
+            put("max_tokens", n(TEST_TOKENS))
+            put("messages", buildJsonArray { add(obj("role" to s("user"), "content" to s("Reply with the single word OK."))) })
+        }
+        val started = System.currentTimeMillis()
+        support.post(
+            id, base.trimEnd('/') + "/chat/completions",
+            mapOf("Authorization" to "Bearer $key", "Content-Type" to "application/json"), body,
+        )
+        return System.currentTimeMillis() - started
+    }
+
+    /**
+     * The models the entry's own server offers, from `GET {baseUrl}/models` with that entry's key.
+     *
+     * Only ever the entry's own address: the key is the user's, and it goes to the server he saved it for and nowhere
+     * else. The reply is the OpenAI shape (`{"data":[{"id": "..."}]}`); a server that answers without one has no list,
+     * which is a reason to keep typing the id by hand, not an error to hide. The list is sorted and capped so a server
+     * with hundreds of models still gives a usable dropdown, and nothing about the request or the reply is logged.
+     */
+    suspend fun listModels(entry: CustomAiEntry, key: String): List<String> {
+        val base = CustomEndpoint.normalize(entry.baseUrl, allowHttpForTests)
+            ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
+        val reply = support.get(
+            id, base.trimEnd('/') + "/models",
+            mapOf("Authorization" to "Bearer $key", "Accept" to "application/json"),
+        )
+        val data = reply.at("data") as? JsonArray
+            ?: throw EngineException(EngineFailure.Unavailable(id, "This server has no model list"))
+        return data.mapNotNull { it.at("id")?.asString()?.trim()?.takeIf { id -> id.isNotEmpty() } }
+            .distinct().sorted().take(MAX_LISTED)
+    }
+
     override suspend fun warmUp(src: Lang, tgt: Lang) {
         val base = baseUrl(settings.current()) ?: return
         lastBase = base
@@ -121,6 +167,14 @@ class CustomOpenAiEngine @Inject constructor(
             return text.ifEmpty { null }
         }
         return content.asString()
+    }
+
+    companion object {
+        /** How many model ids one entry's dropdown may hold: a server with hundreds still gives a list you can use. */
+        const val MAX_LISTED = 500
+
+        /** What a test call may write: the point is a reply, not an answer. */
+        private const val TEST_TOKENS = 8
     }
 
     /** The element at [key] of an object, or at [index] of a list. */

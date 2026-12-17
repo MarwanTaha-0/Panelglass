@@ -137,11 +137,18 @@
     </plurals>
     <string name="key_models_hint">รายการโมเดลจะโหลดจากคีย์ของคุณ</string>
     <string name="key_refresh">รีเฟรชรายการ</string>
+    <string name="key_gemini_compat_note">Gemini ผ่านปลายทางที่เข้ากันได้กับ OpenAI</string>
+    <string name="key_model_needed">พิมพ์รหัสโมเดลก่อน</string>
+    <string name="key_test_note">การทดสอบส่งคำขอเล็ก ๆ หนึ่งครั้งและใช้โทเคนเล็กน้อย</string>
+    <string name="key_test_ok">ใช้ได้ ใน %1$s</string>
+    <string name="key_test_running">กำลังทดสอบ…</string>
+    <string name="key_test">ทดสอบ</string>
     <string name="key_note">จัดเก็บแบบเข้ารหัสไว้ในอุปกรณ์นี้ คำขอที่ใช้คีย์นี้จะส่งตรงไปยัง %1$s โดย Panelglass ไม่เคยเห็นหรือจัดเก็บการรับส่งข้อมูลของคุณ</string>
     <string name="key_remove">นำคีย์ออก</string>
     <string name="key_models_error_key">ป้อนคีย์ที่ถูกต้องเพื่อดูรายการโมเดล</string>
     <string name="key_models_error_network">เชื่อมต่อ %1$s เพื่อดูรายการโมเดลไม่ได้</string>
     <string name="key_models_error">ดูรายการโมเดลไม่ได้</string>
+    <string name="key_models_empty">เซิร์ฟเวอร์นี้ไม่ได้ส่งรายการโมเดลกลับมา</string>
 
     <string name="settings_title">การตั้งค่า</string>
     <string name="settings_translation_model">โมเดลการแปล</string>

@@ -71,6 +71,9 @@ class EngineRegistry @Inject constructor(
     /** Saves the key of one of his entries. */
     suspend fun setCustomKey(entryId: String, key: String?) = keys.setCustom(entryId, key)
 
+    /** One entry's saved key, for the model list its own server answers with. */
+    suspend fun customKey(entryId: String): String? = keys.getCustom(entryId)
+
     /** Forgets one entry's key, leaving his other keys and his order alone. */
     suspend fun deleteCustomKey(entryId: String) = keys.deleteCustom(entryId)
 
