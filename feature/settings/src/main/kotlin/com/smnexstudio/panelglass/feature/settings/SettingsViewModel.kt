@@ -32,6 +32,7 @@ import com.smnexstudio.panelglass.core.engine.EngineResolution
 import com.smnexstudio.panelglass.core.engine.llm.GeminiEngine
 import com.smnexstudio.panelglass.core.render.StudioFonts
 import com.smnexstudio.panelglass.core.ui.message
+import com.smnexstudio.panelglass.core.ui.bidiIsolated
 import com.smnexstudio.panelglass.core.ui.reasonFor
 import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.model.ModelState
@@ -224,7 +225,8 @@ data class CustomTestState(val running: Boolean = false, val ms: Long? = null, v
     fun line(ok: (String) -> String): String? = when {
         running -> null
         error != null -> error
-        ms != null -> ok(String.format(java.util.Locale.US, "%.1f s", ms / 1000.0))
+        // The time is a Latin run inside a sentence that may read right to left: isolated, or Arabic shows "s 1.2".
+        ms != null -> ok(bidiIsolated(String.format(java.util.Locale.US, "%.1f s", ms / 1000.0)))
         else -> null
     }
 }

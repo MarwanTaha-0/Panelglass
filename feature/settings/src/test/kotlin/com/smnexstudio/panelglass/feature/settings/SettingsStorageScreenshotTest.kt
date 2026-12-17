@@ -706,7 +706,10 @@ class SettingsStorageScreenshotTest {
     @Test
     @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
     fun theCustomKeySheetTestOkIsDrawnInArabic() =
-        keySheet("custom-sheet-test-ok-ar") { card(models = sampleModels, testResult = "يعمل، في 1.2 s") }
+        // The time goes through the same isolation the sheet gives it: without it Arabic draws "s 1.2".
+        keySheet("custom-sheet-test-ok-ar") {
+            card(models = sampleModels, testResult = "يعمل، في " + com.smnexstudio.panelglass.core.ui.bidiIsolated("1.2 s"))
+        }
 
     /** The same in English. */
     @Test
@@ -715,6 +718,9 @@ class SettingsStorageScreenshotTest {
         keySheet("custom-sheet-test-ok-en") { card(models = sampleModels, testResult = "Works, in 1.2 s") }
 
     private val sampleModels = listOf("gpt-4.1-mini", "gpt-4.1", "gpt-4o-mini", "o4-mini")
+
+    /** What the entry has saved as its model, which the sheet shows whether or not a list was ever fetched. */
+    private val savedModel = "gpt-4.1-mini"
 
     /** The sheet's card, drawn inside the screen so a capture can reach it: a dialog is a window of its own. */
     @Composable
@@ -729,7 +735,8 @@ class SettingsStorageScreenshotTest {
         com.smnexstudio.panelglass.core.ui.ApiKeyCard(
             engine = EngineId.CUSTOM,
             hasKey = true,
-            currentModel = models.firstOrNull().orEmpty(),
+            // The entry's saved model, whatever its server's list says: an empty list never clears the field.
+            currentModel = savedModel,
             onSave = { _, _, _ -> },
             onRemove = {},
             onDismiss = {},
