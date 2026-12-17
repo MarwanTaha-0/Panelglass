@@ -135,4 +135,25 @@ class CoverPickerTest {
         )
         assertEquals(6, picker.size)
     }
+
+    /**
+     * Two catalogues number their own entries, so one number is not one cover. Shikimori 46231 and Kitsu anime 46231 are
+     * different series (checked live), and the chain asks both: a grid that identified a cover by its number alone would
+     * give the second one the first one's picture and hand the wrong cover back on a tap.
+     */
+    @Test fun oneEntryNumberInTwoCataloguesIsTwoCovers() {
+        val picker = CoverPicker()
+        val kitsu = cover("46231", "https://kitsu.invalid/46231.jpg", CoverService.KITSU)
+        val shikimori = cover("46231", "https://shikimori.invalid/46231.jpg", CoverService.SHIKIMORI)
+        assertTrue("the two covers share one key", kitsu.key != shikimori.key)
+        assertFalse("the second catalogue's cover was treated as the first's entry", picker.alreadyKnown(kitsu) || picker.alreadyKnown(shikimori))
+        assertEquals(CoverPicker.Verdict.TAKEN, picker.offer(kitsu, picture(0)).verdict)
+        assertFalse("a cover from the other catalogue was known before it was offered", picker.alreadyKnown(shikimori))
+        assertEquals(
+            "the second catalogue's cover was refused as a repeat of the first",
+            CoverPicker.Verdict.TAKEN,
+            picker.offer(shikimori, picture(1)).verdict,
+        )
+        assertEquals(2, picker.size)
+    }
 }

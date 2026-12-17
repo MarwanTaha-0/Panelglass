@@ -554,14 +554,14 @@ class MihonViewModel @Inject constructor(
                 when (offer.verdict) {
                     CoverPicker.Verdict.TAKEN -> {
                         onlineCovers.value = onlineCovers.value + cover
-                        onlineThumbs.value = onlineThumbs.value + (cover.catalogueId to thumb)
+                        onlineThumbs.value = onlineThumbs.value + (cover.key to thumb)
                     }
                     CoverPicker.Verdict.REPLACED -> {
                         val before = onlineCovers.value.getOrNull(offer.index)
                         val tiles = onlineCovers.value.toMutableList()
                         if (offer.index in tiles.indices) tiles[offer.index] = cover
                         onlineCovers.value = tiles
-                        onlineThumbs.value = onlineThumbs.value - before?.catalogueId.orEmpty() + (cover.catalogueId to thumb)
+                        onlineThumbs.value = onlineThumbs.value - before?.key.orEmpty() + (cover.key to thumb)
                     }
                     CoverPicker.Verdict.REFUSED -> Unit
                 }

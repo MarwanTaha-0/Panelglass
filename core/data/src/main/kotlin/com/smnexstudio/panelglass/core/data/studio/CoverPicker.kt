@@ -82,5 +82,5 @@ class CoverPicker(private val cap: Int = 6) {
         return bytes > than.bytes
     }
 
-    private fun entryOf(cover: OnlineCover) = "${cover.service}:${cover.catalogueId}"
+    private fun entryOf(cover: OnlineCover) = cover.key
 }

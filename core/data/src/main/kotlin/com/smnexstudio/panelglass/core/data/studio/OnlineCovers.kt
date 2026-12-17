@@ -46,6 +46,15 @@ data class OnlineCover(
      */
     val anime: Boolean = false,
 ) {
+    /**
+     * What tells this cover from every other one on the grid: the catalogue and the entry, in that order.
+     *
+     * The entry number alone is not it. Each catalogue numbers its own entries, so AniList's 151807, Kitsu's 46231 and
+     * Shikimori's 46231 are three unrelated series, and the chain asks all of them: two catalogues that happen to use
+     * one number would otherwise share a tile's picture, share its chosen state and hand the wrong cover back on a tap.
+     */
+    val key: String get() = "$service:$catalogueId"
+
     /** What the tile says: the catalogue's own name, not the folder's. */
     val display: String get() = titles.firstOrNull().orEmpty()
 
@@ -469,7 +478,7 @@ class OnlineCovers @Inject constructor() {
 
     /** The same catalogue entry, or the same address: the two repeats that need no picture to refuse. */
     private fun sameEntryOrAddress(a: OnlineCover, b: OnlineCover): Boolean =
-        (a.service == b.service && a.catalogueId == b.catalogueId) || a.imageUrl == b.imageUrl
+        a.key == b.key || a.imageUrl == b.imageUrl
 
     private fun anilist(seriesName: String, anilistUrl: String, anime: Boolean): List<OnlineCover> {
         val request = Request.Builder()
