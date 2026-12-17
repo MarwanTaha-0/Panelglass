@@ -105,6 +105,9 @@ internal class SettingsSheets {
 
     /** Settings › Storage › Browsing data › Clear: the question the wipe waits for. */
     var browsingConfirm by mutableStateOf(false)
+
+    /** Settings › Storage › Fonts: the list of every font byte the app keeps. */
+    var fontStorage by mutableStateOf(false)
 }
 
 /**

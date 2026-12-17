@@ -1010,6 +1010,9 @@
     <string name="set_storage_manga">Manga: %1$d</string>
     <string name="set_storage_fonts">Fonts</string>
     <string name="set_storage_fonts_sub">%1$d families · %2$s</string>
+    <string name="set_storage_fonts_title">Fonts on this phone</string>
+    <string name="set_storage_fonts_leftover">An unfinished download</string>
+    <string name="set_storage_fonts_note">Deleting a family removes its files and clears any font choice that names it. The families the app ships are part of the app, not here.</string>
     <string name="set_storage_delete_note">Deleting a manga removes its pages, translations and cover. Exported files stay where you saved them.</string>
     <string name="set_browsing_title">Browsing data</string>
     <string name="set_browsing_note">Cookies, site storage, cache and what you typed into the pages you read · %1$s</string>

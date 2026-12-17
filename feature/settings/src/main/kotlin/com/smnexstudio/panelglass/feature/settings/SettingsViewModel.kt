@@ -168,6 +168,12 @@ data class PendingFontRow(
     val download: CatalogueFontDownload?,
 )
 
+/** What one row of the Storage page's font list is: a family he downloaded, a font he added, or a download that never finished. */
+enum class FontStorageKind { FAMILY, MINE, LEFTOVER }
+
+/** One row of that list: what it is called, the bytes it takes, and what deleting it has to go through. */
+data class FontStorageRow(val id: String, val title: String, val bytes: Long, val kind: FontStorageKind)
+
 /** Settings › Backup & restore: what the page shows under its two rows. */
 sealed interface BackupUi {
     data object Idle : BackupUi
@@ -605,6 +611,40 @@ class SettingsViewModel @Inject constructor(
      */
     fun ignorePendingFont(row: PendingFontRow) = viewModelScope.launch { repo.dropPendingFont(row.font) }
 
+    /** The rows the Storage page lists, measured with the rest of the page and again after a delete. */
+    private val _fontStorage = MutableStateFlow<List<FontStorageRow>>(emptyList())
+    val fontStorage: StateFlow<List<FontStorageRow>> = _fontStorage
+
+    /**
+     * Deletes one row, and only through the layer that owns those bytes: a family through the catalogue's repository
+     * (which forgets the picks that named it first), a font of his through the one that keeps its files, a leftover
+     * through the same repository that left it. The page is measured again, so the number drops as the row goes.
+     */
+    fun deleteFontRow(row: FontStorageRow) = viewModelScope.launch {
+        when (row.kind) {
+            FontStorageKind.FAMILY -> StudioFonts.find(row.id)?.download?.let { fonts.remove(it) }
+            FontStorageKind.MINE -> userFonts.all().firstOrNull { it.id == row.id }?.let { userFonts.delete(it) }
+            FontStorageKind.LEFTOVER -> fonts.deleteLeftover(row.id)
+        }
+        loadStorage()
+    }
+
+    /**
+     * The font rows, measured: the families whose files are here, his own fonts, and the leftovers of a download that
+     * never finished. A family the catalogue no longer has is still listed by its id, because its bytes are real.
+     */
+    private suspend fun measureFonts(): List<FontStorageRow> {
+        val catalogue = fonts.sizes()
+        val installed = catalogue.filterNot { it.leftover }.groupBy { it.id }.map { (id, files) ->
+            FontStorageRow(id, StudioFonts.find(id)?.name ?: id.removePrefix(FontId.CATALOGUE), files.sumOf { it.bytes }, FontStorageKind.FAMILY)
+        }
+        val leftovers = catalogue.filter { it.leftover }.map {
+            FontStorageRow(it.id, StudioFonts.find(it.id)?.name ?: it.id.removePrefix(FontId.CATALOGUE), it.bytes, FontStorageKind.LEFTOVER)
+        }
+        val mine = userFonts.all().map { FontStorageRow(it.id, it.displayName, userFonts.bytes(it), FontStorageKind.MINE) }
+        return (installed + mine + leftovers).sortedByDescending { it.bytes }
+    }
+
     /**
      * A pick whose family is here now - the download just finished, or he added the font again - goes back to the
      * lettering it came from. A pick naming a family the catalogue no longer has leaves the list here: nothing can be
@@ -750,6 +790,9 @@ class SettingsViewModel @Inject constructor(
         // the database refuses - used to take the whole measurement with it, and every number on the page then read
         // "…" until the page was opened again. What it held last is a better answer than nothing.
         val before = measured.value
+        // Measured first, so the two figures on the page and the list behind them are the same measurement.
+        val fontRows = orLast(_fontStorage.value) { measureFonts() }
+        _fontStorage.value = fontRows
         val studioList = try {
             studio.storage()
         } catch (e: CancellationException) {
@@ -766,10 +809,8 @@ class SettingsViewModel @Inject constructor(
             // The WebView's own files: the only honest answer for data the platform gives no size call for.
             browsing = orLast(before?.browsing ?: 0L) { browsing.bytes() },
             // The fonts in all three places they can be: installed families, unfinished downloads, and his own.
-            fonts = orLast(before?.fonts ?: 0L) { fonts.sizes().sumOf { it.bytes } + userFonts.bytes() },
-            fontCount = orLast(before?.fontCount ?: 0) {
-                fonts.sizes().filterNot { it.leftover }.map { it.id }.distinct().size + userFonts.all().size
-            },
+            fonts = fontRows.sumOf { it.bytes },
+            fontCount = fontRows.count { it.kind != FontStorageKind.LEFTOVER },
         )
     }.also { storageJob = it }
 

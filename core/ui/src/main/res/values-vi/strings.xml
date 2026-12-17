@@ -864,6 +864,9 @@
     <string name="set_storage_manga">Truyện: %1$d</string>
     <string name="set_storage_fonts">Phông chữ</string>
     <string name="set_storage_fonts_sub">%1$d họ phông · %2$s</string>
+    <string name="set_storage_fonts_title">Phông chữ trên điện thoại này</string>
+    <string name="set_storage_fonts_leftover">Bản tải chưa xong</string>
+    <string name="set_storage_fonts_note">Xóa một họ sẽ xóa tệp của nó và xóa mọi lựa chọn phông có nhắc đến nó. Những họ đi kèm ứng dụng là một phần của ứng dụng, không ở đây.</string>
     <string name="set_storage_delete_note">Xóa truyện sẽ xóa trang, bản dịch và bìa. Tệp đã xuất vẫn ở chỗ bạn lưu.</string>
     <string name="set_browsing_title">Dữ liệu duyệt web</string>
     <string name="set_browsing_note">Cookie, bộ nhớ trang, bộ nhớ đệm và những gì bạn nhập vào những trang bạn đọc · %1$s</string>

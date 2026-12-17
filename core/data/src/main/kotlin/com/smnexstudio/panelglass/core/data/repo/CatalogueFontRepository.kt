@@ -104,26 +104,44 @@ class CatalogueFontRepository @Inject constructor(
     }
 
     fun delete(font: CatalogueFontDownload) {
-        scope.launch {
-            lock.withLock {
-                if (states.value[font.id] is CatalogueFontState.Downloading) return@withLock
-                try {
-                    settings.forgetFont(font.id)
-                    val file = File(dir, font.relativePath)
-                    if (file.exists() && !file.delete()) throw IOException("Could not delete font")
-                    File(file.parentFile, "incoming.part").delete()
-                    file.parentFile?.delete()
-                    downloads.cancel(key(font))
-                    downloads.finalFile(stage(font))?.delete()
-                    set(font, CatalogueFontState.Missing)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // Leave a real font selectable and the delete action available for another try.
-                    set(font, if (File(dir, font.relativePath).isFile) CatalogueFontState.Ready else CatalogueFontState.Failed)
-                }
-            }
+        scope.launch { remove(font) }
+    }
+
+    /**
+     * Deletes a family's files and forgets every pick that names it, answering when the bytes are gone.
+     *
+     * The Storage page asks for this one: its number has to drop before it is measured again, which a delete launched
+     * into the repository's own scope cannot promise.
+     */
+    suspend fun remove(font: CatalogueFontDownload): Boolean = lock.withLock {
+        if (states.value[font.id] is CatalogueFontState.Downloading) return@withLock false
+        try {
+            settings.forgetFont(font.id)
+            val file = File(dir, font.relativePath)
+            if (file.exists() && !file.delete()) throw IOException("Could not delete font")
+            File(file.parentFile, "incoming.part").delete()
+            file.parentFile?.delete()
+            downloads.cancel(key(font))
+            downloads.finalFile(stage(font))?.delete()
+            set(font, CatalogueFontState.Missing)
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Leave a real font selectable and the delete action available for another try.
+            set(font, if (File(dir, font.relativePath).isFile) CatalogueFontState.Ready else CatalogueFontState.Failed)
+            false
         }
+    }
+
+    /**
+     * Deletes the leftovers of a download that never finished: the part file inside a family's folder and the staging
+     * copy Android's downloader wrote. Neither is a font, and nothing else would ever remove them.
+     */
+    fun deleteLeftover(id: String) {
+        val family = id.removePrefix(FontId.CATALOGUE)
+        File(dir, family).listFiles().orEmpty().filter { it.name.endsWith(PART) }.forEach { it.delete() }
+        downloads.root()?.let { root -> File(File(root, STAGING), family).listFiles().orEmpty().forEach { it.delete() } }
     }
 
     /** One place a font's bytes are on the phone: a family that is installed, or the leftover of one that never finished. */

@@ -1154,7 +1154,7 @@ private fun StoragePage(
                 Tokens.YellowDeep, stringResource(UiR.string.set_storage_fonts),
                 st?.let { numberedString(UiR.string.set_storage_fonts_sub, it.fontCount, size(it.fonts)) } ?: "…",
                 st?.let { size(it.fonts) },
-            )
+            ) { sheets.fontStorage = true }
             CardDivider()
             // What is waiting to be thrown away, and the way to get it back: the only place a delete can be undone.
             StorageLine(
@@ -1170,6 +1170,76 @@ private fun StoragePage(
 
         StudioStorage(studioList, onDelete = { sheets.deleting = it })
         PageNote(stringResource(UiR.string.set_storage_delete_note))
+    }
+
+    if (sheets.fontStorage) FontStorageSheet(vm, onDismiss = { sheets.fontStorage = false })
+}
+
+/**
+ * Settings › Storage › Fonts: every font byte the app keeps that is not the app itself - the families he downloaded,
+ * his own fonts, and the leftovers of a download that never finished - each with its size and a delete. Deleting goes
+ * through the layer that owns the bytes, never through this screen.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FontStorageSheet(vm: SettingsViewModel, onDismiss: () -> Unit) {
+    val rows by vm.fontStorage.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = Tokens.Card,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp).padding(bottom = 20.dp),
+        ) {
+            Text(stringResource(UiR.string.set_storage_fonts_title), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 18.sp, color = Tokens.Ink)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                stringResource(UiR.string.set_storage_fonts_note),
+                fontFamily = Jakarta, fontSize = 13.sp, lineHeight = 18.sp, color = Tokens.InkSoft,
+            )
+            Spacer(Modifier.height(12.dp))
+            TokenCard {
+                rows.forEachIndexed { i, row ->
+                    if (i > 0) CardDivider()
+                    FontStorageLine(
+                        row, westernFileSize(context, row.bytes),
+                        onDelete = { vm.deleteFontRow(row) },
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextAction(stringResource(UiR.string.backup_fonts_done), Tokens.AccentText, onDismiss)
+            }
+        }
+    }
+}
+
+/** One font on the Storage list: its name, what it takes, and the one action that applies to it. */
+@Composable
+private fun FontStorageLine(row: FontStorageRow, size: String, onDelete: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(
+                row.title, fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 15.sp, color = Tokens.Ink,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            if (row.kind == FontStorageKind.LEFTOVER) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    stringResource(UiR.string.set_storage_fonts_leftover),
+                    fontFamily = Jakarta, fontSize = 12.sp, lineHeight = 16.sp, color = Tokens.InkSoft,
+                )
+            }
+        }
+        Text(size, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink)
+        TextAction(stringResource(UiR.string.action_delete), Tokens.Error, onDelete)
     }
 }
 

@@ -31,10 +31,14 @@ class UserFontRepository @Inject constructor(
     val fonts: Flow<List<UserFont>> = dao.observeAll()
     suspend fun all(): List<UserFont> = dao.all()
     suspend fun save(font: UserFont) = dao.upsert(font)
-    /** Drops the font and every setting that still names it, so no screen asks the reader for a font that is gone. */
+    /**
+     * Drops the font, its files and every setting that still names it, so no screen asks the reader for a font that is
+     * gone and no bytes stay behind that only a sweep at the next start would find.
+     */
     suspend fun delete(font: UserFont) {
         dao.delete(font)
         settings.forgetFont(font.id)
+        font.files.values.forEach { File(dir, it).delete() }
     }
 
     /** How many bubbles use [id] (they fall back to the language default once it is deleted). */

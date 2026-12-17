@@ -864,6 +864,9 @@
     <string name="set_storage_manga">만화: %1$d</string>
     <string name="set_storage_fonts">글꼴</string>
     <string name="set_storage_fonts_sub">%1$d개 패밀리 · %2$s</string>
+    <string name="set_storage_fonts_title">이 기기의 글꼴</string>
+    <string name="set_storage_fonts_leftover">끝나지 않은 다운로드</string>
+    <string name="set_storage_fonts_note">패밀리를 삭제하면 그 파일이 사라지고 그 이름을 쓰는 글꼴 선택도 지워집니다. 앱에 포함된 패밀리는 앱의 일부이며 여기에 나오지 않습니다.</string>
     <string name="set_storage_delete_note">만화를 삭제하면 페이지, 번역, 표지가 지워집니다. 내보낸 파일은 저장한 곳에 그대로 남습니다.</string>
     <string name="set_browsing_title">탐색 데이터</string>
     <string name="set_browsing_note">읽은 페이지의 쿠키, 사이트 저장소, 캐시, 입력한 내용 · %1$s</string>

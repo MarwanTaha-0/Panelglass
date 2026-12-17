@@ -912,6 +912,9 @@
     <string name="set_storage_manga">Манги: %1$d</string>
     <string name="set_storage_fonts">Шрифты</string>
     <string name="set_storage_fonts_sub">%1$d семейств · %2$s</string>
+    <string name="set_storage_fonts_title">Шрифты на этом телефоне</string>
+    <string name="set_storage_fonts_leftover">Незавершённая загрузка</string>
+    <string name="set_storage_fonts_note">Удаление семейства убирает его файлы и сбрасывает любой выбор шрифта, который его называет. Семейства, поставляемые с приложением, — часть приложения, не здесь.</string>
     <string name="set_storage_delete_note">Удаление манги стирает её страницы, переводы и обложку. Экспортированные файлы остаются там, где вы их сохранили.</string>
     <string name="set_browsing_title">Данные браузера</string>
     <string name="set_browsing_note">Cookie, хранилище сайтов, кеш и то, что вы вводите на страницах, которые читаете · %1$s</string>

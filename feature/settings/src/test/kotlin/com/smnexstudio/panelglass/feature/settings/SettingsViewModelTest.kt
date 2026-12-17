@@ -4,10 +4,12 @@ import android.app.ActivityManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.model.EngineFailure
+import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.render.StudioFonts
 import com.smnexstudio.panelglass.core.model.UserFont
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -304,6 +306,79 @@ class SettingsViewModelTest {
         assertEquals("both fonts and the leftover", 4_096L + 1_024L + 2_048L, st.fonts)
         assertEquals("one downloaded family and one of his own", 2, st.fontCount)
         assertTrue("the total has to carry them", st.total >= st.fonts)
+    }
+
+    /**
+     * Deleting a downloaded family from the Storage list removes its files and forgets the pick that named it, and the
+     * page's number drops to what is left: the list and the figure are one measurement.
+     */
+    @Test fun deletingADownloadedFamilyTakesItsBytesAndItsPickAway() = runBlocking<Unit> {
+        StudioFonts.init(context)
+        val family = java.io.File(context.filesDir, "fonts/catalogue/amiri").apply { mkdirs() }
+        val installed = java.io.File(family, "Amiri-Regular.ttf").apply { writeBytes(ByteArray(4_096)) }
+        rig.settings.setFontFor(FontRole.DIALOGUE, "cat:amiri")
+        val vm = vm()
+        vm.loadStorage().join()
+
+        val row = withTimeout(5_000) { vm.fontStorage.first { it.isNotEmpty() } }.single { it.kind == FontStorageKind.FAMILY }
+        assertEquals("cat:amiri", row.id)
+        assertEquals(4_096L, row.bytes)
+
+        vm.deleteFontRow(row)
+        val after = withTimeout(5_000) { vm.storage.first { it != null && it.fonts == 0L } }!!
+        assertEquals(0L, after.fonts)
+        assertEquals(0, after.fontCount)
+        assertFalse("the family's file has to go", installed.exists())
+        assertNull("the pick that named it cannot survive it", rig.settings.current().fontDialogue)
+    }
+
+    /**
+     * The two places an unfinished download leaves bytes: the part file inside a family's folder, and the staging copy
+     * Android's downloader wrote outside internal storage. Both are listed as leftovers and both can be deleted from
+     * here, because nothing else would ever remove them.
+     */
+    @Test fun theLeftoversOfAnUnfinishedDownloadAreListedAndDeletable() = runBlocking<Unit> {
+        StudioFonts.init(context)
+        val family = java.io.File(context.filesDir, "fonts/catalogue/amiri").apply { mkdirs() }
+        val inside = java.io.File(family, "incoming.part").apply { writeBytes(ByteArray(1_000)) }
+        val staged = java.io.File(java.io.File(context.getExternalFilesDir(null), "font-downloads/amiri"), "Amiri-Regular.ttf.part")
+            .apply { parentFile!!.mkdirs(); writeBytes(ByteArray(500)) }
+        val vm = vm()
+        vm.loadStorage().join()
+
+        val leftovers = withTimeout(5_000) { vm.fontStorage.first { it.isNotEmpty() } }.filter { it.kind == FontStorageKind.LEFTOVER }
+        assertEquals("one inside the family's folder and one staged", 2, leftovers.size)
+        leftovers.forEach { vm.deleteFontRow(it) }
+
+        withTimeout(5_000) { while (vm.fontStorage.value.any { it.kind == FontStorageKind.LEFTOVER }) delay(20) }
+        assertFalse("the part file inside the folder", inside.exists())
+        assertFalse("the staged copy", staged.exists())
+    }
+
+    /**
+     * His own font counts and deletes here, and the families the app ships never appear: they are part of the app, not
+     * something he can delete to save room.
+     */
+    @Test fun hisOwnFontIsListedAndTheBundledFamiliesAreNot() = runBlocking<Unit> {
+        StudioFonts.init(context)
+        val mine = java.io.File(context.filesDir, "fonts/user").apply { mkdirs() }
+        java.io.File(mine, "0123.ttf").writeBytes(ByteArray(2_048))
+        rig.db.userFonts().upsert(UserFont("user:0123", "Mine", "Mine", mapOf("regular" to "0123.ttf")))
+        val vm = vm()
+        vm.loadStorage().join()
+
+        val rows = withTimeout(5_000) { vm.fontStorage.first { it.isNotEmpty() } }
+        assertEquals(listOf("user:0123"), rows.map { it.id })
+        assertEquals(2_048L, rows.single().bytes)
+        assertTrue(
+            "a bundled family is the app, not his storage",
+            rows.none { it.id == "cat:tajawal" || it.id == "cat:lalezar" },
+        )
+
+        vm.deleteFontRow(rows.single())
+        withTimeout(5_000) { while (vm.fontStorage.value.isNotEmpty()) delay(20) }
+        assertFalse(java.io.File(mine, "0123.ttf").exists())
+        assertTrue(rig.db.userFonts().all().isEmpty())
     }
 
     @Test fun storageIsMeasuredFromThePhone() = runBlocking<Unit> {

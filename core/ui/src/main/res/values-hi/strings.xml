@@ -880,6 +880,9 @@
     <string name="set_storage_manga">मंगा: %1$d</string>
     <string name="set_storage_fonts">फ़ॉन्ट</string>
     <string name="set_storage_fonts_sub">%1$d परिवार · %2$s</string>
+    <string name="set_storage_fonts_title">इस फ़ोन पर फ़ॉन्ट</string>
+    <string name="set_storage_fonts_leftover">अधूरा डाउनलोड</string>
+    <string name="set_storage_fonts_note">किसी परिवार को हटाने से उसकी फ़ाइलें हट जाती हैं और उसका नाम लेने वाला हर फ़ॉन्ट चयन मिट जाता है। ऐप के साथ आने वाले परिवार ऐप का हिस्सा हैं, यहाँ नहीं।</string>
     <string name="set_storage_delete_note">मंगा हटाने से उसके पेज, अनुवाद और कवर हट जाते हैं। एक्सपोर्ट की गई फ़ाइलें जहाँ सहेजी थीं वहीं रहती हैं।</string>
     <string name="set_browsing_title">ब्राउज़िंग डेटा</string>
     <string name="set_browsing_note">कुकीज़, साइट स्टोरेज, कैश और जो आप पढ़े जाने वाले पेजों में लिखते हैं · %1$s</string>

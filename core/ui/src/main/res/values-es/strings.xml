@@ -880,6 +880,9 @@
     <string name="set_storage_manga">Mangas: %1$d</string>
     <string name="set_storage_fonts">Fuentes</string>
     <string name="set_storage_fonts_sub">%1$d familias · %2$s</string>
+    <string name="set_storage_fonts_title">Fuentes en este teléfono</string>
+    <string name="set_storage_fonts_leftover">Una descarga sin terminar</string>
+    <string name="set_storage_fonts_note">Borrar una familia elimina sus archivos y borra cualquier elección de fuente que la nombre. Las familias que trae la app son parte de la app, no están aquí.</string>
     <string name="set_storage_delete_note">Borrar un manga elimina sus páginas, traducciones y portada. Los archivos exportados se quedan donde los guardaste.</string>
     <string name="set_browsing_title">Datos de navegación</string>
     <string name="set_browsing_note">Cookies, almacenamiento de sitios, caché y lo que escribes en las páginas que lees · %1$s</string>
