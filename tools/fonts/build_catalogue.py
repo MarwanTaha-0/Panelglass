@@ -24,6 +24,7 @@ import hashlib
 import importlib.metadata
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -272,6 +273,24 @@ def previews_for(entry, source, out_dir):
     return preview, hashes
 
 
+def check_licence_count(families):
+    """The number LICENSES.md states, held to the catalogue. A count written in prose drifts, and this is the page a
+    reader opens to check a font, so the two have to agree or the run stops naming both."""
+    path = os.path.join(ROOT, "LICENSES.md")
+    text = open(path, encoding="utf-8").read()
+    m = re.search(r"All (\d+) families are under the SIL Open Font License 1\.1", text)
+    if not m:
+        raise SystemExit(
+            "LICENSES.md no longer says 'All N families are under the SIL Open Font License 1.1', "
+            "so the count it gives cannot be checked against the catalogue"
+        )
+    if int(m.group(1)) != families:
+        raise SystemExit(
+            f"LICENSES.md says {m.group(1)} families under the SIL Open Font License 1.1, "
+            f"the catalogue has {families}"
+        )
+
+
 def check_budget(sizes):
     total = sum(sizes.values())
     if total > PREVIEW_BUDGET:
@@ -334,6 +353,7 @@ def main():
                     f"{old['id']}: the shipped previews are not what this generator makes "
                     f"(fontTools {importlib.metadata.version('fontTools')}, python {sys.version.split()[0]})"
                 )
+        check_licence_count(len(out))
         print(f"verify: {len(out)} families, {len(sizes)} previews reproduced byte for byte, {total} bytes")
         return
     # A preview file the catalogue no longer names is dead weight in the APK.

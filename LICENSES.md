@@ -27,9 +27,8 @@ The app's own font:
 
 - **Plus Jakarta Sans**, The Plus Jakarta Sans Project Authors: SIL Open Font License 1.1.
 
-Studio and reader lettering fonts, each under the SIL Open Font License 1.1.
-Tajawal and Lalezar are bundled in the app; the other thirty-two are downloaded
-when one is picked. The copyright line for each is in NOTICE, and each one's
+All 34 families are under the SIL Open Font License 1.1. Tajawal and Lalezar are
+bundled in the app; the other 32 are downloaded when one is picked. The copyright line for each is in NOTICE, and each one's
 licence text ships beside its preview in
 `core/render/src/main/assets/fonts/preview/`.
 

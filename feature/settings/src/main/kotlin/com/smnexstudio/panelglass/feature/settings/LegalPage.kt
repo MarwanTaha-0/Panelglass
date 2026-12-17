@@ -10,6 +10,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -58,8 +61,14 @@ internal fun LegalPage(title: String, doc: LegalDoc, onBack: (() -> Unit)?, open
     val english = LocalConfiguration.current.locales[0].language == "en"
     SettingsPageFrame(title, onBack) {
         if (!english) PageNote(stringResource(UiR.string.set_doc_in_english))
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-            blocks?.forEach { MdBlockView(it) }
+        // The documents are English. Set in the page's own direction, an English paragraph puts its full stops at the
+        // start of a line and breaks "core/render/..." mid-token, which is what the Arabic Licences capture showed. The
+        // note above already says the page is in English, so the English is laid out left to right and the frame
+        // around it keeps the app's direction.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                blocks?.forEach { MdBlockView(it) }
+            }
         }
         Row(Modifier.padding(start = 10.dp, top = 4.dp)) {
             TextAction(stringResource(UiR.string.set_view_on_github)) { open(SettingsLinks.blob(doc.file)) }
