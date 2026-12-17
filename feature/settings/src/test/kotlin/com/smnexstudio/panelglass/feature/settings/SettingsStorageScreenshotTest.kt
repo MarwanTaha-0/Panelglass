@@ -676,27 +676,43 @@ class SettingsStorageScreenshotTest {
         card(models = sampleModels, baseUrl = "https://api.openai.com/v1")
     }
 
-    /** The test call in its three states: running, failed with the ring's own sentence, and working with its time. */
+    /** The test call in flight: the button is not offered, and the line says a test is running. */
     @Test
     @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
-    fun theCustomKeySheetTestStatesAreDrawnInArabic() {
+    fun theCustomKeySheetTestRunningIsDrawnInArabic() =
         keySheet("custom-sheet-test-running-ar") { card(models = sampleModels, testing = true) }
-        keySheet("custom-sheet-test-failed-ar") {
-            card(models = sampleModels, testResult = "Custom AI 1 يحتاج إلى مفتاح", testFailed = true)
-        }
-        keySheet("custom-sheet-test-ok-ar") { card(models = sampleModels, testResult = "يعمل، في 1.2 s") }
-    }
 
-    /** The same three states in English. */
+    /** The same in English. */
     @Test
     @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
-    fun theCustomKeySheetTestStatesAreDrawnInEnglish() {
+    fun theCustomKeySheetTestRunningIsDrawnInEnglish() =
         keySheet("custom-sheet-test-running-en") { card(models = sampleModels, testing = true) }
-        keySheet("custom-sheet-test-failed-en") {
-            card(models = sampleModels, testResult = "Custom AI 1 needs an API key", testFailed = true)
-        }
-        keySheet("custom-sheet-test-ok-en") { card(models = sampleModels, testResult = "Works, in 1.2 s") }
+
+    /** A test that failed, in the ring's own sentence for that failure. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theCustomKeySheetTestFailedIsDrawnInArabic() = keySheet("custom-sheet-test-failed-ar") {
+        card(models = sampleModels, testResult = "Custom AI 1 يحتاج إلى مفتاح", testFailed = true)
     }
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theCustomKeySheetTestFailedIsDrawnInEnglish() = keySheet("custom-sheet-test-failed-en") {
+        card(models = sampleModels, testResult = "Custom AI 1 needs an API key", testFailed = true)
+    }
+
+    /** A test that worked, with the time it took. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theCustomKeySheetTestOkIsDrawnInArabic() =
+        keySheet("custom-sheet-test-ok-ar") { card(models = sampleModels, testResult = "يعمل، في 1.2 s") }
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theCustomKeySheetTestOkIsDrawnInEnglish() =
+        keySheet("custom-sheet-test-ok-en") { card(models = sampleModels, testResult = "Works, in 1.2 s") }
 
     private val sampleModels = listOf("gpt-4.1-mini", "gpt-4.1", "gpt-4o-mini", "o4-mini")
 

@@ -19,7 +19,7 @@ enum class CustomProvider(val displayName: String, val baseUrl: String, val mode
      * the auto-switch. Google documents the address, the Bearer key and `GET /models` for this layer
      * (https://ai.google.dev/gemini-api/docs/openai). The direct Gemini row above is untouched.
      */
-    GEMINI("Gemini", "https://generativelanguage.googleapis.com/v1beta/openai/", "gemini-3.6-flash"),
+    GEMINI("Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.6-flash"),
     CUSTOM("", "", "provider/model-name");
 
     /** False for [CUSTOM], whose address the user types. */
