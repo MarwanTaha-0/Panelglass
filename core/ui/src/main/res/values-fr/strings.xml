@@ -817,7 +817,7 @@
     <string name="set_engine_custom_sub">Votre propre serveur compatible OpenAI</string>
     <string name="set_engine_custom_note">Fonctionne avec OpenAI, DeepSeek, Groq ou un serveur maison. Texte seulement : les bulles sont lues sur le téléphone, aucune image n’est envoyée.</string>
     <string name="set_custom_add">Ajouter une clé</string>
-    <string name="set_custom_full">Custom AI garde jusqu'à %1$d clés. Supprimez-en une pour en ajouter une autre.</string>
+    <string name="set_custom_full">Custom AI garde au plus %1$d clés. Supprimez-en une pour en ajouter une autre.</string>
     <string name="set_custom_delete_title">Supprimer %1$s ?</string>
     <string name="set_custom_delete_takes_over">%1$s prend le relais.</string>
     <string name="set_custom_delete_last">Custom AI se retrouvera sans clé.</string>
