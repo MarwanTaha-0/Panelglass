@@ -116,6 +116,7 @@
     <string name="key_hint">API कुंजी</string>
     <string name="key_hint_saved">API कुंजी (सेव है · बनाए रखने के लिए खाली छोड़ें)</string>
     <string name="key_model">मॉडल</string>
+    <string name="key_model_not_for_chat">अनुवाद के लिए नहीं</string>
     <string name="key_base_url">सर्वर का पता</string>
     <string name="key_base_url_hint">https://api.example.com/v1</string>
     <string name="key_base_url_note">आपके सर्वर का पता। केवल HTTPS। पूरा …/chat/completions पता भी काम करता है।</string>
@@ -835,9 +836,18 @@
     <string name="set_custom_pick_note">वह कुंजी चुनें जिससे Custom AI अनुवाद करे।</string>
     <string name="set_custom_order">क्रम</string>
     <string name="set_custom_order_note">अपने आप बदलना इसी क्रम से चलता है, पहले पहली कुंजी। आपका क्रम कभी खुद नहीं बदलता।</string>
+    <string name="set_custom_order_single">बदलने के लिए एक से अधिक कुंजी चाहिए। एक और कुंजी जोड़ें, तभी यह क्रम काम आएगा।</string>
+    <string name="set_custom_badge_saved">सहेजी गई</string>
+    <string name="set_custom_badge_none">कोई कुंजी नहीं</string>
+    <plurals name="set_custom_order_count">
+        <item quantity="other">%1$d कुंजियाँ</item>
+    </plurals>
     <string name="set_custom_move_up">%1$s ऊपर ले जाएँ</string>
+    <string name="set_custom_move_up_word">ऊपर</string>
+    <string name="set_custom_move_down_word">नीचे</string>
     <string name="set_custom_move_down">%1$s नीचे ले जाएँ</string>
     <string name="set_custom_in_use">इस्तेमाल में</string>
+    <string name="set_custom_would_use">Custom AI की कुंजी</string>
     <string name="error_all_custom_keys">Custom AI की सभी कुंजियाँ विफल रहीं</string>
     <string name="error_model_not_found_short">%1$s यह मॉडल नहीं देता</string>
     <string name="error_limited_short">%1$s दर-सीमित है</string>

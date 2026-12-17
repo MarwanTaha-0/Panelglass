@@ -13,6 +13,12 @@ data class CustomAiEntry(
     val id: String,
     val baseUrl: String,
     val model: String,
+    /**
+     * The number in its name, stored with the entry so that moving it in the order never renames it: the model and the
+     * name travel together and the list he arranged still reads Custom AI 1, 2, 3 wherever he put them. It is rewritten
+     * only on delete, when the rest compact in their numeric order. Zero only in data written before this rule.
+     */
+    val number: Int = 0,
 ) {
     companion object {
         /** How many of his own keys the Custom AI engine may hold. */
@@ -24,8 +30,24 @@ data class CustomAiEntry(
         /** The id the single Custom AI of an older version becomes. */
         const val FIRST_ID = "c1"
 
-        /** The name a person sees for the entry at [index] in his order: "Custom AI 3" for the third. */
-        fun label(index: Int): String = "Custom AI ${index + 1}"
+        /** The name a person sees for a key with this number: "Custom AI 3". */
+        fun label(number: Int): String = "Custom AI ${number.coerceAtLeast(1)}"
+
+        /**
+         * The list with its numbers made dense, 1..n, assigned in numeric order: used when the list is read (old data has
+         * no numbers at all) and after a delete, so the numbers never have holes. The sequence itself is left alone.
+         */
+        fun numbered(entries: List<CustomAiEntry>): List<CustomAiEntry> {
+            if (entries.isEmpty()) return entries
+            val order = entries.withIndex()
+                .sortedWith(compareBy({ if (it.value.number > 0) it.value.number else Int.MAX_VALUE }, { it.index }))
+                .map { it.value.id }
+            val numbers = order.withIndex().associate { (i, id) -> id to i + 1 }
+            return entries.map { it.copy(number = numbers[it.id] ?: it.number) }
+        }
+
+        /** The number a key added now takes: one past the highest, so an old gap is never reused by a new name. */
+        fun nextNumber(entries: List<CustomAiEntry>): Int = (entries.maxOfOrNull { it.number } ?: 0) + 1
 
         /**
          * An id no entry in [entries] uses: the lowest free number, so a deleted entry's id can be used again while the

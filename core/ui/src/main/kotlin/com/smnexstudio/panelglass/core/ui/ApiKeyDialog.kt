@@ -1,6 +1,8 @@
 package com.smnexstudio.panelglass.core.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import com.smnexstudio.panelglass.core.model.ModelChoice
 import com.smnexstudio.panelglass.core.model.CustomProvider
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Icon
@@ -15,18 +17,27 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -43,6 +54,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -52,6 +65,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,7 +80,25 @@ import com.smnexstudio.panelglass.core.model.ModelSizeHint
 @Composable
 fun StickerDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
-        StickerCard(content)
+        StickerDialogFrame { content() }
+    }
+}
+
+/**
+ * The space a sticker card is laid out in: the whole window less the keyboard, with the card centred in what is left and
+ * no wider than a dialog. A dialog window is not resized for the keyboard on every phone, so the card makes room for it
+ * itself; the card's own cap then keeps it inside that space, and its buttons stay above the keyboard instead of under it.
+ *
+ * [modifier] exists for the captures: Robolectric has no keyboard, so a test adds the keyboard's height as padding the
+ * same way `imePadding` adds the inset, and the layout is then the layout the phone draws.
+ */
+@Composable
+fun StickerDialogFrame(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(
+        Modifier.fillMaxSize().imePadding().then(modifier).padding(horizontal = 16.dp, vertical = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.widthIn(max = 560.dp)) { StickerCard(content) }
     }
 }
 
@@ -98,6 +130,40 @@ fun StickerCard(content: @Composable () -> Unit) {
  * The "Custom AI" engine also needs its server's address, so its sheet carries a third field and the save callback
  * gains a base-URL argument; every other engine passes `null` for it.
  */
+/**
+ * A model id as it is shown: the server's "models/" addressing is not part of the name, and an id saved before this
+ * rule was written still carries it.
+ */
+fun modelLabel(id: String): String = id.trim().removePrefix("models/")
+
+/**
+ * The model list as the sheet shows it: everything the server answered, filtered by what he has typed, and ordered
+ * usable first. The models that can translate keep the server's own order at the top, the ones that cannot are grouped
+ * under them in the server's order too, and nothing is dropped: a marked model is still selectable.
+ */
+fun modelsForDisplay(choices: List<ModelChoice>, typed: String): List<ModelChoice> {
+    val query = typed.trim().lowercase()
+    val matching = if (query.isEmpty() || choices.any { it.id == typed.trim() }) choices
+    else choices.filter { query in it.id.lowercase() || query in it.name.lowercase() }
+    // sortedBy is stable, so the server's order survives inside each group.
+    return matching.sortedBy { if (canChat(it)) 0 else 1 }
+}
+
+/** Whether a model can answer a chat request: what the server said when it said anything, else what its id says. */
+fun canChat(choice: ModelChoice): Boolean = choice.canChat ?: servesChat(choice.id)
+
+/**
+ * Whether a model id can serve /chat/completions, by its own naming. Speech, image, embedding and moderation models are
+ * listed all the same, marked as not for translation, and left selectable.
+ */
+fun servesChat(id: String): Boolean {
+    val name = id.lowercase()
+    return listOf(
+        "tts", "whisper", "transcribe", "embedding", "embed", "moderation", "dall-e", "image",
+        "realtime", "audio", "speech", "sora", "rerank", "guard",
+    ).none { it in name }
+}
+
 /** A model smaller than this is warned about: it is unlikely to follow the translation format. */
 private const val SMALL_MODEL_BILLIONS = 2.0
 
@@ -118,7 +184,7 @@ fun ApiKeyCard(
     /** Closes the sheet: the card's own buttons call it, and the window around the card is the caller's. */
     onDismiss: () -> Unit,
     /** (id, display name) pairs for the model dropdown; empty leaves the field as plain text. */
-    modelChoices: List<Pair<String, String>> = emptyList(),
+    modelChoices: List<ModelChoice> = emptyList(),
     modelsLoading: Boolean = false,
     modelsError: String? = null,
     /** Asks for the provider's model list, with the key typed so far (null = the saved key). Null: no listing. */
@@ -139,7 +205,7 @@ fun ApiKeyCard(
     onTest: ((typedKey: String?, model: String?) -> Unit)? = null,
 ) {
     var key by remember(engine, entryKey) { mutableStateOf("") }
-    var model by remember(engine, entryKey) { mutableStateOf(currentModel) }
+    var model by remember(engine, entryKey) { mutableStateOf(modelLabel(currentModel)) }
     // Custom AI: the provider is read from the saved address; a sheet with none saved starts on the default preset.
     val startProvider = if (currentBaseUrl.isBlank()) CustomProvider.DEFAULT else CustomProvider.of(currentBaseUrl)
     var provider by remember(engine, entryKey) { mutableStateOf(startProvider) }
@@ -157,6 +223,15 @@ fun ApiKeyCard(
         focusedPlaceholderColor = Tokens.MutedText, unfocusedPlaceholderColor = Tokens.MutedText,
     )
     StickerCard {
+        // Six provider chips, a key, a model, an address and two notes outgrow a phone screen: the card is capped to the
+        // window it is drawn in and its body scrolls, so the actions under it are always on the screen and reachable.
+        // The cap follows the window rather than the screen, so a keyboard that shrinks the window shrinks the card.
+        // Two layouts, chosen by the room the window gives. With room, the body scrolls under a pinned action row, which
+        // keeps SAVE on the screen at any height. When the window is too short for both, the card scrolls as one so the
+        // fields keep a real height and the actions sit at the end of the same scroll, instead of the body collapsing to
+        // nothing while the actions stay alone on a card with no fields in it.
+        val body: @Composable () -> Unit = {
+
         Text(
             numberedString(R.string.key_title, engine.uiName()), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
@@ -185,11 +260,7 @@ fun ApiKeyCard(
         if (engine.hasModel) {
             Spacer(Modifier.height(10.dp))
             // Editable dropdown: pick from the key's own model list, or type any id. Typing filters the list.
-            val shown = remember(modelChoices, model) {
-                val q = model.trim().lowercase()
-                if (q.isEmpty() || modelChoices.any { it.first == model.trim() }) modelChoices
-                else modelChoices.filter { (id, name) -> q in id.lowercase() || q in name.lowercase() }
-            }
+            val shown = remember(modelChoices, model) { modelsForDisplay(modelChoices, model) }
             ExposedDropdownMenuBox(expanded = menuOpen && shown.isNotEmpty(), onExpandedChange = { menuOpen = it }) {
                 OutlinedTextField(
                     // Typing is free text and never opens the list (it would cover SAVE); a tap on the field or its arrow does.
@@ -211,14 +282,22 @@ fun ApiKeyCard(
                     expanded = menuOpen && shown.isNotEmpty(), onDismissRequest = { menuOpen = false },
                     containerColor = Tokens.Card, modifier = Modifier.heightIn(max = 280.dp),
                 ) {
-                    for ((id, name) in shown) DropdownMenuItem(
+                    for (choice in shown) DropdownMenuItem(
                         text = {
                             Column {
-                                Text(id, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink)
-                                if (name != id) Text(name, fontFamily = Jakarta, fontSize = 11.5.sp, color = Tokens.MutedText)
+                                Text(choice.id, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink)
+                                if (choice.name != choice.id) Text(
+                                    choice.name, fontFamily = Jakarta, fontSize = 11.5.sp, color = Tokens.MutedText,
+                                )
+                                // Every model the server lists is here, in its own order. One that cannot serve chat
+                                // completions is marked and still selectable: he may want to try it.
+                                if (!canChat(choice)) Text(
+                                    stringResource(R.string.key_model_not_for_chat), fontFamily = Jakarta,
+                                    fontSize = 10.5.sp, color = Tokens.InkFaint,
+                                )
                             }
                         },
-                        onClick = { model = id; menuOpen = false },
+                        onClick = { model = choice.id; menuOpen = false },
                     )
                 }
             }
@@ -237,23 +316,22 @@ fun ApiKeyCard(
                     )
                 }
             }
-            if (onTest != null) {
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        when {
-                            testing -> stringResource(R.string.key_test_running)
-                            testResult != null -> testResult
-                            else -> stringResource(R.string.key_test_note)
-                        },
-                        fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp,
-                        color = if (testFailed && !testing) Tokens.ErrorText else Tokens.MutedText,
-                        modifier = Modifier.weight(1f),
-                    )
-                    // Not offered while a test is in flight: one request at a time, and no way to send a second by tapping.
-                    if (!testing) TextAction(stringResource(R.string.key_test), Tokens.AccentText) {
+            // Offered as soon as there is a key, the saved one or one typed and not saved: trying it never waits for a
+            // save. The button carries the spinner while the request is out and cannot be tapped again, and the one line
+            // beneath it is where the outcome lands: works, or the reason it failed. No waiting words anywhere.
+            if (onTest != null && (hasKey || key.isNotBlank())) {
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End) {
+                    WaitingAction(stringResource(R.string.key_test), waiting = testing) {
                         onTest(key.trim().ifEmpty { null }, model.trim())
                     }
                 }
+                Text(
+                    testResult ?: stringResource(R.string.key_test_note),
+                    fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp,
+                    color = if (testFailed) Tokens.ErrorText else Tokens.MutedText,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                )
             }
             if (onLoadModels != null) {
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -307,7 +385,8 @@ fun ApiKeyCard(
             stringResource(R.string.key_note, if (wantsBaseUrl && provider.isPreset) provider.displayName else engine.uiName()),
             fontFamily = Jakarta, fontWeight = FontWeight.W500, fontSize = 11.5.sp, lineHeight = 16.sp, color = Tokens.MutedText,
         )
-        Spacer(Modifier.height(18.dp))
+        }
+        val actions: @Composable () -> Unit = {
         val save = {
             onSave(key.trim().ifEmpty { null }, if (engine.hasModel) model.trim() else null, if (wantsBaseUrl) baseUrl.trim() else null); onDismiss()
         }
@@ -342,6 +421,47 @@ fun ApiKeyCard(
                 })
             }
         }
+        }
+        // The room the window gives the card is the constraint itself, so nothing here guesses at a window size or an
+        // inset: the frame outside has already taken the keyboard off, and this measures what is left.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxHeight < 320.dp) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    body()
+                    Spacer(Modifier.height(14.dp))
+                    actions()
+                }
+            } else {
+                Column(Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { body() }
+                    Spacer(Modifier.height(14.dp))
+                    actions()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * An action that says what it is doing: a spinner and its own label while the request is out, and no way to tap it a
+ * second time. The line beside it carries the wait and then the outcome, so both stay in one place.
+ */
+@Composable
+private fun WaitingAction(label: String, waiting: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(12.dp))
+            .then(if (waiting) Modifier else Modifier.clickable(onClick = onClick))
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (waiting) {
+            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = Tokens.AccentText)
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            label, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 13.sp, color = Tokens.AccentText,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -358,7 +478,7 @@ fun ApiKeyDialog(
     onSave: (key: String?, model: String?, baseUrl: String?) -> Unit,
     onRemove: (() -> Unit)?,
     onDismiss: () -> Unit,
-    modelChoices: List<Pair<String, String>> = emptyList(),
+    modelChoices: List<ModelChoice> = emptyList(),
     modelsLoading: Boolean = false,
     modelsError: String? = null,
     onLoadModels: ((typedKey: String?) -> Unit)? = null,

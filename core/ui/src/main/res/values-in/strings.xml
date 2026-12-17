@@ -114,6 +114,7 @@
     <string name="key_hint">Kunci API</string>
     <string name="key_hint_saved">Kunci API (tersimpan · biarkan kosong untuk mempertahankan)</string>
     <string name="key_model">Model</string>
+    <string name="key_model_not_for_chat">tidak untuk terjemahan</string>
     <string name="key_base_url">Alamat server</string>
     <string name="key_base_url_hint">https://api.example.com/v1</string>
     <string name="key_base_url_note">Alamat server Anda. Hanya HTTPS. Alamat lengkap …/chat/completions juga bisa.</string>
@@ -819,9 +820,18 @@
     <string name="set_custom_pick_note">Pilih kunci yang dipakai Custom AI untuk menerjemahkan.</string>
     <string name="set_custom_order">Urutan</string>
     <string name="set_custom_order_note">Ganti otomatis mengikuti urutan ini, kunci pertama lebih dulu. Urutanmu tidak pernah berubah sendiri.</string>
+    <string name="set_custom_order_single">Pergantian butuh lebih dari satu kunci. Tambahkan kunci lain agar urutan ini berguna.</string>
+    <string name="set_custom_badge_saved">Tersimpan</string>
+    <string name="set_custom_badge_none">Tanpa kunci</string>
+    <plurals name="set_custom_order_count">
+        <item quantity="other">%1$d kunci</item>
+    </plurals>
     <string name="set_custom_move_up">Naikkan %1$s</string>
+    <string name="set_custom_move_up_word">Naik</string>
+    <string name="set_custom_move_down_word">Turun</string>
     <string name="set_custom_move_down">Turunkan %1$s</string>
     <string name="set_custom_in_use">Dipakai</string>
+    <string name="set_custom_would_use">Kunci Custom AI</string>
     <string name="error_all_custom_keys">Semua kunci Custom AI gagal</string>
     <string name="error_model_not_found_short">%1$s tidak menyediakan model ini</string>
     <string name="error_limited_short">%1$s dibatasi</string>

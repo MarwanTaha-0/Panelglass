@@ -114,6 +114,7 @@
     <string name="key_hint">API キー</string>
     <string name="key_hint_saved">API キー（保存済み · 空欄のままで維持）</string>
     <string name="key_model">モデル</string>
+    <string name="key_model_not_for_chat">翻訳には使えません</string>
     <string name="key_base_url">サーバーのアドレス</string>
     <string name="key_base_url_hint">https://api.example.com/v1</string>
     <string name="key_base_url_note">サーバーのアドレスです。HTTPS のみ。…/chat/completions までの完全なアドレスでも使えます。</string>
@@ -819,9 +820,18 @@
     <string name="set_custom_pick_note">Custom AI が翻訳に使うキーを選びます。</string>
     <string name="set_custom_order">並び順</string>
     <string name="set_custom_order_note">自動切り替えはこの順に進み、1 番目のキーから試します。並び順が自動で変わることはありません。</string>
+    <string name="set_custom_order_single">切り替えには 2 つ以上のキーが必要です。もう 1 つ追加すると、この並び順が意味を持ちます。</string>
+    <string name="set_custom_badge_saved">保存済み</string>
+    <string name="set_custom_badge_none">キーなし</string>
+    <plurals name="set_custom_order_count">
+        <item quantity="other">%1$d 個のキー</item>
+    </plurals>
     <string name="set_custom_move_up">%1$s を上へ</string>
+    <string name="set_custom_move_up_word">上へ</string>
+    <string name="set_custom_move_down_word">下へ</string>
     <string name="set_custom_move_down">%1$s を下へ</string>
     <string name="set_custom_in_use">使用中</string>
+    <string name="set_custom_would_use">Custom AI のキー</string>
     <string name="error_all_custom_keys">Custom AI のすべてのキーが失敗しました</string>
     <string name="error_model_not_found_short">%1$s はこのモデルを提供していません</string>
     <string name="error_limited_short">%1$s は回数制限中です</string>

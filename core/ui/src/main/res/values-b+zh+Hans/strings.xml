@@ -114,6 +114,7 @@
     <string name="key_hint">API 密钥</string>
     <string name="key_hint_saved">API 密钥（已保存 · 留空则保留）</string>
     <string name="key_model">模型</string>
+    <string name="key_model_not_for_chat">不适用于翻译</string>
     <string name="key_base_url">服务器地址</string>
     <string name="key_base_url_hint">https://api.example.com/v1</string>
     <string name="key_base_url_note">你的服务器地址。仅限 HTTPS。完整的 …/chat/completions 地址也可以。</string>
@@ -819,9 +820,18 @@
     <string name="set_custom_pick_note">选择 Custom AI 翻译时使用的密钥。</string>
     <string name="set_custom_order">顺序</string>
     <string name="set_custom_order_note">自动切换按此顺序进行，先试第一个。你的顺序不会自行改变。</string>
+    <string name="set_custom_order_single">切换需要多个密钥。再添加一个密钥，这个顺序才有意义。</string>
+    <string name="set_custom_badge_saved">已保存</string>
+    <string name="set_custom_badge_none">无密钥</string>
+    <plurals name="set_custom_order_count">
+        <item quantity="other">%1$d 个密钥</item>
+    </plurals>
     <string name="set_custom_move_up">上移 %1$s</string>
+    <string name="set_custom_move_up_word">上移</string>
+    <string name="set_custom_move_down_word">下移</string>
     <string name="set_custom_move_down">下移 %1$s</string>
     <string name="set_custom_in_use">使用中</string>
+    <string name="set_custom_would_use">Custom AI 的密钥</string>
     <string name="error_all_custom_keys">所有 Custom AI 密钥都失败了</string>
     <string name="error_model_not_found_short">%1$s 不提供此模型</string>
     <string name="error_limited_short">%1$s 已被限流</string>

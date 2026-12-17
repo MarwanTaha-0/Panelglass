@@ -239,6 +239,12 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
             val cloud = vm.engines.filter { it.needsKey }
             cloud.forEachIndexed { i, e ->
                 if (i > 0) CardDivider()
+                // Custom AI is not one row that opens a panel: each of his keys is a row of its own here, at the same
+                // level as Gemini, followed by the add button, the switch and the order.
+                if (e == EngineId.CUSTOM) {
+                    CustomKeyRows(vm, sheets, s)
+                    return@forEachIndexed
+                }
                 val selected = s.readerEngineId == e
                 val hasKey = e in keys
                 val open = openCloud == e
@@ -246,24 +252,14 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                 EngineOption(e, selected,
                     when (e) {
                         EngineId.GEMINI -> stringResource(UiR.string.set_engine_gemini_sub)
-                        // Which of his keys is in use, and what it runs: "Custom AI 2 · deepseek-chat". Before the
-                        // first start has written the list, the single address of an older version is what there is.
-                        EngineId.CUSTOM -> s.customKeyInUse()?.let { entry ->
-                            listOf(
-                                CustomAiEntry.label(s.customKeyIndex(entry.id)),
-                                entry.model.ifBlank { entry.baseUrl },
-                            ).filter { it.isNotBlank() }.joinToString(" · ")
-                        } ?: CustomProvider.of(s.customBaseUrl).takeIf { it.isPreset }
-                            ?.let { p -> listOf(p.displayName, s.modelFor(e)).filter { it.isNotBlank() }.joinToString(" · ") }
-                        ?: stringResource(UiR.string.set_engine_custom_sub)
                         else -> s.modelFor(e)
                     },
                     onSelect = { vm.selectEngine(EngineTarget.BROWSING, e) },
                     onOpen = toggleDetails,
                     trailing = {
-                        Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable { sheets.openKey(e, s) }.padding(4.dp)) {
-                            StatusChip(stringResource(if (hasKey) UiR.string.set_key_saved else UiR.string.set_key_missing), good = hasKey)
-                        }
+                        // The mark, not the "Key saved" chip: the chip took the width the engine's own name needed and
+                        // the row read "Custom...", which names nothing.
+                        KeyMark(hasKey) { sheets.openKey(e, s) }
                         IconButton(onClick = toggleDetails) {
                             Icon(
                                 if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
@@ -272,15 +268,8 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                             )
                         }
                     },
-                    // Custom AI's own section: his keys, the one in use, the switch and the order. Every other cloud
-                    // provider keeps the read-only details and one key.
-                    below = if (!open) {
-                        null
-                    } else if (e == EngineId.CUSTOM) {
-                        ({ CustomKeysSection(vm, sheets, s) })
-                    } else {
-                        ({ CloudDetails(e, s, hasKey) { sheets.keyFor = e } })
-                    },
+                    // Every other cloud provider keeps its read-only details and its one key.
+                    below = if (!open) null else ({ CloudDetails(e, s, hasKey) { sheets.keyFor = e } }),
                 )
             }
         }

@@ -114,6 +114,7 @@
     <string name="key_hint">Khóa API</string>
     <string name="key_hint_saved">Khóa API (đã lưu · để trống để giữ nguyên)</string>
     <string name="key_model">Mô hình</string>
+    <string name="key_model_not_for_chat">không dùng để dịch</string>
     <string name="key_base_url">Địa chỉ máy chủ</string>
     <string name="key_base_url_hint">https://api.example.com/v1</string>
     <string name="key_base_url_note">Địa chỉ máy chủ của bạn. Chỉ HTTPS. Địa chỉ đầy đủ …/chat/completions cũng dùng được.</string>
@@ -819,9 +820,18 @@
     <string name="set_custom_pick_note">Chọn khóa mà Custom AI dùng để dịch.</string>
     <string name="set_custom_order">Thứ tự</string>
     <string name="set_custom_order_note">Tự động đổi đi theo thứ tự này, thử khóa đầu tiên trước. Thứ tự của bạn không bao giờ tự sắp xếp lại.</string>
+    <string name="set_custom_order_single">Chuyển khóa cần nhiều hơn một khóa. Thêm một khóa nữa để thứ tự này có ý nghĩa.</string>
+    <string name="set_custom_badge_saved">Đã lưu</string>
+    <string name="set_custom_badge_none">Không có khóa</string>
+    <plurals name="set_custom_order_count">
+        <item quantity="other">%1$d khóa</item>
+    </plurals>
     <string name="set_custom_move_up">Đưa %1$s lên</string>
+    <string name="set_custom_move_up_word">Lên</string>
+    <string name="set_custom_move_down_word">Xuống</string>
     <string name="set_custom_move_down">Đưa %1$s xuống</string>
     <string name="set_custom_in_use">Đang dùng</string>
+    <string name="set_custom_would_use">Khóa của Custom AI</string>
     <string name="error_all_custom_keys">Mọi khóa Custom AI đều thất bại</string>
     <string name="error_model_not_found_short">%1$s không cung cấp mô hình này</string>
     <string name="error_limited_short">%1$s bị giới hạn tần suất</string>

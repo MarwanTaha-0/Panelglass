@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.core.engine.llm
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.secure.SecureKeyStore
 import com.smnexstudio.panelglass.core.engine.http.HttpEngineSupport
+import com.smnexstudio.panelglass.core.model.ModelChoice
 import com.smnexstudio.panelglass.core.model.CustomEndpoint
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
@@ -104,7 +105,7 @@ class CustomOpenAiEngine @Inject constructor(
      * which is a reason to keep typing the id by hand, not an error to hide. The list is sorted and capped so a server
      * with hundreds of models still gives a usable dropdown, and nothing about the request or the reply is logged.
      */
-    suspend fun listModels(entry: CustomAiEntry, key: String): List<String> {
+    suspend fun listModels(entry: CustomAiEntry, key: String): List<ModelChoice> {
         val base = CustomEndpoint.normalize(entry.baseUrl, allowHttpForTests)
             ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
         val reply = support.get(
@@ -113,8 +114,34 @@ class CustomOpenAiEngine @Inject constructor(
         )
         val data = reply.at("data") as? JsonArray
             ?: throw EngineException(EngineFailure.Unavailable(id, "This server has no model list"))
-        return data.mapNotNull { it.at("id")?.asString()?.trim()?.takeIf { id -> id.isNotEmpty() } }
-            .distinct().sorted().take(MAX_LISTED)
+        // Gemini's OpenAI-compatible list answers "models/gemini-3.6-flash" while the field and the saved value carry
+        // "gemini-3.6-flash". The prefix is the server's addressing, not part of the name, so it is dropped here and
+        // put back once, if ever, where a request needs it.
+        return data.mapNotNull { row ->
+            val id = row.at("id")?.asString()?.trim()?.removePrefix("models/")?.takeIf { it.isNotEmpty() }
+                ?: return@mapNotNull null
+            ModelChoice(id, id, chatVerdict(row))
+        }.distinctBy { it.id }.sortedBy { it.id }.take(MAX_LISTED)
+    }
+
+    /**
+     * What the server says about a model answering chat: OpenRouter-shaped replies carry the modality it takes and
+     * gives, and only a text-to-text model answers a chat request. Null when the reply says nothing, so the caller falls
+     * back to the id's own shape.
+     */
+    private fun chatVerdict(row: JsonElement): Boolean? {
+        val architecture = row.at("architecture") as? JsonObject ?: return null
+        fun words(key: String): List<String>? {
+            val array = architecture[key] as? JsonArray ?: return null
+            return array.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+        }
+        val out = words("output_modalities") ?: return null
+        val inputs = words("input_modalities")
+        // Only a text-to-text model answers a chat request; one that gives audio or images (a music model, say) does not.
+        // An image-in, text-out model still chats.
+        val textOnly = out.size == 1 && out[0] == "text"
+        val takesText = inputs == null || inputs.any { it == "text" || it == "image" }
+        return textOnly && takesText
     }
 
     override suspend fun warmUp(src: Lang, tgt: Lang) {
@@ -124,7 +151,9 @@ class CustomOpenAiEngine @Inject constructor(
     }
 
     override suspend fun complete(c: Credential, system: String, turns: List<Turn>, maxOutputTokens: Int): String {
-        val model = c.model.ifBlank { settings.current().modelFor(id) }
+        // A saved id that still carries the server's prefix is used as the bare id: the request must never end up with
+        // "models/models/..." or with a name the server does not know.
+        val model = c.model.ifBlank { settings.current().modelFor(id) }.trim().removePrefix("models/")
         if (model.isBlank()) throw EngineException(EngineFailure.Unavailable(id, "No model configured"))
         val base = CustomEndpoint.normalize(c.baseUrl, allowHttpForTests) ?: baseUrl(settings.current())
             ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))

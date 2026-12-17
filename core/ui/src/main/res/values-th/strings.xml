@@ -114,6 +114,7 @@
     <string name="key_hint">คีย์ API</string>
     <string name="key_hint_saved">คีย์ API (บันทึกแล้ว · เว้นว่างไว้เพื่อใช้คีย์เดิม)</string>
     <string name="key_model">โมเดล</string>
+    <string name="key_model_not_for_chat">ใช้แปลไม่ได้</string>
     <string name="key_base_url">ที่อยู่เซิร์ฟเวอร์</string>
     <string name="key_base_url_hint">https://api.example.com/v1</string>
     <string name="key_base_url_note">ที่อยู่ของเซิร์ฟเวอร์คุณ ใช้ได้เฉพาะ HTTPS ที่อยู่เต็มแบบ …/chat/completions ก็ใช้ได้</string>
@@ -819,9 +820,18 @@
     <string name="set_custom_pick_note">เลือกคีย์ที่ Custom AI ใช้แปล</string>
     <string name="set_custom_order">ลำดับ</string>
     <string name="set_custom_order_note">การสลับอัตโนมัติเป็นไปตามลำดับนี้ เริ่มที่คีย์แรก ลำดับของคุณจะไม่เรียงใหม่เอง</string>
+    <string name="set_custom_order_single">การสลับต้องใช้มากกว่าหนึ่งคีย์ เพิ่มอีกคีย์หนึ่งแล้วลำดับนี้จะมีความหมาย</string>
+    <string name="set_custom_badge_saved">บันทึกแล้ว</string>
+    <string name="set_custom_badge_none">ไม่มีคีย์</string>
+    <plurals name="set_custom_order_count">
+        <item quantity="other">%1$d คีย์</item>
+    </plurals>
     <string name="set_custom_move_up">เลื่อน %1$s ขึ้น</string>
+    <string name="set_custom_move_up_word">ขึ้น</string>
+    <string name="set_custom_move_down_word">ลง</string>
     <string name="set_custom_move_down">เลื่อน %1$s ลง</string>
     <string name="set_custom_in_use">กำลังใช้</string>
+    <string name="set_custom_would_use">คีย์ของ Custom AI</string>
     <string name="error_all_custom_keys">คีย์ Custom AI ทุกคีย์ล้มเหลว</string>
     <string name="error_model_not_found_short">%1$s ไม่มีโมเดลนี้</string>
     <string name="error_limited_short">%1$s ถูกจำกัดจำนวนครั้ง</string>

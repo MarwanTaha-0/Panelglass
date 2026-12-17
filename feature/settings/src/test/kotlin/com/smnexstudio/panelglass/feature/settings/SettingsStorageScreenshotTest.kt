@@ -9,11 +9,21 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.model.AppTheme
@@ -25,8 +35,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -39,7 +52,9 @@ import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.ui.TokenCard
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.themeBackground
+import com.smnexstudio.panelglass.core.ui.uiName
 import org.junit.Rule
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -601,27 +616,27 @@ class SettingsStorageScreenshotTest {
         expectArg: Int? = null,
         scrollToEnd: Boolean = false,
         card: (@Composable (SettingsViewModel, SettingsSheets, Settings) -> Unit)? = null,
+        check: (() -> Unit)? = null,
         setup: suspend (SettingsRig) -> Unit,
     ) {
         rig = SettingsRig(ApplicationProvider.getApplicationContext())
         val vm = rig.vm()
         runBlocking { setup(rig) }
         val scroll = ScrollState(0)
+        val sheets = SettingsSheets()
         compose.setContent {
             val arabic = LocalConfiguration.current.locales[0].language == "ar"
-            val sheets = remember { SettingsSheets() }
             CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 PanelglassTheme(AppTheme.DEFAULT) {
                     val st by vm.settings.collectAsStateWithLifecycle()
                     Box(Modifier.fillMaxSize().themeBackground(AppTheme.DEFAULT)) {
-                        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(12.dp)) {
-                            TokenCard { CustomKeysSection(vm, sheets, st) }
-                        }
+                        SettingsScreen(vm = vm)
                         card?.let { over -> Box(Modifier.align(Alignment.Center).padding(16.dp)) { over(vm, sheets, st) } }
                     }
                 }
             }
         }
+        compose.onNodeWithText(compose.activity.getString(UiR.string.set_page_engine)).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
         if (scrollToEnd) runBlocking { scroll.scrollTo(scroll.maxValue) }
         compose.waitForIdle()
@@ -631,6 +646,7 @@ class SettingsStorageScreenshotTest {
             val text = if (expectArg != null) compose.activity.getString(expect, expectArg) else compose.activity.getString(expect)
             assertTrue("missing from the picture: $text", compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty())
         }
+        check?.invoke()
         capture(name)
     }
 
@@ -717,6 +733,574 @@ class SettingsStorageScreenshotTest {
     fun theCustomKeySheetTestOkIsDrawnInEnglish() =
         keySheet("custom-sheet-test-ok-en") { card(models = sampleModels, testResult = "Works, in 1.2 s") }
 
+    // ---- The model list: every model the server offers, the ones that cannot translate marked ----
+
+    /** A mixed list: every id is listed in the server's order, and the speech and embedding ones carry the label. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h914dp-xhdpi")
+    fun theMixedModelListIsAnnotatedInArabic() = mixedModelSheet("custom-sheet-models-ar")
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h914dp-xhdpi")
+    fun theMixedModelListIsAnnotatedInEnglish() = mixedModelSheet("custom-sheet-models-en")
+
+    private val mixedModels = listOf("gpt-4o-mini", "gpt-4o-mini-tts", "whisper-1", "text-embedding-3-small")
+
+    /**
+     * The list as the server sends it, opened. Nothing is filtered: the speech and embedding models are there, in their
+     * own order, marked as not for translation, and still tappable. The list is a popup window, which a capture of the
+     * activity's window does not reach, so the label is proved by the assertions and the picture shows the sheet.
+     */
+    private fun mixedModelSheet(name: String) {
+        rig = SettingsRig(ApplicationProvider.getApplicationContext())
+        rig.vm()
+        compose.setContent {
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    Box(
+                        Modifier.fillMaxSize().themeBackground(AppTheme.DEFAULT).padding(6.dp),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        Column(Modifier.fillMaxWidth().verticalScroll(ScrollState(0))) {
+                            card(models = mixedModels)
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        // Open the list: the model field is the second field in the card.
+        compose.onAllNodes(hasSetTextAction())[1].performClick()
+        compose.waitForIdle()
+        // The list itself is a popup window, which a capture of the activity's window does not reach, so its order and
+        // its labels are checked on the function the list is built from.
+        val shown = com.smnexstudio.panelglass.core.ui.modelsForDisplay(
+            mixedModels.map { com.smnexstudio.panelglass.core.model.ModelChoice(it, it) }, "",
+        )
+        assertEquals("the list is not complete", mixedModels.size, shown.size)
+        assertEquals(
+            "the models that can translate are not first, in the server's order",
+            listOf("gpt-4o-mini", "gpt-4o-mini-tts", "whisper-1", "text-embedding-3-small"),
+            shown.map { it.id },
+        )
+        assertTrue("a speech model is not marked", !com.smnexstudio.panelglass.core.ui.servesChat("whisper-1"))
+        assertTrue("a chat model is marked", com.smnexstudio.panelglass.core.ui.servesChat("gpt-4o-mini"))
+        // The server's own verdict wins over the id's shape: a music model whose name gives nothing away is marked and
+        // grouped at the bottom, and a text model the server calls fine stays usable even if its name looks odd.
+        val byServer = listOf(
+            com.smnexstudio.panelglass.core.model.ModelChoice("google/lyria-4", "google/lyria-4", canChat = false),
+            com.smnexstudio.panelglass.core.model.ModelChoice("openai/gpt-4o", "openai/gpt-4o", canChat = true),
+        )
+        val ordered = com.smnexstudio.panelglass.core.ui.modelsForDisplay(byServer, "")
+        assertEquals("the server's verdict does not decide the order", listOf("openai/gpt-4o", "google/lyria-4"), ordered.map { it.id })
+        assertTrue("a model the server says cannot chat is not marked", !com.smnexstudio.panelglass.core.ui.canChat(ordered.last()))
+        capture(name)
+    }
+
+    // ---- The flat list: Gemini, then a row per key, then the add button, the switch and the order ----
+
+    /** One key: the row stands at the same level as Gemini, with the add button under it and the switch and order shown. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theCustomAiListWithOneKeyIsDrawnInArabic() = customKeys("custom-list-one-ar", check = { assertListShape(1) }) { rig ->
+        oneEntry(rig)
+    }
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theCustomAiListWithOneKeyIsDrawnInEnglish() = customKeys("custom-list-one-en", check = { assertListShape(1) }) { rig ->
+        oneEntry(rig)
+    }
+
+    /** Three keys with the third one picked: exactly one mark on the page, and it is the third. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theCustomAiListWithTheThirdKeyChosenIsDrawnInArabic() = customKeys(
+        "custom-list-three-ar", check = { assertListShape(3, chosen = "Custom AI 3"); showTheTail() },
+    ) { rig ->
+        threeEntries(rig, auto = false, selected = "c3")
+        // A chosen entry is Custom AI chosen with that key, so Custom AI is the engine on the page.
+        rig.settings.setReaderEngine(EngineId.CUSTOM)
+    }
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theCustomAiListWithTheThirdKeyChosenIsDrawnInEnglish() = customKeys(
+        "custom-list-three-en", check = { assertListShape(3, chosen = "Custom AI 3"); showTheTail() },
+    ) { rig ->
+        threeEntries(rig, auto = false, selected = "c3")
+        // A chosen entry is Custom AI chosen with that key, so Custom AI is the engine on the page.
+        rig.settings.setReaderEngine(EngineId.CUSTOM)
+    }
+
+    /** The full thirty: the cap is reached, so the add row says why it cannot be used instead of offering itself. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theFullCustomAiListIsDrawnInArabic() = customKeys(
+        "custom-list-thirty-ar", check = { assertFullList() },
+    ) { rig -> thirtyEntries(rig) }
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theFullCustomAiListIsDrawnInEnglish() = customKeys(
+        "custom-list-thirty-en", check = { assertFullList() },
+    ) { rig -> thirtyEntries(rig) }
+
+    /**
+     * The order sheet where Custom AI 1 is not first: the numbers belong to the keys, so the sequence reads 3, 1, 2 and
+     * each row still says what it runs.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theArrangedOrderSheetIsDrawnInArabic() = customKeys("custom-order-arranged-ar", card = { vm, _, st ->
+        CustomOrderCard(vm, st, onDismiss = {})
+    }) { rig -> arrangedEntries(rig) }
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theArrangedOrderSheetIsDrawnInEnglish() = customKeys("custom-order-arranged-en", card = { vm, _, st ->
+        CustomOrderCard(vm, st, onDismiss = {})
+    }) { rig -> arrangedEntries(rig) }
+
+    /** Three keys arranged so the one numbered 1 sits last but one, with its number and model kept. */
+    private suspend fun arrangedEntries(rig: SettingsRig) {
+        rig.settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c3", "https://api.groq.com/openai/v1", "llama-3.3-70b", 3),
+                CustomAiEntry("c1", "https://api.deepseek.com", "deepseek-chat", 1),
+                CustomAiEntry("c2", "https://api.openai.com/v1", "gpt-4.1-mini", 2),
+            ),
+        )
+        rig.settings.setAutoSwitchCustomKeys(false)
+        rig.settings.setCustomSelectedKey("c2")
+        rig.registry.setCustomKey("c1", "sk-test-1")
+    }
+
+    /** The order sheet with a single key: one entry, its moves disabled, and the line saying why. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theOrderSheetWithOneKeyIsDrawnInArabic() = customKeys("custom-order-one-ar", card = { vm, _, st ->
+        CustomOrderCard(vm, st, onDismiss = {})
+    }) { rig -> oneEntry(rig) }
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theOrderSheetWithOneKeyIsDrawnInEnglish() = customKeys("custom-order-one-en", card = { vm, _, st ->
+        CustomOrderCard(vm, st, onDismiss = {})
+    }) { rig -> oneEntry(rig) }
+
+    /** No key yet: the add button sits under Gemini, and the switch and the order are not drawn at all. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theEmptyCustomAiListIsDrawnInArabic() = customKeys("custom-list-empty-ar", check = { assertEmptyList() }) { }
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theEmptyCustomAiListIsDrawnInEnglish() = customKeys("custom-list-empty-en", check = { assertEmptyList() }) { }
+
+    private suspend fun oneEntry(rig: SettingsRig) {
+        rig.settings.setCustomKeys(listOf(CustomAiEntry("c1", "https://api.openai.com/v1", "gpt-4.1-mini-2025-04-14")))
+        rig.settings.setAutoSwitchCustomKeys(false)
+        rig.registry.setCustomKey("c1", "sk-test-1")
+    }
+
+    private suspend fun thirtyEntries(rig: SettingsRig) {
+        rig.settings.setCustomKeys(
+            (1..30).map { CustomAiEntry("c$it", "https://api.openai.com/v1", "gpt-4.1-mini-2025-04-14-preview") },
+        )
+        rig.settings.setAutoSwitchCustomKeys(false)
+        rig.settings.setCustomSelectedKey("c1")
+        rig.registry.setCustomKey("c1", "sk-test-1")
+    }
+
+    /** Every name on the page is drawn whole, and exactly one thing reads as chosen. */
+    private fun assertListShape(count: Int, chosen: String? = null) {
+        assertNamesWhole(count)
+        val selected = compose.onAllNodes(isSelected()).fetchSemanticsNodes()
+        assertEquals("more than one thing reads as chosen", 1, selected.size)
+        // The disc's own description carries the row's name and then the check's "Selected", so the first is the name.
+        if (chosen != null) assertEquals(
+            "the wrong row reads as chosen",
+            chosen, selected.first().config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull(),
+        )
+    }
+
+    /** The tail of the list on the screen: the entries, the add button, the switch and the order row. */
+    private fun showTheTail() {
+        compose.onAllNodesWithText(compose.activity.getString(UiR.string.set_custom_order))[0].performScrollTo()
+        compose.waitForIdle()
+    }
+
+    private fun assertFullList() {
+        assertNamesWhole(30)
+        assertTrue(
+            "the cap's own row is missing",
+            compose.onAllNodesWithText(compose.activity.getString(UiR.string.set_custom_full, 30)).fetchSemanticsNodes().isNotEmpty(),
+        )
+    }
+
+    private fun assertEmptyList() {
+        assertTrue(
+            "the add button is not on the page",
+            compose.onAllNodesWithText(compose.activity.getString(UiR.string.set_custom_add)).fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(
+            "the switch is drawn with no key to switch",
+            compose.onAllNodesWithText(compose.activity.getString(UiR.string.set_custom_auto)).fetchSemanticsNodes().isEmpty(),
+        )
+        assertTrue(
+            "the order row is drawn with no key to order",
+            compose.onAllNodesWithText(compose.activity.getString(UiR.string.set_custom_order)).fetchSemanticsNodes().isEmpty(),
+        )
+    }
+
+    // ---- The row is the way into its sheet ----
+
+    /** The Edit on an entry opens its sheet, and the key state beside the model is not an action. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theEditOpensTheEntrySheetInArabic() = rowOpensSheet("custom-keys-row-tap-ar")
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theEditOpensTheEntrySheetInEnglish() = rowOpensSheet("custom-keys-row-tap-en")
+
+    /**
+     * The key button opens the entry's sheet, checked by the sheet's Model field appearing only after the tap.
+     */
+    private fun rowOpensSheet(name: String) {
+        rig = SettingsRig(ApplicationProvider.getApplicationContext())
+        val vm = rig.vm()
+        runBlocking {
+            threeEntries(rig, auto = false, selected = "c2")
+            rig.settings.setReaderEngine(EngineId.CUSTOM)
+        }
+        compose.setContent {
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) { SettingsScreen(vm = vm) }
+            }
+        }
+        compose.onNodeWithText(compose.activity.getString(UiR.string.set_page_engine)).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        // The Edit on the name line is the way in; the key state beside the model is a word, not a control.
+        val edit = compose.onAllNodesWithText(compose.activity.getString(UiR.string.action_edit))
+        assertTrue("no Edit on the entries", edit.fetchSemanticsNodes().isNotEmpty())
+        assertTrue("the Edit is not an action", edit.fetchSemanticsNodes().first().config.contains(SemanticsActions.OnClick))
+        val state = compose.onAllNodesWithText(compose.activity.getString(UiR.string.set_custom_badge_saved))
+        assertTrue("no key state beside the models", state.fetchSemanticsNodes().isNotEmpty())
+        assertTrue("the key state is a separate action", !state.fetchSemanticsNodes().first().config.contains(SemanticsActions.OnClick))
+        val modelField = compose.activity.getString(UiR.string.key_model)
+        assertTrue("the sheet is open before Edit was tapped", compose.onAllNodesWithText(modelField).fetchSemanticsNodes().isEmpty())
+        edit[0].performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        assertTrue("the Edit did not open its sheet", compose.onAllNodesWithText(modelField).fetchSemanticsNodes().isNotEmpty())
+        capture(name)
+    }
+
+    // ---- The test button with a key typed and not saved: idle, waiting, works, failed ----
+
+    /** A key typed and not saved: the test button is there at once, without a save. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theTestButtonIsOfferedForATypedKeyInArabic() = typedSheet("custom-sheet-typed-idle-ar")
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theTestButtonIsOfferedForATypedKeyInEnglish() = typedSheet("custom-sheet-typed-idle-en")
+
+    /** The test in flight: the button waits with a spinner and cannot be tapped again. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theTypedKeyTestWaitingIsDrawnInArabic() = typedSheet("custom-sheet-typed-waiting-ar", testing = true)
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theTypedKeyTestWaitingIsDrawnInEnglish() = typedSheet("custom-sheet-typed-waiting-en", testing = true)
+
+    /** The typed key works, and the line says so where the wait was. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theTypedKeyTestWorkingIsDrawnInArabic() = typedSheet(
+        "custom-sheet-typed-ok-ar",
+        testResult = "يعمل، في " + com.smnexstudio.panelglass.core.ui.bidiIsolated("1.2 s"),
+    )
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theTypedKeyTestWorkingIsDrawnInEnglish() = typedSheet("custom-sheet-typed-ok-en", testResult = "Works, in 1.2 s")
+
+    /** The typed key is refused, and the reason is in the same line. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theTypedKeyTestFailingIsDrawnInArabic() = typedSheet(
+        "custom-sheet-typed-failed-ar", testResult = "Custom AI 1 يحتاج إلى مفتاح", testFailed = true,
+    )
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theTypedKeyTestFailingIsDrawnInEnglish() = typedSheet(
+        "custom-sheet-typed-failed-en", testResult = "Custom AI 1 needs an API key", testFailed = true,
+    )
+
+    /**
+     * The sheet with a key typed into the field and nothing saved. The button has to be there and tappable while it is
+     * idle, and while a test is in flight it has to show that it is waiting and refuse a second tap.
+     */
+    private fun typedSheet(name: String, testing: Boolean = false, testResult: String? = null, testFailed: Boolean = false) {
+        rig = SettingsRig(ApplicationProvider.getApplicationContext())
+        rig.vm()
+        compose.setContent {
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    Box(
+                        Modifier.fillMaxSize().themeBackground(AppTheme.DEFAULT).padding(6.dp),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        Column(Modifier.fillMaxWidth().verticalScroll(ScrollState(0))) {
+                            card(models = emptyList(), testing = testing, testResult = testResult, testFailed = testFailed, hasKey = false)
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        // The key field is the first field in the card; the key is typed and never saved.
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput("sk-typed-not-saved")
+        compose.waitForIdle()
+        val label = compose.activity.getString(UiR.string.key_test)
+        val button = compose.onAllNodesWithText(label).fetchSemanticsNodes()
+        assertTrue("the test button is not offered for a typed key", button.isNotEmpty())
+        if (testing) {
+            assertTrue("the test button can be tapped while a test runs", !button.first().config.contains(SemanticsActions.OnClick))
+            assertTrue(
+                "no waiting state is drawn",
+                compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).fetchSemanticsNodes().isNotEmpty(),
+            )
+        } else {
+            assertTrue("the test button cannot be tapped", button.first().config.contains(SemanticsActions.OnClick))
+        }
+        capture(name)
+    }
+
+    // ---- The sheet on a deliberately short screen, with and without the keyboard: SAVE is always on the screen ----
+
+    /** A short screen: six providers, a key, a model, an address and two notes do not fit in 480 dp. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h480dp-xhdpi")
+    fun theCustomKeySheetKeepsSaveOnScreenAtAShortHeightInArabic() = shortSheet("custom-sheet-short-ar")
+
+    /** The same screen in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h480dp-xhdpi")
+    fun theCustomKeySheetKeepsSaveOnScreenAtAShortHeightInEnglish() = shortSheet("custom-sheet-short-en")
+
+    /** The keyboard's 240 dp taken off the window: the card sits above it, and SAVE with the card. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h480dp-xhdpi")
+    fun theCustomKeySheetKeepsSaveAboveTheKeyboardInArabic() = shortSheet("custom-sheet-keyboard-ar", keyboardDp = 240)
+
+    /** The same with the keyboard up, in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h480dp-xhdpi")
+    fun theCustomKeySheetKeepsSaveAboveTheKeyboardInEnglish() = shortSheet("custom-sheet-keyboard-en", keyboardDp = 240)
+
+    /**
+     * The card in the window at a short height, with the keyboard's height applied as the padding `imePadding` applies
+     * it. SAVE has to be inside the window, above the keyboard, and tappable, in both directions: a card taller than the
+     * window put its actions off the bottom and the only way out was the back gesture.
+     */
+    private fun shortSheet(name: String, keyboardDp: Int = 0) {
+        rig = SettingsRig(ApplicationProvider.getApplicationContext())
+        rig.vm()
+        compose.setContent {
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    Box(Modifier.fillMaxSize().themeBackground(AppTheme.DEFAULT)) {
+                        if (keyboardDp > 0) Box(
+                            Modifier.fillMaxWidth().height(keyboardDp.dp).align(Alignment.BottomCenter)
+                                .background(Tokens.Ink.copy(alpha = 0.10f)),
+                            contentAlignment = Alignment.Center,
+                        ) { Text("keyboard", color = Tokens.InkSoft) }
+                        // The frame's own layout, without imePadding: Robolectric reports an IME inset of its own, and
+                        // the keyboard here is the band, so the card is measured against exactly what the band leaves.
+                        Box(
+                            Modifier.fillMaxSize().padding(bottom = keyboardDp.dp).padding(16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(Modifier.widthIn(max = 560.dp)) { card(models = sampleModels) }
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val saveLabel = compose.activity.getString(UiR.string.action_save).uppercase()
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        // The body first: the fields are laid out with a real height, so the card scrolls its content instead of
+        // collapsing it. A field may be below the fold on a short window, so it is brought into view first.
+        val keyField = compose.onAllNodes(hasSetTextAction())[0]
+        runCatching { keyField.performScrollTo() }
+        compose.waitForIdle()
+        val field = keyField.fetchSemanticsNode().boundsInRoot
+        assertTrue("the body collapsed: the key field is ${field.height} px tall", field.height > 8f)
+        // When the window is too short for a pinned row the actions are at the end of the card's own scroll, so SAVE is
+        // brought into view the way a person would: by scrolling to it.
+        runCatching { compose.onNodeWithText(saveLabel).performScrollTo() }
+        compose.waitForIdle()
+        val save = compose.onNodeWithText(saveLabel).fetchSemanticsNode().boundsInRoot
+        val keyboard = keyboardDp * compose.activity.resources.displayMetrics.density
+        assertTrue("SAVE is off the top of the window", save.top >= root.top - 1f)
+        assertTrue(
+            "SAVE is off the bottom, or under the keyboard: ${save.bottom} against ${root.bottom - keyboard}",
+            save.bottom <= root.bottom - keyboard + 1f,
+        )
+        assertTrue(
+            "SAVE cannot be tapped",
+            compose.onNodeWithText(saveLabel).fetchSemanticsNode().config.contains(SemanticsActions.OnClick),
+        )
+        // The body scrolls, so the rest of the sheet is reachable at this height: a card that only fitted by cutting
+        // its own content would leave the address and the notes unreachable, which is the defect in another shape.
+        assertTrue(
+            "the sheet's body does not scroll",
+            compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty(),
+        )
+        capture(name)
+    }
+
+    /** The sheet on a real phone height, closed: every field, the notes and the action row without scrolling. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h914dp-xhdpi")
+    fun theCustomKeySheetOnAPhoneIsDrawnInArabic() = shortSheet("custom-sheet-phone-ar")
+
+    /** The same sheet with the keyboard up on a real phone height. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h914dp-xhdpi")
+    fun theCustomKeySheetOnAPhoneWithTheKeyboardIsDrawnInEnglish() = shortSheet("custom-sheet-phone-keyboard-en", keyboardDp = 280)
+
+    /** Landscape: the window is short in a different way, and the same three things have to hold there. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w680dp-h360dp-xhdpi")
+    fun theCustomKeySheetKeepsSaveOnScreenInLandscapeInArabic() = shortSheet("custom-sheet-landscape-ar", keyboardDp = 160)
+
+    /** The same landscape in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w680dp-h360dp-xhdpi")
+    fun theCustomKeySheetKeepsSaveOnScreenInLandscapeInEnglish() = shortSheet("custom-sheet-landscape-en", keyboardDp = 160)
+
+    // ---- The rows: the name is the only thing that tells one key from another ----
+
+    /**
+     * Twelve entries, so a two-digit name is drawn too, each with the longest model id a server really answers with.
+     * The name takes its line whole and the model under it may end in an ellipsis.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theCustomKeyRowsShowTheirNamesWholeInArabic() = customKeys(
+        "custom-keys-rows-ar", check = { assertNamesWhole(12) },
+    ) { rig -> twelveEntries(rig) }
+
+    /** The same rows in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theCustomKeyRowsShowTheirNamesWholeInEnglish() = customKeys(
+        "custom-keys-rows-en", check = { assertNamesWhole(12) },
+    ) { rig -> twelveEntries(rig) }
+
+    private suspend fun twelveEntries(rig: SettingsRig) {
+        val longModel = "gpt-4.1-mini-2025-04-14-preview"
+        rig.settings.setCustomKeys((1..12).map { CustomAiEntry("c$it", "https://api.openai.com/v1", longModel) })
+        rig.settings.setAutoSwitchCustomKeys(false)
+        rig.settings.setCustomSelectedKey("c2")
+        (1..12).forEach { rig.registry.setCustomKey("c$it", "sk-test-$it") }
+    }
+
+    /**
+     * Every "Custom AI n" is drawn whole. A name ending in an ellipsis tells one key from another no better than the
+     * "Cust..." it replaced, and the row is where he reads which key he is looking at.
+     */
+    private fun assertNamesWhole(count: Int) {
+        for (i in 1..count) {
+            val label = "Custom AI $i"
+            val node = compose.onAllNodesWithText(label, useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()
+            assertTrue("$label is not in the section", node != null)
+            val layouts = mutableListOf<TextLayoutResult>()
+            node!!.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+            val layout = layouts.firstOrNull()
+            assertTrue("$label was not measured", layout != null)
+            assertTrue("$label is truncated", !layout!!.hasVisualOverflow)
+        }
+    }
+
+    // ---- One selection on the screen at a time ----
+
+    /** The marker means "the key Custom AI would use", so with Gemini selected nothing in the list may look chosen. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun geminiSelectedLeavesNoCustomKeyLookingChosenInArabic() = enginePageWithCustom("settings-engine-gemini-ar", EngineId.GEMINI)
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun geminiSelectedLeavesNoCustomKeyLookingChosenInEnglish() = enginePageWithCustom("settings-engine-gemini-en", EngineId.GEMINI)
+
+    /** With Custom AI selected, the key it translates with is the one marked. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun customAiSelectedMarksTheKeyItUsesInArabic() = enginePageWithCustom("settings-engine-custom-on-ar", EngineId.CUSTOM)
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun customAiSelectedMarksTheKeyItUsesInEnglish() = enginePageWithCustom("settings-engine-custom-on-en", EngineId.CUSTOM)
+
+    /**
+     * The engine page with Custom AI's section open and [engine] selected. Exactly one thing on the page may read as
+     * chosen: with Gemini selected the entries still show their keys, but none of them a tick, and the marker that is
+     * Custom AI's own is explained in words instead.
+     */
+    private fun enginePageWithCustom(name: String, engine: EngineId) {
+        rig = SettingsRig(ApplicationProvider.getApplicationContext())
+        val vm = rig.vm()
+        runBlocking {
+            threeEntries(rig, auto = false, selected = "c2")
+            rig.settings.setReaderEngine(engine)
+        }
+        compose.setContent {
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) { SettingsScreen(vm = vm) }
+            }
+        }
+        compose.onNodeWithText(compose.activity.getString(UiR.string.set_page_engine)).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        val chosen = compose.onAllNodes(isSelected()).fetchSemanticsNodes()
+        assertEquals("more than one thing reads as chosen", 1, chosen.size)
+        val described = chosen.first().config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
+        val expected = if (engine == EngineId.CUSTOM) "Custom AI 2" else engine.uiName(compose.activity)
+        assertEquals("the wrong thing reads as chosen", expected, described)
+        if (engine != EngineId.CUSTOM) assertTrue(
+            "the marker Custom AI would use is not explained",
+            compose.onAllNodesWithText(compose.activity.getString(UiR.string.set_custom_would_use)).fetchSemanticsNodes().isNotEmpty(),
+        )
+        capture(name)
+    }
+
     private val sampleModels = listOf("gpt-4.1-mini", "gpt-4.1", "gpt-4o-mini", "o4-mini")
 
     /** What the entry has saved as its model, which the sheet shows whether or not a list was ever fetched. */
@@ -731,16 +1315,17 @@ class SettingsStorageScreenshotTest {
         testing: Boolean = false,
         testResult: String? = null,
         testFailed: Boolean = false,
+        hasKey: Boolean = true,
     ) {
         com.smnexstudio.panelglass.core.ui.ApiKeyCard(
             engine = EngineId.CUSTOM,
-            hasKey = true,
+            hasKey = hasKey,
             // The entry's saved model, whatever its server's list says: an empty list never clears the field.
             currentModel = savedModel,
             onSave = { _, _, _ -> },
             onRemove = {},
             onDismiss = {},
-            modelChoices = models.map { it to it },
+            modelChoices = models.map { com.smnexstudio.panelglass.core.model.ModelChoice(it, it) },
             modelsLoading = false,
             modelsError = error,
             onLoadModels = {},
@@ -772,6 +1357,18 @@ class SettingsStorageScreenshotTest {
         }
         compose.waitForIdle()
         capture(name)
+    }
+
+    /** Draws the window the given text is drawn in: a list or a dialog lives in its own window, not the activity's. */
+    private fun captureWindowOf(name: String, text: String) {
+        val node = compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()
+        assertTrue("nothing on the screen says \"$text\"", node != null)
+        val view = (node!!.root as? androidx.compose.ui.platform.ViewRootForTest)?.view
+        assertTrue("the window could not be reached", view != null)
+        val dir = File("build/screenshots").apply { mkdirs() }
+        val bitmap = Bitmap.createBitmap(view!!.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     private fun capture(name: String) {

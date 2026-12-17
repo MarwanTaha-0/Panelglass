@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.feature.settings
 
 import androidx.lifecycle.ViewModel
+import com.smnexstudio.panelglass.core.model.ModelChoice
 import com.smnexstudio.panelglass.core.model.TranslationNotes
 import com.smnexstudio.panelglass.core.data.backup.AppBackup
 import com.smnexstudio.panelglass.core.data.backup.BackupStopped
@@ -233,7 +234,7 @@ data class CustomTestState(val running: Boolean = false, val ms: Long? = null, v
 
 data class ModelChoices(
     val loading: Boolean = false,
-    val models: List<Pair<String, String>> = emptyList(),
+    val models: List<ModelChoice> = emptyList(),
     val error: String? = null,
 )
 
@@ -1014,7 +1015,10 @@ class SettingsViewModel @Inject constructor(
             val s = settings.value
             val id = entryId ?: CustomAiEntry.nextId(s.customKeys)
             if (entryId == null && s.customKeys.size >= CustomAiEntry.MAX) return@launch
-            val entry = CustomAiEntry(id, address, model?.trim().orEmpty())
+            val existing = s.customKeys.firstOrNull { it.id == id }
+            // A new key takes the next number past the highest, and an edited one keeps the number it had: only a delete
+            // ever rewrites a number.
+            val entry = CustomAiEntry(id, address, model?.trim().orEmpty(), existing?.number ?: CustomAiEntry.nextNumber(s.customKeys))
             val list = if (entryId == null) {
                 s.customKeys + entry
             } else {
@@ -1036,7 +1040,8 @@ class SettingsViewModel @Inject constructor(
             if (s.customKeyIndex(id) < 0) return@launch
             val wasInUse = s.customKeyInUse()?.id == id
             val successor = s.customSuccessor(id)
-            repo.setCustomKeys(s.customKeys.filterNot { it.id == id })
+            // Deleting renumbers: what is left compacts in its numeric order, and his arrangement stays as he set it.
+            repo.setCustomKeys(CustomAiEntry.numbered(s.customKeys.filterNot { it.id == id }))
             registry.deleteCustomKey(id)
             // Nothing about an entry outlives it, its cached model list included.
             repo.forgetCustomModelList(id)
@@ -1093,9 +1098,10 @@ class SettingsViewModel @Inject constructor(
                 if (ids.isEmpty()) {
                     ModelChoices(error = context.getString(UiR.string.key_models_empty))
                 } else {
-                    // Only the ids are kept, so the next time the sheet opens the list is already there.
-                    repo.setCustomModelList(entryId, ids)
-                    ModelChoices(models = ids.map { it to it })
+                    // Only the ids are kept, so the next time the sheet opens the list is already there; the server's
+                    // verdict on each one comes back with the list, not from the cache.
+                    repo.setCustomModelList(entryId, ids.map { it.id })
+                    ModelChoices(models = ids)
                 }
             } catch (e: EngineException) {
                 ModelChoices(error = modelsError(e.failure))
@@ -1126,7 +1132,7 @@ class SettingsViewModel @Inject constructor(
             _customTest.update { it + (entryId to CustomTestState(running = true)) }
             val key = typedKey?.trim()?.takeIf { it.isNotEmpty() } ?: registry.customKey(entryId)
             val chosen = model?.trim()?.takeIf { it.isNotEmpty() } ?: entry.model
-            val label = CustomAiEntry.label(settings.value.customKeyIndex(entryId))
+            val label = CustomAiEntry.label(entry.number)
             val next = when {
                 key == null -> CustomTestState(error = context.getString(UiR.string.key_models_error_key))
                 chosen.isBlank() -> CustomTestState(error = context.getString(UiR.string.key_model_needed))
@@ -1181,7 +1187,8 @@ class SettingsViewModel @Inject constructor(
         modelsJob = viewModelScope.launch {
             _modelChoices.update { it.copy(loading = true, error = null) }
             _modelChoices.value = try {
-                ModelChoices(models = gemini.listModels(typedKey).map { it.id to it.displayName })
+                // Gemini's own list is already filtered to the models the key can call, so every one of them chats.
+                ModelChoices(models = gemini.listModels(typedKey).map { ModelChoice(it.id, it.displayName, canChat = true) })
             } catch (e: EngineException) {
                 ModelChoices(error = when (val f = e.failure) {
                     is EngineFailure.MissingKey -> context.getString(UiR.string.key_models_error_key)

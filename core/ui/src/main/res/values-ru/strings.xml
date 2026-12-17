@@ -120,6 +120,7 @@
     <string name="key_hint">Ключ API</string>
     <string name="key_hint_saved">Ключ API (сохранён · оставьте пустым, чтобы не менять)</string>
     <string name="key_model">Модель</string>
+    <string name="key_model_not_for_chat">не для перевода</string>
     <string name="key_base_url">Адрес сервера</string>
     <string name="key_base_url_hint">https://api.example.com/v1</string>
     <string name="key_base_url_note">Адрес вашего сервера. Только HTTPS. Полный адрес …/chat/completions тоже подойдёт.</string>
@@ -867,9 +868,18 @@
     <string name="set_custom_pick_note">Выберите ключ, которым переводит Custom AI.</string>
     <string name="set_custom_order">Порядок</string>
     <string name="set_custom_order_note">Автопереключение идёт по этому порядку, начиная с первого ключа. Ваш порядок никогда не меняется сам.</string>
+    <string name="set_custom_order_single">Для переключения нужно больше одного ключа. Добавьте ещё один, и этот порядок начнёт работать.</string>
+    <string name="set_custom_badge_saved">Сохранён</string>
+    <string name="set_custom_badge_none">Нет ключа</string>
+    <plurals name="set_custom_order_count">
+        <item quantity="other">Ключей: %1$d</item>
+    </plurals>
     <string name="set_custom_move_up">Выше: %1$s</string>
+    <string name="set_custom_move_up_word">Вверх</string>
+    <string name="set_custom_move_down_word">Вниз</string>
     <string name="set_custom_move_down">Ниже: %1$s</string>
     <string name="set_custom_in_use">Используется</string>
+    <string name="set_custom_would_use">Ключ Custom AI</string>
     <string name="error_all_custom_keys">Все ключи Custom AI не сработали</string>
     <string name="error_model_not_found_short">%1$s не предлагает эту модель</string>
     <string name="error_limited_short">%1$s ограничен по частоте</string>

@@ -116,6 +116,7 @@
     <string name="key_hint">Clé d’API</string>
     <string name="key_hint_saved">Clé d’API (enregistrée · laissez vide pour la conserver)</string>
     <string name="key_model">Modèle</string>
+    <string name="key_model_not_for_chat">ne sert pas à la traduction</string>
     <string name="key_base_url">Adresse du serveur</string>
     <string name="key_base_url_hint">https://api.example.com/v1</string>
     <string name="key_base_url_note">L’adresse de votre serveur. HTTPS uniquement. Une adresse complète …/chat/completions fonctionne aussi.</string>
@@ -835,9 +836,18 @@
     <string name="set_custom_pick_note">Choisissez la clé avec laquelle Custom AI traduit.</string>
     <string name="set_custom_order">Ordre</string>
     <string name="set_custom_order_note">Le changement automatique suit cet ordre, la première clé en premier. Votre ordre ne se réorganise jamais tout seul.</string>
+    <string name="set_custom_order_single">Le basculement demande plus d\'une clé. Ajoutez-en une autre pour que cet ordre serve à quelque chose.</string>
+    <string name="set_custom_badge_saved">Enregistrée</string>
+    <string name="set_custom_badge_none">Aucune clé</string>
+    <plurals name="set_custom_order_count">
+        <item quantity="other">%1$d clés</item>
+    </plurals>
     <string name="set_custom_move_up">Monter %1$s</string>
+    <string name="set_custom_move_up_word">Monter</string>
+    <string name="set_custom_move_down_word">Descendre</string>
     <string name="set_custom_move_down">Descendre %1$s</string>
     <string name="set_custom_in_use">Utilisée</string>
+    <string name="set_custom_would_use">Clé de Custom AI</string>
     <string name="error_all_custom_keys">Toutes les clés Custom AI ont échoué</string>
     <string name="error_model_not_found_short">%1$s ne propose pas ce modèle</string>
     <string name="error_limited_short">%1$s est limité</string>

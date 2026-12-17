@@ -312,7 +312,7 @@ class SettingsRepository @Inject constructor(
 
     private fun customKeysOf(raw: String?): List<CustomAiEntry> {
         if (raw.isNullOrBlank()) return emptyList()
-        return runCatching { customKeysJson.decodeFromString<List<CustomAiEntry>>(raw) }
+        return runCatching { CustomAiEntry.numbered(customKeysJson.decodeFromString<List<CustomAiEntry>>(raw)) }
             .getOrDefault(emptyList())
             .filter { it.id.isNotBlank() && it.baseUrl.isNotBlank() }
             .distinctBy { it.id }
