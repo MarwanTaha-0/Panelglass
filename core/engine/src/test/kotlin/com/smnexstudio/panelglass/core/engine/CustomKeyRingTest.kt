@@ -126,7 +126,8 @@ class CustomKeyRingTest {
 
         assertTrue(e.failure is EngineFailure.Overloaded, "${e.failure}")
         assertEquals(1, server.requestCount)
-        assertEquals("c1", settings.current().customSelectedId)
+        // Auto-switch on stores no selection: the head of his order is what is used, and a failure did not move it.
+        assertEquals("c1", settings.current().customKeyInUse()?.id)
     }
 
     @Test
@@ -140,7 +141,7 @@ class CustomKeyRingTest {
 
         assertTrue(e.failure is EngineFailure.Unavailable, "${e.failure}")
         assertEquals(1, server.requestCount)
-        assertEquals("c1", settings.current().customSelectedId)
+        assertEquals("c1", settings.current().customKeyInUse()?.id)
     }
 
     @Test

@@ -100,10 +100,13 @@ class CustomKeysMigrationTest {
 
         start()
 
+        // His list and his choice are untouched...
         assertEquals(mine, settings.current().customKeys)
         assertEquals("c2", settings.current().customSelectedId)
-        assertEquals("sk-old-key", keys.get(EngineId.CUSTOM))
-        assertNull(keys.getCustom("c1"))
+        // ...and the one key the older version kept moves onto the first entry, which had none. The move only fills an
+        // entry that has no key, so it can never overwrite one of his.
+        assertEquals("sk-old-key", keys.getCustom("c1"))
+        assertNull(keys.get(EngineId.CUSTOM))
     }
 
     @Test

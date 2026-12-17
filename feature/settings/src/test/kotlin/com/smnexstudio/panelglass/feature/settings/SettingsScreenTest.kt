@@ -384,23 +384,34 @@ class SettingsScreenTest {
     @Test fun aCloudEnginesNameOpensItsSetupWithoutSelectingIt() {
         screen()
         open(UiR.string.set_page_engine)
-        compose.onNodeWithText(EngineId.CUSTOM.uiName(context)).tap()
-        eventually { shown(s(UiR.string.key_base_url)) }
-        assertFalse(shown(s(UiR.string.key_title, EngineId.CUSTOM.uiName(context))))
+        compose.onNodeWithText(EngineId.GEMINI.uiName(context)).tap()
+        eventually { shown(s(UiR.string.set_api_key)) }
+        assertFalse(shown(s(UiR.string.key_title, EngineId.GEMINI.uiName(context))))
         assertEquals(EngineId.GOOGLE, current().readerEngineId)
-        compose.onNodeWithText(EngineId.CUSTOM.uiName(context)).tap()
-        eventually { !shown(s(UiR.string.key_base_url)) }
+        compose.onNodeWithText(EngineId.GEMINI.uiName(context)).tap()
+        eventually { !shown(s(UiR.string.set_api_key)) }
     }
 
     @Test fun theCloudChevronTogglesTheSameDetailsWithoutSelectingTheEngine() {
         screen()
         open(UiR.string.set_page_engine)
-        val engine = EngineId.CUSTOM.uiName(context)
+        val engine = EngineId.GEMINI.uiName(context)
         compose.onNodeWithContentDescription(s(UiR.string.cd_show_details, engine)).tap()
-        eventually { shown(s(UiR.string.key_base_url)) }
+        eventually { shown(s(UiR.string.set_api_key)) }
         assertEquals(EngineId.GOOGLE, current().readerEngineId)
         compose.onNodeWithContentDescription(s(UiR.string.cd_hide_details, engine)).tap()
-        eventually { !shown(s(UiR.string.key_base_url)) }
+        eventually { !shown(s(UiR.string.set_api_key)) }
+    }
+
+    /** Custom AI opens its own section instead of one address: his keys, the switch, and the way into the order. */
+    @Test fun customAiOpensItsKeysWithoutSelectingTheEngine() {
+        screen()
+        open(UiR.string.set_page_engine)
+        compose.onNodeWithContentDescription(s(UiR.string.cd_show_details, EngineId.CUSTOM.uiName(context))).tap()
+        eventually { shown(s(UiR.string.set_custom_pick_note)) }
+        assertEquals(EngineId.GOOGLE, current().readerEngineId)
+        compose.onNodeWithContentDescription(s(UiR.string.cd_hide_details, EngineId.CUSTOM.uiName(context))).tap()
+        eventually { !shown(s(UiR.string.set_custom_pick_note)) }
     }
 
     /** A keyed engine without a key opens its key dialog and the selection waits for the key. */
