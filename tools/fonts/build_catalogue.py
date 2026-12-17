@@ -15,6 +15,7 @@ Needs fontTools (pip install fonttools) and the network, because the pinned file
 Every family is OFL 1.1; see NOTICE.
 """
 import hashlib
+import importlib.metadata
 import json
 import os
 import subprocess
@@ -298,7 +299,19 @@ def main():
         shipped_catalogue = json.load(open(os.path.join(ASSETS, "catalogue.json"), encoding="utf-8"))
         for old, new in zip(shipped_catalogue["fonts"], out):
             if old.get("previewSha256") != new["previewSha256"]:
-                raise SystemExit(f"{old['id']}: the shipped previews are not what this generator makes")
+                # Which role, and both hashes: "not what this generator makes" alone sent a run to look at the fonts
+                # when the difference was in this machine's toolchain, and the hash is what says which.
+                for role in sorted(set(old.get("previewSha256", {})) | set(new["previewSha256"])):
+                    was, made = old.get("previewSha256", {}).get(role), new["previewSha256"].get(role)
+                    if was != made:
+                        kept = os.path.join(ASSETS, old.get("preview", {}).get(role, ""))
+                        kept_size = os.path.getsize(kept) if os.path.isfile(kept) else -1
+                        print(f"{old['id']}/{role}: shipped {was} ({kept_size} bytes), "
+                              f"made {made} ({sizes.get(old['id'] + '.' + role, -1)} bytes)")
+                raise SystemExit(
+                    f"{old['id']}: the shipped previews are not what this generator makes "
+                    f"(fontTools {importlib.metadata.version('fontTools')}, python {sys.version.split()[0]})"
+                )
         print(f"verify: {len(out)} families, {len(sizes)} previews reproduced byte for byte, {total} bytes")
         return
     # A preview file the catalogue no longer names is dead weight in the APK.
