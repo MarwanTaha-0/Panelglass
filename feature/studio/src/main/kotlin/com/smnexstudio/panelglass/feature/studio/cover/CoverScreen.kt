@@ -342,10 +342,13 @@ private fun OptionTile(
                 .background(Tokens.Border),
         ) {
             CropPreview(bmp, 0f, 0f, onBias = { _, _ -> }, modifier = Modifier.matchParentSize(), draggable = false)
+            // The tick and the badge are lettering on the accent, so both are drawn in the accent's own colour
+            // ([Tokens.OnAccent]). [Tokens.Ink] is the theme's text colour, and on the yellow chip it reads at about
+            // 1.3:1 in the four dark themes and 1.5:1 on Paper & Ink's indigo: a mark nobody can see.
             if (selected) Box(
                 Modifier.align(Alignment.TopEnd).padding(5.dp).size(20.dp).clip(CircleShape).background(Tokens.Yellow),
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.Check, null, tint = Tokens.Ink, modifier = Modifier.size(13.dp)) }
+            ) { Icon(Icons.Filled.Check, null, tint = Tokens.OnAccent, modifier = Modifier.size(13.dp)) }
             // The kind of picture, said on the picture: an anime poster and a manga cover of one series are two different
             // pictures, and which is which is the whole reason both are offered.
             option.badge?.let { badge ->
@@ -354,7 +357,7 @@ private fun OptionTile(
                         .background(Tokens.Yellow).padding(horizontal = 5.dp, vertical = 2.dp),
                 ) {
                     Text(
-                        badge, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 9.sp, color = Tokens.Ink,
+                        badge, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 9.sp, color = Tokens.OnAccent,
                     )
                 }
             }
