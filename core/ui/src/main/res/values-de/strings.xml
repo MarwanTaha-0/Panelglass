@@ -883,6 +883,7 @@
     <string name="set_storage_fonts_title">Schriften auf diesem Gerät</string>
     <string name="set_storage_fonts_leftover">Ein unvollständiger Download</string>
     <string name="set_storage_fonts_note">Eine Familie zu löschen entfernt ihre Dateien und löscht jede Schriftauswahl, die sie nennt. Die mitgelieferten Familien gehören zur App, nicht hierher.</string>
+    <string name="set_storage_fonts_delete_failed">%1$s konnte nicht gelöscht werden; die Dateien sind noch auf dem Telefon.</string>
     <string name="set_storage_delete_note">Beim Löschen eines Mangas verschwinden Seiten, Übersetzungen und Cover. Exportierte Dateien bleiben, wo du sie gespeichert hast.</string>
     <string name="set_browsing_title">Browserdaten</string>
     <string name="set_browsing_note">Cookies, Website-Speicher, Cache und was du in den Seiten, die du liest, eingibst · %1$s</string>

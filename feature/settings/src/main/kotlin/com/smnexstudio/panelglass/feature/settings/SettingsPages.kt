@@ -1184,36 +1184,64 @@ private fun StoragePage(
 @Composable
 private fun FontStorageSheet(vm: SettingsViewModel, onDismiss: () -> Unit) {
     val rows by vm.fontStorage.collectAsStateWithLifecycle()
-    val context = LocalContext.current
+    // A delete that did not happen says so, with the family's name: the row going away is the only other evidence, and a
+    // row that stays where it was reads as a tap that was not heard.
+    val failed by vm.fontDeleteFailed.collectAsStateWithLifecycle()
+    // Opened fresh, so a failure from the last visit is not read as this one's.
+    LaunchedEffect(Unit) { vm.clearFontDeleteFailure() }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = Tokens.Card,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp).padding(bottom = 20.dp),
-        ) {
-            Text(stringResource(UiR.string.set_storage_fonts_title), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 18.sp, color = Tokens.Ink)
-            Spacer(Modifier.height(6.dp))
+        FontStorageList(
+            rows = rows, failed = failed,
+            onDelete = { row -> vm.deleteFontRow(row) }, onDone = onDismiss,
+        )
+    }
+}
+
+/**
+ * What the sheet draws, on its own: the rows, the one that could not be deleted, and the way out.
+ *
+ * Apart from the sheet for the same reason the restored-fonts list is: a Robolectric capture reads the activity's window
+ * and a bottom sheet is a dialog's, so the picture that proves this screen reads in all eight themes is drawn from here.
+ */
+@Composable
+internal fun FontStorageList(
+    rows: List<FontStorageRow>,
+    failed: String?,
+    onDelete: (FontStorageRow) -> Unit,
+    onDone: () -> Unit,
+) {
+    val context = LocalContext.current
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp).padding(bottom = 20.dp),
+    ) {
+        Text(stringResource(UiR.string.set_storage_fonts_title), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 18.sp, color = Tokens.Ink)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            stringResource(UiR.string.set_storage_fonts_note),
+            fontFamily = Jakarta, fontSize = 13.sp, lineHeight = 18.sp, color = Tokens.InkSoft,
+        )
+        Spacer(Modifier.height(12.dp))
+        TokenCard {
+            rows.forEachIndexed { i, row ->
+                if (i > 0) CardDivider()
+                FontStorageLine(row, westernFileSize(context, row.bytes), onDelete = { onDelete(row) })
+            }
+        }
+        failed?.let { name ->
+            Spacer(Modifier.height(8.dp))
             Text(
-                stringResource(UiR.string.set_storage_fonts_note),
-                fontFamily = Jakarta, fontSize = 13.sp, lineHeight = 18.sp, color = Tokens.InkSoft,
+                stringResource(UiR.string.set_storage_fonts_delete_failed, name),
+                fontFamily = Jakarta, fontSize = 12.sp, lineHeight = 16.sp, color = Tokens.ErrorText,
             )
-            Spacer(Modifier.height(12.dp))
-            TokenCard {
-                rows.forEachIndexed { i, row ->
-                    if (i > 0) CardDivider()
-                    FontStorageLine(
-                        row, westernFileSize(context, row.bytes),
-                        onDelete = { vm.deleteFontRow(row) },
-                    )
-                }
-            }
-            Spacer(Modifier.height(4.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextAction(stringResource(UiR.string.backup_fonts_done), Tokens.AccentText, onDismiss)
-            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextAction(stringResource(UiR.string.backup_fonts_done), Tokens.AccentText, onDone)
         }
     }
 }

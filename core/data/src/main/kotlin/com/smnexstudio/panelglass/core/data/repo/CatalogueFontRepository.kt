@@ -137,11 +137,47 @@ class CatalogueFontRepository @Inject constructor(
     /**
      * Deletes the leftovers of a download that never finished: the part file inside a family's folder and the staging
      * copy Android's downloader wrote. Neither is a font, and nothing else would ever remove them.
+     *
+     * Answers whether the bytes are gone, so the row that asked can say so when they are not instead of leaving the tap
+     * with nothing behind it.
      */
-    fun deleteLeftover(id: String) {
+    fun deleteLeftover(id: String): Boolean {
         val family = id.removePrefix(FontId.CATALOGUE)
-        File(dir, family).listFiles().orEmpty().filter { it.name.endsWith(PART) }.forEach { it.delete() }
-        downloads.root()?.let { root -> File(File(root, STAGING), family).listFiles().orEmpty().forEach { it.delete() } }
+        val parts = File(dir, family).listFiles().orEmpty().filter { it.name.endsWith(PART) }
+        val staged = downloads.root()?.let { root -> File(File(root, STAGING), family).listFiles().orEmpty().toList() }.orEmpty()
+        val left = parts.count { !it.delete() } + staged.count { !it.delete() }
+        return left == 0
+    }
+
+    /**
+     * Deletes a family's bytes by id, for a row whose family this build's catalogue no longer carries.
+     *
+     * [remove] needs the family's pinned download to know which file is its own; a family the catalogue dropped has no
+     * such record, so the folder that [sizes] counts is what goes, together with the staging copy beside it. The picks
+     * that named it are forgotten first, exactly as [remove] does, so nothing is left asking the reader for a font that
+     * is gone. Answers whether the bytes are gone.
+     */
+    suspend fun removeFamily(id: String): Boolean = lock.withLock {
+        val family = id.removePrefix(FontId.CATALOGUE)
+        // An id that is not a plain family name could name another family's folder, and this deletes what it is given.
+        if (!id.startsWith(FontId.CATALOGUE) || !family.matches(Regex("[a-z0-9_]+"))) return@withLock false
+        try {
+            settings.forgetFont(id)
+            val folder = File(dir, family)
+            val left = folder.listFiles().orEmpty().count { !it.delete() }
+            folder.delete()
+            downloads.root()?.let { root ->
+                val staged = File(File(root, STAGING), family)
+                staged.listFiles().orEmpty().forEach { it.delete() }
+                staged.delete()
+            }
+            states.update { it - id }
+            left == 0
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
     }
 
     /** One place a font's bytes are on the phone: a family that is installed, or the leftover of one that never finished. */

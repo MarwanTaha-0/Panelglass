@@ -381,6 +381,47 @@ class SettingsViewModelTest {
         assertTrue(rig.db.userFonts().all().isEmpty())
     }
 
+    /**
+     * A family this build's catalogue no longer carries still has its bytes on the phone, so the row is real and the
+     * delete has to reach it. It used to resolve the id through the catalogue and do nothing at all, which left a row
+     * that could never be removed by the one action it offered.
+     */
+    @Test fun aFamilyTheCatalogueDroppedIsDeletedFromTheList() = runBlocking<Unit> {
+        StudioFonts.init(context)
+        val family = java.io.File(context.filesDir, "fonts/catalogue/dropped_family").apply { mkdirs() }
+        val installed = java.io.File(family, "Dropped-Regular.ttf").apply { writeBytes(ByteArray(3_000)) }
+        rig.settings.setReaderFont("cat:dropped_family")
+        val vm = vm()
+        vm.loadStorage().join()
+
+        val row = withTimeout(5_000) { vm.fontStorage.first { it.isNotEmpty() } }.single()
+        assertEquals("cat:dropped_family", row.id)
+        assertEquals(FontStorageKind.FAMILY, row.kind)
+
+        vm.deleteFontRow(row)
+        withTimeout(5_000) { while (vm.fontStorage.value.isNotEmpty()) delay(20) }
+        assertFalse("the family's file has to go", installed.exists())
+        assertNull("the pick that named it cannot survive it", rig.settings.current().readerFontId)
+        assertNull("nothing failed, so nothing is reported", vm.fontDeleteFailed.value)
+    }
+
+    /** When the bytes cannot all be removed, the sheet says which font it was: a tap that leaves something behind, silently, is not an answer. */
+    @Test fun aDeleteThatCannotRemoveTheFilesNamesTheFontItCouldNot() = runBlocking<Unit> {
+        StudioFonts.init(context)
+        val family = java.io.File(context.filesDir, "fonts/catalogue/dropped_family").apply { mkdirs() }
+        java.io.File(family, "Dropped-Regular.ttf").writeBytes(ByteArray(3_000))
+        // A directory inside the family's folder: `delete()` refuses a non-empty one, which is a delete that fails
+        // without needing the test to run as a user whose permissions can be changed.
+        java.io.File(family, "stuck").apply { mkdirs(); java.io.File(this, "file.ttf").writeBytes(ByteArray(8)) }
+        val vm = vm()
+        vm.loadStorage().join()
+
+        val row = withTimeout(5_000) { vm.fontStorage.first { it.isNotEmpty() } }.single()
+        vm.deleteFontRow(row)
+        val named = withTimeout(5_000) { vm.fontDeleteFailed.first { it != null } }
+        assertEquals("the failure has to name the row the tap was on", row.title, named)
+    }
+
     @Test fun storageIsMeasuredFromThePhone() = runBlocking<Unit> {
         val vm = vm()
         vm.loadStorage().join()

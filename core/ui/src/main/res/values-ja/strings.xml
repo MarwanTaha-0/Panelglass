@@ -867,6 +867,7 @@
     <string name="set_storage_fonts_title">この端末のフォント</string>
     <string name="set_storage_fonts_leftover">未完了のダウンロード</string>
     <string name="set_storage_fonts_note">ファミリーを削除するとそのファイルが消え、それを指定したフォント選択も消えます。アプリ内蔵のファミリーはアプリの一部で、ここには出ません。</string>
+    <string name="set_storage_fonts_delete_failed">%1$s を削除できませんでした。ファイルはまだ端末に残っています。</string>
     <string name="set_storage_delete_note">マンガを削除すると、ページ・翻訳・表紙が消えます。書き出したファイルは保存した場所に残ります。</string>
     <string name="set_browsing_title">閲覧データ</string>
     <string name="set_browsing_note">読んだページの Cookie、サイトのストレージ、キャッシュ、入力した内容 · %1$s</string>

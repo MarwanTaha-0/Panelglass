@@ -973,6 +973,7 @@
     <string name="set_storage_fonts_title">الخطوط على هذا الهاتف</string>
     <string name="set_storage_fonts_leftover">تنزيل لم يكتمل</string>
     <string name="set_storage_fonts_note">حذف عائلة يزيل ملفاتها ويمسح أي اختيار خط يسميها. العائلات التي تأتي مع التطبيق جزء من التطبيق وليست هنا.</string>
+    <string name="set_storage_fonts_delete_failed">تعذّر حذف %1$s؛ ملفاته ما زالت على الهاتف.</string>
     <string name="set_storage_delete_note">حذف مانغا يزيل صفحاتها وترجماتها وغلافها. تبقى الملفات المصدّرة حيث حفظتها.</string>
     <string name="set_browsing_title">بيانات التصفح</string>
     <string name="set_browsing_note">الكوكيز وتخزين المواقع والكاش وما يُحفظ من إدخالاتك في الصفحات التي تقرأها · %1$s</string>

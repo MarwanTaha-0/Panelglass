@@ -15,6 +15,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -53,6 +54,38 @@ class CatalogueFontRepositoryTest {
         assertNull(settings.settings.first().readerFontId)
         assertNull(settings.settings.first().fontDialogue)
         assertEquals(emptyList<String>(), settings.fontFavourites.first())
+    }
+
+    /**
+     * A family this build's catalogue no longer carries: the row is real (its bytes are on the phone and counted), but
+     * there is no pinned download to name its file, so the folder itself is what the delete has to reach. The tap used to
+     * resolve the id through the catalogue and quietly do nothing.
+     */
+    @Test fun aFamilyTheCatalogueDroppedIsStillDeletedByItsId() = runBlocking<Unit> {
+        val dropped = "cat:dropped_family"
+        val folder = File(File(context.filesDir, CatalogueFontDownload.DIRECTORY), "dropped_family")
+        folder.mkdirs()
+        File(folder, "Dropped-Regular.ttf").writeBytes(bytes)
+        File(folder, "incoming.part").writeBytes(ByteArray(4))
+        val left = File(File(downloads.root()!!, "font-downloads"), "dropped_family").apply { mkdirs() }
+        File(left, "Dropped-Regular.ttf.part").writeBytes(ByteArray(4))
+        settings.setReaderFont(dropped)
+        assertTrue("the bytes were not counted before the delete", repo.sizes().any { it.id == dropped })
+
+        assertTrue("the delete answered that it had not happened", repo.removeFamily(dropped))
+        assertFalse("the family's folder is still there", folder.exists())
+        assertFalse("the staged copy is still there", left.exists())
+        assertTrue("the bytes are still counted", repo.sizes().none { it.id == dropped })
+        assertNull("a pick still names the deleted family", settings.settings.first().readerFontId)
+    }
+
+    /** An id that is not a plain family name must not become a path: this deletes the folder it is handed. */
+    @Test fun anIdThatIsNotAFamilyNameDeletesNothing() = runBlocking<Unit> {
+        val other = File(File(context.filesDir, CatalogueFontDownload.DIRECTORY), "example").apply { mkdirs() }
+        File(other, "Example.ttf").writeBytes(bytes)
+        assertFalse(repo.removeFamily("cat:../example"))
+        assertFalse(repo.removeFamily("user:abc"))
+        assertTrue("another family's folder was deleted", File(other, "Example.ttf").exists())
     }
 
     @Test fun aWrongSizeIsNeverInstalled() = wrongFile(bytes + byteArrayOf(42))

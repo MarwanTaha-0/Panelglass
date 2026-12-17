@@ -620,12 +620,32 @@ class SettingsViewModel @Inject constructor(
      * (which forgets the picks that named it first), a font of his through the one that keeps its files, a leftover
      * through the same repository that left it. The page is measured again, so the number drops as the row goes.
      */
+    /**
+     * A font the page could not delete, by the name the row showed, until the sheet is closed or another delete runs.
+     *
+     * A tap that leaves the row exactly where it was, with nothing said, is the one outcome this page cannot have: either
+     * the bytes go or the row says why they did not.
+     */
+    private val _fontDeleteFailed = MutableStateFlow<String?>(null)
+    val fontDeleteFailed: StateFlow<String?> = _fontDeleteFailed
+
+    fun clearFontDeleteFailure() { _fontDeleteFailed.value = null }
+
+    /**
+     * Deletes one row, and only through the layer that owns those bytes: a family through the catalogue's repository
+     * (which forgets the picks that named it first), a font of his through the one that keeps its files, a leftover
+     * through the same repository that left it. The page is measured again, so the number drops as the row goes - and
+     * when the bytes are still there, the sheet says so by name.
+     */
     fun deleteFontRow(row: FontStorageRow) = viewModelScope.launch {
-        when (row.kind) {
-            FontStorageKind.FAMILY -> StudioFonts.find(row.id)?.download?.let { fonts.remove(it) }
-            FontStorageKind.MINE -> userFonts.all().firstOrNull { it.id == row.id }?.let { userFonts.delete(it) }
+        _fontDeleteFailed.value = null
+        val gone = when (row.kind) {
+            // A family the catalogue no longer carries has no pinned download to name its file, so the folder itself goes.
+            FontStorageKind.FAMILY -> StudioFonts.find(row.id)?.download?.let { fonts.remove(it) } ?: fonts.removeFamily(row.id)
+            FontStorageKind.MINE -> userFonts.all().firstOrNull { it.id == row.id }?.let { font -> userFonts.delete(font); true } ?: true
             FontStorageKind.LEFTOVER -> fonts.deleteLeftover(row.id)
         }
+        if (!gone) _fontDeleteFailed.value = row.title
         loadStorage()
     }
 

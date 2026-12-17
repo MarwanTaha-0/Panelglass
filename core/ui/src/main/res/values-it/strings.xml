@@ -883,6 +883,7 @@
     <string name="set_storage_fonts_title">Caratteri su questo telefono</string>
     <string name="set_storage_fonts_leftover">Un download non finito</string>
     <string name="set_storage_fonts_note">Eliminare una famiglia rimuove i suoi file e cancella ogni scelta di carattere che la nomina. Le famiglie fornite con l’app fanno parte dell’app, non sono qui.</string>
+    <string name="set_storage_fonts_delete_failed">Impossibile eliminare %1$s; i suoi file sono ancora sul telefono.</string>
     <string name="set_storage_delete_note">Eliminare un manga ne rimuove pagine, traduzioni e copertina. I file esportati restano dove li hai salvati.</string>
     <string name="set_browsing_title">Dati di navigazione</string>
     <string name="set_browsing_note">Cookie, archiviazione dei siti, cache e quello che digiti nelle pagine che leggi · %1$s</string>

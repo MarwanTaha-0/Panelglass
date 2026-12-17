@@ -867,6 +867,7 @@
     <string name="set_storage_fonts_title">แบบอักษรในเครื่องนี้</string>
     <string name="set_storage_fonts_leftover">การดาวน์โหลดที่ยังไม่เสร็จ</string>
     <string name="set_storage_fonts_note">การลบตระกูลจะลบไฟล์และล้างการเลือกแบบอักษรที่อ้างถึงตระกูลนั้น ตระกูลที่มากับแอปเป็นส่วนหนึ่งของแอป ไม่ได้อยู่ที่นี่</string>
+    <string name="set_storage_fonts_delete_failed">ลบ %1$s ไม่ได้ ไฟล์ยังอยู่ในโทรศัพท์</string>
     <string name="set_storage_delete_note">การลบมังงะจะลบหน้า คำแปล และปก ไฟล์ที่ส่งออกยังอยู่ที่เดิม</string>
     <string name="set_browsing_title">ข้อมูลการท่องเว็บ</string>
     <string name="set_browsing_note">คุกกี้ ที่จัดเก็บของเว็บไซต์ แคช และสิ่งที่คุณพิมพ์ในหน้าที่อ่าน · %1$s</string>
