@@ -645,9 +645,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 3.10, because that is the minor the shipped previews were generated under: the same fontTools on 3.12 makes
+      # the same shapes and different bytes, and this job's job is the bytes the app ships.
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.10"
 
       # Pinned to the versions this pair of tools was proved on, so a release upstream cannot turn this job red on its
       # own. Wheels only: a missing wheel fails here at once instead of building HarfBuzz from source on the runner.

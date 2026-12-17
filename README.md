@@ -182,6 +182,10 @@ check the shipped files against the catalogue without writing anything. It needs
   "بعد ساعات…". A family gets one preview per role it serves, 41 in all: 22 dialogue, 12 sound effects, 7 captions.
 - The previews may cost 520,000 bytes together and 65,000 each, and the run stops if either is exceeded. They cost
   503,832 bytes today.
+- The shipped previews were made with python 3.10, fontTools 4.65.0, uharfbuzz 0.56.4 and lxml 6.2.1, and `--verify`
+  compares bytes, so it wants that toolchain: the same fontTools on python 3.12 makes the same shapes with different
+  bytes. `check_previews.py` is the check that holds across versions, because it compares shaping rather than bytes.
+  The `fonts` job in CI pins the same toolchain for that reason.
 - Each family's `OFL.txt` is fetched from the same pinned commit and written beside its previews.
 - A subset cannot keep a name its licence reserves for the unmodified file, so IBM Plex Sans Arabic's previews are
   renamed to "IBM Sans Arabic"; the run fails if the reserved name is still inside.

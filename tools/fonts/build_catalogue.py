@@ -13,6 +13,12 @@ anything under assets/fonts/preview/ by name, and nothing here may write a previ
 
 Needs fontTools (pip install fonttools) and the network, because the pinned files are what the hashes are taken from.
 Every family is OFL 1.1; see NOTICE.
+
+The previews the app ships were made with python 3.10, fontTools 4.65.0, uharfbuzz 0.56.4 and lxml 6.2.1, and
+`--verify` compares the bytes this machine makes with the bytes in the catalogue, so it wants that toolchain. The same
+fontTools on python 3.12 makes the same shapes and different bytes (the sizes are identical; the hashes are not), which
+is a difference in the file, not in what the picker draws: check_previews.py is the check that holds across versions,
+because it compares the shaping rather than the bytes.
 """
 import hashlib
 import importlib.metadata
