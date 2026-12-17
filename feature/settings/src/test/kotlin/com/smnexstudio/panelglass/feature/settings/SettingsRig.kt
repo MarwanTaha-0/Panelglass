@@ -154,6 +154,12 @@ internal class SettingsRig(private val context: Context) {
     /** Whether a view model this rig made is still finishing; the screen's tests wait on this before resetting Main. */
     fun anyRunning() = models.anyRunning()
 
+    /**
+     * Cancels the view models' scopes without closing the database, so a test can wait for them to finish before the
+     * database goes: [anyRunning] says when they have.
+     */
+    fun cancelViewModels() = models.clear()
+
     /** Clears the view models first: their scopes must not outlive the database. */
     fun close() {
         models.clear()

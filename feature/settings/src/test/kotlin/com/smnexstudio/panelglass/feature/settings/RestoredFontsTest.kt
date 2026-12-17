@@ -54,7 +54,23 @@ class RestoredFontsTest {
      */
     @Before fun setUp() { Dispatchers.setMain(UnconfinedTestDispatcher()) }
 
-    @After fun tearDownMain() { Dispatchers.resetMain() }
+    /**
+     * The swap back to the real main dispatcher happens only once the scopes this test started have finished. Clearing a
+     * view model cancels it, but a cancellation is not an end: a coroutine suspended on a background dispatcher still has
+     * to come back to Main, and swapping Main under it is what kotlinx-coroutines-test reports as "Dispatchers.Main is
+     * used concurrently with setting it" - which is how two of these tests failed intermittently on a slow runner while
+     * passing on the runs either side. This is the wait [SettingsRig.anyRunning] exists for.
+     */
+    @After fun tearDownMain() {
+        val r = rig
+        if (r != null) {
+            r.cancelViewModels()
+            runBlocking { withTimeout(10_000) { while (r.anyRunning()) delay(10) } }
+            r.close()
+            rig = null
+        }
+        Dispatchers.resetMain()
+    }
 
     @get:Rule val rules: RuleChain =
         RuleChain.outerRule(object : ExternalResource() { override fun after() { rig?.close() } })
