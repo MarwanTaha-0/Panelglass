@@ -58,6 +58,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -68,7 +69,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -251,13 +254,18 @@ fun FontBrowser(
     // Search, filters and Add stay put; only the list scrolls, a few fonts at a time (more on a wider screen), so a
     // long list never pushes "Add your own font" out of reach.
     val width = LocalConfiguration.current.screenWidthDp
-    // A whole number of rows: a row is one height now that each one may carry the family's own sample line, so a
-    // viewport of five short rows would slice the fifth one through the middle above the footer.
     val visibleRows = when {
         width >= 840 -> 7
         width >= 600 -> 5
         else -> 4
     }
+    // A whole number of rows, measured rather than assumed. A row that carries the family's own sample line and the
+    // mobile-data line is taller than one that carries neither, and a viewport sized for the shorter row sliced the last
+    // row in it through the middle. The tallest row drawn sets the height of every row, so the viewport is a whole number
+    // of equal rows and the last one is never cut; the height only ever grows, so this settles in a pass or two.
+    var rowPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val rowHeight = with(density) { maxOf(rowPx, FONT_ROW.roundToPx()).toDp() }
     val list = rememberLazyListState()
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -299,7 +307,7 @@ fun FontBrowser(
             color = Tokens.InkSoft, modifier = Modifier.padding(bottom = 4.dp),
         )
         LazyColumn(
-            Modifier.fillMaxWidth().height(FONT_ROW * visibleRows).verticalScrollbar(list), state = list,
+            Modifier.fillMaxWidth().height(rowHeight * visibleRows).verticalScrollbar(list), state = list,
             // Room under the last row, so scrolling to the end never leaves a row tucked against the footer.
             contentPadding = PaddingValues(bottom = 12.dp),
         ) {
@@ -309,6 +317,7 @@ fun FontBrowser(
                     selected = fontId == null, fits = true, starred = null, onStar = {},
                     onClick = { onFont(null); onBack() }, onLong = null,
                     note = StudioFonts.entryFor(null, tgt, role)?.let { fontName(it) },
+                    height = rowHeight, onHeight = { if (it > rowPx) rowPx = it },
                 )
             }
             items(shown, key = { it.id }) { f ->
@@ -377,6 +386,7 @@ fun FontBrowser(
                     progress = progress, action = action, actionState = state,
                     preview = if (ready == null && preview != null) StudioFonts.sample(tgt, role) to family else null,
                     usesData = usesData, onUseMobileData = useMobileData,
+                    height = rowHeight, onHeight = { if (it > rowPx) rowPx = it },
                 )
             }
             if (shown.isEmpty()) item(key = "none") {
@@ -440,8 +450,9 @@ fun FontBrowserSheet(
 }
 
 /**
- * At normal type size every row, including Auto, has the same height: a name line, the sample line, and - for a family
- * that is not on the phone - the family's own sample drawn in its preview face. Larger type may grow a row.
+ * The height a row needs before anything is measured: a name line, the sample line, and - for a family that is not on
+ * the phone - the family's own sample drawn in its preview face. A row may need more than this, which is why the list
+ * measures the tallest row it draws instead of trusting this number.
  */
 private val FONT_ROW = 78.dp
 
@@ -474,9 +485,10 @@ private fun FontRow(
     progress: CatalogueFontState.Downloading? = null, action: (() -> Unit)? = null,
     actionState: CatalogueFontState? = null, preview: Pair<String, FontFamily>? = null,
     usesData: Boolean = false, onUseMobileData: (() -> Unit)? = null,
+    height: Dp = FONT_ROW, onHeight: (Int) -> Unit = {},
 ) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = FONT_ROW).clip(RoundedCornerShape(10.dp))
+        Modifier.fillMaxWidth().heightIn(min = height).onSizeChanged { onHeight(it.height) }.clip(RoundedCornerShape(10.dp))
             .background(if (selected) Tokens.Yellow.copy(alpha = 0.35f) else Color.Transparent)
             .then(if (onClick != null || onLong != null) Modifier.combinedClickable(onClick = onClick ?: {}, onLongClick = onLong) else Modifier)
             .padding(horizontal = 10.dp, vertical = 6.dp),
