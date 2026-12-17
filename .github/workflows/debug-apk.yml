@@ -651,8 +651,10 @@ jobs:
 
       # Pinned to the versions this pair of tools was proved on, so a release upstream cannot turn this job red on its
       # own. Wheels only: a missing wheel fails here at once instead of building HarfBuzz from source on the runner.
+      # lxml is fontTools.subset's own dependency for a font whose glyphs are SVG documents (Blaka Ink's are), and
+      # without it the subset stops with "No module named 'lxml', required to subset SVG".
       - name: Install the two tools' libraries
-        run: 'python3 -m pip install --only-binary=:all: fonttools==4.65.0 uharfbuzz==0.56.4'
+        run: 'python3 -m pip install --only-binary=:all: fonttools==4.65.0 uharfbuzz==0.56.4 lxml==6.2.1'
 
       # Both tools fetch the families the app does not ship from the pinned commit. A rate limit or a dropped
       # connection is worth another attempt; a preview that does not shape like its font, or a generator that no longer
