@@ -78,11 +78,13 @@ internal fun CustomKeysSection(vm: SettingsViewModel, sheets: SettingsSheets, s:
     val full = s.customKeys.size >= CustomAiEntry.MAX
     var deleting by remember { mutableStateOf<CustomAiEntry?>(null) }
 
-    Column(Modifier.fillMaxWidth()) {
+    // The card draws no padding of its own, and the note is the section's first line: without this its top sat against
+    // the border and the rounded corner cut it.
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Text(
             stringResource(if (s.autoSwitchCustomKeys) UiR.string.set_custom_auto_on_note else UiR.string.set_custom_pick_note),
             style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft,
-            modifier = Modifier.padding(bottom = 6.dp),
+            modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
         )
         s.customKeys.forEachIndexed { index, entry ->
             if (index > 0) CardDivider()
