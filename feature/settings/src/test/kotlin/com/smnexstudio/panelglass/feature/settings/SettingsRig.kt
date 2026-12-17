@@ -9,6 +9,7 @@ import com.smnexstudio.panelglass.core.data.browser.BrowsingData
 import com.smnexstudio.panelglass.core.data.work.StopSignal
 import com.smnexstudio.panelglass.core.data.cache.PatchCache
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
+import com.smnexstudio.panelglass.core.data.repo.CatalogueFontRepository
 import com.smnexstudio.panelglass.core.data.repo.GlossaryRepository
 import com.smnexstudio.panelglass.core.data.download.SystemDownloads
 import com.smnexstudio.panelglass.core.data.prefs.NavigationAllowList
@@ -122,6 +123,8 @@ internal class SettingsRig(private val context: Context) {
                 }
             },
             backup,
+            // The catalogue's files, the same repository the picker downloads through.
+            CatalogueFontRepository(context, downloads, settings),
             object : BrowsingData {
                 override suspend fun erase(): Int {
                     browsingWipes++

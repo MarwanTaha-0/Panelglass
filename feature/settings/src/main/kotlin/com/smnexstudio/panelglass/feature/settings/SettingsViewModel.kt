@@ -8,6 +8,7 @@ import com.smnexstudio.panelglass.core.data.backup.BackupException
 import com.smnexstudio.panelglass.core.data.backup.BackupFile
 import com.smnexstudio.panelglass.core.data.backup.BackupProblem
 import com.smnexstudio.panelglass.core.data.backup.BackupSummary
+import com.smnexstudio.panelglass.core.data.backup.RestoredFont
 import com.smnexstudio.panelglass.core.data.block.BlockListOutcome
 import com.smnexstudio.panelglass.core.data.block.BlockListUpdater
 import com.smnexstudio.panelglass.core.data.browser.BrowsingData
@@ -18,6 +19,7 @@ import com.smnexstudio.panelglass.core.data.cache.PatchCache
 import androidx.lifecycle.viewModelScope
 import com.smnexstudio.panelglass.core.data.prefs.NavigationAllowList
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.data.repo.CatalogueFontRepository
 import com.smnexstudio.panelglass.core.data.repo.HistoryRepository
 import com.smnexstudio.panelglass.core.data.repo.MangaStorage
 import com.smnexstudio.panelglass.core.data.repo.SfxCacheRepository
@@ -27,7 +29,9 @@ import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.engine.EngineRegistry
 import com.smnexstudio.panelglass.core.engine.EngineResolution
 import com.smnexstudio.panelglass.core.engine.llm.GeminiEngine
+import com.smnexstudio.panelglass.core.render.StudioFonts
 import com.smnexstudio.panelglass.core.ui.message
+import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.model.ModelState
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.data.update.AppUpdates
@@ -40,7 +44,10 @@ import com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore
 import com.smnexstudio.panelglass.core.ocr.MangaOcrStore
 import com.smnexstudio.panelglass.core.ocr.LamaStore
 import com.smnexstudio.panelglass.core.engine.mt.PackState
+import com.smnexstudio.panelglass.core.model.CatalogueFontDownload
+import com.smnexstudio.panelglass.core.model.CatalogueFontState
 import com.smnexstudio.panelglass.core.model.EngineException
+import com.smnexstudio.panelglass.core.model.FontId
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.NetworkKind
@@ -67,11 +74,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.ui.uiName
 import javax.inject.Inject
 
@@ -138,6 +146,20 @@ data class StorageSummary(
     }
 }
 
+/**
+ * One font pick a restore could not use, as the Backup page's list shows it.
+ *
+ * [name] is the family's name on this phone, or null for a font he added on the other phone, which this install has no
+ * record of. [download] is the catalogue's pinned transfer, and null for that font: it cannot be fetched here, so the row
+ * offers the one answer left.
+ */
+data class PendingFontRow(
+    val font: RestoredFont,
+    val name: String?,
+    val size: Long,
+    val download: CatalogueFontDownload?,
+)
+
 /** Settings › Backup & restore: what the page shows under its two rows. */
 sealed interface BackupUi {
     data object Idle : BackupUi
@@ -202,6 +224,8 @@ class SettingsViewModel @Inject constructor(
     private val glossary: GlossaryRepository,
     private val blockLists: BlockListUpdater,
     private val backups: AppBackup,
+    /** The catalogue's files: one repository, so a family downloaded here is the same download the picker shows. */
+    private val fonts: CatalogueFontRepository,
     private val browsing: BrowsingData,
     /** The hosts the reader may move to by itself: the row on the Reader page is the way to take them all back. */
     private val allowedHosts: NavigationAllowList,
@@ -245,6 +269,10 @@ class SettingsViewModel @Inject constructor(
         modelStores.all.forEach { it.refresh() }; packStore.refresh()
         // The Try box speaks the source language: its sample follows Settings' source language (on open and on every
         // change). Text the user typed is theirs and stays; only an empty box or another language's sample is replaced.
+        // A restored font that arrives after the restore takes its pick back without being asked again; the transfers
+        // are what says it arrived, and the first pass covers a file that landed before this screen was opened.
+        viewModelScope.launch { fonts.state.collect { settleRestoredFonts() } }
+        viewModelScope.launch { settleRestoredFonts() }
         viewModelScope.launch {
             repo.settings.map { it.defaultSourceLang }.distinctUntilChanged().collect { src ->
                 _tryState.update { t ->
@@ -530,6 +558,61 @@ class SettingsViewModel @Inject constructor(
     val deleteRefused = MutableStateFlow<StudioDeleteRefused?>(null)
 
     fun dismissDeleteRefused() { deleteRefused.value = null }
+
+
+    // ---- fonts a restore could not use ----------------------------------------------------------
+
+    /**
+     * The font picks a restore could not use, in the order the restore found them: a catalogue family is offered for
+     * download, a font he added on the other phone for the one answer left. Empty when there is nothing to decide, which
+     * is what keeps the Backup page's row off the screen.
+     */
+    val pendingFonts: StateFlow<List<PendingFontRow>> = repo.restoredFontsPending
+        .map { list -> list.mapNotNull(::pendingFontRow) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Each pending family's transfer, for the row that shows it: the picker's own states, so one download is one. */
+    val fontDownloads: StateFlow<Map<String, CatalogueFontState>> = fonts.state
+
+    /** What the sheet draws for one pick, or null for a catalogue family the catalogue itself no longer has. */
+    private fun pendingFontRow(f: RestoredFont): PendingFontRow? =
+        if (f.id.startsWith(FontId.USER)) PendingFontRow(f, null, 0L, null)
+        // The size the restore wrote with the pick, and the catalogue's only for an entry from before it carried one.
+        else StudioFonts.find(f.id)?.let { PendingFontRow(f, it.name, f.size.takeIf { n -> n > 0 } ?: it.downloadSize, it.download) }
+
+    /**
+     * Fetches one pending family. Its row shows the transfer; [settleRestoredFonts] puts the pick back when it lands, so
+     * a choice the backup made is not lost to a slow download.
+     */
+    fun downloadPendingFont(row: PendingFontRow) {
+        val font = row.download ?: return
+        fonts.download(font, row.name ?: font.id, context.getString(UiR.string.action_download))
+    }
+
+    /**
+     * Leaves that lettering on Auto for good. The restore already wrote Auto there, so this writes nothing: taking the
+     * offer off the list is the whole decision, and it is not asked again.
+     */
+    fun ignorePendingFont(row: PendingFontRow) = viewModelScope.launch { repo.dropPendingFont(row.font) }
+
+    /**
+     * A pick whose family is here now - the download just finished, or he added the font again - goes back to the
+     * lettering it came from. A pick naming a family the catalogue no longer has leaves the list here: nothing can be
+     * named, fetched or kept for it.
+     */
+    private suspend fun settleRestoredFonts() {
+        for (f in repo.restoredFontsPending.first()) {
+            val entry = StudioFonts.find(f.id)
+            if (entry == null && f.id.startsWith(FontId.CATALOGUE)) {
+                repo.dropPendingFont(f)
+                continue
+            }
+            if (entry == null || !StudioFonts.canLetter(entry)) continue
+            val role = f.slot.role
+            if (role == null) repo.setReaderFont(f.id) else repo.setFontFor(role, f.id)
+            repo.dropPendingFont(f)
+        }
+    }
 
     // ---- translation --------------------------------------------------------------------------
     /** One side, read and written in one edit (two quick picks never undo each other); see [SettingsRepository.setSource]. */

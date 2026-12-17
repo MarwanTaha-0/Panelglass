@@ -578,6 +578,15 @@ jobs:
                 --no-configuration-cache --stacktrace \
                 -Dorg.gradle.internal.repository.max.retries=10 \
                 -Dorg.gradle.internal.repository.initial.backoff=3000 > "$log" 2>&1 || drew=0
+            # The Backup page's list of fonts a restore could not use: a screen the picture is the review of.
+            if [ "$drew" = 1 ]; then
+              ./gradlew :feature:settings:testDebugUnitTest \
+                  ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
+                  --tests '*RestoredFontsScreenshotTest*' \
+                  --no-configuration-cache --stacktrace \
+                  -Dorg.gradle.internal.repository.max.retries=10 \
+                  -Dorg.gradle.internal.repository.initial.backoff=3000 > "$log" 2>&1 || drew=0
+            fi
             if [ "$drew" = 1 ]; then
               ./gradlew :feature:browser:testDebugUnitTest \
                   ${PANELGLASS_ROBOLECTRIC_ARGS:-} \
@@ -613,6 +622,7 @@ jobs:
           path: |
             feature/studio/build/screenshots/
             feature/browser/build/screenshots/
+            feature/settings/build/screenshots/
           # Ignore, not error: when the draw never ran - a fetch that failed six times, say - there is nothing to upload
           # and that is already reported by the step above. An upload that fails on top of it adds a second red for the
           # same event, and the second one reads as "the pictures are missing" rather than "the draw never happened".

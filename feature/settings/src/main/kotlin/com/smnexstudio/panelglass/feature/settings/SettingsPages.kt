@@ -26,7 +26,9 @@ import androidx.compose.ui.text.style.TextDirection
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -44,7 +46,10 @@ import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -87,6 +92,7 @@ import com.smnexstudio.panelglass.core.model.CpuThreads
 import com.smnexstudio.panelglass.core.model.CustomProvider
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.EngineTarget
+import com.smnexstudio.panelglass.core.model.CatalogueFontState
 import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.ModelState
 import com.smnexstudio.panelglass.core.model.QwenBackend
@@ -116,6 +122,7 @@ import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.westernFileSize
 import com.smnexstudio.panelglass.core.ui.ValueRow
 import com.smnexstudio.panelglass.core.ui.fonts.FontField
+import com.smnexstudio.panelglass.core.ui.fonts.roleName
 import com.smnexstudio.panelglass.core.ui.languageName
 import com.smnexstudio.panelglass.core.ui.shortName
 import com.smnexstudio.panelglass.core.ui.tileTint
@@ -1229,6 +1236,8 @@ private fun AppearancePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack
 @Composable
 private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
     val state by vm.backup.collectAsStateWithLifecycle()
+    val pending by vm.pendingFonts.collectAsStateWithLifecycle()
+    var fontsOpen by remember { mutableStateOf(false) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) vm.saveBackup(uri)
     }
@@ -1254,8 +1263,8 @@ private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
                 // writing a permission that does not exist here: he knows exactly which folder to pick again.
                 val again = listOfNotNull(s.summary.mihonFolder, s.summary.saveFolder, s.summary.exportFolder)
                 val folders = if (again.isEmpty()) "" else "\n" + stringResource(UiR.string.backup_pick_folders, again.joinToString(", "))
-                // A font choice the restore had to clear, said out loud: the fonts are files on the old phone, so a
-                // pick that named one would letter with nothing.
+                // The font choices the restore had to clear, said out loud and pointed at the row below: a backup
+                // carries no font files, so a pick naming one this phone does not have could not letter a page.
                 val fonts = if (s.summary.fontsMissing == 0) "" else
                     "\n" + numberedString(UiR.string.backup_fonts_missing, s.summary.fontsMissing)
                 val line = stringResource(UiR.string.backup_restored) + "\n" + backupCounts(s.summary) + folders + fonts
@@ -1283,13 +1292,26 @@ private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
                 if (state == BackupUi.Working) TextAction(stringResource(UiR.string.action_cancel), Tokens.AccentText) { vm.cancelBackup() }
             }
         }
+        // The fonts the file named that this phone does not have: a row while there is something to decide, and the
+        // sheet behind it. It sits above the note so the decision is not buried under the explanation.
+        if (pending.isNotEmpty()) {
+            TokenCard(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+                LinkRow(
+                    stringResource(UiR.string.backup_fonts_row, pending.size),
+                    stringResource(UiR.string.backup_fonts_row_sub),
+                    external = false,
+                ) { fontsOpen = true }
+            }
+        }
         PageNote(stringResource(UiR.string.backup_note))
     }
 
-    (state as? BackupUi.Confirm)?.let { pending ->
+    if (fontsOpen && pending.isNotEmpty()) RestoredFontsSheet(vm, onDismiss = { fontsOpen = false })
+
+    (state as? BackupUi.Confirm)?.let { confirm ->
         // A file written by hand may have no date: the dialog leaves the date out rather than showing 1970.
-        val day = remember(pending.file.createdAt) {
-            pending.file.createdAt.takeIf { it > 0 }?.let {
+        val day = remember(confirm.file.createdAt) {
+            confirm.file.createdAt.takeIf { it > 0 }?.let {
                 com.smnexstudio.panelglass.core.ui.westernDigits(
                     java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(it)),
                 )
@@ -1300,7 +1322,7 @@ private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
             Text(stringResource(UiR.string.backup_confirm_title), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 17.sp, color = Tokens.Ink)
             Spacer(Modifier.height(8.dp))
             Text(
-                made + stringResource(UiR.string.backup_confirm_body) + "\n\n" + backupCounts(pending.summary),
+                made + stringResource(UiR.string.backup_confirm_body) + "\n\n" + backupCounts(confirm.summary),
                 fontFamily = Jakarta, fontSize = 13.sp, lineHeight = 18.sp, color = Tokens.InkSoft,
             )
             Spacer(Modifier.height(18.dp))
@@ -1309,6 +1331,120 @@ private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
                 Spacer(Modifier.width(4.dp))
                 TextAction(stringResource(UiR.string.backup_confirm_action), Tokens.AccentText) { vm.confirmRestore() }
             }
+        }
+    }
+}
+
+/**
+ * The fonts a backup named that this phone does not have: one row per pick, with the family, the lettering it was chosen
+ * for and the size of the download. Downloading puts the pick back where it came from; ignoring leaves that kind of text
+ * on Auto, which is what the restore already wrote, so the second answer is a decision and not a silent fallback. A font
+ * he added on the other phone cannot be downloaded - the backup carries no files - so its row says so and offers that
+ * second answer alone.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RestoredFontsSheet(vm: SettingsViewModel, onDismiss: () -> Unit) {
+    val rows by vm.pendingFonts.collectAsStateWithLifecycle()
+    val states by vm.fontDownloads.collectAsStateWithLifecycle()
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = Tokens.Card,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        RestoredFontsList(
+            rows, states,
+            onDownload = { vm.downloadPendingFont(it) },
+            onIgnore = { vm.ignorePendingFont(it) },
+            onDone = onDismiss,
+        )
+    }
+}
+
+/**
+ * What the sheet draws, on its own: the rows, their transfers and the way out.
+ *
+ * Apart from the sheet so a picture of it can be drawn without a dialog window, which a Robolectric capture cannot see;
+ * the screen test draws this at 360 dp in both languages.
+ */
+@Composable
+internal fun RestoredFontsList(
+    rows: List<PendingFontRow>,
+    states: Map<String, CatalogueFontState>,
+    onDownload: (PendingFontRow) -> Unit,
+    onIgnore: (PendingFontRow) -> Unit,
+    onDone: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp).padding(bottom = 20.dp),
+    ) {
+        Text(stringResource(UiR.string.backup_fonts_title), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 18.sp, color = Tokens.Ink)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            stringResource(UiR.string.backup_fonts_note),
+            fontFamily = Jakarta, fontSize = 13.sp, lineHeight = 18.sp, color = Tokens.InkSoft,
+        )
+        Spacer(Modifier.height(12.dp))
+        TokenCard {
+            rows.forEachIndexed { i, row ->
+                if (i > 0) CardDivider()
+                RestoredFontRow(row, states[row.font.id], onDownload = { onDownload(row) }, onIgnore = { onIgnore(row) })
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextAction(stringResource(UiR.string.backup_fonts_done), Tokens.AccentText, onDone)
+        }
+    }
+}
+
+/** One pending pick: what it is, what it was chosen for, and the two answers. */
+@Composable
+private fun RestoredFontRow(
+    row: PendingFontRow,
+    state: CatalogueFontState?,
+    onDownload: () -> Unit,
+    onIgnore: () -> Unit,
+) {
+    val context = LocalContext.current
+    val role = row.font.slot.role
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(
+                row.name ?: stringResource(UiR.string.backup_fonts_local_name),
+                fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 15.sp, color = Tokens.Ink,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                if (row.download == null) {
+                    stringResource(UiR.string.backup_fonts_local_note)
+                } else {
+                    stringResource(
+                        UiR.string.backup_fonts_row_note,
+                        if (role == null) stringResource(UiR.string.backup_fonts_reader) else roleName(role),
+                        westernFileSize(context, row.size),
+                    )
+                },
+                fontFamily = Jakarta, fontSize = 12.sp, lineHeight = 16.sp, color = Tokens.InkSoft,
+            )
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            when {
+                row.download == null -> Unit
+                state is CatalogueFontState.Downloading -> Text(
+                    stringResource(UiR.string.backup_fonts_downloading),
+                    fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 13.sp, color = Tokens.InkSoft,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                )
+                state is CatalogueFontState.Failed -> TextAction(stringResource(UiR.string.backup_fonts_retry), Tokens.AccentText, onDownload)
+                else -> TextAction(stringResource(UiR.string.action_download), Tokens.AccentText, onDownload)
+            }
+            TextAction(stringResource(UiR.string.backup_fonts_ignore), Tokens.InkSoft, onIgnore)
         }
     }
 }
