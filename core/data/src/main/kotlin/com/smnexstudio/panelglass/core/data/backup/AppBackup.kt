@@ -118,13 +118,15 @@ data class BackupSummary(
  *
  * [id] is the id the file named; [slot] is the lettering it was chosen for. [downloadable] separates a family of the
  * app's catalogue, which this phone can fetch again, from a font he added on the other phone, whose file a backup never
- * carries and which has to be added here again.
+ * carries and which has to be added here again. [size] is what that download is, in bytes, kept here so the screen can
+ * say it even on a build whose catalogue cannot answer.
  */
 @Serializable
 data class RestoredFont(
     val id: String,
     val slot: FontSlot,
     val downloadable: Boolean,
+    val size: Long = 0,
 )
 
 /**
@@ -141,10 +143,14 @@ interface FontPresence {
     /** Whether that family can letter a page on this phone now: a bundled family always can, a downloaded one once its file is. */
     fun here(id: String): Boolean
 
+    /** The bytes that family's download is, or 0 when it has none; kept with the pick so the screen can always say it. */
+    fun size(id: String): Long
+
     /** A build without the font layer: nothing is known, so every catalogue pick is treated as missing. */
     object None : FontPresence {
         override fun known(id: String): Boolean = false
         override fun here(id: String): Boolean = false
+        override fun size(id: String): Long = 0
     }
 }
 
@@ -376,7 +382,8 @@ class AppBackup @Inject constructor(
      * - `user:` a font he added. Kept when this install has it, else cleared and reported as not downloadable, because
      *   the file lives on the phone that made the backup.
      * - `sys:` one of the phone's own faces: always here.
-     * - anything else (an id from a version that wrote `bundled:`): cleared, and nothing to offer.
+     * - anything else (an id from a version that wrote `bundled:`, which the catalogue still resolves): kept while the
+     *   renderer can draw it, else cleared with nothing to offer, because there is no family to fetch by that id.
      */
     private suspend fun clearFontsThisPhoneCannotUse(): List<RestoredFont> {
         val s = settings.current()
@@ -386,7 +393,7 @@ class AppBackup @Inject constructor(
             if (id.isNullOrEmpty() || id.startsWith(FontId.SYSTEM)) return false
             if (id.startsWith(FontId.CATALOGUE)) {
                 if (fonts.known(id) && fonts.here(id)) return false
-                if (fonts.known(id)) pending += RestoredFont(id, slot, downloadable = true)
+                if (fonts.known(id)) pending += RestoredFont(id, slot, downloadable = true, size = fonts.size(id))
                 return true
             }
             if (id.startsWith(FontId.USER)) {
@@ -394,7 +401,7 @@ class AppBackup @Inject constructor(
                 pending += RestoredFont(id, slot, downloadable = false)
                 return true
             }
-            return true
+            return !fonts.here(id)
         }
         if (unusable(s.readerFontId, FontSlot.READER)) settings.setReaderFont(null)
         for (slot in listOf(FontSlot.DIALOGUE, FontSlot.CAPTION, FontSlot.SFX)) {

@@ -47,8 +47,10 @@ class AppBackupTest {
     private class Fonts : FontPresence {
         val known = mutableSetOf<String>()
         val here = mutableSetOf<String>()
+        val sizes = mutableMapOf<String, Long>()
         override fun known(id: String) = id in known
         override fun here(id: String) = id in here
+        override fun size(id: String) = sizes[id] ?: 0
     }
 
     private class Phone(val db: PanelglassDb, val settings: SettingsRepository, val fonts: Fonts = Fonts()) {
@@ -348,10 +350,14 @@ class AppBackupTest {
     @Test fun aCatalogueFontThisPhoneDoesNotHaveIsClearedAndOfferedBack() = runBlocking {
         val old = phone()
         old.settings.setFontFor(FontRole.DIALOGUE, "cat:amiri")
-        val new = phone().also { it.fonts.known += "cat:amiri" }
+        val new = phone().also { it.fonts.known += "cat:amiri"; it.fonts.sizes["cat:amiri"] = 431_116 }
         val summary = new.backup.restore(new.backup.read(ByteArrayInputStream(bytes(old, old.backup.create("1.2.3")))))
         assertEquals(1, summary.fontsMissing)
-        assertEquals(listOf(RestoredFont("cat:amiri", FontSlot.DIALOGUE, downloadable = true)), summary.pendingFonts)
+        assertEquals(
+            "the entry carries the size the screen shows before the tap",
+            listOf(RestoredFont("cat:amiri", FontSlot.DIALOGUE, downloadable = true, size = 431_116)),
+            summary.pendingFonts,
+        )
         assertNull(new.settings.current().fontDialogue)
         assertEquals("the list outlives the screen", summary.pendingFonts, new.settings.restoredFontsPending.first())
     }

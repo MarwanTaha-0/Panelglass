@@ -21,6 +21,8 @@ class AndroidFontPresence @Inject constructor() : FontPresence {
     override fun known(id: String): Boolean = StudioFonts.find(id)?.let { it.id == id } == true
 
     override fun here(id: String): Boolean = StudioFonts.find(id)?.let { StudioFonts.canLetter(it) } == true
+
+    override fun size(id: String): Long = StudioFonts.find(id)?.downloadSize ?: 0L
 }
 
 @Module
