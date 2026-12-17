@@ -106,6 +106,28 @@ class FontCatalogueTest {
      * The app ships Arabic and only Arabic, so the table has two cases now: Arabic resolves to a family in the catalogue
      * that can actually letter, and every other script resolves to the phone's own font.
      */
+    /**
+     * Nothing rides along: every font file in the assets is either one the catalogue says it ships or a picker preview,
+     * so a full face left behind by a family that was cut cannot quietly undo what the previews saved.
+     */
+    @Test fun theAssetsHoldOnlyTheShippedFamiliesAndTheirPreviews() {
+        val shipped = entries.filter { it.bundled }.flatMap { it.files.values }.toSet()
+        val stray = assets.walkTopDown()
+            .filter { it.isFile && (it.extension == "ttf" || it.extension == "otf") }
+            .map { it.relativeTo(assets).path }
+            .filterNot { it in shipped || it.startsWith(FontEntry.PREVIEW_DIR) }
+            .toList()
+        assertTrue("these font files are neither a shipped family nor a preview: $stray", stray.isEmpty())
+    }
+
+    /**
+     * What the whole catalogue costs to download, added up from the sizes it pins. A family added, dropped or re-pinned
+     * moves this number, and it is noticed here rather than on his data plan.
+     */
+    @Test fun theCatalogueCostsTheBytesThePlanAllowed() {
+        assertEquals("the 34 families no longer add up to the plan's figure", 9_502_504L, entries.sumOf { it.downloadSize })
+    }
+
     @Test fun everyLanguageDefaultDrawsItsScript() {
         for (role in FontRole.entries) {
             val arabic = StudioFonts.defaultId(Lang.AR, role)
