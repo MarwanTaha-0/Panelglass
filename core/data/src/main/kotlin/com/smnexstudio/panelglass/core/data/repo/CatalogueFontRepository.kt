@@ -5,6 +5,7 @@ import com.smnexstudio.panelglass.core.data.download.SystemDownloads
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.model.CatalogueFontDownload
 import com.smnexstudio.panelglass.core.model.CatalogueFontState
+import com.smnexstudio.panelglass.core.model.FontId
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -141,7 +142,7 @@ class CatalogueFontRepository @Inject constructor(
     fun sizes(): List<FontBytes> = buildList {
         for (family in dir.listFiles().orEmpty()) {
             if (!family.isDirectory) continue
-            val id = CatalogueFontDownload.PREFIX + family.name
+            val id = FontId.CATALOGUE + family.name
             for (file in family.listFiles().orEmpty()) {
                 if (file.isFile) add(FontBytes(id, file.length(), leftover = file.name.endsWith(PART)))
             }
@@ -150,7 +151,7 @@ class CatalogueFontRepository @Inject constructor(
         for (file in staging.walkTopDown()) {
             if (!file.isFile) continue
             val family = file.parentFile?.name ?: continue
-            add(FontBytes(CatalogueFontDownload.PREFIX + family, file.length(), leftover = true))
+            add(FontBytes(FontId.CATALOGUE + family, file.length(), leftover = true))
         }
     }
 
