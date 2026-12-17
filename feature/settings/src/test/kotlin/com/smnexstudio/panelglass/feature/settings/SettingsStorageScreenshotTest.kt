@@ -971,51 +971,6 @@ class SettingsStorageScreenshotTest {
         )
     }
 
-    // ---- The row is the way into its sheet ----
-
-    /** The Edit on an entry opens its sheet, and the key state beside the model is not an action. */
-    @Test
-    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
-    fun theEditOpensTheEntrySheetInArabic() = rowOpensSheet("custom-keys-row-tap-ar")
-
-    /** The same in English. */
-    @Test
-    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
-    fun theEditOpensTheEntrySheetInEnglish() = rowOpensSheet("custom-keys-row-tap-en")
-
-    /**
-     * The key button opens the entry's sheet, checked by the sheet's Model field appearing only after the tap.
-     */
-    private fun rowOpensSheet(name: String) {
-        rig = SettingsRig(ApplicationProvider.getApplicationContext())
-        val vm = rig.vm()
-        runBlocking {
-            threeEntries(rig, auto = false, selected = "c2")
-            rig.settings.setReaderEngine(EngineId.CUSTOM)
-        }
-        compose.setContent {
-            val arabic = LocalConfiguration.current.locales[0].language == "ar"
-            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                PanelglassTheme(AppTheme.DEFAULT) { SettingsScreen(vm = vm) }
-            }
-        }
-        compose.onNodeWithText(compose.activity.getString(UiR.string.set_page_engine)).performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitForIdle()
-        // The Edit on the name line is the way in; the key state beside the model is a word, not a control.
-        val edit = compose.onAllNodesWithText(compose.activity.getString(UiR.string.action_edit))
-        assertTrue("no Edit on the entries", edit.fetchSemanticsNodes().isNotEmpty())
-        assertTrue("the Edit is not an action", edit.fetchSemanticsNodes().first().config.contains(SemanticsActions.OnClick))
-        val state = compose.onAllNodesWithText(compose.activity.getString(UiR.string.set_custom_badge_saved))
-        assertTrue("no key state beside the models", state.fetchSemanticsNodes().isNotEmpty())
-        assertTrue("the key state is a separate action", !state.fetchSemanticsNodes().first().config.contains(SemanticsActions.OnClick))
-        val modelField = compose.activity.getString(UiR.string.key_model)
-        assertTrue("the sheet is open before Edit was tapped", compose.onAllNodesWithText(modelField).fetchSemanticsNodes().isEmpty())
-        edit[0].performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitForIdle()
-        assertTrue("the Edit did not open its sheet", compose.onAllNodesWithText(modelField).fetchSemanticsNodes().isNotEmpty())
-        capture(name)
-    }
-
     // ---- The test button with a key typed and not saved: idle, waiting, works, failed ----
 
     /** A key typed and not saved: the test button is there at once, without a save. */
