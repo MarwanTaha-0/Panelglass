@@ -40,7 +40,7 @@ class CustomModelListTest {
 
         val models = engine().listModels(entry("c1", server.url("/v1").toString()), "k-one")
 
-        assertEquals(listOf("a-model", "z-model"), models)
+        assertEquals(listOf("a-model", "z-model"), models.map { it.id })
         val sent = server.takeRequest()
         assertEquals("/v1/models", sent.path)
         assertEquals("Bearer k-one", sent.getHeader("Authorization"))
@@ -54,8 +54,8 @@ class CustomModelListTest {
         server.enqueue(MockResponse().setBody("""{"data":[{"id":"one"}]}"""))
         other.enqueue(MockResponse().setBody("""{"data":[{"id":"two"}]}"""))
 
-        assertEquals(listOf("one"), engine.listModels(first, "k-one"))
-        assertEquals(listOf("two"), engine.listModels(second, "k-two"))
+        assertEquals(listOf("one"), engine.listModels(first, "k-one").map { it.id })
+        assertEquals(listOf("two"), engine.listModels(second, "k-two").map { it.id })
 
         // Each request went to its own entry's server, with that entry's key, and nowhere else.
         assertEquals("Bearer k-one", server.takeRequest().getHeader("Authorization"))

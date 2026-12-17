@@ -231,9 +231,11 @@ class SettingsStorageScreenshotTest {
         val vm = rig.vm()
         // The state his phone is in: the OpenAI address, a model id, and a key saved for it.
         runBlocking {
-            rig.settings.setCustomBaseUrl("https://api.openai.com/v1")
-            rig.settings.setModel(EngineId.CUSTOM, "gpt-4.1-mini")
-            rig.registry.setKey(EngineId.CUSTOM, "sk-test-not-a-real-key")
+            // His state: one key, the OpenAI address, a model id, and a key saved for it.
+            rig.settings.setCustomKeys(
+                listOf(com.smnexstudio.panelglass.core.model.CustomAiEntry("c1", "https://api.openai.com/v1", "gpt-4.1-mini", 1)),
+            )
+            rig.registry.setCustomKey("c1", "sk-test-not-a-real-key")
         }
         compose.setContent {
             val arabic = LocalConfiguration.current.locales[0].language == "ar"
@@ -243,10 +245,17 @@ class SettingsStorageScreenshotTest {
         }
         compose.onNodeWithText(compose.activity.getString(UiR.string.set_page_engine)).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
-        // The row is on screen whole: its name on one line, its subtitle on the next.
+        // Custom AI is not a row that opens a panel: its key is a row of the engine list itself, whole. The store answers
+        // on its own thread, so the row is waited for rather than assumed to be there on the first frame.
+        var waited = 0
+        while (waited < 40 && compose.onAllNodesWithText("Custom AI 1").fetchSemanticsNodes().isEmpty()) {
+            Thread.sleep(50)
+            compose.waitForIdle()
+            waited++
+        }
         assertTrue(
-            "the Custom AI row is not on the engine page",
-            compose.onAllNodesWithText("Custom AI").fetchSemanticsNodes().isNotEmpty(),
+            "the Custom AI key is not on the engine page as a row of its own",
+            compose.onAllNodesWithText("Custom AI 1").fetchSemanticsNodes().isNotEmpty(),
         )
         capture(name)
     }
@@ -525,14 +534,14 @@ class SettingsStorageScreenshotTest {
      */
     @Test
     @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
-    fun customKeysWithAutoSwitchOffAreDrawnInArabic() = customKeys("custom-keys-off-ar", expect = UiR.string.set_custom_pick_note) { rig ->
+    fun customKeysWithAutoSwitchOffAreDrawnInArabic() = customKeys("custom-keys-off-ar", expect = UiR.string.set_custom_auto) { rig ->
         threeEntries(rig, keyed = setOf("c1", "c3"), auto = false, selected = "c3")
     }
 
     /** The same state in English. */
     @Test
     @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
-    fun customKeysWithAutoSwitchOffAreDrawnInEnglish() = customKeys("custom-keys-off-en", expect = UiR.string.set_custom_pick_note) { rig ->
+    fun customKeysWithAutoSwitchOffAreDrawnInEnglish() = customKeys("custom-keys-off-en", expect = UiR.string.set_custom_auto) { rig ->
         threeEntries(rig, keyed = setOf("c1", "c3"), auto = false, selected = "c3")
     }
 
@@ -542,14 +551,14 @@ class SettingsStorageScreenshotTest {
      */
     @Test
     @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
-    fun customKeysWithAutoSwitchOnAreDrawnInArabic() = customKeys("custom-keys-on-ar", expect = UiR.string.set_custom_auto_on_note) { rig ->
+    fun customKeysWithAutoSwitchOnAreDrawnInArabic() = customKeys("custom-keys-on-ar", expect = UiR.string.set_custom_auto) { rig ->
         threeEntries(rig, auto = true, selected = "c2")
     }
 
     /** The same state in English. */
     @Test
     @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
-    fun customKeysWithAutoSwitchOnAreDrawnInEnglish() = customKeys("custom-keys-on-en", expect = UiR.string.set_custom_auto_on_note) { rig ->
+    fun customKeysWithAutoSwitchOnAreDrawnInEnglish() = customKeys("custom-keys-on-en", expect = UiR.string.set_custom_auto) { rig ->
         threeEntries(rig, auto = true, selected = "c2")
     }
 
@@ -1291,7 +1300,7 @@ class SettingsStorageScreenshotTest {
         compose.waitForIdle()
         val chosen = compose.onAllNodes(isSelected()).fetchSemanticsNodes()
         assertEquals("more than one thing reads as chosen", 1, chosen.size)
-        val described = chosen.first().config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
+        val described = chosen.first().config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()
         val expected = if (engine == EngineId.CUSTOM) "Custom AI 2" else engine.uiName(compose.activity)
         assertEquals("the wrong thing reads as chosen", expected, described)
         if (engine != EngineId.CUSTOM) assertTrue(

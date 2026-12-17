@@ -44,12 +44,15 @@ class CustomKeysTest {
     }
 
     @Test
-    fun theNameAPersonSeesFollowsThePosition() {
-        assertEquals("Custom AI 1", CustomAiEntry.label(0))
-        assertEquals("Custom AI 30", CustomAiEntry.label(29))
-        // Deleting the first renames the ones after it: the number is the position, never the id.
-        val afterDelete = three.drop(1)
-        assertEquals(listOf("Custom AI 1", "Custom AI 2"), afterDelete.indices.map { CustomAiEntry.label(it) })
+    fun theNameAPersonSeesFollowsTheKeyNotThePlace() {
+        assertEquals("Custom AI 1", CustomAiEntry.label(1))
+        assertEquals("Custom AI 30", CustomAiEntry.label(30))
+        // A move leaves the numbers alone: the name travels with the key.
+        val moved = CustomAiEntry.numbered(three).reversed()
+        assertEquals(listOf("Custom AI 3", "Custom AI 2", "Custom AI 1"), moved.map { CustomAiEntry.label(it.number) })
+        // Deleting renames what is left, in numeric order: the numbers compact and the sequence stays.
+        val afterDelete = CustomAiEntry.numbered(CustomAiEntry.numbered(three).drop(1))
+        assertEquals(listOf("Custom AI 1", "Custom AI 2"), afterDelete.map { CustomAiEntry.label(it.number) })
     }
 
     @Test
@@ -92,7 +95,8 @@ class CustomKeysTest {
         val s = Settings(customKeys = three, customSelectedId = "c3")
         val rest = s.customKeys.filterNot { it.id == "c1" }
         assertEquals("c3", s.copy(customKeys = rest).customKeyInUse()?.id)
-        // And the names renumber around it: what was the third is now the second.
-        assertEquals("Custom AI 2", CustomAiEntry.label(rest.indexOfFirst { it.id == "c3" }))
+        // And the names renumber around it: what was the third is now the second, by its compacted number.
+        val numbered = CustomAiEntry.numbered(rest)
+        assertEquals("Custom AI 2", CustomAiEntry.label(numbered.first { it.id == "c3" }.number))
     }
 }

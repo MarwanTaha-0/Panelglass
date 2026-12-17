@@ -41,7 +41,7 @@ class CustomKeyRing(private val settings: SettingsRepository, private val keys: 
 
         val troubles = mutableListOf<KeyTrouble>()
         for (entry in walk) {
-            val label = CustomAiEntry.label(order.indexOf(entry))
+            val label = CustomAiEntry.label(entry.number)
             val key = keys.getCustom(entry.id)
             if (key == null) {
                 val failure = EngineFailure.MissingKey(engine)

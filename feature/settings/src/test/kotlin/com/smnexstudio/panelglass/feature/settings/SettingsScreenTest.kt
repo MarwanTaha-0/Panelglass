@@ -404,14 +404,25 @@ class SettingsScreenTest {
     }
 
     /** Custom AI opens its own section instead of one address: his keys, the switch, and the way into the order. */
-    @Test fun customAiOpensItsKeysWithoutSelectingTheEngine() {
+    /** Custom AI is not a row that opens a panel: its keys are rows of the engine list, and reading them selects nothing. */
+    @Test fun theCustomAiKeysAreRowsOfTheEngineList() {
+        runBlocking {
+            rig.settings.setCustomKeys(
+                listOf(
+                    com.smnexstudio.panelglass.core.model.CustomAiEntry("c1", "https://one.example/v1", "m-one", 1),
+                    com.smnexstudio.panelglass.core.model.CustomAiEntry("c2", "https://two.example/v1", "m-two", 2),
+                ),
+            )
+        }
         screen()
         open(UiR.string.set_page_engine)
-        compose.onNodeWithContentDescription(s(UiR.string.cd_show_details, EngineId.CUSTOM.uiName(context))).tap()
-        eventually { shown(s(UiR.string.set_custom_pick_note)) }
+        eventually { shown("Custom AI 1") && shown("Custom AI 2") }
+        // Reading the list selects nothing: the engine is still the one he had.
         assertEquals(EngineId.GOOGLE, current().readerEngineId)
-        compose.onNodeWithContentDescription(s(UiR.string.cd_hide_details, EngineId.CUSTOM.uiName(context))).tap()
-        eventually { !shown(s(UiR.string.set_custom_pick_note)) }
+        // The sheet is opened from the row's own Edit, and that still selects nothing.
+        compose.onAllNodesWithText(s(UiR.string.action_edit))[0].tap()
+        eventually { shown(s(UiR.string.key_model)) }
+        assertEquals(EngineId.GOOGLE, current().readerEngineId)
     }
 
     /** A keyed engine without a key opens its key dialog and the selection waits for the key. */
