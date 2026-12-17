@@ -20,6 +20,7 @@ import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.QwenBackend
 import com.smnexstudio.panelglass.core.ui.PanelglassTheme
 import org.junit.Rule
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.rules.ExternalResource
 import kotlinx.coroutines.CompletableDeferred
@@ -256,14 +257,24 @@ class SettingsStorageScreenshotTest {
     fun theAboutPageIsDrawnInArabic() = page(UiR.string.set_page_about, "settings-about-ar") {
         // The capture showed "الإصدار" with no number after it and nothing failed: the row has to carry the version this
         // build has, so an empty one is a red test rather than a picture nobody questions.
-        compose.onNodeWithText(SettingsRig.TEST_VERSION, substring = true).assertExists()
+        // Two rows quote the version (the version line and "What's new in <version>"), so ask that it is there at all,
+        // not that it is alone.
+        assertTrue(
+            "the version row has to carry the version",
+            compose.onAllNodesWithText(SettingsRig.TEST_VERSION, substring = true).fetchSemanticsNodes().isNotEmpty(),
+        )
     }
 
     /** The same page in the same state in English. */
     @Test
     @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
     fun theAboutPageIsDrawnInEnglish() = page(UiR.string.set_page_about, "settings-about-en") {
-        compose.onNodeWithText(SettingsRig.TEST_VERSION, substring = true).assertExists()
+        // Two rows quote the version (the version line and "What's new in <version>"), so ask that it is there at all,
+        // not that it is alone.
+        assertTrue(
+            "the version row has to carry the version",
+            compose.onAllNodesWithText(SettingsRig.TEST_VERSION, substring = true).fetchSemanticsNodes().isNotEmpty(),
+        )
     }
 
     /**
