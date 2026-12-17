@@ -42,12 +42,14 @@ class AndroidFontPresenceTest {
         StudioFonts.roleFonts = null
     }
 
-    /** A bundled family is a file the app ships: known, here, and with no download of its own. */
+    /** A bundled family is a file the app ships: known and here, with the size the catalogue records for it. */
     @Test fun aBundledFamilyIsKnownAndHere() {
         init()
+        val entry = StudioFonts.find("cat:tajawal") ?: error("tajawal is not in the catalogue")
+        assertTrue("Tajawal is shipped with the app", entry.bundled)
         assertTrue("Tajawal is shipped with the app", presence.known("cat:tajawal"))
         assertTrue("Tajawal is shipped with the app", presence.here("cat:tajawal"))
-        assertEquals(0L, presence.size("cat:tajawal"))
+        assertEquals("the size is the catalogue's own figure", entry.downloadSize, presence.size("cat:tajawal"))
     }
 
     /** A family offered for download is known and not here until its file lands, and carries the size to show first. */
