@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performScrollTo
@@ -253,15 +254,21 @@ class SettingsStorageScreenshotTest {
      * updater, which this frame's rig does not supply, so the version reads as its label with no number under it.
      */
     @Test
-    fun theAboutPageIsDrawnInArabic() = page(UiR.string.set_page_about, "settings-about-ar")
+    fun theAboutPageIsDrawnInArabic() = page(UiR.string.set_page_about, "settings-about-ar") {
+        // The capture showed "الإصدار" with no number after it and nothing failed: the row has to carry the version this
+        // build has, so an empty one is a red test rather than a picture nobody questions.
+        compose.onNodeWithText(SettingsRig.TEST_VERSION, substring = true).assertExists()
+    }
 
     /** The same page in the same state in English. */
     @Test
     @Config(qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
-    fun theAboutPageIsDrawnInEnglish() = page(UiR.string.set_page_about, "settings-about-en")
+    fun theAboutPageIsDrawnInEnglish() = page(UiR.string.set_page_about, "settings-about-en") {
+        compose.onNodeWithText(SettingsRig.TEST_VERSION, substring = true).assertExists()
+    }
 
     /** Opens one page from the hub by the name its row carries, then captures it. */
-    private fun page(title: Int, name: String) {
+    private fun page(title: Int, name: String, check: () -> Unit = {}) {
         rig = SettingsRig(ApplicationProvider.getApplicationContext())
         val vm = rig.vm()
         compose.setContent {
@@ -272,6 +279,7 @@ class SettingsStorageScreenshotTest {
         }
         compose.onNodeWithText(compose.activity.getString(title)).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
+        check()
         capture(name)
     }
 

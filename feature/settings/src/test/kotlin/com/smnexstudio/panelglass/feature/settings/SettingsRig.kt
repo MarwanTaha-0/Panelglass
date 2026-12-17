@@ -48,6 +48,14 @@ import java.io.IOException
  * nothing here reaches the internet.
  */
 internal class SettingsRig(private val context: Context) {
+    init {
+        // The About page shows the installed version, and a unit test's package carries none: the capture drew a bare
+        // "الإصدار" / "Version" label and nothing failed. Give the package a version, so the capture tests can hold the
+        // row to it.
+        org.robolectric.Shadows.shadowOf(context.packageManager)
+            .getInternalMutablePackageInfo(context.packageName)?.versionName = TEST_VERSION
+    }
+
     val root = File(context.filesDir, "settings-rig").apply { deleteRecursively(); mkdirs() }
     val db: PanelglassDb = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
     val settings = SettingsRepository(MemoryDataStore())
@@ -167,5 +175,10 @@ internal class SettingsRig(private val context: Context) {
     private object Plain : BlobCrypto {
         override fun encrypt(plain: String) = plain.reversed()
         override fun decrypt(blob: String) = blob.reversed()
+    }
+
+    companion object {
+        /** The version every view model this rig builds reports: the About page's row has to show it. */
+        const val TEST_VERSION = "9.9.9-test"
     }
 }
