@@ -267,6 +267,27 @@ class SettingsStorageScreenshotTest {
         compose.onNodeWithText(SettingsRig.TEST_VERSION, substring = true).assertExists()
     }
 
+    /**
+     * The Licences page itself: the 34 families, the preview subsets and their licence text live there, and About has
+     * only the row into it, so the page a reader opens to check a font was never in a picture.
+     */
+    @Test
+    fun theLicencesPageIsDrawnInArabic() {
+        rig = SettingsRig(ApplicationProvider.getApplicationContext())
+        val vm = rig.vm()
+        compose.setContent {
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) { SettingsScreen(vm = vm) }
+            }
+        }
+        compose.onNodeWithText(compose.activity.getString(UiR.string.set_page_about)).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        compose.onNodeWithText(compose.activity.getString(UiR.string.set_licences)).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        capture("settings-licences-ar")
+    }
+
     /** Opens one page from the hub by the name its row carries, then captures it. */
     private fun page(title: Int, name: String, check: () -> Unit = {}) {
         rig = SettingsRig(ApplicationProvider.getApplicationContext())
