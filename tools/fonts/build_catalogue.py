@@ -201,6 +201,11 @@ def rename_reserved(path, fid):
             rec.string = f"{version.strip()};IBM;{postscript}-Regular"
         elif rec.nameID in (2, 17):
             rec.string = "Regular"
+    # The save must not stamp the clock into the file: fontTools recalculates head.modified on save, and a preview's
+    # hash is part of the catalogue, so the same input has to make the same bytes on every machine and every day. The
+    # subset's own timestamp is what ships. (This is what made the fonts job fail on the runner while passing here:
+    # the same family, the same size, a different hash on every run.)
+    font.recalcTimestamp = False
     font.save(path)
     for rec in TTFont(path)["name"].names:
         if "Plex" in str(rec):
