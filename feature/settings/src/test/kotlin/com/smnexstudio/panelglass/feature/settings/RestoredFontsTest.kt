@@ -124,8 +124,15 @@ class RestoredFontsTest {
         install("cat:amiri")
         vm.downloadPendingFont(row)
 
-        waitFor { rig.settings.current().fontDialogue == "cat:amiri" && rig.settings.restoredFontsPending.first().isEmpty() }
-        assertTrue("the row stays after the font arrived", vm.pendingFonts.value.isEmpty())
+        // The row is the store mapped, not the store itself: waiting on the store alone let this assertion run before
+        // the map had been applied, which is how it failed on a slow runner with the row still there.
+        waitFor { rig.settings.current().fontDialogue == "cat:amiri" && vm.pendingFonts.value.isEmpty() }
+        assertEquals(
+            "the pick the backup carried is put back when the font arrives",
+            "cat:amiri",
+            rig.settings.current().fontDialogue,
+        )
+        assertTrue("the pending list keeps the family after the font arrived", rig.settings.restoredFontsPending.first().isEmpty())
     }
 
     @Test fun ignoringLeavesTheLetteringOnAutoAndStopsAsking() = runBlocking {
@@ -163,7 +170,8 @@ class RestoredFontsTest {
         rig.settings.setPendingFonts(listOf(RestoredFont("cat:dropped_from_a_later_version", FontSlot.DIALOGUE, downloadable = true)))
         val vm = rig.vm()
 
-        waitFor { rig.settings.restoredFontsPending.first().isEmpty() }
-        assertTrue(vm.pendingFonts.value.isEmpty())
+        // The list the screen shows is what goes, and the store it is mapped from has to have let it go first.
+        waitFor { vm.pendingFonts.value.isEmpty() }
+        assertTrue("the dropped family stays on the list", rig.settings.restoredFontsPending.first().isEmpty())
     }
 }
