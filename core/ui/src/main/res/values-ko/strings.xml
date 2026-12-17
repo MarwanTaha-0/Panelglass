@@ -482,6 +482,7 @@
     <string name="cd_font_download">%1$s 다운로드</string>
     <string name="cd_font_delete">%1$s 삭제</string>
     <string name="font_download_uses_data">모바일 데이터를 사용합니다</string>
+    <string name="font_download_now">모바일 데이터 사용</string>
     <string name="studio_font_removed">글꼴이 삭제됨 · %1$s 사용</string>
     <string name="studio_my_fonts">내 글꼴</string>
     <string name="studio_font_filter_all">전체</string>

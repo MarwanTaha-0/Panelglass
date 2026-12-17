@@ -73,7 +73,7 @@ class RestoredFontsScreenshotTest {
             CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 PanelglassTheme(theme.value) {
                     Box(Modifier.fillMaxWidth().background(Tokens.Card)) {
-                        RestoredFontsList(rows, states, onDownload = {}, onIgnore = {}, onDone = {})
+                        RestoredFontsList(rows, states, onDownload = {}, onDownloadNow = {}, onIgnore = {}, onDone = {})
                     }
                 }
             }

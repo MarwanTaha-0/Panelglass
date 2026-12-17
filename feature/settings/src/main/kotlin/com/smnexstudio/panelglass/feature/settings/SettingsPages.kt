@@ -1463,6 +1463,7 @@ private fun RestoredFontsSheet(vm: SettingsViewModel, onDismiss: () -> Unit) {
         RestoredFontsList(
             rows, states,
             onDownload = { vm.downloadPendingFont(it) },
+            onDownloadNow = { vm.downloadPendingFontNow(it) },
             onIgnore = { vm.ignorePendingFont(it) },
             onDone = onDismiss,
         )
@@ -1480,6 +1481,7 @@ internal fun RestoredFontsList(
     rows: List<PendingFontRow>,
     states: Map<String, CatalogueFontState>,
     onDownload: (PendingFontRow) -> Unit,
+    onDownloadNow: (PendingFontRow) -> Unit,
     onIgnore: (PendingFontRow) -> Unit,
     onDone: () -> Unit,
 ) {
@@ -1497,7 +1499,10 @@ internal fun RestoredFontsList(
         TokenCard {
             rows.forEachIndexed { i, row ->
                 if (i > 0) CardDivider()
-                RestoredFontRow(row, states[row.font.id], onDownload = { onDownload(row) }, onIgnore = { onIgnore(row) })
+                RestoredFontRow(
+                    row, states[row.font.id],
+                    onDownload = { onDownload(row) }, onDownloadNow = { onDownloadNow(row) }, onIgnore = { onIgnore(row) },
+                )
             }
         }
         Spacer(Modifier.height(4.dp))
@@ -1513,6 +1518,7 @@ private fun RestoredFontRow(
     row: PendingFontRow,
     state: CatalogueFontState?,
     onDownload: () -> Unit,
+    onDownloadNow: () -> Unit,
     onIgnore: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -1550,6 +1556,14 @@ private fun RestoredFontRow(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                 )
                 state is CatalogueFontState.Failed -> TextAction(stringResource(UiR.string.backup_fonts_retry), Tokens.AccentText, onDownload)
+                state is CatalogueFontState.WaitingForWifi -> {
+                    Text(
+                        stringResource(UiR.string.download_waiting_wifi),
+                        fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 13.sp, color = Tokens.InkSoft,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    )
+                    TextAction(stringResource(UiR.string.font_download_now), Tokens.AccentText, onDownloadNow)
+                }
                 else -> TextAction(stringResource(UiR.string.action_download), Tokens.AccentText, onDownload)
             }
             TextAction(stringResource(UiR.string.backup_fonts_ignore), Tokens.InkSoft, onIgnore)

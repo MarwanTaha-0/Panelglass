@@ -492,6 +492,7 @@
     <string name="cd_font_download">%1$s डाउनलोड करें</string>
     <string name="cd_font_delete">%1$s हटाएँ</string>
     <string name="font_download_uses_data">मोबाइल डेटा का उपयोग करेगा</string>
+    <string name="font_download_now">मोबाइल डेटा इस्तेमाल करें</string>
     <string name="studio_font_removed">फ़ॉन्ट हटाया गया · %1$s इस्तेमाल हो रहा है</string>
     <string name="studio_my_fonts">मेरे फ़ॉन्ट</string>
     <string name="studio_font_filter_all">सभी</string>

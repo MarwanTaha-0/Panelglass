@@ -46,6 +46,42 @@ class FontPickerScreenshotTest {
     @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
     fun theEnglishPickerShowsTransferStatesAndAnExistingLocalFace() = capturePicker("en")
 
+    /**
+     * With "download over Wi-Fi only" on, a row that offers a download does not claim it will use his data: the transfer
+     * waits for Wi-Fi instead. The sentence is only true when the switch lets the download use that connection.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun thePickerDoesNotClaimMobileDataWhenTheSwitchHoldsDownloadsForWifi() {
+        val activity = compose.activity
+        val oldDir = StudioFonts.userDir
+        StudioFonts.init(activity)
+        val states = MutableStateFlow<Map<String, CatalogueFontState>>(emptyMap())
+        val downloads = FontDownloads(states, { _, _, _ -> }, { _, _, _ -> }, {}, metered = { true }, wifiOnly = { true })
+        try {
+            compose.setContent {
+                LocalizedFrame {
+                    CompositionLocalProvider(LocalFontDownloads provides downloads) {
+                        FontBrowser(
+                            null, Lang.AR, FontRole.DIALOGUE,
+                            FontChoices(listOf("cat:amiri"), null, {}, {}),
+                            onFont = {}, onBack = {},
+                        )
+                    }
+                }
+            }
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription(activity.getString(UiR.string.cd_font_download, "Amiri")).assertExists()
+            assertTrue(
+                "a row says the download will use mobile data while the switch holds it for Wi-Fi",
+                compose.onAllNodesWithText(activity.getString(UiR.string.font_download_uses_data))
+                    .fetchSemanticsNodes().isEmpty(),
+            )
+        } finally {
+            StudioFonts.userDir = oldDir
+        }
+    }
+
     private fun capturePicker(language: String) {
         val activity = compose.activity
         val oldDir = StudioFonts.userDir
@@ -59,15 +95,21 @@ class FontPickerScreenshotTest {
         }
         StudioFonts.setUserFonts(listOf(local))
         val states = MutableStateFlow<Map<String, CatalogueFontState>>(mapOf(
-            "cat:noto_naskh_arabic" to CatalogueFontState.Downloading(42, 100),
+            // Queued and held for Wi-Fi: the row has to say what it waits for, and offer to start now.
+            "cat:noto_naskh_arabic" to CatalogueFontState.WaitingForWifi,
             "cat:scheherazade_new" to CatalogueFontState.Failed,
             // A family already on the phone, which is the row that offers the delete.
             "cat:amiri" to CatalogueFontState.Ready,
         ))
         var requested: String? = null
+        var requestedNow: String? = null
         var selected: String? = null
-        // On mobile data, so the row that offers a download is the row that says so: the sentence is part of the picture.
-        val downloads = FontDownloads(states, { font, _, _ -> requested = font.id }, {}, metered = { true })
+        // On mobile data with the Wi-Fi-only switch off, so the row that offers a download is the row that says it will use
+        // his data: that sentence is part of the picture, and a row held for Wi-Fi shows the wait and the way past it.
+        val downloads = FontDownloads(
+            states, { font, _, _ -> requested = font.id }, { font, _, _ -> requestedNow = font.id }, {},
+            metered = { true }, wifiOnly = { false },
+        )
         try {
             compose.setContent {
                 LocalizedFrame {
@@ -108,6 +150,15 @@ class FontPickerScreenshotTest {
                 compose.onAllNodesWithText(activity.getString(UiR.string.font_download_uses_data))
                     .fetchSemanticsNodes().isNotEmpty(),
             )
+            // A transfer held for Wi-Fi is not a dead button: the row says what it waits for and offers the way past it.
+            assertTrue(
+                "a row held for Wi-Fi does not say what it is waiting for",
+                compose.onAllNodesWithText(activity.getString(UiR.string.download_waiting_wifi))
+                    .fetchSemanticsNodes().isNotEmpty(),
+            )
+            compose.onAllNodesWithText(activity.getString(UiR.string.font_download_now))[0]
+                .performSemanticsAction(SemanticsActions.OnClick)
+            compose.runOnIdle { assertEquals("cat:noto_naskh_arabic", requestedNow) }
             val view = activity.window.decorView
             val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             view.draw(Canvas(bitmap))

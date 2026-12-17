@@ -106,14 +106,18 @@ class FontChoices(
 /**
  * The app supplies one live repository to every picker, without a dependency from UI to data.
  *
- * [metered] answers whether the phone is on mobile data now. A font's transfer is allowed over any connection - his
- * rule - so the row has to say so where he taps it, and the picker cannot ask the network itself.
+ * [metered] and [wifiOnly] answer what a transfer started here would do: on mobile data with "download over Wi-Fi only"
+ * on, it waits for Wi-Fi like a model or a language pack, so the row says what it is waiting for and offers [downloadNow]
+ * instead of a button that looks dead. With the switch off a font goes over any connection, and the row says that before
+ * the tap rather than after the bill. The picker cannot ask the network itself.
  */
 class FontDownloads(
     val state: StateFlow<Map<String, CatalogueFontState>>,
     val download: (CatalogueFontDownload, String, String) -> Unit,
+    val downloadNow: (CatalogueFontDownload, String, String) -> Unit,
     val delete: (CatalogueFontDownload) -> Unit,
     val metered: () -> Boolean = { false },
+    val wifiOnly: () -> Boolean = { true },
 )
 
 val LocalFontDownloads = staticCompositionLocalOf<FontDownloads?> { null }
@@ -316,11 +320,15 @@ fun FontBrowser(
                 val ready = existing ?: f.takeIf { usable && state !is CatalogueFontState.Downloading && !StudioFonts.isBroken(it.id) }
                 val name = names.getValue(f.id)
                 val start: () -> Unit = { if (download != null) library?.download?.invoke(download, name, downloadLabel) }
+                val waiting = state == CatalogueFontState.WaitingForWifi
                 val action: (() -> Unit)? = when (state) {
                     CatalogueFontState.Missing, CatalogueFontState.Failed -> if (library != null && existing == null) start else null
                     CatalogueFontState.Ready -> if (library != null) ({ deleting = f }) else null
+                    // A waiting transfer has nothing to press on this side: the row's own line offers to start it now.
                     else -> null
                 }
+                val useMobileData: (() -> Unit)? =
+                    if (waiting && download != null && library != null) ({ library.downloadNow(download, name, downloadLabel) }) else null
                 val rowClick: (() -> Unit)? = when {
                     ready != null -> ({
                         // Recheck what's actually drawn: a delete or a build failure cannot select a fallback by accident.
@@ -345,14 +353,17 @@ fun FontBrowser(
                         UiR.string.set_engine_local_downloading, ((100 * progress.bytes / progress.total).coerceIn(0, 100)).toInt(),
                     ) else stringResource(UiR.string.pack_downloading)
                     state == CatalogueFontState.Failed -> stringResource(UiR.string.download_failed)
+                    waiting -> stringResource(UiR.string.download_waiting_wifi)
                     !usable || StudioFonts.isBroken(f.id) -> stringResource(UiR.string.studio_font_unusable)
                     else -> roleNames.getValue(f.role)
                 }
                 val fits = StudioFonts.fits(ready ?: f, tgt)
                 // A download this row offers, on a connection that is his data: said before the tap, not after the bill.
+                // Only when the Wi-Fi-only switch lets it use that connection; with the switch on the row waits instead,
+                // and a row that waits is not a row that spends his data.
                 val usesData = download != null && ready == null &&
                     (state == CatalogueFontState.Missing || state == CatalogueFontState.Failed) &&
-                    library?.metered?.invoke() == true
+                    library?.metered?.invoke() == true && library?.wifiOnly?.invoke() == false
                 FontRow(
                     name, if (ready != null) family else Jakarta, sample, selected = (ready?.id ?: f.id) == StudioFonts.find(fontId)?.id,
                     fits = fits, starred = f.id in choices.favourites, onStar = { choices.onFavourite(f.id) },
@@ -365,7 +376,7 @@ fun FontBrowser(
                     },
                     progress = progress, action = action, actionState = state,
                     preview = if (ready == null && preview != null) StudioFonts.sample(tgt, role) to family else null,
-                    usesData = usesData,
+                    usesData = usesData, onUseMobileData = useMobileData,
                 )
             }
             if (shown.isEmpty()) item(key = "none") {
@@ -462,7 +473,7 @@ private fun FontRow(
     onStar: () -> Unit, onClick: (() -> Unit)?, onLong: (() -> Unit)?, note: String?,
     progress: CatalogueFontState.Downloading? = null, action: (() -> Unit)? = null,
     actionState: CatalogueFontState? = null, preview: Pair<String, FontFamily>? = null,
-    usesData: Boolean = false,
+    usesData: Boolean = false, onUseMobileData: (() -> Unit)? = null,
 ) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = FONT_ROW).clip(RoundedCornerShape(10.dp))
@@ -497,6 +508,11 @@ private fun FontRow(
                     stringResource(UiR.string.font_download_uses_data), fontFamily = Jakarta, fontSize = 11.sp,
                     color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(),
                 )
+            }
+            // A transfer held for Wi-Fi says so and offers to go now: the row states the wait instead of leaving a button
+            // that does nothing, and the way past it is his tap, not a setting he has to go and find.
+            onUseMobileData?.let { useNow ->
+                TextAction(stringResource(UiR.string.font_download_now), Tokens.AccentText, useNow)
             }
             if (progress != null) {
                 val fraction = if (progress.total > 0) (progress.bytes.toFloat() / progress.total).coerceIn(0f, 1f) else 0f

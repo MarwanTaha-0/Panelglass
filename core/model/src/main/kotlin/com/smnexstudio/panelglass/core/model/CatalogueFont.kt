@@ -41,6 +41,14 @@ data class CatalogueFontDownload(val id: String, val url: String, val size: Long
 sealed interface CatalogueFontState {
     data object Missing : CatalogueFontState
     data class Downloading(val bytes: Long, val total: Long) : CatalogueFontState
+
+    /**
+     * Queued and held until the phone is on Wi-Fi, because "download over Wi-Fi only" is on and it is on mobile data.
+     *
+     * Not a failure and not progress: the transfer starts by itself when Wi-Fi arrives, and the row says what it waits
+     * for rather than showing a button that looks dead.
+     */
+    data object WaitingForWifi : CatalogueFontState
     data object Ready : CatalogueFontState
     data object Failed : CatalogueFontState
 }

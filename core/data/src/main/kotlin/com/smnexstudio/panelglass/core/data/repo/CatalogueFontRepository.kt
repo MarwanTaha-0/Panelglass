@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.data.repo
 
 import android.content.Context
+import com.smnexstudio.panelglass.core.data.download.DownloadNetwork
 import com.smnexstudio.panelglass.core.data.download.SystemDownloads
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.model.CatalogueFontDownload
@@ -10,15 +11,18 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -33,6 +37,8 @@ class CatalogueFontRepository @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
     private val states = MutableStateFlow<Map<String, CatalogueFontState>>(emptyMap())
+    /** The transfer this repository is following for each family, so a row that starts one now can stop the queued one. */
+    private val jobs = ConcurrentHashMap<String, Job>()
     val state = states.asStateFlow()
 
     /** Pick up an Android transfer (or the gap between verification and installation) after a process restart. */
@@ -45,16 +51,42 @@ class CatalogueFontRepository @Inject constructor(
         }
     }
 
+    /**
+     * Fetches one family. The transfer follows "download over Wi-Fi only": with the switch on, Android holds it until
+     * the phone is on Wi-Fi, exactly as it holds a model or a language pack, and the row shows [CatalogueFontState.WaitingForWifi]
+     * while it waits.
+     */
     fun download(font: CatalogueFontDownload, title: String, description: String) {
-        fetch(font, startIfMissing = true, title = title, description = description)
+        fetch(font, startIfMissing = true, title = title, description = description, allowMetered = false)
     }
 
-    private fun fetch(font: CatalogueFontDownload, startIfMissing: Boolean, title: String = "", description: String = "") = scope.launch {
+    /**
+     * Fetches one family now, on whatever connection the phone is on, for the row that offers to start a waiting
+     * transfer rather than leave him looking at a button that does nothing.
+     *
+     * The queued transfer has to go first: Android's downloader cannot be told to allow mobile data after it has been
+     * enqueued, so its record is removed and a new one is made.
+     */
+    fun downloadNow(font: CatalogueFontDownload, title: String, description: String) = scope.launch {
+        jobs.remove(font.id)?.cancelAndJoin()
+        downloads.cancel(key(font))
+        lock.withLock { set(font, CatalogueFontState.Missing) }
+        fetch(font, startIfMissing = true, title = title, description = description, allowMetered = true)
+    }
+
+    private fun fetch(
+        font: CatalogueFontDownload,
+        startIfMissing: Boolean,
+        title: String = "",
+        description: String = "",
+        allowMetered: Boolean = false,
+    ): Job = scope.launch {
         val file = File(dir, font.relativePath)
         val stage = stage(font)
         val key = key(font)
         val shouldFetch = lock.withLock {
-            if (states.value[font.id] is CatalogueFontState.Downloading) return@withLock false
+            val inFlight = states.value[font.id]
+            if (inFlight is CatalogueFontState.Downloading || inFlight is CatalogueFontState.WaitingForWifi) return@withLock false
             if (file.isFile && file.length() == font.size) {
                 set(font, CatalogueFontState.Ready)
                 return@withLock false
@@ -63,16 +95,18 @@ class CatalogueFontRepository @Inject constructor(
             true
         }
         if (!shouldFetch) return@launch
+        // The switch, unless this one row was told to go now: a font waits for Wi-Fi like every other download here.
+        val wifiOnly = wifiOnlyFor(DownloadNetwork.wifiOnly, allowMetered)
         val staged = downloads.finalFile(stage)
         try {
             val verified = staged?.takeIf { it.isFile && it.length() == font.size }?.let { downloads.adopt(it, font.sha256) }
                 ?: run {
                     if (!downloads.isActive(key)) {
                         if (!startIfMissing) throw IOException("Download interrupted")
-                        downloads.start(key, font.url, stage, title, description, wifiOnly = false, allowRoaming = true)
+                        downloads.start(key, font.url, stage, title, description, wifiOnly = wifiOnly, allowRoaming = false)
                     }
                     downloads.await(key, stage, font.size, font.sha256, exactSize = true) { p ->
-                        set(font, CatalogueFontState.Downloading(p.bytes, font.size))
+                        set(font, stateFor(p.note, p.bytes, font.size))
                     }
                 }
             lock.withLock {
@@ -101,7 +135,7 @@ class CatalogueFontRepository @Inject constructor(
                 set(font, CatalogueFontState.Failed)
             }
         }
-    }
+    }.also { jobs[font.id] = it }
 
     fun delete(font: CatalogueFontDownload) {
         scope.launch { remove(font) }
@@ -114,7 +148,8 @@ class CatalogueFontRepository @Inject constructor(
      * into the repository's own scope cannot promise.
      */
     suspend fun remove(font: CatalogueFontDownload): Boolean = lock.withLock {
-        if (states.value[font.id] is CatalogueFontState.Downloading) return@withLock false
+        val inFlight = states.value[font.id]
+        if (inFlight is CatalogueFontState.Downloading || inFlight is CatalogueFontState.WaitingForWifi) return@withLock false
         try {
             settings.forgetFont(font.id)
             val file = File(dir, font.relativePath)
@@ -213,11 +248,26 @@ class CatalogueFontRepository @Inject constructor(
     private fun stage(font: CatalogueFontDownload) = "$STAGING/${font.relativePath}"
     private fun key(font: CatalogueFontDownload) = "font:${font.id}:${font.sha256}"
 
-    private companion object {
+    internal companion object {
         /** Where Android's downloader stages a family before it is verified and installed. */
         const val STAGING = "font-downloads"
 
         /** The name an unfinished install leaves beside the file it never replaced. */
         const val PART = ".part"
+
+        /**
+         * Whether a transfer has to wait for Wi-Fi: the app's own switch decides, and the one exception is the row that
+         * asks for this transfer now, on the connection the phone is on.
+         */
+        internal fun wifiOnlyFor(switchOn: Boolean, allowMetered: Boolean): Boolean = switchOn && !allowMetered
+
+        /**
+         * What a progress report from the downloader means. Android says a Wi-Fi-only transfer is waiting by reporting it
+         * as queued with no reason and naming the wait in the note; that is the state the row shows, and anything else
+         * is progress.
+         */
+        internal fun stateFor(note: String?, bytes: Long, total: Long): CatalogueFontState =
+            if (note == SystemDownloads.WAITING_FOR_WIFI) CatalogueFontState.WaitingForWifi
+            else CatalogueFontState.Downloading(bytes, total)
     }
 }

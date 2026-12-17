@@ -482,6 +482,7 @@
     <string name="cd_font_download">下载 %1$s</string>
     <string name="cd_font_delete">删除 %1$s</string>
     <string name="font_download_uses_data">使用移动数据</string>
+    <string name="font_download_now">使用移动数据</string>
     <string name="studio_font_removed">字体已删除 · 改用 %1$s</string>
     <string name="studio_my_fonts">我的字体</string>
     <string name="studio_font_filter_all">全部</string>

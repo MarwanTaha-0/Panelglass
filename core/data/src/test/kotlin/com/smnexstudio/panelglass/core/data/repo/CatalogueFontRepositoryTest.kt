@@ -101,6 +101,35 @@ class CatalogueFontRepositoryTest {
         assertFalse(staged.exists())
     }
 
+    /**
+     * A font's transfer follows "download over Wi-Fi only", the same switch a model and a language pack follow, and the
+     * only exception is the row that asks for this one transfer now.
+     */
+    @Test fun theSwitchDecidesWhetherAFontWaitsForWifi() {
+        assertTrue("with the switch on a font does not wait for Wi-Fi", CatalogueFontRepository.wifiOnlyFor(switchOn = true, allowMetered = false))
+        assertFalse("the row that starts one now still waited for Wi-Fi", CatalogueFontRepository.wifiOnlyFor(switchOn = true, allowMetered = true))
+        assertFalse("with the switch off a font still waited for Wi-Fi", CatalogueFontRepository.wifiOnlyFor(switchOn = false, allowMetered = false))
+    }
+
+    /**
+     * What the downloader says about a held transfer becomes the row's waiting state, so the picker can say what it waits
+     * for instead of showing a button that does nothing. Every other note is progress.
+     */
+    @Test fun aTransferHeldForWifiIsTheWaitingStateAndAnythingElseIsProgress() {
+        assertEquals(
+            CatalogueFontState.WaitingForWifi,
+            CatalogueFontRepository.stateFor(SystemDownloads.WAITING_FOR_WIFI, bytes = 0, total = font.size),
+        )
+        assertEquals(
+            CatalogueFontState.Downloading(42, font.size),
+            CatalogueFontRepository.stateFor(null, bytes = 42, total = font.size),
+        )
+        assertEquals(
+            CatalogueFontState.Downloading(64, font.size),
+            CatalogueFontRepository.stateFor(SystemDownloads.CHECKING, bytes = 64, total = font.size),
+        )
+    }
+
     private suspend fun await(state: CatalogueFontState) = withTimeout(5_000) {
         repo.state.first { it[font.id] == state }
     }

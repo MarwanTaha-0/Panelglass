@@ -512,6 +512,7 @@
     <string name="cd_font_download">Скачать %1$s</string>
     <string name="cd_font_delete">Удалить %1$s</string>
     <string name="font_download_uses_data">Использует мобильные данные</string>
+    <string name="font_download_now">Использовать мобильные данные</string>
     <string name="studio_font_removed">Шрифт удалён · используется %1$s</string>
     <string name="studio_my_fonts">Мои шрифты</string>
     <string name="studio_font_filter_all">Все</string>

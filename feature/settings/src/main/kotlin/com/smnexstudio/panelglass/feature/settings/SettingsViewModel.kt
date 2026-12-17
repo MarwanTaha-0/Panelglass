@@ -613,6 +613,15 @@ class SettingsViewModel @Inject constructor(
     }
 
     /**
+     * Fetches one pending family now, on the connection the phone is on, for the row that is waiting for Wi-Fi: the same
+     * way past the switch the picker offers, so the sheet is never a place where a download looks stuck.
+     */
+    fun downloadPendingFontNow(row: PendingFontRow) {
+        val font = row.download ?: return
+        fonts.downloadNow(font, row.name ?: font.id, context.getString(UiR.string.action_download))
+    }
+
+    /**
      * Leaves that lettering on Auto for good. The restore already wrote Auto there, so this writes nothing: taking the
      * offer off the list is the whole decision, and it is not asked again.
      */

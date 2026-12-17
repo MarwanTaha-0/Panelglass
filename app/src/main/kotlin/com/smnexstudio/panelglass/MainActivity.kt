@@ -232,11 +232,12 @@ class MainActivity : ComponentActivity() {
         // activity at once and cancelled the first instance's ask before it was made.
         askingNotifications = savedInstanceState?.getBoolean(ASKING_NOTIFICATIONS) == true
         if (startEngine == null && startExtras?.any != true) lifecycleScope.launch { askNotificationsOnce() }
-        // The picker says when a font's transfer would use his mobile data, so the choice is made visibly: his rule is
-        // that a font may be fetched over any connection.
+        // A font's transfer follows the same Wi-Fi-only switch as a model or a language pack, and the picker says what
+        // that means where he taps: on mobile data with the switch on the row waits for Wi-Fi and offers to go now, and
+        // with the switch off it says the download will use his data before he taps it.
         val fontDownloads = FontDownloads(
-            catalogueFonts.state, catalogueFonts::download, catalogueFonts::delete,
-            metered = { DownloadNetwork.metered },
+            catalogueFonts.state, catalogueFonts::download, catalogueFonts::downloadNow, catalogueFonts::delete,
+            metered = { DownloadNetwork.metered }, wifiOnly = { DownloadNetwork.wifiOnly },
         )
         setContent {
             // Only the three things this screen itself draws with. Collecting the whole Settings meant every write
