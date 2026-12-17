@@ -38,6 +38,7 @@ import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.ui.TokenCard
 import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.themeBackground
 import org.junit.Rule
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -612,7 +613,7 @@ class SettingsStorageScreenshotTest {
             CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 PanelglassTheme(AppTheme.DEFAULT) {
                     val st by vm.settings.collectAsStateWithLifecycle()
-                    Box(Modifier.fillMaxSize().background(Tokens.Canvas)) {
+                    Box(Modifier.fillMaxSize().themeBackground(AppTheme.DEFAULT)) {
                         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(12.dp)) {
                             TokenCard { CustomKeysSection(vm, sheets, st) }
                         }
