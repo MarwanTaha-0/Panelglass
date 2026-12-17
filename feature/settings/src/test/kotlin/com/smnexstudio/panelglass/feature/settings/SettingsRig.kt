@@ -92,6 +92,8 @@ internal class SettingsRig(private val context: Context) {
         )
         val downloads = SystemDownloads(context)
         val gemini = GeminiEngine(offline, keys, settings)
+        // The Custom AI engine, so the sheet's model list and test call have something to call through.
+        val custom = com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine(offline, keys, settings)
         val google = GoogleTranslateEngine().apply {
             translatorFactory = { _, _ -> object : PairTranslator {
                 override suspend fun prepare() = Unit
@@ -99,13 +101,13 @@ internal class SettingsRig(private val context: Context) {
             } }
         }
         registry = EngineRegistry(
-            LocalEngines(context, ModelStores(context, downloads)), gemini, com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine(offline, keys, settings),
+            LocalEngines(context, ModelStores(context, downloads)), gemini, custom,
             DeepLEngine(offline, keys),
             google, OpenRouterEngine(offline, keys, settings), keys, settings,
         )
         val packs = LanguagePackStore().apply { manager = NoPacks }
         return models.keep(SettingsViewModel(
-            settings, history, registry, gemini, context, ModelStores(context, downloads), packs,
+            settings, history, registry, gemini, custom, context, ModelStores(context, downloads), packs,
             MangaOcrStore(context, downloads), LamaStore(context, downloads), studio,
             // The sound-effect cache the storage page counts and clears; the same in-memory database as the rest.
             SfxCacheRepository(db),
