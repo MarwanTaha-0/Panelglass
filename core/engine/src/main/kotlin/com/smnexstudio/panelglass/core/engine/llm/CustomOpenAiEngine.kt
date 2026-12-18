@@ -72,7 +72,7 @@ class CustomOpenAiEngine @Inject constructor(
     override suspend fun translate(req: TranslateRequest): List<TranslatedItem> {
         if (req.items.isEmpty()) return emptyList()
         return CustomKeyRing(settings, keys).withKey(id) { entry, key ->
-            translateOnce(req, Credential(key, entry.baseUrl, entry.model, entry.allowThinking))
+            translateOnce(req, Credential(key, entry.baseUrl, entry.model, entry.allowThinking, entry.id))
         }
     }
 
@@ -191,13 +191,17 @@ class CustomOpenAiEngine @Inject constructor(
         }
         var reply: JsonElement? = null
         var refusal: EngineException? = null
-        for (attempt in attempts) {
+        for ((index, attempt) in attempts.withIndex()) {
             try {
                 reply = support.post(id, url, headers, request(attempt))
                 break
             } catch (e: EngineException) {
                 val refused = e.failure as? EngineFailure.Unavailable
                 if (refused == null || !refused.reason.startsWith("HTTP 400")) throw e
+                // The first 400 with the thinking field in the request is the server refusing that field: it is
+                // remembered on the entry, so the sheet can say this model does not accept it instead of the app
+                // finding out again on every call.
+                if (index == 0 && attempt.thinking != null) rememberThinkingRefused(c.entryId)
                 refusal = e
             }
         }
@@ -312,6 +316,13 @@ class CustomOpenAiEngine @Inject constructor(
      * One place on purpose: a per-key "allow the model to think" switch, if he ever wants one, turns this off here and
      * nothing else in the call path moves.
      */
+    /** Records on the entry that its server refused the thinking-off field, once: a second call writes nothing. */
+    private suspend fun rememberThinkingRefused(entryId: String) {
+        if (entryId.isBlank()) return
+        if (settings.current().customKeys.firstOrNull { it.id == entryId }?.thinkingRefused == true) return
+        settings.setCustomThinkingRefused(entryId)
+    }
+
     internal fun thinkingOff(provider: CustomProvider, anthropic: Boolean): Pair<String, JsonElement>? = when {
         // Anthropic's own Messages shape: thinking is off unless it is asked for, and saying so is one field.
         anthropic -> "thinking" to obj("type" to s("disabled"))

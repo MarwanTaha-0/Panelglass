@@ -140,6 +140,7 @@
     <string name="key_refresh">一覧を更新</string>
     <string name="key_allow_thinking">モデルに考えさせる</string>
     <string name="key_allow_thinking_note">遅くなり、曖昧な行にしか効きません。ほとんどのページではオフが適切です。</string>
+    <string name="key_thinking_refused">このモデルのサーバーは思考のオフを受け付けないため、アプリはここで思考設定を変えません。</string>
     <string name="key_gemini_compat_note">OpenAI 互換エンドポイント経由の Gemini です。</string>
     <string name="key_model_needed">先にモデル ID を入力してください</string>
     <string name="key_test_note">テストは小さなリクエストを 1 回送り、少数のトークンを使います。</string>

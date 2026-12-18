@@ -27,6 +27,12 @@ data class CustomAiEntry(
      * carries no thinking field at all, so the provider does what it does by default.
      */
     val allowThinking: Boolean = false,
+    /**
+     * Whether this entry's server refused the thinking-off field with a 400. Remembered per entry so the sheet can say
+     * so once instead of the app discovering it on every call: the switch is drawn dead there, with the reason, while
+     * the drop-and-retry stays underneath for the calls themselves.
+     */
+    val thinkingRefused: Boolean = false,
 ) {
     companion object {
         /** How many of his own keys the Custom AI engine may hold. */

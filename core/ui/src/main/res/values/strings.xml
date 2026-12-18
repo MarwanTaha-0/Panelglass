@@ -192,6 +192,7 @@
     <string name="key_refresh">Refresh list</string>
     <string name="key_allow_thinking">Allow the model to think</string>
     <string name="key_allow_thinking_note">Slower, and helps only on ambiguous lines. Off is right for most pages.</string>
+    <string name="key_thinking_refused">This model's server does not accept turning thinking off, so the app leaves thinking alone here.</string>
     <string name="key_gemini_compat_note">Gemini through its OpenAI-compatible endpoint.</string>
     <string name="key_model_needed">Type a model id first</string>
     <string name="key_test_note">Test sends one small request and uses a few tokens.</string>

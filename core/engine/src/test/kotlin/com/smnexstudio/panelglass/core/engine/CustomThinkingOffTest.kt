@@ -111,6 +111,31 @@ class CustomThinkingOffTest {
         assertTrue(second.containsKey("temperature"))
     }
 
+    /**
+     * A server that refuses the field is remembered on the entry, once: the sheet then says this model does not accept
+     * turning thinking off, instead of the app learning it again on every call.
+     */
+    @Test
+    fun aRefusedThinkingFieldIsRememberedOnTheEntry() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Unknown field: chat_template_kwargs"}}"""),
+        )
+        server.enqueue(MockResponse().setBody(ok))
+        engine().translate(req)
+
+        val entry = settings.current().customKeys.first { it.id == "c1" }
+        assertTrue(entry.thinkingRefused, "the refusal was not remembered on the entry")
+    }
+
+    /** A call that goes through first time writes nothing: the entry is only marked when the server actually refused. */
+    @Test
+    fun aCallThatNeverNeededTheDropLeavesTheEntryAlone() = runBlocking {
+        server.enqueue(MockResponse().setBody(ok))
+        engine().translate(req)
+        val entry = settings.current().customKeys.first { it.id == "c1" }
+        assertFalse(entry.thinkingRefused, "an entry was marked refused without a refusal")
+    }
+
     @Test
     fun aReplyCutAfterThinkingSaysTheModelThoughtNotThatThePageIsLong() {
         server.enqueue(

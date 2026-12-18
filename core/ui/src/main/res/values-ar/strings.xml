@@ -166,6 +166,7 @@
     <string name="key_refresh">تحديث القائمة</string>
     <string name="key_allow_thinking">السماح للنموذج بالتفكير</string>
     <string name="key_allow_thinking_note">أبطأ، ويفيد في الأسطر الغامضة فقط. الإيقاف هو المناسب لمعظم الصفحات.</string>
+    <string name="key_thinking_refused">سيرفر هذا النموذج ما بيقبلش إيقاف التفكير، فالتطبيق مابيغيّرش حاجة هنا.</string>
     <string name="key_gemini_compat_note">Gemini عبر نقطة النهاية المتوافقة مع OpenAI.</string>
     <string name="key_model_needed">اكتب معرّف طراز أولًا</string>
     <string name="key_test_note">يرسل الاختبار طلبًا صغيرًا واحدًا ويستهلك بضع وحدات.</string>

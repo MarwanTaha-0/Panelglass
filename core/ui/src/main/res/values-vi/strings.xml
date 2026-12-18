@@ -140,6 +140,7 @@
     <string name="key_refresh">Làm mới danh sách</string>
     <string name="key_allow_thinking">Cho phép mô hình suy nghĩ</string>
     <string name="key_allow_thinking_note">Chậm hơn, và chỉ hữu ích với những dòng mơ hồ. Với hầu hết trang, tắt là đúng.</string>
+    <string name="key_thinking_refused">Máy chủ của mô hình này không chấp nhận tắt suy nghĩ, nên ứng dụng không đụng tới ở đây.</string>
     <string name="key_gemini_compat_note">Gemini qua điểm cuối tương thích OpenAI.</string>
     <string name="key_model_needed">Nhập id mô hình trước</string>
     <string name="key_test_note">Kiểm tra gửi một yêu cầu nhỏ và dùng vài token.</string>

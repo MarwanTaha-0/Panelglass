@@ -266,6 +266,7 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
             onDismiss = { sheets.customKeyFor = null; vm.clearNeedsKey() },
             currentBaseUrl = entry?.baseUrl.orEmpty(),
             allowThinking = entry?.allowThinking == true,
+            thinkingRefused = entry?.thinkingRefused == true,
             modelChoices = list?.models ?: cached.map { ModelChoice(it, it) },
             modelsLoading = list?.loading == true,
             modelsError = list?.error,

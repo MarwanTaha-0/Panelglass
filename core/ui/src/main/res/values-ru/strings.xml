@@ -152,6 +152,7 @@
     <string name="key_refresh">Обновить список</string>
     <string name="key_allow_thinking">Разрешить модели размышлять</string>
     <string name="key_allow_thinking_note">Медленнее, и помогает только на неоднозначных строках. Для большинства страниц лучше выключено.</string>
+    <string name="key_thinking_refused">Сервер этой модели не принимает отключение размышлений, поэтому приложение здесь его не трогает.</string>
     <string name="key_gemini_compat_note">Gemini через совместимую с OpenAI конечную точку.</string>
     <string name="key_model_needed">Сначала укажите id модели</string>
     <string name="key_test_note">Проверка отправляет один небольшой запрос и тратит несколько токенов.</string>

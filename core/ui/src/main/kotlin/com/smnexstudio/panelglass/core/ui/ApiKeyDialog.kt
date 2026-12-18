@@ -220,6 +220,8 @@ fun ApiKeyCard(
     onTest: ((typedKey: String?, model: String?) -> Unit)? = null,
     /** The entry's saved "allow the model to think"; off unless he turned it on for this key. */
     allowThinking: Boolean = false,
+    /** Whether this entry's server already refused the thinking-off field, so the switch is drawn dead with the reason. */
+    thinkingRefused: Boolean = false,
 ) {
     var key by remember(engine, entryKey) { mutableStateOf("") }
     var model by remember(engine, entryKey) { mutableStateOf(modelLabel(currentModel)) }
@@ -342,12 +344,28 @@ fun ApiKeyCard(
                 Box(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, Tokens.Border, RoundedCornerShape(12.dp)),
                 ) {
-                    ToggleCardRow(
-                        label = stringResource(R.string.key_allow_thinking),
-                        secondary = stringResource(R.string.key_allow_thinking_note),
-                        checked = think,
-                        onChange = { think = it },
-                    )
+                    if (thinkingRefused) {
+                        // The server said no to the field once. Saying so here is the whole point: the switch would do
+                        // nothing, so it is drawn dead with the reason, and the call keeps dropping the field itself.
+                        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                            Text(
+                                stringResource(R.string.key_allow_thinking),
+                                fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 14.sp, color = Tokens.InkFaint,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                stringResource(R.string.key_thinking_refused),
+                                fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp, color = Tokens.MutedText,
+                            )
+                        }
+                    } else {
+                        ToggleCardRow(
+                            label = stringResource(R.string.key_allow_thinking),
+                            secondary = stringResource(R.string.key_allow_thinking_note),
+                            checked = think,
+                            onChange = { think = it },
+                        )
+                    }
                 }
             }
             // Offered as soon as there is a key, the saved one or one typed and not saved: trying it never waits for a
@@ -534,6 +552,7 @@ fun ApiKeyDialog(
     testFailed: Boolean = false,
     onTest: ((typedKey: String?, model: String?) -> Unit)? = null,
     allowThinking: Boolean = false,
+    thinkingRefused: Boolean = false,
 ) {
     StickerDialog(onDismiss) {
         ApiKeyCard(
@@ -542,7 +561,7 @@ fun ApiKeyDialog(
             modelChoices = modelChoices, modelsLoading = modelsLoading, modelsError = modelsError,
             onLoadModels = onLoadModels, currentBaseUrl = currentBaseUrl, entryKey = entryKey,
             autoLoadModels = autoLoadModels, testing = testing, testResult = testResult, testFailed = testFailed,
-            onTest = onTest, allowThinking = allowThinking,
+            onTest = onTest, allowThinking = allowThinking, thinkingRefused = thinkingRefused,
         )
     }
 }

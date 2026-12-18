@@ -140,6 +140,7 @@
     <string name="key_refresh">刷新列表</string>
     <string name="key_allow_thinking">允许模型思考</string>
     <string name="key_allow_thinking_note">更慢，只在含糊的行上有帮助。多数页面保持关闭即可。</string>
+    <string name="key_thinking_refused">此模型的服务器不接受关闭思考，因此应用在这里不动思考设置。</string>
     <string name="key_gemini_compat_note">通过兼容 OpenAI 的端点使用 Gemini。</string>
     <string name="key_model_needed">请先填写模型 ID</string>
     <string name="key_test_note">测试会发送一个小请求并消耗少量 token。</string>

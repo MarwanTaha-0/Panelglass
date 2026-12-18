@@ -983,6 +983,19 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    /**
+     * Remembers that one entry's server refused the thinking-off field. Written once per entry by the engine, so the
+     * key sheet can say so instead of the app learning it again on every call.
+     */
+    suspend fun setCustomThinkingRefused(entryId: String) {
+        if (entryId.isBlank()) return
+        dataStore.edit { p ->
+            val list = customKeysOf(p[K.customKeys])
+            if (list.none { it.id == entryId && !it.thinkingRefused }) return@edit
+            p[K.customKeys] = customKeysJson.encodeToString(list.map { if (it.id == entryId) it.copy(thinkingRefused = true) else it })
+        }
+    }
+
     /** Which entry the app translates with; null puts it back at the head of his order. */
     suspend fun setCustomSelectedKey(id: String?) {
         dataStore.edit { p ->
