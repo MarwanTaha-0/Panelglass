@@ -1154,10 +1154,10 @@ class SettingsRepository @Inject constructor(
             K.qwenBackend, K.customBaseUrl, K.fontFavourites, K.customKeys, K.customSelectedId,
         )
         private val BACKUP_INTS: List<Preferences.Key<Int>> =
-            listOf(K.quality, K.pageBudget, K.localCpuThreads, K.studioPageGap, K.studioPageGapPages)
+            listOf(K.quality, K.pageBudget, K.localCpuThreads, K.studioPageGap, K.studioPageGapPages, K.rateLimitPerMinute)
         private val BACKUP_BOOLS: List<Preferences.Key<Boolean>> = listOf(
             K.adBlock, K.hideAdBoxes, K.themeChosen, K.prefetchWifiOnly, K.translateOnOpen, K.sendImages, K.autoUpdateCheck,
-            K.downloadWifiOnly, K.studioOnlyWhileCharging, K.studioAutoPause, K.autoSwitchCustom,
+            K.downloadWifiOnly, K.studioOnlyWhileCharging, K.studioAutoPause, K.rateLimitPerMinuteOn, K.autoSwitchCustom,
         )
         /** The four with a range of their own: written back through the same clamp each setting's own setter applies. */
         private val BACKUP_CLAMPED: List<Preferences.Key<Int>> =
