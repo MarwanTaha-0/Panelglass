@@ -94,6 +94,31 @@ class ThinkingPolicyTest {
     }
 
     @Test
+    fun claudeModelsAreSentOnlyWhatTheirOwnTableAllows() {
+        // Every setting is a documented 400 on these, so nothing is sent at all.
+        for (id in listOf("claude-opus-5-5", "claude-fable-5-2", "claude-fable-5-1", "claude-fable-5")) {
+            val ask = ThinkingPolicy.ask(CustomProvider.CLAUDE, anthropic = true, model = id)
+            assertEquals(ThinkingState.UNKNOWN, ask.state, id)
+            assertEquals(emptyList<Any>(), ask.fields, id)
+        }
+        // Sonnet 5.5 accepts only between_tools, its lowest setting - a reduction, not an off.
+        val sonnet = ThinkingPolicy.ask(CustomProvider.CLAUDE, anthropic = true, model = "claude-sonnet-5-5")
+        assertEquals(ThinkingState.REDUCE, sonnet.state)
+        assertEquals("""{"type":"between_tools"}""", sonnet.fields.single().second.toString())
+        // Opus 5 and Haiku 5.5 take disabled, but only at high effort or below.
+        for (id in listOf("claude-opus-5", "claude-haiku-5-5")) {
+            val ask = ThinkingPolicy.ask(CustomProvider.CLAUDE, anthropic = true, model = id)
+            assertEquals(ThinkingState.REDUCE, ask.state, id)
+            assertEquals("""{"type":"disabled"}""", ask.fields.single().second.toString(), id)
+        }
+        // An unverified Claude id still gets the route's documented field.
+        assertEquals(
+            """{"type":"disabled"}""",
+            ThinkingPolicy.ask(CustomProvider.CLAUDE, anthropic = true, model = "claude-other").fields.single().second.toString(),
+        )
+    }
+
+    @Test
     fun theEngineAsksThePolicyForEveryRoute() {
         // The engine's own entry points are the policy's, so a row added there cannot be bypassed here.
         val engine = com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine(testSupport(), testKeyStore(), testSettings())

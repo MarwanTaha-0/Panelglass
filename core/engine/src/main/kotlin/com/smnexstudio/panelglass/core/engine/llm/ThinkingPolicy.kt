@@ -33,6 +33,19 @@ internal object ThinkingPolicy {
     /** The aliases Google documents by name on its compatibility page; anything else unnumbered is unknown. */
     private val GEMINI_ALIASES = setOf("gemini-flash-latest", "gemini-flash-lite-latest", "gemini-pro-latest")
 
+    /**
+     * Claude's per-model table, from the native Messages documentation: which models accept `"disabled"`, which one
+     * accepts only `"between_tools"` (its lowest setting, which turns off up-front thinking alone), and which reject
+     * every setting so thinking is always on. A model that rejects `"disabled"` is never sent it: the documented answer
+     * is a 400, and asking anyway spends a call to learn what the page already says.
+     * https://platform.claude.com/docs/en/build-with-claude/thinking
+     */
+    private val CLAUDE_NO_OFF = setOf("claude-opus-5-5", "claude-fable-5-2", "claude-fable-5-1", "claude-fable-5")
+    private val CLAUDE_BETWEEN_TOOLS = setOf("claude-sonnet-5-5")
+    private val CLAUDE_CONDITIONAL_OFF = setOf("claude-opus-5", "claude-haiku-5-5")
+
+    private fun claude(type: String) = "thinking" to buildJsonObject { put("type", type) }
+
     private fun off() = "reasoning_effort" to JsonPrimitive("none")
     private fun minimal() = "reasoning_effort" to JsonPrimitive("minimal")
     private fun low() = "reasoning_effort" to JsonPrimitive("low")
@@ -91,10 +104,17 @@ internal object ThinkingPolicy {
     fun ask(provider: CustomProvider, anthropic: Boolean, model: String): ThinkingAsk {
         val id = model.lowercase()
         return when {
-            anthropic -> ThinkingAsk(
-                ThinkingState.UNKNOWN,
-                listOf("thinking" to buildJsonObject { put("type", "disabled") }),
-            )
+            anthropic -> when {
+                // Every documented setting is a 400 on these: thinking is always on, so nothing is sent and the provider
+                // default stands. The state says so rather than calling it a disable.
+                id in CLAUDE_NO_OFF -> ThinkingAsk(ThinkingState.UNKNOWN, emptyList())
+                // Its lowest setting, and not a full disable: it turns off up-front thinking only.
+                id in CLAUDE_BETWEEN_TOOLS -> ThinkingAsk(ThinkingState.REDUCE, listOf(claude("between_tools")))
+                // Accepted, but only at high effort or below - a reduction, never recorded as a disable.
+                id in CLAUDE_CONDITIONAL_OFF -> ThinkingAsk(ThinkingState.REDUCE, listOf(claude("disabled")))
+                // The route documents the field; which models accept it is not verified for this id.
+                else -> ThinkingAsk(ThinkingState.UNKNOWN, listOf(claude("disabled")))
+            }
             provider == CustomProvider.GEMINI -> gemini(model)
             // DeepSeek's own endpoint documents its toggle, and this provider is only ever its own address. The state is
             // UNKNOWN, not DISABLE: the document names the route's control, not which of its models accepts it.
