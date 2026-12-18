@@ -88,7 +88,9 @@ class ReaderRateLimitScanTest {
     @Test
     fun aRateLimitThatKeepsRefusingStopsTheScanAndSaysSo() {
         val page = ScriptedPage(context, PAGE_HEIGHT_PX)
-        val runner = RefusingRunner(refusals = Int.MAX_VALUE, waitMs = 1_000)
+        // The first stop is translated, so the stop the scan gives up at is not the top of the page: a stop at zero
+        // would pass a resume test without proving anything.
+        val runner = RefusingRunner(refusals = Int.MAX_VALUE, waitMs = 1_000, skip = 1)
         rig.locals[LocalModel.QWEN15].runnerFactory = { runner }
         val vm = reader(page)
 
@@ -174,14 +176,19 @@ class ReaderRateLimitScanTest {
      * The on-device model, refusing [refusals] times with a rate limit and then answering as the rig's echo does: the
      * failure the scan has to handle is the one the engine layer really produces, not a stub of the scan's own.
      */
-    private class RefusingRunner(@Volatile var refusals: Int, private val waitMs: Long) : LlmRunner {
+    private class RefusingRunner(
+        @Volatile var refusals: Int,
+        private val waitMs: Long,
+        /** How many calls answer before the refusals begin: one lets a stop be translated first. */
+        private val skip: Int = 0,
+    ) : LlmRunner {
         @Volatile var calls = 0
         private val item = Regex("(?m)^(\\d+): (?:\\(SFX\\) )?(.*)$")
 
         override suspend fun complete(prompt: ChatPrompt): String {
             if (prompt.user == WARM_UP) return "OK"
             val n = synchronized(this) { ++calls }
-            if (n <= refusals) throw EngineException(EngineFailure.RateLimited(EngineId.QWEN15_LOCAL, waitMs))
+            if (n > skip && n - skip <= refusals) throw EngineException(EngineFailure.RateLimited(EngineId.QWEN15_LOCAL, waitMs))
             return item.findAll(prompt.user).joinToString("\n") { m -> "${m.groupValues[1]}: T:${m.groupValues[2]}" }
         }
 
