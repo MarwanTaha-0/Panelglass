@@ -962,12 +962,25 @@ class SettingsRepository @Inject constructor(
     suspend fun setCustomKeys(entries: List<CustomAiEntry>) {
         val kept = entries.filter { it.id.isNotBlank() && it.baseUrl.isNotBlank() }.distinctBy { it.id }.take(CustomAiEntry.MAX)
         dataStore.edit { p ->
-            if (kept.isEmpty()) p.remove(K.customKeys) else p[K.customKeys] = customKeysJson.encodeToString(kept)
+            // A remembered thinking mechanism hangs on the entry's own id, and it belongs to the address and model it was
+            // found for: change either and it says nothing about the new one, so it is dropped and the entry probes once
+            // more. A rename leaves both alone, so the mechanism stays with the entry it was found on.
+            val before = customKeysOf(p[K.customKeys]).associateBy { it.id }
+            val settled = kept.map { entry ->
+                val was = before[entry.id]
+                if (was != null && (was.baseUrl != entry.baseUrl || was.model != entry.model)) {
+                    entry.copy(thinkingMode = null)
+                } else {
+                    entry
+                }
+            }
+            val keptNow = settled
+            if (keptNow.isEmpty()) p.remove(K.customKeys) else p[K.customKeys] = customKeysJson.encodeToString(keptNow)
             val selected = p[K.customSelectedId]
-            if (selected != null && kept.none { it.id == selected }) p.remove(K.customSelectedId)
+            if (selected != null && keptNow.none { it.id == selected }) p.remove(K.customSelectedId)
             // Whatever the app uses after this write - the entry still selected, or the head - is the one the single
             // address of an older version describes, so a reader of that address is never left describing a deleted one.
-            mirrorCustomAddress(p, kept, p[K.customSelectedId])
+            mirrorCustomAddress(p, keptNow, p[K.customSelectedId])
         }
     }
 
