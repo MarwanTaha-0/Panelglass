@@ -109,8 +109,9 @@ internal fun CustomKeyRows(vm: SettingsViewModel, sheets: SettingsSheets, s: Set
             inUse = entry.id == marked,
             customOn = customOn,
             hasKey = entry.id in keyed,
-            // Auto-switch drives the pointer along the order; off, this is how he picks.
-            pickable = !s.autoSwitchCustomKeys,
+            // Auto-switch drives the pointer along the order. The disc stays tappable while it is on, so a tap says why
+            // it changed nothing instead of doing nothing in silence.
+            pickable = true,
             onPick = {
                 vm.selectCustomEntry(entry.id)
                 vm.selectEngine(EngineTarget.BROWSING, EngineId.CUSTOM)
@@ -120,6 +121,17 @@ internal fun CustomKeyRows(vm: SettingsViewModel, sheets: SettingsSheets, s: Set
         )
     }
 
+    val locked by vm.selectionLocked.collectAsStateWithLifecycle()
+    if (locked && s.autoSwitchCustomKeys) {
+        Text(
+            stringResource(UiR.string.set_custom_selection_locked),
+            fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 11.5.sp, lineHeight = 15.sp, color = Tokens.Ink,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(10.dp)).background(Tokens.YellowTint)
+                .border(1.dp, Tokens.YellowDeep, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 8.dp)
+                .clickable { vm.clearSelectionLocked() },
+        )
+    }
     if (s.customKeys.isNotEmpty()) CardDivider()
     if (full) {
         // At the cap the row stays, saying why it cannot be used: a row that vanished would read as a bug.

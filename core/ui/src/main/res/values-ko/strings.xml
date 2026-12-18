@@ -836,6 +836,7 @@
     <string name="set_custom_move_down">%1$s 아래로</string>
     <string name="set_custom_in_use">사용 중</string>
     <string name="set_custom_would_use">Custom AI 키</string>
+    <string name="set_custom_selection_locked">자동 전환이 켜져 있어 사용 중인 키가 순서를 따라갑니다. 직접 키를 고르려면 자동 전환을 끄세요.</string>
     <string name="error_all_custom_keys">Custom AI 키가 모두 실패했습니다</string>
     <string name="error_model_not_found_short">%1$s은 이 모델을 제공하지 않습니다</string>
     <string name="error_limited_short">%1$s의 요청이 제한되었습니다</string>

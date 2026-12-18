@@ -934,6 +934,7 @@
     <string name="set_custom_move_down">نقل %1$s لأسفل</string>
     <string name="set_custom_in_use">قيد الاستخدام</string>
     <string name="set_custom_would_use">مفتاح Custom AI</string>
+    <string name="set_custom_selection_locked">التبديل التلقائي مفعّل، فالمفتاح المستخدم يمشي مع ترتيبك. أوقف التبديل التلقائي عشان تختار مفتاح بنفسك.</string>
     <string name="error_all_custom_keys">فشلت كل مفاتيح Custom AI</string>
     <string name="error_model_not_found_short">%1$s لا يوفّر هذا الطراز</string>
     <string name="error_limited_short">%1$s محدود المعدل</string>

@@ -1066,9 +1066,24 @@ class SettingsViewModel @Inject constructor(
     }
 
     /** Picks the entry the app translates with. Only reachable with auto-switch off: on, the pointer follows the order. */
+    /**
+     * A pick he made in the list. With auto-switch on the selection follows his order and nothing moves, so instead of
+     * a silent no-op the screen is told to say why (see [selectionLocked]).
+     */
     fun selectCustomEntry(id: String) {
+        if (settings.value.autoSwitchCustomKeys) {
+            _selectionLocked.value = true
+            return
+        }
+        _selectionLocked.value = false
         viewModelScope.launch { repo.setCustomSelectedKey(id) }
     }
+
+    /** Whether the last pick was refused because auto-switch is on: the list says why, in one sentence. */
+    private val _selectionLocked = MutableStateFlow(false)
+    val selectionLocked: StateFlow<Boolean> = _selectionLocked
+
+    fun clearSelectionLocked() { _selectionLocked.value = false }
 
     /**
      * Each entry's model list as its sheet shows it, by entry id: the list its server last answered with, or the reason

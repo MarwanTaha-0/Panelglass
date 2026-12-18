@@ -852,6 +852,7 @@
     <string name="set_custom_move_down">%1$s nach unten</string>
     <string name="set_custom_in_use">In Gebrauch</string>
     <string name="set_custom_would_use">Custom AIs Schlüssel</string>
+    <string name="set_custom_selection_locked">Die automatische Umschaltung ist an, der benutzte Schlüssel folgt deiner Reihenfolge. Schalte sie aus, um selbst einen Schlüssel zu wählen.</string>
     <string name="error_all_custom_keys">Alle Custom AI-Schlüssel sind fehlgeschlagen</string>
     <string name="error_model_not_found_short">%1$s bietet dieses Modell nicht an</string>
     <string name="error_limited_short">%1$s ist limitiert</string>

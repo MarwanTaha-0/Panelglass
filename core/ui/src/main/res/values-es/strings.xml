@@ -852,6 +852,7 @@
     <string name="set_custom_move_down">Bajar %1$s</string>
     <string name="set_custom_in_use">En uso</string>
     <string name="set_custom_would_use">Clave de Custom AI</string>
+    <string name="set_custom_selection_locked">El cambio automático está activado, así que la clave en uso sigue tu orden. Desactívalo para elegir una clave tú mismo.</string>
     <string name="error_all_custom_keys">Fallaron todas las claves de Custom AI</string>
     <string name="error_model_not_found_short">%1$s no ofrece este modelo</string>
     <string name="error_limited_short">%1$s está limitado</string>

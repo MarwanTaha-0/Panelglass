@@ -836,6 +836,7 @@
     <string name="set_custom_move_down">เลื่อน %1$s ลง</string>
     <string name="set_custom_in_use">กำลังใช้</string>
     <string name="set_custom_would_use">คีย์ของ Custom AI</string>
+    <string name="set_custom_selection_locked">สลับอัตโนมัติเปิดอยู่ คีย์ที่ใช้จะตามลำดับของคุณ ปิดสลับอัตโนมัติเพื่อเลือกคีย์เอง</string>
     <string name="error_all_custom_keys">คีย์ Custom AI ทุกคีย์ล้มเหลว</string>
     <string name="error_model_not_found_short">%1$s ไม่มีโมเดลนี้</string>
     <string name="error_limited_short">%1$s ถูกจำกัดจำนวนครั้ง</string>

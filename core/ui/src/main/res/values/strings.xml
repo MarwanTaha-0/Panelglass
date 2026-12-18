@@ -922,6 +922,7 @@
     <string name="set_custom_move_down">Move %1$s down</string>
     <string name="set_custom_in_use">In use</string>
     <string name="set_custom_would_use">Custom AI\'s key</string>
+    <string name="set_custom_selection_locked">Auto-switch is on, so the key in use follows your order. Turn auto-switch off to choose a key yourself.</string>
     <string name="error_all_custom_keys">Every Custom AI key failed</string>
     <string name="error_model_not_found_short">%1$s does not offer this model</string>
     <string name="error_limited_short">%1$s is rate limited</string>
