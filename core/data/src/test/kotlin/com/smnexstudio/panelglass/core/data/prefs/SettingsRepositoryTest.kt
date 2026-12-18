@@ -41,38 +41,60 @@ class SettingsRepositoryTest {
      * between a page's lines were all found by trying things on the entry's own model, and a marker the new model drops
      * would leave that entry's pages asked line by line for good, because a remembered marker is never probed again.
      */
+    /**
+     * A model or an address change forgets everything that was found by trying it on the old one, and nothing else.
+     *
+     * The thinking mechanism is the one that used to survive a model change: it hangs on the entry's id, so a new model
+     * would be sent a field nobody ever saw it take, and a remembered refusal would leave the switch dead on a model
+     * that was never asked. Renaming and reordering an entry change neither the model nor the address, so they keep
+     * all of it - including the order he arranged.
+     */
     @Test fun aChangedModelDecidesNothingForTheNewOne() = runBlocking {
         val entry = CustomAiEntry(
             id = "c1", baseUrl = "https://api.example.com/v1", model = "nvidia/riva-translate-4b-instruct-v2", number = 1,
-            thinkingMode = "chat_template_kwargs", contract = "NMT_PAIR", pairSeparator = "\u27E6",
+            thinkingMode = "chat_template_kwargs", thinkingEvidence = CustomAiEntry.THINKING_CONFIRMED,
+            thinkingRefused = true, contract = "NMT_PAIR", pairSeparator = "\u27E6",
         )
-        repo.setCustomKeys(listOf(entry))
-        // The same entry renamed: nothing was decided for a different model, so all three stay.
-        repo.setCustomKeys(listOf(entry.copy(number = 2)))
-        val renamed = repo.current().customKeys.single()
-        assertEquals("chat_template_kwargs", renamed.thinkingMode)
-        assertEquals("NMT_PAIR", renamed.contract)
-        assertEquals("\u27E6", renamed.pairSeparator)
-        // A different model: the shape and the marker go.
-        repo.setCustomKeys(listOf(entry.copy(model = "qwen/qwen4-35b-a3b")))
-        val remodelled = repo.current().customKeys.single()
-        assertNull(remodelled.contract)
-        assertNull(remodelled.pairSeparator)
-        assertEquals("chat_template_kwargs", remodelled.thinkingMode, "a model change keeps the address's mechanism")
-        // A different address on an entry whose model did not change: the mechanism and the marker go, and his own
-        // choice of shape stays. A second entry, because changing the first one's address would also change its model
-        // back and take the first branch.
         val second = CustomAiEntry(
             id = "c2", baseUrl = "https://api.example.com/v1", model = "some/model", number = 2,
-            thinkingMode = "chat_template_kwargs", contract = "NMT_PAIR", pairSeparator = "\u27E6",
+            thinkingMode = "chat_template_kwargs", thinkingEvidence = CustomAiEntry.THINKING_CONFIRMED,
+            thinkingRefused = true, contract = "NMT_PAIR", pairSeparator = "\u27E6",
         )
-        val current = repo.current().customKeys
-        repo.setCustomKeys(current + second)
-        repo.setCustomKeys(current + second.copy(baseUrl = "https://other.example.com/v1"))
-        val readdressed = repo.current().customKeys.single { it.id == "c2" }
-        assertNull(readdressed.thinkingMode)
+        repo.setCustomKeys(listOf(entry, second))
+        // Renamed and reordered, with the same model and address: nothing was decided for a different one, so it all
+        // stays, and the order is the order he arranged.
+        repo.setCustomKeys(listOf(second.copy(number = 1), entry.copy(number = 2)))
+        val renamed = repo.current().customKeys
+        assertEquals(listOf("c2", "c1"), renamed.map { it.id }, "a rename keeps his order")
+        assertEquals("chat_template_kwargs", renamed.first { it.id == "c1" }.thinkingMode)
+        assertEquals(CustomAiEntry.THINKING_CONFIRMED, renamed.first { it.id == "c1" }.thinkingEvidence)
+        assertEquals("NMT_PAIR", renamed.first { it.id == "c1" }.contract)
+        assertEquals("\u27E6", renamed.first { it.id == "c1" }.pairSeparator)
+        // Only the model changes: the shape, the marker and the thinking mechanism go, with the verdict and the
+        // refusal that were about the old model. The rest of the list is untouched, in its order and with its numbers.
+        repo.setCustomKeys(renamed.map { if (it.id == "c1") it.copy(model = "qwen/qwen4-35b-a3b") else it })
+        val afterModel = repo.current().customKeys
+        val remodelled = afterModel.first { it.id == "c1" }
+        assertNull(remodelled.contract, "the shape goes with the model")
+        assertNull(remodelled.pairSeparator, "the marker goes with the model")
+        assertNull(remodelled.thinkingMode, "a model change forgets the mechanism found on the old model")
+        assertNull(remodelled.thinkingEvidence, "and the verdict that came with it")
+        assertFalse(remodelled.thinkingRefused, "and a refusal the new model was never asked about")
+        assertEquals(listOf("c2", "c1"), afterModel.map { it.id }, "a model change keeps his order")
+        assertEquals(2, remodelled.number, "a model change keeps its number")
+        assertEquals("chat_template_kwargs", afterModel.first { it.id == "c2" }.thinkingMode, "the other entry is untouched")
+        // Only the address changes, on an entry whose model did not: the mechanism, its verdict, the refusal and the
+        // marker go, and his own choice of shape stays.
+        val beforeAddress = repo.current().customKeys
+        repo.setCustomKeys(
+            beforeAddress.map { if (it.id == "c2") it.copy(baseUrl = "https://other.example.com/v1") else it },
+        )
+        val readdressed = repo.current().customKeys.first { it.id == "c2" }
+        assertNull(readdressed.thinkingMode, "an address change forgets the mechanism found on the old server")
+        assertNull(readdressed.thinkingEvidence)
+        assertFalse(readdressed.thinkingRefused)
         assertNull(readdressed.pairSeparator)
-        assertEquals("NMT_PAIR", readdressed.contract)
+        assertEquals("NMT_PAIR", readdressed.contract, "his own choice of shape stays")
     }
 
     /**

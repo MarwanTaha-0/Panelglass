@@ -972,13 +972,23 @@ class SettingsRepository @Inject constructor(
                     // A model that changed leaves nothing decided: the family table answers for the new id and the
                     // guard may move it on once. The marker between a page's lines goes with it - it was probed on the
                     // old model's own behaviour, and a marker the new one drops would leave every page of that entry
-                    // asked line by line for good, since a remembered marker is never probed again. A new entry keeps
-                    // what it was created with, which is how a contract chosen for it survives its own creation.
-                    was != null && was.model != entry.model -> entry.copy(contract = null, pairSeparator = null)
+                    // asked line by line for good, since a remembered marker is never probed again. The thinking
+                    // mechanism goes too, with the verdict that came with it: it was found by trying fields on the old
+                    // model, and what that model accepted says nothing about this one - keeping it would send the new
+                    // model a field nobody ever saw it take, and a remembered refusal would leave the switch dead on a
+                    // model that was never asked. A new entry keeps what it was created with, which is how a contract
+                    // chosen for it survives its own creation.
+                    was != null && was.model != entry.model -> entry.copy(
+                        contract = null, pairSeparator = null, thinkingMode = null,
+                        thinkingEvidence = null, thinkingRefused = false,
+                    )
                     // A changed address alone keeps his own choice about the contract, and drops the mechanism that was
-                    // found for the old address. The marker goes too: a different server is a different model family,
-                    // and what a page was joined with there says nothing about this one.
-                    was != null && was.baseUrl != entry.baseUrl -> entry.copy(thinkingMode = null, pairSeparator = null)
+                    // found for the old address, with its verdict and its refusal. The marker goes too: a different
+                    // server is a different model family, and what a page was joined with there says nothing about
+                    // this one.
+                    was != null && was.baseUrl != entry.baseUrl -> entry.copy(
+                        thinkingMode = null, thinkingEvidence = null, thinkingRefused = false, pairSeparator = null,
+                    )
                     else -> entry
                 }
             }
