@@ -1187,19 +1187,19 @@ class SettingsStorageScreenshotTest {
 
     /** The same in English. */
     @Test
-    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h914dp-xhdpi")
     fun theTypedKeyTestWorkingIsDrawnInEnglish() = typedSheet("custom-sheet-typed-ok-en", testResult = "Works, in 1.2 s")
 
     /** The typed key is refused, and the reason is in the same line. */
     @Test
-    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h914dp-xhdpi")
     fun theTypedKeyTestFailingIsDrawnInArabic() = typedSheet(
         "custom-sheet-typed-failed-ar", testResult = "Custom AI 1 يحتاج إلى مفتاح", testFailed = true,
     )
 
     /** The same in English. */
     @Test
-    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h914dp-xhdpi")
     fun theTypedKeyTestFailingIsDrawnInEnglish() = typedSheet(
         "custom-sheet-typed-failed-en", testResult = "Custom AI 1 needs an API key", testFailed = true,
     )
