@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.smnexstudio.panelglass.core.data.MemoryDataStore
 import com.smnexstudio.panelglass.core.model.BubbleFont
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.Lang
@@ -34,6 +35,45 @@ class SettingsRepositoryTest {
     private val repo = SettingsRepository(store)
 
     private fun raw(key: String, value: String) = runBlocking { store.edit { it[stringPreferencesKey(key)] = value } }
+
+    /**
+     * What was decided for one model does not follow it to another: the shape, the thinking mechanism and the marker
+     * between a page's lines were all found by trying things on the entry's own model, and a marker the new model drops
+     * would leave that entry's pages asked line by line for good, because a remembered marker is never probed again.
+     */
+    @Test fun aChangedModelDecidesNothingForTheNewOne() = runBlocking {
+        val entry = CustomAiEntry(
+            id = "c1", baseUrl = "https://api.example.com/v1", model = "nvidia/riva-translate-4b-instruct-v2", number = 1,
+            thinkingMode = "chat_template_kwargs", contract = "NMT_PAIR", pairSeparator = "\u27E6",
+        )
+        repo.setCustomKeys(listOf(entry))
+        // The same entry renamed: nothing was decided for a different model, so all three stay.
+        repo.setCustomKeys(listOf(entry.copy(number = 2)))
+        val renamed = repo.current().customKeys.single()
+        assertEquals("chat_template_kwargs", renamed.thinkingMode)
+        assertEquals("NMT_PAIR", renamed.contract)
+        assertEquals("\u27E6", renamed.pairSeparator)
+        // A different model: the shape and the marker go.
+        repo.setCustomKeys(listOf(entry.copy(model = "qwen/qwen4-35b-a3b")))
+        val remodelled = repo.current().customKeys.single()
+        assertNull(remodelled.contract)
+        assertNull(remodelled.pairSeparator)
+        assertEquals("chat_template_kwargs", remodelled.thinkingMode, "a model change keeps the address's mechanism")
+        // A different address on an entry whose model did not change: the mechanism and the marker go, and his own
+        // choice of shape stays. A second entry, because changing the first one's address would also change its model
+        // back and take the first branch.
+        val second = CustomAiEntry(
+            id = "c2", baseUrl = "https://api.example.com/v1", model = "some/model", number = 2,
+            thinkingMode = "chat_template_kwargs", contract = "NMT_PAIR", pairSeparator = "\u27E6",
+        )
+        val current = repo.current().customKeys
+        repo.setCustomKeys(current + second)
+        repo.setCustomKeys(current + second.copy(baseUrl = "https://other.example.com/v1"))
+        val readdressed = repo.current().customKeys.single { it.id == "c2" }
+        assertNull(readdressed.thinkingMode)
+        assertNull(readdressed.pairSeparator)
+        assertEquals("NMT_PAIR", readdressed.contract)
+    }
 
     @Test fun aFreshInstallReadsTheDefaults() = runBlocking {
         assertEquals(Settings(), repo.current())
