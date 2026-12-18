@@ -64,26 +64,18 @@ class ContractShapesTest {
     }
 
     @Test
-    fun thePairContractAsksForThePageInOneCallWithTheLanguagePair() = runBlocking {
-        // What the live endpoint did: three short lines in, three lines out, one call.
-        server.enqueue(reply("أهلاً\nأراك"))
-        val out = engine(TranslationContract.NMT_PAIR).translate(req)
-        assertEquals(listOf("أهلاً", "أراك"), out.map { it.text })
-        val sent = bodies()
-        assertEquals(1, sent.size, "the page was asked line by line instead of in one call")
-        val messages = Json.parseToJsonElement(sent[0]).jsonObject["messages"]!!.jsonArray
-        assertEquals("en-ar", messages[0].jsonObject["content"]!!.jsonPrimitive.content)
-        assertEquals("Hello there\nSee you", messages[1].jsonObject["content"]!!.jsonPrimitive.content)
-    }
-
-    @Test
-    fun aPairReplyWithTheWrongLineCountFallsBackToOneTextPerCall() = runBlocking {
-        server.enqueue(reply("أهلاً"))
+    fun thePairContractSendsTheLanguagePairAndOneTextPerCall() = runBlocking {
+        // What the live endpoint did with three lines: one line back. So the page is never sent as one call, and each
+        // text gets its own request.
         server.enqueue(reply("أهلاً"))
         server.enqueue(reply("أراك"))
         val out = engine(TranslationContract.NMT_PAIR).translate(req)
         assertEquals(listOf("أهلاً", "أراك"), out.map { it.text })
-        assertEquals(3, bodies().size, "the fallback did not ask line by line")
+        val sent = bodies()
+        assertEquals(2, sent.size, "one text per call")
+        val messages = Json.parseToJsonElement(sent[0]).jsonObject["messages"]!!.jsonArray
+        assertEquals("en-ar", messages[0].jsonObject["content"]!!.jsonPrimitive.content)
+        assertEquals("Hello there", messages[1].jsonObject["content"]!!.jsonPrimitive.content)
     }
 
     @Test

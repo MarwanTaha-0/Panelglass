@@ -147,6 +147,7 @@
     <string name="key_contract_pair">翻訳モデル（言語ペア）</string>
     <string name="key_contract_lines">番号付きの行</string>
     <string name="key_contract_plain">直接の指示</string>
+    <string name="key_contract_pair_cost">テキストごとに1リクエスト。吹き出し12個のページは12リクエストです。</string>
     <string name="key_gemini_compat_note">OpenAI 互換エンドポイント経由の Gemini です。</string>
     <string name="key_model_needed">先にモデル ID を入力してください</string>
     <string name="key_test_note">テストは小さなリクエストを 1 回送り、少数のトークンを使います。</string>

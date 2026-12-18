@@ -199,6 +199,7 @@
     <string name="key_contract_pair">Translation model (language pair)</string>
     <string name="key_contract_lines">Numbered lines</string>
     <string name="key_contract_plain">Plain instruction</string>
+    <string name="key_contract_pair_cost">One request per text: a page of twelve bubbles is twelve requests.</string>
     <string name="key_gemini_compat_note">Gemini through its OpenAI-compatible endpoint.</string>
     <string name="key_model_needed">Type a model id first</string>
     <string name="key_test_note">Test sends one small request and uses a few tokens.</string>

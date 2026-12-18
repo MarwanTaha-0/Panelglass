@@ -151,6 +151,7 @@
     <string name="key_contract_pair">Übersetzungsmodell (Sprachpaar)</string>
     <string name="key_contract_lines">Nummerierte Zeilen</string>
     <string name="key_contract_plain">Einfache Anweisung</string>
+    <string name="key_contract_pair_cost">Eine Anfrage pro Text: eine Seite mit zwölf Sprechblasen sind zwölf Anfragen.</string>
     <string name="key_gemini_compat_note">Gemini über seinen OpenAI-kompatiblen Endpunkt.</string>
     <string name="key_model_needed">Zuerst eine Modell-ID eingeben</string>
     <string name="key_test_note">Der Test sendet eine kleine Anfrage und verbraucht einige Token.</string>

@@ -151,6 +151,7 @@
     <string name="key_contract_pair">Modèle de traduction (paire de langues)</string>
     <string name="key_contract_lines">Lignes numérotées</string>
     <string name="key_contract_plain">Instruction simple</string>
+    <string name="key_contract_pair_cost">Une requête par texte : une page de douze bulles, c\'est douze requêtes.</string>
     <string name="key_gemini_compat_note">Gemini via son point d accès compatible OpenAI.</string>
     <string name="key_model_needed">Entrez un id de modèle</string>
     <string name="key_test_note">Le test envoie une petite requête et consomme quelques jetons.</string>

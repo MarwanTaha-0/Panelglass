@@ -383,6 +383,16 @@ fun ApiKeyCard(
                             )
                         }
                     }
+                    // What the chosen shape costs, when it costs something worth saying: one request per text is the
+                    // shape that turns a page into a dozen calls, and the sheet says so rather than leaving it to be
+                    // discovered on a slow endpoint.
+                    if (contract == TranslationContract.NMT_PAIR) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            stringResource(R.string.key_contract_pair_cost),
+                            fontFamily = Jakarta, fontSize = 11.sp, lineHeight = 15.sp, color = Tokens.InkSoft,
+                        )
+                    }
                 }
             }
             // A very small model cannot follow the translation format. The user is told, but never stopped: some

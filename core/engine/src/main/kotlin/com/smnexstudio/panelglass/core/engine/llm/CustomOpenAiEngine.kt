@@ -144,29 +144,20 @@ class CustomOpenAiEngine @Inject constructor(
         val out = ArrayList<TranslatedItem>(req.items.size)
         when (contract) {
             TranslationContract.NMT_PAIR -> {
-                // The engine's own format: the language pair and nothing else, with the page's lines in one call. A real
-                // engine answers three lines with three lines - measured on the live endpoint, 36 prompt tokens and 19
-                // completion tokens for three short lines - so the page is one call unless the count comes back wrong.
+                // The engine's own format: the language pair and nothing else, and one text per call. Measured on the live
+                // endpoint: three lines in came back as one line, so asking for the page costs a call and then falls back
+                // anyway. The line-count check stays as evidence - a reply with several lines is noticed - but the page
+                // is never sent as one call.
                 val system = "${req.src.code}-${req.tgt.code}"
-                val onePage = req.items.joinToString("\n") { it.text }
-                val reply = runCatching { plainCall(system, onePage, numberedBudget(req)) }.getOrNull()
-                val lines = reply?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
-                if (reply != null && lines.size == req.items.size) {
-                    for ((index, item) in req.items.withIndex()) {
-                        TranslationGuard.refusal(lines[index], item.text, req.tgt)?.let { why ->
-                            throw GuardRefusal("$why (${item.text.take(40)}...)")
-                        }
-                        out += TranslatedItem(item.i, lines[index])
+                for (item in req.items) {
+                    val reply = plainCall(system, item.text, ONE_LINE_TOKENS)
+                    if (reply.lines().count { it.isNotBlank() } > 1) {
+                        throw GuardRefusal("the model answered ${reply.lines().count { it.isNotBlank() }} lines for one")
                     }
-                } else {
-                    // One text per call: the shape that cannot misalign, for a model whose line count did not come back.
-                    for (item in req.items) {
-                        val line = plainCall(system, item.text, ONE_LINE_TOKENS)
-                        TranslationGuard.refusal(line, item.text, req.tgt)?.let { why ->
-                            throw GuardRefusal("$why (${item.text.take(40)}...)")
-                        }
-                        out += TranslatedItem(item.i, line.trim())
+                    TranslationGuard.refusal(reply, item.text, req.tgt)?.let { why ->
+                        throw GuardRefusal("$why (${item.text.take(40)}...)")
                     }
+                    out += TranslatedItem(item.i, reply.trim())
                 }
             }
             TranslationContract.PLAIN_INSTRUCTION -> {

@@ -151,6 +151,7 @@
     <string name="key_contract_pair">Modelo de tradução (par de idiomas)</string>
     <string name="key_contract_lines">Linhas numeradas</string>
     <string name="key_contract_plain">Instrução simples</string>
+    <string name="key_contract_pair_cost">Um pedido por texto: uma página de doze balões são doze pedidos.</string>
     <string name="key_gemini_compat_note">Gemini através do seu endpoint compatível com OpenAI.</string>
     <string name="key_model_needed">Escreva primeiro um id de modelo</string>
     <string name="key_test_note">O teste envia um pedido pequeno e gasta alguns tokens.</string>
