@@ -62,17 +62,49 @@ class CustomThinkingOffTest {
     @Test
     fun eachProviderGetsItsOwnWayOfSayingDoNotThink() {
         val engine = CustomOpenAiEngine(testSupport(), keys, settings)
+        // OpenAI's own models: the effort field, with `none` first and `minimal` behind it for the models that reject
+        // `none` with a 400.
         assertEquals("reasoning_effort", engine.thinkingOff(CustomProvider.GPT, anthropic = false)?.first)
-        assertEquals("minimal", engine.thinkingOff(CustomProvider.GPT, anthropic = false)?.second?.jsonPrimitive?.content)
+        assertEquals("none", engine.thinkingOff(CustomProvider.GPT, anthropic = false)?.second?.jsonPrimitive?.content)
+        // OpenRouter's own switch.
         assertEquals("reasoning", engine.thinkingOff(CustomProvider.OPENROUTER, anthropic = false)?.first)
         assertEquals("false", engine.thinkingOff(CustomProvider.OPENROUTER, anthropic = false)?.second?.jsonObject?.get("enabled")?.jsonPrimitive?.content)
-        // A server he typed: the chat template's own switch, which vLLM and the Qwen templates read.
-        val custom = engine.thinkingOff(CustomProvider.CUSTOM, anthropic = false)
-        assertEquals("chat_template_kwargs", custom?.first)
-        assertEquals("false", custom?.second?.jsonObject?.get("enable_thinking")?.jsonPrimitive?.content)
+        // DeepSeek's own endpoint documents a toggle, not an effort level.
+        assertEquals("thinking", engine.thinkingOff(CustomProvider.DEEPSEEK, anthropic = false)?.first)
+        assertEquals("disabled", engine.thinkingOff(CustomProvider.DEEPSEEK, anthropic = false)?.second?.jsonObject?.get("type")?.jsonPrimitive?.content)
+        // Gemini's compatible endpoint takes the OpenAI effort field, and only its 2.5 models can be turned off.
+        assertEquals("reasoning_effort", engine.thinkingOff(CustomProvider.GEMINI, anthropic = false)?.first)
+        assertEquals("none", engine.thinkingOff(CustomProvider.GEMINI, anthropic = false)?.second?.jsonPrimitive?.content)
+        // A server he typed: the measured field, which is the one that gave a clean answer on both models that think.
+        assertEquals("reasoning_effort", engine.thinkingOff(CustomProvider.CUSTOM, anthropic = false)?.first)
+        assertEquals("none", engine.thinkingOff(CustomProvider.CUSTOM, anthropic = false)?.second?.jsonPrimitive?.content)
         // Anthropic's Messages shape says it in its own field.
         assertEquals("thinking", engine.thinkingOff(CustomProvider.CUSTOM, anthropic = true)?.first)
         assertEquals("disabled", engine.thinkingOff(CustomProvider.CUSTOM, anthropic = true)?.second?.jsonObject?.get("type")?.jsonPrimitive?.content)
+    }
+
+    /**
+     * His correction, as a test: DeepSeek's toggle belongs to DeepSeek's own endpoint. A server he typed - which is
+     * what the NVIDIA address is - is never sent that field, whatever the model's name says.
+     */
+    @Test
+    fun deepSeekSToggleIsNotSentToAServerHeTyped() {
+        val engine = CustomOpenAiEngine(testSupport(), keys, settings)
+        assertTrue(engine.thinkingCandidates(CustomProvider.DEEPSEEK, anthropic = false).any { it.first == "thinking" })
+        assertTrue(
+            engine.thinkingCandidates(CustomProvider.CUSTOM, anthropic = false).none { it.first == "thinking" },
+            "a server he typed was sent DeepSeek's own field",
+        )
+    }
+
+    /** Hiding reasoning from the reply is not turning it off: nothing in any ladder excludes it. */
+    @Test
+    fun hidingReasoningIsNotOfferedAsTurningItOff() {
+        val engine = CustomOpenAiEngine(testSupport(), keys, settings)
+        val all = CustomProvider.entries.flatMap { p ->
+            engine.thinkingCandidates(p, anthropic = false) + listOfNotNull(engine.thinkingOff(p, anthropic = false))
+        }
+        assertTrue(all.none { (_, v) -> v.toString().contains("exclude") }, "a ladder hides the reasoning instead of turning it off: $all")
     }
 
     @Test

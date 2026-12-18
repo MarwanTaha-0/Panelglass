@@ -548,27 +548,58 @@ class CustomOpenAiEngine @Inject constructor(
      * generic list: a server that takes "reasoning_effort" and one that takes the chat template's switch are different
      * families, and a mechanism is only believed when the reply comes back with no reasoning in it.
      */
+    /**
+     * The fields that can turn a model's thinking off, per route, in the order they are tried.
+     *
+     * Each provider documents its own way of saying it, and the wire protocol decides which one is even possible: this
+     * app speaks Chat Completions for every OpenAI-compatible route and Messages for Claude, so a shape that belongs to
+     * another endpoint is not here at all. Where the documentation says a model cannot be turned off, the field is
+     * still offered, because a 400 is how a server says so - the probe then moves on and, if nothing works, records
+     * that this model keeps thinking instead of pretending otherwise.
+     *
+     * - Claude, Messages API: `thinking: {"type": "disabled"}`
+     *   (https://docs.anthropic.com/en/docs/build-with-claude/extended-thinking).
+     * - DeepSeek, its own OpenAI-format endpoint: `thinking: {"type": "disabled"}` is the documented toggle
+     *   (https://api-docs.deepseek.com/guides/thinking_mode/). Its Responses-format shape, `reasoning: {"effort":
+     *   "none"}`, belongs to an endpoint this app does not call, and neither shape is sent to a server he typed just
+     *   because the model's name says DeepSeek.
+     * - OpenRouter: `reasoning: {"enabled": false}`, then `reasoning: {"effort": "none"}`
+     *   (https://openrouter.ai/docs/guides/best-practices/reasoning-tokens). `reasoning.exclude` only hides the
+     *   reasoning from the reply, so it is not here: hiding is not turning off.
+     * - Gemini through its OpenAI-compatible endpoint: `reasoning_effort: "none"`, which turns thinking off on the 2.5
+     *   models only, then `"minimal"` (https://ai.google.dev/gemini-api/docs/openai). Gemini 3 and 4 cannot be turned
+     *   off at all.
+     * - OpenAI's own models: `reasoning_effort: "none"`, then `"minimal"`
+     *   (https://developers.openai.com/docs/guides/reasoning). Some models reject `none` with a 400 - the GPT-6.2 pair
+     *   do, and 6.1 Sol rejects `minimal` too - which is what the 400 path below is for.
+     * - Grok: `reasoning_effort: "none"` turns reasoning off on grok-4.3 only; the other models return a 400, and the
+     *   levels below it reduce reasoning without turning it off.
+     * - A server he typed: nothing is documented for it, so the fields are the ones measured on the live endpoint, in
+     *   the order they were measured - `reasoning_effort: "none"` gave a clean answer on both models that think, the
+     *   chat template's own switch was clean on one and left the other writing several answers at once.
+     */
     internal fun thinkingCandidates(provider: CustomProvider, anthropic: Boolean): List<Pair<String, JsonElement>> = when {
         anthropic -> listOf("thinking" to obj("type" to s("disabled")))
+        provider == CustomProvider.DEEPSEEK -> listOf("thinking" to obj("type" to s("disabled")))
         provider == CustomProvider.OPENROUTER -> listOf(
             "reasoning" to obj("enabled" to b(false)),
+            "reasoning" to obj("effort" to s("none")),
+        )
+        provider == CustomProvider.GEMINI -> listOf(
             "reasoning_effort" to s("none"),
             "reasoning_effort" to s("minimal"),
         )
-        // Measured on the live endpoint, two models that think: `reasoning_effort: none` gave a clean short answer on
-        // both, while the chat template's own switch was clean on one and left the other writing several answers at
-        // once. So the effort field goes first here and the template switch behind it.
         provider == CustomProvider.CUSTOM -> listOf(
             "reasoning_effort" to s("none"),
             "chat_template_kwargs" to obj("enable_thinking" to b(false)),
             "enable_thinking" to b(false),
             "reasoning_effort" to s("minimal"),
         )
+        // GPT and Grok: the effort field is the only one either documents, and `none` is the value that means off
+        // where the model supports it.
         else -> listOf(
             "reasoning_effort" to s("none"),
             "reasoning_effort" to s("minimal"),
-            "chat_template_kwargs" to obj("enable_thinking" to b(false)),
-            "reasoning" to obj("enabled" to b(false)),
         )
     }
 
@@ -581,16 +612,12 @@ class CustomOpenAiEngine @Inject constructor(
         return key to value
     }
 
-    internal fun thinkingOff(provider: CustomProvider, anthropic: Boolean): Pair<String, JsonElement>? = when {
-        // Anthropic's own Messages shape: thinking is off unless it is asked for, and saying so is one field.
-        anthropic -> "thinking" to obj("type" to s("disabled"))
-        // OpenRouter's own switch (https://openrouter.ai/docs/use-cases/reasoning-tokens).
-        provider == CustomProvider.OPENROUTER -> "reasoning" to obj("enabled" to b(false))
-        // A server the user typed: vLLM and the Qwen templates take the chat template's own switch.
-        provider == CustomProvider.CUSTOM -> "chat_template_kwargs" to obj("enable_thinking" to b(false))
-        // The OpenAI-compatible spelling: OpenAI itself, DeepSeek, Grok, and Gemini's compatible endpoint.
-        else -> "reasoning_effort" to s("minimal")
-    }
+    /**
+     * The one field a call sends when it has no entry to remember a probe on: the first of its route's own list, which
+     * is the shape that route documents for turning thinking off. A server that refuses it is asked again without it.
+     */
+    internal fun thinkingOff(provider: CustomProvider, anthropic: Boolean): Pair<String, JsonElement>? =
+        thinkingCandidates(provider, anthropic).firstOrNull()
 
     /**
      * How much of the reply the model spent thinking, when the provider says: OpenRouter and the OpenAI-compatible
