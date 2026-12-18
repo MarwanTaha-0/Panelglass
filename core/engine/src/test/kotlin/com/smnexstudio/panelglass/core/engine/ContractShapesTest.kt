@@ -64,18 +64,39 @@ class ContractShapesTest {
     }
 
     @Test
-    fun thePairContractSendsTheLanguagePairAndOneTextPerCall() = runBlocking {
-        // What the live endpoint did with three lines: one line back. So the page is never sent as one call, and each
-        // text gets its own request.
+    fun thePairContractSendsThePageInOneCallWithTheSentinel() = runBlocking {
+        // What the live endpoint did: three lines joined by " ||| " came back with both sentinels intact, one call.
+        server.enqueue(reply("أهلاً ||| أراك"))
+        val out = engine(TranslationContract.NMT_PAIR).translate(req)
+        assertEquals(listOf("أهلاً", "أراك"), out.map { it.text })
+        val sent = bodies()
+        assertEquals(1, sent.size, "the page was asked line by line")
+        val messages = Json.parseToJsonElement(sent[0]).jsonObject["messages"]!!.jsonArray
+        assertEquals("en-ar", messages[0].jsonObject["content"]!!.jsonPrimitive.content)
+        assertEquals("Hello there ||| See you", messages[1].jsonObject["content"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun aLostSentinelFallsBackToOneTextPerCallForThatPage() = runBlocking {
+        server.enqueue(reply("أهلاً أراك"))
         server.enqueue(reply("أهلاً"))
         server.enqueue(reply("أراك"))
         val out = engine(TranslationContract.NMT_PAIR).translate(req)
         assertEquals(listOf("أهلاً", "أراك"), out.map { it.text })
-        val sent = bodies()
-        assertEquals(2, sent.size, "one text per call")
-        val messages = Json.parseToJsonElement(sent[0]).jsonObject["messages"]!!.jsonArray
-        assertEquals("en-ar", messages[0].jsonObject["content"]!!.jsonPrimitive.content)
-        assertEquals("Hello there", messages[1].jsonObject["content"]!!.jsonPrimitive.content)
+        assertEquals(3, bodies().size, "the fallback did not ask line by line")
+    }
+
+    @Test
+    fun aPipeInTheSourceCannotForgeTheSeparator() = runBlocking {
+        val withPipe = TranslateRequest(
+            listOf(RegionItem(0, "img", RegionKind.ENCLOSED, "Hello | there"), RegionItem(1, "img", RegionKind.ENCLOSED, "See you")),
+            Lang.EN, Lang.AR,
+        )
+        server.enqueue(reply("أهلاً ||| أراك"))
+        engine(TranslationContract.NMT_PAIR).translate(withPipe)
+        val sent = Json.parseToJsonElement(bodies()[0]).jsonObject["messages"]!!.jsonArray
+        val user = sent[1].jsonObject["content"]!!.jsonPrimitive.content
+        assertEquals(1, Regex("\\|\\|\\|").findAll(user).count(), "the source forged a separator: $user")
     }
 
     @Test

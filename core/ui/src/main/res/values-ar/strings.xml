@@ -173,7 +173,7 @@
     <string name="key_contract_pair">موديل ترجمة (رمز اللغة)</string>
     <string name="key_contract_lines">سطور مرقّمة</string>
     <string name="key_contract_plain">طلب مباشر</string>
-    <string name="key_contract_pair_cost">طلب واحد لكل نص: صفحة فيها ١٢ بالونة يعني ١٢ طلب.</string>
+    <string name="key_contract_pair_cost">طلب واحد لكل صفحة: السطور بتتبعت مع بعض، مفصولة بحاجة تفرّقها تاني.</string>
     <string name="key_gemini_compat_note">Gemini عبر نقطة النهاية المتوافقة مع OpenAI.</string>
     <string name="key_model_needed">اكتب معرّف طراز أولًا</string>
     <string name="key_test_note">يرسل الاختبار طلبًا صغيرًا واحدًا ويستهلك بضع وحدات.</string>

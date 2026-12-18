@@ -147,7 +147,7 @@
     <string name="key_contract_pair">Model terjemahan (pasangan bahasa)</string>
     <string name="key_contract_lines">Baris bernomor</string>
     <string name="key_contract_plain">Instruksi langsung</string>
-    <string name="key_contract_pair_cost">Satu permintaan per teks: halaman dengan dua belas balon berarti dua belas permintaan.</string>
+    <string name="key_contract_pair_cost">Satu permintaan per halaman: baris-baris dikirim bersama dan dipisah lagi.</string>
     <string name="key_gemini_compat_note">Gemini lewat endpoint yang kompatibel dengan OpenAI.</string>
     <string name="key_model_needed">Tulis id model dulu</string>
     <string name="key_test_note">Uji mengirim satu permintaan kecil dan memakai sedikit token.</string>

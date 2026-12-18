@@ -144,20 +144,32 @@ class CustomOpenAiEngine @Inject constructor(
         val out = ArrayList<TranslatedItem>(req.items.size)
         when (contract) {
             TranslationContract.NMT_PAIR -> {
-                // The engine's own format: the language pair and nothing else, and one text per call. Measured on the live
-                // endpoint: three lines in came back as one line, so asking for the page costs a call and then falls back
-                // anyway. The line-count check stays as evidence - a reply with several lines is noticed - but the page
-                // is never sent as one call.
+                // The engine's own format: the language pair and nothing else, with the page's lines joined by a sentinel
+                // the model leaves alone. Measured on the live endpoint: three lines joined by " ||| " came back with both
+                // sentinels intact in one call, so a page is one request. The count must match what was sent; a mismatch
+                // falls back to one text per call for that page, and nothing is remembered from a single mismatch.
                 val system = "${req.src.code}-${req.tgt.code}"
-                for (item in req.items) {
-                    val reply = plainCall(system, item.text, ONE_LINE_TOKENS)
-                    if (reply.lines().count { it.isNotBlank() } > 1) {
-                        throw GuardRefusal("the model answered ${reply.lines().count { it.isNotBlank() }} lines for one")
+                // A line cannot forge the separator: the pipe is stripped from the text before joining, and the sentinel
+                // is the only place one appears in the request.
+                val cleaned = req.items.map { it.text.replace("|", "/") }
+                val onePage = cleaned.joinToString(SENTINEL)
+                val reply = runCatching { plainCall(system, onePage, numberedBudget(req)) }.getOrNull()
+                val segments = reply?.split(SENTINEL)?.map { it.trim() }.orEmpty()
+                if (reply != null && segments.size == req.items.size) {
+                    for ((index, item) in req.items.withIndex()) {
+                        TranslationGuard.refusal(segments[index], item.text, req.tgt)?.let { why ->
+                            throw GuardRefusal("$why (${item.text.take(40)}...)")
+                        }
+                        out += TranslatedItem(item.i, segments[index])
                     }
-                    TranslationGuard.refusal(reply, item.text, req.tgt)?.let { why ->
-                        throw GuardRefusal("$why (${item.text.take(40)}...)")
+                } else {
+                    for (item in req.items) {
+                        val line = plainCall(system, item.text, ONE_LINE_TOKENS)
+                        TranslationGuard.refusal(line, item.text, req.tgt)?.let { why ->
+                            throw GuardRefusal("$why (${item.text.take(40)}...)")
+                        }
+                        out += TranslatedItem(item.i, line.trim())
                     }
-                    out += TranslatedItem(item.i, reply.trim())
                 }
             }
             TranslationContract.PLAIN_INSTRUCTION -> {
@@ -418,6 +430,9 @@ class CustomOpenAiEngine @Inject constructor(
     companion object {
         /** What one translated line may need: the line, plus the room a model takes to say it. */
         private const val ONE_LINE_TOKENS = 96
+
+        /** What separates a page's lines in the pair contract's one call: a token the engine leaves alone, measured. */
+        private const val SENTINEL = " ||| "
 
         /** Two characters a token, the same rough measure the JSON contract uses for its own budget. */
         private const val CHARS_PER_TOKEN = 2

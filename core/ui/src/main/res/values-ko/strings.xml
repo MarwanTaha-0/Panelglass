@@ -147,7 +147,7 @@
     <string name="key_contract_pair">번역 모델(언어 쌍)</string>
     <string name="key_contract_lines">번호가 붙은 줄</string>
     <string name="key_contract_plain">직접 지시</string>
-    <string name="key_contract_pair_cost">텍스트마다 요청 1회: 말풍선 12개짜리 페이지는 요청 12회입니다.</string>
+    <string name="key_contract_pair_cost">페이지마다 요청 1회: 줄들이 함께 전송되고 다시 나뉩니다.</string>
     <string name="key_gemini_compat_note">OpenAI 호환 엔드포인트를 통한 Gemini입니다.</string>
     <string name="key_model_needed">먼저 모델 ID를 입력하세요</string>
     <string name="key_test_note">테스트는 작은 요청 하나를 보내고 토큰을 조금 사용합니다.</string>

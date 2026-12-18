@@ -147,7 +147,7 @@
     <string name="key_contract_pair">โมเดลแปลภาษา (คู่ภาษา)</string>
     <string name="key_contract_lines">บรรทัดมีหมายเลข</string>
     <string name="key_contract_plain">คำสั่งตรง</string>
-    <string name="key_contract_pair_cost">หนึ่งคำขอต่อหนึ่งข้อความ หน้าเดียวมี 12 บอลลูนคือ 12 คำขอ</string>
+    <string name="key_contract_pair_cost">หนึ่งคำขอต่อหน้า บรรทัดไปด้วยกันแล้วแยกกลับ</string>
     <string name="key_gemini_compat_note">Gemini ผ่านปลายทางที่เข้ากันได้กับ OpenAI</string>
     <string name="key_model_needed">พิมพ์รหัสโมเดลก่อน</string>
     <string name="key_test_note">การทดสอบส่งคำขอเล็ก ๆ หนึ่งครั้งและใช้โทเคนเล็กน้อย</string>
