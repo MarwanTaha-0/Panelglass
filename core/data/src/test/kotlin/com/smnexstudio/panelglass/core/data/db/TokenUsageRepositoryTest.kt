@@ -29,7 +29,7 @@ class TokenUsageRepositoryTest {
     @Before fun setUp() {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), PanelglassDb::class.java)
             .allowMainThreadQueries().build()
-        repo = TokenUsageRepository(db.tokenUsage())
+        repo = TokenUsageRepository(db)
     }
 
     @After fun tearDown() = db.close()

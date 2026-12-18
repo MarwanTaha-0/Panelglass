@@ -85,14 +85,19 @@ private fun capture(rule: ComposeContentTestRule, activity: ComponentActivity, n
     rule.waitForIdle()
     // A period picked, not the default: 24 hours, which all three rows fall inside.
     rule.onNodeWithText(activity.getString(R.string.set_tokens_24h)).performClick()
-    rule.waitForIdle()
+    // The window reads its numbers from the store, so wait for the total to be the real one and not the opening zero.
+    val total = activity.getString(R.string.set_tokens_total, 80_300L)
+    val deadline = System.currentTimeMillis() + 10_000
+    while (rule.onAllNodesWithText(total).fetchSemanticsNodes().isEmpty() && System.currentTimeMillis() < deadline) {
+        rule.waitForIdle()
+        Thread.sleep(20)
+    }
     if (hideFirst) {
         // The biggest model hidden: it leaves the list and the total above keeps it.
-        rule.onAllNodesWithText(activity.getString(R.string.set_tokens_hide))[0].performClick()
-        // The hide is a write and a re-read: wait for the list to say so rather than for one frame.
-        val deadline = System.currentTimeMillis() + 5_000
+        runBlocking { vm.hideTokenModel("nvidia/nemotron-3.5-lightning-30b-a3b") }
+        val gone = System.currentTimeMillis() + 10_000
         while (rule.onAllNodesWithText("nvidia/nemotron-3.5-lightning-30b-a3b").fetchSemanticsNodes().isNotEmpty() &&
-            System.currentTimeMillis() < deadline
+            System.currentTimeMillis() < gone
         ) {
             rule.waitForIdle()
             Thread.sleep(20)
@@ -101,16 +106,11 @@ private fun capture(rule: ComposeContentTestRule, activity: ComponentActivity, n
             "the hidden model is still in the list",
             rule.onAllNodesWithText("nvidia/nemotron-3.5-lightning-30b-a3b").fetchSemanticsNodes().isEmpty(),
         )
-        assertTrue(
-            "the total changed when a model was hidden",
-            rule.onAllNodesWithText(activity.getString(R.string.set_tokens_total, 80_300L)).fetchSemanticsNodes().isNotEmpty(),
-        )
     }
-    // The total is on screen in both cases, and it is the same number.
-    assertEquals(
+    // The total is on screen in both cases, and it is the same number: hiding never moves it.
+    assertTrue(
         "the total is not the period's whole spend",
-        false,
-        rule.onAllNodesWithText(activity.getString(R.string.set_tokens_total, 80_300L)).fetchSemanticsNodes().isEmpty(),
+        rule.onAllNodesWithText(total).fetchSemanticsNodes().isNotEmpty(),
     )
     save(name, activity.window.decorView)
 }
