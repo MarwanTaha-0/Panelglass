@@ -683,41 +683,8 @@ class CustomOpenAiEngine @Inject constructor(
      * An id this table does not recognise keeps the two generic rungs: it is a probe, and a 400 moves it on. Nothing
      * here is credited as off unless the reply itself reports no reasoning.
      */
-    /** The aliases Google documents by name on the compatible page; anything else unnumbered is unknown. */
-    private val GEMINI_ALIASES = setOf("gemini-flash-latest", "gemini-flash-lite-latest", "gemini-pro-latest")
-
-    internal fun geminiThinking(model: String): List<Pair<String, JsonElement>> {
-        val id = model.lowercase()
-        val v = Regex("""gemini-(\d+)(?:\.(\d+))?""").find(id)?.let { it.groupValues[1].toInt() to (it.groupValues[2].toIntOrNull() ?: 0) }
-        val pro = "pro" in id
-        val off = "reasoning_effort" to s("none")
-        val minimal = "reasoning_effort" to s("minimal")
-        val low = "reasoning_effort" to s("low")
-        return when {
-            // Gemma is not a thinking model on either route: the native engine sends it no thinking field at all, and the
-            // compatibility page's effort table does not list it. So it is asked for nothing here either, and the
-            // provider's own default stands.
-            "gemma" in id -> emptyList()
-            // `gemini-helium` is the one Gemini 4 model whose id carries no number, and the page names it as the model
-            // `minimal` works on: it gets the same first rung the native engine gives it, with `low` behind it.
-            "helium" in id -> listOf(minimal, low)
-            // An alias Google documents by name (it names these three on the compatible page): the native engine reads a
-            // Pro alias as LOW and any other as MINIMAL, and this route says the same thing with the effort the page
-            // maps those to. `none` is never offered for one: an alias names a family the route cannot prove can be
-            // turned off.
-            v == null && id in GEMINI_ALIASES -> if (pro) listOf(low) else listOf(minimal, low)
-            // Anything else the table cannot read is unknown, and unknown means no thinking field at all: the provider's
-            // own default stands, and nothing is guessed about a model this route has no documented answer for.
-            v == null -> emptyList()
-            // 2.5 Flash and Flash-Lite are the only documented true disable. The native engine's next rung after the
-            // budget is a smaller budget it cannot express here, then the lowest level, so the level is what follows.
-            v.first <= 2 && !pro -> listOf(off, low)
-            v.first <= 2 && pro -> listOf(low)
-            v.first >= 4 -> listOf(low)
-            pro || v.second >= 7 -> listOf(low)
-            else -> listOf(minimal, low)
-        }
-    }
+    /** The Gemini route's ladder for a model, from the one place every route's controls live. */
+    internal fun geminiThinking(model: String): List<Pair<String, JsonElement>> = ThinkingPolicy.gemini(model).fields
 
     /** A remembered mechanism, read back from "key=<json>". */
     internal fun decodeThinking(stored: String): Pair<String, JsonElement>? {
