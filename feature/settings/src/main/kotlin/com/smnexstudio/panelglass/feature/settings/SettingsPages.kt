@@ -236,6 +236,11 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
         }
 
         SectionLabel(stringResource(UiR.string.set_engines_cloud))
+        // Above the engines, because it is about all of them: what each model has cost him, over a period he picks.
+        TokenCard(Modifier.padding(horizontal = 16.dp)) {
+            ValueRow(stringResource(UiR.string.set_tokens), "", onClick = { sheets.tokenUsage = true })
+        }
+        Spacer(Modifier.height(10.dp))
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
             val cloud = vm.engines.filter { it.needsKey }
             cloud.forEachIndexed { i, e ->

@@ -102,6 +102,8 @@ internal class SettingsSheets {
     var appLang by mutableStateOf(false)
     var packs by mutableStateOf(false)
     var font by mutableStateOf(false)
+    /** The tokens window: what every model has cost over a period. */
+    var tokenUsage by mutableStateOf(false)
     var pageTarget by mutableStateOf(false)
     var deleting by mutableStateOf<MangaStorage?>(null)
 
@@ -190,6 +192,7 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
     val context = LocalContext.current
     val appLang = remember { AppLocale.current(context) }
 
+    if (sheets.tokenUsage) TokenUsageSheet(vm, onDismiss = { sheets.tokenUsage = false })
     if (sheets.font) FontBrowserSheet(
         s.readerFontId, s.defaultTargetLang, FontRole.DIALOGUE,
         FontChoices(
