@@ -83,14 +83,45 @@ class CustomOpenAiEngine @Inject constructor(
         val contract = TranslationContract.named(entryNow?.contract).let {
             if (entryNow?.contract == null) TranslationContract.startingFor(entryNow?.model.orEmpty()) else it
         }
-        if (contract != TranslationContract.NORMAL) {
-            return translateByContract(req, contract)
+        val decided = entryNow?.contract != null
+        val first = runCatching { translateIn(req, contract) }
+        first.exceptionOrNull()?.let { failure ->
+            // The guard refused the answer, and nothing has been decided for this entry yet: step to the next shape once,
+            // and remember the one that worked - the same bargain the thinking-off probe makes, and bounded the same way.
+            val next = TranslationContract.nextAfter(contract) ?: throw failure
+            if (decided) throw failure
+            val second = runCatching { translateIn(req, next) }
+            if (second.isSuccess) {
+                entryNow?.id?.let { settings.setCustomContract(it, next.name) }
+                return second.getOrThrow()
+            }
+            throw failure
         }
+        return first.getOrThrow()
+    }
+
+    /** One attempt in a given shape: the JSON contract through the key ring, the others by their own calls. */
+    private suspend fun translateIn(req: TranslateRequest, contract: TranslationContract): List<TranslatedItem> {
+        if (contract != TranslationContract.NORMAL) return translateByContract(req, contract)
         return CustomKeyRing(settings, keys).withKey(id) { entry, key ->
             translateOnce(
                 req,
                 Credential(key, entry.baseUrl, entry.model, entry.allowThinking, entry.id, entry.thinkingMode, entry.contract),
-            )
+            ).also { items -> judge(req, items) }
+        }
+    }
+
+    /**
+     * The guard, over a whole answer: every item is checked against its source, and the first one that did not translate
+     * stops the call with the reason it gave. A translation that is the source again is not drawn on the page.
+     */
+    private fun judge(req: TranslateRequest, items: List<TranslatedItem>) {
+        val sources = req.items.associate { it.i to it.text }
+        for (item in items) {
+            val source = sources[item.i] ?: continue
+            TranslationGuard.refusal(item.text, source, req.tgt)?.let { why ->
+                throw EngineException(EngineFailure.Unavailable(id, "$why (${source.take(40)}...)"))
+            }
         }
     }
 

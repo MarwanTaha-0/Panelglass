@@ -102,4 +102,32 @@ class ContractShapesTest {
         val e = runCatching { runBlocking { engine(TranslationContract.NMT_PAIR).translate(req) } }.exceptionOrNull()
         assertTrue(e != null, "an English answer was accepted as an Arabic translation")
     }
+
+    /**
+     * A model the table does not know, whose answer does not translate: the entry steps to the next shape once and
+     * remembers the one that worked, so the next page goes straight there.
+     */
+    @Test
+    fun aRefusedAnswerStepsToTheNextShapeOnceAndRemembersIt() = runBlocking {
+        val base = server.url("/v1").toString()
+        settings.setCustomBaseUrl(base)
+        settings.setModel(EngineId.CUSTOM, "nvidia/some-chat-model")
+        settings.setCustomKeys(listOf(CustomAiEntry("c1", base, "nvidia/some-chat-model", 1)))
+        settings.setCustomSelectedKey("c1")
+        keys.setCustom("c1", "k")
+        val engine = CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
+
+        // The JSON contract answers with the source text itself, which the guard refuses; the numbered shape then
+        // answers properly, and that is the shape the entry keeps.
+        server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"{\"0\":\"Hello there\",\"1\":\"See you\"}"},"finish_reason":"stop"}]}"""))
+        server.enqueue(reply("أهلاً\nأراك"))
+        val out = engine.translate(req)
+
+        assertEquals(listOf("أهلاً", "أراك"), out.map { it.text })
+        assertEquals(
+            TranslationContract.NUMBERED_LINES.name,
+            settings.current().customKeys.first { it.id == "c1" }.contract,
+            "the shape that worked was not remembered on the entry",
+        )
+    }
 }
