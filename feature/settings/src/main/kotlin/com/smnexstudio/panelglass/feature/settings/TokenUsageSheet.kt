@@ -164,7 +164,11 @@ private fun RangeChip(range: TokenRange, selected: TokenRange, onPick: () -> Uni
     ) {
         Text(
             stringResource(range.label()),
-            fontFamily = Jakarta, fontWeight = if (on) FontWeight.W800 else FontWeight.W600, fontSize = 12.sp, color = Tokens.Ink,
+            // On the accent fill the lettering is the palette's readable-on-accent colour, not the theme's ink: in the
+            // four dark palettes and in Paper & Ink the ink and the accent are both light (or both dark), and the pair
+            // reads at 1.3-1.7:1. The Close button beside it already goes through PrimaryPill, which uses this colour.
+            fontFamily = Jakarta, fontWeight = if (on) FontWeight.W800 else FontWeight.W600, fontSize = 12.sp,
+            color = if (on) Tokens.OnAccent else Tokens.Ink,
         )
     }
 }
