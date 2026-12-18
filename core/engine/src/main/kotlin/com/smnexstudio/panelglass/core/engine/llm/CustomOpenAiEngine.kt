@@ -85,17 +85,21 @@ class CustomOpenAiEngine @Inject constructor(
         }
         val decided = entryNow?.contract != null
         val first = runCatching { translateIn(req, contract) }
-        first.exceptionOrNull()?.let { failure ->
-            // The guard refused the answer, and nothing has been decided for this entry yet: step to the next shape once,
+        val refusal = first.exceptionOrNull() as? GuardRefusal
+        if (refusal != null && !decided) {
+            // The guard refused the answer and nothing has been decided for this entry yet: step to the next shape once,
             // and remember the one that worked - the same bargain the thinking-off probe makes, and bounded the same way.
-            val next = TranslationContract.nextAfter(contract) ?: throw failure
-            if (decided) throw failure
-            val second = runCatching { translateIn(req, next) }
-            if (second.isSuccess) {
-                entryNow?.id?.let { settings.setCustomContract(it, next.name) }
-                return second.getOrThrow()
+            // Only the guard's own refusal steps: a key that failed, a busy server or a retired model is not a shape
+            // problem, and stepping on those would spend his keys on a guess.
+            val next = TranslationContract.nextAfter(contract)
+            if (next != null) {
+                val second = runCatching { translateIn(req, next) }
+                if (second.isSuccess) {
+                    entryNow?.id?.let { settings.setCustomContract(it, next.name) }
+                    return second.getOrThrow()
+                }
             }
-            throw failure
+            throw EngineException(EngineFailure.Unavailable(id, refusal.message.orEmpty()))
         }
         return first.getOrThrow()
     }
@@ -115,12 +119,15 @@ class CustomOpenAiEngine @Inject constructor(
      * The guard, over a whole answer: every item is checked against its source, and the first one that did not translate
      * stops the call with the reason it gave. A translation that is the source again is not drawn on the page.
      */
+    /** The guard's own refusal: the model answered, and what it answered was not a translation. */
+    private class GuardRefusal(message: String) : Exception(message)
+
     private fun judge(req: TranslateRequest, items: List<TranslatedItem>) {
         val sources = req.items.associate { it.i to it.text }
         for (item in items) {
             val source = sources[item.i] ?: continue
             TranslationGuard.refusal(item.text, source, req.tgt)?.let { why ->
-                throw EngineException(EngineFailure.Unavailable(id, "$why (${source.take(40)}...)"))
+                throw GuardRefusal("$why (${source.take(40)}...)")
             }
         }
     }
@@ -146,7 +153,7 @@ class CustomOpenAiEngine @Inject constructor(
                 for (item in req.items) {
                     val reply = plainCall(system, item.text)
                     TranslationGuard.refusal(reply, item.text, req.tgt)?.let { why ->
-                        throw EngineException(EngineFailure.Unavailable(id, "$why (${item.text.take(40)}...)"))
+                        throw GuardRefusal("$why (${item.text.take(40)}...)")
                     }
                     out += TranslatedItem(item.i, reply.trim())
                 }
@@ -165,7 +172,7 @@ class CustomOpenAiEngine @Inject constructor(
                 for ((index, item) in req.items.withIndex()) {
                     val line = lines[index].removePrefix("${index + 1}.").trim()
                     TranslationGuard.refusal(line, item.text, req.tgt)?.let { why ->
-                        throw EngineException(EngineFailure.Unavailable(id, "$why (${item.text.take(40)}...)"))
+                        throw GuardRefusal("$why (${item.text.take(40)}...)")
                     }
                     out += TranslatedItem(item.i, line)
                 }
