@@ -691,13 +691,20 @@ class CustomOpenAiEngine @Inject constructor(
         val minimal = "reasoning_effort" to s("minimal")
         val low = "reasoning_effort" to s("low")
         return when {
-            // `gemini-helium` is a Gemini 4 model whose id carries no number, and the page names it as the one model
-            // `minimal` works on: it is asked for `low` like the rest of its family, because `low` is documented for all
-            // of them and one rung that is certain beats one that is right for a single id.
-            "helium" in id -> listOf(low)
-            // Nothing recognised in the id: the two generic rungs, and the reply decides what is credited.
-            v == null -> listOf(off, minimal)
-            v.first <= 2 && !pro -> listOf(off)
+            // Gemma is not a thinking model on either route: the native engine sends it no thinking field at all, and the
+            // compatibility page's effort table does not list it. So it is asked for nothing here either, and the
+            // provider's own default stands.
+            "gemma" in id -> emptyList()
+            // `gemini-helium` is the one Gemini 4 model whose id carries no number, and the page names it as the model
+            // `minimal` works on: it gets the same first rung the native engine gives it, with `low` behind it.
+            "helium" in id -> listOf(minimal, low)
+            // No number in the id: the native engine reads a Pro alias as LOW and any other alias as MINIMAL, and the
+            // compatible route says the same thing with the effort the page maps those to. `none` is never offered here:
+            // an alias names a model family the route cannot prove can be turned off.
+            v == null -> if (pro) listOf(low) else listOf(minimal, low)
+            // 2.5 Flash and Flash-Lite are the only documented true disable. The native engine's next rung after the
+            // budget is a smaller budget it cannot express here, then the lowest level, so the level is what follows.
+            v.first <= 2 && !pro -> listOf(off, low)
             v.first <= 2 && pro -> listOf(low)
             v.first >= 4 -> listOf(low)
             pro || v.second >= 7 -> listOf(low)
