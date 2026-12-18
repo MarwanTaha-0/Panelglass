@@ -70,10 +70,6 @@ private fun capture(rule: androidx.compose.ui.test.junit4.ComposeContentTestRule
                         Modifier.fillMaxWidth().heightIn(max = 360.dp).clip(RoundedCornerShape(16.dp))
                             .background(Tokens.Card).padding(vertical = 6.dp),
                     ) {
-                        Text(
-                            "4 models", fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 11.sp,
-                            color = Tokens.InkFaint, modifier = Modifier.padding(start = 14.dp, bottom = 4.dp),
-                        )
                         for (choice in choices) DropdownMenuItem(
                             text = { ModelChoiceText(choice) },
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 11.dp),
