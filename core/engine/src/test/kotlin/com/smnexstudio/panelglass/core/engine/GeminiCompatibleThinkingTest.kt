@@ -1,0 +1,86 @@
+package com.smnexstudio.panelglass.core.engine
+
+import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
+import com.smnexstudio.panelglass.core.model.CustomProvider
+import kotlinx.serialization.json.JsonElement
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Test
+
+/**
+ * What a Gemini entry is asked for on the OpenAI-compatible route, by model, from Google's own compatibility page.
+ *
+ * The page maps `reasoning_effort` onto each family's control and says plainly that thinking can be turned off on the
+ * 2.5 models only: "you can set reasoning_effort to \"none\" for 2.5 models. Reasoning cannot be turned off for Gemini 3
+ * or Gemini 4 models." So `none` is offered exactly where it disables, and a model that cannot be turned off is asked
+ * for the lowest effort the same page lists for it - which is a reduction and is never recorded as off.
+ *
+ * https://ai.google.dev/gemini-api/docs/openai
+ */
+class GeminiCompatibleThinkingTest {
+    private fun engine() = CustomOpenAiEngine(testSupport(), testKeyStore(), testSettings())
+
+    private fun efforts(pairs: List<Pair<String, JsonElement>>): List<String> =
+        pairs.map { (key, value) -> "$key=${value.toString().trim('"')}" }
+
+    @Test
+    fun a25FlashOrLiteIsAskedForATrueDisableAndNothingElse() {
+        for (id in listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-flash-preview-09-2025")) {
+            assertEquals(listOf("reasoning_effort=none"), efforts(engine().geminiThinking(id)), id)
+        }
+    }
+
+    @Test
+    fun a25ProIsAskedForTheLowestEffortItsPageListsAndNeverForOff() {
+        for (id in listOf("gemini-2.5-pro", "gemini-2.5-pro-preview")) {
+            val asked = efforts(engine().geminiThinking(id))
+            assertEquals(listOf("reasoning_effort=low"), asked, id)
+            assertNotEquals("reasoning_effort=none", asked.first(), "$id cannot be turned off")
+        }
+    }
+
+    @Test
+    fun aGemini3FlashIsAskedForMinimalFirstAndNeverForOff() {
+        for (id in listOf("gemini-3-flash", "gemini-3.1-flash-lite", "gemini-3.6-flash")) {
+            val asked = efforts(engine().geminiThinking(id))
+            assertEquals("reasoning_effort=minimal", asked.first(), id)
+            assertEquals(false, asked.contains("reasoning_effort=none"), "$id cannot be turned off")
+        }
+    }
+
+    @Test
+    fun theModelsWhoseLowestEffortIsLowAreAskedForLowAndNothingLower() {
+        for (id in listOf("gemini-3.8-flash", "gemini-3.1-pro", "gemini-3.7-flash")) {
+            assertEquals(listOf("reasoning_effort=low"), efforts(engine().geminiThinking(id)), id)
+        }
+    }
+
+    @Test
+    fun everyGemini4IsAskedForLowBecauseMinimalIsHeliumOnly() {
+        // The page: minimal "is supported on gemini-helium ... and returns a 400 INVALID_ARGUMENT error on other Gemini 4
+        // models", so no Gemini 4 id is offered it, helium included - low is documented for all of them.
+        for (id in listOf("gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen", "gemini-helium")) {
+            val asked = efforts(engine().geminiThinking(id))
+            assertEquals(listOf("reasoning_effort=low"), asked, id)
+            assertEquals(false, asked.contains("reasoning_effort=minimal"), "$id would 400 on minimal")
+        }
+    }
+
+    @Test
+    fun anIdTheTableDoesNotKnowKeepsTheGenericProbe() {
+        // No version in the id: the two generic rungs, tried in order, and what the reply reports decides what is
+        // credited. Nothing here is called off on the strength of the request alone.
+        val asked = efforts(engine().geminiThinking("gemini-flash-latest"))
+        assertEquals(listOf("reasoning_effort=none", "reasoning_effort=minimal"), asked)
+    }
+
+    @Test
+    fun aGeminiNamedModelOnAnotherRelayIsNotAskedInGeminisGrammar() {
+        // The route decides the grammar, not the model's name: a relay that happens to serve a Gemini id is asked the
+        // generic list, whose second rung is the chat template's switch - a field Gemini's own endpoint never documents.
+        val generic = efforts(engine().thinkingCandidates(CustomProvider.CUSTOM, anthropic = false, model = "gemini-2.5-flash"))
+        assertEquals(listOf("reasoning_effort=none", "chat_template_kwargs={\"enable_thinking\":false}", "enable_thinking=false", "reasoning_effort=minimal"), generic)
+        // And the same id on Google's own route gets the single rung that disables it.
+        assertEquals(listOf("reasoning_effort=none"), efforts(engine().geminiThinking("gemini-2.5-flash")))
+    }
+}

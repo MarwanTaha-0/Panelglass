@@ -432,8 +432,8 @@ class CustomOpenAiEngine @Inject constructor(
             c.allowThinking -> emptyList()
             stored == CustomAiEntry.THINKING_REFUSED -> emptyList()
             stored != null -> listOfNotNull(decodeThinking(stored))
-            probing -> thinkingCandidates(provider, anthropic)
-            else -> listOfNotNull(thinkingOff(provider, anthropic))
+            probing -> thinkingCandidates(provider, anthropic, c.model)
+            else -> listOfNotNull(thinkingOff(provider, anthropic, c.model))
         }
         val attempts = buildList {
             for (candidate in candidates) add(Attempt(candidate, withTemperature = true))
@@ -641,17 +641,18 @@ class CustomOpenAiEngine @Inject constructor(
      *   the order they were measured - `reasoning_effort: "none"` gave a clean answer on both models that think, the
      *   chat template's own switch was clean on one and left the other writing several answers at once.
      */
-    internal fun thinkingCandidates(provider: CustomProvider, anthropic: Boolean): List<Pair<String, JsonElement>> = when {
+    internal fun thinkingCandidates(
+        provider: CustomProvider,
+        anthropic: Boolean,
+        model: String = "",
+    ): List<Pair<String, JsonElement>> = when {
         anthropic -> listOf("thinking" to obj("type" to s("disabled")))
         provider == CustomProvider.DEEPSEEK -> listOf("thinking" to obj("type" to s("disabled")))
         provider == CustomProvider.OPENROUTER -> listOf(
             "reasoning" to obj("enabled" to b(false)),
             "reasoning" to obj("effort" to s("none")),
         )
-        provider == CustomProvider.GEMINI -> listOf(
-            "reasoning_effort" to s("none"),
-            "reasoning_effort" to s("minimal"),
-        )
+        provider == CustomProvider.GEMINI -> geminiThinking(model)
         provider == CustomProvider.CUSTOM -> listOf(
             "reasoning_effort" to s("none"),
             "chat_template_kwargs" to obj("enable_thinking" to b(false)),
@@ -664,6 +665,44 @@ class CustomOpenAiEngine @Inject constructor(
             "reasoning_effort" to s("none"),
             "reasoning_effort" to s("minimal"),
         )
+    }
+
+    /**
+     * The Gemini-compatible route's own ladder, by model, from Google's compatibility page.
+     *
+     * That page maps `reasoning_effort` onto each family's own control, and it is explicit that thinking can be turned
+     * off only on the 2.5 models: "you can set reasoning_effort to none for 2.5 models. Reasoning cannot be turned off
+     * for Gemini 3 or Gemini 4 models." So `none` is offered where it is a real disable and nowhere else, and the models
+     * that cannot be turned off are asked for the lowest effort the same page lists for them - a reduction, which is
+     * never recorded as off.
+     *
+     * `minimal` is `gemini-helium` only among the Gemini 4 models and returns a 400 on the others, so no Gemini 4 id is
+     * offered it. A 2.5 Pro cannot go below a 128-token budget natively, and the compatible page's lowest documented
+     * effort for it is `low` (a 1,024-token budget), which is what it is asked for.
+     *
+     * An id this table does not recognise keeps the two generic rungs: it is a probe, and a 400 moves it on. Nothing
+     * here is credited as off unless the reply itself reports no reasoning.
+     */
+    internal fun geminiThinking(model: String): List<Pair<String, JsonElement>> {
+        val id = model.lowercase()
+        val v = Regex("""gemini-(\d+)(?:\.(\d+))?""").find(id)?.let { it.groupValues[1].toInt() to (it.groupValues[2].toIntOrNull() ?: 0) }
+        val pro = "pro" in id
+        val off = "reasoning_effort" to s("none")
+        val minimal = "reasoning_effort" to s("minimal")
+        val low = "reasoning_effort" to s("low")
+        return when {
+            // `gemini-helium` is a Gemini 4 model whose id carries no number, and the page names it as the one model
+            // `minimal` works on: it is asked for `low` like the rest of its family, because `low` is documented for all
+            // of them and one rung that is certain beats one that is right for a single id.
+            "helium" in id -> listOf(low)
+            // Nothing recognised in the id: the two generic rungs, and the reply decides what is credited.
+            v == null -> listOf(off, minimal)
+            v.first <= 2 && !pro -> listOf(off)
+            v.first <= 2 && pro -> listOf(low)
+            v.first >= 4 -> listOf(low)
+            pro || v.second >= 7 -> listOf(low)
+            else -> listOf(minimal, low)
+        }
     }
 
     /** A remembered mechanism, read back from "key=<json>". */
@@ -679,8 +718,8 @@ class CustomOpenAiEngine @Inject constructor(
      * The one field a call sends when it has no entry to remember a probe on: the first of its route's own list, which
      * is the shape that route documents for turning thinking off. A server that refuses it is asked again without it.
      */
-    internal fun thinkingOff(provider: CustomProvider, anthropic: Boolean): Pair<String, JsonElement>? =
-        thinkingCandidates(provider, anthropic).firstOrNull()
+    internal fun thinkingOff(provider: CustomProvider, anthropic: Boolean, model: String = ""): Pair<String, JsonElement>? =
+        thinkingCandidates(provider, anthropic, model).firstOrNull()
 
     /**
      * How much of the reply the model spent thinking, when the provider says: OpenRouter and the OpenAI-compatible
