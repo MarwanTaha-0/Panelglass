@@ -157,6 +157,18 @@ class ContractShapesTest {
     }
 
     @Test
+    fun aMarkerTheModelRewroteIsNotAccepted() = runBlocking {
+        // His rule: the marker has to come back as the same characters. A model that turns ⟦ into ⦋ has not answered in
+        // the shape that was sent, so that count is not a split - the next candidate is tried instead of reading a
+        // near-miss as if it were the marker.
+        server.enqueue(reply("أهلاً \u298B أراك"))
+        server.enqueue(reply("أهلاً (##) أراك"))
+        val out = engine(TranslationContract.NMT_PAIR).translate(req)
+        assertEquals(listOf("أهلاً", "أراك"), out.map { it.text })
+        assertEquals(2, bodies().size, "the rewritten marker was accepted as the one that was sent")
+    }
+
+    @Test
     fun theNumberedContractIsOneCallAndTheLinesAreMatchedInOrder() = runBlocking {
         server.enqueue(reply("أهلاً\nأراك"))
         val out = engine(TranslationContract.NUMBERED_LINES).translate(req)
