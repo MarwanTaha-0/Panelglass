@@ -138,6 +138,8 @@
     </plurals>
     <string name="key_models_hint">모델 목록은 키에서 불러옵니다</string>
     <string name="key_refresh">목록 새로고침</string>
+    <string name="key_allow_thinking">모델이 생각하도록 허용</string>
+    <string name="key_allow_thinking_note">더 느리고 모호한 줄에만 도움이 됩니다. 대부분의 페이지에서는 꺼 두는 것이 맞습니다.</string>
     <string name="key_gemini_compat_note">OpenAI 호환 엔드포인트를 통한 Gemini입니다.</string>
     <string name="key_model_needed">먼저 모델 ID를 입력하세요</string>
     <string name="key_test_note">테스트는 작은 요청 하나를 보내고 토큰을 조금 사용합니다.</string>
@@ -1283,6 +1285,7 @@
     <string name="reason_clean_failed">정리한 페이지를 기록하지 못했습니다</string>
     <string name="reason_reply_too_large">제공자의 응답이 너무 길었습니다</string>
     <string name="reason_reply_cap">%1$s이(가) 응답 한도 %2$d 토큰에 도달했습니다. 이 페이지의 텍스트가 한 번의 호출로 쓸 수 있는 양보다 많습니다</string>
+    <string name="reason_reply_cap_thinking">%1$s 이(가) %2$d 토큰 응답 한도의 %3$d 토큰을 생각에 사용해 답변이 잘렸습니다. 한도를 높이거나 이 키에 대해 생각을 끄세요.</string>
     <string name="reason_pages_in_a_row">연속 %1$d페이지를 번역하지 못했습니다</string>
     <string name="reason_blocked">%1$s이(가) 이 페이지를 차단했습니다(%2$s)</string>
     <string name="reason_unexpected">예기치 않은 오류</string>

@@ -150,6 +150,8 @@
     </plurals>
     <string name="key_models_hint">Список моделей загружается по вашему ключу</string>
     <string name="key_refresh">Обновить список</string>
+    <string name="key_allow_thinking">Разрешить модели размышлять</string>
+    <string name="key_allow_thinking_note">Медленнее, и помогает только на неоднозначных строках. Для большинства страниц лучше выключено.</string>
     <string name="key_gemini_compat_note">Gemini через совместимую с OpenAI конечную точку.</string>
     <string name="key_model_needed">Сначала укажите id модели</string>
     <string name="key_test_note">Проверка отправляет один небольшой запрос и тратит несколько токенов.</string>
@@ -1370,6 +1372,7 @@
     <string name="reason_clean_failed">Не удалось записать очищенную страницу</string>
     <string name="reason_reply_too_large">Ответ провайдера оказался слишком длинным</string>
     <string name="reason_reply_cap">%1$s достиг предела ответа в %2$d токенов: на странице больше текста, чем может записать один вызов</string>
+    <string name="reason_reply_cap_thinking">%1$s израсходовал %3$d из %2$d токенов лимита ответа на размышления, поэтому ответ обрезан. Поднимите лимит или отключите размышления для этого ключа.</string>
     <string name="reason_pages_in_a_row">%1$d страниц подряд не удалось перевести</string>
     <string name="reason_blocked">%1$s заблокировал эту страницу (%2$s)</string>
     <string name="reason_unexpected">непредвиденная ошибка</string>

@@ -142,6 +142,8 @@
     </plurals>
     <string name="key_models_hint">मॉडल की सूची आपकी कुंजी से लोड होती है</string>
     <string name="key_refresh">सूची रीफ़्रेश करें</string>
+    <string name="key_allow_thinking">मॉडल को सोचने दें</string>
+    <string name="key_allow_thinking_note">धीमा, और केवल अस्पष्ट पंक्तियों में मदद करता है। अधिकतर पृष्ठों के लिए बंद ही सही है।</string>
     <string name="key_gemini_compat_note">OpenAI-संगत एंडपॉइंट से Gemini।</string>
     <string name="key_model_needed">पहले मॉडल आईडी लिखें</string>
     <string name="key_test_note">जाँच एक छोटा अनुरोध भेजती है और कुछ टोकन खर्च करती है।</string>
@@ -1310,6 +1312,7 @@
     <string name="reason_clean_failed">साफ़ किया गया पेज लिखा नहीं जा सका</string>
     <string name="reason_reply_too_large">प्रदाता का जवाब बहुत लंबा था</string>
     <string name="reason_reply_cap">%1$s %2$d टोकन की उत्तर सीमा तक पहुँच गया: इस पेज में एक कॉल के लिख सकने से ज़्यादा टेक्स्ट है</string>
+    <string name="reason_reply_cap_thinking">%1$s ने अपनी %2$d टोकन की उत्तर सीमा में से %3$d टोकन सोचने में लगाए, इसलिए उत्तर कट गया। सीमा बढ़ाएँ या इस कुंजी के लिए सोचना बंद करें।</string>
     <string name="reason_pages_in_a_row">लगातार %1$d पेज का अनुवाद नहीं हो सका</string>
     <string name="reason_blocked">%1$s ने इस पेज को ब्लॉक किया (%2$s)</string>
     <string name="reason_unexpected">अनपेक्षित त्रुटि</string>

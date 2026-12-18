@@ -116,6 +116,9 @@ private val NEEDS_RAM = Regex("""^Needs (\d+) GB of RAM$""")
 /** `gemini-2.5-flash stopped at the reply cap of 8192 tokens (MAX_TOKENS): …`: the page holds more text than one call. */
 private val REPLY_CAP = Regex("^(.+?) stopped at the reply cap of (\\d+) tokens")
 
+/** `... stopped at the reply cap of 420 tokens (length) after using 380 of them to think`: the model's own reasoning. */
+private val REPLY_CAP_THINKING = Regex("^(.+?) stopped at the reply cap of (\\d+) tokens \\([A-Z_]+\\) after using (\\d+) of them to think")
+
 /** `gemini-2.5-flash blocked this page (SAFETY)`: the provider's own filter refused the page. */
 private val BLOCKED_PAGE = Regex("^(.+?) blocked this page \\(([A-Z_]+)\\)")
 
@@ -131,6 +134,12 @@ private fun knownReason(context: Context, reason: String): String? {
     HTTP_CODE.find(reason)?.let { return westernDigits(context.getString(R.string.reason_http, it.groupValues[1].toInt())) }
     MODEL_NOT_NAMED.find(reason)?.let { return context.getString(R.string.reason_model_not_named, it.groupValues[1]) }
     NEEDS_RAM.find(reason)?.let { return context.getString(R.string.model_needs_ram, it.groupValues[1].toInt()) }
+    // The thinking one first: its sentence also starts with the reply cap, and the two say different things.
+    REPLY_CAP_THINKING.find(reason)?.let {
+        return westernDigits(
+            context.getString(R.string.reason_reply_cap_thinking, it.groupValues[1], it.groupValues[2].toInt(), it.groupValues[3].toInt()),
+        )
+    }
     REPLY_CAP.find(reason)?.let { return westernDigits(context.getString(R.string.reason_reply_cap, it.groupValues[1], it.groupValues[2].toInt())) }
     BLOCKED_PAGE.find(reason)?.let { return context.getString(R.string.reason_blocked, it.groupValues[1], it.groupValues[2]) }
     PAGES_IN_A_ROW.find(reason)?.let { return westernDigits(context.getString(R.string.reason_pages_in_a_row, it.groupValues[1].toInt())) }

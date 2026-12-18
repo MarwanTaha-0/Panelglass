@@ -72,7 +72,7 @@ class CustomOpenAiEngine @Inject constructor(
     override suspend fun translate(req: TranslateRequest): List<TranslatedItem> {
         if (req.items.isEmpty()) return emptyList()
         return CustomKeyRing(settings, keys).withKey(id) { entry, key ->
-            translateOnce(req, Credential(key, entry.baseUrl, entry.model))
+            translateOnce(req, Credential(key, entry.baseUrl, entry.model, entry.allowThinking))
         }
     }
 
@@ -173,29 +173,44 @@ class CustomOpenAiEngine @Inject constructor(
             "Authorization" to "Bearer ${c.key}",
             "Content-Type" to "application/json",
         )
-        fun request(withTemperature: Boolean) = if (anthropic) {
-            anthropicBody(model, system, turns, maxOutputTokens, withTemperature)
+        fun request(attempt: Attempt) = if (anthropic) {
+            anthropicBody(model, system, turns, maxOutputTokens, attempt)
         } else {
-            body(model, system, turns, maxOutputTokens, withTemperature)
+            body(model, system, turns, maxOutputTokens, attempt)
         }
-        val reply = try {
-            support.post(id, url, headers, request(true))
-        } catch (e: EngineException) {
-            // A 400 that names the request (not the key) is the server refusing a field of ours: send it once more
-            // without `temperature`, the one optional field some compatible servers refuse.
-            val refused = e.failure as? EngineFailure.Unavailable
-            if (refused == null || !refused.reason.startsWith("HTTP 400")) throw e
-            support.post(id, url, headers, request(false))
+        // A 400 that names the request (not the key) is the server refusing a field of ours. Fields it may refuse are
+        // dropped one at a time, in this order: the thinking switch first, then temperature. Each step is at most one
+        // more call, and a server that takes none of it is still asked once without either.
+        // His switch decides, and the provider's own default is what "allow" means: when it is on, nothing about
+        // thinking is sent at all.
+        val thinking = if (c.allowThinking) null else thinkingOff(CustomProvider.of(base), anthropic)
+        val attempts = buildList {
+            if (thinking != null) add(Attempt(thinking, withTemperature = true))
+            add(Attempt(null, withTemperature = true))
+            add(Attempt(null, withTemperature = false))
         }
+        var reply: JsonElement? = null
+        var refusal: EngineException? = null
+        for (attempt in attempts) {
+            try {
+                reply = support.post(id, url, headers, request(attempt))
+                break
+            } catch (e: EngineException) {
+                val refused = e.failure as? EngineFailure.Unavailable
+                if (refused == null || !refused.reason.startsWith("HTTP 400")) throw e
+                refusal = e
+            }
+        }
+        val answer = reply ?: throw refusal!!
         if (anthropic) {
             // A reply cut at the cap says so in stop_reason; the text behind it is incomplete either way.
-            stopAtCap(reply.at("stop_reason")?.asString(), model, maxOutputTokens)
-            return anthropicContent(reply) ?: throw EngineException(EngineFailure.Malformed(id))
+            stopAtCap(answer.at("stop_reason")?.asString(), model, maxOutputTokens, thoughtTokens(answer))
+            return anthropicContent(answer) ?: throw EngineException(EngineFailure.Malformed(id))
         }
         // A server that cut the reply at max_tokens says so in choices[0].finish_reason; the content behind it is a
         // truncated array, so the cut is read before the parse rather than becoming a repair call cut the same way.
-        stopAtCap(reply.at("choices")?.at(0)?.at("finish_reason")?.asString(), model, maxOutputTokens)
-        return contentOf(reply) ?: throw EngineException(EngineFailure.Malformed(id))
+        stopAtCap(answer.at("choices")?.at(0)?.at("finish_reason")?.asString(), model, maxOutputTokens, thoughtTokens(answer))
+        return contentOf(answer) ?: throw EngineException(EngineFailure.Malformed(id))
     }
 
     /**
@@ -229,6 +244,7 @@ class CustomOpenAiEngine @Inject constructor(
     private fun JsonElement.at(key: String): JsonElement? = (this as? JsonObject)?.get(key)
     private fun JsonElement.at(index: Int): JsonElement? = (this as? JsonArray)?.getOrNull(index)
     private fun JsonElement.asString(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+    private fun JsonElement.asNumber(): Long? = (this as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull?.toLongOrNull()
 
     /** The Chat Completions request: the model, the system prompt, the turns as plain text messages. */
     /**
@@ -251,10 +267,11 @@ class CustomOpenAiEngine @Inject constructor(
      * The Messages body, as Anthropic documents it: the model, a required max_tokens, the system prompt in its own
      * field, and the turns as messages whose content is a list of text blocks. There is no system role in messages.
      */
-    private fun anthropicBody(model: String, system: String, turns: List<Turn>, maxOutputTokens: Int, withTemperature: Boolean) = buildJsonObject {
+    private fun anthropicBody(model: String, system: String, turns: List<Turn>, maxOutputTokens: Int, attempt: Attempt) = buildJsonObject {
         put("model", s(model))
         put("max_tokens", n(maxOutputTokens))
-        if (withTemperature) put("temperature", n(0.2))
+        if (attempt.withTemperature) put("temperature", n(0.2))
+        attempt.thinking?.let { (key, value) -> put(key, value) }
         put("system", s(system))
         put("messages", buildJsonArray {
             for (t in turns) add(
@@ -277,10 +294,49 @@ class CustomOpenAiEngine @Inject constructor(
         return text.ifEmpty { null }
     }
 
-    private fun body(model: String, system: String, turns: List<Turn>, maxOutputTokens: Int, withTemperature: Boolean) = buildJsonObject {
+    /**
+     * What one attempt at a call carries: the provider's thinking switch when it is being sent, and whether
+     * `temperature` goes with it. A field a server refuses is dropped by trying again with a narrower one.
+     */
+    private data class Attempt(val thinking: Pair<String, JsonElement>?, val withTemperature: Boolean)
+
+    /**
+     * The field that asks a provider to skip the model's own thinking for a translation call, or null when there is
+     * none to send.
+     *
+     * Translating a bubble needs no reasoning, and on a model that thinks first the reasoning is billed against the
+     * same `max_tokens` ceiling as the answer: his five-line page was cut at 420 tokens that the model spent thinking.
+     * Every provider spells the switch differently, and a server that does not know the field answers 400, which is
+     * why the caller drops it and asks again rather than trusting the table.
+     *
+     * One place on purpose: a per-key "allow the model to think" switch, if he ever wants one, turns this off here and
+     * nothing else in the call path moves.
+     */
+    internal fun thinkingOff(provider: CustomProvider, anthropic: Boolean): Pair<String, JsonElement>? = when {
+        // Anthropic's own Messages shape: thinking is off unless it is asked for, and saying so is one field.
+        anthropic -> "thinking" to obj("type" to s("disabled"))
+        // OpenRouter's own switch (https://openrouter.ai/docs/use-cases/reasoning-tokens).
+        provider == CustomProvider.OPENROUTER -> "reasoning" to obj("enabled" to b(false))
+        // A server the user typed: vLLM and the Qwen templates take the chat template's own switch.
+        provider == CustomProvider.CUSTOM -> "chat_template_kwargs" to obj("enable_thinking" to b(false))
+        // The OpenAI-compatible spelling: OpenAI itself, DeepSeek, Grok, and Gemini's compatible endpoint.
+        else -> "reasoning_effort" to s("minimal")
+    }
+
+    /**
+     * How much of the reply the model spent thinking, when the provider says: OpenRouter and the OpenAI-compatible
+     * servers report it under `usage.completion_tokens_details.reasoning_tokens`, Anthropic under its own usage.
+     * Null when the provider says nothing, which is not the same as zero.
+     */
+    private fun thoughtTokens(reply: JsonElement): Int? =
+        reply.at("usage")?.at("completion_tokens_details")?.at("reasoning_tokens")?.asNumber()?.toInt()
+            ?: reply.at("usage")?.at("output_tokens_details")?.at("thinking_tokens")?.asNumber()?.toInt()
+
+    private fun body(model: String, system: String, turns: List<Turn>, maxOutputTokens: Int, attempt: Attempt) = buildJsonObject {
         put("model", s(model))
         put("max_tokens", n(maxOutputTokens))
-        if (withTemperature) put("temperature", n(0.2))
+        if (attempt.withTemperature) put("temperature", n(0.2))
+        attempt.thinking?.let { (key, value) -> put(key, value) }
         put("messages", buildJsonArray {
             add(obj("role" to s("system"), "content" to s(system)))
             for (t in turns) add(obj("role" to s(t.role), "content" to s(t.text)))

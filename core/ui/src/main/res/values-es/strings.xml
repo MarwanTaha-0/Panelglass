@@ -142,6 +142,8 @@
     </plurals>
     <string name="key_models_hint">La lista de modelos se carga con tu clave</string>
     <string name="key_refresh">Actualizar lista</string>
+    <string name="key_allow_thinking">Permitir que el modelo piense</string>
+    <string name="key_allow_thinking_note">Más lento, y solo ayuda en líneas ambiguas. Para la mayoría de páginas lo correcto es desactivado.</string>
     <string name="key_gemini_compat_note">Gemini a través de su punto de acceso compatible con OpenAI.</string>
     <string name="key_model_needed">Escribe antes un id de modelo</string>
     <string name="key_test_note">La prueba envía una petición pequeña y consume algunos tokens.</string>
@@ -1310,6 +1312,7 @@
     <string name="reason_clean_failed">No se pudo escribir la página limpiada</string>
     <string name="reason_reply_too_large">La respuesta del proveedor era demasiado larga</string>
     <string name="reason_reply_cap">%1$s llegó al límite de respuesta de %2$d tokens: la página tiene más texto del que una llamada puede escribir</string>
+    <string name="reason_reply_cap_thinking">%1$s usó %3$d de los %2$d tokens de su límite de respuesta pensando, así que la respuesta se cortó. Sube el límite o desactiva el pensamiento para esta clave.</string>
     <string name="reason_pages_in_a_row">No se pudieron traducir %1$d páginas seguidas</string>
     <string name="reason_blocked">%1$s bloqueó esta página (%2$s)</string>
     <string name="reason_unexpected">error inesperado</string>

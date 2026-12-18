@@ -1,0 +1,139 @@
+package com.smnexstudio.panelglass.core.engine
+
+import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
+import com.smnexstudio.panelglass.core.model.CustomProvider
+import com.smnexstudio.panelglass.core.model.EngineException
+import com.smnexstudio.panelglass.core.model.EngineFailure
+import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.RegionItem
+import com.smnexstudio.panelglass.core.model.RegionKind
+import com.smnexstudio.panelglass.core.model.TranslateRequest
+import com.smnexstudio.panelglass.core.model.maySwitchKey
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+
+/**
+ * A translation asks the provider to skip the model's own thinking, and the entry's own switch decides whether it does.
+ *
+ * On a model that thinks first, the reasoning is billed against the same `max_tokens` ceiling as the answer: his
+ * five-line page was cut at 420 tokens the model spent thinking. So a translation sends the provider's own thinking-off
+ * field, off by default, and "allow the model to think" means sending nothing at all and letting the provider do what it
+ * does. A server that does not know the field answers 400, and the field is dropped and the call tried again.
+ */
+class CustomThinkingOffTest {
+    private lateinit var server: MockWebServer
+    private val ds = MemoryDataStore()
+    private val keys = testKeyStore(ds)
+    private val settings = testSettings(ds)
+    private val items = listOf(RegionItem(0, "img", RegionKind.ENCLOSED, "こんにちは"))
+    private val req = TranslateRequest(items, Lang.JA, Lang.EN)
+    private val ok = """{"choices":[{"message":{"content":"[{\"i\":0,\"text\":\"Hello\"}]"},"finish_reason":"stop"}]}"""
+
+    @BeforeEach fun start() { server = MockWebServer(); server.start() }
+    @AfterEach fun stop() { server.shutdown() }
+
+    private suspend fun engine(allowThinking: Boolean = false): CustomOpenAiEngine {
+        val base = server.url("/v1").toString()
+        settings.setCustomBaseUrl(base)
+        settings.setModel(EngineId.CUSTOM, "my-model")
+        settings.setCustomKeys(listOf(CustomAiEntry("c1", base, "my-model", 1, allowThinking = allowThinking)))
+        keys.setCustom("c1", "sk-custom")
+        return CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
+    }
+
+    private fun bodyOf(request: okhttp3.mockwebserver.RecordedRequest): JsonObject =
+        Json.parseToJsonElement(request.body.readUtf8()).jsonObject
+
+    @Test
+    fun eachProviderGetsItsOwnWayOfSayingDoNotThink() {
+        val engine = CustomOpenAiEngine(testSupport(), keys, settings)
+        assertEquals("reasoning_effort", engine.thinkingOff(CustomProvider.GPT, anthropic = false)?.first)
+        assertEquals("minimal", engine.thinkingOff(CustomProvider.GPT, anthropic = false)?.second?.jsonPrimitive?.content)
+        assertEquals("reasoning", engine.thinkingOff(CustomProvider.OPENROUTER, anthropic = false)?.first)
+        assertEquals("false", engine.thinkingOff(CustomProvider.OPENROUTER, anthropic = false)?.second?.jsonObject?.get("enabled")?.jsonPrimitive?.content)
+        // A server he typed: the chat template's own switch, which vLLM and the Qwen templates read.
+        val custom = engine.thinkingOff(CustomProvider.CUSTOM, anthropic = false)
+        assertEquals("chat_template_kwargs", custom?.first)
+        assertEquals("false", custom?.second?.jsonObject?.get("enable_thinking")?.jsonPrimitive?.content)
+        // Anthropic's Messages shape says it in its own field.
+        assertEquals("thinking", engine.thinkingOff(CustomProvider.CUSTOM, anthropic = true)?.first)
+        assertEquals("disabled", engine.thinkingOff(CustomProvider.CUSTOM, anthropic = true)?.second?.jsonObject?.get("type")?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun aTranslationAsksTheServerToSkipItsThinking() = runBlocking {
+        server.enqueue(MockResponse().setBody(ok))
+        engine().translate(req)
+        val sent = bodyOf(server.takeRequest())
+        val kwargs = sent["chat_template_kwargs"]?.jsonObject
+        assertEquals("false", kwargs?.get("enable_thinking")?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun theEntrysOwnSwitchSendsNothingAboutThinking() = runBlocking {
+        server.enqueue(MockResponse().setBody(ok))
+        engine(allowThinking = true).translate(req)
+        val sent = bodyOf(server.takeRequest())
+        assertNull(sent["chat_template_kwargs"], "a thinking field went out with thinking allowed")
+        assertNull(sent["reasoning_effort"])
+        assertNull(sent["reasoning"])
+        assertNull(sent["thinking"])
+    }
+
+    @Test
+    fun aServerThatRefusesTheFieldIsAskedAgainWithoutIt() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(400)
+                .setBody("""{"error":{"message":"Unknown field: chat_template_kwargs"}}"""),
+        )
+        server.enqueue(MockResponse().setBody(ok))
+        val out = engine().translate(req)
+        assertEquals(listOf("Hello"), out.map { it.text })
+        server.takeRequest()
+        val second = bodyOf(server.takeRequest())
+        assertNull(second["chat_template_kwargs"], "the refused field was sent again")
+        // Temperature is kept on that attempt: only the field the server named is dropped.
+        assertTrue(second.containsKey("temperature"))
+    }
+
+    @Test
+    fun aReplyCutAfterThinkingSaysTheModelThoughtNotThatThePageIsLong() {
+        server.enqueue(
+            MockResponse().setBody(
+                """{"choices":[{"message":{"content":"[{\"i\":0,\"te"},"finish_reason":"length"}],""" +
+                    """"usage":{"completion_tokens_details":{"reasoning_tokens":380}}}""",
+            ),
+        )
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine().translate(req) } }
+        val failure = e.failure
+        assertTrue(failure is EngineFailure.Unavailable, "not a cut: $failure")
+        val reason = (failure as EngineFailure.Unavailable).reason
+        assertTrue("after using 380 of them to think" in reason, "the cut does not say the model thought: $reason")
+        assertFalse("page holds more text" in reason, "the page is blamed for the model's thinking")
+        // A cut is never the key and never the quota, so it can never switch keys.
+        assertFalse(failure.maySwitchKey)
+    }
+
+    @Test
+    fun aReplyCutWithNoThinkingStillBlamesThePage() {
+        server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"[{\"i\":0,\"te"},"finish_reason":"length"}]}"""))
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine().translate(req) } }
+        val reason = (e.failure as EngineFailure.Unavailable).reason
+        assertTrue("the page holds more text than one call may write" in reason, "the page's own cut lost its sentence: $reason")
+    }
+}

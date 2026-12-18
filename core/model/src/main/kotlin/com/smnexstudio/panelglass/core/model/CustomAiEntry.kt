@@ -19,6 +19,14 @@ data class CustomAiEntry(
      * only on delete, when the rest compact in their numeric order. Zero only in data written before this rule.
      */
     val number: Int = 0,
+    /**
+     * Whether this entry's model may spend the reply on its own thinking.
+     *
+     * Off by default: a translation needs no reasoning, and on a model that thinks first the reasoning is billed against
+     * the same output ceiling as the answer, which is how a five-line page was cut at a 420-token cap. On, the request
+     * carries no thinking field at all, so the provider does what it does by default.
+     */
+    val allowThinking: Boolean = false,
 ) {
     companion object {
         /** How many of his own keys the Custom AI engine may hold. */

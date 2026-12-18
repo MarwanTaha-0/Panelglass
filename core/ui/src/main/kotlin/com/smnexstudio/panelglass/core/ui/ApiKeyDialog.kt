@@ -179,7 +179,7 @@ fun ApiKeyCard(
     engine: EngineId,
     hasKey: Boolean,
     currentModel: String,
-    onSave: (key: String?, model: String?, baseUrl: String?) -> Unit,
+    onSave: (key: String?, model: String?, baseUrl: String?, allowThinking: Boolean) -> Unit,
     onRemove: (() -> Unit)?,
     /** Closes the sheet: the card's own buttons call it, and the window around the card is the caller's. */
     onDismiss: () -> Unit,
@@ -203,6 +203,8 @@ fun ApiKeyCard(
     testFailed: Boolean = false,
     /** Asks the entry's own server whether the key and model in the fields answer. Null: no test offered. */
     onTest: ((typedKey: String?, model: String?) -> Unit)? = null,
+    /** The entry's saved "allow the model to think"; off unless he turned it on for this key. */
+    allowThinking: Boolean = false,
 ) {
     var key by remember(engine, entryKey) { mutableStateOf("") }
     var model by remember(engine, entryKey) { mutableStateOf(modelLabel(currentModel)) }
@@ -211,6 +213,8 @@ fun ApiKeyCard(
     var provider by remember(engine, entryKey) { mutableStateOf(startProvider) }
     var baseUrl by remember(engine, entryKey) { mutableStateOf(if (startProvider.isPreset) startProvider.baseUrl else currentBaseUrl) }
     var menuOpen by remember(engine, entryKey) { mutableStateOf(false) }
+    // Custom AI only: whether this entry's model may think before it answers. Saved with the entry.
+    var think by remember(engine, entryKey) { mutableStateOf(allowThinking) }
     // (saved host, new host) while the sheet asks whether the saved key may go to the new server.
     var hostPrompt by remember(engine, entryKey) { mutableStateOf<Pair<String, String>?>(null) }
     val keyFocus = remember { FocusRequester() }
@@ -316,6 +320,21 @@ fun ApiKeyCard(
                     )
                 }
             }
+            // A translation needs no reasoning, and on a model that thinks first the thinking is billed against the same
+            // output ceiling as the answer: off unless he asks for it, and the note says what it costs him.
+            if (wantsBaseUrl) {
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, Tokens.Border, RoundedCornerShape(12.dp)),
+                ) {
+                    ToggleCardRow(
+                        label = stringResource(R.string.key_allow_thinking),
+                        secondary = stringResource(R.string.key_allow_thinking_note),
+                        checked = think,
+                        onChange = { think = it },
+                    )
+                }
+            }
             // Offered as soon as there is a key, the saved one or one typed and not saved: trying it never waits for a
             // save. The button carries the spinner while the request is out and cannot be tapped again, and the one line
             // beneath it is where the outcome lands: works, or the reason it failed. No waiting words anywhere.
@@ -388,7 +407,7 @@ fun ApiKeyCard(
         }
         val actions: @Composable () -> Unit = {
         val save = {
-            onSave(key.trim().ifEmpty { null }, if (engine.hasModel) model.trim() else null, if (wantsBaseUrl) baseUrl.trim() else null); onDismiss()
+            onSave(key.trim().ifEmpty { null }, if (engine.hasModel) model.trim() else null, if (wantsBaseUrl) baseUrl.trim() else null, think); onDismiss()
         }
         val prompt = hostPrompt
         if (prompt != null) {
@@ -485,7 +504,7 @@ fun ApiKeyDialog(
     engine: EngineId,
     hasKey: Boolean,
     currentModel: String,
-    onSave: (key: String?, model: String?, baseUrl: String?) -> Unit,
+    onSave: (key: String?, model: String?, baseUrl: String?, allowThinking: Boolean) -> Unit,
     onRemove: (() -> Unit)?,
     onDismiss: () -> Unit,
     modelChoices: List<ModelChoice> = emptyList(),
@@ -499,6 +518,7 @@ fun ApiKeyDialog(
     testResult: String? = null,
     testFailed: Boolean = false,
     onTest: ((typedKey: String?, model: String?) -> Unit)? = null,
+    allowThinking: Boolean = false,
 ) {
     StickerDialog(onDismiss) {
         ApiKeyCard(
@@ -507,7 +527,7 @@ fun ApiKeyDialog(
             modelChoices = modelChoices, modelsLoading = modelsLoading, modelsError = modelsError,
             onLoadModels = onLoadModels, currentBaseUrl = currentBaseUrl, entryKey = entryKey,
             autoLoadModels = autoLoadModels, testing = testing, testResult = testResult, testFailed = testFailed,
-            onTest = onTest,
+            onTest = onTest, allowThinking = allowThinking,
         )
     }
 }

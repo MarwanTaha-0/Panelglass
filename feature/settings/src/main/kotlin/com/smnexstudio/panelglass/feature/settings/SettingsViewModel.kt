@@ -1004,7 +1004,7 @@ class SettingsViewModel @Inject constructor(
      * already did. A new entry goes at the end of his order - that is where he put it - and becomes the one in use when
      * it is the only one. His order is never rearranged here.
      */
-    fun saveCustomEntry(entryId: String?, key: String?, model: String?, baseUrl: String?) {
+    fun saveCustomEntry(entryId: String?, key: String?, model: String?, baseUrl: String?, allowThinking: Boolean = false) {
         val address = CustomEndpoint.normalize(baseUrl ?: return) ?: return
         val completesSelection = _needsKey.value == EngineId.CUSTOM
         _needsKey.value = null
@@ -1018,7 +1018,10 @@ class SettingsViewModel @Inject constructor(
             val existing = s.customKeys.firstOrNull { it.id == id }
             // A new key takes the next number past the highest, and an edited one keeps the number it had: only a delete
             // ever rewrites a number.
-            val entry = CustomAiEntry(id, address, model?.trim().orEmpty(), existing?.number ?: CustomAiEntry.nextNumber(s.customKeys))
+            val entry = CustomAiEntry(
+                id, address, model?.trim().orEmpty(), existing?.number ?: CustomAiEntry.nextNumber(s.customKeys),
+                allowThinking = allowThinking,
+            )
             val list = if (entryId == null) {
                 s.customKeys + entry
             } else {

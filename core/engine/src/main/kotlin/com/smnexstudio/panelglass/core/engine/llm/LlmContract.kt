@@ -30,11 +30,29 @@ object LlmContract {
      * The most a reply may cost in output tokens for [items] items: a bubble's `{i, source, text}` is ~60–70 tokens, so
      * [PER_ITEM_TOKENS] leaves room, and nothing a note asks for can make a call write (and bill) more.
      */
-    fun outputBudget(items: Int): Int = minOf(MAX_OUTPUT_TOKENS, BASE_OUTPUT_TOKENS + PER_ITEM_TOKENS * items.coerceAtLeast(1))
+    /**
+     * How many output tokens to ask for, from the text going in rather than from a count of items.
+     *
+     * A count of items says nothing about how long the answer is: five short lines and five long ones were given the
+     * same ceiling, and a single left-over item was given the tightest one in the app (420), which a model that thinks
+     * before it writes spends on its thinking and never on the answer. So the estimate follows the source text, adds
+     * the JSON around each item, and keeps a headroom for a model that thinks first. The ceiling is a ceiling, not a
+     * spend: asking for room the answer does not use costs nothing.
+     */
+    fun outputBudget(texts: List<String>): Int =
+        (THINKING_HEADROOM_TOKENS + texts.sumOf { PER_ITEM_TOKENS + tokensFor(it) })
+            .coerceIn(MIN_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS)
 
-    const val BASE_OUTPUT_TOKENS = 300
-    const val PER_ITEM_TOKENS = 120
+    /** A rough token count for one piece of source text: two characters a token over-counts Latin and covers CJK. */
+    private fun tokensFor(text: String): Int = (text.length + CHARS_PER_TOKEN - 1) / CHARS_PER_TOKEN
+
+    const val MIN_OUTPUT_TOKENS = 512
     const val MAX_OUTPUT_TOKENS = 8192
+    /** The JSON around one item: its key, the quotes, and the commas. */
+    private const val PER_ITEM_TOKENS = 16
+    private const val CHARS_PER_TOKEN = 2
+    /** Room for a model that thinks before it answers. */
+    const val THINKING_HEADROOM_TOKENS = 512
 
     private val lenient = Json { ignoreUnknownKeys = true; isLenient = true }
 

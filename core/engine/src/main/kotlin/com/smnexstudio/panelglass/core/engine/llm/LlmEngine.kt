@@ -40,7 +40,13 @@ abstract class LlmEngine(
      * What one attempt needs from the settings and the key store: the key, and - for a provider whose address and model
      * the user names himself - the address and model that go with that key.
      */
-    data class Credential(val key: String, val baseUrl: String = "", val model: String = "")
+    data class Credential(
+        val key: String,
+        val baseUrl: String = "",
+        val model: String = "",
+        /** The entry's own "allow the model to think" switch; false asks the provider to skip its thinking. */
+        val allowThinking: Boolean = false,
+    )
 
     /** The credential to try next, or null when this provider has nothing to try with. */
     protected open suspend fun credential(): Credential? = keys.get(id)?.let { Credential(it) }
@@ -75,7 +81,7 @@ abstract class LlmEngine(
             req.items, req.readImages.keys, req.priorContext, req.glossary, req.sfxMontageIndices,
         )
         val turns = mutableListOf(Turn("user", payload, montage, crops))
-        val budget = LlmContract.outputBudget(req.items.size)
+        val budget = LlmContract.outputBudget(req.items.map { it.text })
         val first = complete(c, system, turns, budget)
         return try {
             LlmContract.parse(id, first, req.items)
@@ -102,7 +108,10 @@ abstract class LlmEngine(
                 ),
                 montage, crops.filter { (label, _) -> label.removePrefix("Item ").toIntOrNull() in missingIds },
             ))
-            val rest = LlmContract.parse(id, complete(c, system, again, LlmContract.outputBudget(missing.size)), missing)
+            // The repair call is never given less room than the first one had: a smaller ceiling is how a left-over
+            // item ended up with 420 tokens and was cut again in the same place.
+            val repairBudget = maxOf(budget, LlmContract.outputBudget(missing.map { it.text }))
+            val rest = LlmContract.parse(id, complete(c, system, again, repairBudget), missing)
                 .associateBy { it.i }
             req.items.map { kept[it.i] ?: rest.getValue(it.i) }
         }
@@ -122,14 +131,18 @@ abstract class LlmEngine(
      * parse so a cut costs one call instead of two. The sentence is the one Gemini's own cap failure uses, so the UI
      * already words it in every language.
      */
-    protected fun stopAtCap(finishReason: String?, model: String, cap: Int) {
+    protected fun stopAtCap(finishReason: String?, model: String, cap: Int, reasoningTokens: Int? = null) {
         if (finishReason !in CUT_AT_CAP) return
-        throw EngineException(
-            EngineFailure.Unavailable(
-                id,
-                "$model stopped at the reply cap of $cap tokens ($finishReason): the page holds more text than one call may write",
-            ),
-        )
+        // The provider says how much of the ceiling the model spent thinking. When it is a real share of it, the cut is
+        // the model's own reasoning and not the page's length, and the sentence has to say so: blaming the page sent
+        // him looking for text that was not there.
+        val thought = reasoningTokens?.takeIf { it > 0 && it * 2 >= cap }
+        val reason = if (thought != null) {
+            "$model stopped at the reply cap of $cap tokens ($finishReason) after using $thought of them to think"
+        } else {
+            "$model stopped at the reply cap of $cap tokens ($finishReason): the page holds more text than one call may write"
+        }
+        throw EngineException(EngineFailure.Unavailable(id, reason))
     }
 
     protected fun JsonElement.str(vararg path: String): String? {

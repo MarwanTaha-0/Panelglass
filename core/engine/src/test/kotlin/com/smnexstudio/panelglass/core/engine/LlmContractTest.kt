@@ -233,12 +233,18 @@ class LlmContractTest {
     }
 
     @Test
-    fun theReplyBudgetGrowsWithTheItemsUpToACap() {
-        assertEquals(420, LlmContract.outputBudget(1))
-        assertEquals(1500, LlmContract.outputBudget(10))
-        // A full batch (60 items) fits under the cap; more would be capped.
-        assertEquals(7500, LlmContract.outputBudget(60))
-        assertEquals(LlmContract.MAX_OUTPUT_TOKENS, LlmContract.outputBudget(70))
-        assertEquals(420, LlmContract.outputBudget(0))
+    fun theReplyBudgetFollowsTheTextAndStaysUnderACap() {
+        // A short line gets the floor plus the thinking headroom, not the 420 that was too little for a thinking model.
+        assertTrue(LlmContract.outputBudget(listOf("こんにちは")) >= LlmContract.MIN_OUTPUT_TOKENS)
+        // Five short lines are more than one, and far more than the 420 a single left-over item used to get.
+        assertTrue(LlmContract.outputBudget(List(5) { "ありがとう" }) >= 512)
+        // The budget follows the text: ten times the source is ten times the estimate, up to the ceiling.
+        val short = LlmContract.outputBudget(listOf("short"))
+        val long = LlmContract.outputBudget(listOf("x".repeat(400)))
+        assertTrue(long > short + 100, "a long line did not raise the budget: $short then $long")
+        assertEquals(LlmContract.MAX_OUTPUT_TOKENS, LlmContract.outputBudget(listOf("x".repeat(40_000))))
+        assertEquals(LlmContract.MIN_OUTPUT_TOKENS, LlmContract.outputBudget(emptyList()))
+        // The thinking headroom is part of every estimate, so a model that thinks has room to answer afterwards.
+        assertTrue(LlmContract.outputBudget(listOf("abc")) >= LlmContract.THINKING_HEADROOM_TOKENS)
     }
 }

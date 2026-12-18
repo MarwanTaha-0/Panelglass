@@ -138,6 +138,8 @@
     </plurals>
     <string name="key_models_hint">モデルの一覧はキーから読み込まれます</string>
     <string name="key_refresh">一覧を更新</string>
+    <string name="key_allow_thinking">モデルに考えさせる</string>
+    <string name="key_allow_thinking_note">遅くなり、曖昧な行にしか効きません。ほとんどのページではオフが適切です。</string>
     <string name="key_gemini_compat_note">OpenAI 互換エンドポイント経由の Gemini です。</string>
     <string name="key_model_needed">先にモデル ID を入力してください</string>
     <string name="key_test_note">テストは小さなリクエストを 1 回送り、少数のトークンを使います。</string>
@@ -1283,6 +1285,7 @@
     <string name="reason_clean_failed">きれいにしたページを書き込めませんでした</string>
     <string name="reason_reply_too_large">プロバイダーの返答が長すぎました</string>
     <string name="reason_reply_cap">%1$s が応答の上限 %2$d トークンに達しました。このページの文字数は 1 回の呼び出しで書ける量を超えています</string>
+    <string name="reason_reply_cap_thinking">%1$s は %2$d トークンの応答上限のうち %3$d トークンを思考に使ったため、回答が途中で切れました。上限を上げるか、このキーでは思考をオフにしてください。</string>
     <string name="reason_pages_in_a_row">連続する %1$d ページを翻訳できませんでした</string>
     <string name="reason_blocked">%1$s がこのページをブロックしました（%2$s）</string>
     <string name="reason_unexpected">予期しないエラー</string>

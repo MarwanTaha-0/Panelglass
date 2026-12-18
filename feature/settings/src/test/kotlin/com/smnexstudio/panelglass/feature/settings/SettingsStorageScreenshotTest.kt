@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.model.AppTheme
@@ -826,6 +827,59 @@ class SettingsStorageScreenshotTest {
 
     // ---- The Claude chip picked: its own address, locked, and a real model id in the field ----
 
+    // ---- The thinking switch: off unless he turns it on, with the note that says what it costs ----
+
+    /** The Custom AI sheet with the thinking switch in its default state, Arabic. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h914dp-xhdpi")
+    fun theThinkingSwitchIsOffByDefaultInArabic() = thinkingSheet("custom-sheet-thinking-off-ar", allowThinking = false)
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h914dp-xhdpi")
+    fun theThinkingSwitchIsOffByDefaultInEnglish() = thinkingSheet("custom-sheet-thinking-off-en", allowThinking = false)
+
+    /** Turned on for one key: the switch reads as on and the note still says what it costs. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h914dp-xhdpi")
+    fun theThinkingSwitchTurnedOnIsDrawnInEnglish() = thinkingSheet("custom-sheet-thinking-on-en", allowThinking = true)
+
+    /** The sheet with the switch, the way it is used: an entry's own address, a model, and a key typed. */
+    private fun thinkingSheet(name: String, allowThinking: Boolean) {
+        rig = SettingsRig(ApplicationProvider.getApplicationContext())
+        rig.vm()
+        val base = "https://api.openai.com/v1"
+        compose.setContent {
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    Box(
+                        Modifier.fillMaxSize().themeBackground(AppTheme.DEFAULT).padding(6.dp),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        Column(Modifier.fillMaxWidth().verticalScroll(ScrollState(0))) {
+                            card(models = listOf("gpt-4o-mini"), baseUrl = base, currentModel = "gpt-4o-mini", allowThinking = allowThinking)
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val label = compose.activity.getString(UiR.string.key_allow_thinking)
+        val rows = compose.onAllNodesWithText(label).fetchSemanticsNodes()
+        assertTrue("the thinking switch is not on the sheet", rows.isNotEmpty())
+        assertTrue(
+            "the switch does not read as " + if (allowThinking) "on" else "off",
+            rows.first().config.getOrElse(SemanticsProperties.ToggleableState) { ToggleableState.Off } ==
+                if (allowThinking) ToggleableState.On else ToggleableState.Off,
+        )
+        assertTrue(
+            "the note that says what it costs is missing",
+            compose.onAllNodesWithText(compose.activity.getString(UiR.string.key_allow_thinking_note)).fetchSemanticsNodes().isNotEmpty(),
+        )
+        capture(name)
+    }
+
     /** The add-key sheet with Claude picked, Arabic: the preset's own address shown locked and a model from its list. */
     @Test
     @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h914dp-xhdpi")
@@ -1461,6 +1515,7 @@ class SettingsStorageScreenshotTest {
         error: String? = null,
         baseUrl: String = "https://api.openai.com/v1",
         currentModel: String = savedModel,
+        allowThinking: Boolean = false,
         testing: Boolean = false,
         testResult: String? = null,
         testFailed: Boolean = false,
@@ -1471,7 +1526,7 @@ class SettingsStorageScreenshotTest {
             hasKey = hasKey,
             // The entry's saved model, whatever its server's list says: an empty list never clears the field.
             currentModel = currentModel,
-            onSave = { _, _, _ -> },
+            onSave = { _, _, _, _ -> },
             onRemove = {},
             onDismiss = {},
             modelChoices = models.map { com.smnexstudio.panelglass.core.model.ModelChoice(it, it) },
@@ -1480,6 +1535,7 @@ class SettingsStorageScreenshotTest {
             onLoadModels = {},
             currentBaseUrl = baseUrl,
             entryKey = "c1",
+            allowThinking = allowThinking,
             autoLoadModels = false,
             testing = testing,
             testResult = testResult,

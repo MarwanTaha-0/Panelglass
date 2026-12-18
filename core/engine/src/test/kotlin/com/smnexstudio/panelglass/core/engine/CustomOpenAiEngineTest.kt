@@ -150,10 +150,14 @@ class CustomOpenAiEngineTest {
         assertEquals(0, server.requestCount)
     }
 
+    /**
+     * A 400 that names the request drops the thinking field first: it is the field only this app sends, so it is the
+     * likeliest to be the one a server does not know. Temperature is kept on that attempt.
+     */
     @Test
-    fun aServerThatRefusesTheTemperatureIsAskedOnceMoreWithoutIt() = runBlocking {
+    fun aRefusedFieldIsDroppedBeforeTemperatureIs() = runBlocking {
         keys.set(EngineId.CUSTOM, "sk-custom")
-        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Unsupported parameter: 'temperature'"}}"""))
+        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Unknown field: chat_template_kwargs"}}"""))
         server.enqueue(MockResponse().setBody(ok))
         val engine = engine()
 
@@ -162,23 +166,46 @@ class CustomOpenAiEngineTest {
         assertEquals(listOf("Hello", "Thanks"), out.sortedBy { it.i }.map { it.text })
         assertEquals(2, server.requestCount)
         val first = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
-        assertTrue("temperature" in first)
+        assertTrue("chat_template_kwargs" in first)
         val second = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
-        assertFalse("temperature" in second)
-        // The rest of the request is the same.
+        assertFalse("chat_template_kwargs" in second)
+        assertTrue("temperature" in second, "temperature is dropped only after the field the server named")
         assertEquals("my-model", second["model"]!!.jsonPrimitive.content)
     }
 
+    /** A server that refuses both is asked once more with neither: the field, then temperature. */
     @Test
-    fun aServerThatRefusesTheRequestTwiceIsUnavailable() = runBlocking {
+    fun aServerThatRefusesBothIsAskedOnceMoreWithNeither() = runBlocking {
         keys.set(EngineId.CUSTOM, "sk-custom")
-        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Unsupported parameter: 'temperature'"}}"""))
-        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Unsupported parameter: 'temperature'"}}"""))
+        repeat(2) {
+            server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Unsupported parameter"}}"""))
+        }
+        server.enqueue(MockResponse().setBody(ok))
+        val engine = engine()
+
+        val out = engine.translate(req)
+
+        assertEquals(listOf("Hello", "Thanks"), out.sortedBy { it.i }.map { it.text })
+        assertEquals(3, server.requestCount)
+        server.takeRequest()
+        server.takeRequest()
+        val third = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        assertFalse("chat_template_kwargs" in third)
+        assertFalse("temperature" in third)
+    }
+
+    /** Three refusals in a row: the provider's own 400 is what the user reads, and nothing is retried again. */
+    @Test
+    fun aServerThatRefusesTheRequestEveryTimeIsUnavailable() = runBlocking {
+        keys.set(EngineId.CUSTOM, "sk-custom")
+        repeat(3) {
+            server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Unsupported parameter: 'temperature'"}}"""))
+        }
         val engine = engine()
 
         val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
         assertTrue(e.failure is EngineFailure.Unavailable)
-        assertEquals(2, server.requestCount)
+        assertEquals(3, server.requestCount)
     }
 
     @Test
@@ -241,14 +268,16 @@ class CustomOpenAiEngineTest {
 
         assertEquals(listOf("Hello", "Thanks"), out.map { it.text })
         assertEquals(2, server.requestCount)
-        server.takeRequest()
+        val first = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
         val second = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
         val user = second["messages"]!!.jsonArray[1].jsonObject["content"]!!.jsonPrimitive.content
         // Only the missing item goes out again; the one already translated is not paid for twice.
         assertTrue(user.contains("\"i\":1") && user.contains("ありがとう"), user)
         assertFalse(user.contains("\"i\":0") || user.contains("こんにちは"), user)
-        // The reply cap follows the smaller request.
-        assertEquals(com.smnexstudio.panelglass.core.engine.llm.LlmContract.outputBudget(1), second["max_tokens"]!!.jsonPrimitive.content.toInt())
+        // The repair call is never given less room than the first one had: a smaller ceiling is how a left-over item
+        // ended up cut at the cap again.
+        val firstCap = first["max_tokens"]!!.jsonPrimitive.content.toInt()
+        assertEquals(firstCap, second["max_tokens"]!!.jsonPrimitive.content.toInt())
     }
 
     @Test

@@ -138,6 +138,8 @@
     </plurals>
     <string name="key_models_hint">模型列表将通过你的密钥加载</string>
     <string name="key_refresh">刷新列表</string>
+    <string name="key_allow_thinking">允许模型思考</string>
+    <string name="key_allow_thinking_note">更慢，只在含糊的行上有帮助。多数页面保持关闭即可。</string>
     <string name="key_gemini_compat_note">通过兼容 OpenAI 的端点使用 Gemini。</string>
     <string name="key_model_needed">请先填写模型 ID</string>
     <string name="key_test_note">测试会发送一个小请求并消耗少量 token。</string>
@@ -1283,6 +1285,7 @@
     <string name="reason_clean_failed">清理后的页面没能写入</string>
     <string name="reason_reply_too_large">服务商的回复太长</string>
     <string name="reason_reply_cap">%1$s 达到了 %2$d 个 token 的回复上限：这一页的文字超过了一次调用能写出的量</string>
+    <string name="reason_reply_cap_thinking">%1$s 把 %2$d 个词的回复上限中的 %3$d 个词用在思考上，回答被截断了。请提高上限或为此密钥关闭思考。</string>
     <string name="reason_pages_in_a_row">连续 %1$d 页未能翻译</string>
     <string name="reason_blocked">%1$s 拦截了这一页（%2$s）</string>
     <string name="reason_unexpected">意外错误</string>

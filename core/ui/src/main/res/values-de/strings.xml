@@ -142,6 +142,8 @@
     </plurals>
     <string name="key_models_hint">Die Modellliste wird über deinen Schlüssel geladen</string>
     <string name="key_refresh">Liste aktualisieren</string>
+    <string name="key_allow_thinking">Dem Modell das Denken erlauben</string>
+    <string name="key_allow_thinking_note">Langsamer, und hilft nur bei mehrdeutigen Zeilen. Für die meisten Seiten ist Aus richtig.</string>
     <string name="key_gemini_compat_note">Gemini über seinen OpenAI-kompatiblen Endpunkt.</string>
     <string name="key_model_needed">Zuerst eine Modell-ID eingeben</string>
     <string name="key_test_note">Der Test sendet eine kleine Anfrage und verbraucht einige Token.</string>
@@ -1310,6 +1312,7 @@
     <string name="reason_clean_failed">Die bereinigte Seite konnte nicht geschrieben werden</string>
     <string name="reason_reply_too_large">Die Antwort des Anbieters war zu lang</string>
     <string name="reason_reply_cap">%1$s hat die Antwortgrenze von %2$d Tokens erreicht: Die Seite enthält mehr Text, als ein Aufruf schreiben kann</string>
+    <string name="reason_reply_cap_thinking">%1$s hat %3$d der %2$d Token seiner Antwortgrenze zum Denken verbraucht, deshalb ist die Antwort abgeschnitten. Erhöhe die Grenze oder schalte das Denken für diesen Schlüssel ab.</string>
     <string name="reason_pages_in_a_row">%1$d Seiten hintereinander konnten nicht übersetzt werden</string>
     <string name="reason_blocked">%1$s hat diese Seite blockiert (%2$s)</string>
     <string name="reason_unexpected">unerwarteter Fehler</string>
