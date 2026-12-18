@@ -167,6 +167,17 @@ data class Settings(
      */
     val studioPageGapPages: Int = 1,
     /**
+     * Whether the app limits how many engine calls it starts per minute (Settings › Studio, beside the batch's own
+     * pacing). Off by default: he turns it on when a provider's rate limit is in the way, and off again when he wants the
+     * speed back. On, a call waits only when that minute's budget is already spent; the rest are not delayed at all.
+     */
+    val rateLimitPerMinuteOn: Boolean = false,
+    /**
+     * How many engine calls may start in a minute while that limit is on. 30 sits under a 40-a-minute ceiling, which is
+     * what a batch held for minutes looks like to a provider.
+     */
+    val rateLimitPerMinute: Int = 30,
+    /**
      * Whether a Studio run stands aside while the phone is too hot or the battery is low, and carries on by itself when
      * that clears (Settings › Studio). On by default: a run that keeps working through a severe thermal state is how a
      * phone gets throttled mid-series. Off is a choice he can make, and then only the pauses he started himself stop it.

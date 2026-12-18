@@ -273,6 +273,9 @@ class BatchingTranslator @Inject constructor(
         var attempt = 0
         while (true) {
             try {
+                // The per-minute budget, when he has it on: a batch runs page after page with no gap, and this is the
+                // one place every call of every path passes through.
+                registry.acquireCallBudget()
                 val result = engine.translate(req).associateBy { it.i }
                 batch.forEachIndexed { idx, p ->
                     val got = result[idx]

@@ -97,6 +97,9 @@ val STUDIO_PAGE_GAP_SECONDS = 0..180
  */
 val STUDIO_PAGE_GAP_PAGES = 1..500
 
+/** The calls a minute the per-minute limit may be set to: below 5 is slower than any provider needs, above 600 is off. */
+val RATE_LIMIT_PER_MINUTE = 5..600
+
 /** The stored words each verdict family writes; a write replaces only its own. */
 private val IDENTITY_VERDICT_WORDS = setOf("pass", "fail", "nofetch")
 private val OFFSCREEN_VERDICT_WORDS = setOf("offscreen-pass", "offscreen-fail")
@@ -195,6 +198,8 @@ class SettingsRepository @Inject constructor(
         val studioPageGap = reg(intPreferencesKey("studioPageGap"))
         /** How many pages a batch works between two of those waits; absent until he spaces them out. */
         val studioPageGapPages = reg(intPreferencesKey("studioPageGapPages"))
+        val rateLimitPerMinuteOn = reg(booleanPreferencesKey("rateLimitPerMinuteOn"))
+        val rateLimitPerMinute = reg(intPreferencesKey("rateLimitPerMinute"))
         /** Whether a run stands aside for heat and a low battery; absent until he turns it off. */
         val studioAutoPause = reg(booleanPreferencesKey("studioAutoPause"))
         val studioExportFolder = reg(stringPreferencesKey("studioExportFolder"))
@@ -285,6 +290,8 @@ class SettingsRepository @Inject constructor(
             studioOnlyWhileCharging = p[K.studioOnlyWhileCharging] ?: d.studioOnlyWhileCharging,
             studioPageGapSeconds = (p[K.studioPageGap] ?: d.studioPageGapSeconds).coerceIn(STUDIO_PAGE_GAP_SECONDS),
             studioPageGapPages = (p[K.studioPageGapPages] ?: d.studioPageGapPages).coerceIn(STUDIO_PAGE_GAP_PAGES),
+            rateLimitPerMinuteOn = p[K.rateLimitPerMinuteOn] ?: d.rateLimitPerMinuteOn,
+            rateLimitPerMinute = (p[K.rateLimitPerMinute] ?: d.rateLimitPerMinute).coerceIn(RATE_LIMIT_PER_MINUTE),
             studioAutoPause = p[K.studioAutoPause] ?: d.studioAutoPause,
             studioExportFolder = p[K.studioExportFolder]?.takeIf { it.isNotBlank() },
             mihonTreeUri = p[K.mihonTree]?.takeIf { it.isNotBlank() },
@@ -616,6 +623,11 @@ class SettingsRepository @Inject constructor(
      * are a wait after every page, and so is anything past the last choice.
      */
     suspend fun setStudioPageGapPages(v: Int) { dataStore.edit { it[K.studioPageGapPages] = v.coerceIn(STUDIO_PAGE_GAP_PAGES) } }
+
+    /** The per-minute call limit: the switch, and how many calls a minute it allows while it is on. */
+    suspend fun setRateLimitPerMinuteOn(on: Boolean) { dataStore.edit { it[K.rateLimitPerMinuteOn] = on } }
+
+    suspend fun setRateLimitPerMinute(v: Int) { dataStore.edit { it[K.rateLimitPerMinute] = v.coerceIn(RATE_LIMIT_PER_MINUTE) } }
 
     /** Whether a run stands aside while the phone is too hot or the battery is low. */
     suspend fun setStudioAutoPause(v: Boolean) { dataStore.edit { it[K.studioAutoPause] = v } }
