@@ -143,13 +143,34 @@ class CustomOpenAiEngine @Inject constructor(
     private suspend fun translateByContract(req: TranslateRequest, contract: TranslationContract): List<TranslatedItem> {
         val out = ArrayList<TranslatedItem>(req.items.size)
         when (contract) {
-            TranslationContract.NMT_PAIR, TranslationContract.PLAIN_INSTRUCTION -> {
-                val system = if (contract == TranslationContract.NMT_PAIR) {
-                    // The engine's own format: the language pair and nothing else.
-                    "${req.src.code}-${req.tgt.code}"
+            TranslationContract.NMT_PAIR -> {
+                // The engine's own format: the language pair and nothing else, with the page's lines in one call. A real
+                // engine answers three lines with three lines - measured on the live endpoint, 36 prompt tokens and 19
+                // completion tokens for three short lines - so the page is one call unless the count comes back wrong.
+                val system = "${req.src.code}-${req.tgt.code}"
+                val onePage = req.items.joinToString("\n") { it.text }
+                val reply = runCatching { plainCall(system, onePage, numberedBudget(req)) }.getOrNull()
+                val lines = reply?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+                if (reply != null && lines.size == req.items.size) {
+                    for ((index, item) in req.items.withIndex()) {
+                        TranslationGuard.refusal(lines[index], item.text, req.tgt)?.let { why ->
+                            throw GuardRefusal("$why (${item.text.take(40)}...)")
+                        }
+                        out += TranslatedItem(item.i, lines[index])
+                    }
                 } else {
-                    "Translate to ${req.tgt.displayName}. Reply with the translation only."
+                    // One text per call: the shape that cannot misalign, for a model whose line count did not come back.
+                    for (item in req.items) {
+                        val line = plainCall(system, item.text, ONE_LINE_TOKENS)
+                        TranslationGuard.refusal(line, item.text, req.tgt)?.let { why ->
+                            throw GuardRefusal("$why (${item.text.take(40)}...)")
+                        }
+                        out += TranslatedItem(item.i, line.trim())
+                    }
                 }
+            }
+            TranslationContract.PLAIN_INSTRUCTION -> {
+                val system = "Translate to ${req.tgt.displayName}. Reply with the translation only."
                 for (item in req.items) {
                     val reply = plainCall(system, item.text, ONE_LINE_TOKENS)
                     TranslationGuard.refusal(reply, item.text, req.tgt)?.let { why ->
