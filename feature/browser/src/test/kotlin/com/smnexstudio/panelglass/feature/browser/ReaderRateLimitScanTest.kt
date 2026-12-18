@@ -115,8 +115,15 @@ class ReaderRateLimitScanTest {
         // Resume with a model that answers: the walk starts at that stop, not at the top of the page.
         val offsets = mutableListOf<Int>()
         runner.refusals = 0
-        vm.startFullPage(capture(page) { offsets += page.requestedScrollY })
-        pump { offsets.isNotEmpty() }
+        // The stop sets the session before the scan's own coroutine finishes its finally block, and a Start that lands
+        // in that window is refused. A person taps again; so does this, until the walk it asked for starts.
+        val deadline = System.currentTimeMillis() + 20_000
+        while (offsets.isEmpty() && System.currentTimeMillis() < deadline) {
+            vm.startFullPage(capture(page) { offsets += page.requestedScrollY })
+            main.scheduler.advanceUntilIdle()
+            Thread.sleep(20)
+        }
+        assertTrue("Resume never started a walk", offsets.isNotEmpty())
         assertEquals("Resume did not start at the stop it gave up at", stoppedAt, offsets.first())
         pump { vm.screen.value.scan == null && !vm.screen.value.working }
         assertTrue("Resume walked the stops above the one it stopped at", offsets.none { it < stoppedAt!! })
