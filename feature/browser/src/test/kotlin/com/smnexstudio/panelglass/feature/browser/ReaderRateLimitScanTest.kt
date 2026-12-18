@@ -183,11 +183,19 @@ class ReaderRateLimitScanTest {
         }
     }
 
+    /**
+     * Runs the reader's own coroutines until [until] holds.
+     *
+     * The clock is moved as well as drained: a scan that is waiting out a rate limit sits on a delay, and draining the
+     * scheduler alone leaves it sitting there for the whole deadline. This is the same hand-advance the test above uses
+     * to read the bar while it is waiting.
+     */
     private fun pump(until: () -> Boolean) {
         val deadline = System.currentTimeMillis() + 5 * 60_000
         while (!until()) {
             check(System.currentTimeMillis() < deadline) { "the reader did not get there in five minutes" }
             main.scheduler.advanceUntilIdle()
+            main.scheduler.advanceTimeBy(1_000)
             Thread.sleep(1)
         }
     }
