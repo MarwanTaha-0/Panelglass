@@ -909,6 +909,23 @@ private fun StudioPage(vm: SettingsViewModel, onBack: (() -> Unit)?, onManageFon
                 )
             }
             CardDivider()
+            // How often that pause comes: five pages and a second is one breather instead of five. The row keeps its
+            // place while the pause is off, because it is the pause's own spacing rather than a second feature.
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Text(stringResource(UiR.string.set_page_gap_every), style = MaterialTheme.typography.bodyLarge, color = Tokens.Ink)
+                Spacer(Modifier.height(10.dp))
+                // One page to five hundred: the same pair of controls, and the number he types is the one that counts.
+                NumberRow(
+                    value = s.studioPageGapPages,
+                    range = STUDIO_PAGE_GAP_PAGES,
+                    onChange = { vm.setStudioPageGapPages(it) },
+                )
+                Text(
+                    stringResource(UiR.string.set_page_gap_every_note),
+                    style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(top = 10.dp),
+                )
+            }
+            CardDivider()
             // The provider's own limit, which no pause between pages answers: a batch is 40 calls a minute and more, so
             // this is the one that keeps the requests under a ceiling the provider set. Off unless he asks for it.
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
@@ -931,23 +948,6 @@ private fun StudioPage(vm: SettingsViewModel, onBack: (() -> Unit)?, onManageFon
                         onChange = { vm.setRateLimitPerMinute(it) },
                     )
                 }
-            }
-            CardDivider()
-            // How often that pause comes: five pages and a second is one breather instead of five. The row keeps its
-            // place while the pause is off, because it is the pause's own spacing rather than a second feature.
-            Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                Text(stringResource(UiR.string.set_page_gap_every), style = MaterialTheme.typography.bodyLarge, color = Tokens.Ink)
-                Spacer(Modifier.height(10.dp))
-                // One page to five hundred: the same pair of controls, and the number he types is the one that counts.
-                NumberRow(
-                    value = s.studioPageGapPages,
-                    range = STUDIO_PAGE_GAP_PAGES,
-                    onChange = { vm.setStudioPageGapPages(it) },
-                )
-                Text(
-                    stringResource(UiR.string.set_page_gap_every_note),
-                    style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(top = 10.dp),
-                )
             }
         }
 

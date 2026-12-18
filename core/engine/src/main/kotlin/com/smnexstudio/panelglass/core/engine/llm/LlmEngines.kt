@@ -75,7 +75,7 @@ class GeminiEngine @Inject constructor(support: HttpEngineSupport, keys: SecureK
             try {
                 val resp = try {
                     support.post(
-                        id, "$baseUrl/models/$model:generateContent",
+                        id, "$baseUrl/${addressed(model)}:generateContent",
                         mapOf("x-goog-api-key" to c.key, "Content-Type" to "application/json"), body(model, level, system, turns, maxOutputTokens),
                     )
                 } finally {
@@ -157,15 +157,30 @@ class GeminiEngine @Inject constructor(support: HttpEngineSupport, keys: SecureK
         return GeminiModelAdvice.ordered(sorted)
     }
 
+    /** A model as the path addresses it: the prefix is the request's to build, and one already there is not doubled. */
+    private fun addressed(model: String): String =
+        if (model.startsWith(com.smnexstudio.panelglass.core.model.MODELS_PREFIX)) model else "models/$model"
+
     private suspend fun fetchModels(apiKey: String): List<Pair<String, String>> {
         val list = support.get(id, "$baseUrl/models?pageSize=1000", mapOf("x-goog-api-key" to apiKey))
         return parseModels(list).also { found -> listedIds = found.map { it.first }.toSet() }
     }
 
-    private fun parseModels(list: JsonElement): List<Pair<String, String>> =
-        runCatching { list.jsonObject["models"]!!.jsonArray }.getOrNull().orEmpty().mapNotNull { m ->
+    private fun parseModels(list: JsonElement): List<Pair<String, String>> {
+        val rows = runCatching { list.jsonObject["models"]!!.jsonArray }.getOrNull().orEmpty().toList()
+        val raw = rows.mapNotNull { m -> m.objOrEmpty()["name"]?.jsonPrimitive?.content?.trim()?.takeIf { it.isNotEmpty() } }
+        // Per list, never per id: Gemini's own list puts "models/" in front of every name, so the list is read without
+        // it; a name that does not carry it leaves every name as it came. The interior of an id is never edited.
+        val allPrefixed = com.smnexstudio.panelglass.core.model.listIsPrefixed(raw)
+        return parseModels(rows, allPrefixed)
+    }
+
+    private fun parseModels(rows: List<JsonElement>, allPrefixed: Boolean): List<Pair<String, String>> =
+        rows.mapNotNull { m ->
             val o = m.objOrEmpty()
-            val name = o["name"]?.jsonPrimitive?.content?.removePrefix("models/") ?: return@mapNotNull null
+            val name = o["name"]?.jsonPrimitive?.content?.trim()
+                ?.let { com.smnexstudio.panelglass.core.model.shownModelId(it, allPrefixed) }
+                ?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             val methods = runCatching { o["supportedGenerationMethods"]!!.jsonArray.map { it.jsonPrimitive.content } }.getOrNull()
             if (methods != null && "generateContent" !in methods) return@mapNotNull null
             name to (o["displayName"]?.jsonPrimitive?.content ?: name)

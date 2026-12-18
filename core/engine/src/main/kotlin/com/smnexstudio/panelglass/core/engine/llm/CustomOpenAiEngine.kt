@@ -4,6 +4,8 @@ import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.secure.SecureKeyStore
 import com.smnexstudio.panelglass.core.engine.http.HttpEngineSupport
 import com.smnexstudio.panelglass.core.model.ModelChoice
+import com.smnexstudio.panelglass.core.model.listIsPrefixed
+import com.smnexstudio.panelglass.core.model.shownModelId
 import com.smnexstudio.panelglass.core.model.CustomEndpoint
 import com.smnexstudio.panelglass.core.model.CustomProvider
 import com.smnexstudio.panelglass.core.model.EngineException
@@ -120,14 +122,18 @@ class CustomOpenAiEngine @Inject constructor(
         )
         val data = reply.at("data") as? JsonArray
             ?: throw EngineException(EngineFailure.Unavailable(id, "This server has no model list"))
-        // Gemini's OpenAI-compatible list answers "models/gemini-3.6-flash" while the field and the saved value carry
-        // "gemini-3.6-flash". The prefix is the server's addressing, not part of the name, so it is dropped here and
-        // put back once, if ever, where a request needs it.
-        return data.mapNotNull { row ->
-            val id = row.at("id")?.asString()?.trim()?.removePrefix("models/")?.takeIf { it.isNotEmpty() }
-                ?: return@mapNotNull null
-            // Anthropic's list is the models the key can call: nothing there is marked as unable to chat.
-            ModelChoice(id, id, if (anthropic) true else chatVerdict(row))
+        // The prefix is decided per list, never per id. Gemini's OpenAI-compatible list answers "models/gemini-3.6-flash"
+        // and every one of them carries it, so the whole list is shown without it; a vendor list (nvidia/..., google/...)
+        // carries no such prefix on any id, so every id is shown exactly as returned. One id without it, and the list is
+        // shown untouched: an id's interior is never edited, and what is shown is what a request sends.
+        val rows = data.mapNotNull { row ->
+            val id = row.at("id")?.asString()?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            id to row
+        }
+        val allPrefixed = listIsPrefixed(rows.map { it.first })
+        return rows.mapNotNull { (id, row) ->
+            val shown = shownModelId(id, allPrefixed)
+            ModelChoice(shown, shown, if (anthropic) true else chatVerdict(row))
         }.distinctBy { it.id }.sortedBy { it.id }.take(MAX_LISTED)
     }
 
@@ -158,9 +164,9 @@ class CustomOpenAiEngine @Inject constructor(
     }
 
     override suspend fun complete(c: Credential, system: String, turns: List<Turn>, maxOutputTokens: Int): String {
-        // A saved id that still carries the server's prefix is used as the bare id: the request must never end up with
-        // "models/models/..." or with a name the server does not know.
-        val model = c.model.ifBlank { settings.current().modelFor(id) }.trim().removePrefix("models/")
+        // The id is sent exactly as it was parsed from the list - the request never edits one. Where a path needs the
+        // server's addressing prefix, the request builds it and never doubles one that is already there.
+        val model = c.model.ifBlank { settings.current().modelFor(id) }.trim()
         if (model.isBlank()) throw EngineException(EngineFailure.Unavailable(id, "No model configured"))
         val base = CustomEndpoint.normalize(c.baseUrl, allowHttpForTests) ?: baseUrl(settings.current())
             ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))

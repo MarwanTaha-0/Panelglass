@@ -57,18 +57,55 @@ class CustomVendorIdTest {
         return CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
     }
 
+    /**
+     * A mixed list is shown exactly as the server wrote it: one id without the prefix, and no id is edited.
+     *
+     * The prefix is decided per list and never per id, so "models/gemini-3.6-flash" keeps its prefix here - the list
+     * around it is a vendor list, and editing that one id would make the shown id differ from the sent one.
+     */
     @Test
-    fun theListHandsBackEveryVendorIdExactlyAsTheServerWroteIt() = runBlocking {
+    fun aMixedListIsShownExactlyAsTheServerWroteIt() = runBlocking {
         val body = """{"data":[${vendorIds.joinToString(",") { """{"id":"$it","object":"model"}""" }}]}"""
         server.enqueue(MockResponse().setBody(body))
         val ids = engine().listModels(CustomAiEntry("c1", server.url("/v1").toString(), "x", 1), "nvapi-test").map { it.id }
-        assertEquals(
-            vendorIds.map { it.removePrefix("models/") }.toSet(),
-            ids.toSet(),
-            "the list did not hand the ids back as the server wrote them",
-        )
-        // The one exception, and it is Gemini's addressing rather than a vendor path.
-        assertTrue("gemini-3.6-flash" in ids, "models/gemini-3.6-flash kept a prefix the request must not carry")
+        assertEquals(vendorIds.toSet(), ids.toSet(), "a mixed list was edited; it must be shown as it came")
+    }
+
+    /** A list where every id carries the prefix is shown without it - and every id, not the ones that happen to. */
+    @Test
+    fun aPrefixedListIsShownWithoutItsPrefix() = runBlocking {
+        val prefixed = listOf("models/gemini-3.6-flash", "models/gemma-4-26b-a4b-it")
+        val body = """{"data":[${prefixed.joinToString(",") { """{"id":"$it","object":"model"}""" }}]}"""
+        server.enqueue(MockResponse().setBody(body))
+        val ids = engine().listModels(CustomAiEntry("c1", server.url("/v1").toString(), "x", 1), "nvapi-test").map { it.id }
+        assertEquals(setOf("gemini-3.6-flash", "gemma-4-26b-a4b-it"), ids.toSet())
+    }
+
+    /** And a vendor list is untouched, prefix or not. */
+    @Test
+    fun aVendorListIsShownExactlyAsTheServerWroteIt() = runBlocking {
+        val vendor = listOf("nvidia/llama-3.1-nemoguard-8b-topic-control", "google/gemma-3-12b-it")
+        val body = """{"data":[${vendor.joinToString(",") { """{"id":"$it","object":"model"}""" }}]}"""
+        server.enqueue(MockResponse().setBody(body))
+        val ids = engine().listModels(CustomAiEntry("c1", server.url("/v1").toString(), "x", 1), "nvapi-test").map { it.id }
+        assertEquals(vendor.toSet(), ids.toSet())
+    }
+
+    /** The request sends what the list showed: a bare id from a prefixed list, untouched. */
+    @Test
+    fun theRequestSendsTheIdTheListShowed() = runBlocking {
+        val prefixed = listOf("models/gemini-3.6-flash")
+        val body = """{"data":[${prefixed.joinToString(",") { """{"id":"$it","object":"model"}""" }}]}"""
+        server.enqueue(MockResponse().setBody(body))
+        val e = engine()
+        val shown = e.listModels(CustomAiEntry("c1", server.url("/v1").toString(), "x", 1), "nvapi-test").single().id
+        // The list's own request is taken first, so the next one read is the translation's.
+        server.takeRequest()
+        settings.setCustomKeys(listOf(CustomAiEntry("c1", server.url("/v1").toString(), shown, 1)))
+        server.enqueue(MockResponse().setBody(ok))
+        e.translate(req)
+        val sent = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        assertEquals(shown, sent["model"]!!.jsonPrimitive.content)
     }
 
     @Test

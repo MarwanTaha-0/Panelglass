@@ -98,7 +98,7 @@ val STUDIO_PAGE_GAP_SECONDS = 0..180
 val STUDIO_PAGE_GAP_PAGES = 1..500
 
 /** The calls a minute the per-minute limit may be set to: below 5 is slower than any provider needs, above 600 is off. */
-val RATE_LIMIT_PER_MINUTE = 5..600
+val RATE_LIMIT_PER_MINUTE = 5..100
 
 /** The stored words each verdict family writes; a write replaces only its own. */
 private val IDENTITY_VERDICT_WORDS = setOf("pass", "fail", "nofetch")
