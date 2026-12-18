@@ -72,9 +72,12 @@ class CustomThinkingOffTest {
         // DeepSeek's own endpoint documents a toggle, not an effort level.
         assertEquals("thinking", engine.thinkingOff(CustomProvider.DEEPSEEK, anthropic = false)?.first)
         assertEquals("disabled", engine.thinkingOff(CustomProvider.DEEPSEEK, anthropic = false)?.second?.jsonObject?.get("type")?.jsonPrimitive?.content)
-        // Gemini's compatible endpoint takes the OpenAI effort field, and only its 2.5 models can be turned off.
-        assertEquals("reasoning_effort", engine.thinkingOff(CustomProvider.GEMINI, anthropic = false)?.first)
-        assertEquals("none", engine.thinkingOff(CustomProvider.GEMINI, anthropic = false)?.second?.jsonPrimitive?.content)
+        // Gemini's compatible endpoint takes the OpenAI effort field, and only its 2.5 models can be turned off - so the
+        // answer is by model, and a call with no model to read is sent no thinking field at all rather than a guess.
+        assertEquals(null, engine.thinkingOff(CustomProvider.GEMINI, anthropic = false), "an unknown Gemini id gets no field")
+        assertEquals("reasoning_effort", engine.thinkingOff(CustomProvider.GEMINI, anthropic = false, model = "gemini-2.5-flash")?.first)
+        assertEquals("none", engine.thinkingOff(CustomProvider.GEMINI, anthropic = false, model = "gemini-2.5-flash")?.second?.jsonPrimitive?.content)
+        assertEquals("low", engine.thinkingOff(CustomProvider.GEMINI, anthropic = false, model = "gemini-3.8-flash")?.second?.jsonPrimitive?.content)
         // A server he typed: the measured field, which is the one that gave a clean answer on both models that think.
         assertEquals("reasoning_effort", engine.thinkingOff(CustomProvider.CUSTOM, anthropic = false)?.first)
         assertEquals("none", engine.thinkingOff(CustomProvider.CUSTOM, anthropic = false)?.second?.jsonPrimitive?.content)
