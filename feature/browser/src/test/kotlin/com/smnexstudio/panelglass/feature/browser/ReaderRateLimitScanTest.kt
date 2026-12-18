@@ -96,7 +96,19 @@ class ReaderRateLimitScanTest {
 
         var captures = 0
         vm.startFullPage(capture(page) { captures++ })
-        pump { vm.screen.value.scan == null && !vm.screen.value.working && vm.screen.value.failure != null }
+        // Named, not bare: if this stop never settles, the failure says which of the three conditions is missing and
+        // what the screen held while it waited.
+        val settledBy = System.currentTimeMillis() + 5 * 60_000
+        while (!(vm.screen.value.scan == null && !vm.screen.value.working && vm.screen.value.failure != null)) {
+            check(System.currentTimeMillis() < settledBy) {
+                "the scan never settled on its stop: scan=${vm.screen.value.scan} working=${vm.screen.value.working} " +
+                    "failure=${vm.screen.value.failure} wait=${vm.screen.value.wait} error=${vm.screen.value.error} " +
+                    "calls=${runner.calls} captures=$captures"
+            }
+            main.scheduler.advanceUntilIdle()
+            main.scheduler.advanceTimeBy(1_000)
+            Thread.sleep(1)
+        }
 
         val failure = vm.screen.value.failure
         assertTrue("the scan did not stop on the rate limit: $failure", failure is EngineFailure.RateLimited)
