@@ -184,13 +184,33 @@ internal val FAMILIES_THAT_CANNOT_CHAT = listOf(
 private const val SMALL_MODEL_BILLIONS = 2.0
 
 /**
+ * One model in the list: the id in bold, the provider's own name under it when it says something else, and a note when
+ * the model cannot serve chat completions. Its own function so a capture renders exactly what the list renders.
+ */
+@Composable
+fun ModelChoiceText(choice: ModelChoice) {
+    Column {
+        Text(choice.id, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 13.sp, color = Tokens.Ink)
+        if (choice.name != choice.id) Text(
+            choice.name, fontFamily = Jakarta, fontSize = 11.sp, color = Tokens.MutedText,
+        )
+        // Every model the server lists is here, in its own order. One that cannot serve chat completions is marked and
+        // still selectable: he may want to try it.
+        if (!canChat(choice)) Text(
+            stringResource(R.string.key_model_not_for_chat), fontFamily = Jakarta,
+            fontSize = 10.sp, color = Tokens.InkFaint,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+/**
  * The key sheet's card, without the window around it.
  *
  * Drawn on its own for the same reason [StickerCard] is: a dialog is a window of its own, and a capture taken in a test
  * reaches only the activity's window, so a frame of the dialog itself came out blank. [ApiKeyDialog] is the window.
  */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
 fun ApiKeyCard(
     engine: EngineId,
     hasKey: Boolean,
@@ -311,20 +331,7 @@ fun ApiKeyCard(
                         // The names are smaller than the field's own text and sit further apart, so a long list reads
                         // as a list of names rather than a block: a bigger gap between rows and a smaller line inside.
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
-                        text = {
-                            Column {
-                                Text(choice.id, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 13.sp, color = Tokens.Ink)
-                                if (choice.name != choice.id) Text(
-                                    choice.name, fontFamily = Jakarta, fontSize = 11.sp, color = Tokens.MutedText,
-                                )
-                                // Every model the server lists is here, in its own order. One that cannot serve chat
-                                // completions is marked and still selectable: he may want to try it.
-                                if (!canChat(choice)) Text(
-                                    stringResource(R.string.key_model_not_for_chat), fontFamily = Jakarta,
-                                    fontSize = 10.sp, color = Tokens.InkFaint,
-                                )
-                            }
-                        },
+                        text = { ModelChoiceText(choice) },
                         onClick = { model = choice.id; menuOpen = false },
                     )
                 }
