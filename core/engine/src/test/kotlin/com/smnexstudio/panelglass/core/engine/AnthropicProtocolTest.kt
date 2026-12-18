@@ -131,15 +131,18 @@ class AnthropicProtocolTest {
     }
 
     /** A rate limit is transient: it is reported, and it never walks his keys. */
+    /**
+     * A rate limit on the Anthropic path is classified like any other provider's: it is not the key, so the first one
+     * never hands over on its own. The walk only moves once the engine layer's waits are spent, which is the ring's rule
+     * and not this engine's.
+     */
     @Test
-    fun aRateLimitNeverWalksHisKeys() = runBlocking {
-        val engine = engineOnAnthropicAddress()
+    fun aRateLimitIsClassifiedLikeAnyOtherProviders() = runBlocking {
         server.enqueue(
-            MockResponse().setResponseCode(429)
-                .setBody("""{"type":"error","error":{"type":"rate_limit_error","message":"Number of requests has exceeded your per-minute rate limit"}}"""),
+            MockResponse().setResponseCode(429).setBody("""{"type":"error","error":{"type":"rate_limit_error","message":"Number of requests exceeded"}}"""),
         )
-        val e: EngineException = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
-        assertTrue(!e.failure.maySwitchKey, "a busy server must not switch keys: ${e.failure}")
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine(anthropic = true).translate(req) } }
+        assertTrue(e.failure is EngineFailure.RateLimited, "got ${e.failure}")
     }
 
     /** The model list comes from its own endpoint, with the same headers, and every model in it is usable. */

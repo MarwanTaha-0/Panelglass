@@ -41,6 +41,80 @@ class CustomKeyRingTest {
 
     private val ok = """{"choices":[{"message":{"content":"[{\"i\":0,\"text\":\"Hello\"},{\"i\":1,\"text\":\"Thanks\"}]"}}]}"""
 
+    /**
+     * A rate limit that outlived its waits hands over: the engine layer waited the provider's number and tried that key
+     * again, so the refusal arriving here is the end of that key's attempts, not the first 429 of the call. With
+     * auto-switch on the next key in his order translates the page, and his order is untouched.
+     */
+    @Test
+    fun aRateLimitThatOutlivedItsWaitsHandsOverToTheNextKey() = runBlocking {
+        val engine = threeKeys()
+        settings.setAutoSwitchCustomKeys(true)
+        server.enqueue(MockResponse().setResponseCode(429).setBody("""{"error":{"message":"Rate limit reached for requests"}}"""))
+        server.enqueue(MockResponse().setBody(ok))
+
+        val out = engine.translate(req)
+
+        assertEquals(listOf("Hello", "Thanks"), out.sortedBy { it.i }.map { it.text })
+        // The second key translated it, and the selection is the one that answered.
+        assertEquals("c2", settings.current().customKeyInUse()?.id)
+        // Nothing was rearranged: his order is exactly as he set it.
+        assertEquals(listOf("c1", "c2", "c3"), settings.current().customKeys.map { it.id })
+        assertEquals(listOf("m-one", "m-two", "m-three"), settings.current().customKeys.map { it.model })
+    }
+
+    /** The same refusal with auto-switch off: it stops on that key and nothing moves. */
+    @Test
+    fun aRateLimitWithAutoSwitchOffStopsWithoutMoving() = runBlocking {
+        val engine = threeKeys()
+        settings.setAutoSwitchCustomKeys(false)
+        // A selection he made himself, so "nothing moved" is about his pointer and not about the head of the order.
+        settings.setCustomSelectedKey("c2")
+        server.enqueue(MockResponse().setResponseCode(429).setBody("""{"error":{"message":"Rate limit reached for requests"}}"""))
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+        assertTrue(e.failure is EngineFailure.RateLimited, "got ${e.failure}")
+        assertEquals(1, server.requestCount)
+        assertEquals("c2", settings.current().customKeyInUse()?.id, "the selection moved with auto-switch off")
+        assertEquals(listOf("c1", "c2", "c3"), settings.current().customKeys.map { it.id })
+    }
+
+    /** Every key rate limited: the walk ends carrying each key's own reason, and the order is still his. */
+    @Test
+    fun everyKeyRateLimitedEndsTheWalkWithEachReason() = runBlocking {
+        val engine = threeKeys()
+        settings.setAutoSwitchCustomKeys(true)
+        repeat(3) {
+            server.enqueue(MockResponse().setResponseCode(429).setBody("""{"error":{"message":"Rate limit reached for requests"}}"""))
+        }
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+        val failure = e.failure
+        assertTrue(failure is EngineFailure.CustomKeysExhausted, "got $failure")
+        val keys = (failure as EngineFailure.CustomKeysExhausted).keys
+        assertEquals(3, keys.size)
+        assertTrue(keys.all { it.failure is EngineFailure.RateLimited }, "not every reason was the rate limit: $keys")
+        assertEquals(listOf("c1", "c2", "c3"), settings.current().customKeys.map { it.id })
+    }
+
+    /** A 429 whose body says the quota is spent is still a quota: it switches at once, without waiting anything. */
+    @Test
+    fun aQuotaWorded429SwitchesAtOnce() = runBlocking {
+        val engine = threeKeys()
+        settings.setAutoSwitchCustomKeys(true)
+        server.enqueue(
+            MockResponse().setResponseCode(429)
+                .setBody("""{"error":{"message":"You exceeded your current quota, please check your plan and billing details"}}"""),
+        )
+        server.enqueue(MockResponse().setBody(ok))
+
+        val out = engine.translate(req)
+
+        assertEquals(listOf("Hello", "Thanks"), out.sortedBy { it.i }.map { it.text })
+        assertEquals("c2", settings.current().customKeyInUse()?.id)
+        assertEquals(listOf("c1", "c2", "c3"), settings.current().customKeys.map { it.id })
+    }
+
     @BeforeEach fun start() { server = MockWebServer(); server.start() }
     @AfterEach fun stop() { server.shutdown() }
 

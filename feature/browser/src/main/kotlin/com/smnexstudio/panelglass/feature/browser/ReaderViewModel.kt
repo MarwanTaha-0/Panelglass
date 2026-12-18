@@ -2237,9 +2237,11 @@ class ReaderViewModel @Inject constructor(
      */
     private suspend fun runScan(run: ScanRun) {
         scanning = true
-        // The scan takes a rate limit's wait itself: it is the one caller that can count it down in the bar and keep
-        // Stop live, where the engine layer would sit on the request in silence.
-        pipeline.rateLimitWaits = false
+        // The engine layer does the waiting; the bar is told how long, so a long wait is not a silent stall. Stop and
+        // Cancel scan stay live throughout, because the wait is a plain cancellable delay.
+        pipeline.onEngineWait = { failure, ms ->
+            if (failure is EngineFailure.RateLimited) showWait(ms)
+        }
         withContext(Dispatchers.Main) { web?.keepScreenOn = true }
         run.startY = withContext(Dispatchers.Main) { web?.scrollY ?: 0 }
         var gaps = 0
@@ -2276,7 +2278,7 @@ class ReaderViewModel @Inject constructor(
                 if (PageScanPlan.endsScan(f)) return
                 // A rate limit that outlived its waits stops the scan where it is and says so, with Resume in the bar to
                 // carry on from this spot: the alternative was finishing with untranslated patches and no explanation.
-                if (f is EngineFailure.RateLimited) {
+                if (f != null && (f is EngineFailure.RateLimited || f.isRateLimitExhausted())) {
                     _screen.update {
                         it.copy(
                             scan = null, working = false, wait = null, failure = f,
@@ -2310,7 +2312,7 @@ class ReaderViewModel @Inject constructor(
             }
         } finally {
             scanning = false
-            pipeline.rateLimitWaits = true
+            pipeline.onEngineWait = null
             withContext(NonCancellable) {
                 withContext(Dispatchers.Main) { web?.keepScreenOn = false }
                 _screen.update { it.copy(scan = null, working = false, wait = null) }
@@ -2325,6 +2327,14 @@ class ReaderViewModel @Inject constructor(
      * One stop of the scan: capture and translate what is on screen. A capture that did not come back (the app is
      * not on screen) and a transient failure are both tried again; the rest is left to the caller.
      */
+    /**
+     * Whether a failure is the whole order saying "not now": every key refused with a rate limit, so the scan has
+     * nothing left to try and says so instead of moving on.
+     */
+    private fun EngineFailure?.isRateLimitExhausted(): Boolean =
+        this is EngineFailure.CustomKeysExhausted && keys.isNotEmpty() &&
+            keys.all { it.failure is EngineFailure.RateLimited }
+
     /** The bar's wait line, in whole seconds rounded up so it never says 0 while it is still waiting. */
     private fun showWait(ms: Long) {
         val seconds = ((ms + 999L) / 1000L).toInt()
@@ -2338,18 +2348,18 @@ class ReaderViewModel @Inject constructor(
         var tries = 0
         while (!o.captured && tries < 2) { delay(1_000L); o = translateViewportOnce(false); tries++ }
         tries = 0
-        // A stop that failed for a passing reason is tried again, and a rate limit is waited out first for the number
-        // the provider gave: asking the same key again after two seconds is what the cap used to do, and it was the
-        // scan hammering a key that had just said no. The wait is shown, so a long one is not a silent stall.
+        // A stop that failed for a passing reason is tried again. A rate limit has already been waited out by the engine
+        // layer for the number the provider gave, so the stop is tried again at once; the bar showed that wait while it
+        // was being taken.
         while (PageScanPlan.isTransient(o.failure) && tries < SCAN_TRANSIENT_TRIES) {
             val f = o.failure ?: break
             val wait = PageScanPlan.retryWaitMs(f, tries + 1)
-            if (f is EngineFailure.RateLimited) showWait(wait)
-            delay(wait)
+            if (wait > 0) delay(wait)
             clearWait()
             o = translateViewportOnce(false)
             tries++
         }
+        clearWait()
         if (o.captured && o.failure == null && o.pending > 0) {
             // Images were still downloading: wait for them (bounded), then capture the same place again (the
             // bubbles already patched are skipped).

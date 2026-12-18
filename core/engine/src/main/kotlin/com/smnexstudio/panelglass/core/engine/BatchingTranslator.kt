@@ -83,12 +83,6 @@ class BatchingTranslator @Inject constructor(
      */
     @Volatile var onWait: ((EngineFailure, Long) -> Unit)? = null
 
-    /**
-     * Whether a rate limit's wait is taken here. A reader scanning a page takes it itself, so the bar can count it down
-     * and Stop stays live; the call then comes back at once with the refusal and the scan decides what happens next.
-     */
-    @Volatile var rateLimitWaits: Boolean = true
-
     private class Pending(
         val item: RegionItem, val crop: Bitmap?, val src: Lang, val tgt: Lang, val glossary: Map<String, String>, val context: List<ContextPair>,
         /** The engine reads [crop] itself; [item] has no text. */
@@ -291,8 +285,7 @@ class BatchingTranslator @Inject constructor(
                 throw e
             } catch (e: EngineException) {
                 val failure = e.failure
-                val wait = if (failure is EngineFailure.RateLimited && !rateLimitWaits) null
-                else EngineRetry.delayFor(failure, ++attempt)
+                val wait = EngineRetry.delayFor(failure, ++attempt)
                 if (wait != null) {
                     onWait?.invoke(failure, wait)
                     delay(wait)

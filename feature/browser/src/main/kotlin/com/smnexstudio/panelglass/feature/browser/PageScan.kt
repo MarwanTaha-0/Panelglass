@@ -111,7 +111,9 @@ object PageScanPlan {
      * asked for, capped at the one ceiling the engine layer also uses; anything else waits the scan's own short backoff.
      */
     fun retryWaitMs(f: EngineFailure, attempt: Int): Long = when (f) {
-        is EngineFailure.RateLimited -> minOf(f.retryAfterMs, com.smnexstudio.panelglass.core.engine.EngineRetry.MAX_RATE_LIMIT_DELAY_MS)
+        // The engine layer already waited what the provider asked before it handed the refusal back, so the scan tries
+        // the stop again at once rather than waiting a second time for the same number.
+        is EngineFailure.RateLimited -> 0L
         else -> 2_000L * attempt
     }
 }
