@@ -228,6 +228,14 @@ data class Settings(
      * server again only when he taps Refresh. A cache, never a source of truth.
      */
     val customModels: Map<String, List<String>> = emptyMap(),
+    /**
+     * What each entry's own model list said about thinking, per model id, as the provider documented it: "off",
+     * "reduce:<effort>" or "default". Written only by the explicit model-list refresh, and empty whenever the provider
+     * said nothing this app understood - which is the ordinary case, and leaves every rule exactly as it was.
+     */
+    val customThinkingCaps: Map<String, Map<String, String>> = emptyMap(),
+    /** When [customThinkingCaps] was written for an entry: the facts expire rather than being trusted for ever. */
+    val customThinkingCapsAt: Map<String, Long> = emptyMap(),
 ) {
     /** The Custom AI entry the app translates with: the selected one, else the head of his order. */
     fun customKeyInUse(): CustomAiEntry? =

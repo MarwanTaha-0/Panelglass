@@ -87,6 +87,12 @@ private val ENGINE_SPLIT_DONE = booleanPreferencesKey("engineSplitDone")
 private val CUSTOM_KEYS_MIGRATED = booleanPreferencesKey("customKeysMigrated")
 private val CUSTOM_MODEL_LISTS = stringPreferencesKey("customModelLists")
 
+/** The capability map is plain JSON too: a map of entry id to model id to a short token. */
+private val customThinkingCapsJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
+/** How long a model list's capability facts are trusted before they are read as absent: a week. */
+internal const val THINKING_CAPS_TTL_MS = 7L * 24 * 60 * 60 * 1000
+
 /** The pauses between two pages of a batch that Settings › Studio offers, in seconds; 0 is off. */
 val STUDIO_PAGE_GAP_SECONDS = 0..180
 
@@ -223,6 +229,9 @@ class SettingsRepository @Inject constructor(
         /** His own OpenAI-compatible servers, in his order, as JSON: the "Custom AI" engine's entries. */
         val customKeys = reg(stringPreferencesKey("customKeys"))
         val customModelLists = reg(stringPreferencesKey("customModelLists"))
+        /** What each entry's model list said about thinking, per model id, and when it was read. */
+        val customThinkingCaps = reg(stringPreferencesKey("customThinkingCaps"))
+        val customThinkingCapsAt = reg(stringPreferencesKey("customThinkingCapsAt"))
         /** Which entry the app translates with; absent means the head of the order. */
         val customSelectedId = reg(stringPreferencesKey("customSelectedId"))
         /** Whether a key that fails hands over to the next one in his order. */
@@ -301,6 +310,8 @@ class SettingsRepository @Inject constructor(
             customBaseUrl = p[K.customBaseUrl] ?: d.customBaseUrl,
             customKeys = customKeysOf(p[K.customKeys]),
             customModels = customModelsOf(p[K.customModelLists]),
+            customThinkingCaps = customThinkingCapsOf(p[K.customThinkingCaps]),
+            customThinkingCapsAt = customThinkingCapsAtOf(p[K.customThinkingCapsAt]),
             customSelectedId = p[K.customSelectedId]?.takeIf { it.isNotBlank() },
             autoSwitchCustomKeys = p[K.autoSwitchCustom] ?: d.autoSwitchCustomKeys,
         )
@@ -311,6 +322,16 @@ class SettingsRepository @Inject constructor(
      * not take the app down, and the engine falls back to the single address an older version left behind.
      */
     /** The last model list each entry answered with; a value this version cannot read is no list, never a crash. */
+    private fun customThinkingCapsOf(raw: String?): Map<String, Map<String, String>> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching { customThinkingCapsJson.decodeFromString<Map<String, Map<String, String>>>(raw) }.getOrDefault(emptyMap())
+    }
+
+    private fun customThinkingCapsAtOf(raw: String?): Map<String, Long> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching { customThinkingCapsJson.decodeFromString<Map<String, Long>>(raw) }.getOrDefault(emptyMap())
+    }
+
     private fun customModelsOf(raw: String?): Map<String, List<String>> {
         if (raw.isNullOrBlank()) return emptyMap()
         return runCatching { customModelListsJson.decodeFromString<Map<String, List<String>>>(raw) }
@@ -1001,6 +1022,16 @@ class SettingsRepository @Inject constructor(
             // A list of models belongs to the entry it was fetched for, so an entry that is gone takes its list with it:
             // without this a delete leaves up to five hundred ids per deleted entry in the settings for ever, and the
             // function written for exactly this was never called from anywhere.
+            // A capability fact was read from one route's list: a different address makes every one of them stale, and a
+            // deleted entry takes them with it, like the list they came from.
+            val movedRoute = keptNow.mapNotNull { entry -> before[entry.id]?.takeIf { it.baseUrl != entry.baseUrl }?.id }
+            val caps = customThinkingCapsOf(p[K.customThinkingCaps]).toMutableMap()
+            val capsAt = customThinkingCapsAtOf(p[K.customThinkingCapsAt]).toMutableMap()
+            if (caps.keys.retainAll(keptNow.mapTo(HashSet()) { it.id } - movedRoute.toSet())) {
+                if (caps.isEmpty()) p.remove(K.customThinkingCaps) else p[K.customThinkingCaps] = customThinkingCapsJson.encodeToString(caps)
+            }
+            capsAt.keys.retainAll(keptNow.mapTo(HashSet()) { it.id } - movedRoute.toSet())
+            if (capsAt.isEmpty()) p.remove(K.customThinkingCapsAt) else p[K.customThinkingCapsAt] = customThinkingCapsJson.encodeToString(capsAt)
             val lists = customModelsOf(p[K.customModelLists])
             val orphaned = lists.keys - keptNow.mapTo(HashSet()) { it.id }
             if (orphaned.isNotEmpty()) {
@@ -1028,6 +1059,36 @@ class SettingsRepository @Inject constructor(
             if (models.isEmpty()) all.remove(entryId) else all[entryId] = models.take(CustomAiEntry.MAX_MODELS)
             if (all.isEmpty()) p.remove(K.customModelLists) else p[K.customModelLists] = customModelListsJson.encodeToString(all)
         }
+    }
+
+    /**
+     * Remembers what one entry's model list said about thinking, per model id, and when it was read.
+     *
+     * Written only from a reply the user asked for. An empty map stores nothing, so a provider that said nothing this app
+     * understood leaves the settings exactly as they were - which is what keeps the feature fail-open.
+     */
+    suspend fun setCustomThinkingCaps(entryId: String, caps: Map<String, String>) {
+        if (entryId.isBlank()) return
+        dataStore.edit { p ->
+            val all = customThinkingCapsOf(p[K.customThinkingCaps]).toMutableMap()
+            if (caps.isEmpty()) all.remove(entryId) else all[entryId] = caps.entries.take(CustomAiEntry.MAX_MODELS).associate { it.key to it.value }
+            if (all.isEmpty()) p.remove(K.customThinkingCaps) else p[K.customThinkingCaps] = customThinkingCapsJson.encodeToString(all)
+            val at = customThinkingCapsAtOf(p[K.customThinkingCapsAt]).toMutableMap()
+            if (caps.isEmpty()) at.remove(entryId) else at[entryId] = System.currentTimeMillis()
+            if (at.isEmpty()) p.remove(K.customThinkingCapsAt) else p[K.customThinkingCapsAt] = customThinkingCapsJson.encodeToString(at)
+        }
+    }
+
+    /**
+     * What the entry's own model list said about this model, or null when it said nothing, the fact has expired, or it
+     * is a value this app does not understand. Null means "no better evidence than the rules", never "cannot be off".
+     */
+    suspend fun customThinkingCap(entryId: String, model: String): String? {
+        if (entryId.isBlank()) return null
+        val s = current()
+        val at = s.customThinkingCapsAt[entryId] ?: return null
+        if (System.currentTimeMillis() - at > THINKING_CAPS_TTL_MS) return null
+        return s.customThinkingCaps[entryId]?.get(model)
     }
 
     /** Forgets one entry's list, for a delete: nothing about an entry outlives the entry. */
@@ -1268,6 +1329,8 @@ class SettingsRepository @Inject constructor(
             "bubbleFont" to "the font name from before the Studio's fonts; read only while the reader's font is unset, and it names a font this phone has",
             "prefetchChecks" to "what this phone's pages answered when they were checked for prepare-ahead: evidence, not a preference",
             "customModelLists" to "the last model list each of his own Custom AI servers answered with: a cache the sheet opens on, fetched again on demand and never a source of truth",
+            "customThinkingCaps" to "what those model lists said about turning thinking off, per model: read from the same reply as the list, expired after a week, and never a source of truth",
+            "customThinkingCapsAt" to "when those facts were read, so they can expire; bookkeeping",
             "blockListUpdatedAt" to "when the block lists were last fetched; bookkeeping",
             "automaticPacksDone" to "a one-time first-run flag for the language packs",
             "automaticModelsDone" to "a one-time first-run flag for the models",

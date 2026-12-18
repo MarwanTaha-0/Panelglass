@@ -103,12 +103,48 @@ internal object ThinkingPolicy {
     private fun named(id: String, names: Set<String>): Boolean = id in names
 
     /**
+     * A capability the provider documented for this model, as the route's own request: "off" is a documented disable,
+     * "reduce:<effort>" is the lowest effort it lists, "default" is a model that cannot be turned off at all. Anything
+     * else returns null, and the static rows answer as they always did.
+     */
+    private fun fromCap(provider: CustomProvider, anthropic: Boolean, token: String): ThinkingAsk? = when {
+        token == "default" -> ThinkingAsk(ThinkingState.DEFAULT, emptyList())
+        token == "off" -> when {
+            anthropic -> ThinkingAsk(ThinkingState.DISABLE, listOf(claude("disabled")))
+            provider == CustomProvider.OPENROUTER -> ThinkingAsk(
+                ThinkingState.DISABLE,
+                listOf("reasoning" to buildJsonObject { put("enabled", false) }),
+            )
+            else -> ThinkingAsk(ThinkingState.DISABLE, listOf(off()))
+        }
+        token.startsWith("reduce:") -> {
+            val effort = token.removePrefix("reduce:")
+            when {
+                effort == "between_tools" && anthropic -> ThinkingAsk(ThinkingState.REDUCE, listOf(claude("between_tools")))
+                anthropic -> ThinkingAsk(ThinkingState.REDUCE, listOf(claude("disabled")))
+                provider == CustomProvider.OPENROUTER -> ThinkingAsk(
+                    ThinkingState.REDUCE,
+                    listOf("reasoning" to buildJsonObject { put("effort", effort) }),
+                )
+                else -> ThinkingAsk(ThinkingState.REDUCE, listOf("reasoning_effort" to JsonPrimitive(effort)))
+            }
+        }
+        else -> null
+    }
+
+    /**
      * What to send for a route and a model: a verified row where one exists, and the measured probe ladder everywhere
      * else. A route without a verified row is [UNKNOWN] - not a claim that the model cannot be turned off, and not a
      * reason to send nothing: the ladder is tried and the reply decides.
      */
-    fun ask(provider: CustomProvider, anthropic: Boolean, model: String): ThinkingAsk {
+    fun ask(provider: CustomProvider, anthropic: Boolean, model: String, cap: String? = null): ThinkingAsk {
         val id = model.lowercase()
+        // What the provider itself said about this exact model, read from the model list the user refreshed. It wins over
+        // the static rows, and a value this app does not understand falls through to them rather than being guessed at.
+        if (cap != null) {
+            val documented = fromCap(provider, anthropic, cap)
+            if (documented != null) return documented
+        }
         return when {
             anthropic -> when {
                 // Every documented setting is a 400 on these: thinking is always on, so nothing is sent and the provider

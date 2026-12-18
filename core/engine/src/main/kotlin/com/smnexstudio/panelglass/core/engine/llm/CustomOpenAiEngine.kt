@@ -23,6 +23,7 @@ import com.smnexstudio.panelglass.core.model.TranslatedItem
 import com.smnexstudio.panelglass.core.model.TranslateRequest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -361,11 +362,42 @@ class CustomOpenAiEngine @Inject constructor(
             val id = row.at("id")?.asString()?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             id to row
         }
+        // What the provider says about thinking, per model, from this same reply: the only place it is ever read. A reply
+        // without it writes nothing, so every rule stays exactly as it was.
+        val caps = rows.mapNotNull { (modelId, row) -> capabilityOf(row, anthropic)?.let { modelId to it } }.toMap()
+        runCatching { settings.setCustomThinkingCaps(entry.id, caps) }
         val allPrefixed = listIsPrefixed(rows.map { it.first })
         return rows.mapNotNull { (id, row) ->
             val shown = shownModelId(id, allPrefixed)
             ModelChoice(shown, shown, if (anthropic) true else chatVerdict(row))
         }.distinctBy { it.id }.sortedBy { it.id }.take(MAX_LISTED)
+    }
+
+    /**
+     * What one row of a model list says about turning that model's thinking off, in the provider's own terms.
+     *
+     * Anthropic's Models API carries `capabilities.thinking`: `types.disabled` supported is a documented disable, and
+     * `types.between_tools` alone is its lowest setting. OpenRouter's list carries `reasoning.mandatory` (no off at all),
+     * `supported_efforts` (which may include "none") and a default. Anything else, or a shape this does not recognise,
+     * returns null and nothing is stored.
+     */
+    private fun flag(element: JsonElement?): Boolean = (element as? JsonPrimitive)?.booleanOrNull == true
+
+    internal fun capabilityOf(row: JsonElement, anthropic: Boolean): String? {
+        if (anthropic) {
+            val thinking = row.at("capabilities")?.at("thinking") ?: return null
+            val types = thinking.at("types")
+            if (flag(types?.at("disabled")?.at("supported"))) return "off"
+            if (flag(types?.at("between_tools")?.at("supported"))) return "reduce:between_tools"
+            return null
+        }
+        val reasoning = row.at("reasoning") ?: return null
+        if (flag(reasoning.at("mandatory"))) return "default"
+        val efforts = (reasoning.at("supported_efforts") as? JsonArray)?.mapNotNull { it.asString() }.orEmpty()
+        if (efforts.isEmpty()) return null
+        if ("none" in efforts) return "off"
+        val lowest = EFFORT_ORDER.indexOfFirst { it in efforts }
+        return if (lowest < 0) null else "reduce:${EFFORT_ORDER[lowest]}"
     }
 
     /**
@@ -432,8 +464,8 @@ class CustomOpenAiEngine @Inject constructor(
             c.allowThinking -> emptyList()
             stored == CustomAiEntry.THINKING_REFUSED -> emptyList()
             stored != null -> listOfNotNull(decodeThinking(stored))
-            probing -> thinkingCandidates(provider, anthropic, c.model)
-            else -> listOfNotNull(thinkingOff(provider, anthropic, c.model))
+            probing -> thinkingCandidates(provider, anthropic, c.model, settings.customThinkingCap(c.entryId, c.model))
+            else -> listOfNotNull(thinkingOff(provider, anthropic, c.model, settings.customThinkingCap(c.entryId, c.model)))
         }
         val attempts = buildList {
             for (candidate in candidates) add(Attempt(candidate, withTemperature = true))
@@ -645,7 +677,8 @@ class CustomOpenAiEngine @Inject constructor(
         provider: CustomProvider,
         anthropic: Boolean,
         model: String = "",
-    ): List<Pair<String, JsonElement>> = ThinkingPolicy.ask(provider, anthropic, model).fields
+        cap: String? = null,
+    ): List<Pair<String, JsonElement>> = ThinkingPolicy.ask(provider, anthropic, model, cap).fields
 
     /** The Gemini route's ladder for a model, from the one place every route's controls live. */
     internal fun geminiThinking(model: String): List<Pair<String, JsonElement>> = ThinkingPolicy.gemini(model).fields
@@ -663,8 +696,12 @@ class CustomOpenAiEngine @Inject constructor(
      * The one field a call sends when it has no entry to remember a probe on: the first of its route's own list, which
      * is the shape that route documents for turning thinking off. A server that refuses it is asked again without it.
      */
-    internal fun thinkingOff(provider: CustomProvider, anthropic: Boolean, model: String = ""): Pair<String, JsonElement>? =
-        thinkingCandidates(provider, anthropic, model).firstOrNull()
+    internal fun thinkingOff(
+        provider: CustomProvider,
+        anthropic: Boolean,
+        model: String = "",
+        cap: String? = null,
+    ): Pair<String, JsonElement>? = thinkingCandidates(provider, anthropic, model, cap).firstOrNull()
 
     /**
      * How much of the reply the model spent thinking, when the provider says: OpenRouter and the OpenAI-compatible
@@ -716,3 +753,6 @@ internal const val REASON_NO_SHAPE_WORKED = "contract:no-shape-worked"
 /** The probe's own text: four words that name themselves, so no answer to it can be mistaken for a page's line. */
 internal const val PROBE_TEXT = "Panelglass shape probe: the lamp is on the table."
 internal const val PROBE_IMAGE = "probe"
+
+/** The effort levels a provider's list can name, cheapest first: the lowest one present is the one asked for. */
+internal val EFFORT_ORDER = listOf("minimal", "low", "medium", "high", "xhigh", "max")
