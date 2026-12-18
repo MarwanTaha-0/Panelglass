@@ -984,6 +984,15 @@ class SettingsRepository @Inject constructor(
             }
             val keptNow = settled
             if (keptNow.isEmpty()) p.remove(K.customKeys) else p[K.customKeys] = customKeysJson.encodeToString(keptNow)
+            // A list of models belongs to the entry it was fetched for, so an entry that is gone takes its list with it:
+            // without this a delete leaves up to five hundred ids per deleted entry in the settings for ever, and the
+            // function written for exactly this was never called from anywhere.
+            val lists = customModelsOf(p[K.customModelLists])
+            val orphaned = lists.keys - keptNow.mapTo(HashSet()) { it.id }
+            if (orphaned.isNotEmpty()) {
+                val left = lists - orphaned
+                if (left.isEmpty()) p.remove(K.customModelLists) else p[K.customModelLists] = customModelListsJson.encodeToString(left)
+            }
             val selected = p[K.customSelectedId]
             if (selected != null && keptNow.none { it.id == selected }) p.remove(K.customSelectedId)
             // Whatever the app uses after this write - the entry still selected, or the head - is the one the single

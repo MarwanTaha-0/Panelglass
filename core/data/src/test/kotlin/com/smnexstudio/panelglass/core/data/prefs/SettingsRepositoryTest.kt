@@ -75,6 +75,24 @@ class SettingsRepositoryTest {
         assertEquals("NMT_PAIR", readdressed.contract)
     }
 
+    /**
+     * A list of models belongs to the entry it was fetched for: an entry that is deleted takes its list with it, so the
+     * settings do not keep up to five hundred ids for every entry he has ever removed.
+     */
+    @Test fun aDeletedEntryTakesItsModelListWithIt() = runBlocking {
+        val one = CustomAiEntry("c1", "https://api.example.com/v1", "model-one", 1)
+        val two = CustomAiEntry("c2", "https://api.example.com/v1", "model-two", 2)
+        repo.setCustomKeys(listOf(one, two))
+        repo.setCustomModelList("c1", listOf("model-one", "model-one-large"))
+        repo.setCustomModelList("c2", listOf("model-two"))
+        assertEquals(setOf("c1", "c2"), repo.current().customModels.keys)
+
+        // The delete: the entry is written away and nothing else is said about it.
+        repo.setCustomKeys(listOf(one))
+        assertEquals(setOf("c1"), repo.current().customModels.keys)
+        assertEquals(listOf("model-one", "model-one-large"), repo.current().customModels["c1"])
+    }
+
     @Test fun aFreshInstallReadsTheDefaults() = runBlocking {
         assertEquals(Settings(), repo.current())
         assertFalse(repo.hasEngineChoice())
