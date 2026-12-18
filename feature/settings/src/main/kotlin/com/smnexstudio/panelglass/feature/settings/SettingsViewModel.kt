@@ -76,6 +76,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.smnexstudio.panelglass.core.data.export.ExportFolders
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.SharingStarted
@@ -266,7 +268,30 @@ class SettingsViewModel @Inject constructor(
     private val allowedHosts: NavigationAllowList,
     /** Reads the two folders' own names for the backup's hint; the grants themselves never travel. */
     private val folders: com.smnexstudio.panelglass.core.data.source.SourceFolders,
+    /** What the tokens window reads: the usage rows every paid call writes, and the models he hid. */
+    private val tokenUsage: com.smnexstudio.panelglass.core.data.repo.TokenUsageRepository,
 ) : ViewModel() {
+    /** The tokens window: the chosen period, the models that ran in it, and the period's total. */
+    private val _tokenRange = MutableStateFlow(com.smnexstudio.panelglass.core.data.repo.TokenRange.ALL)
+    /** Bumped after a hide or a show, so the window reads the store again instead of showing what it had. */
+    private val _tokenRefresh = MutableStateFlow(0)
+    val tokenUsageView: StateFlow<com.smnexstudio.panelglass.core.data.repo.TokenUsageView?> =
+        combine(_tokenRange, _tokenRefresh) { range, _ -> range }
+            .flatMapLatest { range -> flow { emit(tokenUsage.view(range)) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setTokenRange(range: com.smnexstudio.panelglass.core.data.repo.TokenRange) { _tokenRange.value = range }
+
+    /** Hides a model from the list; the period's total keeps what it spent. */
+    fun hideTokenModel(model: String) = viewModelScope.launch {
+        tokenUsage.hide(model)
+        _tokenRefresh.value++
+    }
+
+    fun showTokenModel(model: String) = viewModelScope.launch {
+        tokenUsage.unhide(model)
+        _tokenRefresh.value++
+    }
     val settings: StateFlow<Settings> = repo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
     val keys: StateFlow<Set<EngineId>> = registry.observeKeys().stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
     /** On-device models this phone can hold (Gemma 4 E2B needs 8 GB of RAM); the rest are never shown. */

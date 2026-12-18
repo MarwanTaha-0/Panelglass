@@ -60,7 +60,7 @@ class PanelglassApp : Application() {
     @Inject lateinit var blockLists: BlockListRepository
     /** Every paid call's own report of what it cost, and where those rows are kept. */
     @Inject lateinit var http: com.smnexstudio.panelglass.core.engine.http.HttpEngineSupport
-    @Inject lateinit var tokenUsage: com.smnexstudio.panelglass.core.data.db.TokenUsageDao
+    @Inject lateinit var db: com.smnexstudio.panelglass.core.data.db.PanelglassDb
 
     /** The UI language picked in Settings (English by default), before Android 13; [AppLocale]. */
     override fun attachBaseContext(base: Context) = super.attachBaseContext(AppLocale.wrap(base))
@@ -89,7 +89,7 @@ class PanelglassApp : Application() {
         http.onUsage = { engine, model, input, output, reasoning ->
             if (model.isNotBlank()) usageScope.launch {
                 runCatching {
-                    tokenUsage.record(
+                    db.tokenUsage().record(
                         com.smnexstudio.panelglass.core.data.db.TokenUsageRow(
                             at = System.currentTimeMillis(), engine = engine.name, model = model,
                             inputTokens = input, outputTokens = output, reasoningTokens = reasoning,
@@ -99,7 +99,7 @@ class PanelglassApp : Application() {
             }
         }
         // The window's longest range is three months: rows older than that are dropped at every start.
-        usageScope.launch { runCatching { tokenUsage.prune(System.currentTimeMillis() - USAGE_KEPT_MS) } }
+        usageScope.launch { runCatching { db.tokenUsage().prune(System.currentTimeMillis() - USAGE_KEPT_MS) } }
         // A Mihon scan and an archive import each unpack into their own cache folder, and each clears it around the
         // work: per archive, and before and after an import. A kill runs none of that, and one import's leftovers can
         // be a gigabyte and a half that nothing else would ever have deleted. Both are swept here, before either can

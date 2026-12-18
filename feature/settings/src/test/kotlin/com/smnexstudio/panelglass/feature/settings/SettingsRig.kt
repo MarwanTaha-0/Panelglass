@@ -142,6 +142,7 @@ internal class SettingsRig(private val context: Context) {
             NavigationAllowList.onDisk(context),
             // The folders' own names for a backup's hint: the real reader, as the studio tests use it.
             com.smnexstudio.panelglass.core.data.source.SystemSourceFolders(context),
+            com.smnexstudio.panelglass.core.data.repo.TokenUsageRepository(db.tokenUsage())
         )).also {
             // The storage flow's own thread. Left at production's IO, a screenshot test can be drawing while a worker
             // emits into the tree, and the capture then fails with CalledFromWrongThreadException at

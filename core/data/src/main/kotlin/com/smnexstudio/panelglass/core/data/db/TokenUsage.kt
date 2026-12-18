@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.core.data.db
 
 import androidx.room.Dao
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
@@ -13,7 +14,7 @@ import androidx.room.Query
  * never a zero. The model is the id the provider was asked for, which is what he asked to see - a real model id, never
  * "Custom AI 3".
  */
-@Entity(tableName = "token_usage")
+@Entity(tableName = "token_usage", indices = [Index("at"), Index("model")])
 data class TokenUsageRow(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     /** When the call finished, epoch millis. */
