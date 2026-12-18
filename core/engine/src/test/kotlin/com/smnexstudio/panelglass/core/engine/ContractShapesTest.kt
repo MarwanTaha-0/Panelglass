@@ -49,7 +49,12 @@ class ContractShapesTest {
         settings.setModel(EngineId.CUSTOM, "nvidia/riva-translate-4b-instruct-v2")
         settings.setCustomKeys(
             listOf(
-                CustomAiEntry("c1", base, "nvidia/riva-translate-4b-instruct-v2", 1, contract = contract.name),
+                // His own pick, so the shape under test is the only one asked: the ladder that walks the other shapes
+                // has its own tests in CustomOpenAiEngineTest, and these are about one shape's mechanics.
+                CustomAiEntry(
+                    "c1", base, "nvidia/riva-translate-4b-instruct-v2", 1,
+                    contract = contract.name, contractManual = true,
+                ),
             ),
         )
         settings.setCustomSelectedKey("c1")
@@ -180,10 +185,11 @@ class ContractShapesTest {
         repeat(4) { server.enqueue(reply("أهلاً")) }
         val e = runCatching { runBlocking { engine(TranslationContract.NUMBERED_LINES).translate(req) } }.exceptionOrNull()
         assertTrue(e != null, "a short reply was accepted")
-        // The reason lives on the failure, which is what the run log and the sheet read.
+        // The reason lives on the failure as the token the UI reads, which is what the run log and the sheet use to say
+        // what came back instead of "unavailable".
         val reason = ((e as? com.smnexstudio.panelglass.core.model.EngineException)?.failure
             as? com.smnexstudio.panelglass.core.model.EngineFailure.Unavailable)?.reason.orEmpty()
-        assertTrue(reason.contains("line"), "the refusal does not say what came back: $reason")
+        assertEquals("contract:line-count", reason, "the refusal does not say what came back")
     }
 
     @Test
@@ -207,9 +213,11 @@ class ContractShapesTest {
         keys.setCustom("c1", "k")
         val engine = CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
 
-        // The JSON contract answers with the source text itself, which the guard refuses; the numbered shape then
-        // answers properly, and that is the shape the entry keeps.
+        // The JSON contract answers with the source text itself, which the guard refuses. The next shape is probed with
+        // one short line of the app's own - and answers it - and then the page itself is asked in that shape and
+        // answered properly, which is the shape the entry keeps.
         server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"{\"0\":\"Hello there\",\"1\":\"See you\"}"},"finish_reason":"stop"}]}"""))
+        server.enqueue(reply("أهلاً"))
         server.enqueue(reply("أهلاً\nأراك"))
         val out = engine.translate(req)
 

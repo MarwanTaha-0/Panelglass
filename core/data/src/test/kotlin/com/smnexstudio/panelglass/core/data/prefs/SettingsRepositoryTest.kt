@@ -94,7 +94,16 @@ class SettingsRepositoryTest {
         assertNull(readdressed.thinkingEvidence)
         assertFalse(readdressed.thinkingRefused)
         assertNull(readdressed.pairSeparator)
-        assertEquals("NMT_PAIR", readdressed.contract, "his own choice of shape stays")
+        // A shape the app settled on was found on the old address's model family, so it goes with it. A shape he picked
+        // is his own answer about how the page should be asked, and it stays.
+        assertNull(readdressed.contract, "a shape the app settled on goes with the address")
+        repo.setCustomKeys(repo.current().customKeys.map {
+            if (it.id == "c2") it.copy(contract = "PLAIN_INSTRUCTION", contractManual = true) else it
+        })
+        repo.setCustomKeys(repo.current().customKeys.map {
+            if (it.id == "c2") it.copy(baseUrl = "https://third.example.com/v1") else it
+        })
+        assertEquals("PLAIN_INSTRUCTION", repo.current().customKeys.first { it.id == "c2" }.contract, "his own pick stays")
     }
 
     /**
