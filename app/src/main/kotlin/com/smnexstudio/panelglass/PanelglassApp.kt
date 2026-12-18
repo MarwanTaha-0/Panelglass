@@ -58,9 +58,15 @@ class PanelglassApp : Application() {
     @Inject lateinit var lamaStore: LamaStore
     @Inject lateinit var systemDownloads: SystemDownloads
     @Inject lateinit var blockLists: BlockListRepository
+    /** Every paid call's own report of what it cost, and where those rows are kept. */
+    @Inject lateinit var http: com.smnexstudio.panelglass.core.engine.http.HttpEngineSupport
+    @Inject lateinit var tokenUsage: com.smnexstudio.panelglass.core.data.db.TokenUsageDao
 
     /** The UI language picked in Settings (English by default), before Android 13; [AppLocale]. */
     override fun attachBaseContext(base: Context) = super.attachBaseContext(AppLocale.wrap(base))
+
+    /** Writes the usage rows and prunes the old ones: off the main thread, and never in the way of a call. */
+    private val usageScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
         super.onCreate()
@@ -78,6 +84,22 @@ class PanelglassApp : Application() {
         // then something the app can say, rather than the first screen that reads a row crashing on it. Nothing is
         // written while it fails, and no screen that could write is reachable until it does not.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { databaseHealth.probe() }
+        // What every paid call cost, when the provider says: one row per call, from the one place every engine call
+        // passes through. A local engine reports nothing and writes nothing, and nothing is invented for it.
+        http.onUsage = { engine, model, input, output, reasoning ->
+            if (model.isNotBlank()) usageScope.launch {
+                runCatching {
+                    tokenUsage.record(
+                        com.smnexstudio.panelglass.core.data.db.TokenUsageRow(
+                            at = System.currentTimeMillis(), engine = engine.name, model = model,
+                            inputTokens = input, outputTokens = output, reasoningTokens = reasoning,
+                        ),
+                    )
+                }
+            }
+        }
+        // The window's longest range is three months: rows older than that are dropped at every start.
+        usageScope.launch { runCatching { tokenUsage.prune(System.currentTimeMillis() - USAGE_KEPT_MS) } }
         // A Mihon scan and an archive import each unpack into their own cache folder, and each clears it around the
         // work: per archive, and before and after an import. A kill runs none of that, and one import's leftovers can
         // be a gigabyte and a half that nothing else would ever have deleted. Both are swept here, before either can
@@ -237,5 +259,10 @@ class PanelglassApp : Application() {
             lama.releaseIfIdle()
             if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) locals.onHidden() else locals.releaseIfIdle()
         }
+    }
+
+    private companion object {
+        /** How long a usage row is kept: the longest range the window offers is three months. */
+        const val USAGE_KEPT_MS = 90L * 24 * 60 * 60 * 1000
     }
 }

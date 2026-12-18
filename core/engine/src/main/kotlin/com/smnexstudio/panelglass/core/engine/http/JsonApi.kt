@@ -11,6 +11,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -71,6 +72,13 @@ class HttpEngineSupport(
         .build()
         .create(JsonApi::class.java)
 
+    /**
+     * Told what a call cost, when the provider says: the engine, the model it was asked for, and the input, output and
+     * reasoning tokens. One hook here rather than one per engine, because every paid call passes through this method -
+     * the reader, a batch and a test call alike - and a provider that reports nothing simply never fires it.
+     */
+    @Volatile var onUsage: ((engine: EngineId, model: String, input: Int, output: Int, reasoning: Int) -> Unit)? = null
+
     suspend fun post(engine: EngineId, url: String, headers: Map<String, String>, body: JsonObject): JsonElement {
         val resp = try {
             api.post(url, headers, body)
@@ -83,9 +91,32 @@ class HttpEngineSupport(
             Log.w(TAG, "${engine.name}: ${e.javaClass.simpleName}")
             throw EngineException(EngineFailure.Malformed(engine), e)
         }
-        if (resp.isSuccessful) return resp.body() ?: throw EngineException(EngineFailure.Malformed(engine))
+        if (resp.isSuccessful) {
+            val reply = resp.body() ?: throw EngineException(EngineFailure.Malformed(engine))
+            reportUsage(engine, body, reply)
+            return reply
+        }
         val errBody = runCatching { resp.errorBody()?.string() }.getOrNull().orEmpty()
         throw EngineException(mapStatus(engine, resp.code(), errBody, resp.headers()["Retry-After"]))
+    }
+
+    /**
+     * What the reply says the call cost, in either provider's spelling: OpenAI-compatible usage is prompt/completion
+     * tokens (with the reasoning part beside them), Anthropic's is input/output tokens. The model is the one the request
+     * carried, so a row names the model the provider was asked for.
+     */
+    private fun reportUsage(engine: EngineId, body: JsonObject, reply: JsonElement) {
+        val hook = onUsage ?: return
+        val usage = (reply as? JsonObject)?.get("usage") as? JsonObject ?: return
+        fun n(key: String): Int? = (usage[key] as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull?.toIntOrNull()
+        val input = n("prompt_tokens") ?: n("input_tokens") ?: return
+        val output = n("completion_tokens") ?: n("output_tokens") ?: return
+        fun detail(outer: String, inner: String): Int? =
+            (((usage[outer] as? JsonObject)?.get(inner)) as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull?.toIntOrNull()
+        val reasoning = detail("completion_tokens_details", "reasoning_tokens")
+            ?: detail("output_tokens_details", "thinking_tokens") ?: 0
+        val model = (body["model"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        runCatching { hook(engine, model, input, output, reasoning) }
     }
 
     suspend fun get(engine: EngineId, url: String, headers: Map<String, String>): JsonElement {
