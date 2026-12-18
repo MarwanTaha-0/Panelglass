@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
@@ -301,20 +302,26 @@ fun ApiKeyCard(
                 )
                 ExposedDropdownMenu(
                     expanded = menuOpen && shown.isNotEmpty(), onDismissRequest = { menuOpen = false },
-                    containerColor = Tokens.Card, modifier = Modifier.heightIn(max = 280.dp),
+                    containerColor = Tokens.Card,
+                    // A little narrower than the sheet it drops from, so the list reads as inside it rather than flush
+                    // with its edges; it still scrolls inside a bounded height.
+                    modifier = Modifier.heightIn(max = 280.dp).fillMaxWidth(0.96f),
                 ) {
                     for (choice in shown) DropdownMenuItem(
+                        // The names are smaller than the field's own text and sit further apart, so a long list reads
+                        // as a list of names rather than a block: a bigger gap between rows and a smaller line inside.
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
                         text = {
                             Column {
-                                Text(choice.id, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink)
+                                Text(choice.id, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 13.sp, color = Tokens.Ink)
                                 if (choice.name != choice.id) Text(
-                                    choice.name, fontFamily = Jakarta, fontSize = 11.5.sp, color = Tokens.MutedText,
+                                    choice.name, fontFamily = Jakarta, fontSize = 11.sp, color = Tokens.MutedText,
                                 )
                                 // Every model the server lists is here, in its own order. One that cannot serve chat
                                 // completions is marked and still selectable: he may want to try it.
                                 if (!canChat(choice)) Text(
                                     stringResource(R.string.key_model_not_for_chat), fontFamily = Jakarta,
-                                    fontSize = 10.5.sp, color = Tokens.InkFaint,
+                                    fontSize = 10.sp, color = Tokens.InkFaint,
                                 )
                             }
                         },
