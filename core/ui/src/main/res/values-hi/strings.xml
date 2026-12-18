@@ -915,7 +915,7 @@
     <string name="set_rate_limit_value">प्रति मिनट %1$s कॉल</string>
     <string name="set_tokens">टोकन खपत</string>
     <string name="set_tokens_total">कुल: %1$s टोकन</string>
-    <string name="set_tokens_line">%1$s इन · %2$s आउट</string>
+    <string name="set_tokens_line">%1$s इन · %2$s आउट · कुल %3$s</string>
     <string name="set_tokens_amount">%1$s</string>
     <string name="set_tokens_empty">इस अवधि में अभी कोई खपत दर्ज नहीं है।</string>
     <string name="set_tokens_hide">छिपाएँ</string>

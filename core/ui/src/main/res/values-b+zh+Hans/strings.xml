@@ -899,7 +899,7 @@
     <string name="set_rate_limit_value">每分钟 %1$s 次调用</string>
     <string name="set_tokens">Token 用量</string>
     <string name="set_tokens_total">总计：%1$s 个 token</string>
-    <string name="set_tokens_line">输入 %1$s · 输出 %2$s</string>
+    <string name="set_tokens_line">输入 %1$s · 输出 %2$s · 共 %3$s</string>
     <string name="set_tokens_amount">%1$s</string>
     <string name="set_tokens_empty">这个时间段还没有记录用量。</string>
     <string name="set_tokens_hide">隐藏</string>

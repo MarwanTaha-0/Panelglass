@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.text.NumberFormat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smnexstudio.panelglass.core.data.repo.TokenRange
 import com.smnexstudio.panelglass.core.data.repo.TokenUsageView
@@ -40,6 +41,9 @@ import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.R as UiR
+
+/** A count as this locale writes it: 80,300 in English, ٨٠٬٣٠٠ in Arabic. A total nobody has to count digits in. */
+internal fun formattedCount(n: Long): String = NumberFormat.getIntegerInstance().format(n)
 
 /** The tokens window's list, tagged so a capture can reach the scrolling part. */
 internal const val TOKEN_LIST_TAG = "token-usage-list"
@@ -68,7 +72,7 @@ internal fun TokenUsageCard(vm: SettingsViewModel, onDismiss: () -> Unit) {
             )
             // The total first, and larger than every line under it: it is the number he opened the window for.
             Text(
-                stringResource(UiR.string.set_tokens_total, view?.total ?: 0L),
+                stringResource(UiR.string.set_tokens_total, formattedCount(view?.total ?: 0L)),
                 fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 24.sp, color = Tokens.Ink,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             )
@@ -106,12 +110,16 @@ internal fun TokenUsageCard(vm: SettingsViewModel, onDismiss: () -> Unit) {
                                 line.model, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 13.sp,
                                 color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
+                            // The amount belongs on the line with the split: a column of its own took the width the id
+                            // needs, and a model id cut in half is worse than a number further down.
                             Text(
-                                stringResource(UiR.string.set_tokens_line, line.input, line.output),
+                                stringResource(
+                                    UiR.string.set_tokens_line,
+                                    formattedCount(line.input), formattedCount(line.output), formattedCount(line.total),
+                                ),
                                 fontFamily = Jakarta, fontSize = 11.sp, color = Tokens.MutedText,
                             )
                         }
-                        TextAction(stringResource(UiR.string.set_tokens_amount, line.total), Tokens.AccentText) {}
                         TextAction(stringResource(UiR.string.set_tokens_hide), Tokens.InkSoft) { vm.hideTokenModel(line.model) }
                     }
                 }

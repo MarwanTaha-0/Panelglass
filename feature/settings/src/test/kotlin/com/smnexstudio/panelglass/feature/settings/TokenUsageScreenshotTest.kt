@@ -88,7 +88,7 @@ private fun capture(rule: ComposeContentTestRule, activity: ComponentActivity, n
     // A period picked, not the default: 24 hours, which all three rows fall inside.
     rule.onNodeWithText(activity.getString(R.string.set_tokens_24h)).performClick()
     // The window reads its numbers from the store, so wait for the total to be the real one and not the opening zero.
-    val total = activity.getString(R.string.set_tokens_total, 80_300L)
+    val total = activity.getString(R.string.set_tokens_total, formattedCount(80_300L))
     val deadline = System.currentTimeMillis() + 10_000
     while (rule.onAllNodesWithText(total).fetchSemanticsNodes().isEmpty() && System.currentTimeMillis() < deadline) {
         rule.waitForIdle()

@@ -899,7 +899,7 @@
     <string name="set_rate_limit_value">%1$s panggilan per menit</string>
     <string name="set_tokens">Pemakaian token</string>
     <string name="set_tokens_total">Total: %1$s token</string>
-    <string name="set_tokens_line">%1$s masuk · %2$s keluar</string>
+    <string name="set_tokens_line">%1$s masuk · %2$s keluar · total %3$s</string>
     <string name="set_tokens_amount">%1$s</string>
     <string name="set_tokens_empty">Belum ada pemakaian tercatat di periode ini.</string>
     <string name="set_tokens_hide">Sembunyikan</string>

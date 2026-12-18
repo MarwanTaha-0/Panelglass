@@ -899,7 +899,7 @@
     <string name="set_rate_limit_value">%1$s ครั้งต่อนาที</string>
     <string name="set_tokens">การใช้โทเคน</string>
     <string name="set_tokens_total">รวม: %1$s โทเคน</string>
-    <string name="set_tokens_line">เข้า %1$s · ออก %2$s</string>
+    <string name="set_tokens_line">เข้า %1$s · ออก %2$s · รวม %3$s</string>
     <string name="set_tokens_amount">%1$s</string>
     <string name="set_tokens_empty">ยังไม่มีการใช้ในช่วงนี้</string>
     <string name="set_tokens_hide">ซ่อน</string>

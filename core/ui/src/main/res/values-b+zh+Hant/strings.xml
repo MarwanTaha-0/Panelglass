@@ -899,7 +899,7 @@
     <string name="set_rate_limit_value">每分鐘 %1$s 次呼叫</string>
     <string name="set_tokens">Token 用量</string>
     <string name="set_tokens_total">總計：%1$s 個 token</string>
-    <string name="set_tokens_line">輸入 %1$s · 輸出 %2$s</string>
+    <string name="set_tokens_line">輸入 %1$s · 輸出 %2$s · 共 %3$s</string>
     <string name="set_tokens_amount">%1$s</string>
     <string name="set_tokens_empty">這個時段還沒有記錄用量。</string>
     <string name="set_tokens_hide">隱藏</string>

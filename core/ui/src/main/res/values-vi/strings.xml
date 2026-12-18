@@ -899,7 +899,7 @@
     <string name="set_rate_limit_value">%1$s lệnh gọi mỗi phút</string>
     <string name="set_tokens">Mức dùng token</string>
     <string name="set_tokens_total">Tổng: %1$s token</string>
-    <string name="set_tokens_line">%1$s vào · %2$s ra</string>
+    <string name="set_tokens_line">%1$s vào · %2$s ra · tổng %3$s</string>
     <string name="set_tokens_amount">%1$s</string>
     <string name="set_tokens_empty">Chưa có mức dùng nào trong khoảng này.</string>
     <string name="set_tokens_hide">Ẩn</string>

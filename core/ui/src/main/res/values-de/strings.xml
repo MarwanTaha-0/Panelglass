@@ -915,7 +915,7 @@
     <string name="set_rate_limit_value">%1$s Aufrufe pro Minute</string>
     <string name="set_tokens">Token-Verbrauch</string>
     <string name="set_tokens_total">Gesamt: %1$s Token</string>
-    <string name="set_tokens_line">%1$s rein · %2$s raus</string>
+    <string name="set_tokens_line">%1$s rein · %2$s raus · %3$s gesamt</string>
     <string name="set_tokens_amount">%1$s</string>
     <string name="set_tokens_empty">In diesem Zeitraum ist noch kein Verbrauch erfasst.</string>
     <string name="set_tokens_hide">Ausblenden</string>

@@ -899,7 +899,7 @@
     <string name="set_rate_limit_value">1分あたり %1$s 回の呼び出し</string>
     <string name="set_tokens">トークン使用量</string>
     <string name="set_tokens_total">合計: %1$s トークン</string>
-    <string name="set_tokens_line">入力 %1$s · 出力 %2$s</string>
+    <string name="set_tokens_line">入力 %1$s · 出力 %2$s · 合計 %3$s</string>
     <string name="set_tokens_amount">%1$s</string>
     <string name="set_tokens_empty">この期間の使用量はまだありません。</string>
     <string name="set_tokens_hide">非表示</string>

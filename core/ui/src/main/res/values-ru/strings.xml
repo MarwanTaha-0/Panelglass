@@ -947,7 +947,7 @@
     <string name="set_rate_limit_value">%1$s вызовов в минуту</string>
     <string name="set_tokens">Расход токенов</string>
     <string name="set_tokens_total">Всего: %1$s токенов</string>
-    <string name="set_tokens_line">%1$s вход · %2$s выход</string>
+    <string name="set_tokens_line">%1$s вход · %2$s выход · всего %3$s</string>
     <string name="set_tokens_amount">%1$s</string>
     <string name="set_tokens_empty">За этот период расхода пока нет.</string>
     <string name="set_tokens_hide">Скрыть</string>

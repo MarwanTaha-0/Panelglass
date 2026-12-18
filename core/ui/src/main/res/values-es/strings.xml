@@ -915,7 +915,7 @@
     <string name="set_rate_limit_value">%1$s llamadas por minuto</string>
     <string name="set_tokens">Consumo de tokens</string>
     <string name="set_tokens_total">Total: %1$s tokens</string>
-    <string name="set_tokens_line">%1$s entrada · %2$s salida</string>
+    <string name="set_tokens_line">%1$s entrada · %2$s salida · %3$s en total</string>
     <string name="set_tokens_amount">%1$s</string>
     <string name="set_tokens_empty">Aún no hay consumo registrado en este periodo.</string>
     <string name="set_tokens_hide">Ocultar</string>
