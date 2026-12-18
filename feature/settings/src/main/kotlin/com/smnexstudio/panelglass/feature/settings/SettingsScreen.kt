@@ -269,7 +269,10 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
             onDismiss = { sheets.customKeyFor = null; vm.clearNeedsKey() },
             currentBaseUrl = entry?.baseUrl.orEmpty(),
             allowThinking = entry?.allowThinking == true,
-            thinkingRefused = entry?.thinkingRefused == true,
+            // A model that was sent every mechanism and thought anyway is drawn the same way as one that refused the
+            // field: the switch would do nothing, and the sheet says so with the reason.
+            thinkingRefused = entry?.thinkingRefused == true ||
+                entry?.thinkingMode == com.smnexstudio.panelglass.core.model.CustomAiEntry.THINKING_REFUSED,
             modelChoices = list?.models ?: cached.map { ModelChoice(it, it) },
             modelsLoading = list?.loading == true,
             modelsError = list?.error,
