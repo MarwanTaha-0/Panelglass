@@ -81,10 +81,16 @@ internal object ThinkingPolicy {
             // 400 INVALID_ARGUMENT, so no other Gemini 4 row is asked for it.
             "helium" in id -> ThinkingAsk(ThinkingState.REDUCE, listOf(minimal()))
             // An alias resolves to whatever model is current, so it is asked for the one effort every family column in
-            // the page lists - `low` - and never for a value only some of them accept. The same goes for a numbered id
-            // whose levels its own pages do not print: `gemini-3.5-flash` is named in Google's prose but has no row in
-            // the thinking-levels table and no entry in the model list (only 3.5 Flash-Lite has one, whose default is
-            // minimal), so nothing is claimed about its levels here and it is asked for `low`.
+            // the page lists - `low` - and never for a value only some of them accept.
+            //
+            // `gemini-3.5-flash` is the same case and the one worth spelling out, because the two Google surfaces do not
+            // say the same thing. The Cloud native guide (models/guides/gemini-3-5-flash) gives it `MINIMAL`, `LOW`,
+            // `MEDIUM`, `HIGH`, default `MEDIUM` - a native `thinking_level`, on the Vertex API. The compatibility page
+            // this app actually calls has no column for that model at all, so nothing it prints maps `reasoning_effort`
+            // to a level for this exact id. What is missing is that mapping, not the native level. Until it exists the
+            // row asks for `low`, the one value every family column the compatibility page does print accepts, and it
+            // is not recorded as a disable. The Cloud guide also gives `gemini-3.1-pro-preview` `LOW`-`HIGH` with no
+            // `MINIMAL`, which is why the 3.1 Pro row asks for `low` too.
             v == null && id in GEMINI_ALIASES -> ThinkingAsk(ThinkingState.REDUCE, listOf(low()))
             v == null -> ThinkingAsk(ThinkingState.DEFAULT, emptyList())
             // gemini-2.5-flash is deprecated and its requests are routed to gemini-3.5-flash-lite, which cannot be turned
