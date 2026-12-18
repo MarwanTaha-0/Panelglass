@@ -334,6 +334,34 @@ class BatchInterruptionTest {
         assertTrue("the chapter was not written", saver.calls == 1)
     }
 
+    /**
+     * A chapter the library already has translated is not translated again.
+     *
+     * The stages a run leaves are the record of what has been done, so a batch that reaches a chapter whose pages all
+     * carry a translation must count it as work already done: no detect, no translate, nothing paid for, and the
+     * chapter behind it still runs. The count is what makes this a proof rather than a hope - three marked pages would
+     * put six entries in the log if they were translated again, and the two live pages put four.
+     */
+    @Test fun aChapterAlreadyTranslatedIsNotTranslatedAgain() = runBlocking<Unit> {
+        val marked = chapter(3)
+        val behind = chapter(2)
+        for (page in repo.pageList(marked)) {
+            repo.updatePage(page.copy(stages = page.stages + StudioStage.DETECTED + StudioStage.READ + StudioStage.TRANSLATED))
+        }
+        val saver = CountingSaver()
+        val runner = runnerFor(translator(), saver)
+        stages.log.clear()
+        runner.start(listOf(marked, behind))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+
+        assertEquals(
+            BatchStatus.DONE,
+            runner.queue.value!!.items.first { it.chapterId == marked }.status,
+        )
+        assertTrue("the chapter behind the marked one was not translated: ${stages.log}", translated(behind))
+        assertEquals("the marked chapter was translated again: ${stages.log}", 4, stages.log.size)
+    }
+
     @Test fun aCancelWhilePausedStopsTheBatchRatherThanLeavingItPaused() = runBlocking<Unit> {
         val only = chapter(2)
         val gate = HoldingGate()
