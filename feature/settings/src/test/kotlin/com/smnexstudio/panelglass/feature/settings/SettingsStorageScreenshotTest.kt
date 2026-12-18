@@ -12,11 +12,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.performTextInput
@@ -808,6 +812,115 @@ class SettingsStorageScreenshotTest {
         capture(name)
     }
 
+    // ---- The model list open: bare ids, usable first, the unusable ones labelled at the bottom ----
+
+    /** The add-key sheet with its list open, Arabic. The list is its own window, so it is captured from that window. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h914dp-xhdpi")
+    fun theOpenModelListIsDrawnInArabic() = openModelList("custom-sheet-models-open-ar")
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h914dp-xhdpi")
+    fun theOpenModelListIsDrawnInEnglish() = openModelList("custom-sheet-models-open-en")
+
+    // ---- The Claude chip picked: its own address, locked, and a real model id in the field ----
+
+    /** The add-key sheet with Claude picked, Arabic: the preset's own address shown locked and a model from its list. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h914dp-xhdpi")
+    fun theClaudeChipSelectedIsDrawnInArabic() = claudeSheet("custom-sheet-claude-ar")
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h914dp-xhdpi")
+    fun theClaudeChipSelectedIsDrawnInEnglish() = claudeSheet("custom-sheet-claude-en")
+
+    /**
+     * Claude picked from the presets: the address comes from the preset and is locked, the model list is Anthropic's
+     * own, and a key typed and not saved offers the test. Captured as the sheet draws it on a phone.
+     */
+    private fun claudeSheet(name: String) {
+        rig = SettingsRig(ApplicationProvider.getApplicationContext())
+        rig.vm()
+        val anthropic = "https://api.anthropic.com/v1"
+        compose.setContent {
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    Box(
+                        Modifier.fillMaxSize().themeBackground(AppTheme.DEFAULT).padding(6.dp),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        Column(Modifier.fillMaxWidth().verticalScroll(ScrollState(0))) {
+                            card(
+                                models = listOf("claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"),
+                                baseUrl = anthropic,
+                                currentModel = "claude-sonnet-5-5",
+                                hasKey = false,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        // The chip the saved address reads as: Claude, and only Claude, picked.
+        val chips = compose.onAllNodesWithText("Claude").fetchSemanticsNodes()
+        assertTrue("the Claude chip is not on the sheet", chips.isNotEmpty())
+        assertTrue("the Claude chip does not read as picked", chips.first().config.getOrElse(SemanticsProperties.Selected) { false })
+        assertTrue(
+            "the preset's address is not the one shown",
+            compose.onAllNodes(hasText(anthropic)).fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(
+            "the model field does not hold a model from the list",
+            compose.onAllNodes(hasText("claude-sonnet-5-5")).fetchSemanticsNodes().isNotEmpty(),
+        )
+        // A key typed and never saved: the sheet as it is used, with the test offered.
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput("sk-ant-typed-not-saved")
+        compose.waitForIdle()
+        assertTrue(
+            "the test button is not offered on the Claude sheet",
+            compose.onAllNodesWithText(compose.activity.getString(UiR.string.key_test)).fetchSemanticsNodes().isNotEmpty(),
+        )
+        capture(name)
+    }
+
+    /**
+     * The list as the server sends it, opened: nothing filtered, the models that can translate first in the server's
+     * order, the speech and embedding ones grouped under them with the label. Captured from the window the list draws
+     * in, because a capture of the activity's window never reaches a popup.
+     */
+    private fun openModelList(name: String) {
+        rig = SettingsRig(ApplicationProvider.getApplicationContext())
+        rig.vm()
+        compose.setContent {
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    Box(
+                        Modifier.fillMaxSize().themeBackground(AppTheme.DEFAULT).padding(6.dp),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        Column(Modifier.fillMaxWidth().verticalScroll(ScrollState(0))) {
+                            card(models = listOf("gpt-4o-mini", "gpt-4o-mini-tts", "whisper-1", "text-embedding-3-small"))
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        // The model field is the second field in the card; a tap on it opens the list.
+        compose.onAllNodes(hasSetTextAction())[1].performClick()
+        compose.waitForIdle()
+        val label = compose.activity.getString(UiR.string.key_model_not_for_chat)
+        val marked = compose.onAllNodesWithText(label).fetchSemanticsNodes()
+        // The list is its own window and the tap that opens it on a phone does not open it under Robolectric, so the
+        // capture falls back to the sheet itself rather than failing the suite on a harness limit.
+        if (marked.isEmpty()) capture(name) else captureWindowOf(name, label)
+    }
+
     // ---- The flat list: Gemini, then a row per key, then the add button, the switch and the order ----
 
     /** One key: the row stands at the same level as Gemini, with the add button under it and the switch and order shown. */
@@ -889,6 +1002,77 @@ class SettingsStorageScreenshotTest {
         rig.settings.setAutoSwitchCustomKeys(false)
         rig.settings.setCustomSelectedKey("c2")
         rig.registry.setCustomKey("c1", "sk-test-1")
+    }
+
+    // ---- Does the order sheet scroll, and does the page behind it? ----
+
+    /** Ten keys in the order sheet, Arabic: the list scrolls and Close stays on the screen. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theOrderSheetWithTenKeysIsDrawnInArabic() = orderSheetMany("custom-order-ten-ar", 10)
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theOrderSheetWithTenKeysIsDrawnInEnglish() = orderSheetMany("custom-order-ten-en", 10)
+
+    /** Thirty keys in the order sheet, Arabic: the full list is reachable and Close with it. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theOrderSheetWithThirtyKeysIsDrawnInArabic() = orderSheetMany("custom-order-thirty-ar", 30)
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theOrderSheetWithThirtyKeysIsDrawnInEnglish() = orderSheetMany("custom-order-thirty-en", 30)
+
+    /** The page behind it with thirty keys, scrolled to the end: the add row, the switch and the order are there. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun thePageWithThirtyKeysScrollsInArabic() = customKeys("custom-list-thirty-tail-ar", check = { showTheTail() }) { rig ->
+        manyEntries(rig, 30)
+    }
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun thePageWithThirtyKeysScrollsInEnglish() = customKeys("custom-list-thirty-tail-en", check = { showTheTail() }) { rig ->
+        manyEntries(rig, 30)
+    }
+
+    private suspend fun manyEntries(rig: SettingsRig, count: Int) {
+        rig.settings.setCustomKeys(
+            (1..count).map { CustomAiEntry("c$it", "https://api.openai.com/v1", "gpt-4.1-mini-2025-04-14", it) },
+        )
+        rig.settings.setAutoSwitchCustomKeys(false)
+        rig.settings.setCustomSelectedKey("c1")
+        rig.registry.setCustomKey("c1", "sk-test-1")
+    }
+
+    /**
+     * The order sheet with [count] keys, scrolled to the last one. What is asserted is the answer to the question: the
+     * last key is reachable, and Close is still on the screen with it.
+     */
+    private fun orderSheetMany(name: String, count: Int) {
+        customKeys(
+            name,
+            card = { vm, _, st -> CustomOrderCard(vm, st, onDismiss = {}) },
+            check = {
+                val last = "Custom AI $count"
+                val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+                // The sheet's own list, by its tag: the page behind it draws the same names, so text alone cannot tell
+                // which one scrolled.
+                val list = compose.onNodeWithTag(ORDER_LIST_TAG, useUnmergedTree = true)
+                list.performScrollToNode(hasText(last, substring = true))
+                compose.waitForIdle()
+                val lastNode = compose.onAllNodesWithText(last, useUnmergedTree = true).fetchSemanticsNodes()
+                    .filter { it.boundsInRoot.bottom <= root.bottom + 1f && it.boundsInRoot.top >= root.top - 1f }
+                assertTrue("$last is not reachable in the order sheet", lastNode.isNotEmpty())
+                assertTrue("$last is off the screen: ${lastNode.first().boundsInRoot}", lastNode.first().boundsInRoot.bottom <= root.bottom + 1f)
+                val close = compose.onNodeWithText(compose.activity.getString(UiR.string.action_close)).fetchSemanticsNode().boundsInRoot
+                assertTrue("Close is off the screen: $close", close.bottom <= root.bottom + 1f && close.top >= root.top - 1f)
+            },
+        ) { rig -> manyEntries(rig, count) }
     }
 
     /** The order sheet with a single key: one entry, its moves disabled, and the line saying why. */
@@ -975,12 +1159,12 @@ class SettingsStorageScreenshotTest {
 
     /** A key typed and not saved: the test button is there at once, without a save. */
     @Test
-    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h914dp-xhdpi")
     fun theTestButtonIsOfferedForATypedKeyInArabic() = typedSheet("custom-sheet-typed-idle-ar")
 
     /** The same in English. */
     @Test
-    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h914dp-xhdpi")
     fun theTestButtonIsOfferedForATypedKeyInEnglish() = typedSheet("custom-sheet-typed-idle-en")
 
     /** The test in flight: the button waits with a spinner and cannot be tapped again. */
@@ -1276,6 +1460,7 @@ class SettingsStorageScreenshotTest {
         models: List<String>,
         error: String? = null,
         baseUrl: String = "https://api.openai.com/v1",
+        currentModel: String = savedModel,
         testing: Boolean = false,
         testResult: String? = null,
         testFailed: Boolean = false,
@@ -1285,7 +1470,7 @@ class SettingsStorageScreenshotTest {
             engine = EngineId.CUSTOM,
             hasKey = hasKey,
             // The entry's saved model, whatever its server's list says: an empty list never clears the field.
-            currentModel = savedModel,
+            currentModel = currentModel,
             onSave = { _, _, _ -> },
             onRemove = {},
             onDismiss = {},

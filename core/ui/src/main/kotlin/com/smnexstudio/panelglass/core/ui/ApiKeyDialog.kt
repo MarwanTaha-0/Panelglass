@@ -425,7 +425,17 @@ fun ApiKeyCard(
         // The room the window gives the card is the constraint itself, so nothing here guesses at a window size or an
         // inset: the frame outside has already taken the keyboard off, and this measures what is left.
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            if (maxHeight < 320.dp) {
+            // An unbounded parent (a card drawn inside a scrolling column, as a frame in a capture is) already scrolls
+            // and has no room to divide: the card is laid out as one column there. A weighted body under an unbounded
+            // parent collapses to nothing, which is the defect this layout exists to prevent, and a second scroll inside
+            // the parent's would be refused outright.
+            if (!constraints.hasBoundedHeight) {
+                Column(Modifier.fillMaxWidth()) {
+                    body()
+                    Spacer(Modifier.height(14.dp))
+                    actions()
+                }
+            } else if (maxHeight < 320.dp) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                     body()
                     Spacer(Modifier.height(14.dp))

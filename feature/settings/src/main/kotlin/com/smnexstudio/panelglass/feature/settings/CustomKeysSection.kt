@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -296,6 +297,9 @@ private fun MoveButton(up: Boolean, enabled: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** The order sheet's list, for the tests that prove it scrolls to its last key. */
+internal const val ORDER_LIST_TAG = "custom-order-list"
+
 /** How tall a sheet's card may grow: the window it is drawn in, less a margin, so it can never be taller than the screen. */
 @Composable
 private fun sheetCap(): Dp {
@@ -339,7 +343,10 @@ internal fun CustomOrderCard(vm: SettingsViewModel, s: Settings, onDismiss: () -
             )
         }
         Spacer(Modifier.height(8.dp))
-        Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())
+                .testTag(ORDER_LIST_TAG),
+        ) {
             s.customKeys.forEachIndexed { index, entry ->
                 if (index > 0) CardDivider()
                 Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {

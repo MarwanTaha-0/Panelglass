@@ -5,6 +5,7 @@ import com.smnexstudio.panelglass.core.data.secure.SecureKeyStore
 import com.smnexstudio.panelglass.core.engine.http.HttpEngineSupport
 import com.smnexstudio.panelglass.core.model.ModelChoice
 import com.smnexstudio.panelglass.core.model.CustomEndpoint
+import com.smnexstudio.panelglass.core.model.CustomProvider
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.EngineFailure
@@ -34,6 +35,9 @@ import javax.inject.Singleton
  * Some compatible servers refuse the optional `temperature` field with a 400. The request is then sent once more
  * without it; that is the only request shape this engine changes.
  */
+/** The Anthropic API version this app sends, as its documentation requires on every call. */
+private const val ANTHROPIC_VERSION = "2023-06-01"
+
 @Singleton
 class CustomOpenAiEngine @Inject constructor(
     support: HttpEngineSupport,
@@ -108,9 +112,11 @@ class CustomOpenAiEngine @Inject constructor(
     suspend fun listModels(entry: CustomAiEntry, key: String): List<ModelChoice> {
         val base = CustomEndpoint.normalize(entry.baseUrl, allowHttpForTests)
             ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
+        val anthropic = isAnthropic(base)
         val reply = support.get(
             id, base.trimEnd('/') + "/models",
-            mapOf("Authorization" to "Bearer $key", "Accept" to "application/json"),
+            if (anthropic) anthropicHeaders(key) + ("Accept" to "application/json")
+            else mapOf("Authorization" to "Bearer $key", "Accept" to "application/json"),
         )
         val data = reply.at("data") as? JsonArray
             ?: throw EngineException(EngineFailure.Unavailable(id, "This server has no model list"))
@@ -120,7 +126,8 @@ class CustomOpenAiEngine @Inject constructor(
         return data.mapNotNull { row ->
             val id = row.at("id")?.asString()?.trim()?.removePrefix("models/")?.takeIf { it.isNotEmpty() }
                 ?: return@mapNotNull null
-            ModelChoice(id, id, chatVerdict(row))
+            // Anthropic's list is the models the key can call: nothing there is marked as unable to chat.
+            ModelChoice(id, id, if (anthropic) true else chatVerdict(row))
         }.distinctBy { it.id }.sortedBy { it.id }.take(MAX_LISTED)
     }
 
@@ -158,20 +165,32 @@ class CustomOpenAiEngine @Inject constructor(
         val base = CustomEndpoint.normalize(c.baseUrl, allowHttpForTests) ?: baseUrl(settings.current())
             ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
         lastBase = base
-        val url = CustomEndpoint.completionsUrl(base)
-
-        val headers = mapOf(
+        // Anthropic's own API speaks its Messages shape, not Chat Completions: another path, other headers, another body
+        // and another reply. Everything else about the call - the key, the address, the failures - is the same.
+        val anthropic = isAnthropic(base)
+        val url = if (anthropic) base.trimEnd('/') + "/messages" else CustomEndpoint.completionsUrl(base)
+        val headers = if (anthropic) anthropicHeaders(c.key) else mapOf(
             "Authorization" to "Bearer ${c.key}",
             "Content-Type" to "application/json",
         )
+        fun request(withTemperature: Boolean) = if (anthropic) {
+            anthropicBody(model, system, turns, maxOutputTokens, withTemperature)
+        } else {
+            body(model, system, turns, maxOutputTokens, withTemperature)
+        }
         val reply = try {
-            support.post(id, url, headers, body(model, system, turns, maxOutputTokens, withTemperature = true))
+            support.post(id, url, headers, request(true))
         } catch (e: EngineException) {
             // A 400 that names the request (not the key) is the server refusing a field of ours: send it once more
             // without `temperature`, the one optional field some compatible servers refuse.
             val refused = e.failure as? EngineFailure.Unavailable
             if (refused == null || !refused.reason.startsWith("HTTP 400")) throw e
-            support.post(id, url, headers, body(model, system, turns, maxOutputTokens, withTemperature = false))
+            support.post(id, url, headers, request(false))
+        }
+        if (anthropic) {
+            // A reply cut at the cap says so in stop_reason; the text behind it is incomplete either way.
+            stopAtCap(reply.at("stop_reason")?.asString(), model, maxOutputTokens)
+            return anthropicContent(reply) ?: throw EngineException(EngineFailure.Malformed(id))
         }
         // A server that cut the reply at max_tokens says so in choices[0].finish_reason; the content behind it is a
         // truncated array, so the cut is read before the parse rather than becoming a repair call cut the same way.
@@ -212,6 +231,52 @@ class CustomOpenAiEngine @Inject constructor(
     private fun JsonElement.asString(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
 
     /** The Chat Completions request: the model, the system prompt, the turns as plain text messages. */
+    /**
+     * For tests: an address that stands in for Anthropic's own, so the Messages path can be exercised against a local
+     * server. Null in the app, where the address alone decides.
+     */
+    var anthropicBaseForTests: String? = null
+
+    /** Anthropic's own API, by its address: it is the one provider here that does not speak Chat Completions. */
+    private fun isAnthropic(base: String): Boolean =
+        CustomProvider.of(base) == CustomProvider.CLAUDE || anthropicBaseForTests?.let { base.startsWith(it) } == true
+
+    private fun anthropicHeaders(key: String): Map<String, String> = mapOf(
+        "x-api-key" to key,
+        "anthropic-version" to ANTHROPIC_VERSION,
+        "Content-Type" to "application/json",
+    )
+
+    /**
+     * The Messages body, as Anthropic documents it: the model, a required max_tokens, the system prompt in its own
+     * field, and the turns as messages whose content is a list of text blocks. There is no system role in messages.
+     */
+    private fun anthropicBody(model: String, system: String, turns: List<Turn>, maxOutputTokens: Int, withTemperature: Boolean) = buildJsonObject {
+        put("model", s(model))
+        put("max_tokens", n(maxOutputTokens))
+        if (withTemperature) put("temperature", n(0.2))
+        put("system", s(system))
+        put("messages", buildJsonArray {
+            for (t in turns) add(
+                obj(
+                    "role" to s(t.role),
+                    "content" to buildJsonArray { add(obj("type" to s("text"), "text" to s(t.text))) },
+                ),
+            )
+        })
+    }
+
+    /** The text of a Messages reply: its content blocks of type "text", joined. */
+    private fun anthropicContent(reply: JsonElement): String? {
+        val blocks = reply.at("content") as? JsonArray ?: return null
+        val text = blocks.mapNotNull { block ->
+            val o = block as? JsonObject ?: return@mapNotNull null
+            if ((o["type"]?.asString() ?: "text") != "text") return@mapNotNull null
+            o["text"]?.asString()
+        }.joinToString("")
+        return text.ifEmpty { null }
+    }
+
     private fun body(model: String, system: String, turns: List<Turn>, maxOutputTokens: Int, withTemperature: Boolean) = buildJsonObject {
         put("model", s(model))
         put("max_tokens", n(maxOutputTokens))
