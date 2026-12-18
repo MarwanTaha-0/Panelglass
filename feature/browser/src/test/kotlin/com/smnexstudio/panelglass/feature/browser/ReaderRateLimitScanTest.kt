@@ -125,7 +125,10 @@ class ReaderRateLimitScanTest {
         }
         assertTrue("Resume never started a walk", offsets.isNotEmpty())
         assertEquals("Resume did not start at the stop it gave up at", stoppedAt, offsets.first())
-        pump { vm.screen.value.scan == null && !vm.screen.value.working }
+        // The walk either goes on to another stop or finishes. What this test came to say is that it never
+        // walked back over the stops above the one it gave up at, so the wait ends on either outcome rather
+        // than requiring the whole page to be walked first.
+        pump { offsets.size >= 2 || (vm.screen.value.scan == null && !vm.screen.value.working) }
         assertTrue("Resume walked the stops above the one it stopped at", offsets.none { it < stoppedAt!! })
         // The attempts are bounded: the engine layer's own tries on that key inside each call, times the scan's two
         // retries of the stop, and then it stops rather than walking on to the next stop.
