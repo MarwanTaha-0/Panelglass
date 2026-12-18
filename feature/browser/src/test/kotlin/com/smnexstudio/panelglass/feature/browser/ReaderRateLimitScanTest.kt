@@ -69,8 +69,13 @@ class ReaderRateLimitScanTest {
         rig.locals[LocalModel.QWEN15].runnerFactory = { runner }
         val vm = reader(page)
 
+        // One capture for the whole test. The view model keeps the capture its session started with, so a second start
+        // on the same page is handed the first one's: a fresh lambda here would record nothing, and a Resume that walked
+        // correctly would look like one that never started.
         var captures = 0
-        vm.startFullPage(capture(page) { captures++ })
+        val seen = mutableListOf<Int>()
+        val cap: suspend () -> ViewportCapture? = capture(page) { captures++; seen += page.requestedScrollY }
+        vm.startFullPage(cap)
         // The wait is the provider's own number, and the bar says it: 60 s, not the two-second backoff this used to
         // take. The clock is advanced by hand so the state is read while it is being waited, not after.
         val shown = waitUntilShown(vm)
@@ -101,8 +106,13 @@ class ReaderRateLimitScanTest {
         rig.locals[LocalModel.QWEN15].runnerFactory = { runner }
         val vm = reader(page)
 
+        // One capture for the whole test. The view model keeps the capture its session started with, so a second start
+        // on the same page is handed the first one's: a fresh lambda here would record nothing, and a Resume that walked
+        // correctly would look like one that never started.
         var captures = 0
-        vm.startFullPage(capture(page) { captures++ })
+        val seen = mutableListOf<Int>()
+        val cap: suspend () -> ViewportCapture? = capture(page) { captures++; seen += page.requestedScrollY }
+        vm.startFullPage(cap)
         // Named, not bare: if this stop never settles, the failure says which of the three conditions is missing and
         // what the screen held while it waited.
         val settledBy = System.currentTimeMillis() + 5 * 60_000
@@ -132,13 +142,14 @@ class ReaderRateLimitScanTest {
         assertTrue("the stop was not remembered: $stoppedAt", stoppedAt != null && stoppedAt > 0)
 
         // Resume with a model that answers: the walk starts at that stop, not at the top of the page.
-        val offsets = mutableListOf<Int>()
+        seen.clear()
+        val offsets = seen
         runner.from = Int.MAX_VALUE
         // The stop sets the session before the scan's own coroutine finishes its finally block, and a Start that lands
         // in that window is refused. A person taps again; so does this, until the walk it asked for starts.
         val deadline = System.currentTimeMillis() + 20_000
         while (offsets.isEmpty() && System.currentTimeMillis() < deadline) {
-            vm.startFullPage(capture(page) { offsets += page.requestedScrollY })
+            vm.startFullPage(cap)
             main.scheduler.advanceUntilIdle()
             Thread.sleep(20)
         }
