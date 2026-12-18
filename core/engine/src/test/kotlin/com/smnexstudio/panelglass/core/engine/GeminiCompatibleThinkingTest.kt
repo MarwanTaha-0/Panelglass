@@ -26,9 +26,10 @@ class GeminiCompatibleThinkingTest {
     @Test
     fun a25FlashOrLiteIsAskedForATrueDisableAndNothingElse() {
         // gemini-2.5-flash is not here: it is deprecated and routes to a model that cannot be turned off, and is asked
-        // for `low` alone (see ThinkingPolicyTest).
+        // for `low` alone (see ThinkingPolicyTest). The page documents `none` for the 2.5 models, so it is sent as the
+        // one control - a second rung would be a format being tried, which is what the catalogue exists to stop.
         for (id in listOf("gemini-2.5-flash-lite", "gemini-2.5-flash-preview-09-2025")) {
-            assertEquals(listOf("reasoning_effort=none", "reasoning_effort=low"), efforts(engine().geminiThinking(id)), id)
+            assertEquals(listOf("reasoning_effort=none"), efforts(engine().geminiThinking(id)), id)
         }
     }
 
@@ -42,13 +43,17 @@ class GeminiCompatibleThinkingTest {
     }
 
     @Test
-    fun aGemini3FlashIsAskedForMinimalFirstAndNeverForOff() {
-        // gemini-3.5-flash is the id Google's own compatibility guide uses on Chat Completions, and its model guide
-        // lists MINIMAL for it: it is asked for minimal first, and `none` is never tried.
+    fun aGemini3FlashIsAskedForTheOneLevelItsPageNamesAndNeverForOff() {
+        // The table gives a `minimal` level to "Gemini 3 Flash" and "Gemini 3.1 Flash-Lite" by name; an id it does not
+        // name is asked for `low`, which it lists for every family. `none` is never sent: Gemini 3 cannot be turned off.
+        for (id in listOf("gemini-3-flash", "gemini-3.1-flash-lite")) {
+            assertEquals(listOf("reasoning_effort=minimal"), efforts(engine().geminiThinking(id)), id)
+        }
+        for (id in listOf("gemini-3.5-flash", "gemini-3.6-flash")) {
+            assertEquals(listOf("reasoning_effort=low"), efforts(engine().geminiThinking(id)), id)
+        }
         for (id in listOf("gemini-3-flash", "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.6-flash")) {
-            val asked = efforts(engine().geminiThinking(id))
-            assertEquals("reasoning_effort=minimal", asked.first(), id)
-            assertEquals(false, asked.contains("reasoning_effort=none"), "$id cannot be turned off")
+            assertEquals(false, efforts(engine().geminiThinking(id)).contains("reasoning_effort=none"), "$id cannot be turned off")
         }
     }
 
@@ -62,7 +67,7 @@ class GeminiCompatibleThinkingTest {
     @Test
     fun everyGemini4IsAskedForLowBecauseMinimalIsHeliumOnly() {
         // The page: minimal "is supported on gemini-helium ... and returns a 400 INVALID_ARGUMENT error on other Gemini 4
-        // models", so no Gemini 4 id is offered it, helium included - low is documented for all of them.
+        // models", so no Gemini 4 id here is offered it; helium is the one exception, asserted on its own below.
         for (id in listOf("gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen")) {
             val asked = efforts(engine().geminiThinking(id))
             assertEquals(listOf("reasoning_effort=low"), asked, id)
@@ -71,11 +76,11 @@ class GeminiCompatibleThinkingTest {
     }
 
     @Test
-    fun anAliasIsAskedForWhatTheNativeEngineAsksItsFamilyFor() {
-        // No number in the id: the native engine reads a Pro alias as LOW and any other alias as MINIMAL, and this route
-        // says the same thing with the effort the page maps those levels to. `none` is not offered for an alias, because
-        // an alias names a family the route cannot prove can be turned off.
-        assertEquals(listOf("reasoning_effort=minimal", "reasoning_effort=low"), efforts(engine().geminiThinking("gemini-flash-latest")))
+    fun anAliasIsAskedForTheOneLevelEveryFamilyAccepts() {
+        // An alias resolves to whatever model is current, so it cannot be given a level only some families take. `low`
+        // is the one the page lists in every column, and `none` is not offered because an alias may resolve to a model
+        // that cannot be turned off.
+        assertEquals(listOf("reasoning_effort=low"), efforts(engine().geminiThinking("gemini-flash-latest")))
         assertEquals(listOf("reasoning_effort=low"), efforts(engine().geminiThinking("gemini-pro-latest")))
     }
 
@@ -88,11 +93,10 @@ class GeminiCompatibleThinkingTest {
     }
 
     @Test
-    fun gemini35FlashIsAskedForMinimalFirstAndNoneIsNeverTried() {
+    fun gemini35FlashIsAskedForOneLevelAndNoneIsNeverTried() {
         val asked = efforts(engine().geminiThinking("gemini-3.5-flash"))
-        assertEquals("reasoning_effort=minimal", asked.first())
+        assertEquals(listOf("reasoning_effort=low"), asked)
         assertEquals(false, asked.contains("reasoning_effort=none"), "a Gemini 3 model cannot be turned off: $asked")
-        assertEquals(listOf("reasoning_effort=minimal", "reasoning_effort=low"), asked)
     }
 
     @Test
@@ -103,18 +107,16 @@ class GeminiCompatibleThinkingTest {
     }
 
     @Test
-    fun heliumGetsMinimalFirstBecauseItIsTheModelMinimalWorksOn() {
-        assertEquals(
-            listOf("reasoning_effort=minimal", "reasoning_effort=low"),
-            efforts(engine().geminiThinking("gemini-helium")),
-        )
+    fun heliumGetsMinimalBecauseItIsTheOnlyGemini4ModelMinimalWorksOn() {
+        // The page names it as the Gemini 4 model that takes `minimal` ("near-off"); it is the one row asked for it.
+        assertEquals(listOf("reasoning_effort=minimal"), efforts(engine().geminiThinking("gemini-helium")))
     }
 
     @Test
-    fun a25FlashFallsBackToTheLowestLevelAfterTheDisable() {
-        // The native engine's rung after the budget is a smaller budget, which this route cannot express, and then the
-        // lowest level. So a refused `none` is followed by `low` rather than by the provider's default.
-        assertEquals(listOf("reasoning_effort=none", "reasoning_effort=low"), efforts(engine().geminiThinking("gemini-2.5-flash-lite")))
+    fun a25FlashIsAskedForOneControlAndARejectionIsNotMetWithAnother() {
+        // What a refused `none` meets is the ordinary retry without the field, not a second effort value: the page
+        // documents `none` for these models, and a documented control is sent as it stands.
+        assertEquals(listOf("reasoning_effort=none"), efforts(engine().geminiThinking("gemini-2.5-flash-lite")))
     }
 
     @Test

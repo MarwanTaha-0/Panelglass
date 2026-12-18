@@ -456,16 +456,24 @@ class CustomOpenAiEngine @Inject constructor(
         // Which field turns this entry's thinking off is decided once per entry and remembered: the mechanism that was
         // found to work is sent, and nothing is probed again. Until one is found, the mechanisms are tried in order -
         // cheapest and most likely first - and the first one whose reply carries no reasoning at all is the winner.
-        val stored = if (c.allowThinking) null else c.thinkingMode
+        // What the catalogue already answers for this route and model is sent as it stands: one documented control, or
+        // nothing where the provider documents no control at all. It is never replaced by a mechanism remembered for
+        // another model on the same entry, and it is never probed - a documented field the server refuses is dropped
+        // through the ordinary attempts below, and the entry is not written down as a model that keeps thinking.
+        val cap = if (c.allowThinking || c.entryId.isBlank()) null else settings.customThinkingCap(c.entryId, c.model)
+        val ask = ThinkingPolicy.ask(provider, anthropic, c.model, cap)
+        val catalogued = ask.state != ThinkingState.UNKNOWN
+        val stored = if (c.allowThinking || catalogued) null else c.thinkingMode
         // Probing needs an entry to remember the answer on: a call with no entry behind it gets the provider's single
         // most likely field and nothing else, which is what it had before the mechanisms were per entry.
-        val probing = !c.allowThinking && stored == null && c.entryId.isNotBlank()
+        val probing = !c.allowThinking && !catalogued && stored == null && c.entryId.isNotBlank()
         val candidates = when {
             c.allowThinking -> emptyList()
+            catalogued -> ask.fields
             stored == CustomAiEntry.THINKING_REFUSED -> emptyList()
             stored != null -> listOfNotNull(decodeThinking(stored))
-            probing -> thinkingCandidates(provider, anthropic, c.model, settings.customThinkingCap(c.entryId, c.model))
-            else -> listOfNotNull(thinkingOff(provider, anthropic, c.model, settings.customThinkingCap(c.entryId, c.model)))
+            probing -> ask.fields
+            else -> listOfNotNull(ask.fields.firstOrNull())
         }
         val attempts = buildList {
             for (candidate in candidates) add(Attempt(candidate, withTemperature = true))

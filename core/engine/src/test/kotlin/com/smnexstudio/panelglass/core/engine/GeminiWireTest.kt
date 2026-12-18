@@ -64,9 +64,12 @@ class GeminiWireTest {
 
     /** gemini-3.5-flash: the id Google's own compatibility guide uses, whose model guide lists MINIMAL. */
     @Test
-    fun a35FlashAsksForMinimalAndNeverForNone() = runBlocking {
+    fun a35FlashAsksForTheOneLevelEveryFamilyAccepts() = runBlocking {
+        // The compatibility table names `minimal` only for "Gemini 3 Flash" and "Gemini 3.1 Flash-Lite"; an id it does
+        // not name is asked for `low`, which it lists for every family. One field, and never `none`.
         val body = firstBody("gemini-3.5-flash")
-        assertTrue(body.contains("\"reasoning_effort\":\"minimal\""), body)
+        assertTrue(body.contains("\"reasoning_effort\":\"low\""), body)
+        assertFalse(body.contains("\"reasoning_effort\":\"minimal\""), body)
         assertFalse(body.contains("\"reasoning_effort\":\"none\""), body)
     }
 

@@ -30,6 +30,12 @@ data class ThinkingAsk(val state: ThinkingState, val fields: List<Pair<String, J
  * ladder is the measured probe list, which is what it always was, and nothing about it is reported as off.
  */
 internal object ThinkingPolicy {
+    /**
+     * The two Gemini 3 ids Google's compatibility table gives a `minimal` level by name ("Gemini 3 Flash", "Gemini 3.1
+     * Flash-Lite"). An id the table does not name is asked for `low`, which it lists for every family.
+     */
+    private val GEMINI_MINIMAL = setOf("gemini-3-flash", "gemini-3.1-flash-lite")
+
     /** The aliases Google documents by name on its compatibility page; anything else unnumbered is unknown. */
     private val GEMINI_ALIASES = setOf("gemini-flash-latest", "gemini-flash-lite-latest", "gemini-pro-latest")
 
@@ -63,9 +69,12 @@ internal object ThinkingPolicy {
         val pro = "pro" in id
         return when {
             "gemma" in id -> ThinkingAsk(ThinkingState.DEFAULT, emptyList())
-            "helium" in id -> ThinkingAsk(ThinkingState.REDUCE, listOf(minimal(), low()))
-            v == null && id in GEMINI_ALIASES ->
-                if (pro) ThinkingAsk(ThinkingState.REDUCE, listOf(low())) else ThinkingAsk(ThinkingState.REDUCE, listOf(minimal(), low()))
+            // The compatibility page names this model alone as the Gemini 4 one that takes `minimal` ("near-off"); every
+            // other Gemini 4 id answers it with 400 INVALID_ARGUMENT, so it is the one row that is asked for it.
+            "helium" in id -> ThinkingAsk(ThinkingState.REDUCE, listOf(minimal()))
+            // An alias resolves to whatever model is current, so it is asked for the one effort every family column in
+            // the page lists - `low` - and never for a value only some of them accept.
+            v == null && id in GEMINI_ALIASES -> ThinkingAsk(ThinkingState.REDUCE, listOf(low()))
             v == null -> ThinkingAsk(ThinkingState.DEFAULT, emptyList())
             // gemini-2.5-flash is deprecated and its requests are routed to gemini-3.5-flash-lite, which cannot be turned
             // off. `none` is not sent for it: a value that is known-invalid on the model the request now reaches is not
@@ -73,11 +82,14 @@ internal object ThinkingPolicy {
             // `low` is the one rung the compatibility page documents for both - the 2.5 family maps it to a 1,024-token
             // budget, and Gemini 3 takes it as a level - so it is the whole ladder, and the state says reduce.
             id == "gemini-2.5-flash" -> ThinkingAsk(ThinkingState.REDUCE, listOf(low()))
-            v.first <= 2 && !pro -> ThinkingAsk(ThinkingState.DISABLE, listOf(off(), low()))
+            v.first <= 2 && !pro -> ThinkingAsk(ThinkingState.DISABLE, listOf(off()))
             v.first <= 2 && pro -> ThinkingAsk(ThinkingState.REDUCE, listOf(low()))
+            // Gemini 3 and 4 cannot be turned off, and the page gives the lowest level each family takes: `minimal` where
+            // it names the model, `low` - listed for every family - everywhere else. One value per row: a second rung is
+            // a format being tried, and a documented control is sent as it stands.
             v.first >= 4 -> ThinkingAsk(ThinkingState.REDUCE, listOf(low()))
-            pro || v.second >= 7 -> ThinkingAsk(ThinkingState.REDUCE, listOf(low()))
-            else -> ThinkingAsk(ThinkingState.REDUCE, listOf(minimal(), low()))
+            id in GEMINI_MINIMAL -> ThinkingAsk(ThinkingState.REDUCE, listOf(minimal()))
+            else -> ThinkingAsk(ThinkingState.REDUCE, listOf(low()))
         }
     }
 
@@ -148,8 +160,8 @@ internal object ThinkingPolicy {
         return when {
             anthropic -> when {
                 // Every documented setting is a 400 on these: thinking is always on, so nothing is sent and the provider
-                // default stands. The state says so rather than calling it a disable.
-                id in CLAUDE_NO_OFF -> ThinkingAsk(ThinkingState.UNKNOWN, emptyList())
+                // default stands. The page documents that, so the state says so - it is not a model nobody verified.
+                id in CLAUDE_NO_OFF -> ThinkingAsk(ThinkingState.DEFAULT, emptyList())
                 // Its lowest setting, and not a full disable: it turns off up-front thinking only.
                 id in CLAUDE_BETWEEN_TOOLS -> ThinkingAsk(ThinkingState.REDUCE, listOf(claude("between_tools")))
                 // Accepted, but only at high effort or below - a reduction, never recorded as a disable.

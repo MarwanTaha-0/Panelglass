@@ -4,6 +4,7 @@ import com.smnexstudio.panelglass.core.engine.llm.ThinkingPolicy
 import com.smnexstudio.panelglass.core.engine.llm.ThinkingState
 import com.smnexstudio.panelglass.core.model.CustomProvider
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
@@ -103,7 +104,8 @@ class ThinkingPolicyTest {
         // Every setting is a documented 400 on these, so nothing is sent at all.
         for (id in listOf("claude-opus-5-5", "claude-fable-5-2", "claude-fable-5-1", "claude-fable-5")) {
             val ask = ThinkingPolicy.ask(CustomProvider.CLAUDE, anthropic = true, model = id)
-            assertEquals(ThinkingState.UNKNOWN, ask.state, id)
+            // Documented, not unknown: the page says every setting is refused, so this is the provider default.
+            assertEquals(ThinkingState.DEFAULT, ask.state, id)
             assertEquals(emptyList<Any>(), ask.fields, id)
         }
         // Sonnet 5.5 accepts only between_tools, its lowest setting - a reduction, not an off.
@@ -121,6 +123,48 @@ class ThinkingPolicyTest {
             """{"type":"disabled"}""",
             ThinkingPolicy.ask(CustomProvider.CLAUDE, anthropic = true, model = "claude-other").fields.single().second.toString(),
         )
+    }
+
+    @Test
+    fun everyVerifiedRowSendsOneControlAndNeverASecondFormatToTry() {
+        // The catalogue's whole use is that the app sends the documented control instead of working through formats.
+        val rows = buildList {
+            for (id in listOf(
+                "gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-pro", "gemini-3-flash", "gemini-3.1-flash-lite",
+                "gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.1-pro", "gemini-4-carbon", "gemini-4-neon",
+                "gemini-helium", "gemini-flash-latest", "gemini-pro-latest", "gemma-3-27b-it",
+            )) add(ThinkingPolicy.gemini(id))
+            for (id in listOf("gpt-5.4", "gpt-6.1-terra", "gpt-6.1-sol", "gpt-6.3-astra", "gpt-4o-mini")) {
+                add(ThinkingPolicy.ask(CustomProvider.GPT, anthropic = false, model = id))
+            }
+            for (id in listOf("grok-4.3", "grok-4.5", "grok-4.7", "grok-2")) {
+                add(ThinkingPolicy.ask(CustomProvider.GROK, anthropic = false, model = id))
+            }
+            for (id in listOf("claude-opus-5-5", "claude-sonnet-5-5", "claude-opus-5", "claude-haiku-5-5", "claude-other")) {
+                add(ThinkingPolicy.ask(CustomProvider.CLAUDE, anthropic = true, model = id))
+            }
+            for (token in listOf("off", "default", "reduce:low", "reduce:between_tools")) {
+                add(ThinkingPolicy.ask(CustomProvider.OPENROUTER, anthropic = false, model = "vendor/model", cap = token))
+                add(ThinkingPolicy.ask(CustomProvider.CLAUDE, anthropic = true, model = "claude-x", cap = token))
+            }
+        }
+        for (ask in rows) {
+            assertTrue(ask.fields.size <= 1, "${ask.state} carries ${ask.fields.map { it.first }}")
+        }
+    }
+
+    @Test
+    fun theGeminiRowsNameTheLowestLevelTheirOwnPageGives() {
+        // `none` turns 2.5 thinking off; the page says nothing else can be.
+        assertEquals(listOf("none"), ThinkingPolicy.gemini("gemini-2.5-flash-lite").fields.map { it.second.toString().trim('"') })
+        // Gemini 3 and 4 cannot be turned off: `minimal` where the table names the model, `low` - listed for every
+        // family - where it does not, and never `minimal` on a Gemini 4 id, which answers it with 400.
+        assertEquals(listOf("minimal"), ThinkingPolicy.gemini("gemini-3-flash").fields.map { it.second.toString().trim('"') })
+        assertEquals(listOf("minimal"), ThinkingPolicy.gemini("gemini-3.1-flash-lite").fields.map { it.second.toString().trim('"') })
+        assertEquals(listOf("minimal"), ThinkingPolicy.gemini("gemini-helium").fields.map { it.second.toString().trim('"') })
+        for (id in listOf("gemini-3.6-flash", "gemini-3.8-flash", "gemini-4-carbon", "gemini-4-neon", "gemini-flash-latest", "gemini-2.5-pro")) {
+            assertEquals(listOf("low"), ThinkingPolicy.gemini(id).fields.map { it.second.toString().trim('"') }, id)
+        }
     }
 
     @Test
