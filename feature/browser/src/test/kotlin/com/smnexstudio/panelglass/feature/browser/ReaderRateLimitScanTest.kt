@@ -91,10 +91,13 @@ class ReaderRateLimitScanTest {
         // Nothing to read at the top of the page, so the first call the scan makes is at the first stop below it: the
         // stop it gives up at is a real offset, not the top, and the refusal lands on the very first call rather than
         // after a translation that the next stop would then dedupe.
-        // The first calls of the walk answer, and the refusals start below the top. A stop at the very top proves
-        // nothing about Resume: the top is where a Resume would start anyway. The blank top frame does not make the
-        // top call-free either - an empty region list means "the whole screen", so the top is read like any other stop.
-        val runner = RefusingRunner(refusals = Int.MAX_VALUE, waitMs = 1_000, skip = 2)
+        // The refusals start below the top, by position rather than by call count. Counting calls does not work here:
+        // the prepare-ahead queue reads stops the scan has not reached yet, so a refusal counted by number is swallowed
+        // by the queue and the scan never sees it - the walk then runs to the end of the page with no failure at all.
+        // Refusing every call made below the top reaches the scan's own call at the first stop, whatever the queue does.
+        // A stop at the very top would prove nothing either: the top is where a Resume starts anyway, and the blank top
+        // frame does not make the top call-free - an empty region list means "the whole screen".
+        val runner = RefusingRunner(refusals = 0, waitMs = 1_000, at = { page.requestedScrollY }, from = 1)
         rig.locals[LocalModel.QWEN15].runnerFactory = { runner }
         val vm = reader(page)
 
@@ -130,7 +133,7 @@ class ReaderRateLimitScanTest {
 
         // Resume with a model that answers: the walk starts at that stop, not at the top of the page.
         val offsets = mutableListOf<Int>()
-        runner.refusals = 0
+        runner.from = Int.MAX_VALUE
         // The stop sets the session before the scan's own coroutine finishes its finally block, and a Start that lands
         // in that window is refused. A person taps again; so does this, until the walk it asked for starts.
         val deadline = System.currentTimeMillis() + 20_000
@@ -235,6 +238,10 @@ class ReaderRateLimitScanTest {
         private val waitMs: Long,
         /** How many calls answer before the refusals begin: one lets a stop be translated first. */
         private val skip: Int = 0,
+        /** Where the page is, so a refusal can be tied to a place rather than to a count. */
+        private val at: () -> Int = { 0 },
+        /** The place the refusals start at: every call made at or below it is refused. Above [Int.MAX_VALUE] none is. */
+        @Volatile var from: Int = Int.MAX_VALUE,
     ) : LlmRunner {
         @Volatile var calls = 0
         private val item = Regex("(?m)^(\\d+): (?:\\(SFX\\) )?(.*)$")
@@ -242,6 +249,7 @@ class ReaderRateLimitScanTest {
         override suspend fun complete(prompt: ChatPrompt): String {
             if (prompt.user == WARM_UP) return "OK"
             val n = synchronized(this) { ++calls }
+            if (at() >= from) throw EngineException(EngineFailure.RateLimited(EngineId.QWEN15_LOCAL, waitMs))
             if (n > skip && n - skip <= refusals) throw EngineException(EngineFailure.RateLimited(EngineId.QWEN15_LOCAL, waitMs))
             return item.findAll(prompt.user).joinToString("\n") { m -> "${m.groupValues[1]}: T:${m.groupValues[2]}" }
         }
