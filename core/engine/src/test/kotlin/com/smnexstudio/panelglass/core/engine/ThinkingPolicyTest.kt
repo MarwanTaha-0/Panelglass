@@ -36,12 +36,50 @@ class ThinkingPolicyTest {
 
     @Test
     fun aProviderWithNoVerifiedTableIsUnknownAndKeepsItsProbeLadder() {
-        for (provider in listOf(CustomProvider.GPT, CustomProvider.CUSTOM, CustomProvider.OPENROUTER, CustomProvider.DEEPSEEK)) {
+        // DeepSeek is not in this list: its own address has a verified route-level toggle, asserted below.
+        for (provider in listOf(CustomProvider.GPT, CustomProvider.CUSTOM, CustomProvider.OPENROUTER)) {
             assertEquals(ThinkingState.UNKNOWN, ThinkingPolicy.ask(provider, anthropic = false, model = "any-model").state, provider.name)
         }
         assertEquals(ThinkingState.UNKNOWN, ThinkingPolicy.ask(CustomProvider.CUSTOM, anthropic = true, model = "any").state)
         // The ladders themselves are unchanged: the generic route still starts on the effort field.
         assertEquals("reasoning_effort", ThinkingPolicy.ask(CustomProvider.CUSTOM, anthropic = false, model = "x").fields.first().first)
+    }
+
+    @Test
+    fun openaiModelsAreAskForWhatTheirOwnPagesDocument() {
+        // `none` on the ids whose pages document it, including a dated variant of the same model.
+        for (id in listOf("gpt-5.4", "gpt-5.4-2026-01-15", "gpt-5.4-mini", "gpt-5.5", "gpt-5.6", "gpt-5.6-terra", "gpt-5.6-luna")) {
+            assertEquals(ThinkingState.DISABLE, ThinkingPolicy.ask(CustomProvider.GPT, false, id).state, id)
+            assertEquals("none", ThinkingPolicy.ask(CustomProvider.GPT, false, id).fields.first().second.toString().trim('"'), id)
+        }
+        // The models whose pages say `none` is rejected are asked for the lowest effort they document, never for none.
+        for (id in listOf("gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra")) {
+            val ask = ThinkingPolicy.ask(CustomProvider.GPT, false, id)
+            assertEquals(ThinkingState.REDUCE, ask.state, id)
+            assertEquals(listOf("low"), ask.fields.map { it.second.toString().trim('"') }, id)
+        }
+        // An id nobody verified is unknown, and its ladder still starts on the effort field.
+        assertEquals(ThinkingState.UNKNOWN, ThinkingPolicy.ask(CustomProvider.GPT, false, "gpt-4o-mini").state)
+        assertEquals("reasoning_effort", ThinkingPolicy.ask(CustomProvider.GPT, false, "gpt-4o-mini").fields.first().first)
+    }
+
+    @Test
+    fun grokModelsAreAskedForWhatItsOwnPagesDocument() {
+        assertEquals(ThinkingState.DISABLE, ThinkingPolicy.ask(CustomProvider.GROK, false, "grok-4.3").state)
+        for (id in listOf("grok-4.5", "grok-4.6", "grok-4.7")) {
+            val ask = ThinkingPolicy.ask(CustomProvider.GROK, false, id)
+            assertEquals(ThinkingState.REDUCE, ask.state, id)
+            assertEquals(listOf("low"), ask.fields.map { it.second.toString().trim('"') }, id)
+        }
+        // 4.20's reasoning variants expose no effort options, and nothing else is guessed at.
+        assertEquals(ThinkingState.UNKNOWN, ThinkingPolicy.ask(CustomProvider.GROK, false, "grok-4.20-reasoning").state)
+    }
+
+    @Test
+    fun deepSeeksOwnAddressIsADocumentedToggle() {
+        assertEquals(ThinkingState.DISABLE, ThinkingPolicy.ask(CustomProvider.DEEPSEEK, false, "deepseek-chat").state)
+        // The same model name on a relay is not DeepSeek's route, so it is unknown there.
+        assertEquals(ThinkingState.UNKNOWN, ThinkingPolicy.ask(CustomProvider.CUSTOM, false, "deepseek-chat").state)
     }
 
     @Test

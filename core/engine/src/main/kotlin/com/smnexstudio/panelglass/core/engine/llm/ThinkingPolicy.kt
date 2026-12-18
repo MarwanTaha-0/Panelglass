@@ -63,27 +63,61 @@ internal object ThinkingPolicy {
     }
 
     /**
-     * What to send for a route and a model. Only Gemini has a verified per-model table; every other route is [UNKNOWN]
-     * and keeps its measured probe ladder, because no document names a model-level control for it yet.
+     * OpenAI's own models, by the exact id its model pages name, with the state that page documents.
+     *
+     * `none` turns reasoning off on the models listed here; the ones whose lowest documented effort is `low` are asked
+     * for that and never for `none`, because their pages say `none` is rejected. A dated id (`-2026-…`) is the same
+     * model as its undated name. Anything else on OpenAI's address is [UNKNOWN] and is probed.
+     * https://platform.openai.com/docs/guides/reasoning
      */
-    fun ask(provider: CustomProvider, anthropic: Boolean, model: String): ThinkingAsk = when {
-        anthropic -> ThinkingAsk(
-            ThinkingState.UNKNOWN,
-            listOf("thinking" to buildJsonObject { put("type", "disabled") }),
-        )
-        provider == CustomProvider.GEMINI -> gemini(model)
-        provider == CustomProvider.DEEPSEEK -> ThinkingAsk(
-            ThinkingState.UNKNOWN,
-            listOf("thinking" to buildJsonObject { put("type", "disabled") }),
-        )
-        provider == CustomProvider.OPENROUTER -> ThinkingAsk(
+    private val OPENAI_DISABLE = setOf("gpt-5.4", "gpt-5.4-mini", "gpt-5.5", "gpt-5.6", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna")
+    private val OPENAI_REDUCE = setOf("gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra")
+
+    /** Grok's own models: `none` on 4.3, and `low` as the lowest effort on 4.5, 4.6 and 4.7. */
+    private val GROK_DISABLE = setOf("grok-4.3")
+    private val GROK_REDUCE = setOf("grok-4.5", "grok-4.6", "grok-4.7")
+
+    /** Whether [id] is [name] or one of its dated variants, which are the same model. */
+    private fun isModel(id: String, name: String): Boolean = id == name || id.startsWith("$name-") || id.startsWith("$name.")
+
+    private fun named(id: String, names: Set<String>): Boolean = names.any { isModel(id, it) }
+
+    /**
+     * What to send for a route and a model: a verified row where one exists, and the measured probe ladder everywhere
+     * else. A route without a verified row is [UNKNOWN] - not a claim that the model cannot be turned off, and not a
+     * reason to send nothing: the ladder is tried and the reply decides.
+     */
+    fun ask(provider: CustomProvider, anthropic: Boolean, model: String): ThinkingAsk {
+        val id = model.lowercase()
+        return when {
+            anthropic -> ThinkingAsk(
+                ThinkingState.UNKNOWN,
+                listOf("thinking" to buildJsonObject { put("type", "disabled") }),
+            )
+            provider == CustomProvider.GEMINI -> gemini(model)
+            // DeepSeek's own endpoint documents its toggle, and this provider is only ever its own address.
+            provider == CustomProvider.DEEPSEEK -> ThinkingAsk(
+                ThinkingState.DISABLE,
+                listOf("thinking" to buildJsonObject { put("type", "disabled") }),
+            )
+            provider == CustomProvider.GPT && named(id, OPENAI_DISABLE) -> ThinkingAsk(ThinkingState.DISABLE, listOf(off(), minimal()))
+            provider == CustomProvider.GPT && named(id, OPENAI_REDUCE) -> ThinkingAsk(ThinkingState.REDUCE, listOf(low()))
+            provider == CustomProvider.GROK && named(id, GROK_DISABLE) -> ThinkingAsk(ThinkingState.DISABLE, listOf(off()))
+            provider == CustomProvider.GROK && named(id, GROK_REDUCE) -> ThinkingAsk(ThinkingState.REDUCE, listOf(low()))
+            else -> unknown(provider)
+        }
+    }
+
+    /** The measured ladder for a route with no verified row, and the state that says so. */
+    private fun unknown(provider: CustomProvider): ThinkingAsk = when (provider) {
+        CustomProvider.OPENROUTER -> ThinkingAsk(
             ThinkingState.UNKNOWN,
             listOf(
                 "reasoning" to buildJsonObject { put("enabled", false) },
                 "reasoning" to buildJsonObject { put("effort", "none") },
             ),
         )
-        provider == CustomProvider.CUSTOM -> ThinkingAsk(
+        CustomProvider.CUSTOM -> ThinkingAsk(
             ThinkingState.UNKNOWN,
             listOf(
                 off(),
