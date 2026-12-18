@@ -221,12 +221,12 @@ generator, run the checker, and commit the catalogue, the previews and their `OF
 | Qwen 2.5 1.5B | On the device, LiteRT-LM | About 1.6 GB model download | GPU when the phone supports it |
 | Gemma 4 E2B | On the device, LiteRT-LM | About 2.6 GB model; offered only on phones with 8 GB of RAM | The better offline quality of the two |
 | Gemini | Google's cloud | Your own API key | Reads the bubble crops itself, so no on-device OCR runs |
-| Custom AI | Your OpenAI-compatible server | HTTPS address, model name, key | Text only; no image ever leaves the phone |
+| Custom AI | A server you configure: OpenAI-compatible, or Claude's Messages API | HTTPS address, model name, key | Text only; no image ever leaves the phone |
 
-The Custom AI sheet offers DeepSeek, Grok, GPT, Claude, OpenRouter and Gemini by name, each filling in its own
-OpenAI-compatible address, and **Custom** for an address you type. The Gemini row there is Google's OpenAI-compatible
-layer: it takes extracted text like every other row, while the Gemini engine above is the one that reads the page
-crops itself.
+The Custom AI sheet offers DeepSeek, Grok, GPT, OpenRouter and Gemini by name, each filling in its own
+OpenAI-compatible address, Claude on its own Messages API, and **Custom** for an address you type. The Gemini row
+there is Google's OpenAI-compatible layer: it takes extracted text like every other row, while the Gemini engine above
+is the one that reads the page crops itself.
 
 **Settings the on-device engines read.** Settings › Models holds the Qwen backend (GPU or CPU) and CPU threads, whose
 "Not specified" leaves the count to the engine; the count is used only while a model runs on the CPU, which means Qwen
@@ -245,8 +245,8 @@ and is never sent anywhere.
 - The period's total comes first, then one line per model with its input, output and total.
 - The periods are 10 minutes, 1 hour, 12 hours, 24 hours, 3 days, 1 week, 1 month, 3 months and All. "All" means the
   whole log, and the log keeps 90 days: older rows are dropped each time the app starts.
-- One row is written per call, only where the provider reports usage. A local engine reports nothing and writes
-  nothing, so it never appears.
+- One row is written per call, only where the provider reports usage. Nothing is estimated: a reply that carries no
+  usage block writes no row. A local engine reports nothing and writes nothing, so it never appears.
 - **Hide** takes a model out of the list without changing the total. Hidden models are listed under the rest, with
   **Show** beside them.
 
