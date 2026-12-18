@@ -910,6 +910,9 @@
     <string name="set_page_gap_note">Eine Stapelverarbeitung wartet so lange, wenn sie zwischen zwei Seiten innehält, das hält das Telefon kühler. Ein Kapitel, das du selbst startest, wird nie angehalten.</string>
     <string name="set_page_gap_every">Nach wie vielen Seiten</string>
     <string name="set_page_gap_every_note">Hinweis: Jede der drei Stufen (Lesen, Übersetzen, Zeichnen) arbeitet der Reihe nach die volle Seitenzahl ab.\nDie gerechnete Seitenzahl ist also dreimal so hoch wie die echte.</string>
+    <string name="set_rate_limit_on">Anfragen pro Minute begrenzen</string>
+    <string name="set_rate_limit_note">Hält einen Stapel unter dem Rate-Limit des Anbieters. Aus ist schneller, mit mehr Rate-Limit-Fehlern.</string>
+    <string name="set_rate_limit_value">%1$s Aufrufe pro Minute</string>
     <string name="set_export">Export</string>
     <string name="set_export_folder">Standardordner</string>
     <string name="set_export_folder_note">Jeder Manga kann einen eigenen wählen</string>

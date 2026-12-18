@@ -910,6 +910,9 @@
     <string name="set_page_gap_note">बैच पेजों के बीच रुकते समय इतना रुकता है, जिससे फ़ोन ठंडा रहता है। आपने खुद शुरू किया अध्याय कभी नहीं रुकता।</string>
     <string name="set_page_gap_every">हर कितने पेज</string>
     <string name="set_page_gap_every_note">ध्यान दें: तीनों चरण क्रम से (पढ़ना, अनुवाद, चित्रण) पूरी पेज संख्या पर काम करते हैं।\nइसलिए जितनी पेजों पर काम होता है वह असली संख्या का तीन गुना है।</string>
+    <string name="set_rate_limit_on">प्रति मिनट अनुरोध सीमित करें</string>
+    <string name="set_rate_limit_note">बैच को प्रदाता की अपनी दर सीमा के भीतर रखता है। बंद होने पर तेज़, पर ज़्यादा दर-सीमा त्रुटियाँ।</string>
+    <string name="set_rate_limit_value">प्रति मिनट %1$s कॉल</string>
     <string name="set_export">एक्सपोर्ट</string>
     <string name="set_export_folder">डिफ़ॉल्ट फ़ोल्डर</string>
     <string name="set_export_folder_note">हर मंगा अपना फ़ोल्डर चुन सकता है</string>

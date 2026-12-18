@@ -134,6 +134,7 @@ import com.smnexstudio.panelglass.core.ui.numberedPlural
 import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.data.prefs.READER_PREFETCH_MAX
+import com.smnexstudio.panelglass.core.data.prefs.RATE_LIMIT_PER_MINUTE
 import com.smnexstudio.panelglass.core.data.prefs.STUDIO_PAGE_GAP_PAGES
 import com.smnexstudio.panelglass.core.ui.NumberRow
 import com.smnexstudio.panelglass.core.ui.RepeatingNumberStepper
@@ -901,6 +902,30 @@ private fun StudioPage(vm: SettingsViewModel, onBack: (() -> Unit)?, onManageFon
                     stringResource(UiR.string.set_page_gap_note),
                     style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(top = 10.dp),
                 )
+            }
+            CardDivider()
+            // The provider's own limit, which no pause between pages answers: a batch is 40 calls a minute and more, so
+            // this is the one that keeps the requests under a ceiling the provider set. Off unless he asks for it.
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                ToggleCardRow(
+                    label = stringResource(UiR.string.set_rate_limit_on),
+                    secondary = stringResource(UiR.string.set_rate_limit_note),
+                    checked = s.rateLimitPerMinuteOn,
+                    onChange = { vm.setRateLimitPerMinuteOn(it) },
+                )
+                if (s.rateLimitPerMinuteOn) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        numberedString(UiR.string.set_rate_limit_value, s.rateLimitPerMinute),
+                        style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft,
+                        modifier = Modifier.padding(bottom = 6.dp),
+                    )
+                    NumberRow(
+                        value = s.rateLimitPerMinute,
+                        range = RATE_LIMIT_PER_MINUTE,
+                        onChange = { vm.setRateLimitPerMinute(it) },
+                    )
+                }
             }
             CardDivider()
             // How often that pause comes: five pages and a second is one breather instead of five. The row keeps its

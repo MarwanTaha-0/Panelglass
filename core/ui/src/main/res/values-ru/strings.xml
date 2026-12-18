@@ -942,6 +942,9 @@
     <string name="set_page_gap_note">Пакет ждёт столько, когда делает паузу между страницами, чтобы телефон меньше нагревался. Глава, запущенная вами вручную, не останавливается.</string>
     <string name="set_page_gap_every">Через сколько страниц</string>
     <string name="set_page_gap_every_note">Примечание: каждая из трёх стадий по порядку (чтение, перевод, отрисовка) обрабатывает полное число страниц.\nПоэтому рабочее число страниц втрое больше реального.</string>
+    <string name="set_rate_limit_on">Ограничить запросы в минуту</string>
+    <string name="set_rate_limit_note">Держит пакет под лимитом провайдера. Выключено — быстрее, но больше ошибок лимита.</string>
+    <string name="set_rate_limit_value">%1$s вызовов в минуту</string>
     <string name="set_export">Экспорт</string>
     <string name="set_export_folder">Папка по умолчанию</string>
     <string name="set_export_folder_note">Для каждой манги можно выбрать свою</string>

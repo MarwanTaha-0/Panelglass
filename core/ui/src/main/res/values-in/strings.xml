@@ -894,6 +894,9 @@
     <string name="set_page_gap_note">Batch menunggu selama ini saat berhenti di antara halaman, sehingga ponsel lebih dingin. Bab yang kamu mulai sendiri tidak pernah ditahan.</string>
     <string name="set_page_gap_every">Setiap berapa halaman</string>
     <string name="set_page_gap_every_note">Catatan: ketiga tahap secara berurutan (baca, terjemah, gambar) mengerjakan jumlah halaman penuh.\nJadi jumlah halaman yang dikerjakan tiga kali jumlah sebenarnya.</string>
+    <string name="set_rate_limit_on">Batasi permintaan per menit</string>
+    <string name="set_rate_limit_note">Menjaga batch di bawah batas laju penyedia. Mati lebih cepat, dengan lebih banyak galat batas.</string>
+    <string name="set_rate_limit_value">%1$s panggilan per menit</string>
     <string name="set_export">Ekspor</string>
     <string name="set_export_folder">Folder bawaan</string>
     <string name="set_export_folder_note">Tiap manga bisa memilih sendiri</string>

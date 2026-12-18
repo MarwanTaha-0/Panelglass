@@ -1070,6 +1070,10 @@ class SettingsViewModel @Inject constructor(
      * A pick he made in the list. With auto-switch on the selection follows his order and nothing moves, so instead of
      * a silent no-op the screen is told to say why (see [selectionLocked]).
      */
+    fun setRateLimitPerMinuteOn(on: Boolean) = viewModelScope.launch { repo.setRateLimitPerMinuteOn(on) }
+
+    fun setRateLimitPerMinute(v: Int) = viewModelScope.launch { repo.setRateLimitPerMinute(v) }
+
     fun selectCustomEntry(id: String) {
         if (settings.value.autoSwitchCustomKeys) {
             _selectionLocked.value = true

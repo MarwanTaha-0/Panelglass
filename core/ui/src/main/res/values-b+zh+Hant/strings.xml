@@ -894,6 +894,9 @@
     <string name="set_page_gap_note">批次在頁與頁之間暫停時等這麼久，手機更涼。你自己啟動的章節不會等待。</string>
     <string name="set_page_gap_every">每隔多少頁</string>
     <string name="set_page_gap_every_note">注意：三個階段（讀取、翻譯、繪製）按順序各自處理完整的頁數。\n所以實際工作的頁數是真實頁數的三倍。</string>
+    <string name="set_rate_limit_on">限制每分鐘請求數</string>
+    <string name="set_rate_limit_note">讓批次保持在服務商自身的速率限制之下。關閉更快，但會出現更多限流錯誤。</string>
+    <string name="set_rate_limit_value">每分鐘 %1$s 次呼叫</string>
     <string name="set_export">匯出</string>
     <string name="set_export_folder">預設資料夾</string>
     <string name="set_export_folder_note">每部漫畫都可以選擇自己的資料夾</string>

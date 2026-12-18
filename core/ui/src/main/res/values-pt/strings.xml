@@ -910,6 +910,9 @@
     <string name="set_page_gap_note">Um lote espera esse tempo quando faz uma pausa entre páginas, o que mantém o telefone mais frio. Um capítulo que inicias nunca é pausado.</string>
     <string name="set_page_gap_every">A cada quantas páginas</string>
     <string name="set_page_gap_every_note">Nota: cada uma das três fases, por ordem (leitura, tradução, desenho), trabalha o número completo de páginas.\nPor isso o número de páginas com que se trabalha é três vezes o real.</string>
+    <string name="set_rate_limit_on">Limitar requisições por minuto</string>
+    <string name="set_rate_limit_note">Mantém um lote sob o limite do provedor. Desligado é mais rápido, com mais erros de limite.</string>
+    <string name="set_rate_limit_value">%1$s chamadas por minuto</string>
     <string name="set_export">Exportação</string>
     <string name="set_export_folder">Pasta predefinida</string>
     <string name="set_export_folder_note">Cada manga pode escolher a sua</string>
