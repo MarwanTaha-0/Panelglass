@@ -1,6 +1,6 @@
 package com.smnexstudio.panelglass.core.data.repo
 
-import com.smnexstudio.panelglass.core.data.db.TokenUsageDao
+import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.db.TokenUsageHidden
 import com.smnexstudio.panelglass.core.data.db.TokenUsageTotal
 import javax.inject.Inject
@@ -38,7 +38,10 @@ data class TokenUsageView(val range: TokenRange, val lines: List<TokenModelLine>
  * [TokenUsageView.total] counts everything. Hiding a model stops it being listed; it never changes the arithmetic.
  */
 @Singleton
-class TokenUsageRepository @Inject constructor(private val dao: TokenUsageDao) {
+class TokenUsageRepository @Inject constructor(private val db: PanelglassDb) {
+
+    /** The table itself: this app provides its database, not its DAOs. */
+    private val dao get() = db.tokenUsage()
 
     suspend fun view(range: TokenRange, now: Long = System.currentTimeMillis()): TokenUsageView {
         val since = range.since(now)
