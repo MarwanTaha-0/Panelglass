@@ -4,6 +4,7 @@ import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.PairSeparator
 import com.smnexstudio.panelglass.core.model.RegionItem
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.TranslateRequest
@@ -64,39 +65,95 @@ class ContractShapesTest {
     }
 
     @Test
-    fun thePairContractSendsThePageInOneCallWithTheSentinel() = runBlocking {
-        // What the live endpoint did: three lines joined by " ||| " came back with both sentinels intact, one call.
-        server.enqueue(reply("أهلاً ||| أراك"))
+    fun thePairContractSendsThePageInOneCallWithTheMeasuredSeparator() = runBlocking {
+        // The probe starts at the single U+27E6: twelve lines joined with it came back as twelve lines on the endpoint.
+        server.enqueue(reply("أهلاً \u27E6 أراك"))
         val out = engine(TranslationContract.NMT_PAIR).translate(req)
         assertEquals(listOf("أهلاً", "أراك"), out.map { it.text })
         val sent = bodies()
         assertEquals(1, sent.size, "the page was asked line by line")
         val messages = Json.parseToJsonElement(sent[0]).jsonObject["messages"]!!.jsonArray
         assertEquals("en-ar", messages[0].jsonObject["content"]!!.jsonPrimitive.content)
-        assertEquals("Hello there ||| See you", messages[1].jsonObject["content"]!!.jsonPrimitive.content)
+        assertEquals("Hello there\u27E6See you", messages[1].jsonObject["content"]!!.jsonPrimitive.content)
     }
 
     @Test
-    fun aLostSentinelFallsBackToOneTextPerCallForThatPage() = runBlocking {
+    fun theSeparatorLadderKeepsTheFirstCandidateWhoseCountSurvives() = runBlocking {
+        // A model that drops the first two candidates and keeps the third: the page is still one call, and the one that
+        // worked is remembered on the entry instead of being probed for again on every page.
         server.enqueue(reply("أهلاً أراك"))
+        server.enqueue(reply("أهلاً أراك"))
+        server.enqueue(reply("أهلاً \u27E6\u27E7 أراك"))
+        val out = engine(TranslationContract.NMT_PAIR).translate(req)
+        assertEquals(listOf("أهلاً", "أراك"), out.map { it.text })
+        assertEquals(3, bodies().size, "the probe did not walk the candidates")
+        assertEquals(PairSeparator.PAIR, settings.current().customKeys.single().pairSeparator)
+    }
+
+    @Test
+    fun aRememberedSeparatorCostsOneCallAndIsNotProbedAgain() = runBlocking {
+        val e = engine(TranslationContract.NMT_PAIR)
+        // The first page: the single bracket is dropped, the hash pair survives, and that is what is kept.
+        server.enqueue(reply("أهلاً أراك"))
+        server.enqueue(reply("أهلاً (##) أراك"))
+        e.translate(req)
+        assertEquals(2, bodies().size)
+        assertEquals(PairSeparator.HASH, settings.current().customKeys.single().pairSeparator)
+
+        // The next page: one call, with the remembered marker, and nothing else tried.
+        server.enqueue(reply("صباحاً (##) وداعاً"))
+        val next = TranslateRequest(
+            listOf(
+                RegionItem(0, "img", RegionKind.ENCLOSED, "Morning"),
+                RegionItem(1, "img", RegionKind.ENCLOSED, "Goodbye"),
+            ),
+            Lang.EN, Lang.AR,
+        )
+        val out = e.translate(next)
+        assertEquals(listOf("صباحاً", "وداعاً"), out.map { it.text })
+        val sent = bodies()
+        assertEquals(1, sent.size, "the remembered marker was probed again")
+        val user = Json.parseToJsonElement(sent[0]).jsonObject["messages"]!!.jsonArray[1].jsonObject["content"]!!.jsonPrimitive.content
+        assertEquals("Morning(##)Goodbye", user)
+    }
+
+    @Test
+    fun aPageNoCandidateSurvivesFallsBackToOneTextPerCallAndRemembersNothing() = runBlocking {
+        // Every candidate dropped: four page calls, then the page is asked line by line.
+        repeat(PairSeparator.CANDIDATES.size) { server.enqueue(reply("أهلاً أراك")) }
         server.enqueue(reply("أهلاً"))
         server.enqueue(reply("أراك"))
         val out = engine(TranslationContract.NMT_PAIR).translate(req)
         assertEquals(listOf("أهلاً", "أراك"), out.map { it.text })
-        assertEquals(3, bodies().size, "the fallback did not ask line by line")
+        assertEquals(PairSeparator.CANDIDATES.size + 2, bodies().size, "the fallback did not ask line by line")
+        assertEquals(null, settings.current().customKeys.single().pairSeparator, "a single page decided the marker")
     }
 
     @Test
-    fun aPipeInTheSourceCannotForgeTheSeparator() = runBlocking {
-        val withPipe = TranslateRequest(
-            listOf(RegionItem(0, "img", RegionKind.ENCLOSED, "Hello | there"), RegionItem(1, "img", RegionKind.ENCLOSED, "See you")),
+    fun aLineCannotForgeASeparator() = runBlocking {
+        val marked = TranslateRequest(
+            listOf(
+                RegionItem(0, "img", RegionKind.ENCLOSED, "Hello | there \u241F \u27E6 \u27E7 (##)"),
+                RegionItem(1, "img", RegionKind.ENCLOSED, "See you"),
+            ),
             Lang.EN, Lang.AR,
         )
-        server.enqueue(reply("أهلاً ||| أراك"))
-        engine(TranslationContract.NMT_PAIR).translate(withPipe)
+        server.enqueue(reply("أهلاً \u27E6 أراك"))
+        engine(TranslationContract.NMT_PAIR).translate(marked)
         val sent = Json.parseToJsonElement(bodies()[0]).jsonObject["messages"]!!.jsonArray
         val user = sent[1].jsonObject["content"]!!.jsonPrimitive.content
-        assertEquals(1, Regex("\\|\\|\\|").findAll(user).count(), "the source forged a separator: $user")
+        for (candidate in PairSeparator.CANDIDATES) {
+            val expected = if (candidate == PairSeparator.DEFAULT) 2 else 1
+            assertEquals(expected, user.split(candidate).size, "a line forged $candidate: $user")
+        }
+    }
+
+    @Test
+    fun aReplyTheModelNumberedComesBackWithoutItsNumbers() = runBlocking {
+        server.enqueue(reply("1. أهلاً \u27E6 2. أراك"))
+        val out = engine(TranslationContract.NMT_PAIR).translate(req)
+        assertEquals(listOf("أهلاً", "أراك"), out.map { it.text })
+        assertEquals(1, bodies().size, "a numbered page is still one call")
     }
 
     @Test

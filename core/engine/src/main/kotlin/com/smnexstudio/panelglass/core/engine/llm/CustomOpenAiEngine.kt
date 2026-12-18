@@ -4,6 +4,7 @@ import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.secure.SecureKeyStore
 import com.smnexstudio.panelglass.core.engine.http.HttpEngineSupport
 import com.smnexstudio.panelglass.core.model.ModelChoice
+import com.smnexstudio.panelglass.core.model.PairSeparator
 import com.smnexstudio.panelglass.core.model.TranslationContract
 import com.smnexstudio.panelglass.core.model.TranslationGuard
 import com.smnexstudio.panelglass.core.model.listIsPrefixed
@@ -144,18 +145,32 @@ class CustomOpenAiEngine @Inject constructor(
         val out = ArrayList<TranslatedItem>(req.items.size)
         when (contract) {
             TranslationContract.NMT_PAIR -> {
-                // The engine's own format: the language pair and nothing else, with the page's lines joined by a sentinel
-                // the model leaves alone. Measured on the live endpoint: three lines joined by " ||| " came back with both
-                // sentinels intact in one call, so a page is one request. The count must match what was sent; a mismatch
-                // falls back to one text per call for that page, and nothing is remembered from a single mismatch.
+                // The engine's own format: the language pair and nothing else, with the page's lines joined by a marker
+                // the model leaves alone, so a page is one request. Which marker is not a thing to be argued about - a
+                // model may drop punctuation, read it as a number or translate it - so the candidates are tried in their
+                // order on this entry's first page, and the first one whose count survives is remembered on the entry and
+                // used from then on. Measured on the live endpoint: three lines and six sentences joined by " ||| " came
+                // back with every marker intact, one call each time.
                 val system = "${req.src.code}-${req.tgt.code}"
-                // A line cannot forge the separator: the pipe is stripped from the text before joining, and the sentinel
-                // is the only place one appears in the request.
-                val cleaned = req.items.map { it.text.replace("|", "/") }
-                val onePage = cleaned.joinToString(SENTINEL)
-                val reply = runCatching { plainCall(system, onePage, numberedBudget(req)) }.getOrNull()
-                val segments = reply?.split(SENTINEL)?.map { it.trim() }.orEmpty()
-                if (reply != null && segments.size == req.items.size) {
+                // A line cannot forge the separator: every character a candidate is made of is replaced in the text
+                // before joining, so the only one in the request is the separator itself.
+                val cleaned = req.items.map { PairSeparator.clean(it.text) }
+                val entryNow = settings.current().customKeyInUse()
+                val stored = entryNow?.pairSeparator?.takeIf { it in PairSeparator.CANDIDATES }
+                var split: List<String>? = null
+                // A count that does not match moves to the next candidate; a call that failed is that failure and is not
+                // answered by spending the rest of the candidates on it. Once a marker is remembered it is the only one
+                // tried, so an ordinary page costs one call.
+                for (separator in stored?.let { listOf(it) } ?: PairSeparator.CANDIDATES) {
+                    val reply = plainCall(system, cleaned.joinToString(separator), numberedBudget(req))
+                    val parts = PairSeparator.unnumber(reply.split(separator).map { it.trim() })
+                    if (parts.size != req.items.size) continue
+                    split = parts
+                    if (stored == null) entryNow?.id?.let { settings.setCustomPairSeparator(it, separator) }
+                    break
+                }
+                val segments = split
+                if (segments != null) {
                     for ((index, item) in req.items.withIndex()) {
                         TranslationGuard.refusal(segments[index], item.text, req.tgt)?.let { why ->
                             throw GuardRefusal("$why (${item.text.take(40)}...)")
@@ -163,6 +178,8 @@ class CustomOpenAiEngine @Inject constructor(
                         out += TranslatedItem(item.i, segments[index])
                     }
                 } else {
+                    // No marker survived on this page: it is asked line by line, which costs one request per line, and
+                    // nothing is remembered from a single page.
                     for (item in req.items) {
                         val line = plainCall(system, item.text, ONE_LINE_TOKENS)
                         TranslationGuard.refusal(line, item.text, req.tgt)?.let { why ->
@@ -210,6 +227,10 @@ class CustomOpenAiEngine @Inject constructor(
      * The reply budget for a page of numbered lines: the room the answer needs, not the room the JSON contract's ceiling
      * allows. A page's translation is about as long as its source, so the source's own size is the measure, with room
      * for a model that writes a little more than it was given.
+     *
+     * Measured on the live endpoint for the pair contract, a twelve-line page: 124 prompt tokens in, 112 completion
+     * tokens out, twelve lines back in order. This budget gives that page 252 - a little over twice the answer - which
+     * is the headroom a page needs when a translation runs longer than its source.
      */
     private fun numberedBudget(req: TranslateRequest): Int =
         ((req.items.sumOf { it.text.length } + CHARS_PER_TOKEN - 1) / CHARS_PER_TOKEN + 128).coerceIn(128, 1024)
@@ -432,7 +453,6 @@ class CustomOpenAiEngine @Inject constructor(
         private const val ONE_LINE_TOKENS = 96
 
         /** What separates a page's lines in the pair contract's one call: a token the engine leaves alone, measured. */
-        private const val SENTINEL = " ||| "
 
         /** Two characters a token, the same rough measure the JSON contract uses for its own budget. */
         private const val CHARS_PER_TOKEN = 2

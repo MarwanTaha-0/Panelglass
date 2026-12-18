@@ -1052,6 +1052,19 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    /**
+     * The marker this entry's pair contract puts between a page's lines, once the probe has found one that survives.
+     * Null puts it back to "the next page tries the candidates in their order again".
+     */
+    suspend fun setCustomPairSeparator(entryId: String, separator: String?) {
+        if (entryId.isBlank()) return
+        dataStore.edit { p ->
+            val list = customKeysOf(p[K.customKeys])
+            if (list.none { it.id == entryId && it.pairSeparator != separator }) return@edit
+            p[K.customKeys] = customKeysJson.encodeToString(list.map { if (it.id == entryId) it.copy(pairSeparator = separator) else it })
+        }
+    }
+
     /** Which entry the app translates with; null puts it back at the head of his order. */
     suspend fun setCustomSelectedKey(id: String?) {
         dataStore.edit { p ->

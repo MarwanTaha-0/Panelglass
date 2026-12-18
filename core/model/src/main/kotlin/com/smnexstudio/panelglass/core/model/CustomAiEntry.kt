@@ -45,6 +45,12 @@ data class CustomAiEntry(
      * and the guard may move it on once.
      */
     val contract: String? = null,
+    /**
+     * The marker the pair contract puts between a page's lines, once the probe has found one that survives a round trip
+     * on this entry's model: see [PairSeparator]. Null means not decided yet - the next page tries the candidates in
+     * their order. Set, the page is one call with this marker and nothing is probed.
+     */
+    val pairSeparator: String? = null,
 ) {
     companion object {
         /** How many of his own keys the Custom AI engine may hold. */
