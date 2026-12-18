@@ -172,11 +172,14 @@ class ReaderRateLimitScanTest {
     private fun capture(page: ScriptedPage, onCapture: () -> Unit): suspend () -> ViewportCapture? = {
         onCapture()
         val y = page.requestedScrollY
+        // The top of the page is a frame with nothing to read on it, and every stop below carries the bubbles. A page
+        // whose every stop looked the same would be translated once and then deduped, so a refusal below the top could
+        // never be reached - which is what made this test impossible to satisfy before.
         ViewportCapture(
             bitmap = readerBubblePage(VIEWPORT_W, VIEWPORT_H, Color.rgb(170, 170, 170)),
             scrollX = 0, scrollY = y, scale = 1f,
-            images = listOf(IntRect(0, 0, VIEWPORT_W, VIEWPORT_H)),
-            imageKeys = listOf("https://comics.example/scan/$y.png"),
+            images = if (y == 0) emptyList() else listOf(IntRect(0, 0, VIEWPORT_W, VIEWPORT_H)),
+            imageKeys = if (y == 0) emptyList() else listOf("https://comics.example/scan/$y.png"),
         )
     }
 
