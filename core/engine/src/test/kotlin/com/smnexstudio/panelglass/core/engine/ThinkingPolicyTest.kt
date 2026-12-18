@@ -15,9 +15,12 @@ import org.junit.jupiter.api.Test
  */
 class ThinkingPolicyTest {
     @Test
-    fun onlyThe25FlashModelsAreADocumentedDisable() {
-        assertEquals(ThinkingState.DISABLE, ThinkingPolicy.gemini("gemini-2.5-flash").state)
+    fun onlyTheModelStillServedAsItselfIsADocumentedDisable() {
+        // gemini-2.5-flash-lite is still served; gemini-2.5-flash is deprecated and its requests route to
+        // gemini-3.5-flash-lite, which cannot be turned off, so it is not called a disable any more.
         assertEquals(ThinkingState.DISABLE, ThinkingPolicy.gemini("gemini-2.5-flash-lite").state)
+        assertEquals(ThinkingState.UNKNOWN, ThinkingPolicy.gemini("gemini-2.5-flash").state)
+        assertEquals(listOf("none", "low"), ThinkingPolicy.gemini("gemini-2.5-flash").fields.map { it.second.toString().trim('"') })
     }
 
     @Test

@@ -67,6 +67,10 @@ internal object ThinkingPolicy {
             v == null && id in GEMINI_ALIASES ->
                 if (pro) ThinkingAsk(ThinkingState.REDUCE, listOf(low())) else ThinkingAsk(ThinkingState.REDUCE, listOf(minimal(), low()))
             v == null -> ThinkingAsk(ThinkingState.DEFAULT, emptyList())
+            // gemini-2.5-flash is deprecated and its requests are routed to gemini-3.5-flash-lite, which cannot be turned
+            // off: the id no longer names a model that can be disabled, so it is not called one. `none` is still asked
+            // first because a tenant's routing is not ours to assume, and `low` follows it.
+            id == "gemini-2.5-flash" -> ThinkingAsk(ThinkingState.UNKNOWN, listOf(off(), low()))
             v.first <= 2 && !pro -> ThinkingAsk(ThinkingState.DISABLE, listOf(off(), low()))
             v.first <= 2 && pro -> ThinkingAsk(ThinkingState.REDUCE, listOf(low()))
             v.first >= 4 -> ThinkingAsk(ThinkingState.REDUCE, listOf(low()))
