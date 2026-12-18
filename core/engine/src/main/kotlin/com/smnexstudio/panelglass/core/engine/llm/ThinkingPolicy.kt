@@ -81,7 +81,10 @@ internal object ThinkingPolicy {
             // 400 INVALID_ARGUMENT, so no other Gemini 4 row is asked for it.
             "helium" in id -> ThinkingAsk(ThinkingState.REDUCE, listOf(minimal()))
             // An alias resolves to whatever model is current, so it is asked for the one effort every family column in
-            // the page lists - `low` - and never for a value only some of them accept.
+            // the page lists - `low` - and never for a value only some of them accept. The same goes for a numbered id
+            // whose levels its own pages do not print: `gemini-3.5-flash` is named in Google's prose but has no row in
+            // the thinking-levels table and no entry in the model list (only 3.5 Flash-Lite has one, whose default is
+            // minimal), so nothing is claimed about its levels here and it is asked for `low`.
             v == null && id in GEMINI_ALIASES -> ThinkingAsk(ThinkingState.REDUCE, listOf(low()))
             v == null -> ThinkingAsk(ThinkingState.DEFAULT, emptyList())
             // gemini-2.5-flash is deprecated and its requests are routed to gemini-3.5-flash-lite, which cannot be turned
@@ -105,13 +108,18 @@ internal object ThinkingPolicy {
      * OpenAI's own models, by the exact id its model pages name, with the state that page documents.
      *
      * `none` turns reasoning off on the models listed here; the ones whose lowest documented effort is `low` are asked
-     * for that and never for `none`, because their pages say `none` is rejected. A dated id (`-2026-…`) is the same
-     * model as its undated name. Anything else on OpenAI's address is [UNKNOWN] and is probed.
+     * for that and never for `none`, because their pages say `none` is rejected. A dated snapshot is listed only where
+     * its own model page prints that exact id and the same effort line as its undated name; an id that is not listed is
+     * not assumed to be the same model. Anything else on OpenAI's address is [UNKNOWN] and is probed.
      * https://platform.openai.com/docs/guides/reasoning
      */
     private val OPENAI_DISABLE = setOf(
         "gpt-5.4", "gpt-5.4-mini", "gpt-5.5", "gpt-5.6", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna",
         "gpt-6.1-terra", "gpt-6-luna",
+        // The dated snapshots their own model pages print beside "Copy model ID", with the same line as the undated
+        // name: "gpt-5.5-2026-04-23" - "Reasoning.effort supports: none, low, medium (default), high and xhigh", and
+        // "gpt-5.4-mini-2026-03-17" - "none (default), low, medium, high and xhigh". Named one by one; no suffix rule.
+        "gpt-5.5-2026-04-23", "gpt-5.4-mini-2026-03-17",
     )
     private val OPENAI_REDUCE = setOf("gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra")
 

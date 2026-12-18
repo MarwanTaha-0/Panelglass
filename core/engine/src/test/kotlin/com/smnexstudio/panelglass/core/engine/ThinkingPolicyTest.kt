@@ -77,6 +77,18 @@ class ThinkingPolicyTest {
     }
 
     @Test
+    fun openAisDatedSnapshotsAreTheirOwnRowsOnlyWhereTheirPagePrintsThem() {
+        // Both pages print the id beside "Copy model ID" and the same effort line as the undated name, so both are sent
+        // `none` once. A dated id nobody printed is not treated as its undated model.
+        for (id in listOf("gpt-5.5-2026-04-23", "gpt-5.4-mini-2026-03-17")) {
+            val ask = ThinkingPolicy.ask(CustomProvider.GPT, anthropic = false, model = id)
+            assertEquals(ThinkingState.DISABLE, ask.state, id)
+            assertEquals("reasoning_effort=none", ask.fields.single().let { "${it.first}=${it.second.toString().trim('"')}" }, id)
+        }
+        assertEquals(ThinkingState.UNKNOWN, ThinkingPolicy.ask(CustomProvider.GPT, anthropic = false, model = "gpt-5.5-2026-01-01").state)
+    }
+
+    @Test
     fun grokModelsAreAskedForWhatItsOwnPagesDocument() {
         assertEquals(ThinkingState.DISABLE, ThinkingPolicy.ask(CustomProvider.GROK, false, "grok-4.3").state)
         for (id in listOf("grok-4.5", "grok-4.6", "grok-4.7")) {
