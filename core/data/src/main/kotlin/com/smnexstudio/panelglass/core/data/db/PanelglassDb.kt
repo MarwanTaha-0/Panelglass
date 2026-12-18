@@ -25,13 +25,14 @@ import com.smnexstudio.panelglass.core.model.UserFont
  */
 object DbSchema {
     /** Bump this with the annotation; everything that needs the number reads it here. */
-    const val VERSION = 10
+    const val VERSION = 11
 }
 
 @Database(
     entities = [
         Site::class, SfxCacheEntry::class, SfxKeyChapter::class, GlossaryEntry::class, HistoryEntry::class,
         Manga::class, Chapter::class, StudioPage::class, Bubble::class, UserFont::class, SeriesNotes::class,
+        TokenUsageRow::class, TokenUsageHidden::class,
     ],
     version = DbSchema.VERSION,
     exportSchema = false,
@@ -43,6 +44,7 @@ abstract class PanelglassDb : RoomDatabase() {
     abstract fun sfxKeyChapter(): SfxKeyChapterDao
     abstract fun glossary(): GlossaryDao
     abstract fun seriesNotes(): SeriesNotesDao
+    abstract fun tokenUsage(): TokenUsageDao
     abstract fun history(): HistoryDao
     abstract fun studio(): StudioDao
     abstract fun userFonts(): UserFontDao
@@ -58,7 +60,10 @@ abstract class PanelglassDb : RoomDatabase() {
          * that is actually on the phone.
          */
         val MIGRATIONS: Array<Migration> get() =
-            arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+            arrayOf(
+                MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
+                MIGRATION_10_11,
+            )
     }
 }
 
@@ -67,6 +72,20 @@ abstract class PanelglassDb : RoomDatabase() {
  * the SFX cache are kept. The SQL is Room's own for these entities (from the generated `PanelglassDb_Impl`): a
  * difference fails Room's schema check on open.
  */
+/** What the tokens screen reads: the usage every provider reports, and the models he hid from the window. */
+val MIGRATION_10_11 = object : Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `token_usage` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`at` INTEGER NOT NULL, `engine` TEXT NOT NULL, `model` TEXT NOT NULL, " +
+                "`inputTokens` INTEGER NOT NULL, `outputTokens` INTEGER NOT NULL, `reasoningTokens` INTEGER NOT NULL)",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_token_usage_at` ON `token_usage` (`at`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_token_usage_model` ON `token_usage` (`model`)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `token_usage_hidden` (`model` TEXT NOT NULL, PRIMARY KEY(`model`))")
+    }
+}
+
 val MIGRATION_3_4 = object : Migration(3, 4) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("DROP TABLE IF EXISTS `url_etag`")
