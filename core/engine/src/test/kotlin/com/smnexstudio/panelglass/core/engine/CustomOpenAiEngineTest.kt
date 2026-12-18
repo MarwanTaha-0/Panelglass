@@ -513,4 +513,28 @@ class CustomOpenAiEngineTest {
         assertTrue(probeCap <= 512, "the probe asks for a few words' worth of reply, not a page: $probeCap")
         assertEquals(2, page["messages"]!!.jsonArray.size)
     }
+
+    /**
+     * A rate limit during the second step is that rate limit, not the first shape's refusal.
+     *
+     * The walk asks a second shape only after a shape refusal, so the interesting failure is the one that arrives there:
+     * the provider's own 429, with the wait it asked for, thrown as it is and with nothing asked after it. Before the
+     * ladder was finished this case was reported as "unavailable" carrying the first refusal's message.
+     */
+    @Test
+    fun aRateLimitDuringTheSecondStepKeepsItsOwnWaitAndEndsTheWalk() = runBlocking {
+        entry()
+        // The first shape answers with the source itself: a shape refusal, so the next shape is probed.
+        server.enqueue(reply("""[{"i":0,"text":"こんにちは"},{"i":1,"text":"ありがとう"}]"""))
+        server.enqueue(
+            MockResponse().setResponseCode(429).setHeader("Retry-After", "7")
+                .setBody("""{"error":{"message":"rate limit reached"}}"""),
+        )
+        val engine = engine()
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+        val failure = e.failure as EngineFailure.RateLimited
+        assertEquals(7_000L, failure.retryAfterMs, "the provider's own wait is the one that is kept")
+        assertEquals(2, server.requestCount, "a rate limit is not answered by asking a third time")
+    }
 }
