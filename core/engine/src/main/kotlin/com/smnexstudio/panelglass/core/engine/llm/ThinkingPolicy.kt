@@ -70,17 +70,18 @@ internal object ThinkingPolicy {
      * model as its undated name. Anything else on OpenAI's address is [UNKNOWN] and is probed.
      * https://platform.openai.com/docs/guides/reasoning
      */
-    private val OPENAI_DISABLE = setOf("gpt-5.4", "gpt-5.4-mini", "gpt-5.5", "gpt-5.6", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna")
+    private val OPENAI_DISABLE = setOf(
+        "gpt-5.4", "gpt-5.4-mini", "gpt-5.5", "gpt-5.6", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna",
+        "gpt-6.1-terra", "gpt-6-luna",
+    )
     private val OPENAI_REDUCE = setOf("gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra")
 
     /** Grok's own models: `none` on 4.3, and `low` as the lowest effort on 4.5, 4.6 and 4.7. */
     private val GROK_DISABLE = setOf("grok-4.3")
     private val GROK_REDUCE = setOf("grok-4.5", "grok-4.6", "grok-4.7")
 
-    /** Whether [id] is [name] or one of its dated variants, which are the same model. */
-    private fun isModel(id: String, name: String): Boolean = id == name || id.startsWith("$name-") || id.startsWith("$name.")
-
-    private fun named(id: String, names: Set<String>): Boolean = names.any { isModel(id, it) }
+    /** An exact id and nothing else: an id that merely starts the same way is not evidence about a different model. */
+    private fun named(id: String, names: Set<String>): Boolean = id in names
 
     /**
      * What to send for a route and a model: a verified row where one exists, and the measured probe ladder everywhere
@@ -100,7 +101,9 @@ internal object ThinkingPolicy {
                 ThinkingState.DISABLE,
                 listOf("thinking" to buildJsonObject { put("type", "disabled") }),
             )
-            provider == CustomProvider.GPT && named(id, OPENAI_DISABLE) -> ThinkingAsk(ThinkingState.DISABLE, listOf(off(), minimal()))
+            // No `minimal` behind `none` here: the pages of these ids do not list it among the values they accept, and a
+            // documented-invalid fallback is not a fallback. A refusal drops the field through the ordinary path.
+            provider == CustomProvider.GPT && named(id, OPENAI_DISABLE) -> ThinkingAsk(ThinkingState.DISABLE, listOf(off()))
             provider == CustomProvider.GPT && named(id, OPENAI_REDUCE) -> ThinkingAsk(ThinkingState.REDUCE, listOf(low()))
             provider == CustomProvider.GROK && named(id, GROK_DISABLE) -> ThinkingAsk(ThinkingState.DISABLE, listOf(off()))
             provider == CustomProvider.GROK && named(id, GROK_REDUCE) -> ThinkingAsk(ThinkingState.REDUCE, listOf(low()))

@@ -48,10 +48,14 @@ class ThinkingPolicyTest {
     @Test
     fun openaiModelsAreAskForWhatTheirOwnPagesDocument() {
         // `none` on the ids whose pages document it, including a dated variant of the same model.
-        for (id in listOf("gpt-5.4", "gpt-5.4-2026-01-15", "gpt-5.4-mini", "gpt-5.5", "gpt-5.6", "gpt-5.6-terra", "gpt-5.6-luna")) {
-            assertEquals(ThinkingState.DISABLE, ThinkingPolicy.ask(CustomProvider.GPT, false, id).state, id)
-            assertEquals("none", ThinkingPolicy.ask(CustomProvider.GPT, false, id).fields.first().second.toString().trim('"'), id)
+        for (id in listOf("gpt-5.4", "gpt-5.4-mini", "gpt-5.5", "gpt-5.6", "gpt-5.6-terra", "gpt-5.6-luna", "gpt-6.1-terra", "gpt-6-luna")) {
+            val ask = ThinkingPolicy.ask(CustomProvider.GPT, false, id)
+            assertEquals(ThinkingState.DISABLE, ask.state, id)
+            // Exactly one value: these pages do not list `minimal`, so it is not offered as a fallback.
+            assertEquals(listOf("reasoning_effort=none"), ask.fields.map { "${it.first}=${it.second.toString().trim('"')}" }, id)
         }
+        // An id that only starts like a documented one is not that model.
+        assertEquals(ThinkingState.UNKNOWN, ThinkingPolicy.ask(CustomProvider.GPT, false, "gpt-5.4-2026-01-15").state)
         // The models whose pages say `none` is rejected are asked for the lowest effort they document, never for none.
         for (id in listOf("gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra")) {
             val ask = ThinkingPolicy.ask(CustomProvider.GPT, false, id)
