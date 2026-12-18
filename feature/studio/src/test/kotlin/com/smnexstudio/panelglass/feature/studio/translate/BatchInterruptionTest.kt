@@ -305,9 +305,14 @@ class BatchInterruptionTest {
      */
     @Test fun aBatchStoppedMidChapterCarriesOnAtItsPage() = runBlocking<Unit> {
         val only = chapter(3)
-        // Page one done, pages two and three not: the record a stop leaves.
+        // Page one done, pages two and three not: the record a stop leaves. A translated page carries the stages the
+        // passes before it wrote, because translating is the last of the three and a page marked TRANSLATED without
+        // DETECTED is a page whose reading never happened - the run reads it again by design, and reading clears the
+        // translation mark. Setting TRANSLATED alone would describe a state no run can leave behind.
         val first = repo.pageList(only).first()
-        repo.updatePage(first.copy(stages = first.stages + StudioStage.TRANSLATED))
+        repo.updatePage(
+            first.copy(stages = first.stages + StudioStage.DETECTED + StudioStage.READ + StudioStage.TRANSLATED),
+        )
         settings.setStudioBatch(BatchQueue(items = listOf(BatchItem(only, BatchStatus.RUNNING)), current = 0, startedAt = 1L))
 
         val saver = CountingSaver()
