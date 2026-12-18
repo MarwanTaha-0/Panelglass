@@ -103,6 +103,26 @@ class ThinkingOffProbeTest {
     }
 
     @Test
+    fun aProviderThatReportsZeroReasoningConfirmsItAndOneThatSaysNothingDoesNot() = runBlocking {
+        // The provider's own number: zero. That answers the question, so the mechanism is recorded as confirmed.
+        val zero = """{"choices":[{"message":{"content":"[{\"i\":0,\"text\":\"Hello\"}]"},"finish_reason":"stop"}],""" +
+            """"usage":{"prompt_tokens":10,"completion_tokens":5,"completion_tokens_details":{"reasoning_tokens":0}}}"""
+        server.enqueue(MockResponse().setBody(zero))
+        engine().translate(req)
+        val confirmed = settings.current().customKeys.single()
+        assertEquals(CustomAiEntry.THINKING_CONFIRMED, confirmed.thinkingEvidence)
+        assertTrue(confirmed.thinkingMode != null, "no mechanism was remembered")
+    }
+
+    @Test
+    fun aReplyThatSaysNothingAboutReasoningLeavesTheMechanismUnconfirmed() = runBlocking {
+        // No usage at all: the field was accepted and nothing more is known, which is not the same as off.
+        server.enqueue(MockResponse().setBody(ok))
+        engine().translate(req)
+        assertEquals(CustomAiEntry.THINKING_UNVERIFIED, settings.current().customKeys.single().thinkingEvidence)
+    }
+
+    @Test
     fun aCustomServerIsAskedForNoReasoningEffortFirst() = runBlocking {
         // Measured on the live endpoint: reasoning_effort none gave a clean short answer on both models that think, and
         // the chat template's own switch was clean on one and left the other writing several answers at once.

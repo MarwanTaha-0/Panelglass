@@ -145,6 +145,8 @@
     <string name="key_allow_thinking">Autoriser le modèle à réfléchir</string>
     <string name="key_allow_thinking_note">Plus lent, et n’aide que sur les lignes ambiguës. Désactivé convient à la plupart des pages.</string>
     <string name="key_thinking_refused">Le serveur de ce modèle n’accepte pas de désactiver la réflexion, l’app n’y touche donc pas ici.</string>
+    <string name="key_thinking_confirmed">Le fournisseur n\'a signalé aucun raisonnement pour ce modèle : il est donc vraiment désactivé ici.</string>
+    <string name="key_thinking_unverified">Le fournisseur ne dit rien sur le raisonnement : on demande son arrêt sans pouvoir le confirmer.</string>
     <string name="key_contract">Comment ce modèle est sollicité</string>
     <string name="key_contract_note">Choisi d\'après le nom du modèle. À changer s\'il répond sans traduire.</string>
     <string name="key_contract_normal">Notre format (JSON)</string>

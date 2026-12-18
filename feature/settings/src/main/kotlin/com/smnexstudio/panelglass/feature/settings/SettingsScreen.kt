@@ -276,6 +276,7 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
                     .known(entry?.model.orEmpty())?.name,
             ),
             onContract = { picked -> entry?.id?.let { id -> vm.setCustomContract(id, picked.name) } },
+            thinkingEvidence = entry?.thinkingEvidence,
             thinkingRefused = entry?.thinkingRefused == true ||
                 entry?.thinkingMode == com.smnexstudio.panelglass.core.model.CustomAiEntry.THINKING_REFUSED,
             modelChoices = list?.models ?: cached.map { ModelChoice(it, it) },

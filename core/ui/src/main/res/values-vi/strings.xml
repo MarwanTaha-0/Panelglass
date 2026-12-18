@@ -141,6 +141,8 @@
     <string name="key_allow_thinking">Cho phép mô hình suy nghĩ</string>
     <string name="key_allow_thinking_note">Chậm hơn, và chỉ hữu ích với những dòng mơ hồ. Với hầu hết trang, tắt là đúng.</string>
     <string name="key_thinking_refused">Máy chủ của mô hình này không chấp nhận tắt suy nghĩ, nên ứng dụng không đụng tới ở đây.</string>
+    <string name="key_thinking_confirmed">Nhà cung cấp không báo cáo suy luận cho mô hình này, nên ở đây đã tắt thật.</string>
+    <string name="key_thinking_unverified">Nhà cung cấp không nói gì về suy luận, nên đây chỉ là yêu cầu tắt, chưa xác nhận được.</string>
     <string name="key_contract">Cách gửi yêu cầu cho mô hình này</string>
     <string name="key_contract_note">Chọn theo tên mô hình. Đổi nếu mô hình trả lời mà không dịch.</string>
     <string name="key_contract_normal">Định dạng của chúng tôi (JSON)</string>

@@ -141,6 +141,8 @@
     <string name="key_allow_thinking">ให้โมเดลคิดก่อนตอบ</string>
     <string name="key_allow_thinking_note">ช้าลง และช่วยเฉพาะบรรทัดที่กำกวม สำหรับหน้าส่วนใหญ่ควรปิดไว้</string>
     <string name="key_thinking_refused">เซิร์ฟเวอร์ของโมเดลนี้ไม่รับการปิดการคิด แอปจึงไม่แตะการตั้งค่านี้</string>
+    <string name="key_thinking_confirmed">ผู้ให้บริการไม่ได้รายงานการคิดของโมเดลนี้ ที่นี่จึงปิดจริง</string>
+    <string name="key_thinking_unverified">ผู้ให้บริการไม่บอกอะไรเกี่ยวกับการคิด ที่นี่จึงเป็นแค่การขอปิด ยังยืนยันไม่ได้</string>
     <string name="key_contract">วิธีส่งคำขอให้โมเดลนี้</string>
     <string name="key_contract_note">เลือกจากชื่อโมเดล เปลี่ยนได้ถ้าโมเดลตอบโดยไม่แปล</string>
     <string name="key_contract_normal">รูปแบบของเรา (JSON)</string>

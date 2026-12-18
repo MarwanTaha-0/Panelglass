@@ -167,6 +167,8 @@
     <string name="key_allow_thinking">السماح للنموذج بالتفكير</string>
     <string name="key_allow_thinking_note">أبطأ، ويفيد في الأسطر الغامضة فقط. الإيقاف هو المناسب لمعظم الصفحات.</string>
     <string name="key_thinking_refused">سيرفر هذا النموذج ما بيقبلش إيقاف التفكير، فالتطبيق مابيغيّرش حاجة هنا.</string>
+    <string name="key_thinking_confirmed">المزوّد مبلّغش عن أي تفكير للنموذج ده، فالتفكير متوقف فعلاً هنا.</string>
+    <string name="key_thinking_unverified">المزوّد مبلّغش عن التفكير أصلاً، فالتطبيق بيطلب إيقافه بس مش مؤكد.</string>
     <string name="key_contract">إزاي الموديل بيتبعتله النص</string>
     <string name="key_contract_note">اتحدد من اسم الموديل. غيّره لو الموديل بيرد من غير ترجمة.</string>
     <string name="key_contract_normal">صيغتنا (JSON)</string>

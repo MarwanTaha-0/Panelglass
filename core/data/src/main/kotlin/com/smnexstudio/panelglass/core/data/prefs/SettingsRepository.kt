@@ -1033,12 +1033,14 @@ class SettingsRepository @Inject constructor(
      * Records the field that turns this entry's thinking off, once: found by trying the provider's mechanisms until one
      * works, and used by every call after that without probing again.
      */
-    suspend fun setCustomThinkingMode(entryId: String, mode: String) {
+    suspend fun setCustomThinkingMode(entryId: String, mode: String, evidence: String? = null) {
         if (entryId.isBlank()) return
         dataStore.edit { p ->
             val list = customKeysOf(p[K.customKeys])
-            if (list.none { it.id == entryId && it.thinkingMode != mode }) return@edit
-            p[K.customKeys] = customKeysJson.encodeToString(list.map { if (it.id == entryId) it.copy(thinkingMode = mode) else it })
+            if (list.none { it.id == entryId && (it.thinkingMode != mode || it.thinkingEvidence != evidence) }) return@edit
+            p[K.customKeys] = customKeysJson.encodeToString(
+                list.map { if (it.id == entryId) it.copy(thinkingMode = mode, thinkingEvidence = evidence) else it },
+            )
         }
     }
 

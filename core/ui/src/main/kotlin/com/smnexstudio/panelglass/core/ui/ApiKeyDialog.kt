@@ -246,6 +246,11 @@ fun ApiKeyCard(
     allowThinking: Boolean = false,
     /** Whether this entry's server already refused the thinking-off field, so the switch is drawn dead with the reason. */
     thinkingRefused: Boolean = false,
+    /**
+     * How the field that turned thinking off was judged, when one was found: a provider that reported no reasoning
+     * confirmed it, and one that said nothing about reasoning left it unconfirmed. Null before anything is decided.
+     */
+    thinkingEvidence: String? = null,
     /** The shape this entry's model is asked in: picked from its name, and his to change. */
     contract: TranslationContract = TranslationContract.NORMAL,
     /** Called when he picks another shape. Null draws the row as a statement rather than a choice. */
@@ -438,6 +443,25 @@ fun ApiKeyCard(
                             checked = think,
                             onChange = { think = it },
                         )
+                        // What is known about the off state, under the switch: confirmed by the provider's own reply,
+                        // or only asked for. Two different things, said differently, because "no number came back" is
+                        // not the same answer as "the number was zero".
+                        val evidence = when {
+                            think -> null
+                            thinkingEvidence == com.smnexstudio.panelglass.core.model.CustomAiEntry.THINKING_CONFIRMED ->
+                                R.string.key_thinking_confirmed
+                            thinkingEvidence == com.smnexstudio.panelglass.core.model.CustomAiEntry.THINKING_UNVERIFIED ->
+                                R.string.key_thinking_unverified
+                            else -> null
+                        }
+                        if (evidence != null) {
+                            Text(
+                                stringResource(evidence),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 0.dp),
+                                fontFamily = Jakarta, fontSize = 11.sp, lineHeight = 15.sp, color = Tokens.InkSoft,
+                            )
+                            Spacer(Modifier.height(12.dp))
+                        }
                     }
                 }
             }
@@ -626,6 +650,7 @@ fun ApiKeyDialog(
     onTest: ((typedKey: String?, model: String?) -> Unit)? = null,
     allowThinking: Boolean = false,
     thinkingRefused: Boolean = false,
+    thinkingEvidence: String? = null,
     contract: TranslationContract = TranslationContract.NORMAL,
     onContract: ((TranslationContract) -> Unit)? = null,
 ) {
@@ -636,7 +661,7 @@ fun ApiKeyDialog(
             modelChoices = modelChoices, modelsLoading = modelsLoading, modelsError = modelsError,
             onLoadModels = onLoadModels, currentBaseUrl = currentBaseUrl, entryKey = entryKey,
             autoLoadModels = autoLoadModels, testing = testing, testResult = testResult, testFailed = testFailed,
-            onTest = onTest, allowThinking = allowThinking, thinkingRefused = thinkingRefused,
+            onTest = onTest, allowThinking = allowThinking, thinkingEvidence = thinkingEvidence, thinkingRefused = thinkingRefused,
             contract = contract, onContract = onContract,
         )
     }

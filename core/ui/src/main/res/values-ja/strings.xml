@@ -141,6 +141,8 @@
     <string name="key_allow_thinking">モデルに考えさせる</string>
     <string name="key_allow_thinking_note">遅くなり、曖昧な行にしか効きません。ほとんどのページではオフが適切です。</string>
     <string name="key_thinking_refused">このモデルのサーバーは思考のオフを受け付けないため、アプリはここで思考設定を変えません。</string>
+    <string name="key_thinking_confirmed">プロバイダーはこのモデルの推論を報告していないため、ここでは実際にオフです。</string>
+    <string name="key_thinking_unverified">プロバイダーは推論について何も報告していないため、オフを要求するだけで確認はできません。</string>
     <string name="key_contract">このモデルへの依頼方法</string>
     <string name="key_contract_note">モデル名から選ばれています。翻訳せずに返す場合は変更してください。</string>
     <string name="key_contract_normal">通常の形式（JSON）</string>

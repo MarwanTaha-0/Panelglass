@@ -40,6 +40,13 @@ data class CustomAiEntry(
      */
     val thinkingMode: String? = null,
     /**
+     * How the mechanism in [thinkingMode] was judged, because "off" is two different things. [THINKING_CONFIRMED] means
+     * the provider's own reply reported no reasoning at all - a number it sent, and that number was zero.
+     * [THINKING_UNVERIFIED] means the field was accepted and the reply said nothing either way, which is not the same
+     * as off: the app asked, and the provider never answered the question. Null when nothing has been decided.
+     */
+    val thinkingEvidence: String? = null,
+    /**
      * The shape this entry's model is asked in, once it has been decided - by the family table, by the guard moving it
      * on after a refused answer, or by him in the sheet. Null means "not decided yet": the table answers for the model,
      * and the guard may move it on once.
@@ -64,6 +71,12 @@ data class CustomAiEntry(
 
         /** [thinkingMode] when every mechanism was tried and the model went on thinking anyway. */
         const val THINKING_REFUSED = "refused"
+
+        /** [thinkingEvidence] when the provider's reply reported no reasoning: a zero it sent itself. */
+        const val THINKING_CONFIRMED = "confirmed"
+
+        /** [thinkingEvidence] when the reply said nothing about reasoning: the field was accepted, nothing more. */
+        const val THINKING_UNVERIFIED = "unverified"
 
         /** The name a person sees for a key with this number: "Custom AI 3". */
         fun label(number: Int): String = "Custom AI ${number.coerceAtLeast(1)}"

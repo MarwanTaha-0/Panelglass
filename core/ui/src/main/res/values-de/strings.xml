@@ -145,6 +145,8 @@
     <string name="key_allow_thinking">Dem Modell das Denken erlauben</string>
     <string name="key_allow_thinking_note">Langsamer, und hilft nur bei mehrdeutigen Zeilen. Für die meisten Seiten ist Aus richtig.</string>
     <string name="key_thinking_refused">Der Server dieses Modells akzeptiert das Abschalten des Denkens nicht, daher lässt die App das Denken hier unberührt.</string>
+    <string name="key_thinking_confirmed">Der Anbieter hat für dieses Modell kein Nachdenken gemeldet, hier ist es also wirklich aus.</string>
+    <string name="key_thinking_unverified">Der Anbieter sagt nichts zum Nachdenken, also wird es nur angefordert und nicht bestätigt.</string>
     <string name="key_contract">Wie dieses Modell angesprochen wird</string>
     <string name="key_contract_note">Aus dem Modellnamen gewählt. Ändern, wenn das Modell ohne Übersetzung antwortet.</string>
     <string name="key_contract_normal">Unser Format (JSON)</string>
