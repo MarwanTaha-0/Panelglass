@@ -19,13 +19,15 @@ class CustomKeysTest {
     )
 
     @Test
-    fun onlyAKeyTheProviderRefusesOrOneWhoseQuotaIsSpentMayHandOver() {
+    fun onlyAKeyTheProviderRefusesOneWhoseQuotaIsSpentOrOneRateLimitedMayHandOver() {
         val rows = listOf(
             // About the key: the next one may be tried.
             EngineFailure.MissingKey(EngineId.CUSTOM) to true,
             EngineFailure.QuotaExceeded(EngineId.CUSTOM) to true,
-            // Everything else would fail the same way on every key.
-            EngineFailure.RateLimited(EngineId.CUSTOM) to false,
+            // A rate limit that outlived its waits: the engine layer waited the provider's own number and tried that
+            // key again before this failure was raised, so the walk may hand over. The first 429 of a call never gets
+            // here, which is what keeps a single rate limit from moving his selection.
+            EngineFailure.RateLimited(EngineId.CUSTOM) to true,
             EngineFailure.Overloaded(EngineId.CUSTOM, reason = "HTTP 503") to false,
             EngineFailure.Malformed(EngineId.CUSTOM) to false,
             EngineFailure.Network(EngineId.CUSTOM, NetworkKind.TIMEOUT) to false,
