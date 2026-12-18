@@ -37,9 +37,12 @@ class ThinkingPolicyTest {
     @Test
     fun aProviderWithNoVerifiedTableIsUnknownAndKeepsItsProbeLadder() {
         // DeepSeek is not in this list: its own address has a verified route-level toggle, asserted below.
-        for (provider in listOf(CustomProvider.GPT, CustomProvider.CUSTOM, CustomProvider.OPENROUTER)) {
+        for (provider in listOf(CustomProvider.GPT, CustomProvider.CUSTOM, CustomProvider.OPENROUTER, CustomProvider.GROK)) {
             assertEquals(ThinkingState.UNKNOWN, ThinkingPolicy.ask(provider, anthropic = false, model = "any-model").state, provider.name)
         }
+        // A relay keeps its bounded ladder; a first-party route with no documented control sends nothing.
+        assertEquals("reasoning_effort", ThinkingPolicy.ask(CustomProvider.CUSTOM, false, "any-model").fields.first().first)
+        assertEquals(emptyList<Any>(), ThinkingPolicy.ask(CustomProvider.GPT, false, "any-model").fields)
         assertEquals(ThinkingState.UNKNOWN, ThinkingPolicy.ask(CustomProvider.CUSTOM, anthropic = true, model = "any").state)
         // The ladders themselves are unchanged: the generic route still starts on the effort field.
         assertEquals("reasoning_effort", ThinkingPolicy.ask(CustomProvider.CUSTOM, anthropic = false, model = "x").fields.first().first)
@@ -62,9 +65,9 @@ class ThinkingPolicyTest {
             assertEquals(ThinkingState.REDUCE, ask.state, id)
             assertEquals(listOf("low"), ask.fields.map { it.second.toString().trim('"') }, id)
         }
-        // An id nobody verified is unknown, and its ladder still starts on the effort field.
+        // An id nobody verified gets no effort value at all: the provider default stands.
         assertEquals(ThinkingState.UNKNOWN, ThinkingPolicy.ask(CustomProvider.GPT, false, "gpt-4o-mini").state)
-        assertEquals("reasoning_effort", ThinkingPolicy.ask(CustomProvider.GPT, false, "gpt-4o-mini").fields.first().first)
+        assertEquals(emptyList<Any>(), ThinkingPolicy.ask(CustomProvider.GPT, false, "gpt-4o-mini").fields)
     }
 
     @Test
@@ -81,9 +84,13 @@ class ThinkingPolicyTest {
 
     @Test
     fun deepSeeksOwnAddressIsADocumentedToggle() {
-        assertEquals(ThinkingState.DISABLE, ThinkingPolicy.ask(CustomProvider.DEEPSEEK, false, "deepseek-chat").state)
-        // The same model name on a relay is not DeepSeek's route, so it is unknown there.
-        assertEquals(ThinkingState.UNKNOWN, ThinkingPolicy.ask(CustomProvider.CUSTOM, false, "deepseek-chat").state)
+        // Documented for the route, not confirmed per model: the field is sent and the state says so.
+        assertEquals(ThinkingState.UNKNOWN, ThinkingPolicy.ask(CustomProvider.DEEPSEEK, false, "deepseek-chat").state)
+        assertEquals("thinking", ThinkingPolicy.ask(CustomProvider.DEEPSEEK, false, "deepseek-chat").fields.first().first)
+        // The same model name on a relay is not DeepSeek's route: it is asked the relay ladder, never DeepSeek's toggle.
+        val relay = ThinkingPolicy.ask(CustomProvider.CUSTOM, false, "deepseek-chat")
+        assertEquals(ThinkingState.UNKNOWN, relay.state)
+        assertEquals("reasoning_effort", relay.fields.first().first)
     }
 
     @Test

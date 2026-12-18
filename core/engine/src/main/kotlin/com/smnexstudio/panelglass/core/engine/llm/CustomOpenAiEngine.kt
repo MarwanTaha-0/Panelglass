@@ -645,44 +645,8 @@ class CustomOpenAiEngine @Inject constructor(
         provider: CustomProvider,
         anthropic: Boolean,
         model: String = "",
-    ): List<Pair<String, JsonElement>> = when {
-        anthropic -> listOf("thinking" to obj("type" to s("disabled")))
-        provider == CustomProvider.DEEPSEEK -> listOf("thinking" to obj("type" to s("disabled")))
-        provider == CustomProvider.OPENROUTER -> listOf(
-            "reasoning" to obj("enabled" to b(false)),
-            "reasoning" to obj("effort" to s("none")),
-        )
-        provider == CustomProvider.GEMINI -> geminiThinking(model)
-        provider == CustomProvider.CUSTOM -> listOf(
-            "reasoning_effort" to s("none"),
-            "chat_template_kwargs" to obj("enable_thinking" to b(false)),
-            "enable_thinking" to b(false),
-            "reasoning_effort" to s("minimal"),
-        )
-        // GPT and Grok: the effort field is the only one either documents, and `none` is the value that means off
-        // where the model supports it.
-        else -> listOf(
-            "reasoning_effort" to s("none"),
-            "reasoning_effort" to s("minimal"),
-        )
-    }
+    ): List<Pair<String, JsonElement>> = ThinkingPolicy.ask(provider, anthropic, model).fields
 
-    /**
-     * The Gemini-compatible route's own ladder, by model, from Google's compatibility page.
-     *
-     * That page maps `reasoning_effort` onto each family's own control, and it is explicit that thinking can be turned
-     * off only on the 2.5 models: "you can set reasoning_effort to none for 2.5 models. Reasoning cannot be turned off
-     * for Gemini 3 or Gemini 4 models." So `none` is offered where it is a real disable and nowhere else, and the models
-     * that cannot be turned off are asked for the lowest effort the same page lists for them - a reduction, which is
-     * never recorded as off.
-     *
-     * `minimal` is `gemini-helium` only among the Gemini 4 models and returns a 400 on the others, so no Gemini 4 id is
-     * offered it. A 2.5 Pro cannot go below a 128-token budget natively, and the compatible page's lowest documented
-     * effort for it is `low` (a 1,024-token budget), which is what it is asked for.
-     *
-     * An id this table does not recognise keeps the two generic rungs: it is a probe, and a 400 moves it on. Nothing
-     * here is credited as off unless the reply itself reports no reasoning.
-     */
     /** The Gemini route's ladder for a model, from the one place every route's controls live. */
     internal fun geminiThinking(model: String): List<Pair<String, JsonElement>> = ThinkingPolicy.gemini(model).fields
 

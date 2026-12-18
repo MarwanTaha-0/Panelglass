@@ -62,10 +62,9 @@ class CustomThinkingOffTest {
     @Test
     fun eachProviderGetsItsOwnWayOfSayingDoNotThink() {
         val engine = CustomOpenAiEngine(testSupport(), keys, settings)
-        // OpenAI's own models: the effort field, with `none` first and `minimal` behind it for the models that reject
-        // `none` with a 400.
-        assertEquals("reasoning_effort", engine.thinkingOff(CustomProvider.GPT, anthropic = false)?.first)
-        assertEquals("none", engine.thinkingOff(CustomProvider.GPT, anthropic = false)?.second?.jsonPrimitive?.content)
+        // OpenAI's own route with no model to read: nothing is sent, because no effort value is documented as valid for
+        // every model. The verified ids are asked in ThinkingPolicyTest.
+        assertEquals(null, engine.thinkingOff(CustomProvider.GPT, anthropic = false))
         // OpenRouter's own switch.
         assertEquals("reasoning", engine.thinkingOff(CustomProvider.OPENROUTER, anthropic = false)?.first)
         assertEquals("false", engine.thinkingOff(CustomProvider.OPENROUTER, anthropic = false)?.second?.jsonObject?.get("enabled")?.jsonPrimitive?.content)

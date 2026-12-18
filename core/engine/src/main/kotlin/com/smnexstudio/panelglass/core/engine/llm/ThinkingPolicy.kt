@@ -96,9 +96,10 @@ internal object ThinkingPolicy {
                 listOf("thinking" to buildJsonObject { put("type", "disabled") }),
             )
             provider == CustomProvider.GEMINI -> gemini(model)
-            // DeepSeek's own endpoint documents its toggle, and this provider is only ever its own address.
+            // DeepSeek's own endpoint documents its toggle, and this provider is only ever its own address. The state is
+            // UNKNOWN, not DISABLE: the document names the route's control, not which of its models accepts it.
             provider == CustomProvider.DEEPSEEK -> ThinkingAsk(
-                ThinkingState.DISABLE,
+                ThinkingState.UNKNOWN,
                 listOf("thinking" to buildJsonObject { put("type", "disabled") }),
             )
             // No `minimal` behind `none` here: the pages of these ids do not list it among the values they accept, and a
@@ -111,7 +112,15 @@ internal object ThinkingPolicy {
         }
     }
 
-    /** The measured ladder for a route with no verified row, and the state that says so. */
+    /**
+     * What a route with no verified row for this model is sent.
+     *
+     * A first-party route sends only what its own documentation says is generally valid for the route - Claude's Messages
+     * toggle, OpenRouter's reasoning object - and nothing at all where no such control exists, because guessing an effort
+     * value for a model nobody verified is how a request that was never documented gets sent. A relay the user typed is
+     * different: nothing is documented for it, so it keeps the measured probe ladder, which is bounded and judged on the
+     * reply.
+     */
     private fun unknown(provider: CustomProvider): ThinkingAsk = when (provider) {
         CustomProvider.OPENROUTER -> ThinkingAsk(
             ThinkingState.UNKNOWN,
@@ -129,6 +138,8 @@ internal object ThinkingPolicy {
                 minimal(),
             ),
         )
-        else -> ThinkingAsk(ThinkingState.UNKNOWN, listOf(off(), minimal()))
+        // A first-party route whose model nobody verified, and which documents no general route-level control: nothing
+        // is sent, and the provider's own default stands.
+        else -> ThinkingAsk(ThinkingState.UNKNOWN, emptyList())
     }
 }
