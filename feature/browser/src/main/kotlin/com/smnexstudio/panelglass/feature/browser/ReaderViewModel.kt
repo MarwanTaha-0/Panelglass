@@ -1764,6 +1764,8 @@ class ReaderViewModel @Inject constructor(
     }
     /** The run [scanJob] belongs to. */
     private var scanRun: ScanRun? = null
+    /** True between a tap that queued a walk and that walk starting: a second tap in that window changes nothing. */
+    @Volatile private var scanPending = false
     /**
      * Blocks the last capture could not read because its edge cut them, in page pixels at [deferredScale]: they are
      * what a small scroll reveals.
@@ -2197,7 +2199,12 @@ class ReaderViewModel @Inject constructor(
      */
     fun startFullPage(capture: suspend () -> ViewportCapture?) {
         if (_ui.value.config == null) return
-        if (scanRunning) return
+        // A walk that is genuinely running owns the page and its own controls (Cancel scan, Resume); one that has already
+        // stopped and is only finishing its last block is not in the way, and a tap that lands in that window is a
+        // person's intent: it is queued behind that block (the job below joins it) instead of being dropped in silence.
+        if (scanRunning && _screen.value.scan != null) return
+        // A second tap while a start is already queued changes nothing.
+        if (scanPending) return
         // Read before anything below replaces the session: the place a rate limit stopped the last walk at.
         val resumeAt = _screen.value.scanStoppedAt ?: 0
         if (!_screen.value.active) {
@@ -2220,8 +2227,10 @@ class ReaderViewModel @Inject constructor(
         // the bottom or was cancelled, begins at the top.
         val run = ScanRun().also { it.startAt = resumeAt }
         scanRun = run
+        scanPending = true
         scanJob = viewModelScope.launch {
             previous?.join()
+            scanPending = false
             runScan(run)
         }
     }
