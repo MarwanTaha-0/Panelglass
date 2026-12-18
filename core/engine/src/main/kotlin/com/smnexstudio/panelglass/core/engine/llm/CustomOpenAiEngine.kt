@@ -151,7 +151,7 @@ class CustomOpenAiEngine @Inject constructor(
                     "Translate to ${req.tgt.displayName}. Reply with the translation only."
                 }
                 for (item in req.items) {
-                    val reply = plainCall(system, item.text)
+                    val reply = plainCall(system, item.text, ONE_LINE_TOKENS)
                     TranslationGuard.refusal(reply, item.text, req.tgt)?.let { why ->
                         throw GuardRefusal("$why (${item.text.take(40)}...)")
                     }
@@ -162,7 +162,7 @@ class CustomOpenAiEngine @Inject constructor(
                 val system = "Translate each numbered line to ${req.tgt.displayName}. " +
                     "Reply with the same number of lines, same order, no numbers and no prose."
                 val numbered = req.items.mapIndexed { index, item -> "${index + 1}. ${item.text}" }.joinToString("\n")
-                val reply = plainCall(system, numbered)
+                val reply = plainCall(system, numbered, numberedBudget(req))
                 val lines = reply.lines().map { it.trim() }.filter { it.isNotEmpty() }
                 if (lines.size != req.items.size) {
                     throw EngineException(
@@ -182,8 +182,16 @@ class CustomOpenAiEngine @Inject constructor(
         return out
     }
 
+    /**
+     * The reply budget for a page of numbered lines: the room the answer needs, not the room the JSON contract's ceiling
+     * allows. A page's translation is about as long as its source, so the source's own size is the measure, with room
+     * for a model that writes a little more than it was given.
+     */
+    private fun numberedBudget(req: TranslateRequest): Int =
+        ((req.items.sumOf { it.text.length } + CHARS_PER_TOKEN - 1) / CHARS_PER_TOKEN + 128).coerceIn(128, 1024)
+
     /** One plain request: a system line and one user turn, the reply read as text. */
-    private suspend fun plainCall(system: String, text: String): String {
+    private suspend fun plainCall(system: String, text: String, maxTokens: Int): String {
         val entry = settings.current().customKeyInUse()
         val base = CustomEndpoint.normalize(entry?.baseUrl ?: settings.current().customBaseUrl, allowHttpForTests)
             ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
@@ -191,7 +199,7 @@ class CustomOpenAiEngine @Inject constructor(
         val model = entry?.model ?: settings.current().modelFor(id)
         val body = buildJsonObject {
             put("model", s(model))
-            put("max_tokens", n(96))
+            put("max_tokens", n(maxTokens))
             put("messages", buildJsonArray {
                 add(obj("role" to s("system"), "content" to s(system)))
                 add(obj("role" to s("user"), "content" to s(text)))
@@ -396,6 +404,12 @@ class CustomOpenAiEngine @Inject constructor(
     }
 
     companion object {
+        /** What one translated line may need: the line, plus the room a model takes to say it. */
+        private const val ONE_LINE_TOKENS = 96
+
+        /** Two characters a token, the same rough measure the JSON contract uses for its own budget. */
+        private const val CHARS_PER_TOKEN = 2
+
         /** How many model ids one entry's dropdown may hold: a server with hundreds still gives a list you can use. */
         const val MAX_LISTED = 500
 
