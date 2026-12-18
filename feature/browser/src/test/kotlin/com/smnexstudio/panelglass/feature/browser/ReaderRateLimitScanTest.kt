@@ -106,6 +106,18 @@ class ReaderRateLimitScanTest {
         assertNull("the wait outlived the scan", vm.screen.value.wait)
         val stops = PageScanPlan.positions(PAGE_HEIGHT_PX, VIEWPORT_H).size
         assertTrue("the scan ran every stop anyway: $captures of $stops", captures < stops)
+        // Where it gave up is remembered, so Resume can carry on there instead of walking the page again.
+        val stoppedAt = vm.screen.value.scanStoppedAt
+        assertTrue("the stop was not remembered: $stoppedAt", stoppedAt != null && stoppedAt > 0)
+
+        // Resume with a model that answers: the walk starts at that stop, not at the top of the page.
+        val offsets = mutableListOf<Int>()
+        runner.refusals = 0
+        vm.startFullPage(capture(page) { offsets += page.requestedScrollY })
+        pump { offsets.isNotEmpty() }
+        assertEquals("Resume did not start at the stop it gave up at", stoppedAt, offsets.first())
+        pump { vm.screen.value.scan == null && !vm.screen.value.working }
+        assertTrue("Resume walked the stops above the one it stopped at", offsets.none { it < stoppedAt!! })
         // The attempts are bounded: the engine layer's own tries on that key inside each call, times the scan's two
         // retries of the stop, and then it stops rather than walking on to the next stop.
         assertTrue("the scan did not stop after its tries: ${runner.calls} model call(s)", runner.calls >= 3)
@@ -162,7 +174,7 @@ class ReaderRateLimitScanTest {
      * The on-device model, refusing [refusals] times with a rate limit and then answering as the rig's echo does: the
      * failure the scan has to handle is the one the engine layer really produces, not a stub of the scan's own.
      */
-    private class RefusingRunner(private val refusals: Int, private val waitMs: Long) : LlmRunner {
+    private class RefusingRunner(@Volatile var refusals: Int, private val waitMs: Long) : LlmRunner {
         @Volatile var calls = 0
         private val item = Regex("(?m)^(\\d+): (?:\\(SFX\\) )?(.*)$")
 

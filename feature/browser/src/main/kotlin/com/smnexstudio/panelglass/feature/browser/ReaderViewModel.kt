@@ -199,6 +199,11 @@ data class ScreenSession(
     val scan: ScanProgress? = null,
     /** A rate limit the scan is sitting out, so the bar can say how long is left; null when nothing is being waited for. */
     val wait: ScanWait? = null,
+    /**
+     * The scroll a rate limit stopped the scan at, in page pixels. Resume starts the walk there instead of at the top,
+     * so the stops already translated are not walked and captured again.
+     */
+    val scanStoppedAt: Int? = null,
 )
 
 data class ReaderUiState(
@@ -1752,6 +1757,8 @@ class ReaderViewModel @Inject constructor(
      */
     private class ScanRun {
         @Volatile var startY = 0
+        /** The scroll the walk starts from: the top, or the stop a rate limit stopped the last one at. */
+        @Volatile var startAt = 0
         /** On a normal end and on Cancel scan; not when a touch took over. */
         @Volatile var restore = true
     }
@@ -2191,6 +2198,8 @@ class ReaderViewModel @Inject constructor(
     fun startFullPage(capture: suspend () -> ViewportCapture?) {
         if (_ui.value.config == null) return
         if (scanRunning) return
+        // Read before anything below replaces the session: the place a rate limit stopped the last walk at.
+        val resumeAt = _screen.value.scanStoppedAt ?: 0
         if (!_screen.value.active) {
             this.capture = capture
             _screen.value = ScreenSession(active = true)
@@ -2207,7 +2216,9 @@ class ReaderViewModel @Inject constructor(
         // A scan cancelled a moment ago may still be scrolling back: it finishes first, so its restore cannot land
         // in the middle of this one.
         val previous = scanJob
-        val run = ScanRun()
+        // Resume carries on from the stop a rate limit stopped the last walk at; a fresh Start, after a scan that ran to
+        // the bottom or was cancelled, begins at the top.
+        val run = ScanRun().also { it.startAt = resumeAt }
         scanRun = run
         scanJob = viewModelScope.launch {
             previous?.join()
@@ -2257,8 +2268,11 @@ class ReaderViewModel @Inject constructor(
                 _screen.update { it.copy(error = context.getString(UiR.string.reader_scan_no_scroll)) }
                 return
             }
-            var y = 0
+            // The stop the last walk gave up at, if this is a Resume: the stops above it are already lettered, and
+            // walking them again would capture and read the same bubbles a second time.
+            var y = run.startAt
             var step = 0
+            _screen.update { it.copy(scanStoppedAt = null) }
             var metrics: PageMetrics = first
             while (step < PageScanPlan.MAX_STEPS) {
                 scrollPageTo(y)
@@ -2281,7 +2295,7 @@ class ReaderViewModel @Inject constructor(
                 if (f != null && (f is EngineFailure.RateLimited || f.isRateLimitExhausted())) {
                     _screen.update {
                         it.copy(
-                            scan = null, working = false, wait = null, failure = f,
+                            scan = null, working = false, wait = null, failure = f, scanStoppedAt = y,
                             error = context.getString(UiR.string.reader_rate_limited_stopped, f.engine.uiName(context)),
                         )
                     }
