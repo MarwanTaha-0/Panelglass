@@ -50,6 +50,8 @@ abstract class LlmEngine(
         val entryId: String = "",
         /** The field that turns this entry's thinking off, once it has been found; null until then. */
         val thinkingMode: String? = null,
+        /** The shape this entry's model is asked in, when the entry has settled on one; null means the table decides. */
+        val contract: String? = null,
     )
 
     /** The credential to try next, or null when this provider has nothing to try with. */

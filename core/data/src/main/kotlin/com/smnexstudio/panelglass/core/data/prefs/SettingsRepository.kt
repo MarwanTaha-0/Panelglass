@@ -969,13 +969,13 @@ class SettingsRepository @Inject constructor(
             val settled = kept.map { entry ->
                 val was = before[entry.id]
                 when {
-                    // A new entry, or one whose model changed: the contract follows the model's family, automatically.
-                    // A new entry, or one whose model changed: nothing is decided yet, so the family table answers for
-                    // the new id and the guard may move it on once.
-                    was == null || was.model != entry.model -> entry.copy(contract = null)
+                    // A model that changed leaves nothing decided: the family table answers for the new id and the
+                    // guard may move it on once. A new entry keeps what it was created with, which is how a contract
+                    // chosen for it survives its own creation.
+                    was != null && was.model != entry.model -> entry.copy(contract = null)
                     // A changed address alone keeps his own choice about the contract, and drops the mechanism that was
                     // found for the old address.
-                    was.baseUrl != entry.baseUrl -> entry.copy(thinkingMode = null)
+                    was != null && was.baseUrl != entry.baseUrl -> entry.copy(thinkingMode = null)
                     else -> entry
                 }
             }

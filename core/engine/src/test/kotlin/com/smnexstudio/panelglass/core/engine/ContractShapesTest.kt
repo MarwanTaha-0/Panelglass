@@ -1,0 +1,105 @@
+package com.smnexstudio.panelglass.core.engine
+
+import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
+import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.RegionItem
+import com.smnexstudio.panelglass.core.model.RegionKind
+import com.smnexstudio.panelglass.core.model.TranslateRequest
+import com.smnexstudio.panelglass.core.model.TranslationContract
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+
+/**
+ * The three shapes a model that cannot hold a JSON schema is asked in, and the guard that refuses an answer which did
+ * not translate anything.
+ */
+class ContractShapesTest {
+    private lateinit var server: MockWebServer
+    private val ds = MemoryDataStore()
+    private val keys = testKeyStore(ds)
+    private val settings = testSettings(ds)
+    private val items = listOf(
+        RegionItem(0, "img", RegionKind.ENCLOSED, "Hello there"),
+        RegionItem(1, "img", RegionKind.ENCLOSED, "See you"),
+    )
+    private val req = TranslateRequest(items, Lang.EN, Lang.AR)
+
+    @BeforeEach fun start() { server = MockWebServer(); server.start() }
+    @AfterEach fun stop() { server.shutdown() }
+
+    private fun reply(text: String) =
+        MockResponse().setBody("""{"choices":[{"message":{"content":"${text.replace("\n", "\\n")}"},"finish_reason":"stop"}]}""")
+
+    private suspend fun engine(contract: TranslationContract): CustomOpenAiEngine {
+        val base = server.url("/v1").toString()
+        settings.setCustomBaseUrl(base)
+        settings.setModel(EngineId.CUSTOM, "nvidia/riva-translate-4b-instruct-v2")
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", base, "nvidia/riva-translate-4b-instruct-v2", 1, contract = contract.name),
+            ),
+        )
+        settings.setCustomSelectedKey("c1")
+        keys.setCustom("c1", "k")
+        return CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
+    }
+
+    private fun bodies(): List<String> = buildList {
+        while (true) {
+            val r = server.takeRequest(50, java.util.concurrent.TimeUnit.MILLISECONDS) ?: break
+            add(r.body.readUtf8())
+        }
+    }
+
+    @Test
+    fun thePairContractSendsTheLanguagePairAndOneTextPerCall() = runBlocking {
+        server.enqueue(reply("أهلاً"))
+        server.enqueue(reply("أراك"))
+        val out = engine(TranslationContract.NMT_PAIR).translate(req)
+        assertEquals(listOf("أهلاً", "أراك"), out.map { it.text })
+        val sent = bodies()
+        assertEquals(2, sent.size, "one text per call")
+        val first = Json.parseToJsonElement(sent[0]).jsonObject
+        val messages = first["messages"]!!.jsonArray
+        assertEquals("en-ar", messages[0].jsonObject["content"]!!.jsonPrimitive.content)
+        assertEquals("Hello there", messages[1].jsonObject["content"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun theNumberedContractIsOneCallAndTheLinesAreMatchedInOrder() = runBlocking {
+        server.enqueue(reply("أهلاً\nأراك"))
+        val out = engine(TranslationContract.NUMBERED_LINES).translate(req)
+        assertEquals(listOf("أهلاً", "أراك"), out.map { it.text })
+        assertEquals(1, bodies().size, "a page is one call in this shape")
+    }
+
+    @Test
+    fun aWrongLineCountIsRefusedWithWhatCameBack() {
+        repeat(4) { server.enqueue(reply("أهلاً")) }
+        val e = runCatching { runBlocking { engine(TranslationContract.NUMBERED_LINES).translate(req) } }.exceptionOrNull()
+        assertTrue(e != null, "a short reply was accepted")
+        // The reason lives on the failure, which is what the run log and the sheet read.
+        val reason = ((e as? com.smnexstudio.panelglass.core.model.EngineException)?.failure
+            as? com.smnexstudio.panelglass.core.model.EngineFailure.Unavailable)?.reason.orEmpty()
+        assertTrue(reason.contains("line"), "the refusal does not say what came back: $reason")
+    }
+
+    @Test
+    fun anAnswerInTheWrongScriptIsRefusedRatherThanDrawn() {
+        repeat(4) { server.enqueue(reply("That's never happened before")) }
+        val e = runCatching { runBlocking { engine(TranslationContract.NMT_PAIR).translate(req) } }.exceptionOrNull()
+        assertTrue(e != null, "an English answer was accepted as an Arabic translation")
+    }
+}

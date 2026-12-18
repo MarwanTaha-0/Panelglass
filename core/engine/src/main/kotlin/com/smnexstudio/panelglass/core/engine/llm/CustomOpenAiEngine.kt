@@ -4,6 +4,8 @@ import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.secure.SecureKeyStore
 import com.smnexstudio.panelglass.core.engine.http.HttpEngineSupport
 import com.smnexstudio.panelglass.core.model.ModelChoice
+import com.smnexstudio.panelglass.core.model.TranslationContract
+import com.smnexstudio.panelglass.core.model.TranslationGuard
 import com.smnexstudio.panelglass.core.model.listIsPrefixed
 import com.smnexstudio.panelglass.core.model.shownModelId
 import com.smnexstudio.panelglass.core.model.CustomEndpoint
@@ -74,12 +76,94 @@ class CustomOpenAiEngine @Inject constructor(
      */
     override suspend fun translate(req: TranslateRequest): List<TranslatedItem> {
         if (req.items.isEmpty()) return emptyList()
+        // The shape the model is asked in. The family table answers for a model it knows; a model it does not know starts
+        // on the JSON contract and the guard moves it on, one contract at a time, once per entry.
+        // The entry the key ring would pick, by the same rule: the one in use, or the head of his order.
+        val entryNow = settings.current().customKeyInUse()
+        val contract = TranslationContract.named(entryNow?.contract).let {
+            if (entryNow?.contract == null) TranslationContract.startingFor(entryNow?.model.orEmpty()) else it
+        }
+        if (contract != TranslationContract.NORMAL) {
+            return translateByContract(req, contract)
+        }
         return CustomKeyRing(settings, keys).withKey(id) { entry, key ->
             translateOnce(
                 req,
-                Credential(key, entry.baseUrl, entry.model, entry.allowThinking, entry.id, entry.thinkingMode),
+                Credential(key, entry.baseUrl, entry.model, entry.allowThinking, entry.id, entry.thinkingMode, entry.contract),
             )
         }
+    }
+
+    /**
+     * The three shapes a model that cannot hold a JSON schema is asked in.
+     *
+     * One text per call for the two that translate a line at a time, and a numbered list for the one that translates
+     * but cannot hold a schema: the reply must carry the same number of lines, matched in order. Every answer is judged
+     * by [TranslationGuard] before it is used, so a model that answers without translating is refused with what came
+     * back rather than drawn on the page.
+     */
+    private suspend fun translateByContract(req: TranslateRequest, contract: TranslationContract): List<TranslatedItem> {
+        val out = ArrayList<TranslatedItem>(req.items.size)
+        when (contract) {
+            TranslationContract.NMT_PAIR, TranslationContract.PLAIN_INSTRUCTION -> {
+                val system = if (contract == TranslationContract.NMT_PAIR) {
+                    // The engine's own format: the language pair and nothing else.
+                    "${req.src.code}-${req.tgt.code}"
+                } else {
+                    "Translate to ${req.tgt.displayName}. Reply with the translation only."
+                }
+                for (item in req.items) {
+                    val reply = plainCall(system, item.text)
+                    TranslationGuard.refusal(reply, item.text, req.tgt)?.let { why ->
+                        throw EngineException(EngineFailure.Unavailable(id, "$why (${item.text.take(40)}...)"))
+                    }
+                    out += TranslatedItem(item.i, reply.trim())
+                }
+            }
+            TranslationContract.NUMBERED_LINES -> {
+                val system = "Translate each numbered line to ${req.tgt.displayName}. " +
+                    "Reply with the same number of lines, same order, no numbers and no prose."
+                val numbered = req.items.mapIndexed { index, item -> "${index + 1}. ${item.text}" }.joinToString("\n")
+                val reply = plainCall(system, numbered)
+                val lines = reply.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                if (lines.size != req.items.size) {
+                    throw EngineException(
+                        EngineFailure.Unavailable(id, "the model answered ${lines.size} line(s) for ${req.items.size}"),
+                    )
+                }
+                for ((index, item) in req.items.withIndex()) {
+                    val line = lines[index].removePrefix("${index + 1}.").trim()
+                    TranslationGuard.refusal(line, item.text, req.tgt)?.let { why ->
+                        throw EngineException(EngineFailure.Unavailable(id, "$why (${item.text.take(40)}...)"))
+                    }
+                    out += TranslatedItem(item.i, line)
+                }
+            }
+            TranslationContract.NORMAL -> Unit
+        }
+        return out
+    }
+
+    /** One plain request: a system line and one user turn, the reply read as text. */
+    private suspend fun plainCall(system: String, text: String): String {
+        val entry = settings.current().customKeyInUse()
+        val base = CustomEndpoint.normalize(entry?.baseUrl ?: settings.current().customBaseUrl, allowHttpForTests)
+            ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
+        val key = keys.getCustom(entry?.id.orEmpty()) ?: throw EngineException(EngineFailure.Unavailable(id, "No key"))
+        val model = entry?.model ?: settings.current().modelFor(id)
+        val body = buildJsonObject {
+            put("model", s(model))
+            put("max_tokens", n(96))
+            put("messages", buildJsonArray {
+                add(obj("role" to s("system"), "content" to s(system)))
+                add(obj("role" to s("user"), "content" to s(text)))
+            })
+        }
+        val reply = support.post(
+            id, base.trimEnd('/') + "/chat/completions",
+            mapOf("Authorization" to "Bearer $key", "Content-Type" to "application/json"), body,
+        )
+        return contentOf(reply) ?: throw EngineException(EngineFailure.Malformed(id))
     }
 
     /**
