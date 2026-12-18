@@ -146,25 +146,27 @@ class CustomOpenAiEngine @Inject constructor(
         when (contract) {
             TranslationContract.NMT_PAIR -> {
                 // The engine's own format: the language pair and nothing else, with the page's lines joined by a marker
-                // the model leaves alone, so a page is one request. Which marker is not a thing to be argued about - a
-                // model may drop punctuation, read it as a number or translate it - so the candidates are tried in their
-                // order on this entry's first page, and the first one whose count survives is remembered on the entry and
-                // used from then on. Measured on the live endpoint: three lines and six sentences joined by " ||| " came
-                // back with every marker intact, one call each time.
+                // the model leaves alone, so a page is one request. The markers are the measured ones, per model, and a
+                // marker a line of the page already carries is skipped rather than stripped: the text is sent exactly
+                // as it was read.
                 val system = "${req.src.code}-${req.tgt.code}"
-                // A line cannot forge the separator: every character a candidate is made of is replaced in the text
-                // before joining, so the only one in the request is the separator itself.
-                val cleaned = req.items.map { PairSeparator.clean(it.text) }
                 val entryNow = settings.current().customKeyInUse()
-                // A marker found on an older ladder is not used: the default changed, and it would otherwise win over
-                // the new one for ever. A marker found on this ladder is used as it is, with nothing probed again.
+                val model = entryNow?.model ?: settings.current().modelFor(id)
+                // A marker found on an older ladder is not used: the ladder changed, and it would otherwise win over the
+                // new default for ever. A marker found on this ladder is used as it is, with nothing probed again.
                 val stored = PairSeparator.decode(entryNow?.pairSeparator)
+                val confirmed = entryNow?.thinkingEvidence == CustomAiEntry.THINKING_CONFIRMED
+                val ladder = stored?.let { listOf(it) } ?: PairSeparator.candidatesFor(model, confirmed)
+                val lines = req.items.map { it.text }
                 var split: List<String>? = null
                 // A count that does not match moves to the next candidate; a call that failed is that failure and is not
                 // answered by spending the rest of the candidates on it. Once a marker is remembered it is the only one
                 // tried, so an ordinary page costs one call.
-                for (separator in stored?.let { listOf(it) } ?: PairSeparator.CANDIDATES) {
-                    val reply = plainCall(system, cleaned.joinToString(separator), numberedBudget(req))
+                for (separator in ladder) {
+                    // A line that already carries this marker would make the split ambiguous: the candidate is skipped
+                    // for this page, not the text changed.
+                    if (PairSeparator.collides(lines, separator)) continue
+                    val reply = plainCall(system, lines.joinToString(separator), numberedBudget(req))
                     val parts = PairSeparator.unnumber(reply.split(separator).map { it.trim() })
                     if (parts.size != req.items.size) continue
                     split = parts

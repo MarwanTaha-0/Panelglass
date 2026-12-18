@@ -83,11 +83,11 @@ class ContractShapesTest {
         // worked is remembered on the entry instead of being probed for again on every page.
         server.enqueue(reply("أهلاً أراك"))
         server.enqueue(reply("أهلاً أراك"))
-        server.enqueue(reply("أهلاً (?/?) أراك"))
+        server.enqueue(reply("أهلاً (#_?) أراك"))
         val out = engine(TranslationContract.NMT_PAIR).translate(req)
         assertEquals(listOf("أهلاً", "أراك"), out.map { it.text })
         assertEquals(3, bodies().size, "the probe did not walk the candidates")
-        assertEquals(PairSeparator.encode(PairSeparator.QUESTION), settings.current().customKeys.single().pairSeparator)
+        assertEquals(PairSeparator.encode(PairSeparator.HASH_Q), settings.current().customKeys.single().pairSeparator)
     }
 
     @Test
@@ -120,32 +120,31 @@ class ContractShapesTest {
     @Test
     fun aPageNoCandidateSurvivesFallsBackToOneTextPerCallAndRemembersNothing() = runBlocking {
         // Every candidate dropped: four page calls, then the page is asked line by line.
-        repeat(PairSeparator.CANDIDATES.size) { server.enqueue(reply("أهلاً أراك")) }
+        repeat(PairSeparator.candidatesFor("nvidia/riva-translate-4b-instruct-v2", false).size) { server.enqueue(reply("أهلاً أراك")) }
         server.enqueue(reply("أهلاً"))
         server.enqueue(reply("أراك"))
         val out = engine(TranslationContract.NMT_PAIR).translate(req)
         assertEquals(listOf("أهلاً", "أراك"), out.map { it.text })
-        assertEquals(PairSeparator.CANDIDATES.size + 2, bodies().size, "the fallback did not ask line by line")
+        assertEquals(PairSeparator.candidatesFor("nvidia/riva-translate-4b-instruct-v2", false).size + 2, bodies().size, "the fallback did not ask line by line")
         assertEquals(null, settings.current().customKeys.single().pairSeparator, "a single page decided the marker")
     }
 
     @Test
-    fun aLineCannotForgeASeparator() = runBlocking {
+    fun aLineThatAlreadyCarriesTheMarkerSkipsItAndTheTextIsSentExactly() = runBlocking {
         val marked = TranslateRequest(
             listOf(
-                RegionItem(0, "img", RegionKind.ENCLOSED, "Hello | there \u241F \u27E6 \u27E7 (##)"),
+                RegionItem(0, "img", RegionKind.ENCLOSED, "He said (##) twice, | and more"),
                 RegionItem(1, "img", RegionKind.ENCLOSED, "See you"),
             ),
             Lang.EN, Lang.AR,
         )
-        server.enqueue(reply("أهلاً (##) أراك"))
+        server.enqueue(reply("أهلاً [==] أراك"))
         engine(TranslationContract.NMT_PAIR).translate(marked)
         val sent = Json.parseToJsonElement(bodies()[0]).jsonObject["messages"]!!.jsonArray
         val user = sent[1].jsonObject["content"]!!.jsonPrimitive.content
-        for (candidate in PairSeparator.CANDIDATES) {
-            val expected = if (candidate == PairSeparator.DEFAULT) 2 else 1
-            assertEquals(expected, user.split(candidate).size, "a line forged $candidate: $user")
-        }
+        // The candidate the first line already carries is skipped, so the page goes out with the next one.
+        assertEquals("He said (##) twice, | and more[==]See you", user)
+        assertEquals(1, Regex(Regex.escape("[==]")).findAll(user).count(), "the page did not go out on one marker: $user")
     }
 
     @Test
