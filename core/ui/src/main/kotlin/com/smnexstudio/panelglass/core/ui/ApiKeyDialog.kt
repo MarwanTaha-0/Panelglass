@@ -158,11 +158,26 @@ fun canChat(choice: ModelChoice): Boolean = choice.canChat ?: servesChat(choice.
  */
 fun servesChat(id: String): Boolean {
     val name = id.lowercase()
-    return listOf(
-        "tts", "whisper", "transcribe", "embedding", "embed", "moderation", "dall-e", "image",
-        "realtime", "audio", "speech", "sora", "rerank", "guard",
-    ).none { it in name }
+    return FAMILIES_THAT_CANNOT_CHAT.none { it in name }
 }
+
+/**
+ * The families that cannot answer a chat request, by name.
+ *
+ * Used only when the server said nothing about a model ([canChat] asks the server first and this second), which is what
+ * a plain `/v1/models` answer looks like: NVIDIA's carries no modality field, so a guard, a reranker and a calibration
+ * model sat in his list as if they could translate. The list is deliberately a table rather than a rule, so a family
+ * found later is one word here.
+ */
+internal val FAMILIES_THAT_CANNOT_CHAT = listOf(
+    // Speech and image, which an OpenAI-shaped list often carries.
+    "tts", "whisper", "transcribe", "embedding", "embed", "moderation", "dall-e", "image",
+    "realtime", "audio", "speech", "sora",
+    // Retrieval and safety: a reranker, a guardrail, a topic classifier, a PII filter, a calibration model.
+    "rerank", "retriever", "guard", "safety", "calibration", "pii",
+    // Code completion: a base model trained to continue code, not to answer.
+    "starcoder", "codegemma", "codellama",
+)
 
 /** A model smaller than this is warned about: it is unlikely to follow the translation format. */
 private const val SMALL_MODEL_BILLIONS = 2.0
