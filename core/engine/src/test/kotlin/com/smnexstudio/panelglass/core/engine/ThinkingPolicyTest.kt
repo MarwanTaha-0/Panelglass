@@ -19,8 +19,10 @@ class ThinkingPolicyTest {
         // gemini-2.5-flash-lite is still served; gemini-2.5-flash is deprecated and its requests route to
         // gemini-3.5-flash-lite, which cannot be turned off, so it is not called a disable any more.
         assertEquals(ThinkingState.DISABLE, ThinkingPolicy.gemini("gemini-2.5-flash-lite").state)
-        assertEquals(ThinkingState.UNKNOWN, ThinkingPolicy.gemini("gemini-2.5-flash").state)
-        assertEquals(listOf("none", "low"), ThinkingPolicy.gemini("gemini-2.5-flash").fields.map { it.second.toString().trim('"') })
+        // The deprecated id routes to a model that cannot be turned off, so it is asked for the one value documented on
+        // both sides of that route - never for `none`, which the replacement rejects.
+        assertEquals(ThinkingState.REDUCE, ThinkingPolicy.gemini("gemini-2.5-flash").state)
+        assertEquals(listOf("low"), ThinkingPolicy.gemini("gemini-2.5-flash").fields.map { it.second.toString().trim('"') })
     }
 
     @Test

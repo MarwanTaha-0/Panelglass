@@ -25,7 +25,9 @@ class GeminiCompatibleThinkingTest {
 
     @Test
     fun a25FlashOrLiteIsAskedForATrueDisableAndNothingElse() {
-        for (id in listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-flash-preview-09-2025")) {
+        // gemini-2.5-flash is not here: it is deprecated and routes to a model that cannot be turned off, and is asked
+        // for `low` alone (see ThinkingPolicyTest).
+        for (id in listOf("gemini-2.5-flash-lite", "gemini-2.5-flash-preview-09-2025")) {
             assertEquals(listOf("reasoning_effort=none", "reasoning_effort=low"), efforts(engine().geminiThinking(id)), id)
         }
     }
@@ -112,7 +114,13 @@ class GeminiCompatibleThinkingTest {
     fun a25FlashFallsBackToTheLowestLevelAfterTheDisable() {
         // The native engine's rung after the budget is a smaller budget, which this route cannot express, and then the
         // lowest level. So a refused `none` is followed by `low` rather than by the provider's default.
-        assertEquals(listOf("reasoning_effort=none", "reasoning_effort=low"), efforts(engine().geminiThinking("gemini-2.5-flash")))
+        assertEquals(listOf("reasoning_effort=none", "reasoning_effort=low"), efforts(engine().geminiThinking("gemini-2.5-flash-lite")))
+    }
+
+    @Test
+    fun theDeprecated25FlashIsAskedForLowAloneAndNeverForNone() {
+        val asked = efforts(engine().geminiThinking("gemini-2.5-flash"))
+        assertEquals(listOf("reasoning_effort=low"), asked)
     }
 
     @Test
@@ -121,7 +129,7 @@ class GeminiCompatibleThinkingTest {
         // generic list, whose second rung is the chat template's switch - a field Gemini's own endpoint never documents.
         val generic = efforts(engine().thinkingCandidates(CustomProvider.CUSTOM, anthropic = false, model = "gemini-2.5-flash"))
         assertEquals(listOf("reasoning_effort=none", "chat_template_kwargs={\"enable_thinking\":false}", "enable_thinking=false", "reasoning_effort=minimal"), generic)
-        // And the same id on Google's own route gets the rung that disables it first.
-        assertEquals(listOf("reasoning_effort=none", "reasoning_effort=low"), efforts(engine().geminiThinking("gemini-2.5-flash")))
+        // And the same id on Google's own route gets the one rung its deprecation leaves valid.
+        assertEquals(listOf("reasoning_effort=low"), efforts(engine().geminiThinking("gemini-2.5-flash")))
     }
 }

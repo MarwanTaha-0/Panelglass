@@ -70,11 +70,19 @@ class GeminiWireTest {
         assertFalse(body.contains("\"reasoning_effort\":\"none\""), body)
     }
 
-    /** A 2.5 Flash is the documented true disable: its first request is none. */
+    /** A 2.5 Flash-Lite is the documented true disable: its first request is none. */
     @Test
-    fun a25FlashAsksForNoneFirst() = runBlocking {
-        val body = firstBody("gemini-2.5-flash")
+    fun a25FlashLiteAsksForNoneFirst() = runBlocking {
+        val body = firstBody("gemini-2.5-flash-lite")
         assertTrue(body.contains("\"reasoning_effort\":\"none\""), body)
+    }
+
+    /** The deprecated 2.5 Flash routes to a model that cannot be turned off: its body carries low, never none. */
+    @Test
+    fun theDeprecated25FlashAsksForLowAndNeverForNone() = runBlocking {
+        val body = firstBody("gemini-2.5-flash")
+        assertTrue(body.contains("\"reasoning_effort\":\"low\""), body)
+        assertFalse(body.contains("\"reasoning_effort\":\"none\""), body)
     }
 
     /** An id the route has no documented answer for carries no thinking field at all. */
