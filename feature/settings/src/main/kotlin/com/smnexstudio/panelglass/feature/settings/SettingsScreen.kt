@@ -271,6 +271,11 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
             allowThinking = entry?.allowThinking == true,
             // A model that was sent every mechanism and thought anyway is drawn the same way as one that refused the
             // field: the switch would do nothing, and the sheet says so with the reason.
+            contract = com.smnexstudio.panelglass.core.model.TranslationContract.named(
+                entry?.contract ?: com.smnexstudio.panelglass.core.model.TranslationContract
+                    .known(entry?.model.orEmpty())?.name,
+            ),
+            onContract = { picked -> entry?.id?.let { id -> vm.setCustomContract(id, picked.name) } },
             thinkingRefused = entry?.thinkingRefused == true ||
                 entry?.thinkingMode == com.smnexstudio.panelglass.core.model.CustomAiEntry.THINKING_REFUSED,
             modelChoices = list?.models ?: cached.map { ModelChoice(it, it) },

@@ -145,6 +145,12 @@
     <string name="key_allow_thinking">Dem Modell das Denken erlauben</string>
     <string name="key_allow_thinking_note">Langsamer, und hilft nur bei mehrdeutigen Zeilen. Für die meisten Seiten ist Aus richtig.</string>
     <string name="key_thinking_refused">Der Server dieses Modells akzeptiert das Abschalten des Denkens nicht, daher lässt die App das Denken hier unberührt.</string>
+    <string name="key_contract">Wie dieses Modell angesprochen wird</string>
+    <string name="key_contract_note">Aus dem Modellnamen gewählt. Ändern, wenn das Modell ohne Übersetzung antwortet.</string>
+    <string name="key_contract_normal">Unser Format (JSON)</string>
+    <string name="key_contract_pair">Übersetzungsmodell (Sprachpaar)</string>
+    <string name="key_contract_lines">Nummerierte Zeilen</string>
+    <string name="key_contract_plain">Einfache Anweisung</string>
     <string name="key_gemini_compat_note">Gemini über seinen OpenAI-kompatiblen Endpunkt.</string>
     <string name="key_model_needed">Zuerst eine Modell-ID eingeben</string>
     <string name="key_test_note">Der Test sendet eine kleine Anfrage und verbraucht einige Token.</string>

@@ -141,6 +141,12 @@
     <string name="key_allow_thinking">모델이 생각하도록 허용</string>
     <string name="key_allow_thinking_note">더 느리고 모호한 줄에만 도움이 됩니다. 대부분의 페이지에서는 꺼 두는 것이 맞습니다.</string>
     <string name="key_thinking_refused">이 모델의 서버는 생각 끄기를 받아들이지 않으므로 앱이 여기서 생각 설정을 건드리지 않습니다.</string>
+    <string name="key_contract">이 모델에 요청하는 방식</string>
+    <string name="key_contract_note">모델 이름에서 선택되었습니다. 번역 없이 답하면 변경하세요.</string>
+    <string name="key_contract_normal">기본 형식(JSON)</string>
+    <string name="key_contract_pair">번역 모델(언어 쌍)</string>
+    <string name="key_contract_lines">번호가 붙은 줄</string>
+    <string name="key_contract_plain">직접 지시</string>
     <string name="key_gemini_compat_note">OpenAI 호환 엔드포인트를 통한 Gemini입니다.</string>
     <string name="key_model_needed">먼저 모델 ID를 입력하세요</string>
     <string name="key_test_note">테스트는 작은 요청 하나를 보내고 토큰을 조금 사용합니다.</string>

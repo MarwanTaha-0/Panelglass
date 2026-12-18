@@ -145,6 +145,12 @@
     <string name="key_allow_thinking">Permitir que o modelo pense</string>
     <string name="key_allow_thinking_note">Mais lento, e só ajuda em linhas ambíguas. Para a maioria das páginas, desligado é o certo.</string>
     <string name="key_thinking_refused">O servidor deste modelo não aceita desligar o pensamento, então o app não mexe nisso aqui.</string>
+    <string name="key_contract">Como este modelo é solicitado</string>
+    <string name="key_contract_note">Escolhido pelo nome do modelo. Mude se ele responder sem traduzir.</string>
+    <string name="key_contract_normal">Nosso formato (JSON)</string>
+    <string name="key_contract_pair">Modelo de tradução (par de idiomas)</string>
+    <string name="key_contract_lines">Linhas numeradas</string>
+    <string name="key_contract_plain">Instrução simples</string>
     <string name="key_gemini_compat_note">Gemini através do seu endpoint compatível com OpenAI.</string>
     <string name="key_model_needed">Escreva primeiro um id de modelo</string>
     <string name="key_test_note">O teste envia um pedido pequeno e gasta alguns tokens.</string>

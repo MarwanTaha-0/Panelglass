@@ -141,6 +141,12 @@
     <string name="key_allow_thinking">Izinkan model berpikir</string>
     <string name="key_allow_thinking_note">Lebih lambat, dan hanya membantu pada baris yang ambigu. Untuk sebagian besar halaman, mati sudah tepat.</string>
     <string name="key_thinking_refused">Server model ini tidak menerima penonaktifan berpikir, jadi aplikasi tidak menyentuhnya di sini.</string>
+    <string name="key_contract">Cara model ini diminta</string>
+    <string name="key_contract_note">Dipilih dari nama model. Ubah jika model menjawab tanpa menerjemahkan.</string>
+    <string name="key_contract_normal">Format kami (JSON)</string>
+    <string name="key_contract_pair">Model terjemahan (pasangan bahasa)</string>
+    <string name="key_contract_lines">Baris bernomor</string>
+    <string name="key_contract_plain">Instruksi langsung</string>
     <string name="key_gemini_compat_note">Gemini lewat endpoint yang kompatibel dengan OpenAI.</string>
     <string name="key_model_needed">Tulis id model dulu</string>
     <string name="key_test_note">Uji mengirim satu permintaan kecil dan memakai sedikit token.</string>

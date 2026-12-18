@@ -145,6 +145,12 @@
     <string name="key_allow_thinking">मॉडल को सोचने दें</string>
     <string name="key_allow_thinking_note">धीमा, और केवल अस्पष्ट पंक्तियों में मदद करता है। अधिकतर पृष्ठों के लिए बंद ही सही है।</string>
     <string name="key_thinking_refused">इस मॉडल का सर्वर सोचना बंद करना स्वीकार नहीं करता, इसलिए ऐप यहाँ सोचना नहीं बदलता।</string>
+    <string name="key_contract">यह मॉडल कैसे पूछा जाता है</string>
+    <string name="key_contract_note">मॉडल के नाम से चुना गया। अगर यह बिना अनुवाद के जवाब दे तो बदलें।</string>
+    <string name="key_contract_normal">हमारा प्रारूप (JSON)</string>
+    <string name="key_contract_pair">अनुवाद मॉडल (भाषा जोड़ी)</string>
+    <string name="key_contract_lines">क्रमांकित पंक्तियाँ</string>
+    <string name="key_contract_plain">सीधा निर्देश</string>
     <string name="key_gemini_compat_note">OpenAI-संगत एंडपॉइंट से Gemini।</string>
     <string name="key_model_needed">पहले मॉडल आईडी लिखें</string>
     <string name="key_test_note">जाँच एक छोटा अनुरोध भेजती है और कुछ टोकन खर्च करती है।</string>

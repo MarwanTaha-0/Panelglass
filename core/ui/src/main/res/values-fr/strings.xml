@@ -145,6 +145,12 @@
     <string name="key_allow_thinking">Autoriser le modèle à réfléchir</string>
     <string name="key_allow_thinking_note">Plus lent, et n’aide que sur les lignes ambiguës. Désactivé convient à la plupart des pages.</string>
     <string name="key_thinking_refused">Le serveur de ce modèle n’accepte pas de désactiver la réflexion, l’app n’y touche donc pas ici.</string>
+    <string name="key_contract">Comment ce modèle est sollicité</string>
+    <string name="key_contract_note">Choisi d\'après le nom du modèle. À changer s\'il répond sans traduire.</string>
+    <string name="key_contract_normal">Notre format (JSON)</string>
+    <string name="key_contract_pair">Modèle de traduction (paire de langues)</string>
+    <string name="key_contract_lines">Lignes numérotées</string>
+    <string name="key_contract_plain">Instruction simple</string>
     <string name="key_gemini_compat_note">Gemini via son point d accès compatible OpenAI.</string>
     <string name="key_model_needed">Entrez un id de modèle</string>
     <string name="key_test_note">Le test envoie une petite requête et consomme quelques jetons.</string>

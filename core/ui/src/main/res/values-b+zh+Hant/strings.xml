@@ -141,6 +141,12 @@
     <string name="key_allow_thinking">允許模型思考</string>
     <string name="key_allow_thinking_note">較慢，只在含糊的行上有幫助。多數頁面保持關閉即可。</string>
     <string name="key_thinking_refused">此模型的伺服器不接受關閉思考，因此應用程式在這裡不動思考設定。</string>
+    <string name="key_contract">模型接收文字的方式</string>
+    <string name="key_contract_note">依模型名稱自動選擇。若模型回傳未翻譯的內容，請更改。</string>
+    <string name="key_contract_normal">我們的格式（JSON）</string>
+    <string name="key_contract_pair">翻譯模型（語言對）</string>
+    <string name="key_contract_lines">編號行</string>
+    <string name="key_contract_plain">直接指令</string>
     <string name="key_gemini_compat_note">透過相容 OpenAI 的端點使用 Gemini。</string>
     <string name="key_model_needed">請先填寫模型 ID</string>
     <string name="key_test_note">測試會送出一個小請求並消耗少量 token。</string>

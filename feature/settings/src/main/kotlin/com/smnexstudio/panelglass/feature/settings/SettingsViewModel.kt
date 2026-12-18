@@ -1097,6 +1097,10 @@ class SettingsViewModel @Inject constructor(
      */
     fun setRateLimitPerMinuteOn(on: Boolean) = viewModelScope.launch { repo.setRateLimitPerMinuteOn(on) }
 
+    /** The shape this entry's model is asked in: his pick, or the one the guard found worked. */
+    fun setCustomContract(entryId: String, contract: String?) =
+        viewModelScope.launch { repo.setCustomContract(entryId, contract) }
+
     fun setRateLimitPerMinute(v: Int) = viewModelScope.launch { repo.setRateLimitPerMinute(v) }
 
     fun selectCustomEntry(id: String) {

@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.core.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import com.smnexstudio.panelglass.core.model.ModelChoice
+import com.smnexstudio.panelglass.core.model.TranslationContract
 import com.smnexstudio.panelglass.core.model.CustomProvider
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Icon
@@ -245,6 +246,10 @@ fun ApiKeyCard(
     allowThinking: Boolean = false,
     /** Whether this entry's server already refused the thinking-off field, so the switch is drawn dead with the reason. */
     thinkingRefused: Boolean = false,
+    /** The shape this entry's model is asked in: picked from its name, and his to change. */
+    contract: TranslationContract = TranslationContract.NORMAL,
+    /** Called when he picks another shape. Null draws the row as a statement rather than a choice. */
+    onContract: ((TranslationContract) -> Unit)? = null,
 ) {
     var key by remember(engine, entryKey) { mutableStateOf("") }
     var model by remember(engine, entryKey) { mutableStateOf(modelLabel(currentModel)) }
@@ -336,6 +341,48 @@ fun ApiKeyCard(
                         text = { ModelChoiceText(choice) },
                         onClick = { model = choice.id; menuOpen = false },
                     )
+                }
+            }
+            // How this model is asked, when the model is not a chat model: a translation engine is sent the language pair
+            // and the text, and a small model that drops the JSON shape gets numbered lines. Picked from the model's own
+            // name, and his to change, so a wrong guess costs one tap.
+            if (wantsBaseUrl) {
+                Spacer(Modifier.height(10.dp))
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, Tokens.Border, RoundedCornerShape(12.dp))
+                        .padding(14.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.key_contract),
+                        fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 14.sp, color = Tokens.Ink,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        stringResource(R.string.key_contract_note),
+                        fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp, color = Tokens.MutedText,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    for (option in TranslationContract.entries) {
+                        val chosen = option == contract
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .then(if (onContract != null) Modifier.clickable { onContract(option) } else Modifier)
+                                .padding(vertical = 8.dp, horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                if (chosen) "●" else "○",
+                                fontFamily = Jakarta, fontSize = 13.sp, color = if (chosen) Tokens.Ink else Tokens.InkFaint,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                stringResource(option.label()),
+                                fontFamily = Jakarta, fontWeight = if (chosen) FontWeight.W700 else FontWeight.W500,
+                                fontSize = 13.sp, color = if (chosen) Tokens.Ink else Tokens.MutedText,
+                            )
+                        }
+                    }
                 }
             }
             // A very small model cannot follow the translation format. The user is told, but never stopped: some
@@ -569,6 +616,8 @@ fun ApiKeyDialog(
     onTest: ((typedKey: String?, model: String?) -> Unit)? = null,
     allowThinking: Boolean = false,
     thinkingRefused: Boolean = false,
+    contract: TranslationContract = TranslationContract.NORMAL,
+    onContract: ((TranslationContract) -> Unit)? = null,
 ) {
     StickerDialog(onDismiss) {
         ApiKeyCard(
@@ -578,6 +627,7 @@ fun ApiKeyDialog(
             onLoadModels = onLoadModels, currentBaseUrl = currentBaseUrl, entryKey = entryKey,
             autoLoadModels = autoLoadModels, testing = testing, testResult = testResult, testFailed = testFailed,
             onTest = onTest, allowThinking = allowThinking, thinkingRefused = thinkingRefused,
+            contract = contract, onContract = onContract,
         )
     }
 }
@@ -610,4 +660,12 @@ private fun ProviderRow(selected: CustomProvider, onPick: (CustomProvider) -> Un
             }
         }
     }
+}
+
+/** The name of a contract as the sheet offers it. */
+internal fun TranslationContract.label(): Int = when (this) {
+    TranslationContract.NORMAL -> R.string.key_contract_normal
+    TranslationContract.NMT_PAIR -> R.string.key_contract_pair
+    TranslationContract.NUMBERED_LINES -> R.string.key_contract_lines
+    TranslationContract.PLAIN_INSTRUCTION -> R.string.key_contract_plain
 }
