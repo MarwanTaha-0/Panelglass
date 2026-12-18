@@ -41,7 +41,9 @@ class GeminiCompatibleThinkingTest {
 
     @Test
     fun aGemini3FlashIsAskedForMinimalFirstAndNeverForOff() {
-        for (id in listOf("gemini-3-flash", "gemini-3.1-flash-lite", "gemini-3.6-flash")) {
+        // gemini-3.5-flash is the id Google's own compatibility guide uses on Chat Completions, and its model guide
+        // lists MINIMAL for it: it is asked for minimal first, and `none` is never tried.
+        for (id in listOf("gemini-3-flash", "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.6-flash")) {
             val asked = efforts(engine().geminiThinking(id))
             assertEquals("reasoning_effort=minimal", asked.first(), id)
             assertEquals(false, asked.contains("reasoning_effort=none"), "$id cannot be turned off")
@@ -73,6 +75,22 @@ class GeminiCompatibleThinkingTest {
         // an alias names a family the route cannot prove can be turned off.
         assertEquals(listOf("reasoning_effort=minimal", "reasoning_effort=low"), efforts(engine().geminiThinking("gemini-flash-latest")))
         assertEquals(listOf("reasoning_effort=low"), efforts(engine().geminiThinking("gemini-pro-latest")))
+    }
+
+    @Test
+    fun anIdTheRouteHasNoDocumentedAnswerForIsSentNoThinkingField() {
+        // Not an alias Google names, and no number to read: unknown, so the provider default stands and no field is
+        // guessed at. This is the state an arbitrary id on Google's host lands in.
+        assertEquals(emptyList<String>(), efforts(engine().geminiThinking("gemini-experimental-xyz")))
+        assertEquals(emptyList<String>(), efforts(engine().geminiThinking("")))
+    }
+
+    @Test
+    fun gemini35FlashIsAskedForMinimalFirstAndNoneIsNeverTried() {
+        val asked = efforts(engine().geminiThinking("gemini-3.5-flash"))
+        assertEquals("reasoning_effort=minimal", asked.first())
+        assertEquals(false, asked.contains("reasoning_effort=none"), "a Gemini 3 model cannot be turned off: $asked")
+        assertEquals(listOf("reasoning_effort=minimal", "reasoning_effort=low"), asked)
     }
 
     @Test

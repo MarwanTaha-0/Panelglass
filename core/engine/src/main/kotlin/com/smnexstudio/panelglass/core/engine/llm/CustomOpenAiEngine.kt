@@ -683,6 +683,9 @@ class CustomOpenAiEngine @Inject constructor(
      * An id this table does not recognise keeps the two generic rungs: it is a probe, and a 400 moves it on. Nothing
      * here is credited as off unless the reply itself reports no reasoning.
      */
+    /** The aliases Google documents by name on the compatible page; anything else unnumbered is unknown. */
+    private val GEMINI_ALIASES = setOf("gemini-flash-latest", "gemini-flash-lite-latest", "gemini-pro-latest")
+
     internal fun geminiThinking(model: String): List<Pair<String, JsonElement>> {
         val id = model.lowercase()
         val v = Regex("""gemini-(\d+)(?:\.(\d+))?""").find(id)?.let { it.groupValues[1].toInt() to (it.groupValues[2].toIntOrNull() ?: 0) }
@@ -698,10 +701,14 @@ class CustomOpenAiEngine @Inject constructor(
             // `gemini-helium` is the one Gemini 4 model whose id carries no number, and the page names it as the model
             // `minimal` works on: it gets the same first rung the native engine gives it, with `low` behind it.
             "helium" in id -> listOf(minimal, low)
-            // No number in the id: the native engine reads a Pro alias as LOW and any other alias as MINIMAL, and the
-            // compatible route says the same thing with the effort the page maps those to. `none` is never offered here:
-            // an alias names a model family the route cannot prove can be turned off.
-            v == null -> if (pro) listOf(low) else listOf(minimal, low)
+            // An alias Google documents by name (it names these three on the compatible page): the native engine reads a
+            // Pro alias as LOW and any other as MINIMAL, and this route says the same thing with the effort the page
+            // maps those to. `none` is never offered for one: an alias names a family the route cannot prove can be
+            // turned off.
+            v == null && id in GEMINI_ALIASES -> if (pro) listOf(low) else listOf(minimal, low)
+            // Anything else the table cannot read is unknown, and unknown means no thinking field at all: the provider's
+            // own default stands, and nothing is guessed about a model this route has no documented answer for.
+            v == null -> emptyList()
             // 2.5 Flash and Flash-Lite are the only documented true disable. The native engine's next rung after the
             // budget is a smaller budget it cannot express here, then the lowest level, so the level is what follows.
             v.first <= 2 && !pro -> listOf(off, low)
