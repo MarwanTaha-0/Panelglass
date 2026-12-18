@@ -555,11 +555,14 @@ class CustomOpenAiEngine @Inject constructor(
             "reasoning_effort" to s("none"),
             "reasoning_effort" to s("minimal"),
         )
+        // Measured on the live endpoint, two models that think: `reasoning_effort: none` gave a clean short answer on
+        // both, while the chat template's own switch was clean on one and left the other writing several answers at
+        // once. So the effort field goes first here and the template switch behind it.
         provider == CustomProvider.CUSTOM -> listOf(
-            "chat_template_kwargs" to obj("enable_thinking" to b(false)),
             "reasoning_effort" to s("none"),
-            "reasoning_effort" to s("minimal"),
+            "chat_template_kwargs" to obj("enable_thinking" to b(false)),
             "enable_thinking" to b(false),
+            "reasoning_effort" to s("minimal"),
         )
         else -> listOf(
             "reasoning_effort" to s("none"),
@@ -597,6 +600,22 @@ class CustomOpenAiEngine @Inject constructor(
     private fun thoughtTokens(reply: JsonElement): Int? =
         reply.at("usage")?.at("completion_tokens_details")?.at("reasoning_tokens")?.asNumber()?.toInt()
             ?: reply.at("usage")?.at("output_tokens_details")?.at("thinking_tokens")?.asNumber()?.toInt()
+            ?: thoughtText(reply)
+
+    /**
+     * Thinking the reply carries as text rather than as a count.
+     *
+     * Several compatible routes - the ones hosting Qwen among them - write the model's reasoning into the message as
+     * `reasoning_content` and say nothing about it in `usage`. Without this a mechanism would be credited on those
+     * routes for a reply that plainly thought, because the only place the count could have come from was empty. An
+     * empty or blank field is no evidence and stays null; the number is not a count here, only the fact that there was
+     * something, which is all the probe asks.
+     */
+    private fun thoughtText(reply: JsonElement): Int? {
+        val message = reply.at("choices")?.at(0)?.at("message") ?: return null
+        val text = message.at("reasoning_content")?.asString() ?: message.at("reasoning")?.asString() ?: return null
+        return if (text.isBlank()) null else 1
+    }
 
     private fun body(model: String, system: String, turns: List<Turn>, maxOutputTokens: Int, attempt: Attempt) = buildJsonObject {
         put("model", s(model))

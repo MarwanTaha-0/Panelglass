@@ -77,11 +77,12 @@ class CustomThinkingOffTest {
 
     @Test
     fun aTranslationAsksTheServerToSkipItsThinking() = runBlocking {
+        // The first thing a server he typed is asked for is no reasoning effort: measured on the live endpoint as the
+        // field that gave a clean short answer on both models that think.
         server.enqueue(MockResponse().setBody(ok))
         engine().translate(req)
         val sent = bodyOf(server.takeRequest())
-        val kwargs = sent["chat_template_kwargs"]?.jsonObject
-        assertEquals("false", kwargs?.get("enable_thinking")?.jsonPrimitive?.content)
+        assertEquals("none", sent["reasoning_effort"]?.jsonPrimitive?.content)
     }
 
     @Test
@@ -97,17 +98,19 @@ class CustomThinkingOffTest {
 
     @Test
     fun aServerThatRefusesTheFieldIsAskedAgainWithoutIt() = runBlocking {
+        // The first mechanism is refused by name: the next one is tried, and the rest of the request goes with it.
         server.enqueue(
             MockResponse().setResponseCode(400)
-                .setBody("""{"error":{"message":"Unknown field: chat_template_kwargs"}}"""),
+                .setBody("""{"error":{"message":"Unknown field: reasoning_effort"}}"""),
         )
         server.enqueue(MockResponse().setBody(ok))
         val out = engine().translate(req)
         assertEquals(listOf("Hello"), out.map { it.text })
-        server.takeRequest()
+        val first = bodyOf(server.takeRequest())
         val second = bodyOf(server.takeRequest())
-        assertNull(second["chat_template_kwargs"], "the refused field was sent again")
-        // Temperature is kept on that attempt: only the field the server named is dropped.
+        assertEquals("none", first["reasoning_effort"]?.jsonPrimitive?.content)
+        assertNull(second["reasoning_effort"], "the refused field was sent again")
+        // Temperature is kept on that attempt: only the field the server refused is dropped.
         assertTrue(second.containsKey("temperature"))
     }
 

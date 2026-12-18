@@ -86,6 +86,37 @@ class ThinkingOffProbeTest {
     }
 
     @Test
+    fun aReplyThatCarriesItsThinkingAsTextIsNotAMechanismThatWorked() = runBlocking {
+        // Several compatible routes write the reasoning into the message and say nothing about it in usage. That is the
+        // only evidence there is, and it says the model thought, so the mechanism did not work and the next is tried.
+        val textThought = """{"choices":[{"message":{"content":"[{\"i\":0,\"text\":\"Hello\"}]",""" +
+            """"reasoning_content":"the user wants a greeting in English"},"finish_reason":"stop"}]}"""
+        server.enqueue(MockResponse().setBody(textThought))
+        server.enqueue(MockResponse().setBody(ok))
+        engine().translate(req)
+        val bodies = sentBodies()
+        assertTrue(bodies.size >= 2, "a reply that carried its thinking as text was taken as success")
+        assertTrue(
+            mechanismOf(bodies[1]) != mechanismOf(bodies[0]),
+            "the next mechanism was not tried after a reply that thought: $bodies",
+        )
+    }
+
+    @Test
+    fun aCustomServerIsAskedForNoReasoningEffortFirst() = runBlocking {
+        // Measured on the live endpoint: reasoning_effort none gave a clean short answer on both models that think, and
+        // the chat template's own switch was clean on one and left the other writing several answers at once.
+        server.enqueue(MockResponse().setBody(ok))
+        engine().translate(req)
+        val bodies = sentBodies()
+        assertEquals(1, bodies.size)
+        assertTrue(
+            bodies[0].contains("\"reasoning_effort\":\"none\""),
+            "a custom server was not asked for no reasoning effort first: ${bodies[0]}",
+        )
+    }
+
+    @Test
     fun theMechanismThatWorkedIsRememberedAndLaterCallsProbeNothing() = runBlocking {
         val entry = CustomAiEntry("c1", server.url("/v1").toString(), "nvidia/some-model", 1, thinkingMode = "reasoning_effort=\"minimal\"")
         server.enqueue(MockResponse().setBody(ok))
