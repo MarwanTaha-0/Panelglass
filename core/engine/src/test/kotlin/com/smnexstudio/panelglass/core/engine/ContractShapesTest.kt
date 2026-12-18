@@ -66,15 +66,15 @@ class ContractShapesTest {
 
     @Test
     fun thePairContractSendsThePageInOneCallWithTheMeasuredSeparator() = runBlocking {
-        // The probe starts at the single U+27E6: twelve lines joined with it came back as twelve lines on the endpoint.
-        server.enqueue(reply("أهلاً \u27E6 أراك"))
+        // The probe starts at (##): the one candidate measured on both models he uses, on the same twelve-line page.
+        server.enqueue(reply("أهلاً (##) أراك"))
         val out = engine(TranslationContract.NMT_PAIR).translate(req)
         assertEquals(listOf("أهلاً", "أراك"), out.map { it.text })
         val sent = bodies()
         assertEquals(1, sent.size, "the page was asked line by line")
         val messages = Json.parseToJsonElement(sent[0]).jsonObject["messages"]!!.jsonArray
         assertEquals("en-ar", messages[0].jsonObject["content"]!!.jsonPrimitive.content)
-        assertEquals("Hello there\u27E6See you", messages[1].jsonObject["content"]!!.jsonPrimitive.content)
+        assertEquals("Hello there(##)See you", messages[1].jsonObject["content"]!!.jsonPrimitive.content)
     }
 
     @Test
@@ -83,25 +83,25 @@ class ContractShapesTest {
         // worked is remembered on the entry instead of being probed for again on every page.
         server.enqueue(reply("أهلاً أراك"))
         server.enqueue(reply("أهلاً أراك"))
-        server.enqueue(reply("أهلاً \u27E6\u27E7 أراك"))
+        server.enqueue(reply("أهلاً (?/?) أراك"))
         val out = engine(TranslationContract.NMT_PAIR).translate(req)
         assertEquals(listOf("أهلاً", "أراك"), out.map { it.text })
         assertEquals(3, bodies().size, "the probe did not walk the candidates")
-        assertEquals(PairSeparator.PAIR, settings.current().customKeys.single().pairSeparator)
+        assertEquals(PairSeparator.encode(PairSeparator.QUESTION), settings.current().customKeys.single().pairSeparator)
     }
 
     @Test
     fun aRememberedSeparatorCostsOneCallAndIsNotProbedAgain() = runBlocking {
         val e = engine(TranslationContract.NMT_PAIR)
-        // The first page: the single bracket is dropped, the hash pair survives, and that is what is kept.
+        // The first page: (##) is dropped, the bracket pair from his list survives, and that is what is kept.
         server.enqueue(reply("أهلاً أراك"))
-        server.enqueue(reply("أهلاً (##) أراك"))
+        server.enqueue(reply("أهلاً [==] أراك"))
         e.translate(req)
         assertEquals(2, bodies().size)
-        assertEquals(PairSeparator.HASH, settings.current().customKeys.single().pairSeparator)
+        assertEquals(PairSeparator.encode(PairSeparator.BRACKET_EQ), settings.current().customKeys.single().pairSeparator)
 
         // The next page: one call, with the remembered marker, and nothing else tried.
-        server.enqueue(reply("صباحاً (##) وداعاً"))
+        server.enqueue(reply("صباحاً [==] وداعاً"))
         val next = TranslateRequest(
             listOf(
                 RegionItem(0, "img", RegionKind.ENCLOSED, "Morning"),
@@ -114,7 +114,7 @@ class ContractShapesTest {
         val sent = bodies()
         assertEquals(1, sent.size, "the remembered marker was probed again")
         val user = Json.parseToJsonElement(sent[0]).jsonObject["messages"]!!.jsonArray[1].jsonObject["content"]!!.jsonPrimitive.content
-        assertEquals("Morning(##)Goodbye", user)
+        assertEquals("Morning[==]Goodbye", user)
     }
 
     @Test
@@ -138,7 +138,7 @@ class ContractShapesTest {
             ),
             Lang.EN, Lang.AR,
         )
-        server.enqueue(reply("أهلاً \u27E6 أراك"))
+        server.enqueue(reply("أهلاً (##) أراك"))
         engine(TranslationContract.NMT_PAIR).translate(marked)
         val sent = Json.parseToJsonElement(bodies()[0]).jsonObject["messages"]!!.jsonArray
         val user = sent[1].jsonObject["content"]!!.jsonPrimitive.content
@@ -150,7 +150,7 @@ class ContractShapesTest {
 
     @Test
     fun aReplyTheModelNumberedComesBackWithoutItsNumbers() = runBlocking {
-        server.enqueue(reply("1. أهلاً \u27E6 2. أراك"))
+        server.enqueue(reply("1. أهلاً (##) 2. أراك"))
         val out = engine(TranslationContract.NMT_PAIR).translate(req)
         assertEquals(listOf("أهلاً", "أراك"), out.map { it.text })
         assertEquals(1, bodies().size, "a numbered page is still one call")
@@ -161,8 +161,8 @@ class ContractShapesTest {
         // His rule: the marker has to come back as the same characters. A model that turns ⟦ into ⦋ has not answered in
         // the shape that was sent, so that count is not a split - the next candidate is tried instead of reading a
         // near-miss as if it were the marker.
-        server.enqueue(reply("أهلاً \u298B أراك"))
-        server.enqueue(reply("أهلاً (##) أراك"))
+        server.enqueue(reply("أهلاً ⦋⦋ أراك"))
+        server.enqueue(reply("أهلاً [==] أراك"))
         val out = engine(TranslationContract.NMT_PAIR).translate(req)
         assertEquals(listOf("أهلاً", "أراك"), out.map { it.text })
         assertEquals(2, bodies().size, "the rewritten marker was accepted as the one that was sent")

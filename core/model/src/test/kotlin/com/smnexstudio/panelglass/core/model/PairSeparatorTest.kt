@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test
 class PairSeparatorTest {
     @Test
     fun aLineCannotForgeAnyCandidate() {
-        val line = "Hello | there \u241F \u27E6 \u27E7 (##)"
+        val line = "Hello | there \u241F \u27E6 \u27E7 (##) [==] (?/?) (#_?)"
         val cleaned = PairSeparator.clean(line)
         for (candidate in PairSeparator.CANDIDATES) {
             assertEquals(false, cleaned.contains(candidate), "the line still carries $candidate")

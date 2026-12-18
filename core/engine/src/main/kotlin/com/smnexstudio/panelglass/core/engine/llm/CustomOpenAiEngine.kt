@@ -156,7 +156,9 @@ class CustomOpenAiEngine @Inject constructor(
                 // before joining, so the only one in the request is the separator itself.
                 val cleaned = req.items.map { PairSeparator.clean(it.text) }
                 val entryNow = settings.current().customKeyInUse()
-                val stored = entryNow?.pairSeparator?.takeIf { it in PairSeparator.CANDIDATES }
+                // A marker found on an older ladder is not used: the default changed, and it would otherwise win over
+                // the new one for ever. A marker found on this ladder is used as it is, with nothing probed again.
+                val stored = PairSeparator.decode(entryNow?.pairSeparator)
                 var split: List<String>? = null
                 // A count that does not match moves to the next candidate; a call that failed is that failure and is not
                 // answered by spending the rest of the candidates on it. Once a marker is remembered it is the only one
@@ -166,7 +168,7 @@ class CustomOpenAiEngine @Inject constructor(
                     val parts = PairSeparator.unnumber(reply.split(separator).map { it.trim() })
                     if (parts.size != req.items.size) continue
                     split = parts
-                    if (stored == null) entryNow?.id?.let { settings.setCustomPairSeparator(it, separator) }
+                    if (stored == null) entryNow?.id?.let { settings.setCustomPairSeparator(it, PairSeparator.encode(separator)) }
                     break
                 }
                 val segments = split
@@ -391,15 +393,22 @@ class CustomOpenAiEngine @Inject constructor(
         var reply: JsonElement? = null
         var refusal: EngineException? = null
         var won: Pair<String, JsonElement>? = null
+        var evidence: String? = null
         for ((index, attempt) in attempts.withIndex()) {
             try {
                 val got = support.post(id, url, headers, request(attempt))
                 // A field the server accepted is not a field that worked: the model may have thought anyway, and the
                 // reply says so in its usage. That counts as a failure, and the next mechanism is tried.
-                if (attempt.thinking != null && probing && thoughtTokens(got) != null && thoughtTokens(got)!! > 0) {
+                val thought = thoughtTokens(got)
+                if (attempt.thinking != null && probing && thought != null && thought > 0) {
                     continue
                 }
-                if (attempt.thinking != null && probing) won = attempt.thinking
+                if (attempt.thinking != null && probing) {
+                    won = attempt.thinking
+                    // How it was judged is part of the answer: a provider that reported zero reasoning confirmed the
+                    // field worked, and one that said nothing about reasoning left the question open.
+                    evidence = if (thought == 0) CustomAiEntry.THINKING_CONFIRMED else CustomAiEntry.THINKING_UNVERIFIED
+                }
                 reply = got
                 break
             } catch (e: EngineException) {
@@ -415,7 +424,11 @@ class CustomOpenAiEngine @Inject constructor(
         // the call threw on its way out.
         if (probing && c.entryId.isNotBlank()) {
             val found = won?.let { (k, v) -> "$k=$v" }
-            settings.setCustomThinkingMode(c.entryId, found ?: CustomAiEntry.THINKING_REFUSED)
+            settings.setCustomThinkingMode(
+                c.entryId,
+                found ?: CustomAiEntry.THINKING_REFUSED,
+                if (found == null) null else evidence,
+            )
         }
         val answer = reply ?: throw refusal!!
         if (anthropic) {
