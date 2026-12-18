@@ -75,12 +75,13 @@ class UsageReportTest {
 
     @Test
     fun theReasoningPartIsCarriedWhenTheProviderSaysIt() = runBlocking {
-        server.enqueue(
-            MockResponse().setBody(
-                """{"choices":[{"message":{"content":"[{\"i\":0,\"text\":\"Hello\"}]"},"finish_reason":"stop"}],""" +
-                    """"usage":{"prompt_tokens":100,"completion_tokens":500,"completion_tokens_details":{"reasoning_tokens":380}}}""",
-            ),
+        // A reply that thought is a mechanism the entry has to look past, so the probe asks again: every attempt gets the
+        // same reply, and the last one is the one the call reports.
+        val reply = MockResponse().setBody(
+            """{"choices":[{"message":{"content":"[{\"i\":0,\"text\":\"Hello\"}]"},"finish_reason":"stop"}],""" +
+                """"usage":{"prompt_tokens":100,"completion_tokens":500,"completion_tokens_details":{"reasoning_tokens":380}}}""",
         )
+        repeat(8) { server.enqueue(reply) }
         engine().translate(req)
         assertEquals(listOf(100, 500, 380), seen)
     }
