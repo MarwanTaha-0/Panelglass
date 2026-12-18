@@ -157,7 +157,7 @@ class CustomOpenAiEngineTest {
     @Test
     fun aRefusedFieldIsDroppedBeforeTemperatureIs() = runBlocking {
         keys.set(EngineId.CUSTOM, "sk-custom")
-        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Unknown field: chat_template_kwargs"}}"""))
+        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Unknown field: reasoning_effort"}}"""))
         server.enqueue(MockResponse().setBody(ok))
         val engine = engine()
 
@@ -166,9 +166,10 @@ class CustomOpenAiEngineTest {
         assertEquals(listOf("Hello", "Thanks"), out.sortedBy { it.i }.map { it.text })
         assertEquals(2, server.requestCount)
         val first = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
-        assertTrue("chat_template_kwargs" in first)
+        // The first thing a server he typed is asked for is no reasoning effort; that is the field this server refused.
+        assertTrue("reasoning_effort" in first)
         val second = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
-        assertFalse("chat_template_kwargs" in second)
+        assertFalse("reasoning_effort" in second)
         assertTrue("temperature" in second, "temperature is dropped only after the field the server named")
         assertEquals("my-model", second["model"]!!.jsonPrimitive.content)
     }
