@@ -48,6 +48,8 @@ abstract class LlmEngine(
         val allowThinking: Boolean = false,
         /** The Custom AI entry this call belongs to, so what a server refuses can be remembered on it. */
         val entryId: String = "",
+        /** The field that turns this entry's thinking off, once it has been found; null until then. */
+        val thinkingMode: String? = null,
     )
 
     /** The credential to try next, or null when this provider has nothing to try with. */

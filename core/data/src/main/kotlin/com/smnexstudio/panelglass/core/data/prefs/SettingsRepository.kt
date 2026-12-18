@@ -1008,6 +1008,19 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    /**
+     * Records the field that turns this entry's thinking off, once: found by trying the provider's mechanisms until one
+     * works, and used by every call after that without probing again.
+     */
+    suspend fun setCustomThinkingMode(entryId: String, mode: String) {
+        if (entryId.isBlank()) return
+        dataStore.edit { p ->
+            val list = customKeysOf(p[K.customKeys])
+            if (list.none { it.id == entryId && it.thinkingMode != mode }) return@edit
+            p[K.customKeys] = customKeysJson.encodeToString(list.map { if (it.id == entryId) it.copy(thinkingMode = mode) else it })
+        }
+    }
+
     /** Which entry the app translates with; null puts it back at the head of his order. */
     suspend fun setCustomSelectedKey(id: String?) {
         dataStore.edit { p ->

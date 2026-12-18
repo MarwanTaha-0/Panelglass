@@ -16,6 +16,7 @@ import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.TranslatedItem
 import com.smnexstudio.panelglass.core.model.TranslateRequest
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -74,7 +75,10 @@ class CustomOpenAiEngine @Inject constructor(
     override suspend fun translate(req: TranslateRequest): List<TranslatedItem> {
         if (req.items.isEmpty()) return emptyList()
         return CustomKeyRing(settings, keys).withKey(id) { entry, key ->
-            translateOnce(req, Credential(key, entry.baseUrl, entry.model, entry.allowThinking, entry.id))
+            translateOnce(
+                req,
+                Credential(key, entry.baseUrl, entry.model, entry.allowThinking, entry.id, entry.thinkingMode),
+            )
         }
     }
 
@@ -189,29 +193,50 @@ class CustomOpenAiEngine @Inject constructor(
         // more call, and a server that takes none of it is still asked once without either.
         // His switch decides, and the provider's own default is what "allow" means: when it is on, nothing about
         // thinking is sent at all.
-        val thinking = if (c.allowThinking) null else thinkingOff(CustomProvider.of(base), anthropic)
+        val provider = CustomProvider.of(base)
+        // Which field turns this entry's thinking off is decided once per entry and remembered: the mechanism that was
+        // found to work is sent, and nothing is probed again. Until one is found, the mechanisms are tried in order -
+        // cheapest and most likely first - and the first one whose reply carries no reasoning at all is the winner.
+        val stored = if (c.allowThinking) null else c.thinkingMode
+        val probing = !c.allowThinking && stored == null
+        val candidates = when {
+            c.allowThinking -> emptyList()
+            stored == CustomAiEntry.THINKING_REFUSED -> emptyList()
+            stored != null -> listOfNotNull(decodeThinking(stored))
+            else -> thinkingCandidates(provider, anthropic)
+        }
         val attempts = buildList {
-            if (thinking != null) add(Attempt(thinking, withTemperature = true))
+            for (candidate in candidates) add(Attempt(candidate, withTemperature = true))
             add(Attempt(null, withTemperature = true))
             add(Attempt(null, withTemperature = false))
         }
         var reply: JsonElement? = null
         var refusal: EngineException? = null
+        var won: Pair<String, JsonElement>? = null
         for ((index, attempt) in attempts.withIndex()) {
             try {
-                reply = support.post(id, url, headers, request(attempt))
+                val got = support.post(id, url, headers, request(attempt))
+                // A field the server accepted is not a field that worked: the model may have thought anyway, and the
+                // reply says so in its usage. That counts as a failure, and the next mechanism is tried.
+                if (attempt.thinking != null && probing && thoughtTokens(got) != null && thoughtTokens(got)!! > 0) {
+                    continue
+                }
+                if (attempt.thinking != null && probing) won = attempt.thinking
+                reply = got
                 break
             } catch (e: EngineException) {
                 val refused = e.failure as? EngineFailure.Unavailable
                 if (refused == null || !refused.reason.startsWith("HTTP 400")) throw e
-                // The first 400 with the thinking field in the request is the server refusing that field: it is
-                // remembered on the entry, so the sheet can say this model does not accept it instead of the app
-                // finding out again on every call.
-                if (index == 0 && attempt.thinking != null) rememberThinkingRefused(c.entryId)
+                // A 400 on a thinking field is that field being refused, not the call failing: the next mechanism is
+                // tried, and only when every one of them is refused is the entry marked as a model that keeps thinking.
                 refusal = e
             }
         }
         val answer = reply ?: throw refusal!!
+        if (probing && c.entryId.isNotBlank()) {
+            val found = won?.let { (k, v) -> "$k=$v" }
+            settings.setCustomThinkingMode(c.entryId, found ?: CustomAiEntry.THINKING_REFUSED)
+        }
         if (anthropic) {
             // A reply cut at the cap says so in stop_reason; the text behind it is incomplete either way.
             stopAtCap(answer.at("stop_reason")?.asString(), model, maxOutputTokens, thoughtTokens(answer))
@@ -327,6 +352,41 @@ class CustomOpenAiEngine @Inject constructor(
         if (entryId.isBlank()) return
         if (settings.current().customKeys.firstOrNull { it.id == entryId }?.thinkingRefused == true) return
         settings.setCustomThinkingRefused(entryId)
+    }
+
+    /**
+     * Every mechanism a provider might accept, cheapest and most likely first. The order is per provider, never one
+     * generic list: a server that takes "reasoning_effort" and one that takes the chat template's switch are different
+     * families, and a mechanism is only believed when the reply comes back with no reasoning in it.
+     */
+    internal fun thinkingCandidates(provider: CustomProvider, anthropic: Boolean): List<Pair<String, JsonElement>> = when {
+        anthropic -> listOf("thinking" to obj("type" to s("disabled")))
+        provider == CustomProvider.OPENROUTER -> listOf(
+            "reasoning" to obj("enabled" to b(false)),
+            "reasoning_effort" to s("none"),
+            "reasoning_effort" to s("minimal"),
+        )
+        provider == CustomProvider.CUSTOM -> listOf(
+            "chat_template_kwargs" to obj("enable_thinking" to b(false)),
+            "reasoning_effort" to s("none"),
+            "reasoning_effort" to s("minimal"),
+            "enable_thinking" to b(false),
+        )
+        else -> listOf(
+            "reasoning_effort" to s("none"),
+            "reasoning_effort" to s("minimal"),
+            "chat_template_kwargs" to obj("enable_thinking" to b(false)),
+            "reasoning" to obj("enabled" to b(false)),
+        )
+    }
+
+    /** A remembered mechanism, read back from "key=<json>". */
+    internal fun decodeThinking(stored: String): Pair<String, JsonElement>? {
+        val cut = stored.indexOf('=')
+        if (cut <= 0) return null
+        val key = stored.substring(0, cut)
+        val value = runCatching { Json.parseToJsonElement(stored.substring(cut + 1)) }.getOrNull() ?: return null
+        return key to value
     }
 
     internal fun thinkingOff(provider: CustomProvider, anthropic: Boolean): Pair<String, JsonElement>? = when {

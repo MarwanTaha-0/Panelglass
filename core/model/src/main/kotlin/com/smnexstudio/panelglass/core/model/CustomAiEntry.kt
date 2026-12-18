@@ -33,6 +33,12 @@ data class CustomAiEntry(
      * the drop-and-retry stays underneath for the calls themselves.
      */
     val thinkingRefused: Boolean = false,
+    /**
+     * The field that actually turned this entry's thinking off, as "key=<json>" - found once, by trying the mechanisms
+     * its provider offers until one is accepted and the reply comes back with no reasoning in it. Every later call
+     * sends this one and probes nothing. [THINKING_REFUSED] means every mechanism was tried and the model kept thinking.
+     */
+    val thinkingMode: String? = null,
 ) {
     companion object {
         /** How many of his own keys the Custom AI engine may hold. */
@@ -43,6 +49,9 @@ data class CustomAiEntry(
 
         /** The id the single Custom AI of an older version becomes. */
         const val FIRST_ID = "c1"
+
+        /** [thinkingMode] when every mechanism was tried and the model went on thinking anyway. */
+        const val THINKING_REFUSED = "refused"
 
         /** The name a person sees for a key with this number: "Custom AI 3". */
         fun label(number: Int): String = "Custom AI ${number.coerceAtLeast(1)}"
