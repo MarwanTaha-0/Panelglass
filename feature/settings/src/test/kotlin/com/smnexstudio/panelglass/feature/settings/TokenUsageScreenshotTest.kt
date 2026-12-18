@@ -72,6 +72,8 @@ private fun capture(rule: ComposeContentTestRule, activity: ComponentActivity, n
         rig.db.tokenUsage().record(TokenUsageRow(at = now - 60_000, engine = "CUSTOM", model = "nvidia/nemotron-3.5-lightning-30b-a3b", inputTokens = 41_200, outputTokens = 9_800))
         rig.db.tokenUsage().record(TokenUsageRow(at = now - 120_000, engine = "GEMINI", model = "gemini-3.6-flash", inputTokens = 18_400, outputTokens = 4_100))
         rig.db.tokenUsage().record(TokenUsageRow(at = now - 180_000, engine = "CUSTOM", model = "google/gemma-3-12b-it", inputTokens = 5_600, outputTokens = 1_200))
+        // Hidden before the window opens, so the picture is of a settled state and not of a click landing.
+        if (hideFirst) rig.db.tokenUsage().hide(com.smnexstudio.panelglass.core.data.db.TokenUsageHidden("nvidia/nemotron-3.5-lightning-30b-a3b"))
     }
     rule.setContent {
         CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
@@ -93,18 +95,15 @@ private fun capture(rule: ComposeContentTestRule, activity: ComponentActivity, n
         Thread.sleep(20)
     }
     if (hideFirst) {
-        // The biggest model hidden: it leaves the list and the total above keeps it.
-        runBlocking { vm.hideTokenModel("nvidia/nemotron-3.5-lightning-30b-a3b") }
-        val gone = System.currentTimeMillis() + 10_000
-        while (rule.onAllNodesWithText("nvidia/nemotron-3.5-lightning-30b-a3b").fetchSemanticsNodes().isNotEmpty() &&
-            System.currentTimeMillis() < gone
-        ) {
-            rule.waitForIdle()
-            Thread.sleep(20)
-        }
+        // The hidden model is out of the list - one Hide action fewer - while it is still named under the hidden ones,
+        // and the total above still counts it: that is the whole point of the flag.
         assertTrue(
-            "the hidden model is still in the list",
-            rule.onAllNodesWithText("nvidia/nemotron-3.5-lightning-30b-a3b").fetchSemanticsNodes().isEmpty(),
+            "the hidden model is still one of the listed rows",
+            rule.onAllNodesWithText(activity.getString(R.string.set_tokens_hide)).fetchSemanticsNodes().size == 2,
+        )
+        assertTrue(
+            "the hidden model is not named under the hidden ones",
+            rule.onAllNodesWithText("nvidia/nemotron-3.5-lightning-30b-a3b").fetchSemanticsNodes().isNotEmpty(),
         )
     }
     // The total is on screen in both cases, and it is the same number: hiding never moves it.
