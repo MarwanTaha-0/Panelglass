@@ -177,7 +177,14 @@ class ReaderRateLimitScanTest {
         // whose every stop looked the same would be translated once and then deduped, so a refusal below the top could
         // never be reached - which is what made this test impossible to satisfy before.
         ViewportCapture(
-            bitmap = readerBubblePage(VIEWPORT_W, VIEWPORT_H, Color.rgb(170, 170, 170)),
+            // A blank frame at the top: the recogniser reads the bitmap, so an empty image list alone still found the
+            // bubble and still made a call there.
+            bitmap = if (y == 0) {
+                android.graphics.Bitmap.createBitmap(VIEWPORT_W, VIEWPORT_H, android.graphics.Bitmap.Config.ARGB_8888)
+                    .apply { eraseColor(Color.rgb(170, 170, 170)) }
+            } else {
+                readerBubblePage(VIEWPORT_W, VIEWPORT_H, Color.rgb(170, 170, 170))
+            },
             scrollX = 0, scrollY = y, scale = 1f,
             images = if (y == 0) emptyList() else listOf(IntRect(0, 0, VIEWPORT_W, VIEWPORT_H)),
             imageKeys = if (y == 0) emptyList() else listOf("https://comics.example/scan/$y.png"),
