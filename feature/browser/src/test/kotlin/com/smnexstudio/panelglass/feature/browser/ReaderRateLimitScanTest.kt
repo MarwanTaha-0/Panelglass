@@ -91,7 +91,10 @@ class ReaderRateLimitScanTest {
         // Nothing to read at the top of the page, so the first call the scan makes is at the first stop below it: the
         // stop it gives up at is a real offset, not the top, and the refusal lands on the very first call rather than
         // after a translation that the next stop would then dedupe.
-        val runner = RefusingRunner(refusals = Int.MAX_VALUE, waitMs = 1_000)
+        // The first calls of the walk answer, and the refusals start below the top. A stop at the very top proves
+        // nothing about Resume: the top is where a Resume would start anyway. The blank top frame does not make the
+        // top call-free either - an empty region list means "the whole screen", so the top is read like any other stop.
+        val runner = RefusingRunner(refusals = Int.MAX_VALUE, waitMs = 1_000, skip = 2)
         rig.locals[LocalModel.QWEN15].runnerFactory = { runner }
         val vm = reader(page)
 
