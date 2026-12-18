@@ -83,10 +83,20 @@ internal data class CustomKeyTarget(val entryId: String?)
  * Picking an entry picks Custom AI with that key, so the page never shows two things chosen at once: either Gemini or
  * one entry. With auto-switch on the discs are read-only and mark the head of his order, which is what the app follows.
  */
+/**
+ * Which of his Custom AI entries reads as in use, or null.
+ *
+ * One rule for every place that draws a marker - the flat rows here and the order sheet below - so two markers can
+ * never light up at once. An entry reads as in use only while Custom AI is the engine that translates: choose Gemini
+ * and every Custom AI row goes unmarked, while the row that would be used says so in words instead of with a tick.
+ */
+internal fun markedCustomEntry(s: Settings): String? =
+    if (s.readerEngineId == EngineId.CUSTOM) s.customKeyInUse()?.id else null
+
 @Composable
 internal fun CustomKeyRows(vm: SettingsViewModel, sheets: SettingsSheets, s: Settings) {
     val keyed by vm.customKeysWithKey.collectAsStateWithLifecycle()
-    val inUse = s.customKeyInUse()
+    val marked = markedCustomEntry(s)
     val customOn = s.readerEngineId == EngineId.CUSTOM
     val full = s.customKeys.size >= CustomAiEntry.MAX
     var deleting by remember { mutableStateOf<CustomAiEntry?>(null) }
@@ -96,7 +106,7 @@ internal fun CustomKeyRows(vm: SettingsViewModel, sheets: SettingsSheets, s: Set
         CustomKeyRow(
             label = CustomAiEntry.label(entry.number),
             subtitle = modelLabel(entry.model.ifBlank { entry.baseUrl }),
-            inUse = entry.id == inUse?.id,
+            inUse = entry.id == marked,
             customOn = customOn,
             hasKey = entry.id in keyed,
             // Auto-switch drives the pointer along the order; off, this is how he picks.
@@ -323,7 +333,8 @@ internal fun CustomOrderSheet(vm: SettingsViewModel, s: Settings, onDismiss: () 
 /** His order and its moves, drawn without the window around it, so a frame can show it (see [CustomKeyDeleteCard]). */
 @Composable
 internal fun CustomOrderCard(vm: SettingsViewModel, s: Settings, onDismiss: () -> Unit) {
-    val inUse = s.customKeyInUse()
+    // The same rule as the flat rows: with another engine translating, no entry is marked here either.
+    val marked = markedCustomEntry(s)
     StickerCard {
         Column(Modifier.fillMaxWidth().heightIn(max = sheetCap())) {
         Text(
@@ -358,7 +369,7 @@ internal fun CustomOrderCard(vm: SettingsViewModel, s: Settings, onDismiss: () -
                             fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                         )
-                        if (entry.id == inUse?.id) {
+                        if (entry.id == marked) {
                             Spacer(Modifier.width(8.dp))
                             StatusChip(stringResource(UiR.string.set_custom_in_use))
                         }
