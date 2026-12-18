@@ -1386,4 +1386,9 @@
     <string name="studio_cover_only_found">Só foram encontradas %1$d de seis capas.</string>
     <string name="studio_retry_wait">Tentando de novo em %1$d s</string>
     <string name="studio_cover_anime">Anime</string>
+    <string name="error_contract_refused">%1$s não conseguiu traduzir esta página: %2$s</string>
+    <string name="reason_contract_not_a_translation">o modelo respondeu sem traduzir</string>
+    <string name="reason_contract_shape_not_kept">a resposta não manteve a forma pedida</string>
+    <string name="reason_contract_line_count">a resposta tem um número de linhas diferente do da página</string>
+    <string name="reason_contract_no_shape_worked">nenhuma das formas de perguntar ao modelo traduziu a página</string>
 </resources>

@@ -13,6 +13,8 @@ import com.smnexstudio.panelglass.core.model.CustomEndpoint
 import com.smnexstudio.panelglass.core.model.CustomProvider
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
+import com.smnexstudio.panelglass.core.model.RegionItem
+import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
@@ -78,31 +80,72 @@ class CustomOpenAiEngine @Inject constructor(
     override suspend fun translate(req: TranslateRequest): List<TranslatedItem> {
         if (req.items.isEmpty()) return emptyList()
         // The shape the model is asked in. The family table answers for a model it knows; a model it does not know starts
-        // on the JSON contract and the guard moves it on, one contract at a time, once per entry.
-        // The entry the key ring would pick, by the same rule: the one in use, or the head of his order.
+        // on the JSON contract.
         val entryNow = settings.current().customKeyInUse()
-        val contract = TranslationContract.named(entryNow?.contract).let {
-            if (entryNow?.contract == null) TranslationContract.startingFor(entryNow?.model.orEmpty()) else it
+        val first = if (entryNow?.contract == null) {
+            TranslationContract.startingFor(entryNow?.model.orEmpty())
+        } else {
+            TranslationContract.named(entryNow.contract)
         }
-        val decided = entryNow?.contract != null
-        val first = runCatching { translateIn(req, contract) }
-        val refusal = first.exceptionOrNull() as? GuardRefusal
-        if (refusal != null && !decided) {
-            // The guard refused the answer and nothing has been decided for this entry yet: step to the next shape once,
-            // and remember the one that worked - the same bargain the thinking-off probe makes, and bounded the same way.
-            // Only the guard's own refusal steps: a key that failed, a busy server or a retired model is not a shape
-            // problem, and stepping on those would spend his keys on a guess.
-            val next = TranslationContract.nextAfter(contract)
-            if (next != null) {
-                val second = runCatching { translateIn(req, next) }
-                if (second.isSuccess) {
-                    entryNow?.id?.let { settings.setCustomContract(it, next.name) }
-                    return second.getOrThrow()
-                }
+        // A shape he picked in the sheet is the shape the page is asked in, and nothing else is tried: the picker is on
+        // that entry's screen, so stepping past his own answer would be the app deciding over him.
+        if (entryNow?.contractManual == true) {
+            return try {
+                translateIn(req, first)
+            } catch (refused: GuardRefusal) {
+                throw EngineException(EngineFailure.Unavailable(id, refused.reason))
             }
-            throw EngineException(EngineFailure.Unavailable(id, refusal.message.orEmpty()))
         }
-        return first.getOrThrow()
+        var contract = first
+        var asked = 0
+        var reason = REASON_NO_SHAPE_WORKED
+        while (true) {
+            asked++
+            // The table's first guess is judged on the page itself. Every shape after it is probed first with a few words
+            // of the app's own, so a shape that cannot hold a translation costs one small call instead of a page.
+            val probed = if (asked == 1) null else probe(contract, req.tgt)
+            if (probed == null) {
+                try {
+                    val out = translateIn(req, contract)
+                    if (contract != first) {
+                        entryNow?.id?.let { settings.setCustomContract(it, contract.name, manual = false) }
+                    }
+                    return out
+                } catch (refused: GuardRefusal) {
+                    reason = refused.reason
+                } catch (e: EngineException) {
+                    // A reply that was not the shape at all is a shape problem and the next one is worth asking. Every
+                    // other failure - a refused key, a busy server, a timeout, the quota - is thrown as it is: another
+                    // shape would spend his key on a guess at a page that is not the problem.
+                    if (e.failure is EngineFailure.Malformed) reason = REASON_SHAPE_NOT_KEPT else throw e
+                }
+            } else {
+                reason = probed
+            }
+            contract = TranslationContract.nextAfter(contract) ?: break
+        }
+        throw EngineException(EngineFailure.Unavailable(id, reason))
+    }
+
+    /**
+     * A few words of the app's own, asked in [contract] and judged the way a page is.
+     *
+     * A shape that cannot translate four words cannot translate the page either, and finding that out costs one small
+     * call instead of a page. The text names itself, so an answer that somehow reaches a log is never mistaken for the
+     * page's own. What comes back is the reason the shape is refused, or null when it holds; a failure that is not about
+     * the shape is thrown, never answered by another one.
+     */
+    private suspend fun probe(contract: TranslationContract, tgt: Lang): String? {
+        val request = TranslateRequest(listOf(RegionItem(0, PROBE_IMAGE, RegionKind.ENCLOSED, PROBE_TEXT)), Lang.EN, tgt)
+        return try {
+            val out = translateIn(request, contract)
+            val answer = out.firstOrNull()?.text.orEmpty()
+            if (TranslationGuard.refusal(answer, PROBE_TEXT, tgt) == null) null else REASON_NOT_A_TRANSLATION
+        } catch (refused: GuardRefusal) {
+            refused.reason
+        } catch (e: EngineException) {
+            if (e.failure is EngineFailure.Malformed) REASON_SHAPE_NOT_KEPT else throw e
+        }
     }
 
     /** One attempt in a given shape: the JSON contract through the key ring, the others by their own calls. */
@@ -120,15 +163,20 @@ class CustomOpenAiEngine @Inject constructor(
      * The guard, over a whole answer: every item is checked against its source, and the first one that did not translate
      * stops the call with the reason it gave. A translation that is the source again is not drawn on the page.
      */
-    /** The guard's own refusal: the model answered, and what it answered was not a translation. */
-    private class GuardRefusal(message: String) : Exception(message)
+    /**
+     * The guard's own refusal: the model answered, and what it answered was not a translation in the shape asked for.
+     *
+     * [reason] is the token the failure is reported with, so the screen can say what happened instead of "unavailable";
+     * the exception's message is the detail, which is what a log gets.
+     */
+    private class GuardRefusal(val reason: String, detail: String) : Exception(detail)
 
     private fun judge(req: TranslateRequest, items: List<TranslatedItem>) {
         val sources = req.items.associate { it.i to it.text }
         for (item in items) {
             val source = sources[item.i] ?: continue
             TranslationGuard.refusal(item.text, source, req.tgt)?.let { why ->
-                throw GuardRefusal("$why (${source.take(40)}...)")
+                throw GuardRefusal(REASON_NOT_A_TRANSLATION, "$why (${source.take(40)}...)")
             }
         }
     }
@@ -177,7 +225,7 @@ class CustomOpenAiEngine @Inject constructor(
                 if (segments != null) {
                     for ((index, item) in req.items.withIndex()) {
                         TranslationGuard.refusal(segments[index], item.text, req.tgt)?.let { why ->
-                            throw GuardRefusal("$why (${item.text.take(40)}...)")
+                            throw GuardRefusal(REASON_NOT_A_TRANSLATION, "$why (${item.text.take(40)}...)")
                         }
                         out += TranslatedItem(item.i, segments[index])
                     }
@@ -187,7 +235,7 @@ class CustomOpenAiEngine @Inject constructor(
                     for (item in req.items) {
                         val line = plainCall(system, item.text, ONE_LINE_TOKENS)
                         TranslationGuard.refusal(line, item.text, req.tgt)?.let { why ->
-                            throw GuardRefusal("$why (${item.text.take(40)}...)")
+                            throw GuardRefusal(REASON_NOT_A_TRANSLATION, "$why (${item.text.take(40)}...)")
                         }
                         out += TranslatedItem(item.i, line.trim())
                     }
@@ -198,7 +246,7 @@ class CustomOpenAiEngine @Inject constructor(
                 for (item in req.items) {
                     val reply = plainCall(system, item.text, ONE_LINE_TOKENS)
                     TranslationGuard.refusal(reply, item.text, req.tgt)?.let { why ->
-                        throw GuardRefusal("$why (${item.text.take(40)}...)")
+                        throw GuardRefusal(REASON_NOT_A_TRANSLATION, "$why (${item.text.take(40)}...)")
                     }
                     out += TranslatedItem(item.i, reply.trim())
                 }
@@ -210,14 +258,14 @@ class CustomOpenAiEngine @Inject constructor(
                 val reply = plainCall(system, numbered, numberedBudget(req))
                 val lines = reply.lines().map { it.trim() }.filter { it.isNotEmpty() }
                 if (lines.size != req.items.size) {
-                    throw EngineException(
-                        EngineFailure.Unavailable(id, "the model answered ${lines.size} line(s) for ${req.items.size}"),
-                    )
+                    // A shape problem, not a server problem: the next shape is worth asking, and the screen says the
+                    // count did not match rather than that the engine was unavailable.
+                    throw GuardRefusal(REASON_LINE_COUNT, "the model answered ${lines.size} line(s) for ${req.items.size}")
                 }
                 for ((index, item) in req.items.withIndex()) {
                     val line = lines[index].removePrefix("${index + 1}.").trim()
                     TranslationGuard.refusal(line, item.text, req.tgt)?.let { why ->
-                        throw GuardRefusal("$why (${item.text.take(40)}...)")
+                        throw GuardRefusal(REASON_NOT_A_TRANSLATION, "$why (${item.text.take(40)}...)")
                     }
                     out += TranslatedItem(item.i, line)
                 }
@@ -670,3 +718,17 @@ class CustomOpenAiEngine @Inject constructor(
         })
     }
 }
+
+/**
+ * The tokens a shape refusal is reported with. The UI reads each of them as its own sentence in the app's language: what
+ * came back was not a translation, did not keep the shape it was asked for, had the wrong number of lines, or no shape
+ * worked at all. The prefix keeps them apart from a provider's own sentence, which is never translated.
+ */
+internal const val REASON_NOT_A_TRANSLATION = "contract:not-a-translation"
+internal const val REASON_SHAPE_NOT_KEPT = "contract:shape-not-kept"
+internal const val REASON_LINE_COUNT = "contract:line-count"
+internal const val REASON_NO_SHAPE_WORKED = "contract:no-shape-worked"
+
+/** The probe's own text: four words that name themselves, so no answer to it can be mistaken for a page's line. */
+internal const val PROBE_TEXT = "Panelglass shape probe: the lamp is on the table."
+internal const val PROBE_IMAGE = "probe"

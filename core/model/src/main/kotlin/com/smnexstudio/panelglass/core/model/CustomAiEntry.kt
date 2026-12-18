@@ -53,6 +53,15 @@ data class CustomAiEntry(
      */
     val contract: String? = null,
     /**
+     * Whether [contract] is the shape he picked in the sheet, rather than one the app settled on by itself.
+     *
+     * It decides two things. A shape he picked is never moved on: the app asks the page in it and reports what came back,
+     * because he can see the entry and change it himself. And a shape the app settled on is dropped when the address
+     * changes, since a different server is a different model family, while his own pick survives an address change.
+     * A model change clears the shape either way: the table answers for the new id.
+     */
+    val contractManual: Boolean = false,
+    /**
      * The marker the pair contract puts between a page's lines, once the probe has found one that survives a round trip
      * on this entry's model: see [PairSeparator]. Null means not decided yet - the next page tries the candidates in
      * their order. Set, the page is one call with this marker and nothing is probed.

@@ -1360,4 +1360,9 @@
     <string name="studio_cover_only_found">Hanya %1$d dari enam sampul ditemukan.</string>
     <string name="studio_retry_wait">Mencoba lagi dalam %1$d dtk</string>
     <string name="studio_cover_anime">Anime</string>
+    <string name="error_contract_refused">%1$s tidak bisa menerjemahkan halaman ini: %2$s</string>
+    <string name="reason_contract_not_a_translation">model menjawab tanpa menerjemahkan</string>
+    <string name="reason_contract_shape_not_kept">jawabannya tidak mengikuti bentuk yang diminta</string>
+    <string name="reason_contract_line_count">jumlah baris jawabannya berbeda dari halaman</string>
+    <string name="reason_contract_no_shape_worked">tidak ada bentuk pertanyaan yang berhasil menerjemahkan halaman ini</string>
 </resources>

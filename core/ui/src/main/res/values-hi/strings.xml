@@ -1386,4 +1386,9 @@
     <string name="studio_cover_only_found">छह में से केवल %1$d कवर मिले।</string>
     <string name="studio_retry_wait">%1$d सेकंड में फिर कोशिश</string>
     <string name="studio_cover_anime">एनीमे</string>
+    <string name="error_contract_refused">%1$s इस पेज का अनुवाद नहीं कर सका: %2$s</string>
+    <string name="reason_contract_not_a_translation">मॉडल ने अनुवाद किए बिना जवाब दिया</string>
+    <string name="reason_contract_shape_not_kept">जवाब माँगी गई शक्ल में नहीं है</string>
+    <string name="reason_contract_line_count">जवाब में पेज से अलग संख्या में पंक्तियाँ हैं</string>
+    <string name="reason_contract_no_shape_worked">मॉडल से पूछी जा सकने वाली कोई भी शक्ल पेज का अनुवाद नहीं कर सकी</string>
 </resources>

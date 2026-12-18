@@ -1359,4 +1359,9 @@
     <string name="studio_cover_only_found">6 件のうち %1$d 件の表紙のみ見つかりました。</string>
     <string name="studio_retry_wait">%1$d 秒後に再試行</string>
     <string name="studio_cover_anime">アニメ</string>
+    <string name="error_contract_refused">%1$s はこのページを翻訳できませんでした: %2$s</string>
+    <string name="reason_contract_not_a_translation">モデルは翻訳せずに答えました</string>
+    <string name="reason_contract_shape_not_kept">応答が求められた形式になっていません</string>
+    <string name="reason_contract_line_count">応答の行数がページと一致しません</string>
+    <string name="reason_contract_no_shape_worked">どの形式で尋ねてもページは翻訳されませんでした</string>
 </resources>

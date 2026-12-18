@@ -1362,4 +1362,9 @@
     <string name="studio_cover_only_found">Chỉ tìm thấy %1$d trong sáu bìa.</string>
     <string name="studio_retry_wait">Thử lại sau %1$d giây</string>
     <string name="studio_cover_anime">Anime</string>
+    <string name="error_contract_refused">%1$s không dịch được trang này: %2$s</string>
+    <string name="reason_contract_not_a_translation">mô hình trả lời mà không dịch</string>
+    <string name="reason_contract_shape_not_kept">câu trả lời không giữ đúng dạng được yêu cầu</string>
+    <string name="reason_contract_line_count">số dòng trong câu trả lời khác với trang</string>
+    <string name="reason_contract_no_shape_worked">không dạng hỏi nào dịch được trang này</string>
 </resources>

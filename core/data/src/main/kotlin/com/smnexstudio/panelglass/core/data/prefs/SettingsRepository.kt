@@ -979,7 +979,7 @@ class SettingsRepository @Inject constructor(
                     // model that was never asked. A new entry keeps what it was created with, which is how a contract
                     // chosen for it survives its own creation.
                     was != null && was.model != entry.model -> entry.copy(
-                        contract = null, pairSeparator = null, thinkingMode = null,
+                        contract = null, contractManual = false, pairSeparator = null, thinkingMode = null,
                         thinkingEvidence = null, thinkingRefused = false,
                     )
                     // A changed address alone keeps his own choice about the contract, and drops the mechanism that was
@@ -988,6 +988,10 @@ class SettingsRepository @Inject constructor(
                     // this one.
                     was != null && was.baseUrl != entry.baseUrl -> entry.copy(
                         thinkingMode = null, thinkingEvidence = null, thinkingRefused = false, pairSeparator = null,
+                        // A shape the app settled on was found on the old address's model family, so it goes. A shape he
+                        // picked is his own answer about how he wants the page asked, and it stays.
+                        contract = if (was.contractManual) was.contract else null,
+                        contractManual = was.contractManual,
                     )
                     else -> entry
                 }
@@ -1067,12 +1071,19 @@ class SettingsRepository @Inject constructor(
      * The contract this entry is asked in: what he picked in the sheet, or the one the guard found worked. Null puts it
      * back to "the family table decides, and the guard may move it on".
      */
-    suspend fun setCustomContract(entryId: String, contract: String?) {
+    /**
+     * Records the shape this entry is asked in. [manual] says where it came from: true when he picked it in the sheet,
+     * false when the app settled on it by trying the shapes after his answer came back without a translation.
+     */
+    suspend fun setCustomContract(entryId: String, contract: String?, manual: Boolean = true) {
         if (entryId.isBlank()) return
         dataStore.edit { p ->
             val list = customKeysOf(p[K.customKeys])
-            if (list.none { it.id == entryId && it.contract != contract }) return@edit
-            p[K.customKeys] = customKeysJson.encodeToString(list.map { if (it.id == entryId) it.copy(contract = contract) else it })
+            val current = list.firstOrNull { it.id == entryId } ?: return@edit
+            if (current.contract == contract && current.contractManual == manual) return@edit
+            p[K.customKeys] = customKeysJson.encodeToString(
+                list.map { if (it.id == entryId) it.copy(contract = contract, contractManual = manual) else it },
+            )
         }
     }
 

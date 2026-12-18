@@ -1359,4 +1359,9 @@
     <string name="studio_cover_only_found">6개 중 %1$d개의 표지만 찾았습니다.</string>
     <string name="studio_retry_wait">%1$d초 후 다시 시도</string>
     <string name="studio_cover_anime">애니</string>
+    <string name="error_contract_refused">%1$s이(가) 이 페이지를 번역하지 못했습니다: %2$s</string>
+    <string name="reason_contract_not_a_translation">모델이 번역 없이 답했습니다</string>
+    <string name="reason_contract_shape_not_kept">응답이 요청한 형식을 지키지 않았습니다</string>
+    <string name="reason_contract_line_count">응답의 줄 수가 페이지와 다릅니다</string>
+    <string name="reason_contract_no_shape_worked">어떤 형식으로 물어도 페이지가 번역되지 않았습니다</string>
 </resources>

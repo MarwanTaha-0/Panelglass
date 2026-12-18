@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.core.engine
 import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.RegionItem
@@ -298,15 +299,24 @@ class CustomOpenAiEngineTest {
     }
 
     @Test
-    fun aSecondGarbledReplyIsMalformed() = runBlocking {
-        keys.set(EngineId.CUSTOM, "sk-custom")
-        server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"nope"}}]}"""))
-        server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"still nope"}}]}"""))
+    fun aReplyThatNeverHoldsTheShapeEndsAsAShapeRefusalNotAsUnavailable() = runBlocking {
+        entry()
+        // The JSON path retries a garbled reply once, and then the shape itself is the problem: every other shape is
+        // asked, each one answering with something that is not a translation either, and the failure names the reason.
+        // Every shape answers with its own question back, which is not a translation in any of them: the JSON path
+        // retries once and then the ladder walks the rest, and the failure names the reason rather than "unavailable".
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                val body = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
+                val asked = body["messages"]!!.jsonArray.last().jsonObject["content"]!!.jsonPrimitive.content
+                return reply(asked)
+            }
+        }
         val engine = engine()
 
         val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
-        assertTrue(e.failure is EngineFailure.Malformed)
-        assertEquals(2, server.requestCount)
+        val failure = e.failure as EngineFailure.Unavailable
+        assertTrue(failure.reason.startsWith("contract:"), failure.reason)
     }
 
     @Test
@@ -343,7 +353,9 @@ class CustomOpenAiEngineTest {
 
     @Test
     fun aReplyWithoutContentIsMalformed() = runBlocking {
-        keys.set(EngineId.CUSTOM, "sk-custom")
+        // The shape he picked, so the answer is judged on its own: with nothing decided the ladder would go on to the
+        // next shape after this one, which is a different question from what a reply with no content means.
+        entry(contract = "NORMAL", manual = true)
         server.enqueue(MockResponse().setBody("""{"choices":[{"message":{}}]}"""))
         server.enqueue(MockResponse().setBody("""{"choices":[{"message":{}}]}"""))
         val engine = engine()
@@ -402,5 +414,103 @@ class CustomOpenAiEngineTest {
         val out = engine.translate(req)
 
         assertEquals(listOf("Hello", "Thanks"), out.sortedBy { it.i }.map { it.text })
+    }
+
+    /** An entry of his own, as the sheet saves one: its own id, address, model and key. */
+    private suspend fun entry(model: String = "my-model", contract: String? = null, manual: Boolean = false) {
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry(
+                    id = "c1", baseUrl = server.url("/v1").toString(), model = model, number = 1,
+                    contract = contract, contractManual = manual,
+                ),
+            ),
+        )
+        keys.setCustom("c1", "sk-custom")
+    }
+
+    private fun reply(content: String) =
+        MockResponse().setBody("""{"choices":[{"message":{"content":${Json.encodeToString(kotlinx.serialization.json.JsonPrimitive(content))}}}]}""")
+
+    /**
+     * The ladder is finished, not one step deep: the JSON answer came back as the source again, the next shape was
+     * found with a probe of the app's own few words, and the page was then asked in it and answered properly.
+     */
+    @Test
+    fun everyShapeIsTriedUntilOneTranslatesAndTheOneThatDidIsRemembered() = runBlocking {
+        entry()
+        // The JSON shape answers with the source itself: the guard refuses it.
+        server.enqueue(reply("""[{"i":0,"text":"こんにちは"},{"i":1,"text":"ありがとう"}]"""))
+        // The probe of the next shape (numbered lines): one line in, one translation out.
+        server.enqueue(reply("The lamp is on the table."))
+        // The page itself, in that shape: two lines, in order.
+        server.enqueue(reply("Hello\nThanks"))
+        val engine = engine()
+
+        val out = engine.translate(req)
+
+        assertEquals(listOf("Hello", "Thanks"), out.sortedBy { it.i }.map { it.text })
+        assertEquals(3, server.requestCount)
+        val stored = settings.current().customKeys.single()
+        assertEquals("NUMBERED_LINES", stored.contract, "the shape that translated is kept on the entry")
+        assertFalse(stored.contractManual, "and it is the app's finding, not his pick")
+    }
+
+    /** A key refused during the probe is that failure, and no other shape is asked after it. */
+    @Test
+    fun aRefusedKeyDuringAProbeIsNotAnsweredByAnotherShape() = runBlocking {
+        entry()
+        server.enqueue(reply("""[{"i":0,"text":"こんにちは"},{"i":1,"text":"ありがとう"}]"""))
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":{"message":"Incorrect API key provided"}}"""))
+        val engine = engine()
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+        assertTrue(e.failure is EngineFailure.MissingKey)
+        assertEquals(2, server.requestCount)
+    }
+
+    /** A rate limit on the first shape is the answer: the page is not asked in another shape after it. */
+    @Test
+    fun aBusyServerStopsTheLadderAtTheFirstShape() = runBlocking {
+        entry()
+        server.enqueue(MockResponse().setResponseCode(429).setBody("""{"error":{"message":"rate limit"}}"""))
+        val engine = engine()
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+        assertTrue(e.failure is EngineFailure.RateLimited, e.failure.toString())
+        assertEquals(1, server.requestCount)
+    }
+
+    /** The shape he picked is the only one asked, and its refusal says what came back rather than "unavailable". */
+    @Test
+    fun aShapeHePickedIsNotMovedOn() = runBlocking {
+        entry(contract = "PLAIN_INSTRUCTION", manual = true)
+        server.enqueue(reply("こんにちは"))
+        val engine = engine()
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+        assertEquals("contract:not-a-translation", (e.failure as EngineFailure.Unavailable).reason)
+        assertEquals(1, server.requestCount)
+    }
+
+    /** The probe asks the app's own few words, names itself, and asks for less room than the page does. */
+    @Test
+    fun theProbeNamesItselfAndAsksForLessThanThePage() = runBlocking {
+        entry()
+        server.enqueue(reply("""[{"i":0,"text":"こんにちは"},{"i":1,"text":"ありがとう"}]"""))
+        server.enqueue(reply("The lamp is on the table."))
+        server.enqueue(reply("Hello\nThanks"))
+        val engine = engine()
+
+        engine.translate(req)
+
+        server.takeRequest()
+        val probe = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        val probeText = probe["messages"]!!.jsonArray[1].jsonObject["content"]!!.jsonPrimitive.content
+        assertTrue(probeText.contains("Panelglass shape probe"), probeText)
+        val page = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        val probeCap = probe["max_tokens"]!!.jsonPrimitive.content.toInt()
+        assertTrue(probeCap <= 512, "the probe asks for a few words' worth of reply, not a page: $probeCap")
+        assertEquals(2, page["messages"]!!.jsonArray.size)
     }
 }

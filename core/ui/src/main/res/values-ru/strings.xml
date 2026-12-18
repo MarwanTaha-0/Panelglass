@@ -1446,4 +1446,9 @@
     <string name="studio_cover_only_found">Найдено только %1$d из шести обложек.</string>
     <string name="studio_retry_wait">Повтор через %1$d с</string>
     <string name="studio_cover_anime">Аниме</string>
+    <string name="error_contract_refused">%1$s не смог перевести эту страницу: %2$s</string>
+    <string name="reason_contract_not_a_translation">модель ответила, не переводя</string>
+    <string name="reason_contract_shape_not_kept">ответ не в той форме, которую просили</string>
+    <string name="reason_contract_line_count">в ответе другое число строк, чем на странице</string>
+    <string name="reason_contract_no_shape_worked">ни одна из форм запроса не перевела страницу</string>
 </resources>

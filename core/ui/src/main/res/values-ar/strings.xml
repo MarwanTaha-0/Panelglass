@@ -1514,4 +1514,9 @@
     <string name="studio_cover_only_found">لم يُعثر إلا على %1$d من ستة أغلفة.</string>
     <string name="studio_retry_wait">هيحاول تاني بعد %1$d ثانية</string>
     <string name="studio_cover_anime">أنمي</string>
+    <string name="error_contract_refused">%1$s لم يستطع ترجمة هذه الصفحة: %2$s</string>
+    <string name="reason_contract_not_a_translation">الموديل ردّ من غير ما يترجم</string>
+    <string name="reason_contract_shape_not_kept">الردّ مش على الشكل اللي اتطلب</string>
+    <string name="reason_contract_line_count">عدد السطور في الردّ مختلف عن عدد سطور الصفحة</string>
+    <string name="reason_contract_no_shape_worked">مفيش صيغة من الصيغ اللي ينفع يتطلب بيها الموديل ترجمت الصفحة</string>
 </resources>

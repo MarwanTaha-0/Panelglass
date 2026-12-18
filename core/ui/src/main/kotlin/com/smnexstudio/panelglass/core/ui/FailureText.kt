@@ -53,6 +53,10 @@ fun EngineFailure.message(context: Context, packNames: (List<String>) -> String,
         })
         is EngineFailure.Unavailable -> when {
             isModelNotFound -> plain(R.string.error_model_not_found)
+            // A page no shape could translate: the screen says which part of it stopped the call - the answer was not a
+            // translation, the shape was not kept, the lines did not match - instead of "unavailable".
+            reason.startsWith(CONTRACT_REASON) ->
+                context.getString(R.string.error_contract_refused, name, knownReason(context, reason) ?: "")
             // The pipeline's watchdog: a stage ran past its limit.
             reason.startsWith("Watchdog") -> plain(R.string.error_too_long)
             else -> reasoned(R.string.error_unavailable, reason)
@@ -103,6 +107,9 @@ fun EngineFailure.reasonFor(context: Context, label: String, packNames: (List<St
     }
 
 private const val TAG = "EngineFailure"
+
+/** The prefix the engine writes on a shape refusal, so it is never mistaken for a provider's own sentence. */
+private const val CONTRACT_REASON = "contract:"
 
 /** The provider's status code, when that is all the reason says: "HTTP 403", "HTTP 503: model is busy". */
 private val HTTP_CODE = Regex("""^HTTP (\d{3})""")
@@ -159,6 +166,10 @@ private fun knownReason(context: Context, reason: String): String? {
         reason == "Unreadable page" -> context.getString(R.string.studio_error_unreadable)
         reason == "The clean layer could not be written" -> context.getString(R.string.reason_clean_failed)
         reason == "reply too large" -> context.getString(R.string.reason_reply_too_large)
+        reason == "contract:not-a-translation" -> context.getString(R.string.reason_contract_not_a_translation)
+        reason == "contract:shape-not-kept" -> context.getString(R.string.reason_contract_shape_not_kept)
+        reason == "contract:line-count" -> context.getString(R.string.reason_contract_line_count)
+        reason == "contract:no-shape-worked" -> context.getString(R.string.reason_contract_no_shape_worked)
         reason == "Unexpected error" -> context.getString(R.string.reason_unexpected)
         reason.startsWith("On-device model failed") || reason.startsWith("LiteRT-LM") ->
             context.getString(R.string.reason_model_load_failed)

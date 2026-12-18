@@ -1359,4 +1359,9 @@
     <string name="studio_cover_only_found">只找到六個封面中的 %1$d 個。</string>
     <string name="studio_retry_wait">%1$d 秒後重試</string>
     <string name="studio_cover_anime">動畫</string>
+    <string name="error_contract_refused">%1$s 無法翻譯此頁面：%2$s</string>
+    <string name="reason_contract_not_a_translation">模型沒有翻譯就作答了</string>
+    <string name="reason_contract_shape_not_kept">回覆沒有保持要求的格式</string>
+    <string name="reason_contract_line_count">回覆的行數與頁面不同</string>
+    <string name="reason_contract_no_shape_worked">所有可用的提問格式都沒能翻譯此頁面</string>
 </resources>

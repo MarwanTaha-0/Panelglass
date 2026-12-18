@@ -1422,4 +1422,9 @@
     <string name="studio_cover_only_found">Only %1$d of six covers were found.</string>
     <string name="studio_retry_wait">Trying again in %1$d s</string>
     <string name="studio_cover_anime">Anime</string>
+    <string name="error_contract_refused">%1$s could not translate this page: %2$s</string>
+    <string name="reason_contract_not_a_translation">the model answered without translating</string>
+    <string name="reason_contract_shape_not_kept">the reply did not keep the shape it was asked for</string>
+    <string name="reason_contract_line_count">the reply had a different number of lines than the page</string>
+    <string name="reason_contract_no_shape_worked">none of the shapes the model can be asked in translated the page</string>
 </resources>
