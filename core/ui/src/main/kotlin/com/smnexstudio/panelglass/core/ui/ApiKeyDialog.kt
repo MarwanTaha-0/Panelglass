@@ -196,9 +196,11 @@ fun ModelChoiceText(choice: ModelChoice) {
         )
         // Every model the server lists is here, in its own order. One that cannot serve chat completions is marked and
         // still selectable: he may want to try it.
+        // Red, from the theme's own error colour rather than a hex: it has to read in both directions and in every
+        // theme, and a colour picked by hand reads in one of them and disappears in the next.
         if (!canChat(choice)) Text(
             stringResource(R.string.key_model_not_for_chat), fontFamily = Jakarta,
-            fontSize = 10.sp, color = Tokens.InkFaint,
+            fontSize = 10.sp, color = Tokens.ErrorText,
         )
     }
 }

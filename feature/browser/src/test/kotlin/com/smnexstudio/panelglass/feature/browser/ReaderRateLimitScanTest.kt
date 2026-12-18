@@ -125,10 +125,20 @@ class ReaderRateLimitScanTest {
         }
         assertTrue("Resume never started a walk", offsets.isNotEmpty())
         assertEquals("Resume did not start at the stop it gave up at", stoppedAt, offsets.first())
-        // The walk either goes on to another stop or finishes. What this test came to say is that it never
-        // walked back over the stops above the one it gave up at, so the wait ends on either outcome rather
-        // than requiring the whole page to be walked first.
-        pump { offsets.size >= 2 || (vm.screen.value.scan == null && !vm.screen.value.working) }
+        // The walk either goes on to another stop or finishes. What this test came to say is that it never walked back
+        // over the stops above the one it gave up at, so the wait ends on either outcome rather than requiring the whole
+        // page to be walked first. When it does not end, the failure names the state it was stuck in: a bare timeout
+        // said nothing about whether the walk was waiting, finished, or never started.
+        val resumedBy = System.currentTimeMillis() + 5 * 60_000
+        while (!(offsets.size >= 2 || (vm.screen.value.scan == null && !vm.screen.value.working))) {
+            check(System.currentTimeMillis() < resumedBy) {
+                "the resumed walk did not go on or finish: offsets=$offsets stoppedAt=$stoppedAt " +
+                    "scan=${vm.screen.value.scan} working=${vm.screen.value.working} wait=${vm.screen.value.wait} " +
+                    "error=${vm.screen.value.error} calls=${runner.calls} failure=${vm.screen.value.failure}"
+            }
+            main.scheduler.advanceUntilIdle()
+            Thread.sleep(1)
+        }
         assertTrue("Resume walked the stops above the one it stopped at", offsets.none { it < stoppedAt!! })
         // The attempts are bounded: the engine layer's own tries on that key inside each call, times the scan's two
         // retries of the stop, and then it stops rather than walking on to the next stop.
