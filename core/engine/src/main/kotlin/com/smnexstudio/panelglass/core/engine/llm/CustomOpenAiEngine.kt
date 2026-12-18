@@ -504,8 +504,15 @@ class CustomOpenAiEngine @Inject constructor(
             } catch (e: EngineException) {
                 val refused = e.failure as? EngineFailure.Unavailable
                 if (refused == null || !refused.reason.startsWith("HTTP 400")) throw e
-                // A 400 on a thinking field is that field being refused, not the call failing: the next mechanism is
-                // tried, and only when every one of them is refused is the entry marked as a model that keeps thinking.
+                // Only a 400 about a field of ours is that field being refused: the next mechanism is tried, and only
+                // when every one of them is refused is the entry marked as a model that keeps thinking. A 400 about
+                // anything else - the model, the key, the messages - is the call failing, and asking again without the
+                // field would spend a request learning nothing.
+                // The field this attempt could have had refused: the thinking control, else the temperature it carries.
+                // With nothing left to drop the call fails as it stands, after what the probe found is written down.
+                val field = attempt.thinking?.first ?: if (attempt.withTemperature) "temperature" else null
+                if (field == null) { refusal = e; break }
+                if (!refusesField(refused.reason, field)) throw e
                 refusal = e
             }
         }
@@ -690,6 +697,22 @@ class CustomOpenAiEngine @Inject constructor(
 
     /** The Gemini route's ladder for a model, from the one place every route's controls live. */
     internal fun geminiThinking(model: String): List<Pair<String, JsonElement>> = ThinkingPolicy.gemini(model).fields
+
+    /**
+     * Whether a 400 is about a field of ours rather than about the call.
+     *
+     * A server that names the field it refused is unambiguous. One that says only that it did not recognise a field or a
+     * parameter is taken at its word too - the field it was just sent is the only one this app added. Anything else (an
+     * unknown model, a bad key, a malformed message) is the call failing, and is not retried without the field.
+     */
+    internal fun refusesField(reason: String, field: String): Boolean {
+        if (reason.contains(field, ignoreCase = true)) return true
+        return Regex(
+            "unknown (field|parameter)|unsupported (field|parameter)|unrecognized|unexpected (field|parameter)|" +
+                "invalid (field|parameter)|extra (field|input)|not supported",
+            RegexOption.IGNORE_CASE,
+        ).containsMatchIn(reason)
+    }
 
     /** A remembered mechanism, read back from "key=<json>". */
     internal fun decodeThinking(stored: String): Pair<String, JsonElement>? {

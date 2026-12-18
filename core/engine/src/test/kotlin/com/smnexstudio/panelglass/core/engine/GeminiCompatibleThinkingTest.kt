@@ -46,13 +46,15 @@ class GeminiCompatibleThinkingTest {
     fun aGemini3FlashIsAskedForTheOneLevelItsPageNamesAndNeverForOff() {
         // The table gives a `minimal` level to "Gemini 3 Flash" and "Gemini 3.1 Flash-Lite" by name; an id it does not
         // name is asked for `low`, which it lists for every family. `none` is never sent: Gemini 3 cannot be turned off.
-        for (id in listOf("gemini-3-flash", "gemini-3.1-flash-lite")) {
+        for (id in listOf("gemini-3-flash", "gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.6-flash")) {
             assertEquals(listOf("reasoning_effort=minimal"), efforts(engine().geminiThinking(id)), id)
         }
-        for (id in listOf("gemini-3.5-flash", "gemini-3.6-flash")) {
+        // Its own thinking page names `gemini-3.8-flash` among the models `minimal` is not supported on, and does not
+        // list `gemini-3.5-flash` at all, so both are asked for `low`.
+        for (id in listOf("gemini-3.8-flash", "gemini-3.5-flash")) {
             assertEquals(listOf("reasoning_effort=low"), efforts(engine().geminiThinking(id)), id)
         }
-        for (id in listOf("gemini-3-flash", "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.6-flash")) {
+        for (id in listOf("gemini-3-flash", "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.8-flash")) {
             assertEquals(false, efforts(engine().geminiThinking(id)).contains("reasoning_effort=none"), "$id cannot be turned off")
         }
     }

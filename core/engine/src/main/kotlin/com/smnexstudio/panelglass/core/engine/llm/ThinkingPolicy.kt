@@ -31,10 +31,18 @@ data class ThinkingAsk(val state: ThinkingState, val fields: List<Pair<String, J
  */
 internal object ThinkingPolicy {
     /**
-     * The two Gemini 3 ids Google's compatibility table gives a `minimal` level by name ("Gemini 3 Flash", "Gemini 3.1
-     * Flash-Lite"). An id the table does not name is asked for `low`, which it lists for every family.
+     * The Gemini ids whose own thinking page lists `minimal` among the levels they support, by exact id:
+     * "gemini-3.6-flash | On (medium) | minimal, low, medium, high", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite",
+     * "gemini-3-flash-preview" and helium, which the same page gives all five levels. The page also names the models
+     * `minimal` is *not* supported on - every other Gemini 4 model and gemini-3.8-flash - which is why those rows ask
+     * for `low` instead. An id the page does not list is asked for `low`, the one level every Gemini 3 row it does list
+     * supports. https://ai.google.dev/gemini-api/docs/thinking
      */
-    private val GEMINI_MINIMAL = setOf("gemini-3-flash", "gemini-3.1-flash-lite")
+    private val GEMINI_MINIMAL = setOf(
+        "gemini-helium", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3-flash-preview",
+        // The compatibility page's own name for the same model ("Gemini 3 Flash").
+        "gemini-3-flash",
+    )
 
     /** The aliases Google documents by name on its compatibility page; anything else unnumbered is unknown. */
     private val GEMINI_ALIASES = setOf("gemini-flash-latest", "gemini-flash-lite-latest", "gemini-pro-latest")
@@ -69,8 +77,8 @@ internal object ThinkingPolicy {
         val pro = "pro" in id
         return when {
             "gemma" in id -> ThinkingAsk(ThinkingState.DEFAULT, emptyList())
-            // The compatibility page names this model alone as the Gemini 4 one that takes `minimal` ("near-off"); every
-            // other Gemini 4 id answers it with 400 INVALID_ARGUMENT, so it is the one row that is asked for it.
+            // Helium is the one Gemini 4 model whose own page lists `minimal`; every other Gemini 4 id answers it with
+            // 400 INVALID_ARGUMENT, so no other Gemini 4 row is asked for it.
             "helium" in id -> ThinkingAsk(ThinkingState.REDUCE, listOf(minimal()))
             // An alias resolves to whatever model is current, so it is asked for the one effort every family column in
             // the page lists - `low` - and never for a value only some of them accept.
@@ -106,6 +114,13 @@ internal object ThinkingPolicy {
         "gpt-6.1-terra", "gpt-6-luna",
     )
     private val OPENAI_REDUCE = setOf("gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra")
+
+    /**
+     * The model ids DeepSeek's own Chat Completions reference and its first-call page name, spelled as they spell them.
+     */
+    private val DEEPSEEK_NAMED = setOf(
+        "deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro", "deepseek-v4-flash-vision-exp",
+    )
 
     /** Grok's own models: `none` on 4.3, and `low` as the lowest effort on 4.5, 4.6 and 4.7. */
     private val GROK_DISABLE = setOf("grok-4.3")
@@ -170,8 +185,14 @@ internal object ThinkingPolicy {
                 else -> ThinkingAsk(ThinkingState.UNKNOWN, listOf(claude("disabled")))
             }
             provider == CustomProvider.GEMINI -> gemini(model)
-            // DeepSeek's own endpoint documents its toggle, and this provider is only ever its own address. The state is
-            // UNKNOWN, not DISABLE: the document names the route's control, not which of its models accepts it.
+            // DeepSeek's Chat Completions reference documents `thinking.type` with exactly two values, `enabled` and
+            // `disabled`, and names its models. For those exact ids the toggle is documented, so it is sent once and not
+            // probed; an id its reference does not name keeps the probe, because the route-level control is not evidence
+            // about a model nobody listed. https://api-docs.deepseek.com/api/create-chat-completion/
+            provider == CustomProvider.DEEPSEEK && named(id, DEEPSEEK_NAMED) -> ThinkingAsk(
+                ThinkingState.DISABLE,
+                listOf("thinking" to buildJsonObject { put("type", "disabled") }),
+            )
             provider == CustomProvider.DEEPSEEK -> ThinkingAsk(
                 ThinkingState.UNKNOWN,
                 listOf("thinking" to buildJsonObject { put("type", "disabled") }),

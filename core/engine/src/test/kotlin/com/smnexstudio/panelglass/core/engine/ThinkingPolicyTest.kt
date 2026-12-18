@@ -89,6 +89,19 @@ class ThinkingPolicyTest {
     }
 
     @Test
+    fun deepSeeksOwnModelsGetItsDocumentedToggleWithoutAProbe() {
+        // Its Chat Completions reference gives `thinking.type` exactly two values, `enabled` and `disabled`, and names
+        // its models: for those ids the toggle is documented, so it is the row and nothing is probed.
+        for (id in listOf("deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro", "deepseek-v4-flash-vision-exp")) {
+            val ask = ThinkingPolicy.ask(CustomProvider.DEEPSEEK, anthropic = false, model = id)
+            assertEquals(ThinkingState.DISABLE, ask.state, id)
+            assertEquals("""{"type":"disabled"}""", ask.fields.single().second.toString(), id)
+        }
+        // An id its reference does not name keeps the route's control but is still probed.
+        assertEquals(ThinkingState.UNKNOWN, ThinkingPolicy.ask(CustomProvider.DEEPSEEK, anthropic = false, model = "deepseek-other").state)
+    }
+
+    @Test
     fun deepSeeksOwnAddressIsADocumentedToggle() {
         // Documented for the route, not confirmed per model: the field is sent and the state says so.
         assertEquals(ThinkingState.UNKNOWN, ThinkingPolicy.ask(CustomProvider.DEEPSEEK, false, "deepseek-chat").state)
@@ -159,10 +172,18 @@ class ThinkingPolicyTest {
         assertEquals(listOf("none"), ThinkingPolicy.gemini("gemini-2.5-flash-lite").fields.map { it.second.toString().trim('"') })
         // Gemini 3 and 4 cannot be turned off: `minimal` where the table names the model, `low` - listed for every
         // family - where it does not, and never `minimal` on a Gemini 4 id, which answers it with 400.
-        assertEquals(listOf("minimal"), ThinkingPolicy.gemini("gemini-3-flash").fields.map { it.second.toString().trim('"') })
-        assertEquals(listOf("minimal"), ThinkingPolicy.gemini("gemini-3.1-flash-lite").fields.map { it.second.toString().trim('"') })
-        assertEquals(listOf("minimal"), ThinkingPolicy.gemini("gemini-helium").fields.map { it.second.toString().trim('"') })
-        for (id in listOf("gemini-3.6-flash", "gemini-3.8-flash", "gemini-4-carbon", "gemini-4-neon", "gemini-flash-latest", "gemini-2.5-pro")) {
+        for (id in listOf(
+            "gemini-3-flash", "gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite",
+            "gemini-3.6-flash", "gemini-helium",
+        )) {
+            assertEquals(listOf("minimal"), ThinkingPolicy.gemini(id).fields.map { it.second.toString().trim('"') }, id)
+        }
+        // The thinking page names the models `minimal` is not supported on - every other Gemini 4 model and 3.8 Flash -
+        // and an id it does not list at all is asked for `low`, which every Gemini 3 row it lists supports.
+        for (id in listOf(
+            "gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.1-pro", "gemini-4-carbon", "gemini-4-neon",
+            "gemini-4-hydrogen", "gemini-flash-latest", "gemini-2.5-pro",
+        )) {
             assertEquals(listOf("low"), ThinkingPolicy.gemini(id).fields.map { it.second.toString().trim('"') }, id)
         }
     }

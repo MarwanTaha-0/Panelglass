@@ -2,6 +2,8 @@ package com.smnexstudio.panelglass.core.engine
 
 import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
+import com.smnexstudio.panelglass.core.model.EngineException
+import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.RegionItem
 import com.smnexstudio.panelglass.core.model.RegionKind
@@ -17,6 +19,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -131,6 +134,16 @@ class CataloguedThinkingWireTest {
         )
         assertEquals(listOf("Hello"), e.translate(req).map { it.text })
         assertEquals(1, server.requestCount, "the documented row was probed again after the reply")
+    }
+
+    @Test
+    fun a400AboutTheCallItselfIsNotRetriedWithoutTheField() = runBlocking {
+        val e = engine()
+        settings.setCustomThinkingCaps("c1", mapOf("vendor/model" to "off"))
+        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"invalid model: vendor/model"}}"""))
+        val err = assertThrows(EngineException::class.java) { runBlocking { e.translate(req) } }
+        assertTrue((err.failure as EngineFailure.Unavailable).reason.contains("invalid model"), err.failure.toString())
+        assertEquals(1, server.requestCount, "an unrelated 400 was met with another request without the field")
     }
 
     @Test
