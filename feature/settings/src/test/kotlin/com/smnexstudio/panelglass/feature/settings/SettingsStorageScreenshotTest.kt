@@ -880,6 +880,64 @@ class SettingsStorageScreenshotTest {
         capture(name)
     }
 
+    // ---- The shape the model is asked in: picked from its name, and the pair's cost said on the sheet ----
+
+    /** The Custom AI sheet with the pair shape picked, Arabic: the row marked and the cost note under the list. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h914dp-xhdpi")
+    fun thePairShapePickedIsDrawnInArabic() = contractSheet("custom-sheet-contract-pair-ar")
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h914dp-xhdpi")
+    fun thePairShapePickedIsDrawnInEnglish() = contractSheet("custom-sheet-contract-pair-en")
+
+    /**
+     * The sheet with the pair shape picked: the note that says how the model is asked, the pair among the choices, and
+     * the line that says what that shape costs - one request per page rather than one per text.
+     */
+    private fun contractSheet(name: String) {
+        rig = SettingsRig(ApplicationProvider.getApplicationContext())
+        rig.vm()
+        val base = "https://api.openai.com/v1"
+        val model = "nvidia/riva-translate-4b-instruct-v2"
+        compose.setContent {
+            val arabic = LocalConfiguration.current.locales[0].language == "ar"
+            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    Box(
+                        Modifier.fillMaxSize().themeBackground(AppTheme.DEFAULT).padding(6.dp),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        Column(Modifier.fillMaxWidth().verticalScroll(ScrollState(0))) {
+                            card(
+                                models = listOf(model),
+                                baseUrl = base,
+                                currentModel = model,
+                                contract = com.smnexstudio.panelglass.core.model.TranslationContract.NMT_PAIR,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        assertTrue(
+            "the sheet does not say how the model is asked",
+            compose.onAllNodesWithText(compose.activity.getString(UiR.string.key_contract_note)).fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(
+            "the pair shape is not among the choices",
+            compose.onAllNodesWithText(compose.activity.getString(UiR.string.key_contract_pair)).fetchSemanticsNodes().isNotEmpty(),
+        )
+        val cost = compose.activity.getString(UiR.string.key_contract_pair_cost)
+        assertTrue("the pair shape's cost is not on the sheet", compose.onAllNodesWithText(cost).fetchSemanticsNodes().isNotEmpty())
+        // The picker sits below the fields: scrolled to, so the picture shows the rows and the line that prices them
+        // instead of the top of the sheet.
+        compose.onNodeWithText(cost).performScrollTo()
+        capture(name)
+    }
+
     /** The add-key sheet with Claude picked, Arabic: the preset's own address shown locked and a model from its list. */
     @Test
     @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h914dp-xhdpi")
@@ -1520,6 +1578,8 @@ class SettingsStorageScreenshotTest {
         testResult: String? = null,
         testFailed: Boolean = false,
         hasKey: Boolean = true,
+        contract: com.smnexstudio.panelglass.core.model.TranslationContract =
+            com.smnexstudio.panelglass.core.model.TranslationContract.NORMAL,
     ) {
         com.smnexstudio.panelglass.core.ui.ApiKeyCard(
             engine = EngineId.CUSTOM,
@@ -1541,6 +1601,9 @@ class SettingsStorageScreenshotTest {
             testResult = testResult,
             testFailed = testFailed,
             onTest = { _, _ -> },
+            contract = contract,
+            // Given, so the rows are drawn as the choice they are rather than as a statement about the model.
+            onContract = {},
         )
     }
 
