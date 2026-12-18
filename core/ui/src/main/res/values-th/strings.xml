@@ -220,6 +220,8 @@
     <string name="reader_scan_progress">กำลังสแกนหน้า… %1$d จาก %2$d</string>
     <string name="reader_scan_cancel">ยกเลิกการสแกน</string>
     <string name="reader_scan_gaps">ส่วนของหน้าที่แปลไม่ได้: %1$d</string>
+    <string name="reader_rate_limited_waiting">ถูกจำกัดอัตรา รอ %1$s วินาที</string>
+    <string name="reader_rate_limited_stopped">%1$s จำกัดอัตราการเรียก คำสแกนหยุดตรงนี้ ทำต่อจะเริ่มจากจุดนี้</string>
     <string name="reader_scan_no_scroll">หน้านี้ไม่ได้เลื่อนทั้งหน้า จึงแปลเฉพาะส่วนที่มองเห็น</string>
     <string name="reader_scan_paused">หยุดสแกนแล้ว: เปิดแอปไว้ระหว่างสแกน</string>
     <string name="reader_scan_confirm_title">แปลทั้งหน้าหรือไม่</string>

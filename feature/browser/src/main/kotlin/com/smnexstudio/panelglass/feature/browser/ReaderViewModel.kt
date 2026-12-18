@@ -197,6 +197,8 @@ data class ScreenSession(
     val failure: EngineFailure? = null,
     /** The progress of a whole-page scan; null when no scan is running. */
     val scan: ScanProgress? = null,
+    /** A rate limit the scan is sitting out, so the bar can say how long is left; null when nothing is being waited for. */
+    val wait: ScanWait? = null,
 )
 
 data class ReaderUiState(
@@ -2235,6 +2237,9 @@ class ReaderViewModel @Inject constructor(
      */
     private suspend fun runScan(run: ScanRun) {
         scanning = true
+        // The scan takes a rate limit's wait itself: it is the one caller that can count it down in the bar and keep
+        // Stop live, where the engine layer would sit on the request in silence.
+        pipeline.rateLimitWaits = false
         withContext(Dispatchers.Main) { web?.keepScreenOn = true }
         run.startY = withContext(Dispatchers.Main) { web?.scrollY ?: 0 }
         var gaps = 0
@@ -2269,6 +2274,17 @@ class ReaderViewModel @Inject constructor(
                 val f = outcome.failure
                 // These end the scan at once: the bottom bar already offers their fix.
                 if (PageScanPlan.endsScan(f)) return
+                // A rate limit that outlived its waits stops the scan where it is and says so, with Resume in the bar to
+                // carry on from this spot: the alternative was finishing with untranslated patches and no explanation.
+                if (f is EngineFailure.RateLimited) {
+                    _screen.update {
+                        it.copy(
+                            scan = null, working = false, wait = null, failure = f,
+                            error = context.getString(UiR.string.reader_rate_limited_stopped, f.engine.uiName(context)),
+                        )
+                    }
+                    return
+                }
                 // No capture at all: the app is not on screen (PixelCopy needs it).
                 if (!outcome.captured) {
                     _screen.update { it.copy(error = context.getString(UiR.string.reader_scan_paused)) }
@@ -2294,9 +2310,10 @@ class ReaderViewModel @Inject constructor(
             }
         } finally {
             scanning = false
+            pipeline.rateLimitWaits = true
             withContext(NonCancellable) {
                 withContext(Dispatchers.Main) { web?.keepScreenOn = false }
-                _screen.update { it.copy(scan = null, working = false) }
+                _screen.update { it.copy(scan = null, working = false, wait = null) }
                 // The page goes back to where the scan started: on a normal end, and on a cancel by the button.
                 // A cancel by a touch keeps the place the user took over at (this run's restore is false then).
                 if (run.restore) scrollPageTo(run.startY)
@@ -2308,12 +2325,31 @@ class ReaderViewModel @Inject constructor(
      * One stop of the scan: capture and translate what is on screen. A capture that did not come back (the app is
      * not on screen) and a transient failure are both tried again; the rest is left to the caller.
      */
+    /** The bar's wait line, in whole seconds rounded up so it never says 0 while it is still waiting. */
+    private fun showWait(ms: Long) {
+        val seconds = ((ms + 999L) / 1000L).toInt()
+        _screen.update { it.copy(wait = ScanWait(seconds), error = null) }
+    }
+
+    private fun clearWait() = _screen.update { it.copy(wait = null) }
+
     private suspend fun scanStep(): StepOutcome {
         var o = translateViewportOnce(followUps = false)
         var tries = 0
         while (!o.captured && tries < 2) { delay(1_000L); o = translateViewportOnce(false); tries++ }
         tries = 0
-        while (PageScanPlan.isTransient(o.failure) && tries < 2) { delay(2_000L * (tries + 1)); o = translateViewportOnce(false); tries++ }
+        // A stop that failed for a passing reason is tried again, and a rate limit is waited out first for the number
+        // the provider gave: asking the same key again after two seconds is what the cap used to do, and it was the
+        // scan hammering a key that had just said no. The wait is shown, so a long one is not a silent stall.
+        while (PageScanPlan.isTransient(o.failure) && tries < SCAN_TRANSIENT_TRIES) {
+            val f = o.failure ?: break
+            val wait = PageScanPlan.retryWaitMs(f, tries + 1)
+            if (f is EngineFailure.RateLimited) showWait(wait)
+            delay(wait)
+            clearWait()
+            o = translateViewportOnce(false)
+            tries++
+        }
         if (o.captured && o.failure == null && o.pending > 0) {
             // Images were still downloading: wait for them (bounded), then capture the same place again (the
             // bubbles already patched are skipped).
@@ -3184,6 +3220,8 @@ class ReaderViewModel @Inject constructor(
         // ---- whole-page scan ---------------------------------------------------------------------
         /** Time the page is given to settle after a scroll before it is captured. */
         const val SCAN_SETTLE_MS = 700L
+        /** How many more times a stop is tried after a passing failure: two, as the busy and dropped ones always were. */
+        const val SCAN_TRANSIENT_TRIES = 2
         /** Time at the bottom of the page, to see whether a lazy page grew. */
         const val SCAN_BOTTOM_WAIT_MS = 1_500L
         /** How long a scan waits for images that were still downloading. */

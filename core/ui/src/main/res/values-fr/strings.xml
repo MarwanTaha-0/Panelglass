@@ -225,6 +225,8 @@
     <string name="reader_scan_progress">Analyse de la page… %1$d sur %2$d</string>
     <string name="reader_scan_cancel">Annuler l’analyse</string>
     <string name="reader_scan_gaps">Parties de la page non traduites : %1$d</string>
+    <string name="reader_rate_limited_waiting">Requêtes limitées, attente de %1$s s</string>
+    <string name="reader_rate_limited_stopped">%1$s limite les requêtes, le balayage s\'arrête ici. Reprendre continue à cet endroit.</string>
     <string name="reader_scan_no_scroll">Cette page ne défile pas d’un seul bloc : seule la partie visible a été traduite</string>
     <string name="reader_scan_paused">Analyse arrêtée : gardez l’app ouverte pendant qu’elle tourne</string>
     <string name="reader_scan_confirm_title">Traduire toute la page ?</string>

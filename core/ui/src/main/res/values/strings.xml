@@ -286,6 +286,8 @@
     <string name="reader_scan_progress">Scanning page… %1$d of %2$d</string>
     <string name="reader_scan_cancel">Cancel scan</string>
     <string name="reader_scan_gaps">Parts of the page not translated: %1$d</string>
+    <string name="reader_rate_limited_waiting">Rate limited, waiting %1$s s</string>
+    <string name="reader_rate_limited_stopped">%1$s is rate limited, so the scan stopped here. Resume carries on from this spot.</string>
     <string name="reader_scan_no_scroll">This page does not scroll as a whole, so only the visible part was translated</string>
     <string name="reader_scan_paused">Scan stopped: keep the app open while it runs</string>
     <string name="reader_scan_confirm_title">Translate the whole page?</string>

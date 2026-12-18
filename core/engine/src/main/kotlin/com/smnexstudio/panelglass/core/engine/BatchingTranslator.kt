@@ -77,6 +77,18 @@ class BatchingTranslator @Inject constructor(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /**
+     * Told before each wait on a transient failure, with the failure and the length of the wait, so a screen that has a
+     * bar to keep honest can say what is happening instead of spinning. Null when nothing is watching (a batch, a test).
+     */
+    @Volatile var onWait: ((EngineFailure, Long) -> Unit)? = null
+
+    /**
+     * Whether a rate limit's wait is taken here. A reader scanning a page takes it itself, so the bar can count it down
+     * and Stop stays live; the call then comes back at once with the refusal and the scan decides what happens next.
+     */
+    @Volatile var rateLimitWaits: Boolean = true
+
     private class Pending(
         val item: RegionItem, val crop: Bitmap?, val src: Lang, val tgt: Lang, val glossary: Map<String, String>, val context: List<ContextPair>,
         /** The engine reads [crop] itself; [item] has no text. */
@@ -278,8 +290,14 @@ class BatchingTranslator @Inject constructor(
                 batch.forEach { it.result.cancel(e) }
                 throw e
             } catch (e: EngineException) {
-                val wait = EngineRetry.delayFor(e.failure, ++attempt)
-                if (wait != null) { delay(wait); continue }
+                val failure = e.failure
+                val wait = if (failure is EngineFailure.RateLimited && !rateLimitWaits) null
+                else EngineRetry.delayFor(failure, ++attempt)
+                if (wait != null) {
+                    onWait?.invoke(failure, wait)
+                    delay(wait)
+                    continue
+                }
                 batch.forEach { it.result.completeExceptionally(e) }
                 return
             } catch (e: Exception) {

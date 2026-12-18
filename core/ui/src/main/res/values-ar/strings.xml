@@ -254,6 +254,8 @@
     <string name="reader_scan_progress">جارٍ مسح الصفحة… %1$d من %2$d</string>
     <string name="reader_scan_cancel">إلغاء المسح</string>
     <string name="reader_scan_gaps">أجزاء من الصفحة لم تُترجم: %1$d</string>
+    <string name="reader_rate_limited_waiting">تم بلوغ حد الطلبات، انتظار %1$s ث</string>
+    <string name="reader_rate_limited_stopped">يحدّ %1$s من الطلبات، لذا توقف المسح هنا. استئناف يكمل من هذا الموضع.</string>
     <string name="reader_scan_no_scroll">لا يتم تمرير هذه الصفحة ككل، لذا تُرجم الجزء الظاهر فقط</string>
     <string name="reader_scan_paused">توقف المسح: أبقِ التطبيق مفتوحًا أثناء تشغيله</string>
     <string name="reader_scan_confirm_title">ترجمة الصفحة كاملة؟</string>

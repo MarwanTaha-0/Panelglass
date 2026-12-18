@@ -225,6 +225,8 @@
     <string name="reader_scan_progress">पेज स्कैन हो रहा है… %2$d में से %1$d</string>
     <string name="reader_scan_cancel">स्कैन रद्द करें</string>
     <string name="reader_scan_gaps">पेज के जो हिस्से अनुवाद नहीं हुए: %1$d</string>
+    <string name="reader_rate_limited_waiting">दर सीमित है, %1$s सेकंड प्रतीक्षा</string>
+    <string name="reader_rate_limited_stopped">%1$s दर सीमित कर रहा है, इसलिए स्कैन यहीं रुका। फिर से शुरू यहीं से आगे बढ़ेगा।</string>
     <string name="reader_scan_no_scroll">यह पेज पूरा एक साथ स्क्रॉल नहीं होता, इसलिए केवल दिखने वाला हिस्सा अनुवाद हुआ</string>
     <string name="reader_scan_paused">स्कैन रुका: चलते समय ऐप खुला रखें</string>
     <string name="reader_scan_confirm_title">पूरा पेज अनुवाद करें?</string>

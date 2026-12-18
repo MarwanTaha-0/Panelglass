@@ -225,6 +225,8 @@
     <string name="reader_scan_progress">Scansione della pagina… %1$d di %2$d</string>
     <string name="reader_scan_cancel">Annulla scansione</string>
     <string name="reader_scan_gaps">Parti della pagina non tradotte: %1$d</string>
+    <string name="reader_rate_limited_waiting">Richieste limitate, attesa %1$s s</string>
+    <string name="reader_rate_limited_stopped">%1$s limita le richieste, la scansione si ferma qui. Riprendi continua da questo punto.</string>
     <string name="reader_scan_no_scroll">Questa pagina non scorre come un tutto, quindi è stata tradotta solo la parte visibile</string>
     <string name="reader_scan_paused">Scansione interrotta: tieni aperta l’app mentre è in corso</string>
     <string name="reader_scan_confirm_title">Tradurre tutta la pagina?</string>

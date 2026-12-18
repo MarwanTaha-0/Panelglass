@@ -1,0 +1,201 @@
+package com.smnexstudio.panelglass.feature.browser
+
+import android.content.Context
+import android.graphics.Color
+import android.webkit.ValueCallback
+import android.webkit.WebView
+import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.engine.local.ChatPrompt
+import com.smnexstudio.panelglass.core.engine.local.LlmRunner
+import com.smnexstudio.panelglass.core.engine.local.LocalModel
+import com.smnexstudio.panelglass.core.model.EngineException
+import com.smnexstudio.panelglass.core.model.EngineFailure
+import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.EngineTarget
+import com.smnexstudio.panelglass.core.model.IntRect
+import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.ui.R as UiR
+import com.smnexstudio.panelglass.core.ui.uiName
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * A rate limit during a whole-page scan: the provider said "not now", not "never".
+ *
+ * The scan waits the number the provider asked for, says so in the bar while it waits, and tries that same stop again
+ * instead of moving on and spending the next stop's request on the same refusal. A stop that is recovered this way is
+ * not a gap. A rate limit that outlives its tries stops the scan where it is and says why, with Resume in the bar.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ReaderRateLimitScanTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val main = UnconfinedTestDispatcher()
+    private lateinit var rig: ReaderRig
+
+    @Before fun setUp() {
+        Dispatchers.setMain(main)
+        rig = ReaderRig(context)
+    }
+
+    @After fun tearDown() {
+        rig.close()
+        main.scheduler.runCurrent()
+        main.scheduler.advanceUntilIdle()
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun aRateLimitIsWaitedOutAndTheSameStopIsTriedAgainWithoutAGap() {
+        val page = ScriptedPage(context, PAGE_HEIGHT_PX)
+        val runner = RefusingRunner(refusals = 1, waitMs = 60_000)
+        rig.locals[LocalModel.QWEN15].runnerFactory = { runner }
+        val vm = reader(page)
+
+        var captures = 0
+        vm.startFullPage(capture(page) { captures++ })
+        // The wait is the provider's own number, and the bar says it: 60 s, not the two-second backoff this used to
+        // take. The clock is advanced by hand so the state is read while it is being waited, not after.
+        val shown = waitUntilShown(vm)
+        assertEquals("the bar does not say how long is left", 60, shown)
+        pump { vm.screen.value.scan == null && !vm.screen.value.working }
+
+        assertEquals("the scan stopped at the refusal instead of carrying on", null, vm.screen.value.failure)
+        assertNull("the scan finished with a complaint", vm.screen.value.error)
+        assertNull("the wait outlived the scan", vm.screen.value.wait)
+        assertTrue("the refused stop was not tried again: ${runner.calls} model call(s)", runner.calls >= 2)
+        assertTrue("nothing was lettered after the wait: ${vm.screen.value.patches.size} patch(es)", vm.screen.value.patches.isNotEmpty())
+        assertTrue("the scan did not carry on past the refused stop: $captures capture(s)", captures >= 2)
+    }
+
+    @Test
+    fun aRateLimitThatKeepsRefusingStopsTheScanAndSaysSo() {
+        val page = ScriptedPage(context, PAGE_HEIGHT_PX)
+        val runner = RefusingRunner(refusals = Int.MAX_VALUE, waitMs = 1_000)
+        rig.locals[LocalModel.QWEN15].runnerFactory = { runner }
+        val vm = reader(page)
+
+        var captures = 0
+        vm.startFullPage(capture(page) { captures++ })
+        pump { vm.screen.value.scan == null && !vm.screen.value.working && vm.screen.value.failure != null }
+
+        val failure = vm.screen.value.failure
+        assertTrue("the scan did not stop on the rate limit: $failure", failure is EngineFailure.RateLimited)
+        assertEquals(
+            "the bar does not say the scan stopped on a rate limit",
+            context.getString(UiR.string.reader_rate_limited_stopped, EngineId.QWEN15_LOCAL.uiName(context)),
+            vm.screen.value.error,
+        )
+        assertNull("the wait outlived the scan", vm.screen.value.wait)
+        val stops = PageScanPlan.positions(PAGE_HEIGHT_PX, VIEWPORT_H).size
+        assertTrue("the scan ran every stop anyway: $captures of $stops", captures < stops)
+        // Three tries of the same stop: the scan's own bounded attempts, and no more.
+        assertTrue("the scan did not stop after its tries: ${runner.calls} model call(s)", runner.calls in 3..4)
+    }
+
+    private fun reader(page: WebView): ReaderViewModel {
+        val vm = rig.vm()
+        runBlocking {
+            rig.settings.setLanguages(Lang.JA, Lang.EN)
+            rig.settings.setEngine(EngineTarget.BROWSING, EngineId.QWEN15_LOCAL)
+        }
+        vm.attach(page, "https://comics.example/series/one")
+        pump { vm.ui.value.config != null }
+        return vm
+    }
+
+    /** The capture the scan asks for: one phone-sized frame with a balloon on it, at the scroll it asked for. */
+    private fun capture(page: ScriptedPage, onCapture: () -> Unit): suspend () -> ViewportCapture? = {
+        onCapture()
+        val y = page.requestedScrollY
+        ViewportCapture(
+            bitmap = readerBubblePage(VIEWPORT_W, VIEWPORT_H, Color.rgb(170, 170, 170)),
+            scrollX = 0, scrollY = y, scale = 1f,
+            images = listOf(IntRect(0, 0, VIEWPORT_W, VIEWPORT_H)),
+            imageKeys = listOf("https://comics.example/scan/$y.png"),
+        )
+    }
+
+    /**
+     * Runs the reader's own coroutines, a step of virtual time at a time, until the bar says it is waiting, and answers
+     * how many seconds it said. Fails the test rather than hanging when the wait never comes.
+     */
+    private fun waitUntilShown(vm: ReaderViewModel): Int {
+        val deadline = System.currentTimeMillis() + 60_000
+        while (true) {
+            main.scheduler.runCurrent()
+            vm.screen.value.wait?.let { return it.seconds }
+            check(System.currentTimeMillis() < deadline) { "the bar never said it was waiting" }
+            main.scheduler.advanceTimeBy(250)
+            Thread.sleep(1)
+        }
+    }
+
+    private fun pump(until: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5 * 60_000
+        while (!until()) {
+            check(System.currentTimeMillis() < deadline) { "the reader did not get there in five minutes" }
+            main.scheduler.advanceUntilIdle()
+            Thread.sleep(1)
+        }
+    }
+
+    /**
+     * The on-device model, refusing [refusals] times with a rate limit and then answering as the rig's echo does: the
+     * failure the scan has to handle is the one the engine layer really produces, not a stub of the scan's own.
+     */
+    private class RefusingRunner(private val refusals: Int, private val waitMs: Long) : LlmRunner {
+        @Volatile var calls = 0
+        private val item = Regex("(?m)^(\\d+): (?:\\(SFX\\) )?(.*)$")
+
+        override suspend fun complete(prompt: ChatPrompt): String {
+            if (prompt.user == WARM_UP) return "OK"
+            val n = synchronized(this) { ++calls }
+            if (n <= refusals) throw EngineException(EngineFailure.RateLimited(EngineId.QWEN15_LOCAL, waitMs))
+            return item.findAll(prompt.user).joinToString("\n") { m -> "${m.groupValues[1]}: T:${m.groupValues[2]}" }
+        }
+
+        private companion object { const val WARM_UP = "OK" }
+    }
+
+    private class ScriptedPage(context: Context, private val pageHeight: Int) : WebView(context) {
+        var requestedScrollY: Int = 0
+            private set
+
+        override fun scrollTo(x: Int, y: Int) {
+            super.scrollTo(x, y)
+            requestedScrollY = y
+        }
+
+        override fun evaluateJavascript(script: String, callback: ValueCallback<String>?) {
+            val answer = if (script.contains("scrollHeight")) JSONObject.quote("{\"h\":$pageHeight}") else "null"
+            callback?.onReceiveValue(answer)
+        }
+
+        override fun getScale(): Float = 1f
+    }
+
+    private companion object {
+        const val VIEWPORT_W = 1080
+        const val VIEWPORT_H = 1920
+        /** A page of four stops: long enough to have a next stop, short enough to walk in a test. */
+        const val PAGE_HEIGHT_PX = 4 * VIEWPORT_H
+    }
+}

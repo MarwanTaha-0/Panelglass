@@ -43,15 +43,23 @@ import java.io.File
  * own language and direction, so it proves nothing about what he reads.
  */
 @Composable
-private fun TheBar(note: String? = null, hiddenWindow: HiddenWindowOffer = HiddenWindowOffer.NONE) {
+private fun TheBar(
+    note: String? = null,
+    hiddenWindow: HiddenWindowOffer = HiddenWindowOffer.NONE,
+    error: String? = null,
+    waitSeconds: Int? = null,
+    onResume: (() -> Unit)? = null,
+) {
     val context = ApplicationProvider.getApplicationContext<Context>()
     ReaderLocalizedFrame(AppTheme.DEFAULT) {
         Box(Modifier.fillMaxWidth().background(Tokens.Ink)) {
             ReaderBarActive(
                 working = false,
-                error = null,
-                scanStep = null,
-                scanSteps = 0,
+                error = error,
+                scanStep = if (waitSeconds != null) 3 else null,
+                scanSteps = 12,
+                waitSeconds = waitSeconds,
+                onResume = onResume,
                 patchCount = 3,
                 engineLabel = ENGINE_LABEL,
                 note = note,
@@ -168,6 +176,29 @@ class ReaderBarArabicScreenshotTest {
         compose.setContent { TheBar(note = offHere(), hiddenWindow = HiddenWindowOffer.WORKING) }
         compose.waitForIdle()
         save("reader-bar-working-ar", compose.activity.window.decorView)
+    }
+
+    /** A rate limit being waited out: how long is left, and Stop still there to end it. */
+    @Test
+    fun theRateLimitWaitSaysHowLongIsLeft() {
+        compose.setContent { TheBar(note = ENGINE_LABEL, waitSeconds = 45) }
+        compose.waitForIdle()
+        save("reader-bar-waiting-ar", compose.activity.window.decorView)
+    }
+
+    /** A rate limit that outlived its tries: the scan stopped here, and Resume carries on from this spot. */
+    @Test
+    fun aRateLimitThatStoppedTheScanSaysSoAndOffersResume() {
+        compose.setContent {
+            TheBar(
+                note = ENGINE_LABEL,
+                error = ApplicationProvider.getApplicationContext<Context>()
+                    .getString(R.string.reader_rate_limited_stopped, ENGINE_LABEL),
+                onResume = {},
+            )
+        }
+        compose.waitForIdle()
+        save("reader-bar-rate-limited-ar", compose.activity.window.decorView)
     }
 
     /** A proof that failed: the outlined glyph, dimmed and not tappable, saying it is not available here. */
@@ -288,6 +319,29 @@ class ReaderBarEnglishScreenshotTest {
         compose.waitForIdle()
         save("reader-bar-unavailable-en", compose.activity.window.decorView)
     }
+    /** A rate limit being waited out: how long is left, and Stop still there to end it. */
+    @Test
+    fun theRateLimitWaitSaysHowLongIsLeft() {
+        compose.setContent { TheBar(note = ENGINE_LABEL, waitSeconds = 45) }
+        compose.waitForIdle()
+        save("reader-bar-waiting-en", compose.activity.window.decorView)
+    }
+
+    /** A rate limit that outlived its tries: the scan stopped here, and Resume carries on from this spot. */
+    @Test
+    fun aRateLimitThatStoppedTheScanSaysSoAndOffersResume() {
+        compose.setContent {
+            TheBar(
+                note = ENGINE_LABEL,
+                error = ApplicationProvider.getApplicationContext<Context>()
+                    .getString(R.string.reader_rate_limited_stopped, ENGINE_LABEL),
+                onResume = {},
+            )
+        }
+        compose.waitForIdle()
+        save("reader-bar-rate-limited-en", compose.activity.window.decorView)
+    }
+
 }
 
 /** The engine label the trusted frame shows, the same string the reader passes. */

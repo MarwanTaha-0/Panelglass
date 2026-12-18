@@ -216,8 +216,17 @@ class LlmContractTest {
         assertEquals(1_000L, EngineRetry.delayFor(over, 1))
         assertEquals(2_000L, EngineRetry.delayFor(over, 2))
         assertEquals(null, EngineRetry.delayFor(over, 3))
-        // A long Retry-After is capped so one retry cannot eat the screen budget.
-        assertEquals(EngineRetry.MAX_DELAY_MS, EngineRetry.delayFor(EngineFailure.RateLimited(EngineId.GEMINI, 30_000), 1))
+        // A rate limit's wait is the provider's own number, honoured up to a minute: a server that says 60 s is not
+        // asked again after four seconds, which is what the old cap did.
+        assertEquals(30_000L, EngineRetry.delayFor(EngineFailure.RateLimited(EngineId.GEMINI, 30_000), 1))
+        assertEquals(EngineRetry.MAX_RATE_LIMIT_DELAY_MS, EngineRetry.delayFor(EngineFailure.RateLimited(EngineId.GEMINI, 60_000), 1))
+        // Asked for a long wait, it is waited once and tried once more; a second refusal is the provider's answer, so a
+        // run can never sit on one call for minutes.
+        assertEquals(null, EngineRetry.delayFor(EngineFailure.RateLimited(EngineId.GEMINI, 60_000), 2))
+        assertEquals(null, EngineRetry.delayFor(EngineFailure.RateLimited(EngineId.GEMINI, 30_000), 2))
+        // A short number still backs off a few times, and the last one is bounded too.
+        assertEquals(2_000L, EngineRetry.delayFor(EngineFailure.RateLimited(EngineId.GEMINI), 1))
+        assertEquals(6_000L, EngineRetry.delayFor(EngineFailure.RateLimited(EngineId.GEMINI), 3))
         assertEquals(null, EngineRetry.delayFor(EngineFailure.RateLimited(EngineId.GEMINI), 4))
         assertEquals(null, EngineRetry.delayFor(EngineFailure.Unavailable(EngineId.GEMINI), 1))
         assertEquals(null, EngineRetry.delayFor(EngineFailure.MissingKey(EngineId.GEMINI), 1))

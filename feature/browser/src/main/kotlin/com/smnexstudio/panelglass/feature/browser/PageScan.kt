@@ -10,6 +10,12 @@ import com.smnexstudio.panelglass.core.model.EngineFailure
  */
 data class ScanProgress(val step: Int, val steps: Int, val gaps: Int = 0)
 
+/**
+ * A rate limit the scan is sitting out: how many seconds are left, counted from the wait the provider asked for. The
+ * bar says it is waiting and for how long, and Stop stays live, so the pause is the app's own and not a hung run.
+ */
+data class ScanWait(val seconds: Int)
+
 /** The page as measured now, in view pixels at the current zoom. */
 data class PageMetrics(val pageHeight: Int, val viewportHeight: Int, val scrollY: Int)
 
@@ -89,7 +95,23 @@ object PageScanPlan {
     fun endsScan(f: EngineFailure?): Boolean =
         f is EngineFailure.MissingKey || f is EngineFailure.QuotaExceeded || f is EngineFailure.PackMissing
 
-    /** Failures worth another try at the same stop; any other failure leaves a gap. */
+    /**
+     * Failures worth another try at the same stop; any other failure leaves a gap.
+     *
+     * A rate limit belongs here with the busy and the dropped: the provider said "not now", not "never", and the scan
+     * waits the number it asked for before asking again rather than moving on and spending the next stop's request on
+     * the same refusal.
+     */
     fun isTransient(f: EngineFailure?): Boolean =
-        f is EngineFailure.Overloaded || f is EngineFailure.Network || f is EngineFailure.Unavailable
+        f is EngineFailure.Overloaded || f is EngineFailure.Network || f is EngineFailure.Unavailable ||
+            f is EngineFailure.RateLimited
+
+    /**
+     * How long the scan waits before trying the same stop again after [f], in ms: a rate limit waits what the provider
+     * asked for, capped at the one ceiling the engine layer also uses; anything else waits the scan's own short backoff.
+     */
+    fun retryWaitMs(f: EngineFailure, attempt: Int): Long = when (f) {
+        is EngineFailure.RateLimited -> minOf(f.retryAfterMs, com.smnexstudio.panelglass.core.engine.EngineRetry.MAX_RATE_LIMIT_DELAY_MS)
+        else -> 2_000L * attempt
+    }
 }

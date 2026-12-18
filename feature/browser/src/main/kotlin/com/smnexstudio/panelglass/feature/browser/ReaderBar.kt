@@ -48,6 +48,8 @@ internal fun ReaderBarActive(
     error: String?,
     scanStep: Int?,
     scanSteps: Int,
+    /** Seconds left of a rate limit's wait; the line says so and for how long. Null when nothing is being waited for. */
+    waitSeconds: Int? = null,
     patchCount: Int,
     engineLabel: String,
     note: String?,
@@ -56,13 +58,17 @@ internal fun ReaderBarActive(
     onCancelScan: () -> Unit,
     /** Asks the site's question again; null when no stored answer is holding prepare-ahead back. */
     onCheckAgain: (() -> Unit)? = null,
+    /** Carries on from the stop the scan gave up at; null unless a rate limit stopped it. */
+    onResume: (() -> Unit)? = null,
     onStop: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = BAR_ROW_HEIGHT).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (working) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Tokens.Yellow)
+        // A wait is work in progress on the provider's side, not a success: the spinner says so where a check mark
+        // beside the words "rate limited" would read as the opposite of what the line says.
+        if (working || waitSeconds != null) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Tokens.Yellow)
         else Icon(
             if (error != null) Icons.Filled.Warning else Icons.Filled.Check,
             contentDescription = null, modifier = Modifier.size(16.dp),
@@ -73,6 +79,9 @@ internal fun ReaderBarActive(
         Column(Modifier.weight(1f)) {
             Text(
                 when {
+                    // The wait comes first: while it runs the scan is neither working nor failed, it is waiting on the
+                    // provider, and the number is the whole point of saying so.
+                    waitSeconds != null -> numberedString(UiR.string.reader_rate_limited_waiting, waitSeconds)
                     scanStep != null -> numberedString(UiR.string.reader_scan_progress, scanStep, scanSteps)
                     working -> stringResource(UiR.string.reader_translating)
                     error != null -> error
@@ -150,6 +159,7 @@ internal fun ReaderBarActive(
         }
         // A running scan has its own action: Cancel scan keeps the session and the patches, and scrolls the page back to
         // where the scan started. Without a scan the action is the plain Stop.
+        if (onResume != null) TextAction(stringResource(UiR.string.action_resume), Tokens.Yellow, onResume)
         if (scanStep != null) TextAction(stringResource(UiR.string.reader_scan_cancel), Tokens.Yellow, onCancelScan)
         else TextAction(stringResource(UiR.string.reader_stop), Tokens.Yellow, onStop)
     }

@@ -111,6 +111,15 @@ class TranslationPipeline @Inject constructor(
     private val registry: EngineRegistry,
     private val gates: StageGates,
 ) {
+    /**
+     * Whether the engine layer takes a rate limit's wait itself, or hands the refusal straight back. The reader's scan
+     * takes it ([BatchingTranslator.rateLimitWaits]), because it is the only caller with a bar to count the wait down
+     * and a Stop button to keep live while it waits.
+     */
+    var rateLimitWaits: Boolean
+        get() = translator.rateLimitWaits
+        set(value) { translator.rateLimitWaits = value }
+
     private val detection = DetectionStage(detector)
     /** Patch-cache writes: they encode every patch's WEBP, which nothing on screen waits for. */
     private val cacheWrites = CoroutineScope(SupervisorJob() + Dispatchers.IO)

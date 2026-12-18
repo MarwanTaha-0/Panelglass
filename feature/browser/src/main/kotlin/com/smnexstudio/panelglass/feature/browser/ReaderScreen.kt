@@ -923,6 +923,11 @@ private fun ReaderBottomBar(
                 error = screen.error,
                 scanStep = screen.scan?.step,
                 scanSteps = screen.scan?.steps ?: 0,
+                waitSeconds = screen.wait?.seconds,
+                // A rate limit stopped the scan: the same Start that began it carries on from the stop it gave up at.
+                onResume = if (screen.scan == null && screen.failure is EngineFailure.RateLimited) {
+                    ({ vm.startScreen(captureScreen) })
+                } else null,
                 patchCount = screen.patches.size,
                 engineLabel = engineLine(vm),
                 note = vm.prefetchNote(),

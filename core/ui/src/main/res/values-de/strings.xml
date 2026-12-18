@@ -225,6 +225,8 @@
     <string name="reader_scan_progress">Seite wird gescannt… %1$d von %2$d</string>
     <string name="reader_scan_cancel">Scan abbrechen</string>
     <string name="reader_scan_gaps">Nicht übersetzte Teile der Seite: %1$d</string>
+    <string name="reader_rate_limited_waiting">Anfragen begrenzt, warte %1$s s</string>
+    <string name="reader_rate_limited_stopped">%1$s begrenzt die Anfragen, der Scan endet hier. Fortsetzen macht an dieser Stelle weiter.</string>
     <string name="reader_scan_no_scroll">Diese Seite scrollt nicht als Ganzes, daher wurde nur der sichtbare Teil übersetzt</string>
     <string name="reader_scan_paused">Scan gestoppt: Lass die App geöffnet, solange er läuft</string>
     <string name="reader_scan_confirm_title">Ganze Seite übersetzen?</string>
