@@ -39,6 +39,12 @@ data class CustomAiEntry(
      * sends this one and probes nothing. [THINKING_REFUSED] means every mechanism was tried and the model kept thinking.
      */
     val thinkingMode: String? = null,
+    /**
+     * The shape this entry's model is asked in, once it has been decided - by the family table, by the guard moving it
+     * on after a refused answer, or by him in the sheet. Null means "not decided yet": the table answers for the model,
+     * and the guard may move it on once.
+     */
+    val contract: String? = null,
 ) {
     companion object {
         /** How many of his own keys the Custom AI engine may hold. */

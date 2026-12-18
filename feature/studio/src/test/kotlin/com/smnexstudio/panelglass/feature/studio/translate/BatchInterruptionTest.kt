@@ -296,6 +296,39 @@ class BatchInterruptionTest {
      * A cancel given while the batch is paused stops it: nothing is left holding the run service up, and the record
      * does not come back reading as a paused batch that is still going.
      */
+    /**
+     * A batch stopped in the middle of a chapter carries on at the page it stopped at.
+     *
+     * The chapter's first page is already translated, which is what a stop mid-chapter leaves behind, and the resumed
+     * run must start at the first page missing its stage: the finished page is not translated again, and the ones after
+     * it are.
+     */
+    @Test fun aBatchStoppedMidChapterCarriesOnAtItsPage() = runBlocking<Unit> {
+        val only = chapter(3)
+        // Page one done, pages two and three not: the record a stop leaves.
+        val first = repo.pageList(only).first()
+        repo.updatePage(first.copy(stages = first.stages + StudioStage.TRANSLATED))
+        settings.setStudioBatch(BatchQueue(items = listOf(BatchItem(only, BatchStatus.RUNNING)), current = 0, startedAt = 1L))
+
+        val saver = CountingSaver()
+        val runner = runnerFor(translator(), saver)
+        assertNotNull("the stopped batch is offered on the next launch", runner.pendingResume())
+        stages.log.clear()
+        runner.resumePending()
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+
+        assertEquals(BatchStatus.DONE, runner.queue.value!!.items.single().status)
+        assertTrue(
+            "the finished page was translated again: ${stages.log}",
+            stages.log.none { it.startsWith("translate p1") || it.startsWith("detect p1") },
+        )
+        assertTrue(
+            "the pages after it were not translated: ${stages.log}",
+            stages.log.any { it.startsWith("detect p2") } && stages.log.any { it.startsWith("detect p3") },
+        )
+        assertTrue("the chapter was not written", saver.calls == 1)
+    }
+
     @Test fun aCancelWhilePausedStopsTheBatchRatherThanLeavingItPaused() = runBlocking<Unit> {
         val only = chapter(2)
         val gate = HoldingGate()

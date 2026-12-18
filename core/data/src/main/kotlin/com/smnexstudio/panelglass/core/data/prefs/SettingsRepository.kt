@@ -968,10 +968,15 @@ class SettingsRepository @Inject constructor(
             val before = customKeysOf(p[K.customKeys]).associateBy { it.id }
             val settled = kept.map { entry ->
                 val was = before[entry.id]
-                if (was != null && (was.baseUrl != entry.baseUrl || was.model != entry.model)) {
-                    entry.copy(thinkingMode = null)
-                } else {
-                    entry
+                when {
+                    // A new entry, or one whose model changed: the contract follows the model's family, automatically.
+                    // A new entry, or one whose model changed: nothing is decided yet, so the family table answers for
+                    // the new id and the guard may move it on once.
+                    was == null || was.model != entry.model -> entry.copy(contract = null)
+                    // A changed address alone keeps his own choice about the contract, and drops the mechanism that was
+                    // found for the old address.
+                    was.baseUrl != entry.baseUrl -> entry.copy(thinkingMode = null)
+                    else -> entry
                 }
             }
             val keptNow = settled
@@ -1031,6 +1036,19 @@ class SettingsRepository @Inject constructor(
             val list = customKeysOf(p[K.customKeys])
             if (list.none { it.id == entryId && it.thinkingMode != mode }) return@edit
             p[K.customKeys] = customKeysJson.encodeToString(list.map { if (it.id == entryId) it.copy(thinkingMode = mode) else it })
+        }
+    }
+
+    /**
+     * The contract this entry is asked in: what he picked in the sheet, or the one the guard found worked. Null puts it
+     * back to "the family table decides, and the guard may move it on".
+     */
+    suspend fun setCustomContract(entryId: String, contract: String?) {
+        if (entryId.isBlank()) return
+        dataStore.edit { p ->
+            val list = customKeysOf(p[K.customKeys])
+            if (list.none { it.id == entryId && it.contract != contract }) return@edit
+            p[K.customKeys] = customKeysJson.encodeToString(list.map { if (it.id == entryId) it.copy(contract = contract) else it })
         }
     }
 
