@@ -223,7 +223,10 @@ generator, run the checker, and commit the catalogue, the previews and their `OF
 | Gemini | Google's cloud | Your own API key | Reads the bubble crops itself, so no on-device OCR runs |
 | Custom AI | Your OpenAI-compatible server | HTTPS address, model name, key | Text only; no image ever leaves the phone |
 
-DeepL and OpenRouter exist in the code as placeholders and are not offered in the picker.
+The Custom AI sheet offers DeepSeek, Grok, GPT, Claude, OpenRouter and Gemini by name, each filling in its own
+OpenAI-compatible address, and **Custom** for an address you type. The Gemini row there is Google's OpenAI-compatible
+layer: it takes extracted text like every other row, while the Gemini engine above is the one that reads the page
+crops itself.
 
 **Settings the on-device engines read.** Settings › Models holds the Qwen backend (GPU or CPU) and CPU threads, whose
 "Not specified" leaves the count to the engine; the count is used only while a model runs on the CPU, which means Qwen
@@ -233,6 +236,19 @@ bigger page is shrunk before it is read, and a lower limit can lose very small t
 the pause between pages and how many pages apart it comes, "Pause while the phone is hot or the battery is low" (the
 run waits, says why, and carries on by itself), and "Studio runs only while charging", which holds a Studio chapter on
 Qwen or Gemma until the charger is in and leaves the reader, Gemini and ML Kit alone.
+
+### Token usage
+
+Settings › **Token usage** shows what the cloud engines reported spending. It is read from a local table on the phone
+and is never sent anywhere.
+
+- The period's total comes first, then one line per model with its input, output and total.
+- The periods are 10 minutes, 1 hour, 12 hours, 24 hours, 3 days, 1 week, 1 month, 3 months and All. "All" means the
+  whole log, and the log keeps 90 days: older rows are dropped each time the app starts.
+- One row is written per call, only where the provider reports usage. A local engine reports nothing and writes
+  nothing, so it never appears.
+- **Hide** takes a model out of the list without changing the total. Hidden models are listed under the rest, with
+  **Show** beside them.
 
 ### Languages
 
