@@ -198,12 +198,15 @@ class CustomOpenAiEngine @Inject constructor(
         // found to work is sent, and nothing is probed again. Until one is found, the mechanisms are tried in order -
         // cheapest and most likely first - and the first one whose reply carries no reasoning at all is the winner.
         val stored = if (c.allowThinking) null else c.thinkingMode
-        val probing = !c.allowThinking && stored == null
+        // Probing needs an entry to remember the answer on: a call with no entry behind it gets the provider's single
+        // most likely field and nothing else, which is what it had before the mechanisms were per entry.
+        val probing = !c.allowThinking && stored == null && c.entryId.isNotBlank()
         val candidates = when {
             c.allowThinking -> emptyList()
             stored == CustomAiEntry.THINKING_REFUSED -> emptyList()
             stored != null -> listOfNotNull(decodeThinking(stored))
-            else -> thinkingCandidates(provider, anthropic)
+            probing -> thinkingCandidates(provider, anthropic)
+            else -> listOfNotNull(thinkingOff(provider, anthropic))
         }
         val attempts = buildList {
             for (candidate in candidates) add(Attempt(candidate, withTemperature = true))
@@ -232,11 +235,14 @@ class CustomOpenAiEngine @Inject constructor(
                 refusal = e
             }
         }
-        val answer = reply ?: throw refusal!!
+        // What the probe found is written down before the call is allowed to fail: a server that refused every
+        // mechanism is exactly the case the sheet has to say something about, and the entry must not stay blank because
+        // the call threw on its way out.
         if (probing && c.entryId.isNotBlank()) {
             val found = won?.let { (k, v) -> "$k=$v" }
             settings.setCustomThinkingMode(c.entryId, found ?: CustomAiEntry.THINKING_REFUSED)
         }
+        val answer = reply ?: throw refusal!!
         if (anthropic) {
             // A reply cut at the cap says so in stop_reason; the text behind it is incomplete either way.
             stopAtCap(answer.at("stop_reason")?.asString(), model, maxOutputTokens, thoughtTokens(answer))

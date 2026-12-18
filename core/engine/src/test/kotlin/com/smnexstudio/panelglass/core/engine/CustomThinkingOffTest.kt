@@ -117,14 +117,18 @@ class CustomThinkingOffTest {
      */
     @Test
     fun aRefusedThinkingFieldIsRememberedOnTheEntry() = runBlocking {
-        server.enqueue(
-            MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Unknown field: chat_template_kwargs"}}"""),
-        )
-        server.enqueue(MockResponse().setBody(ok))
-        engine().translate(req)
+        // Every mechanism this server is offered is refused, so the entry records that the model keeps thinking rather
+        // than a field it refused: the sheet shows the switch dead, which is what that record is for.
+        repeat(12) {
+            server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Unknown field"}}"""))
+        }
+        runCatching { engine().translate(req) }
 
         val entry = settings.current().customKeys.first { it.id == "c1" }
-        assertTrue(entry.thinkingRefused, "the refusal was not remembered on the entry")
+        assertTrue(
+            entry.thinkingMode == CustomAiEntry.THINKING_REFUSED,
+            "the outcome was not remembered on the entry: ${entry.thinkingMode}",
+        )
     }
 
     /** A call that goes through first time writes nothing: the entry is only marked when the server actually refused. */
@@ -138,12 +142,13 @@ class CustomThinkingOffTest {
 
     @Test
     fun aReplyCutAfterThinkingSaysTheModelThoughtNotThatThePageIsLong() {
-        server.enqueue(
-            MockResponse().setBody(
-                """{"choices":[{"message":{"content":"[{\"i\":0,\"te"},"finish_reason":"length"}],""" +
-                    """"usage":{"completion_tokens_details":{"reasoning_tokens":380}}}""",
-            ),
+        // Every mechanism is offered the same cut reply: the probe keeps looking for one that does not think, and the
+        // message is judged on the reply the call finally gets, which is this one.
+        val cut = MockResponse().setBody(
+            """{"choices":[{"message":{"content":"[{\"i\":0,\"te"},"finish_reason":"length"}],""" +
+                """"usage":{"completion_tokens_details":{"reasoning_tokens":380}}}""",
         )
+        repeat(6) { server.enqueue(cut) }
         val e = assertThrows(EngineException::class.java) { runBlocking { engine().translate(req) } }
         val failure = e.failure
         assertTrue(failure is EngineFailure.Unavailable, "not a cut: $failure")

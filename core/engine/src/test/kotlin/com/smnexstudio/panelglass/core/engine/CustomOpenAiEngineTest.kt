@@ -177,7 +177,9 @@ class CustomOpenAiEngineTest {
     @Test
     fun aServerThatRefusesBothIsAskedOnceMoreWithNeither() = runBlocking {
         keys.set(EngineId.CUSTOM, "sk-custom")
-        repeat(2) {
+        // The thinking mechanisms are refused first (the entry probes them once), then the plain attempt with
+        // temperature, and the last one with neither field goes through.
+        repeat(5) {
             server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Unsupported parameter"}}"""))
         }
         server.enqueue(MockResponse().setBody(ok))
@@ -186,26 +188,30 @@ class CustomOpenAiEngineTest {
         val out = engine.translate(req)
 
         assertEquals(listOf("Hello", "Thanks"), out.sortedBy { it.i }.map { it.text })
-        assertEquals(3, server.requestCount)
-        server.takeRequest()
-        server.takeRequest()
-        val third = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
-        assertFalse("chat_template_kwargs" in third)
-        assertFalse("temperature" in third)
+        var last: kotlinx.serialization.json.JsonObject? = null
+        while (true) {
+            val r = server.takeRequest(20, java.util.concurrent.TimeUnit.MILLISECONDS) ?: break
+            last = Json.parseToJsonElement(r.body.readUtf8()).jsonObject
+        }
+        assertTrue(last != null, "no request was sent")
+        assertFalse("chat_template_kwargs" in last!!, "the last attempt still carried a thinking field: $last")
+        assertFalse("reasoning_effort" in last!!, "the last attempt still carried a thinking field: $last")
+        assertFalse("temperature" in last!!, "the last attempt still carried temperature: $last")
     }
 
     /** Three refusals in a row: the provider's own 400 is what the user reads, and nothing is retried again. */
     @Test
     fun aServerThatRefusesTheRequestEveryTimeIsUnavailable() = runBlocking {
         keys.set(EngineId.CUSTOM, "sk-custom")
-        repeat(3) {
+        // Every mechanism and both plain attempts are refused: the call ends with the provider's own 400 and stops.
+        repeat(12) {
             server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Unsupported parameter: 'temperature'"}}"""))
         }
         val engine = engine()
 
         val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
         assertTrue(e.failure is EngineFailure.Unavailable)
-        assertEquals(3, server.requestCount)
+        assertEquals(6, server.requestCount)
     }
 
     @Test
