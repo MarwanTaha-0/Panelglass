@@ -88,9 +88,10 @@ class ReaderRateLimitScanTest {
     @Test
     fun aRateLimitThatKeepsRefusingStopsTheScanAndSaysSo() {
         val page = ScriptedPage(context, PAGE_HEIGHT_PX)
-        // The first stop is translated, so the stop the scan gives up at is not the top of the page: a stop at zero
-        // would pass a resume test without proving anything.
-        val runner = RefusingRunner(refusals = Int.MAX_VALUE, waitMs = 1_000, skip = 1)
+        // Nothing to read at the top of the page, so the first call the scan makes is at the first stop below it: the
+        // stop it gives up at is a real offset, not the top, and the refusal lands on the very first call rather than
+        // after a translation that the next stop would then dedupe.
+        val runner = RefusingRunner(refusals = Int.MAX_VALUE, waitMs = 1_000)
         rig.locals[LocalModel.QWEN15].runnerFactory = { runner }
         val vm = reader(page)
 
