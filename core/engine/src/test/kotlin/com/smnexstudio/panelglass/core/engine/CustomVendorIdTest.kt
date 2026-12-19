@@ -77,8 +77,13 @@ class CustomVendorIdTest {
         val prefixed = listOf("models/gemini-3.6-flash", "models/gemma-4-26b-a4b-it")
         val body = """{"data":[${prefixed.joinToString(",") { """{"id":"$it","object":"model"}""" }}]}"""
         server.enqueue(MockResponse().setBody(body))
-        val ids = engine().listModels(CustomAiEntry("c1", server.url("/v1").toString(), "x", 1), "nvapi-test").map { it.id }
-        assertEquals(setOf("gemini-3.6-flash", "gemma-4-26b-a4b-it"), ids.toSet())
+        val choices = engine().listModels(CustomAiEntry("c1", server.url("/v1").toString(), "x", 1), "nvapi-test")
+        // The name is what he reads; the id is what the provider gave and what a pick stores and the wire sends.
+        assertEquals(setOf("gemini-3.6-flash", "gemma-4-26b-a4b-it"), choices.map { it.name }.toSet())
+        assertEquals(
+            setOf("models/gemini-3.6-flash", "models/gemma-4-26b-a4b-it"), choices.map { it.id }.toSet(),
+            "the id handed back must be the provider's own, or a pick would store an id the route never listed",
+        )
     }
 
     /** And a vendor list is untouched, prefix or not. */
