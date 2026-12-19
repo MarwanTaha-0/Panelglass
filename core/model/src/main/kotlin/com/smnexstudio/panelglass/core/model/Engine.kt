@@ -65,6 +65,15 @@ enum class KeyRequirement { NONE, USER_KEY }
 @Retention(AnnotationRetention.SOURCE)
 annotation class PlannedEngine(val todo: String)
 
+/**
+ * The reason a page is failed for asking too many times.
+ *
+ * One page has a fixed ceiling on the requests it may make across every shape the ladder tries: a page that keeps being
+ * refused was being re-asked in shape after shape, and the page it belonged to is what pays. It is the page's failure,
+ * never the batch's - the next page may answer on the first call.
+ */
+const val PAGE_REQUEST_CAP = "page:request-cap"
+
 /** Typed engine failures the UI can act on. Never surface a bare exception string. */
 @Serializable
 sealed class EngineFailure {

@@ -1086,7 +1086,9 @@ class StudioTranslator @Inject constructor(
             // fault and "the engine failed" is not what the row should say about it.
             is EngineFailure.Unavailable ->
                 !f.reason.startsWith("Watchdog") && f.reason != UNREADABLE_PAGE && f.reason != OUT_OF_MEMORY &&
-                    f.reason != STORAGE_FULL && f.reason != CLEAN_WRITE_FAILED
+                    f.reason != STORAGE_FULL && f.reason != CLEAN_WRITE_FAILED &&
+                    // A page that spent its request ceiling is that page's: the next page may answer on the first call.
+                    f.reason != com.smnexstudio.panelglass.core.model.PAGE_REQUEST_CAP
             else -> true
         }
 

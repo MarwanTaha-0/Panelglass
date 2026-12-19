@@ -72,14 +72,20 @@ abstract class LlmEngine(
      * A provider that walks several of the user's keys repeats this for the same [req], which is what makes a key that
      * dies mid-run cost the page's next key and not the page itself.
      */
-    protected suspend fun translateOnce(req: TranslateRequest, c: Credential): List<TranslatedItem> {
+    /**
+     * One attempt in the JSON contract.
+     *
+     * [onRequest] runs before every request this attempt makes, the repair call included: a page's request ceiling has to
+     * count what is really sent, and the repair is a request like any other.
+     */
+    protected suspend fun translateOnce(req: TranslateRequest, c: Credential, onRequest: () -> Unit = {}): List<TranslatedItem> {
         // Every reply passes the same check the on-device prompt makes: a line that repeats the source, or holds a
         // writing system the target cannot use, is not lettered into a bubble.
-        return TextCheck.tidy(ask(req, c), req)
+        return TextCheck.tidy(ask(req, c, onRequest), req)
     }
 
     /** The reply as the provider wrote it: one call, and at most one repair when it does not match the contract. */
-    private suspend fun ask(req: TranslateRequest, c: Credential): List<TranslatedItem> {
+    private suspend fun ask(req: TranslateRequest, c: Credential, onRequest: () -> Unit): List<TranslatedItem> {
         val system = LlmContract.systemPrompt(req)
         val montage = if (acceptsImages) req.sfxMontage else null
         val crops = if (acceptsImages) req.readImages.entries.sortedBy { it.key }.map { "Item ${it.key}" to it.value } else emptyList()
@@ -88,6 +94,7 @@ abstract class LlmEngine(
         )
         val turns = mutableListOf(Turn("user", payload, montage, crops))
         val budget = LlmContract.outputBudget(req.items.map { it.text })
+        onRequest()
         val first = complete(c, system, turns, budget)
         return try {
             LlmContract.parse(id, first, req.items)
@@ -121,6 +128,7 @@ abstract class LlmEngine(
             // The repair call is never given less room than the first one had: a smaller ceiling is how a left-over
             // item ended up with 420 tokens and was cut again in the same place.
             val repairBudget = maxOf(budget, LlmContract.outputBudget(missing.map { it.text }))
+            onRequest()
             val rest = LlmContract.parse(id, complete(c, system, again, repairBudget), missing)
                 .associateBy { it.i }
             req.items.map { kept[it.i] ?: rest.getValue(it.i) }

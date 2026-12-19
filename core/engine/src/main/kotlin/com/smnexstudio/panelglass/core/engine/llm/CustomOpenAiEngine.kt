@@ -15,6 +15,7 @@ import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.RegionItem
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.EngineFailure
+import com.smnexstudio.panelglass.core.model.PAGE_REQUEST_CAP
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Settings
@@ -91,13 +92,16 @@ class CustomOpenAiEngine @Inject constructor(
      */
     override suspend fun translate(req: TranslateRequest): List<TranslatedItem> {
         if (req.items.isEmpty()) return emptyList()
+        // One page's ceiling, shared by every shape the ladder tries for it, the fallback after a refused id included:
+        // a page that keeps being refused is failed rather than re-asked for ever.
+        val budget = PageBudget()
         // The id he stored, or the one the provider listed, is always what is asked first. Only a provider that has
         // refused that exact string is answered with the base form once, and only where that cannot mean another model.
         return try {
-            translateLadder(req)
+            translateLadder(req, budget)
         } catch (e: EngineException) {
             val fallback = baseModelAfterRefusal(e) ?: throw e
-            kotlinx.coroutines.withContext(ModelOverride(fallback)) { translateLadder(req) }
+            kotlinx.coroutines.withContext(ModelOverride(fallback)) { translateLadder(req, budget) }
         }
     }
 
@@ -122,7 +126,7 @@ class CustomOpenAiEngine @Inject constructor(
         return base
     }
 
-    private suspend fun translateLadder(req: TranslateRequest): List<TranslatedItem> {
+    private suspend fun translateLadder(req: TranslateRequest, budget: PageBudget): List<TranslatedItem> {
         // The shape the model is asked in. The family table answers for a model it knows; a model it does not know starts
         // on the JSON contract.
         val entryNow = settings.current().customKeyInUse()
@@ -135,7 +139,7 @@ class CustomOpenAiEngine @Inject constructor(
         // that entry's screen, so stepping past his own answer would be the app deciding over him.
         if (entryNow?.contractManual == true) {
             return try {
-                translateIn(req, first)
+                translateIn(req, first, budget)
             } catch (refused: GuardRefusal) {
                 throw EngineException(EngineFailure.Unavailable(id, refused.reason))
             }
@@ -147,10 +151,10 @@ class CustomOpenAiEngine @Inject constructor(
             asked++
             // The table's first guess is judged on the page itself. Every shape after it is probed first with a few words
             // of the app's own, so a shape that cannot hold a translation costs one small call instead of a page.
-            val probed = if (asked == 1) null else probe(contract, req.tgt)
+            val probed = if (asked == 1) null else probe(contract, req.tgt, budget)
             if (probed == null) {
                 try {
-                    val out = translateIn(req, contract)
+                    val out = translateIn(req, contract, budget)
                     if (contract != first) {
                         entryNow?.id?.let { settings.setCustomContract(it, contract.name, manual = false) }
                     }
@@ -179,10 +183,10 @@ class CustomOpenAiEngine @Inject constructor(
      * page's own. What comes back is the reason the shape is refused, or null when it holds; a failure that is not about
      * the shape is thrown, never answered by another one.
      */
-    private suspend fun probe(contract: TranslationContract, tgt: Lang): String? {
+    private suspend fun probe(contract: TranslationContract, tgt: Lang, budget: PageBudget): String? {
         val request = TranslateRequest(listOf(RegionItem(0, PROBE_IMAGE, RegionKind.ENCLOSED, PROBE_TEXT)), Lang.EN, tgt)
         return try {
-            val out = translateIn(request, contract)
+            val out = translateIn(request, contract, budget)
             val answer = out.firstOrNull()?.text.orEmpty()
             if (TranslationGuard.refusal(answer, PROBE_TEXT, tgt) == null) null else REASON_NOT_A_TRANSLATION
         } catch (refused: GuardRefusal) {
@@ -193,12 +197,14 @@ class CustomOpenAiEngine @Inject constructor(
     }
 
     /** One attempt in a given shape: the JSON contract through the key ring, the others by their own calls. */
-    private suspend fun translateIn(req: TranslateRequest, contract: TranslationContract): List<TranslatedItem> {
-        if (contract != TranslationContract.NORMAL) return translateByContract(req, contract)
+    private suspend fun translateIn(req: TranslateRequest, contract: TranslationContract, budget: PageBudget): List<TranslatedItem> {
+        if (contract != TranslationContract.NORMAL) return translateByContract(req, contract, budget)
         return CustomKeyRing(settings, keys).withKey(id) { entry, key ->
+            // The ceiling counts every request this page makes, the repair call inside the attempt included.
             translateOnce(
                 req,
                 Credential(key, entry.baseUrl, modelOf(entry), entry.allowThinking, entry.id, entry.thinkingMode, entry.contract),
+                onRequest = { budget.spend() },
             ).let { items -> judge(req, items) }
         }
     }
@@ -218,6 +224,19 @@ class CustomOpenAiEngine @Inject constructor(
      * the exception's message is the detail, which is what a log gets.
      */
     private class GuardRefusal(val reason: String, detail: String) : Exception(detail)
+
+    /**
+     * One page's requests, counted across every shape the ladder tries for it.
+     *
+     * The ceiling is his number and it is fixed: a page that has spent it is failed as that page's failure, so the row
+     * says so and the batch carries on to the next page instead of spending more on this one.
+     */
+    private inner class PageBudget(private val limit: Int = MAX_REQUESTS_PER_PAGE) {
+        private var made = 0
+        fun spend() {
+            if (++made > limit) throw EngineException(EngineFailure.Unavailable(id, PAGE_REQUEST_CAP))
+        }
+    }
 
     private fun judge(req: TranslateRequest, items: List<TranslatedItem>): List<TranslatedItem> {
         val sources = req.items.associate { it.i to it.text }
@@ -242,7 +261,7 @@ class CustomOpenAiEngine @Inject constructor(
      * by [TranslationGuard] before it is used, so a model that answers without translating is refused with what came
      * back rather than drawn on the page.
      */
-    private suspend fun translateByContract(req: TranslateRequest, contract: TranslationContract): List<TranslatedItem> {
+    private suspend fun translateByContract(req: TranslateRequest, contract: TranslationContract, budget: PageBudget): List<TranslatedItem> {
         val out = ArrayList<TranslatedItem>(req.items.size)
         when (contract) {
             TranslationContract.NMT_PAIR -> {
@@ -272,7 +291,7 @@ class CustomOpenAiEngine @Inject constructor(
                     // A line that already carries this marker would make the split ambiguous: the candidate is skipped
                     // for this page, not the text changed.
                     if (PairSeparator.collides(lines, separator)) continue
-                    val reply = plainCall(system, lines.joinToString(separator), numberedBudget(req))
+                    val reply = plainCall(system, lines.joinToString(separator), numberedBudget(req), budget)
                     val parts = PairSeparator.unnumber(reply.split(separator).map { it.trim() })
                     if (parts.size != req.items.size) continue
                     split = parts
@@ -290,7 +309,7 @@ class CustomOpenAiEngine @Inject constructor(
                     // No marker survived on this page: it is asked line by line, which costs one request per line, and
                     // nothing is remembered from a single page.
                     for (item in req.items) {
-                        val line = plainCall(system, item.text, ONE_LINE_TOKENS)
+                        val line = plainCall(system, item.text, ONE_LINE_TOKENS, budget)
                         if (TranslationGuard.refusal(line, item.text, req.tgt) != null) continue
                         out += TranslatedItem(item.i, line.trim())
                     }
@@ -301,7 +320,7 @@ class CustomOpenAiEngine @Inject constructor(
             TranslationContract.PLAIN_INSTRUCTION -> {
                 val system = "Translate to ${req.tgt.displayName}. Reply with the translation only."
                 for (item in req.items) {
-                    val reply = plainCall(system, item.text, ONE_LINE_TOKENS)
+                    val reply = plainCall(system, item.text, ONE_LINE_TOKENS, budget)
                     if (TranslationGuard.refusal(reply, item.text, req.tgt) != null) continue
                     out += TranslatedItem(item.i, reply.trim())
                 }
@@ -311,7 +330,7 @@ class CustomOpenAiEngine @Inject constructor(
                 val system = "Translate each numbered line to ${req.tgt.displayName}. " +
                     "Reply with the same number of lines, same order, no numbers and no prose."
                 val numbered = req.items.mapIndexed { index, item -> "${index + 1}. ${item.text}" }.joinToString("\n")
-                val reply = plainCall(system, numbered, numberedBudget(req))
+                val reply = plainCall(system, numbered, numberedBudget(req), budget)
                 val lines = reply.lines().map { it.trim() }.filter { it.isNotEmpty() }
                 if (lines.size != req.items.size) {
                     // A shape problem, not a server problem: the next shape is worth asking, and the screen says the
@@ -348,7 +367,8 @@ class CustomOpenAiEngine @Inject constructor(
         ((req.items.sumOf { it.text.length } + CHARS_PER_TOKEN - 1) / CHARS_PER_TOKEN + 128).coerceIn(128, MAX_PAGE_TOKENS)
 
     /** One plain request: a system line and one user turn, the reply read as text. */
-    private suspend fun plainCall(system: String, text: String, maxTokens: Int): String {
+    private suspend fun plainCall(system: String, text: String, maxTokens: Int, budget: PageBudget): String {
+        budget.spend()
         val entry = settings.current().customKeyInUse()
         val base = CustomEndpoint.normalize(entry?.baseUrl ?: settings.current().customBaseUrl, allowHttpForTests)
             ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
@@ -651,6 +671,9 @@ class CustomOpenAiEngine @Inject constructor(
 
         /** Two characters a token, the same rough measure the JSON contract uses for its own budget. */
         private const val CHARS_PER_TOKEN = 2
+
+        /** The most requests one page may make, across every shape and the per-line fallback. His number, not a setting. */
+        internal const val MAX_REQUESTS_PER_PAGE = 28
 
         /** The reply ceiling for one page: what the JSON contract asks a provider for, [LlmContract.MAX_OUTPUT_TOKENS]. */
         private const val MAX_PAGE_TOKENS = 8192

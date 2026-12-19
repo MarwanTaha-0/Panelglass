@@ -22,6 +22,7 @@ import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.model.ContextPair
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
+import com.smnexstudio.panelglass.core.model.PAGE_REQUEST_CAP
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
@@ -97,6 +98,12 @@ class StudioTranslatorTest {
         assertTrue(
             "a missing key still stops every chapter the same way",
             StudioTranslator.stopsTheRun(EngineFailure.MissingKey(EngineId.GEMINI)),
+        )
+        // A page that spent its request ceiling is that page's failure: the next page may answer on the first call, so
+        // the run carries on to it instead of stopping the batch on one page's spending.
+        assertFalse(
+            "a page's spent request ceiling is that page's own",
+            StudioTranslator.stopsTheRun(EngineFailure.Unavailable(EngineId.CUSTOM, PAGE_REQUEST_CAP)),
         )
         assertFalse(StudioTranslator.outOfRoom(EngineFailure.MissingKey(EngineId.GEMINI)))
     }

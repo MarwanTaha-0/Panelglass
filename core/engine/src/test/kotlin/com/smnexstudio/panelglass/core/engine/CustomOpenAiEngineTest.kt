@@ -6,6 +6,7 @@ import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.PAGE_REQUEST_CAP
 import com.smnexstudio.panelglass.core.model.RegionItem
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.TranslateRequest
@@ -14,7 +15,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.RecordedRequest
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -494,6 +497,43 @@ class CustomOpenAiEngineTest {
         val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
         assertEquals("contract:not-a-translation", (e.failure as EngineFailure.Unavailable).reason)
         assertEquals(2, server.requestCount)
+    }
+
+    /**
+     * A page has a ceiling on the requests it may make, across every shape the ladder tries: past it the page is failed
+     * rather than re-asked for ever, and the failure is the page's own.
+     */
+    @Test
+    fun aPageStopsAtItsRequestCeiling() = runBlocking {
+        entry(model = "some-model-nobody-listed")
+        val page = (1..30).map { RegionItem(it, "img", RegionKind.ENCLOSED, "line $it") }
+        // Every shape answers with a line that is not a translation of what it was given, so the ladder keeps walking.
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = reply("""[{"i":0,"text":"line 1"}]""")
+        }
+
+        val e = assertThrows(EngineException::class.java) {
+            runBlocking { engine().translate(TranslateRequest(page, Lang.JA, Lang.EN)) }
+        }
+        assertEquals(PAGE_REQUEST_CAP, (e.failure as EngineFailure.Unavailable).reason)
+        assertEquals(28, server.requestCount)
+    }
+
+    /** And an ordinary page, and a small line-mode page, stay far under it. */
+    @Test
+    fun anOrdinaryPageStaysUnderTheCeiling() = runBlocking {
+        entry()
+        server.enqueue(reply("""[{"i":0,"text":"Hello"},{"i":1,"text":"Thanks"}]"""))
+        engine().translate(req)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun aSmallLinePageStaysUnderTheCeiling() = runBlocking {
+        entry(contract = "NUMBERED_LINES", manual = true)
+        server.enqueue(reply("Hello\nThanks"))
+        engine().translate(req)
+        assertEquals(1, server.requestCount)
     }
 
     /**
