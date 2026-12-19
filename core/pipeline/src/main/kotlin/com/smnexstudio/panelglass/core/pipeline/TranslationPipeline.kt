@@ -161,6 +161,13 @@ class TranslationPipeline @Inject constructor(
      */
     internal var budgetWaiting: () -> Boolean = { com.smnexstudio.panelglass.core.engine.CallThrottle.isWaiting }
 
+    /**
+     * Whether a call is inside a wait the provider itself asked for (its `Retry-After`). The watchdog does not charge
+     * that time either: the reply already arrived, and the app is obeying the provider rather than stalling. Its own seam
+     * for the same reason as [budgetWaiting], and it reads the engine layer's counter by default.
+     */
+    internal var providerWaiting: () -> Boolean = { com.smnexstudio.panelglass.core.engine.ProviderWait.isWaiting }
+
     /** Current size and generation, not the cache keys or page contents. */
     suspend fun readerCacheReport(privateWindow: Boolean): String {
         val store = if (privateWindow) privatePatches else patchCache
@@ -673,7 +680,7 @@ class TranslationPipeline @Inject constructor(
                     delay(WATCHDOG_TICK_MS)
                     // A wait on the per-minute budget is the app holding its own request back, not an engine that has
                     // stalled: that time is not charged, so a spent minute pauses the page instead of failing it.
-                    if (budgetWaiting()) continue
+                    if (budgetWaiting() || providerWaiting()) continue
                     left -= WATCHDOG_TICK_MS
                     if (left <= 0) { expired.set(true); work.cancel(); return@launch }
                 }

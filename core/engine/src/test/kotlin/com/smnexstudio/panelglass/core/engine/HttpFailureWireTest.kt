@@ -19,7 +19,10 @@ import com.smnexstudio.panelglass.core.model.modelMayBeTheCause
 import com.smnexstudio.panelglass.core.model.RegionItem
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.TranslateRequest
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -159,6 +162,23 @@ class HttpFailureWireTest {
         assertEquals(EngineFailure.Network(EngineId.GEMINI), failureOf { gemini().translate(req) })
         server.enqueue(MockResponse().setBody(ok).setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY))
         assertEquals(EngineFailure.Network(EngineId.GEMINI), failureOf { gemini().translate(req) })
+    }
+
+    /**
+     * The registry's own retry sleep is a wait the provider asked for, and it says so: the stage watchdog reads that
+     * counter, so a 429 that asks for more time than the reader's cap does not fail the page it was retrying.
+     */
+    @Test fun theRegistryMarksTheProvidersWaitWhileItSleeps() = runBlocking<Unit> {
+        server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "1").setBody("""{"error":{"message":"slow down"}}"""))
+        server.enqueue(MockResponse().setBody(ok))
+        val reg = registry(gemini())
+        val call = async { reg.translate(req, EngineId.GEMINI) }
+
+        var seen = false
+        withTimeout(3_000) { while (!seen) { seen = ProviderWait.isWaiting; if (!seen) delay(10) } }
+        call.await()
+        assertTrue("the registry slept on the provider's Retry-After without saying it was waiting", seen)
+        assertFalse("the wait was still counted after the call returned", ProviderWait.isWaiting)
     }
 
     @Test fun rateLimitsCarryTheServersRetryAfter() = runBlocking<Unit> {

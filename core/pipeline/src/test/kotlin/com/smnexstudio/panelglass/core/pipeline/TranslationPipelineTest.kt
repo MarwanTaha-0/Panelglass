@@ -205,6 +205,16 @@ class TranslationPipelineTest {
         }
     }
 
+    /** Answers like [EchoRunner], after a wait the provider itself asked for, longer than a short watchdog cap. */
+    private class ProviderWaitRunner(private val waitMs: Long = 900) : LlmRunner {
+        private val item = Regex("(?m)^(\\d+): (?:\\(SFX\\) )?(.*)$")
+        override suspend fun complete(prompt: ChatPrompt): String {
+            if (prompt.user == WARM_UP) return "OK"
+            com.smnexstudio.panelglass.core.engine.ProviderWait.during(waitMs)
+            return item.findAll(prompt.user).joinToString("\n") { m -> "${m.groupValues[1]}: T:${m.groupValues[2]}" }
+        }
+    }
+
     private class HangingRunner : LlmRunner {
         val started = CompletableDeferred<Unit>()
         val cancelled = CompletableDeferred<Unit>()
@@ -427,6 +437,18 @@ class TranslationPipelineTest {
         } finally {
             pipeline.budgetWaiting = real
         }
+    }
+
+    /**
+     * A wait the provider asked for is not a stall: a 429 with a Retry-After makes the engine sleep on the provider's own
+     * number, and the watchdog leaves that time out of the cap instead of failing a page that was only obeying it.
+     */
+    @Test fun aProviderWaitIsNotChargedAgainstTheWatchdog() = runBlocking<Unit> {
+        useRunner(ProviderWaitRunner())
+        pipeline.stageTimeoutMs = 300
+        val (r, patches) = run()
+        assertTrue("a wait the provider asked for failed the page: ${r.exceptionOrNull()}", r.isSuccess)
+        assertTrue("the page translated nothing while waiting", patches.isNotEmpty())
     }
 
     /** And the cap still bites: the same slow call, with nothing waiting, fails as it always did. */

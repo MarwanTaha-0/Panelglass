@@ -16,7 +16,6 @@ import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.CustomEndpoint
 import com.smnexstudio.panelglass.core.model.TranslateRequest
 import com.smnexstudio.panelglass.core.model.TranslatedItem
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -149,7 +148,9 @@ class EngineRegistry @Inject constructor(
                 return TranslationOutcome(engine.id, engine.translate(req), System.currentTimeMillis() - started)
             } catch (e: EngineException) {
                 val wait = EngineRetry.delayFor(e.failure, ++attempt) ?: throw e
-                delay(wait)
+                // A wait the provider asked for, not a stalled engine: the stage watchdog is told so it does not charge
+                // this time against the reader's cap and fail a page that was only obeying a Retry-After.
+                ProviderWait.during(wait)
             }
         }
     }

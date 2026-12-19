@@ -290,7 +290,8 @@ class BatchingTranslator @Inject constructor(
                 val wait = EngineRetry.delayFor(failure, ++attempt)
                 if (wait != null) {
                     onWait?.invoke(failure, wait)
-                    delay(wait)
+                    // Counted, so a stage watchdog over this batch does not charge the provider's own wait against its cap.
+                    ProviderWait.during(wait)
                     continue
                 }
                 batch.forEach { it.result.completeExceptionally(e) }
