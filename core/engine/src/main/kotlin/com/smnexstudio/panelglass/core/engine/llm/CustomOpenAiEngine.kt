@@ -205,7 +205,12 @@ class CustomOpenAiEngine @Inject constructor(
                 // new default for ever. A marker found on this ladder is used as it is, with nothing probed again.
                 val stored = PairSeparator.decode(entryNow?.pairSeparator)
                 val confirmed = entryNow?.thinkingEvidence == CustomAiEntry.THINKING_CONFIRMED
-                val ladder = stored?.let { listOf(it) } ?: PairSeparator.candidatesFor(model, confirmed)
+                // A remembered marker is tried first, and on an ordinary page it is the only one tried: that is what
+                // keeps a page to one call. A page whose own text carries it cannot be split by it, so the rest of the
+                // route's own measured candidates are still offered before the page is asked line by line - and the
+                // remembered marker is left as it is, because one unusual page is not evidence about the next one.
+                val eligible = PairSeparator.candidatesFor(model, confirmed)
+                val ladder = if (stored == null) eligible else listOf(stored) + eligible.filter { it != stored }
                 val lines = req.items.map { it.text }
                 var split: List<String>? = null
                 // A count that does not match moves to the next candidate; a call that failed is that failure and is not

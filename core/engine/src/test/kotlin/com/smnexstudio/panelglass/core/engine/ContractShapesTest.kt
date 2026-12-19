@@ -43,16 +43,19 @@ class ContractShapesTest {
     private fun reply(text: String) =
         MockResponse().setBody("""{"choices":[{"message":{"content":"${text.replace("\n", "\\n")}"},"finish_reason":"stop"}]}""")
 
-    private suspend fun engine(contract: TranslationContract): CustomOpenAiEngine {
+    private suspend fun engine(
+        contract: TranslationContract,
+        model: String = "nvidia/riva-translate-4b-instruct-v2",
+    ): CustomOpenAiEngine {
         val base = server.url("/v1").toString()
         settings.setCustomBaseUrl(base)
-        settings.setModel(EngineId.CUSTOM, "nvidia/riva-translate-4b-instruct-v2")
+        settings.setModel(EngineId.CUSTOM, model)
         settings.setCustomKeys(
             listOf(
                 // His own pick, so the shape under test is the only one asked: the ladder that walks the other shapes
                 // has its own tests in CustomOpenAiEngineTest, and these are about one shape's mechanics.
                 CustomAiEntry(
-                    "c1", base, "nvidia/riva-translate-4b-instruct-v2", 1,
+                    "c1", base, model, 1,
                     contract = contract.name, contractManual = true,
                 ),
             ),
@@ -150,6 +153,68 @@ class ContractShapesTest {
         // The candidate the first line already carries is skipped, so the page goes out with the next one.
         assertEquals("He said (##) twice, | and more[==]See you", user)
         assertEquals(1, Regex(Regex.escape("[==]")).findAll(user).count(), "the page did not go out on one marker: $user")
+    }
+
+    /**
+     * A remembered marker is not the only candidate a colliding page may use.
+     *
+     * The behaviour he was given is that a colliding delimiter is skipped and the next eligible one is tried before the
+     * page is asked line by line. A stored marker used to short-circuit that: the ladder became a single element, so a
+     * page carrying it fell straight through to one call per line even on a route with another measured marker.
+     */
+    @Test
+    fun aRememberedMarkerThatThePageCarriesGivesWayToTheRoutesNextOne() = runBlocking {
+        val e = engine(TranslationContract.NMT_PAIR)
+        settings.setCustomPairSeparator("c1", PairSeparator.encode(PairSeparator.HASH))
+        val marked = TranslateRequest(
+            listOf(
+                RegionItem(0, "img", RegionKind.ENCLOSED, "He said (##) twice"),
+                RegionItem(1, "img", RegionKind.ENCLOSED, "See you"),
+            ),
+            Lang.EN, Lang.AR,
+        )
+        server.enqueue(reply("أهلاً [==] أراك"))
+        val out = e.translate(marked)
+        assertEquals(listOf("أهلاً", "أراك"), out.map { it.text })
+        val sent = bodies()
+        assertEquals(1, sent.size, "the page was asked line by line instead of with the route's next marker")
+        val user = Json.parseToJsonElement(sent[0]).jsonObject["messages"]!!.jsonArray[1].jsonObject["content"]!!.jsonPrimitive.content
+        assertEquals("He said (##) twice[==]See you", user)
+        assertEquals(PairSeparator.encode(PairSeparator.HASH), settings.current().customKeys.single().pairSeparator)
+    }
+
+    /** A route with no other measured marker has nothing to offer, so the safe line-by-line fallback is the answer. */
+    @Test
+    fun aRouteWithNoSecondMarkerStillFallsBackToOneTextPerCall() = runBlocking {
+        val e = engine(TranslationContract.NMT_PAIR, model = "some-chat-model")
+        settings.setCustomPairSeparator("c1", PairSeparator.encode(PairSeparator.HASH))
+        val marked = TranslateRequest(
+            listOf(
+                RegionItem(0, "img", RegionKind.ENCLOSED, "He said (##) twice"),
+                RegionItem(1, "img", RegionKind.ENCLOSED, "See you"),
+            ),
+            Lang.EN, Lang.AR,
+        )
+        server.enqueue(reply("أهلاً"))
+        server.enqueue(reply("أراك"))
+        val out = e.translate(marked)
+        assertEquals(listOf("أهلاً", "أراك"), out.map { it.text })
+        val sent = bodies()
+        assertEquals(2, sent.size, "a route with one marker asked something other than one text per call")
+        val first = Json.parseToJsonElement(sent[0]).jsonObject["messages"]!!.jsonArray[1].jsonObject["content"]!!.jsonPrimitive.content
+        assertEquals("He said (##) twice", first)
+    }
+
+    /** An ordinary page still costs one call with the remembered marker, and nothing is probed. */
+    @Test
+    fun anOrdinaryPageStillCostsOneCallWithTheRememberedMarker() = runBlocking {
+        val e = engine(TranslationContract.NMT_PAIR)
+        settings.setCustomPairSeparator("c1", PairSeparator.encode(PairSeparator.HASH))
+        server.enqueue(reply("أهلاً (##) أراك"))
+        val out = e.translate(req)
+        assertEquals(listOf("أهلاً", "أراك"), out.map { it.text })
+        assertEquals(1, bodies().size, "an ordinary page cost more than one call")
+        assertEquals(PairSeparator.encode(PairSeparator.HASH), settings.current().customKeys.single().pairSeparator)
     }
 
     @Test
