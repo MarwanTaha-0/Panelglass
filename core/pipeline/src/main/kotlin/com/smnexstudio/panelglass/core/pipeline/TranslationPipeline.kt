@@ -159,14 +159,14 @@ class TranslationPipeline @Inject constructor(
      * Whether the per-minute budget is holding a request back right now. The watchdog does not charge that time. A
      * seam so a test can stand in for a wait it cannot provoke in one image.
      */
-    internal var budgetWaiting: () -> Boolean = { com.smnexstudio.panelglass.core.engine.CallThrottle.isWaiting }
+    internal var budgetWaiting: () -> Boolean = { false }
 
     /**
      * Whether a call is inside a wait the provider itself asked for (its `Retry-After`). The watchdog does not charge
      * that time either: the reply already arrived, and the app is obeying the provider rather than stalling. Its own seam
      * for the same reason as [budgetWaiting], and it reads the engine layer's counter by default.
      */
-    internal var providerWaiting: () -> Boolean = { com.smnexstudio.panelglass.core.engine.ProviderWait.isWaiting }
+    internal var providerWaiting: () -> Boolean = { false }
 
     /** Current size and generation, not the cache keys or page contents. */
     suspend fun readerCacheReport(privateWindow: Boolean): String {
@@ -705,7 +705,11 @@ class TranslationPipeline @Inject constructor(
      */
     private suspend fun <T> watchdog(stage: Stage, engineId: EngineId, timeoutMs: Long = STAGE_TIMEOUT_MS, block: suspend () -> T): T =
         coroutineScope {
-            val work = async { block() }
+            // This stage's own waits: a wait inside it is given back to the cap, a wait in another coroutine is not.
+            val ledger = com.smnexstudio.panelglass.core.engine.WaitLedger()
+            val work = async {
+                kotlinx.coroutines.withContext(com.smnexstudio.panelglass.core.engine.WaitScope(ledger)) { block() }
+            }
             val expired = java.util.concurrent.atomic.AtomicBoolean(false)
             val guard = launch {
                 var left = timeoutMs
@@ -713,7 +717,7 @@ class TranslationPipeline @Inject constructor(
                     delay(WATCHDOG_TICK_MS)
                     // A wait on the per-minute budget is the app holding its own request back, not an engine that has
                     // stalled: that time is not charged, so a spent minute pauses the page instead of failing it.
-                    if (budgetWaiting() || providerWaiting()) continue
+                    if (ledger.isWaiting || budgetWaiting() || providerWaiting()) continue
                     left -= WATCHDOG_TICK_MS
                     if (left <= 0) { expired.set(true); work.cancel(); return@launch }
                 }

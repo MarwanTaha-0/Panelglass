@@ -62,6 +62,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -486,6 +487,25 @@ class TranslationPipelineTest {
         val (r, patches) = run(bmp)
         assertFalse("the reader served a page it had no patches for", r.getOrThrow().fromCache)
         assertTrue("the reader drew nothing", patches.isNotEmpty())
+    }
+
+    /**
+     * Another surface's wait is not this page's. A Studio batch waiting on the provider must not give time back to a
+     * reader page that has genuinely stalled - and the exemption used to be one global count, so it did.
+     */
+    @Test fun anotherSurfacesWaitDoesNotFreezeTheReader() = runBlocking<Unit> {
+        useRunner(SlowRunner())
+        pipeline.stageTimeoutMs = 300
+        val elsewhere = launch { com.smnexstudio.panelglass.core.engine.ProviderWait.during(3_000) }
+        try {
+            val (r, _) = run()
+            val e = r.exceptionOrNull()
+            assertTrue("got $e", e is EngineException)
+            val f = (e as EngineException).failure
+            assertTrue("a stall was excused by another coroutine's wait: $f", f is EngineFailure.Unavailable && f.reason.startsWith("Watchdog: translate"))
+        } finally {
+            elsewhere.cancel()
+        }
     }
 
     /** And the cap still bites: the same slow call, with nothing waiting, fails as it always did. */

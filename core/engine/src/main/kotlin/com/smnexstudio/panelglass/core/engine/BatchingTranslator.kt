@@ -94,6 +94,11 @@ class BatchingTranslator @Inject constructor(
         val montage: Boolean = false,
         /** The user's notes for this series ([TranslateConfig.notes]); items with other notes never share a call. */
         val notes: String = "",
+        /**
+         * The waits ledger of the work this item belongs to, taken from the caller's coroutine. The call itself runs in
+         * the translator's own scope, so without carrying it here the waits of a page would be counted nowhere.
+         */
+        val ledger: WaitLedger? = null,
     ) {
         val result = CompletableDeferred<Reading>()
         /** Set when the caller stopped waiting; the batch it was flushed into is cancelled once every member is. */
@@ -128,6 +133,9 @@ class BatchingTranslator @Inject constructor(
     /** As [translate], with what the engine read for [TextRegion.unread] regions. */
     suspend fun translateReading(job: TranslateJob): List<Reading?> {
         val cfg = job.cfg
+        // The caller's ledger, if it has one: the batch runs in this translator's scope, so a wait inside it must be
+        // carried across to be counted against the caller's stage rather than nowhere.
+        val ledger = kotlin.coroutines.coroutineContext.waitLedger
         val out = arrayOfNulls<Reading>(job.regions.size)
         val pending = ArrayList<Pair<Int, Pending>>()
 
@@ -157,7 +165,7 @@ class BatchingTranslator @Inject constructor(
             // 258 tokens to read it a second time. Only one nothing legible came out of is worth a montage cell.
             val montage = region.kind == RegionKind.SFX && !region.unread && region.text.none { it.isLetter() }
             val p = local.getOrPut(dedupeKey) {
-                Pending(RegionItem(0, job.imageId, region.kind, region.text.trim()), job.crops[i], cfg.src, cfg.tgt, cfg.glossary, job.priorContext, montage = montage, notes = cfg.notes)
+                Pending(RegionItem(0, job.imageId, region.kind, region.text.trim()), job.crops[i], cfg.src, cfg.tgt, cfg.glossary, job.priorContext, montage = montage, notes = cfg.notes, ledger = ledger)
             }
             pending += i to p
         }
@@ -228,7 +236,12 @@ class BatchingTranslator @Inject constructor(
         if (lane.items.isEmpty()) lanes.remove(laneKey)
         val batch = Batch(members)
         members.forEach { it.batch = batch }
-        batch.job = scope.launch { runBatch(lane.engineId, members) }
+        // The batch runs in this translator's scope, with the page's wait ledger in its context, so a wait the engine
+        // makes on that page's behalf is counted against that page's stage and nowhere else.
+        val page = members.firstOrNull()?.ledger
+        batch.job = scope.launch(page?.let { WaitScope(it) } ?: kotlin.coroutines.EmptyCoroutineContext) {
+            runBatch(lane.engineId, members)
+        }
     }
 
     /** The caller went away: unsent items leave the lane, and a running batch with no waiter left is cancelled. */

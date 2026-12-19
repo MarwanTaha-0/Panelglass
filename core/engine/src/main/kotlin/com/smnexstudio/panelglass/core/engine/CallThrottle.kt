@@ -48,10 +48,15 @@ class CallThrottle @Inject constructor() {
             // A wait is not a slow call: it is the app holding a request back on purpose, so the stage watchdog is told
             // about it and gives that time back instead of failing the page for it.
             waiting.incrementAndGet()
+            // The work this wait belongs to, when it has a ledger: a reader's page must not be given time back because a
+            // Studio batch, in another coroutine, is waiting on the same budget.
+            val ledger = kotlin.coroutines.coroutineContext.waitLedger
+            ledger?.enter()
             onWait?.invoke(true)
             try {
                 delay(wait)
             } finally {
+                ledger?.leave()
                 waiting.decrementAndGet()
                 onWait?.invoke(false)
             }

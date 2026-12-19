@@ -29,9 +29,12 @@ object ProviderWait {
      */
     suspend fun during(waitMs: Long) {
         waiting.incrementAndGet()
+        val ledger = kotlin.coroutines.coroutineContext.waitLedger
+        ledger?.enter()
         try {
             delay(waitMs)
         } finally {
+            ledger?.leave()
             waiting.decrementAndGet()
         }
     }
