@@ -27,11 +27,20 @@ import javax.inject.Singleton
  * key's own `models.list` once per run instead of being sent (the API rejects it as "unexpected model name format").
  */
 @Singleton
+/** The path one Gemini model is addressed at: the segment in front of the id is this route's own. */
+internal const val MODEL_PATH = "models/{model}:generateContent"
+
 class GeminiEngine @Inject constructor(support: HttpEngineSupport, keys: SecureKeyStore, private val settings: SettingsRepository) : LlmEngine(support, keys) {
     override val id = EngineId.GEMINI
     override val warmUrl = "https://generativelanguage.googleapis.com/"
     /** API root; a `var` so tests can point it at a MockWebServer. */
     var baseUrl = "https://generativelanguage.googleapis.com/v1beta"
+
+    /**
+     * The path one model is addressed at on this route, with the id where it belongs. The segment in front of the id is
+     * this route's addressing and comes from here, so no other part of the app has to know it.
+     */
+    internal val modelPath: String get() = MODEL_PATH
 
     private val resolved = java.util.concurrent.ConcurrentHashMap<String, String>()
 
@@ -157,9 +166,12 @@ class GeminiEngine @Inject constructor(support: HttpEngineSupport, keys: SecureK
         return GeminiModelAdvice.ordered(sorted)
     }
 
-    /** A model as the path addresses it: the prefix is the request's to build, and one already there is not doubled. */
+    /**
+     * A model as this route's path addresses it. The segment in front of the id is this route's own, read from the path
+     * template rather than named here, and one the stored id already carries is not doubled.
+     */
     private fun addressed(model: String): String =
-        if (model.startsWith(com.smnexstudio.panelglass.core.model.MODELS_PREFIX)) model else "models/$model"
+        com.smnexstudio.panelglass.core.model.RoutePrefix.addressed(model, MODEL_PATH)
 
     private suspend fun fetchModels(apiKey: String): List<Pair<String, String>> {
         val list = support.get(id, "$baseUrl/models?pageSize=1000", mapOf("x-goog-api-key" to apiKey))
@@ -171,15 +183,14 @@ class GeminiEngine @Inject constructor(support: HttpEngineSupport, keys: SecureK
         val raw = rows.mapNotNull { m -> m.objOrEmpty()["name"]?.jsonPrimitive?.content?.trim()?.takeIf { it.isNotEmpty() } }
         // Per list, never per id: Gemini's own list puts "models/" in front of every name, so the list is read without
         // it; a name that does not carry it leaves every name as it came. The interior of an id is never edited.
-        val allPrefixed = com.smnexstudio.panelglass.core.model.listIsPrefixed(raw)
-        return parseModels(rows, allPrefixed)
+        return parseModels(rows, com.smnexstudio.panelglass.core.model.RoutePrefix.learned(raw))
     }
 
-    private fun parseModels(rows: List<JsonElement>, allPrefixed: Boolean): List<Pair<String, String>> =
+    private fun parseModels(rows: List<JsonElement>, prefix: String?): List<Pair<String, String>> =
         rows.mapNotNull { m ->
             val o = m.objOrEmpty()
             val name = o["name"]?.jsonPrimitive?.content?.trim()
-                ?.let { com.smnexstudio.panelglass.core.model.shownModelId(it, allPrefixed) }
+                ?.let { com.smnexstudio.panelglass.core.model.RoutePrefix.shown(it, prefix) }
                 ?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             val methods = runCatching { o["supportedGenerationMethods"]!!.jsonArray.map { it.jsonPrimitive.content } }.getOrNull()
             if (methods != null && "generateContent" !in methods) return@mapNotNull null

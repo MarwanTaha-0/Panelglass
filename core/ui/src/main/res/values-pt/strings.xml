@@ -116,6 +116,7 @@
     <string name="key_hint">Chave de API</string>
     <string name="key_hint_saved">Chave de API (salva · deixe em branco para manter)</string>
     <string name="key_model">Modelo</string>
+    <string name="key_model_shape_unknown">Este servidor ainda não disse qual é a forma dos seus ids de modelo, então a lista os mostra como vieram. O id em si é salvo e enviado exatamente como você digita.</string>
     <string name="key_model_not_for_chat">não serve para tradução</string>
     <string name="key_base_url">Endereço do servidor</string>
     <string name="key_base_url_hint">https://api.example.com/v1</string>

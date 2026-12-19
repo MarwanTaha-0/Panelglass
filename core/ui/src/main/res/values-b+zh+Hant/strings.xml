@@ -114,6 +114,7 @@
     <string name="key_hint">API 金鑰</string>
     <string name="key_hint_saved">API 金鑰（已儲存 · 留空則保留）</string>
     <string name="key_model">模型</string>
+    <string name="key_model_shape_unknown">此伺服器尚未給出其模型 ID 的格式，因此清單按原樣顯示；ID 本身按你輸入的原樣儲存並傳送。</string>
     <string name="key_model_not_for_chat">不適用於翻譯</string>
     <string name="key_base_url">伺服器位址</string>
     <string name="key_base_url_hint">https://api.example.com/v1</string>

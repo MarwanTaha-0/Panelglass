@@ -116,6 +116,7 @@
     <string name="key_hint">API कुंजी</string>
     <string name="key_hint_saved">API कुंजी (सेव है · बनाए रखने के लिए खाली छोड़ें)</string>
     <string name="key_model">मॉडल</string>
+    <string name="key_model_shape_unknown">इस सर्वर ने अपनी मॉडल आईडी का रूप नहीं बताया, इसलिए सूची उन्हें वैसे ही दिखाती है। आईडी वैसे ही सहेजी और भेजी जाती है जैसे आप लिखते हैं।</string>
     <string name="key_model_not_for_chat">अनुवाद के लिए नहीं</string>
     <string name="key_base_url">सर्वर का पता</string>
     <string name="key_base_url_hint">https://api.example.com/v1</string>

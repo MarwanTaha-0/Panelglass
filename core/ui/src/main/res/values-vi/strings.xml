@@ -114,6 +114,7 @@
     <string name="key_hint">Khóa API</string>
     <string name="key_hint_saved">Khóa API (đã lưu · để trống để giữ nguyên)</string>
     <string name="key_model">Mô hình</string>
+    <string name="key_model_shape_unknown">Máy chủ này chưa cho biết dạng id mô hình của nó, nên danh sách hiển thị nguyên như nhận được. Còn id thì được lưu và gửi đúng như bạn nhập.</string>
     <string name="key_model_not_for_chat">không dùng để dịch</string>
     <string name="key_base_url">Địa chỉ máy chủ</string>
     <string name="key_base_url_hint">https://api.example.com/v1</string>

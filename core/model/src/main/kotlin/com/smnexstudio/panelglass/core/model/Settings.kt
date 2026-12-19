@@ -236,6 +236,12 @@ data class Settings(
     val customThinkingCaps: Map<String, Map<String, String>> = emptyMap(),
     /** When [customThinkingCaps] was written for an entry: the facts expire rather than being trusted for ever. */
     val customThinkingCapsAt: Map<String, Long> = emptyMap(),
+    /**
+     * The addressing segment each route puts in front of its model ids, learned from that route's own list, keyed by
+     * the normalised server address. A route that has taught nothing has no entry here, and its ids are stored and sent
+     * exactly as they were typed. See [RoutePrefix].
+     */
+    val customRoutePrefixes: Map<String, String> = emptyMap(),
 ) {
     /** The Custom AI entry the app translates with: the selected one, else the head of his order. */
     fun customKeyInUse(): CustomAiEntry? =

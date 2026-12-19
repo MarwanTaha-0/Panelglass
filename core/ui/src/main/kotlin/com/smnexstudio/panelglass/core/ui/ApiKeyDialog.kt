@@ -136,7 +136,8 @@ fun StickerCard(content: @Composable () -> Unit) {
  * A model id as it is shown: the server's "models/" addressing is not part of the name, and an id saved before this
  * rule was written still carries it.
  */
-fun modelLabel(id: String): String = id.trim().removePrefix("models/")
+fun modelLabel(id: String, prefix: String? = null): String =
+    com.smnexstudio.panelglass.core.model.RoutePrefix.shown(id.trim(), prefix)
 
 /**
  * The model list as the sheet shows it: everything the server answered, filtered by what he has typed, and ordered
@@ -256,9 +257,13 @@ fun ApiKeyCard(
     contract: TranslationContract = TranslationContract.NORMAL,
     /** Called when he picks another shape. Null draws the row as a statement rather than a choice. */
     onContract: ((TranslationContract) -> Unit)? = null,
+    /** The segment this entry's server puts in front of its model ids, once it has taught us one. */
+    routePrefix: String? = null,
+    /** The last save could not learn this server's shape, so the id is stored exactly as it was typed. */
+    shapeUnknown: Boolean = false,
 ) {
     var key by remember(engine, entryKey) { mutableStateOf("") }
-    var model by remember(engine, entryKey) { mutableStateOf(modelLabel(currentModel)) }
+    var model by remember(engine, entryKey) { mutableStateOf(modelLabel(currentModel, routePrefix)) }
     // Custom AI: the provider is read from the saved address; a sheet with none saved starts on the default preset.
     val startProvider = if (currentBaseUrl.isBlank()) CustomProvider.DEFAULT else CustomProvider.of(currentBaseUrl)
     var provider by remember(engine, entryKey) { mutableStateOf(startProvider) }
@@ -348,6 +353,15 @@ fun ApiKeyCard(
                         onClick = { model = choice.id; menuOpen = false },
                     )
                 }
+            }
+            // The shape of this server's ids is not known yet, so nothing was stripped from what he typed: said here
+            // rather than left for him to notice that one server's ids look different from another's.
+            if (shapeUnknown && wantsBaseUrl) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    stringResource(R.string.key_model_shape_unknown),
+                    fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp, color = Tokens.MutedText,
+                )
             }
             // How this model is asked, when the model is not a chat model: a translation engine is sent the language pair
             // and the text, and a small model that drops the JSON shape gets numbered lines. Picked from the model's own
@@ -678,6 +692,8 @@ fun ApiKeyDialog(
     thinkingEvidence: String? = null,
     contract: TranslationContract = TranslationContract.NORMAL,
     onContract: ((TranslationContract) -> Unit)? = null,
+    routePrefix: String? = null,
+    shapeUnknown: Boolean = false,
 ) {
     StickerDialog(onDismiss) {
         ApiKeyCard(
@@ -688,6 +704,7 @@ fun ApiKeyDialog(
             autoLoadModels = autoLoadModels, testing = testing, testResult = testResult, testFailed = testFailed,
             onTest = onTest, allowThinking = allowThinking, thinkingEvidence = thinkingEvidence, thinkingControl = thinkingControl,
             contract = contract, onContract = onContract,
+            routePrefix = routePrefix, shapeUnknown = shapeUnknown,
         )
     }
 }

@@ -58,6 +58,7 @@ import com.smnexstudio.panelglass.core.model.NetworkKind
 import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.CustomEndpoint
+import com.smnexstudio.panelglass.core.model.RoutePrefix
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.QwenBackend
@@ -76,6 +77,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.smnexstudio.panelglass.core.data.export.ExportFolders
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -89,6 +91,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import com.smnexstudio.panelglass.core.ui.uiName
 import javax.inject.Inject
 
@@ -239,6 +242,9 @@ data class ModelChoices(
     val models: List<ModelChoice> = emptyList(),
     val error: String? = null,
 )
+
+/** How long a save waits for the route to teach its shape before it keeps the id exactly as typed. */
+private const val PREFIX_FETCH_MS = 4_000L
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -1069,10 +1075,20 @@ class SettingsViewModel @Inject constructor(
             val id = entryId ?: CustomAiEntry.nextId(s.customKeys)
             if (entryId == null && s.customKeys.size >= CustomAiEntry.MAX) return@launch
             val existing = s.customKeys.firstOrNull { it.id == id }
+            // What this server addresses its models with, if it has told us: the id is stored in the form the route
+            // actually takes, so stored, shown and sent are one value. A route that has taught nothing yet is asked
+            // once, here, and the save goes ahead whatever the answer.
+            val typed = model?.trim().orEmpty()
+            val prefix = s.customRoutePrefixes[address] ?: learnRoutePrefix(address, id)
+            // A compatible route has no path template of its own to put a segment back, so the id is stored exactly as
+            // he typed it: stripping one here would change which model is called. The learned segment is used for the
+            // list's display only, where hiding it costs nothing.
+            val stored = if (typed.isEmpty()) typed else RoutePrefix.wireBase(typed, prefix, routeTemplate = null)
+            _modelShapeUnknown.value = typed.isNotEmpty() && prefix == null
             // A new key takes the next number past the highest, and an edited one keeps the number it had: only a delete
             // ever rewrites a number.
             val entry = CustomAiEntry(
-                id, address, model?.trim().orEmpty(), existing?.number ?: CustomAiEntry.nextNumber(s.customKeys),
+                id, address, stored, existing?.number ?: CustomAiEntry.nextNumber(s.customKeys),
                 allowThinking = allowThinking,
             )
             val list = if (entryId == null) {
@@ -1084,6 +1100,30 @@ class SettingsViewModel @Inject constructor(
             if (key != null) registry.setCustomKey(id, key)
             if (completesSelection) repo.setEngine(needsKeyTarget, EngineId.CUSTOM)
         }
+    }
+
+    /**
+     * Whether the last save could not learn the route's shape, so the id was kept exactly as he typed it. The field says
+     * so instead of leaving him to wonder why one server's ids look different from another's.
+     */
+    private val _modelShapeUnknown = MutableStateFlow(false)
+    val modelShapeUnknown: StateFlow<Boolean> = _modelShapeUnknown.asStateFlow()
+
+    /**
+     * Asks the route once what it addresses its models with, and keeps the answer.
+     *
+     * The fetch is bounded and never fatal: no key, no connection, a server that does not answer - each of them is the
+     * same answer, that the shape is not known yet, and the save goes ahead with the id as typed. It is a list read,
+     * not a translation, so it is not a request the per-minute budget counts.
+     */
+    private suspend fun learnRoutePrefix(route: String, entryId: String): String? {
+        val entry = settings.value.customKeys.firstOrNull { it.id == entryId && it.baseUrl == route } ?: return null
+        val key = runCatching { registry.customKey(entryId) }.getOrNull() ?: return null
+        val prefix = withTimeoutOrNull(PREFIX_FETCH_MS) {
+            runCatching { custom.routePrefix(entry, key) }.getOrNull()
+        } ?: return null
+        repo.setCustomRoutePrefix(route, prefix)
+        return prefix
     }
 
     /**

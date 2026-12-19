@@ -114,6 +114,7 @@
     <string name="key_hint">API キー</string>
     <string name="key_hint_saved">API キー（保存済み · 空欄のままで維持）</string>
     <string name="key_model">モデル</string>
+    <string name="key_model_shape_unknown">このサーバーはモデル ID の形式をまだ示していないため、一覧はそのまま表示します。ID 自体は入力したとおりに保存・送信します。</string>
     <string name="key_model_not_for_chat">翻訳には使えません</string>
     <string name="key_base_url">サーバーのアドレス</string>
     <string name="key_base_url_hint">https://api.example.com/v1</string>

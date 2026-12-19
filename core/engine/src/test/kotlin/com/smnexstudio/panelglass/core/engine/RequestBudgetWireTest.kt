@@ -91,6 +91,27 @@ class RequestBudgetWireTest {
     }
 
     /**
+     * Learning a route's shape is a list read, not a translation: it must not spend the per-minute budget he set for
+     * requests to the model.
+     */
+    @Test
+    fun learningARoutesShapeIsAListReadAndSpendsNoBudget() = runBlocking {
+        server.enqueue(MockResponse().setBody("""{"data":[{"id":"models/alpha"},{"id":"models/beta"}]}"""))
+        val ds = MemoryDataStore()
+        val keys = testKeyStore(ds)
+        val settings = testSettings(ds)
+        val counted = AtomicInteger()
+        val engine = CustomOpenAiEngine(support(counted, null), keys, settings).apply { allowHttpForTests = true }
+        val entry = CustomAiEntry("c1", server.url("/v1").toString(), "alpha", 1)
+
+        val learned = engine.routePrefix(entry, "k")
+
+        assertEquals("models/", learned)
+        assertEquals(0, counted.get(), "the list read was charged to the per-minute budget")
+        assertEquals(1, server.requestCount)
+    }
+
+    /**
      * The case the change is for: a page whose model fails the JSON contract walks to the numbered list, which is a
      * probe plus the page itself. Three requests reach the provider, so three units are spent, not one.
      */

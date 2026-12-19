@@ -266,6 +266,7 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
             entry?.id, entry?.model, entry?.thinkingMode, entry?.thinkingRefused,
         ) { value = vm.thinkingControlFor(entry) }
         val cached = entry?.id?.let { s.customModels[it] }.orEmpty()
+        val shapeUnknown by vm.modelShapeUnknown.collectAsStateWithLifecycle()
         ApiKeyDialog(
             engine = EngineId.CUSTOM,
             hasKey = entry != null && entry.id in keyed,
@@ -295,6 +296,10 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
             testResult = tested?.line { context.getString(UiR.string.key_test_ok, it) },
             testFailed = tested?.error != null,
             onTest = entry?.let { e -> { typed, model -> vm.testCustomEntry(e.id, typed, model) } },
+            // What this entry's server addresses its models with, once it has told us, and whether the last save
+            // could not find out.
+            routePrefix = entry?.baseUrl?.let { s.customRoutePrefixes[it] },
+            shapeUnknown = shapeUnknown,
         )
     }
     if (sheets.customOrder) CustomOrderSheet(vm, s, onDismiss = { sheets.customOrder = false })

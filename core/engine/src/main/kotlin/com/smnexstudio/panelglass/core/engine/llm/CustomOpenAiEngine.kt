@@ -7,8 +7,7 @@ import com.smnexstudio.panelglass.core.model.ModelChoice
 import com.smnexstudio.panelglass.core.model.PairSeparator
 import com.smnexstudio.panelglass.core.model.TranslationContract
 import com.smnexstudio.panelglass.core.model.TranslationGuard
-import com.smnexstudio.panelglass.core.model.listIsPrefixed
-import com.smnexstudio.panelglass.core.model.shownModelId
+import com.smnexstudio.panelglass.core.model.RoutePrefix
 import com.smnexstudio.panelglass.core.model.CustomEndpoint
 import com.smnexstudio.panelglass.core.model.CustomProvider
 import com.smnexstudio.panelglass.core.model.EngineException
@@ -67,6 +66,18 @@ class CustomOpenAiEngine @Inject constructor(
      */
     var allowHttpForTests: Boolean = false
 
+    /**
+     * The model one attempt is sent with, when the provider refused the stored id on a route that taught us its
+     * addressing segment. It lives in the coroutine context, so one fallback attempt cannot leak into another call.
+     */
+    private class ModelOverride(val id: String) : kotlin.coroutines.AbstractCoroutineContextElement(ModelOverride) {
+        companion object Key : kotlin.coroutines.CoroutineContext.Key<ModelOverride>
+    }
+
+    /** The model a call uses: the entry's own, unless this attempt is the one fallback after a refusal. */
+    private suspend fun modelOf(entry: CustomAiEntry?): String =
+        kotlin.coroutines.coroutineContext[ModelOverride]?.id ?: entry?.model ?: settings.current().modelFor(id)
+
     /** The normalized base address from Settings, or null when the user has not set a usable one. */
     private fun baseUrl(s: Settings): String? = CustomEndpoint.normalize(s.customBaseUrl, allowHttpForTests)
 
@@ -80,6 +91,38 @@ class CustomOpenAiEngine @Inject constructor(
      */
     override suspend fun translate(req: TranslateRequest): List<TranslatedItem> {
         if (req.items.isEmpty()) return emptyList()
+        // The id he stored, or the one the provider listed, is always what is asked first. Only a provider that has
+        // refused that exact string is answered with the base form once, and only where that cannot mean another model.
+        return try {
+            translateLadder(req)
+        } catch (e: EngineException) {
+            val fallback = baseModelAfterRefusal(e) ?: throw e
+            kotlinx.coroutines.withContext(ModelOverride(fallback)) { translateLadder(req) }
+        }
+    }
+
+    /**
+     * The base form of the stored id, when the provider has just refused that exact id on a route that taught us its
+     * addressing segment - or null, and then the refusal stands as it came.
+     *
+     * One request, once: the stored id is not rewritten, and the answer is not remembered. The bare id is not used when
+     * the route lists it as a model of its own: there the two forms are two models, and swapping one for the other
+     * would be a change he never asked for, made on a failing path.
+     */
+    private suspend fun baseModelAfterRefusal(e: EngineException): String? {
+        val refused = e.failure as? EngineFailure.Unavailable ?: return null
+        if (!refused.reason.startsWith("HTTP 400")) return null
+        val s = settings.current()
+        val entry = s.customKeyInUse() ?: return null
+        val prefix = s.customRoutePrefixes[entry.baseUrl] ?: return null
+        if (entry.model.length <= prefix.length || !entry.model.startsWith(prefix)) return null
+        val base = entry.model.removePrefix(prefix)
+        // A model the route lists under that bare name is a different model, not the same one addressed differently.
+        if (s.customModels[entry.id].orEmpty().any { it == base || it == prefix + base }) return null
+        return base
+    }
+
+    private suspend fun translateLadder(req: TranslateRequest): List<TranslatedItem> {
         // The shape the model is asked in. The family table answers for a model it knows; a model it does not know starts
         // on the JSON contract.
         val entryNow = settings.current().customKeyInUse()
@@ -155,7 +198,7 @@ class CustomOpenAiEngine @Inject constructor(
         return CustomKeyRing(settings, keys).withKey(id) { entry, key ->
             translateOnce(
                 req,
-                Credential(key, entry.baseUrl, entry.model, entry.allowThinking, entry.id, entry.thinkingMode, entry.contract),
+                Credential(key, entry.baseUrl, modelOf(entry), entry.allowThinking, entry.id, entry.thinkingMode, entry.contract),
             ).also { items -> judge(req, items) }
         }
     }
@@ -200,7 +243,7 @@ class CustomOpenAiEngine @Inject constructor(
                 // as it was read.
                 val system = "${req.src.code}-${req.tgt.code}"
                 val entryNow = settings.current().customKeyInUse()
-                val model = entryNow?.model ?: settings.current().modelFor(id)
+                val model = modelOf(entryNow)
                 // A marker found on an older ladder is not used: the ladder changed, and it would otherwise win over the
                 // new default for ever. A marker found on this ladder is used as it is, with nothing probed again.
                 val stored = PairSeparator.decode(entryNow?.pairSeparator)
@@ -299,7 +342,7 @@ class CustomOpenAiEngine @Inject constructor(
         val base = CustomEndpoint.normalize(entry?.baseUrl ?: settings.current().customBaseUrl, allowHttpForTests)
             ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
         val key = keys.getCustom(entry?.id.orEmpty()) ?: throw EngineException(EngineFailure.Unavailable(id, "No key"))
-        val model = entry?.model ?: settings.current().modelFor(id)
+        val model = modelOf(entry)
         val body = buildJsonObject {
             put("model", s(model))
             put("max_tokens", n(maxTokens))
@@ -348,6 +391,30 @@ class CustomOpenAiEngine @Inject constructor(
      * which is a reason to keep typing the id by hand, not an error to hide. The list is sorted and capped so a server
      * with hundreds of models still gives a usable dropdown, and nothing about the request or the reply is logged.
      */
+    /**
+     * The addressing segment this entry's server puts in front of its model ids, read from its own list and nothing else.
+     *
+     * This is the one place a route teaches its shape. Null when the list cannot be read or teaches nothing - a mixed
+     * list, a list of bare ids - and nothing is guessed in that case: the id he typed is kept exactly as it is. The call
+     * is a list read, not a translation, so it is not a request the per-minute budget counts.
+     */
+    suspend fun routePrefix(entry: CustomAiEntry, key: String): String? {
+        val base = CustomEndpoint.normalize(entry.baseUrl, allowHttpForTests) ?: return null
+        val anthropic = isAnthropic(base)
+        val reply = runCatching {
+            support.get(
+                id, base.trimEnd('/') + "/models",
+                if (anthropic) anthropicHeaders(key) + ("Accept" to "application/json")
+                else mapOf("Authorization" to "Bearer $key", "Accept" to "application/json"),
+            )
+        }.getOrNull() ?: return null
+        val data = reply.at("data") as? JsonArray ?: return null
+        val ids = data.mapNotNull { row ->
+            row.at("id")?.asString()?.trim()?.takeIf { it.isNotEmpty() }
+        }
+        return RoutePrefix.learned(ids)
+    }
+
     suspend fun listModels(entry: CustomAiEntry, key: String): List<ModelChoice> {
         val base = CustomEndpoint.normalize(entry.baseUrl, allowHttpForTests)
             ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
@@ -371,9 +438,9 @@ class CustomOpenAiEngine @Inject constructor(
         // without it writes nothing, so every rule stays exactly as it was.
         val caps = rows.mapNotNull { (modelId, row) -> capabilityOf(row, anthropic)?.let { modelId to it } }.toMap()
         runCatching { settings.setCustomThinkingCaps(entry.id, caps) }
-        val allPrefixed = listIsPrefixed(rows.map { it.first })
+        val prefix = RoutePrefix.learned(rows.map { it.first })
         return rows.mapNotNull { (id, row) ->
-            val shown = shownModelId(id, allPrefixed)
+            val shown = RoutePrefix.shown(id, prefix)
             ModelChoice(shown, shown, if (anthropic) true else chatVerdict(row))
         }.distinctBy { it.id }.sortedBy { it.id }.take(MAX_LISTED)
     }

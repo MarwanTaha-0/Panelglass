@@ -116,6 +116,7 @@
     <string name="key_hint">API-Schlüssel</string>
     <string name="key_hint_saved">API-Schlüssel (gespeichert · leer lassen, um ihn zu behalten)</string>
     <string name="key_model">Modell</string>
+    <string name="key_model_shape_unknown">Dieser Server hat die Form seiner Modell-IDs noch nicht verraten, deshalb zeigt die Liste sie wie gegeben. Die ID selbst wird genau so gespeichert und gesendet, wie du sie eingibst.</string>
     <string name="key_model_not_for_chat">nicht zum Übersetzen</string>
     <string name="key_base_url">Serveradresse</string>
     <string name="key_base_url_hint">https://api.example.com/v1</string>

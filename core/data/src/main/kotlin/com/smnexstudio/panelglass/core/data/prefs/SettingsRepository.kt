@@ -230,6 +230,8 @@ class SettingsRepository @Inject constructor(
         val customKeys = reg(stringPreferencesKey("customKeys"))
         val customModelLists = reg(stringPreferencesKey("customModelLists"))
         /** What each entry's model list said about thinking, per model id, and when it was read. */
+        /** The addressing segment each route puts in front of its model ids, keyed by the normalised address. */
+        val customRoutePrefixes = reg(stringPreferencesKey("customRoutePrefixes"))
         val customThinkingCaps = reg(stringPreferencesKey("customThinkingCaps"))
         val customThinkingCapsAt = reg(stringPreferencesKey("customThinkingCapsAt"))
         /** Which entry the app translates with; absent means the head of the order. */
@@ -311,6 +313,7 @@ class SettingsRepository @Inject constructor(
             customKeys = customKeysOf(p[K.customKeys]),
             customModels = customModelsOf(p[K.customModelLists]),
             customThinkingCaps = customThinkingCapsOf(p[K.customThinkingCaps]),
+            customRoutePrefixes = customRoutePrefixesOf(p[K.customRoutePrefixes]),
             customThinkingCapsAt = customThinkingCapsAtOf(p[K.customThinkingCapsAt]),
             customSelectedId = p[K.customSelectedId]?.takeIf { it.isNotBlank() },
             autoSwitchCustomKeys = p[K.autoSwitchCustom] ?: d.autoSwitchCustomKeys,
@@ -322,6 +325,37 @@ class SettingsRepository @Inject constructor(
      * not take the app down, and the engine falls back to the single address an older version left behind.
      */
     /** The last model list each entry answered with; a value this version cannot read is no list, never a crash. */
+    private fun customRoutePrefixesOf(raw: String?): Map<String, String> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching { customThinkingCapsJson.decodeFromString<Map<String, String>>(raw) }.getOrDefault(emptyMap())
+    }
+
+    /**
+     * Keeps the addressing segment a route taught us, and - the first time that route teaches one - rewrites the ids
+     * already saved for that route into their base form, so stored, displayed and sent agree from then on.
+     *
+     * A route that taught nothing never reaches here, and an entry saved for a different address is not touched: the
+     * shape is a fact about one route, not about the app.
+     */
+    suspend fun setCustomRoutePrefix(route: String, prefix: String, routeTemplate: String? = null) {
+        if (route.isBlank() || prefix.isBlank()) return
+        // Ids already saved are rewritten only where the route's own template puts the segment back, so a rewrite can
+        // never change which model is called. A compatible route has no template and keeps every id as it was.
+        val rewrite = routeTemplate != null && com.smnexstudio.panelglass.core.model.RoutePrefix.fromTemplate(routeTemplate) == prefix
+        dataStore.edit { p ->
+            val all = customRoutePrefixesOf(p[K.customRoutePrefixes]).toMutableMap()
+            if (all[route] == prefix) return@edit
+            all[route] = prefix
+            p[K.customRoutePrefixes] = customThinkingCapsJson.encodeToString(all)
+            if (!rewrite) return@edit
+            val list = customKeysOf(p[K.customKeys])
+            val base = list.map { entry ->
+                if (entry.baseUrl == route) entry.copy(model = com.smnexstudio.panelglass.core.model.RoutePrefix.base(entry.model, prefix)) else entry
+            }
+            if (base != list) p[K.customKeys] = customKeysJson.encodeToString(base)
+        }
+    }
+
     private fun customThinkingCapsOf(raw: String?): Map<String, Map<String, String>> {
         if (raw.isNullOrBlank()) return emptyMap()
         return runCatching { customThinkingCapsJson.decodeFromString<Map<String, Map<String, String>>>(raw) }.getOrDefault(emptyMap())
@@ -1328,6 +1362,7 @@ class SettingsRepository @Inject constructor(
             "engineId" to "the one engine the app had before it was split in two; read only while the reader's and the batch's choice are unset, then migrated into them",
             "bubbleFont" to "the font name from before the Studio's fonts; read only while the reader's font is unset, and it names a font this phone has",
             "prefetchChecks" to "what this phone's pages answered when they were checked for prepare-ahead: evidence, not a preference",
+            "customRoutePrefixes" to "the addressing segment each server puts in front of its model ids: learned from that server's own list and cheap to learn again, so a file from another phone must not carry one",
             "customModelLists" to "the last model list each of his own Custom AI servers answered with: a cache the sheet opens on, fetched again on demand and never a source of truth",
             "customThinkingCaps" to "what those model lists said about turning thinking off, per model: read from the same reply as the list, expired after a week, and never a source of truth",
             "customThinkingCapsAt" to "when those facts were read, so they can expire; bookkeeping",
