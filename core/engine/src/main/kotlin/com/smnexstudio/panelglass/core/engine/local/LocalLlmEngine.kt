@@ -351,7 +351,8 @@ object LocalPrompt {
      */
     fun system(req: TranslateRequest): String = buildString {
         val tgt = req.tgt.displayName
-        append("Translate manga text from ").append(req.src.displayName).append(" to ").append(tgt).append(".\n")
+        if (req.sourceAgnostic) append("Translate manga text into ").append(tgt).append(".\n")
+        else append("Translate manga text from ").append(req.src.displayName).append(" to ").append(tgt).append(".\n")
         append("Each input line is `number: text`. Reply with every line translated as `number: translation`, ")
         append("same numbers, one per line, nothing else.\n")
         append("Dialogue: short natural ").append(tgt).append(" that fits a speech bubble. ")
@@ -445,7 +446,8 @@ object LocalPrompt {
         val glossary = if (req.glossary.isEmpty()) "" else PromptParts.glossaryInline(req.glossary, listOf(item.text)).let { if (it.isBlank()) "" else "\nGlossary: " + it }
         val notes = if (req.notes.isBlank()) "" else "\nReader's notes: " + req.notes.trim()
         return chat(
-            "You translate ${req.src.displayName} to ${req.tgt.displayName}. $kindHint Reply with only the translation, nothing else.$glossary$notes",
+            (if (req.sourceAgnostic) "You translate text into ${req.tgt.displayName}." else "You translate ${req.src.displayName} to ${req.tgt.displayName}.") +
+                " $kindHint Reply with only the translation, nothing else.$glossary$notes",
             item.text,
         )
     }

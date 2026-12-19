@@ -134,6 +134,54 @@ class ChapterSaverTest {
         assertEquals("the marker is there once", 1, Regex("<pg:Panelglass").findAll(written).count())
     }
 
+    /**
+     * The description is translated once per series and reused: a chapter file the app wrote earlier, carrying a
+     * Summary in the target language, is what the next chapter's file gets. No engine is involved in the save at all.
+     */
+    @Test
+    fun aTranslatedSummaryInTheAppOwnOutputIsReusedForTheNextChapter() = runBlocking<Unit> {
+        val id = chapter(2)
+        // What an earlier save of this series left behind: an app-written chapter folder with a translated Summary.
+        val earlier = File(mihon, "local/M/Ch 000").apply { mkdirs() }
+        File(earlier, "ComicInfo.xml").writeText(
+            "<ComicInfo><Series>M</Series><Summary>A translated blurb.</Summary>" +
+                "<pg:Panelglass xmlns:pg=\"${ComicInfoXml.MARKER_NS}\">translated-by-panelglass</pg:Panelglass></ComicInfo>",
+        )
+        val source = "<ComicInfo><Series>M</Series><Summary>An English blurb.</Summary></ComicInfo>"
+        val tree = FakeSourceTree().folder("local/M/Ch001").text("local/M/Ch001/ComicInfo.xml", source)
+        val saver = ChapterSaver(
+            repo, settings, SaveDestination(targets), FakeComposer { page -> page.file.substringAfterLast('/') }, MihonScan(tree),
+        )
+        val saved = saver.save(id, sourceChapter = "content://mihon/local/M/Ch001")
+        assertTrue("$saved", saved is ChapterSave.Saved)
+        val written = File(mihon, "local/M").walkTopDown()
+            .first { it.isFile && it.name == "ComicInfo.xml" && it.parentFile.name.startsWith("Ch") && it.parentFile.name != "Ch 000" }
+            .readText()
+        assertTrue("the reused Summary is in the chapter file:\n$written", "<Summary>A translated blurb.</Summary>" in written)
+        assertFalse("the source's own Summary is not", "<Summary>An English blurb.</Summary>" in written)
+        assertFalse("and nothing extra is added to say so", "pg:SummaryLang" in written)
+    }
+
+    /**
+     * A series whose pages are already in the language it is being translated into: the source's description is the
+     * right one, and the save neither asks for a translation nor replaces it with a reuse from elsewhere.
+     */
+    @Test
+    fun aSeriesAlreadyInItsTargetLanguageKeepsItsOwnDescription() = runBlocking<Unit> {
+        val id = chapter(2)
+        repo.getChapter(id)?.let { repo.updateChapter(it.copy(language = Lang.JA)) }
+        val source = "<ComicInfo><Series>M</Series><Summary>日本語のあらすじ。</Summary></ComicInfo>"
+        val tree = FakeSourceTree().folder("local/M/Ch001").text("local/M/Ch001/ComicInfo.xml", source)
+        val saver = ChapterSaver(
+            repo, settings, SaveDestination(targets), FakeComposer { page -> page.file.substringAfterLast('/') }, MihonScan(tree),
+        )
+        val saved = saver.save(id, sourceChapter = "content://mihon/local/M/Ch001")
+        assertTrue("$saved", saved is ChapterSave.Saved)
+        val written = File(mihon, "local/M").walkTopDown()
+            .first { it.isFile && it.name == "ComicInfo.xml" && it.parentFile.name.startsWith("Ch") }.readText()
+        assertTrue("the source's own description is kept:\n$written", "<Summary>日本語のあらすじ。</Summary>" in written)
+    }
+
     @Test
     fun theArchiveShapeWritesOneFileBesideTheSeries() = runBlocking<Unit> {
         val id = chapter(2, format = SaveFormat.CBZ)

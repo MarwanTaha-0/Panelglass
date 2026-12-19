@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.feature.studio.source
 import android.net.Uri
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.model.ComicInfo
 import com.smnexstudio.panelglass.core.model.SaveFailure
 import com.smnexstudio.panelglass.core.model.SaveFormat
 import com.smnexstudio.panelglass.feature.studio.StorageSpace
@@ -74,6 +75,13 @@ interface ChapterWriter {
     ): ChapterSave
 
     /**
+     * Translates the series' description once, when the app has no translated one yet, so the save that follows reuses
+     * it. Called before a chapter is written; a batch with no save folder, a series already in its target language, or
+     * a series with no description does nothing and spends no call.
+     */
+    suspend fun prepareSummary(chapterId: Long, sourceChapter: String?, sourceSeries: String?) = Unit
+
+    /**
      * Takes back a chapter this batch wrote, given the entry it recorded; false when it could not, so the batch can
      * leave that chapter as it stands rather than claim it is gone. The default writes nothing, so a batch with no save
      * folder has nothing to take back.
@@ -119,7 +127,13 @@ class ChapterSaver @Inject constructor(
     private val destination: SaveDestination,
     private val composer: PageComposer,
     private val scan: MihonScan,
+    /** The one call a series' description costs, made before the save that reuses it. */
+    private val summaries: SummaryTranslator? = null,
 ) : ChapterWriter {
+
+    override suspend fun prepareSummary(chapterId: Long, sourceChapter: String?, sourceSeries: String?) {
+        runCatching { summaries?.prepare(chapterId, sourceChapter, sourceSeries) }
+    }
 
     override suspend fun save(
         chapterId: Long,
@@ -183,9 +197,21 @@ class ChapterSaver @Inject constructor(
         // the genre, the source page, the namespaced elements - and only what translating made wrong is changed. A real
         // Mihon chapter file has no LanguageISO and no PageCount at all, so both are added; a file that already says a
         // page count is corrected only when it disagrees. A source with no such file gets the four fields, as before.
-        val chapterInfo = sourceChapter
-            ?.let { runCatching { scan.chapterInfoXml(it) }.getOrNull() }
-            ?.let { ComicInfoXml.withMarker(ComicInfoXml.withPageCount(ComicInfoXml.withLanguage(it, lang.code), pages.size)) }
+        // The description is a property of the series: a translated one the app already has is reused as it is, and
+        // nothing is translated here - the save path holds no engine, and a chapter is not the place to spend a call.
+        val sourceInfo = sourceChapter?.let { runCatching { scan.chapterInfoXml(it) }.getOrNull() }
+        // The source's own words, so a description already in this language can be told from a rewritten one.
+        val sourceSummary = sourceInfo?.let { ComicInfo.parse(it).summary }
+        // A series translated into the language it is already in needs nothing: the source's own description is the
+        // right one, and asking for a translation of it would spend a call to get the same words back.
+        val sameLanguage = manga.srcLang == lang
+        val translatedSummary = if (sameLanguage) sourceSummary else (ready as? SaveDestination.Ready.Ok)
+            ?.let { runCatching { it.save.translatedSummary(seriesName, lang, sourceSummary) }.getOrNull() }
+        val chapterInfo = sourceInfo
+            ?.let {
+                val withSummary = translatedSummary?.let { s -> SummaryReuse.withSummary(it, s) } ?: it
+                ComicInfoXml.withMarker(ComicInfoXml.withPageCount(ComicInfoXml.withLanguage(withSummary, lang.code), pages.size))
+            }
             ?.toByteArray(Charsets.UTF_8)
         // The page is drawn into the destination as it is written: a batch holds one page in memory, never a chapter.
         val body: suspend (Int, OutputStream) -> Unit = { index, out ->

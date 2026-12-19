@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.feature.studio.source
 import com.smnexstudio.panelglass.core.model.ChapterNumber
 import com.smnexstudio.panelglass.core.model.ComicInfo
 import com.smnexstudio.panelglass.core.model.FolderName
+import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.feature.studio.export.ExportNames
 import com.smnexstudio.panelglass.feature.studio.export.ExportTarget
 import kotlinx.coroutines.CancellationException
@@ -487,6 +488,54 @@ class LocalSave(private val target: ExportTarget) {
         val entry = runCatching { target.list(dir) }.getOrDefault(emptyList())
             .firstOrNull { !it.isDir && it.name.equals(COMIC_INFO, ignoreCase = true) } ?: return null
         return target.read(dir, entry.name)?.toString(Charsets.UTF_8)
+    }
+
+    /**
+     * The translated Summary this series already has in the app's own output, or null when it has none.
+     *
+     * Read from the files the app wrote itself: the series' ComicInfo.xml, then the chapter folders beside it. A file the
+     * app did not write is never a source, and neither is a Summary the app copied rather than translated - [SummaryReuse]
+     * answers both questions from the file itself. Archives are not opened here: reuse is a saving, not a reason to
+     * unpack a chapter, and the series file or a folder chapter answers it when either exists.
+     */
+    suspend fun translatedSummary(series: String, tgt: Lang, sourceSummary: String? = null): String? = withContext(Dispatchers.IO) {
+        // Read-only, and deliberately so: [seriesFolder] creates the folder when it is missing, and a save that finds a
+        // folder it made itself a moment earlier takes it for one that was already there - which is exactly what stops
+        // the gallery hiding and the marker being written. Looking for a description must not change the library.
+        val local = local()
+        val dir = runCatching { target.list(local) }.getOrDefault(emptyList())
+            .firstOrNull { it.isDir && FolderName.key(it.name) == FolderName.key(series) }?.id
+            ?: return@withContext null
+        val own = runCatching { target.list(dir) }.getOrDefault(emptyList())
+        own.firstOrNull { !it.isDir && it.name.equals(COMIC_INFO, ignoreCase = true) }
+            ?.let { target.read(dir, it.name)?.toString(Charsets.UTF_8) }
+            ?.let { SummaryReuse.translated(it, tgt, sourceSummary) }
+            ?.let { return@withContext it }
+        for (child in own.filter { it.isDir }) {
+            val info = runCatching { target.list(child.id) }.getOrDefault(emptyList())
+                .firstOrNull { !it.isDir && it.name.equals(COMIC_INFO, ignoreCase = true) } ?: continue
+            val xml = target.read(child.id, info.name)?.toString(Charsets.UTF_8) ?: continue
+            SummaryReuse.translated(xml, tgt, sourceSummary)?.let { return@withContext it }
+        }
+        null
+    }
+
+    /**
+     * Puts [summary] into the series' ComicInfo.xml, and only when that file is the app's own: a file the user or Mihon
+     * wrote is never touched, and a series with no file at all gets none - the chapter's own file carries the
+     * description instead, and the next save finds it there.
+     */
+    suspend fun writeSummary(series: String, summary: String): Boolean = withContext(Dispatchers.IO) {
+        val local = local()
+        val dir = runCatching { target.list(local) }.getOrDefault(emptyList())
+            .firstOrNull { it.isDir && FolderName.key(it.name) == FolderName.key(series) }?.id ?: return@withContext false
+        val own = runCatching { target.list(dir) }.getOrDefault(emptyList())
+            .firstOrNull { !it.isDir && it.name.equals(COMIC_INFO, ignoreCase = true) } ?: return@withContext false
+        val xml = target.read(dir, own.name)?.toString(Charsets.UTF_8) ?: return@withContext false
+        if (!ComicInfoXml.isMarked(xml)) return@withContext false
+        val updated = SummaryReuse.withSummary(xml, summary)
+        runCatching { target.write(dir, own.name, "text/xml") { it.write(updated.toByteArray(Charsets.UTF_8)) } }
+        true
     }
 
     /** Whether the library already holds a folder with this name, matched the way a series folder is matched. */

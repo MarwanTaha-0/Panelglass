@@ -122,6 +122,14 @@ class TranslateRequest(
      * page text they are followed. Machine translation (ML Kit) has no prompt and ignores them.
      */
     val notes: String = "",
+    /**
+     * True when the text being translated is not known to be in [src]: a series description is often written in
+     * English while the pages are Korean, so telling a model it is reading Korean is telling it something false.
+     *
+     * A prompt built for such a request asks for the target language and names no source. Routes that need an explicit
+     * pair cannot honour it and must resolve their own source; they are never handed this as a hint.
+     */
+    val sourceAgnostic: Boolean = false,
 ) {
     /** Subset request for retries/fallbacks. The montage is dropped: its cell numbering would no longer match. */
     fun withItems(subset: List<RegionItem>): TranslateRequest {

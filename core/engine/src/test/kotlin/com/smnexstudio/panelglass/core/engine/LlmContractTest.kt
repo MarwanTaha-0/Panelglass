@@ -48,6 +48,23 @@ class LlmContractTest {
         assertTrue(e.failure is EngineFailure.Malformed)
     }
 
+    /**
+     * A series description is often written in English beside Korean pages. A request that says so must not tell the
+     * model what language it is reading: it asks for the target and names no source.
+     */
+    @Test
+    fun aSourceAgnosticRequestNamesNoSourceLanguage() {
+        val items = listOf(RegionItem(0, "img1", RegionKind.ENCLOSED, "A blurb about the series."))
+        val agnostic = LlmContract.systemPrompt(TranslateRequest(items, Lang.KO, Lang.AR, sourceAgnostic = true))
+        assertTrue(agnostic.contains(Lang.AR.displayName), "it asks for the target")
+        assertFalse(agnostic.contains(Lang.KO.displayName), "it names no source")
+        assertFalse(agnostic.contains("text from "), agnostic)
+        // The ordinary request is unchanged: a page really is in the source language.
+        val plain = LlmContract.systemPrompt(TranslateRequest(items, Lang.KO, Lang.AR))
+        assertTrue(plain.contains(" from "))
+        assertTrue(plain.contains(Lang.KO.displayName))
+    }
+
     @Test
     fun promptCarriesTheMontageExplanationAndThePageCarriesItsTerms() {
         val items = listOf(RegionItem(0, "img1", RegionKind.ENCLOSED, "ルフィはどこ"))

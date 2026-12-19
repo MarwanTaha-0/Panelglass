@@ -57,8 +57,15 @@ object LlmContract {
     private val lenient = Json { ignoreUnknownKeys = true; isLenient = true }
 
     fun systemPrompt(req: TranslateRequest): String = buildString {
-        append("You translate comic (manga/manhwa/manhua) text from ")
-        append(req.src.displayName).append(" to ").append(req.tgt.displayName).append(".\n")
+        if (req.sourceAgnostic) {
+            // The text may not be in the request's source language at all (a series description written in English
+            // beside Korean pages): say what to translate into, and nothing about what it is reading.
+            append("You translate comic (manga/manhwa/manhua) text into ")
+            append(req.tgt.displayName).append(".\n")
+        } else {
+            append("You translate comic (manga/manhwa/manhua) text from ")
+            append(req.src.displayName).append(" to ").append(req.tgt.displayName).append(".\n")
+        }
         append("Input: a JSON array of objects {i, imageId, kind, text}. Items with the same imageId come from the same page, in reading order.\n")
         // The compact form: the id is the key, so nothing is spent on repeating a key name per bubble. It parses as
         // strictly as the array did - every requested id, exactly once, nothing invented - and the array is still
@@ -99,7 +106,8 @@ object LlmContract {
             append("text region from the page. Read all the lettering in the crop yourself")
             if (req.src == Lang.JA || req.src.code.startsWith("zh")) append(" (vertical text is read in columns, top to bottom, right to left)")
             append(", then translate it. For those items reply [\"source\",\"translation\"]: source is exactly the text you read in the ")
-            append(req.src.displayName).append(" original, translation is its rendering. Their kind is a guess from the region's shape: ")
+            append(if (req.sourceAgnostic) "the original" else req.src.displayName + " original")
+            append(", translation is its rendering. Their kind is a guess from the region's shape: ")
             append("if the crop is a sound effect, translate it as one. If a crop has no legible text, reply with an empty source and text.\n")
         }
     }
