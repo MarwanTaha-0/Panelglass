@@ -310,6 +310,8 @@
     <string name="studio_status_completed">Đã hoàn thành</string>
     <string name="studio_status_hiatus">Tạm ngưng</string>
     <string name="studio_status_cancelled">Đã hủy</string>
+    <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
+    <string name="studio_chapter_stopped">Đã dừng</string>
     <string name="studio_field_number">Số chương</string>
     <string name="studio_field_volume">Tập</string>
     <string name="studio_field_chapter_title">Tên chương</string>

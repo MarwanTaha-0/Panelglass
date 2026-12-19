@@ -310,6 +310,8 @@
     <string name="studio_status_completed">Tamat</string>
     <string name="studio_status_hiatus">Hiatus</string>
     <string name="studio_status_cancelled">Dihentikan</string>
+    <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
+    <string name="studio_chapter_stopped">Dihentikan</string>
     <string name="studio_field_number">No. bab</string>
     <string name="studio_field_volume">Volume</string>
     <string name="studio_field_chapter_title">Judul bab</string>

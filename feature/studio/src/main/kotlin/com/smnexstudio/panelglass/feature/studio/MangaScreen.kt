@@ -81,6 +81,7 @@ import com.smnexstudio.panelglass.core.data.db.ChapterSummary
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioDeleteRefused
 import com.smnexstudio.panelglass.core.model.LegacyTranslations
+import com.smnexstudio.panelglass.core.model.BatchStatus
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.ComicInfo
 import com.smnexstudio.panelglass.core.model.Manga
@@ -206,6 +207,18 @@ class MangaViewModel @Inject constructor(
             list.sortedBy { rank[it.chapter.id] ?: Int.MAX_VALUE }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /**
+     * The chapters the last batch was stopped on.
+     *
+     * Read from the batch record rather than guessed from page counts: a chapter with some pages translated and some not
+     * looks the same whether a batch stopped on it or he translated part of it by hand, and a row that called the second
+     * one stopped would be saying something untrue about his own work.
+     */
+    val stoppedChapters: StateFlow<Set<Long>> = settings.studioBatchFlow()
+        .map { batch -> batch?.items.orEmpty().filter { it.status == BatchStatus.CANCELLED }.map { it.chapterId }.toSet() }
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     val cover: StateFlow<MangaCover> = combine(repo.chapters(mangaId), covers.version) { list, _ ->
         val custom = covers.custom(mangaId)
@@ -509,6 +522,7 @@ fun MangaScreen(
 ) {
     val manga by vm.manga.collectAsStateWithLifecycle()
     val chapters by vm.chapters.collectAsStateWithLifecycle()
+    val stopped by vm.stoppedChapters.collectAsStateWithLifecycle()
     val cover by vm.cover.collectAsStateWithLifecycle()
     val coverFailed by vm.coverFailed.collectAsStateWithLifecycle()
     val gone by vm.gone.collectAsStateWithLifecycle()
@@ -603,7 +617,7 @@ fun MangaScreen(
             }
             items(chapters, key = { it.chapter.id }) { c ->
                 Box(reorder.itemModifier(c.chapter.id)) {
-                    ChapterRow(c, vm::file, onOpen = { onOpenChapter(c.chapter.id) }, onMenu = { menuFor = c.chapter })
+                    ChapterRow(c, vm::file, stopped = c.chapter.id in stopped, onOpen = { onOpenChapter(c.chapter.id) }, onMenu = { menuFor = c.chapter })
                 }
             }
         }
@@ -1008,7 +1022,14 @@ private fun BigButton(text: String, icon: ImageVector, filled: Boolean, modifier
 }
 
 @Composable
-private fun ChapterRow(c: ChapterSummary, file: (String) -> File, onOpen: () -> Unit, onMenu: () -> Unit) {
+internal fun ChapterRow(
+    c: ChapterSummary,
+    file: (String) -> File,
+    /** Whether the last batch was stopped on this chapter: the row says so, so he can find it again. */
+    stopped: Boolean = false,
+    onOpen: () -> Unit,
+    onMenu: () -> Unit,
+) {
     PanelCard(onClick = onOpen) {
         Icon(Icons.Filled.DragIndicator, contentDescription = null, tint = Tokens.InkFaint, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
@@ -1024,6 +1045,16 @@ private fun ChapterRow(c: ChapterSummary, file: (String) -> File, onOpen: () -> 
                     Box(Modifier.size(18.dp).clip(CircleShape).background(Tokens.Yellow), contentAlignment = Alignment.Center) {
                         Icon(Icons.Filled.Check, contentDescription = stringResource(UiR.string.studio_stat_reviewed), tint = Tokens.Ink, modifier = Modifier.size(12.dp))
                     }
+                }
+                // A chapter a batch was stopped on says so here, in the list he comes back to: the batch sheet is the only
+                // other place that knows, and it is gone once he closes it.
+                if (stopped) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        stringResource(UiR.string.studio_chapter_stopped),
+                        fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 11.sp, color = Tokens.Error,
+                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Tokens.Error.copy(alpha = 0.12f)).padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
                 }
             }
             Text(

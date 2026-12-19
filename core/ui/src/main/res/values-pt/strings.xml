@@ -315,6 +315,8 @@
     <string name="studio_status_completed">Concluído</string>
     <string name="studio_status_hiatus">Em hiato</string>
     <string name="studio_status_cancelled">Cancelado</string>
+    <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
+    <string name="studio_chapter_stopped">Parado</string>
     <string name="studio_field_number">Nº do capítulo</string>
     <string name="studio_field_volume">Volume</string>
     <string name="studio_field_chapter_title">Título do capítulo</string>

@@ -344,6 +344,8 @@
     <string name="studio_status_completed">مكتملة</string>
     <string name="studio_status_hiatus">متوقفة مؤقتًا</string>
     <string name="studio_status_cancelled">ملغاة</string>
+    <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
+    <string name="studio_chapter_stopped">متوقف</string>
     <string name="studio_field_number">رقم الفصل</string>
     <string name="studio_field_volume">المجلد</string>
     <string name="studio_field_chapter_title">عنوان الفصل</string>

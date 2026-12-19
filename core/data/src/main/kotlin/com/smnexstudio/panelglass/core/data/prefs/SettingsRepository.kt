@@ -738,6 +738,9 @@ class SettingsRepository @Inject constructor(
      */
     suspend fun studioBatch(): BatchQueue? = dataStore.data.first()[K.studioBatch]?.let(::batchOf)
 
+    /** The batch record as it changes: what a chapter row reads to mark a chapter its last batch was stopped on. */
+    fun studioBatchFlow(): Flow<BatchQueue?> = dataStore.data.map { it[K.studioBatch]?.let(::batchOf) }
+
     suspend fun setStudioBatch(queue: BatchQueue?) {
         dataStore.edit { p ->
             if (queue == null) p.remove(K.studioBatch) else p[K.studioBatch] = batchJson.encodeToString(BatchQueue.serializer(), queue)

@@ -315,6 +315,8 @@
     <string name="studio_status_completed">पूरी</string>
     <string name="studio_status_hiatus">विराम पर</string>
     <string name="studio_status_cancelled">रद्द</string>
+    <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
+    <string name="studio_chapter_stopped">रुका हुआ</string>
     <string name="studio_field_number">अध्याय सं.</string>
     <string name="studio_field_volume">खंड</string>
     <string name="studio_field_chapter_title">अध्याय का शीर्षक</string>

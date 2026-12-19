@@ -310,6 +310,8 @@
     <string name="studio_status_completed">已完结</string>
     <string name="studio_status_hiatus">休刊中</string>
     <string name="studio_status_cancelled">已腰斩</string>
+    <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
+    <string name="studio_chapter_stopped">已停止</string>
     <string name="studio_field_number">话数</string>
     <string name="studio_field_volume">卷</string>
     <string name="studio_field_chapter_title">章节标题</string>

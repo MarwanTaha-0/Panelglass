@@ -325,6 +325,8 @@
     <string name="studio_status_completed">Завершена</string>
     <string name="studio_status_hiatus">На паузе</string>
     <string name="studio_status_cancelled">Прекращена</string>
+    <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
+    <string name="studio_chapter_stopped">Остановлено</string>
     <string name="studio_field_number">№ главы</string>
     <string name="studio_field_volume">Том</string>
     <string name="studio_field_chapter_title">Название главы</string>
