@@ -199,13 +199,17 @@ class CustomOpenAiEngine @Inject constructor(
             translateOnce(
                 req,
                 Credential(key, entry.baseUrl, modelOf(entry), entry.allowThinking, entry.id, entry.thinkingMode, entry.contract),
-            ).also { items -> judge(req, items) }
+            ).let { items -> judge(req, items) }
         }
     }
 
     /**
-     * The guard, over a whole answer: every item is checked against its source, and the first one that did not translate
-     * stops the call with the reason it gave. A translation that is the source again is not drawn on the page.
+     * The guard, over a whole answer: every item is checked against its source, and an item that did not translate is
+     * dropped - left as the page drew it - rather than failing the page it arrived with.
+     *
+     * One bubble the model echoed, read in the wrong script or answered with nothing is not evidence that the shape is
+     * wrong, and the pipeline's own contract for a refused item is to leave it alone. Only an answer where nothing at
+     * all survived is a refusal of the shape, and that is what moves the ladder to the next one.
      */
     /**
      * The guard's own refusal: the model answered, and what it answered was not a translation in the shape asked for.
@@ -215,14 +219,19 @@ class CustomOpenAiEngine @Inject constructor(
      */
     private class GuardRefusal(val reason: String, detail: String) : Exception(detail)
 
-    private fun judge(req: TranslateRequest, items: List<TranslatedItem>) {
+    private fun judge(req: TranslateRequest, items: List<TranslatedItem>): List<TranslatedItem> {
         val sources = req.items.associate { it.i to it.text }
-        for (item in items) {
-            val source = sources[item.i] ?: continue
-            TranslationGuard.refusal(item.text, source, req.tgt)?.let { why ->
-                throw GuardRefusal(REASON_NOT_A_TRANSLATION, "$why (${source.take(40)}...)")
-            }
+        var why: String? = null
+        val kept = items.filter { item ->
+            val source = sources[item.i]
+            if (source == null) return@filter true
+            val refusal = TranslationGuard.refusal(item.text, source, req.tgt)
+            if (refusal != null && why == null) why = "$refusal (${source.take(40)}...)"
+            refusal == null
         }
+        // Nothing survived: the answer is not a translation in this shape, which is the ladder's business.
+        if (kept.isEmpty() && items.isNotEmpty()) throw GuardRefusal(REASON_NOT_A_TRANSLATION, why.orEmpty())
+        return kept
     }
 
     /**
@@ -273,9 +282,8 @@ class CustomOpenAiEngine @Inject constructor(
                 val segments = split
                 if (segments != null) {
                     for ((index, item) in req.items.withIndex()) {
-                        TranslationGuard.refusal(segments[index], item.text, req.tgt)?.let { why ->
-                            throw GuardRefusal(REASON_NOT_A_TRANSLATION, "$why (${item.text.take(40)}...)")
-                        }
+                        // A line that did not translate is left as the page drew it, not thrown at the whole page.
+                        if (TranslationGuard.refusal(segments[index], item.text, req.tgt) != null) continue
                         out += TranslatedItem(item.i, segments[index])
                     }
                 } else {
@@ -283,22 +291,21 @@ class CustomOpenAiEngine @Inject constructor(
                     // nothing is remembered from a single page.
                     for (item in req.items) {
                         val line = plainCall(system, item.text, ONE_LINE_TOKENS)
-                        TranslationGuard.refusal(line, item.text, req.tgt)?.let { why ->
-                            throw GuardRefusal(REASON_NOT_A_TRANSLATION, "$why (${item.text.take(40)}...)")
-                        }
+                        if (TranslationGuard.refusal(line, item.text, req.tgt) != null) continue
                         out += TranslatedItem(item.i, line.trim())
                     }
                 }
+                // Every line refused: that is the shape, and the ladder is what answers it.
+                if (out.isEmpty()) throw GuardRefusal(REASON_NOT_A_TRANSLATION, "every line of the page was refused")
             }
             TranslationContract.PLAIN_INSTRUCTION -> {
                 val system = "Translate to ${req.tgt.displayName}. Reply with the translation only."
                 for (item in req.items) {
                     val reply = plainCall(system, item.text, ONE_LINE_TOKENS)
-                    TranslationGuard.refusal(reply, item.text, req.tgt)?.let { why ->
-                        throw GuardRefusal(REASON_NOT_A_TRANSLATION, "$why (${item.text.take(40)}...)")
-                    }
+                    if (TranslationGuard.refusal(reply, item.text, req.tgt) != null) continue
                     out += TranslatedItem(item.i, reply.trim())
                 }
+                if (out.isEmpty()) throw GuardRefusal(REASON_NOT_A_TRANSLATION, "every line of the page was refused")
             }
             TranslationContract.NUMBERED_LINES -> {
                 val system = "Translate each numbered line to ${req.tgt.displayName}. " +
@@ -313,11 +320,10 @@ class CustomOpenAiEngine @Inject constructor(
                 }
                 for ((index, item) in req.items.withIndex()) {
                     val line = lines[index].removePrefix("${index + 1}.").trim()
-                    TranslationGuard.refusal(line, item.text, req.tgt)?.let { why ->
-                        throw GuardRefusal(REASON_NOT_A_TRANSLATION, "$why (${item.text.take(40)}...)")
-                    }
+                    if (TranslationGuard.refusal(line, item.text, req.tgt) != null) continue
                     out += TranslatedItem(item.i, line)
                 }
+                if (out.isEmpty()) throw GuardRefusal(REASON_NOT_A_TRANSLATION, "every line of the page was refused")
             }
             TranslationContract.NORMAL -> Unit
         }

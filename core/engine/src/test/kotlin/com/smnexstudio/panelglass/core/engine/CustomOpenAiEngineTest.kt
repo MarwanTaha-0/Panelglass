@@ -485,12 +485,15 @@ class CustomOpenAiEngineTest {
     @Test
     fun aShapeHePickedIsNotMovedOn() = runBlocking {
         entry(contract = "PLAIN_INSTRUCTION", manual = true)
+        // One line per call in this shape, and each answer is the source again: nothing translated, so the page is
+        // refused in the shape he picked rather than stepped past into another one.
         server.enqueue(reply("こんにちは"))
+        server.enqueue(reply("ありがとう"))
         val engine = engine()
 
         val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
         assertEquals("contract:not-a-translation", (e.failure as EngineFailure.Unavailable).reason)
-        assertEquals(1, server.requestCount)
+        assertEquals(2, server.requestCount)
     }
 
     /** The probe asks the app's own few words, names itself, and asks for less room than the page does. */
