@@ -692,6 +692,32 @@ class SettingsStorageScreenshotTest {
     fun theCustomKeySheetWithNoListIsDrawnInEnglish() =
         keySheet("custom-sheet-empty-en") { card(models = emptyList(), error = "This server returned no models") }
 
+    /** A model whose provider documents no off at all: the switch is dead and says why. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h1020dp-xhdpi")
+    fun theThinkingSwitchIsDeadWhereThereIsNoControlInArabic() = keySheet("custom-sheet-thinking-no-control-ar") {
+        card(models = sampleModels, thinkingControl = com.smnexstudio.panelglass.core.model.ThinkingControl.NO_CONTROL)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h1020dp-xhdpi")
+    fun theThinkingSwitchIsDeadWhereThereIsNoControlInEnglish() = keySheet("custom-sheet-thinking-no-control-en") {
+        card(models = sampleModels, thinkingControl = com.smnexstudio.panelglass.core.model.ThinkingControl.NO_CONTROL)
+    }
+
+    /** A model that can only be reduced: the switch stays live and the note says what it will actually do. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h1020dp-xhdpi")
+    fun theThinkingSwitchSaysItOnlyReducesInArabic() = keySheet("custom-sheet-thinking-reduces-ar") {
+        card(models = sampleModels, thinkingControl = com.smnexstudio.panelglass.core.model.ThinkingControl.REDUCED)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h1020dp-xhdpi")
+    fun theThinkingSwitchSaysItOnlyReducesInEnglish() = keySheet("custom-sheet-thinking-reduces-en") {
+        card(models = sampleModels, thinkingControl = com.smnexstudio.panelglass.core.model.ThinkingControl.REDUCED)
+    }
+
     /** The address in the field, whole: the defect he saw was "tps://api.openai.com/v1", the h outside the field. */
     @Test
     @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
@@ -1580,6 +1606,8 @@ class SettingsStorageScreenshotTest {
         hasKey: Boolean = true,
         contract: com.smnexstudio.panelglass.core.model.TranslationContract =
             com.smnexstudio.panelglass.core.model.TranslationContract.NORMAL,
+        thinkingControl: com.smnexstudio.panelglass.core.model.ThinkingControl =
+            com.smnexstudio.panelglass.core.model.ThinkingControl.UNVERIFIED,
     ) {
         com.smnexstudio.panelglass.core.ui.ApiKeyCard(
             engine = EngineId.CUSTOM,
@@ -1596,6 +1624,7 @@ class SettingsStorageScreenshotTest {
             currentBaseUrl = baseUrl,
             entryKey = "c1",
             allowThinking = allowThinking,
+            thinkingControl = thinkingControl,
             autoLoadModels = false,
             testing = testing,
             testResult = testResult,

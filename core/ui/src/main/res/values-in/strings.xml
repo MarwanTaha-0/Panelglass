@@ -141,6 +141,8 @@
     <string name="key_allow_thinking">Izinkan model berpikir</string>
     <string name="key_allow_thinking_note">Lebih lambat, dan hanya membantu pada baris yang ambigu. Untuk sebagian besar halaman, mati sudah tepat.</string>
     <string name="key_thinking_refused">Server model ini tidak menerima penonaktifan berpikir, jadi aplikasi tidak menyentuhnya di sini.</string>
+    <string name="key_thinking_no_control">Penyedia model ini tidak mendokumentasikan cara mematikan berpikir, jadi tombolnya tidak akan berpengaruh.</string>
+    <string name="key_thinking_reduces">Model ini hanya bisa mengurangi berpikir: aplikasi meminta tingkat terendah yang didokumentasikan, dan model tetap berpikir.</string>
     <string name="key_thinking_confirmed">Penyedia tidak melaporkan penalaran untuk model ini, jadi di sini benar-benar mati.</string>
     <string name="key_thinking_unverified">Penyedia tidak mengatakan apa pun soal penalaran, jadi ini hanya permintaan, belum tentu berhasil.</string>
     <string name="key_contract">Cara model ini diminta</string>

@@ -201,6 +201,37 @@ class ThinkingPolicyTest {
     }
 
     @Test
+    fun theSheetIsToldWhichOfTheFourThingsIsTrue() {
+        // The sheet's four answers, from the same rows the request is built from: a documented off, a documented
+        // reduction, a documented no-control, and a model nobody verified. A refusal the server actually gave wins.
+        assertEquals(
+            com.smnexstudio.panelglass.core.model.ThinkingControl.OFF,
+            com.smnexstudio.panelglass.core.engine.llm.ThinkingControls.of(CustomProvider.GEMINI, false, "gemini-2.5-flash-lite", null, false),
+        )
+        assertEquals(
+            com.smnexstudio.panelglass.core.model.ThinkingControl.REDUCED,
+            com.smnexstudio.panelglass.core.engine.llm.ThinkingControls.of(CustomProvider.GEMINI, false, "gemini-3.8-flash", null, false),
+        )
+        assertEquals(
+            com.smnexstudio.panelglass.core.model.ThinkingControl.NO_CONTROL,
+            com.smnexstudio.panelglass.core.engine.llm.ThinkingControls.of(CustomProvider.CLAUDE, true, "claude-opus-5-5", null, false),
+        )
+        assertEquals(
+            com.smnexstudio.panelglass.core.model.ThinkingControl.UNVERIFIED,
+            com.smnexstudio.panelglass.core.engine.llm.ThinkingControls.of(CustomProvider.CUSTOM, false, "any-model", null, false),
+        )
+        assertEquals(
+            com.smnexstudio.panelglass.core.model.ThinkingControl.REFUSED,
+            com.smnexstudio.panelglass.core.engine.llm.ThinkingControls.of(CustomProvider.GEMINI, false, "gemini-2.5-flash-lite", null, true),
+        )
+        // A refreshed list that says the model cannot be turned off wins over the static row.
+        assertEquals(
+            com.smnexstudio.panelglass.core.model.ThinkingControl.NO_CONTROL,
+            com.smnexstudio.panelglass.core.engine.llm.ThinkingControls.of(CustomProvider.CUSTOM, false, "any-model", "default", false),
+        )
+    }
+
+    @Test
     fun theEngineAsksThePolicyForEveryRoute() {
         // The engine's own entry points are the policy's, so a row added there cannot be bypassed here.
         val engine = com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine(testSupport(), testKeyStore(), testSettings())

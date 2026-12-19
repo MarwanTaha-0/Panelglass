@@ -145,6 +145,8 @@
     <string name="key_allow_thinking">मॉडल को सोचने दें</string>
     <string name="key_allow_thinking_note">धीमा, और केवल अस्पष्ट पंक्तियों में मदद करता है। अधिकतर पृष्ठों के लिए बंद ही सही है।</string>
     <string name="key_thinking_refused">इस मॉडल का सर्वर सोचना बंद करना स्वीकार नहीं करता, इसलिए ऐप यहाँ सोचना नहीं बदलता।</string>
+    <string name="key_thinking_no_control">इस मॉडल का प्रदाता सोच बंद करने का कोई तरीका नहीं बताता, इसलिए स्विच कुछ नहीं करेगा।</string>
+    <string name="key_thinking_reduces">यह मॉडल सोच सिर्फ़ घटा सकता है: ऐप प्रदाता का सबसे निचला स्तर भेजता है, और मॉडल फिर भी सोचता है।</string>
     <string name="key_thinking_confirmed">प्रदाता ने इस मॉडल के लिए कोई तर्क नहीं बताया, इसलिए यहाँ सोच वाकई बंद है।</string>
     <string name="key_thinking_unverified">प्रदाता ने तर्क के बारे में कुछ नहीं कहा, इसलिए यह केवल बंद करने का अनुरोध है, पुष्टि नहीं।</string>
     <string name="key_contract">यह मॉडल कैसे पूछा जाता है</string>

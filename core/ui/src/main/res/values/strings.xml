@@ -193,6 +193,8 @@
     <string name="key_allow_thinking">Allow the model to think</string>
     <string name="key_allow_thinking_note">Slower, and helps only on ambiguous lines. Off is right for most pages.</string>
     <string name="key_thinking_refused">This model\'s server does not accept turning thinking off, so the app leaves thinking alone here.</string>
+    <string name="key_thinking_no_control">This model\'s provider documents no way to turn thinking off, so the switch would do nothing.</string>
+    <string name="key_thinking_reduces">This model can only reduce its thinking: the app asks for the lowest effort its provider documents, and the model still thinks.</string>
     <string name="key_thinking_confirmed">The provider reported no reasoning for this model, so thinking is really off here.</string>
     <string name="key_thinking_unverified">The provider said nothing about reasoning, so the app asks for none but cannot confirm it.</string>
     <string name="key_contract">How this model is asked</string>

@@ -141,6 +141,8 @@
     <string name="key_allow_thinking">允許模型思考</string>
     <string name="key_allow_thinking_note">較慢，只在含糊的行上有幫助。多數頁面保持關閉即可。</string>
     <string name="key_thinking_refused">此模型的伺服器不接受關閉思考，因此應用程式在這裡不動思考設定。</string>
+    <string name="key_thinking_no_control">該模型的提供方沒有說明任何關閉思考的方式，因此開關不會起作用。</string>
+    <string name="key_thinking_reduces">該模型只能減少思考：應用程式會請求提供方說明的最低檔，模型仍會思考。</string>
     <string name="key_thinking_confirmed">提供者沒有回報此模型的推理，所以這裡確實已關閉思考。</string>
     <string name="key_thinking_unverified">提供者沒有提供推理資訊，所以這裡只是請求關閉思考，無法確認。</string>
     <string name="key_contract">模型接收文字的方式</string>

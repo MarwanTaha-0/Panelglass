@@ -145,6 +145,8 @@
     <string name="key_allow_thinking">Permitir que o modelo pense</string>
     <string name="key_allow_thinking_note">Mais lento, e só ajuda em linhas ambíguas. Para a maioria das páginas, desligado é o certo.</string>
     <string name="key_thinking_refused">O servidor deste modelo não aceita desligar o pensamento, então o app não mexe nisso aqui.</string>
+    <string name="key_thinking_no_control">O fornecedor deste modelo não documenta nenhuma forma de desativar o raciocínio, então o interruptor não faria nada.</string>
+    <string name="key_thinking_reduces">Este modelo só reduz o raciocínio: a app pede o nível mais baixo documentado, e o modelo continua a pensar.</string>
     <string name="key_thinking_confirmed">O provedor não informou raciocínio para este modelo, então aqui está realmente desligado.</string>
     <string name="key_thinking_unverified">O provedor não diz nada sobre raciocínio, então apenas pedimos que seja desligado, sem confirmação.</string>
     <string name="key_contract">Como este modelo é solicitado</string>

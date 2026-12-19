@@ -1029,6 +1029,34 @@ class SettingsViewModel @Inject constructor(
      * already did. A new entry goes at the end of his order - that is where he put it - and becomes the one in use when
      * it is the only one. His order is never rearranged here.
      */
+    /**
+     * What the key sheet may say about its thinking switch for this entry and model.
+     *
+     * The same catalogue the request itself is built from answers it, so the sheet and the call cannot disagree: a
+     * documented reduction keeps the switch live and says it only reduces, a documented no-control or a refusal this
+     * entry's server actually gave draws it dead with that reason, and a model nobody verified claims nothing.
+     */
+    suspend fun thinkingControlFor(
+        entry: com.smnexstudio.panelglass.core.model.CustomAiEntry?,
+    ): com.smnexstudio.panelglass.core.model.ThinkingControl {
+        if (entry == null) return com.smnexstudio.panelglass.core.model.ThinkingControl.UNVERIFIED
+        val refused = entry.thinkingRefused ||
+            entry.thinkingMode == com.smnexstudio.panelglass.core.model.CustomAiEntry.THINKING_REFUSED
+        val cap = if (entry.id.isBlank()) null else repo.customThinkingCap(entry.id, entry.model)
+        val provider = if (entry.baseUrl.isBlank()) {
+            com.smnexstudio.panelglass.core.model.CustomProvider.DEFAULT
+        } else {
+            com.smnexstudio.panelglass.core.model.CustomProvider.of(entry.baseUrl)
+        }
+        return com.smnexstudio.panelglass.core.engine.llm.ThinkingControls.of(
+            provider,
+            provider == com.smnexstudio.panelglass.core.model.CustomProvider.CLAUDE,
+            entry.model,
+            cap,
+            refused,
+        )
+    }
+
     fun saveCustomEntry(entryId: String?, key: String?, model: String?, baseUrl: String?, allowThinking: Boolean = false) {
         val address = CustomEndpoint.normalize(baseUrl ?: return) ?: return
         val completesSelection = _needsKey.value == EngineId.CUSTOM

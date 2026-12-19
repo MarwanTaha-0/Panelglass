@@ -47,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -259,6 +260,11 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
         // to ask yet, so its field stays free text until it is saved.
         val list = loaded[entry?.id]
         val tested = vm.customTest.collectAsStateWithLifecycle().value[entry?.id]
+        // The sheet and the request read the same catalogue, so the switch cannot promise an off the call will not send.
+        val thinkingControl by produceState(
+            com.smnexstudio.panelglass.core.model.ThinkingControl.UNVERIFIED,
+            entry?.id, entry?.model, entry?.thinkingMode, entry?.thinkingRefused,
+        ) { value = vm.thinkingControlFor(entry) }
         val cached = entry?.id?.let { s.customModels[it] }.orEmpty()
         ApiKeyDialog(
             engine = EngineId.CUSTOM,
@@ -277,8 +283,7 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
             ),
             onContract = { picked -> entry?.id?.let { id -> vm.setCustomContract(id, picked.name) } },
             thinkingEvidence = entry?.thinkingEvidence,
-            thinkingRefused = entry?.thinkingRefused == true ||
-                entry?.thinkingMode == com.smnexstudio.panelglass.core.model.CustomAiEntry.THINKING_REFUSED,
+            thinkingControl = thinkingControl,
             modelChoices = list?.models ?: cached.map { ModelChoice(it, it) },
             modelsLoading = list?.loading == true,
             modelsError = list?.error,

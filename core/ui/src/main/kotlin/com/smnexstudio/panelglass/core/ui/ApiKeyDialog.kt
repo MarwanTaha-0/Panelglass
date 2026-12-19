@@ -244,8 +244,9 @@ fun ApiKeyCard(
     onTest: ((typedKey: String?, model: String?) -> Unit)? = null,
     /** The entry's saved "allow the model to think"; off unless he turned it on for this key. */
     allowThinking: Boolean = false,
-    /** Whether this entry's server already refused the thinking-off field, so the switch is drawn dead with the reason. */
-    thinkingRefused: Boolean = false,
+    /** What may honestly be said about the switch for this model: dead only where nothing can be done, with the reason. */
+    thinkingControl: com.smnexstudio.panelglass.core.model.ThinkingControl =
+        com.smnexstudio.panelglass.core.model.ThinkingControl.UNVERIFIED,
     /**
      * How the field that turned thinking off was judged, when one was found: a provider that reported no reasoning
      * confirmed it, and one that said nothing about reasoning left it unconfirmed. Null before anything is decided.
@@ -422,9 +423,12 @@ fun ApiKeyCard(
                 Box(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, Tokens.Border, RoundedCornerShape(12.dp)),
                 ) {
-                    if (thinkingRefused) {
-                        // The server said no to the field once. Saying so here is the whole point: the switch would do
-                        // nothing, so it is drawn dead with the reason, and the call keeps dropping the field itself.
+                    val dead = thinkingControl == com.smnexstudio.panelglass.core.model.ThinkingControl.REFUSED ||
+                        thinkingControl == com.smnexstudio.panelglass.core.model.ThinkingControl.NO_CONTROL
+                    if (dead) {
+                        // Two different reasons for the same dead switch, said differently: the server refused the
+                        // field, or the provider documents no way to turn thinking off at all. A switch that would do
+                        // nothing is drawn dead rather than left to look useful.
                         Column(Modifier.fillMaxWidth().padding(14.dp)) {
                             Text(
                                 stringResource(R.string.key_allow_thinking),
@@ -432,17 +436,36 @@ fun ApiKeyCard(
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                stringResource(R.string.key_thinking_refused),
+                                stringResource(
+                                    if (thinkingControl == com.smnexstudio.panelglass.core.model.ThinkingControl.REFUSED) {
+                                        R.string.key_thinking_refused
+                                    } else {
+                                        R.string.key_thinking_no_control
+                                    },
+                                ),
                                 fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp, color = Tokens.MutedText,
                             )
                         }
                     } else {
+                        // A Column, not the Box: the row, the note and the evidence are three lines stacked, and in a
+                        // Box they would be drawn on top of one another.
+                        Column(Modifier.fillMaxWidth()) {
                         ToggleCardRow(
                             label = stringResource(R.string.key_allow_thinking),
                             secondary = stringResource(R.string.key_allow_thinking_note),
                             checked = think,
                             onChange = { think = it },
                         )
+                        // A documented reduction is a different thing from a disable, and the switch is live: the note
+                        // says what it will actually do rather than letting the label promise an off it cannot reach.
+                        if (thinkingControl == com.smnexstudio.panelglass.core.model.ThinkingControl.REDUCED) {
+                            Text(
+                                stringResource(R.string.key_thinking_reduces),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                                fontFamily = Jakarta, fontSize = 11.sp, lineHeight = 15.sp, color = Tokens.InkSoft,
+                            )
+                            Spacer(Modifier.height(10.dp))
+                        }
                         // What is known about the off state, under the switch: confirmed by the provider's own reply,
                         // or only asked for. Two different things, said differently, because "no number came back" is
                         // not the same answer as "the number was zero".
@@ -461,6 +484,7 @@ fun ApiKeyCard(
                                 fontFamily = Jakarta, fontSize = 11.sp, lineHeight = 15.sp, color = Tokens.InkSoft,
                             )
                             Spacer(Modifier.height(12.dp))
+                        }
                         }
                     }
                 }
@@ -649,7 +673,8 @@ fun ApiKeyDialog(
     testFailed: Boolean = false,
     onTest: ((typedKey: String?, model: String?) -> Unit)? = null,
     allowThinking: Boolean = false,
-    thinkingRefused: Boolean = false,
+    thinkingControl: com.smnexstudio.panelglass.core.model.ThinkingControl =
+        com.smnexstudio.panelglass.core.model.ThinkingControl.UNVERIFIED,
     thinkingEvidence: String? = null,
     contract: TranslationContract = TranslationContract.NORMAL,
     onContract: ((TranslationContract) -> Unit)? = null,
@@ -661,7 +686,7 @@ fun ApiKeyDialog(
             modelChoices = modelChoices, modelsLoading = modelsLoading, modelsError = modelsError,
             onLoadModels = onLoadModels, currentBaseUrl = currentBaseUrl, entryKey = entryKey,
             autoLoadModels = autoLoadModels, testing = testing, testResult = testResult, testFailed = testFailed,
-            onTest = onTest, allowThinking = allowThinking, thinkingEvidence = thinkingEvidence, thinkingRefused = thinkingRefused,
+            onTest = onTest, allowThinking = allowThinking, thinkingEvidence = thinkingEvidence, thinkingControl = thinkingControl,
             contract = contract, onContract = onContract,
         )
     }

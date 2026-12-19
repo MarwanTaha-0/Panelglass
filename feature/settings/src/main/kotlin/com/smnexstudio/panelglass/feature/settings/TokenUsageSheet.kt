@@ -43,7 +43,7 @@ import com.smnexstudio.panelglass.core.ui.headingFont
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /** A count as this locale writes it: 80,300 in English, ٨٠٬٣٠٠ in Arabic. A total nobody has to count digits in. */
-internal fun formattedCount(n: Long): String = NumberFormat.getIntegerInstance().format(n)
+internal fun formattedCount(n: Long): String = NumberFormat.getIntegerInstance(java.util.Locale.US).format(n)
 
 /** The tokens window's list, tagged so a capture can reach the scrolling part. */
 internal const val TOKEN_LIST_TAG = "token-usage-list"

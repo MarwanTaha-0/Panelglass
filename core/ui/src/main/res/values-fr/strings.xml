@@ -145,6 +145,8 @@
     <string name="key_allow_thinking">Autoriser le modèle à réfléchir</string>
     <string name="key_allow_thinking_note">Plus lent, et n’aide que sur les lignes ambiguës. Désactivé convient à la plupart des pages.</string>
     <string name="key_thinking_refused">Le serveur de ce modèle n’accepte pas de désactiver la réflexion, l’app n’y touche donc pas ici.</string>
+    <string name="key_thinking_no_control">Le fournisseur de ce modèle ne documente aucun moyen de désactiver la réflexion ; l\'interrupteur ne ferait rien.</string>
+    <string name="key_thinking_reduces">Ce modèle ne peut que réduire sa réflexion : l\'app demande le niveau le plus bas documenté, et le modèle réfléchit encore.</string>
     <string name="key_thinking_confirmed">Le fournisseur n\'a signalé aucun raisonnement pour ce modèle : il est donc vraiment désactivé ici.</string>
     <string name="key_thinking_unverified">Le fournisseur ne dit rien sur le raisonnement : on demande son arrêt sans pouvoir le confirmer.</string>
     <string name="key_contract">Comment ce modèle est sollicité</string>
