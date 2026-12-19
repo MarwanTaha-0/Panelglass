@@ -342,7 +342,7 @@ class ReaderBarEnglishScreenshotTest {
     fun theBudgetWaitSaysItIsWaitingOnTheLimit() {
         compose.setContent { TheBar(note = ENGINE_LABEL, budgetWaiting = true) }
         compose.waitForIdle()
-        save("reader-bar-budget-waiting-ar", compose.activity.window.decorView)
+        save("reader-bar-budget-waiting-en", compose.activity.window.decorView)
     }
 
     /** A rate limit that outlived its tries: the scan stopped here, and Resume carries on from this spot. */
