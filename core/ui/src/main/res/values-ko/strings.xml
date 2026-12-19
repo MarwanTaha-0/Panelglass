@@ -235,6 +235,7 @@
     <string name="reader_scan_cancel">스캔 취소</string>
     <string name="reader_scan_gaps">번역하지 못한 부분: %1$d</string>
     <string name="reader_rate_limited_waiting">요청 한도 초과, %1$s초 대기</string>
+    <string name="reader_budget_waiting">요청 한도 대기 중</string>
     <string name="reader_rate_limited_stopped">%1$s 요청 한도에 걸려 스캔이 여기서 멈췄습니다. 계속을 누르면 이 지점부터 이어집니다.</string>
     <string name="reader_scan_no_scroll">이 페이지는 전체가 스크롤되지 않아 보이는 부분만 번역했습니다</string>
     <string name="reader_scan_paused">스캔 중지됨: 실행 중에는 앱을 열어 두세요</string>

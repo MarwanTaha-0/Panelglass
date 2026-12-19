@@ -924,6 +924,7 @@ private fun ReaderBottomBar(
                 scanStep = screen.scan?.step,
                 scanSteps = screen.scan?.steps ?: 0,
                 waitSeconds = screen.wait?.seconds,
+                budgetWaiting = screen.budgetWait,
                 // A rate limit stopped the scan: the same Start that began it carries on from the stop it gave up at.
                 onResume = if (screen.offersResume()) ({ vm.startScreen(captureScreen) }) else null,
                 patchCount = screen.patches.size,

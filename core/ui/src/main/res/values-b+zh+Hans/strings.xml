@@ -235,6 +235,7 @@
     <string name="reader_scan_cancel">取消扫描</string>
     <string name="reader_scan_gaps">未能翻译的部分：%1$d</string>
     <string name="reader_rate_limited_waiting">已限流，等待 %1$s 秒</string>
+    <string name="reader_budget_waiting">正在等待请求上限</string>
     <string name="reader_rate_limited_stopped">%1$s 已限流，扫描在此停止。继续会从当前位置接着扫描。</string>
     <string name="reader_scan_no_scroll">此页面无法整体滚动，因此只翻译了可见部分</string>
     <string name="reader_scan_paused">扫描已停止：运行时请保持应用打开</string>

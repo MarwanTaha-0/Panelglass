@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.setMain
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -88,6 +89,36 @@ class ReaderRateLimitScanTest {
         assertTrue("the refused stop was not tried again: ${runner.calls} model call(s)", runner.calls >= 2)
         assertTrue("nothing was lettered after the wait: ${vm.screen.value.patches.size} patch(es)", vm.screen.value.patches.isNotEmpty())
         assertTrue("the scan did not carry on past the refused stop: $captures capture(s)", captures >= 2)
+    }
+
+    /**
+     * The app's own per-minute limit holding a request back: the bar is told, and told when it lets go. It is not the
+     * provider's line, and it is not a failure.
+     */
+    @Test
+    fun theBudgetWaitIsShownAndThenCleared() {
+        val vm = reader(ScriptedPage(context, PAGE_HEIGHT_PX))
+        // The screen's own hook, the one the bar reads: the view model installed it when it was built.
+        rig.pipeline.onBudgetWait?.invoke(true)
+        assertTrue("the bar was not told the budget is holding a request", vm.screen.value.budgetWait)
+        assertNull("a budget wait raised the provider's rate-limit line", vm.screen.value.wait)
+        assertNull("a budget wait was recorded as a failure", vm.screen.value.failure)
+        rig.pipeline.onBudgetWait?.invoke(false)
+        assertFalse("the wait outlived the request it was holding", vm.screen.value.budgetWait)
+    }
+
+    /** Stop during a budget wait: the session ends and nothing is left behind saying it is still waiting. */
+    @Test
+    fun stopDuringABudgetWaitLeavesNothingStuck() {
+        val page = ScriptedPage(context, PAGE_HEIGHT_PX)
+        val vm = reader(page)
+        vm.startFullPage(capture(page) {})
+        rig.pipeline.onBudgetWait?.invoke(true)
+        assertTrue(vm.screen.value.budgetWait)
+        vm.stopScreen()
+        assertFalse("the screen is still active after Stop", vm.screen.value.active)
+        assertFalse("a wait outlived the Stop", vm.screen.value.budgetWait)
+        assertNull("a wait outlived the Stop as the provider's line", vm.screen.value.wait)
     }
 
     @Test

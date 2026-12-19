@@ -124,6 +124,15 @@ class TranslationPipeline @Inject constructor(
         get() = translator.onWait
         set(value) { translator.onWait = value }
 
+    /**
+     * Told when the per-minute budget starts holding a request back and when it lets go, so the bar can say it is
+     * waiting on his own limit rather than spinning as if the page were being translated. This is the app's own limit,
+     * not the provider's: [onEngineWait] is the provider asking for time, and the two are never the same line.
+     */
+    var onBudgetWait: ((Boolean) -> Unit)?
+        get() = com.smnexstudio.panelglass.core.engine.CallThrottle.onWait
+        set(value) { com.smnexstudio.panelglass.core.engine.CallThrottle.onWait = value }
+
     private val detection = DetectionStage(detector)
     /** Patch-cache writes: they encode every patch's WEBP, which nothing on screen waits for. */
     private val cacheWrites = CoroutineScope(SupervisorJob() + Dispatchers.IO)

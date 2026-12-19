@@ -48,6 +48,7 @@ private fun TheBar(
     hiddenWindow: HiddenWindowOffer = HiddenWindowOffer.NONE,
     error: String? = null,
     waitSeconds: Int? = null,
+    budgetWaiting: Boolean = false,
     onResume: (() -> Unit)? = null,
 ) {
     val context = ApplicationProvider.getApplicationContext<Context>()
@@ -59,6 +60,7 @@ private fun TheBar(
                 scanStep = if (waitSeconds != null) 3 else null,
                 scanSteps = 12,
                 waitSeconds = waitSeconds,
+                budgetWaiting = budgetWaiting,
                 onResume = onResume,
                 patchCount = 3,
                 engineLabel = ENGINE_LABEL,
@@ -184,6 +186,14 @@ class ReaderBarArabicScreenshotTest {
         compose.setContent { TheBar(note = ENGINE_LABEL, waitSeconds = 45) }
         compose.waitForIdle()
         save("reader-bar-waiting-ar", compose.activity.window.decorView)
+    }
+
+    /** His own per-minute limit holding a request back: its own line, no number, and Stop still there. */
+    @Test
+    fun theBudgetWaitSaysItIsWaitingOnTheLimit() {
+        compose.setContent { TheBar(note = ENGINE_LABEL, budgetWaiting = true) }
+        compose.waitForIdle()
+        save("reader-bar-budget-waiting-ar", compose.activity.window.decorView)
     }
 
     /** A rate limit that outlived its tries: the scan stopped here, and Resume carries on from this spot. */
@@ -325,6 +335,14 @@ class ReaderBarEnglishScreenshotTest {
         compose.setContent { TheBar(note = ENGINE_LABEL, waitSeconds = 45) }
         compose.waitForIdle()
         save("reader-bar-waiting-en", compose.activity.window.decorView)
+    }
+
+    /** His own per-minute limit holding a request back: its own line, no number, and Stop still there. */
+    @Test
+    fun theBudgetWaitSaysItIsWaitingOnTheLimit() {
+        compose.setContent { TheBar(note = ENGINE_LABEL, budgetWaiting = true) }
+        compose.waitForIdle()
+        save("reader-bar-budget-waiting-ar", compose.activity.window.decorView)
     }
 
     /** A rate limit that outlived its tries: the scan stopped here, and Resume carries on from this spot. */

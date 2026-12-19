@@ -250,6 +250,7 @@
     <string name="reader_scan_cancel">Отменить сканирование</string>
     <string name="reader_scan_gaps">Непереведённых частей страницы: %1$d</string>
     <string name="reader_rate_limited_waiting">Лимит запросов, ждём %1$s с</string>
+    <string name="reader_budget_waiting">Ожидание лимита запросов</string>
     <string name="reader_rate_limited_stopped">%1$s ограничивает запросы, поэтому сканирование остановлено здесь. Продолжить начнёт с этого места.</string>
     <string name="reader_scan_no_scroll">Эта страница не прокручивается целиком, поэтому переведена только видимая часть</string>
     <string name="reader_scan_paused">Сканирование остановлено: не закрывайте приложение, пока оно идёт</string>

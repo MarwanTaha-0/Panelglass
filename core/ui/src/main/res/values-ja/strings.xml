@@ -235,6 +235,7 @@
     <string name="reader_scan_cancel">スキャンを中止</string>
     <string name="reader_scan_gaps">翻訳できなかった部分: %1$d</string>
     <string name="reader_rate_limited_waiting">レート制限中、%1$s 秒待機</string>
+    <string name="reader_budget_waiting">リクエスト上限を待機中</string>
     <string name="reader_rate_limited_stopped">%1$s がレート制限中のため、スキャンはここで停止しました。再開するとこの位置から続きます。</string>
     <string name="reader_scan_no_scroll">このページは全体がスクロールしないため、表示中の部分だけを翻訳しました</string>
     <string name="reader_scan_paused">スキャンを停止しました: 実行中はアプリを開いたままにしてください</string>

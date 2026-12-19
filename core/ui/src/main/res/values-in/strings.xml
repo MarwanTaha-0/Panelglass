@@ -235,6 +235,7 @@
     <string name="reader_scan_cancel">Batalkan pemindaian</string>
     <string name="reader_scan_gaps">Bagian halaman yang tidak diterjemahkan: %1$d</string>
     <string name="reader_rate_limited_waiting">Dibatasi, menunggu %1$s dtk</string>
+    <string name="reader_budget_waiting">Menunggu batas permintaan</string>
     <string name="reader_rate_limited_stopped">%1$s membatasi permintaan, jadi pemindaian berhenti di sini. Lanjutkan meneruskan dari titik ini.</string>
     <string name="reader_scan_no_scroll">Halaman ini tidak bergulir secara utuh, jadi hanya bagian yang terlihat yang diterjemahkan</string>
     <string name="reader_scan_paused">Pemindaian berhenti: biarkan aplikasi tetap terbuka selama berjalan</string>

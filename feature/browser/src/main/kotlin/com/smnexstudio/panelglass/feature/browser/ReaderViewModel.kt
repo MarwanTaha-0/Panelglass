@@ -200,6 +200,11 @@ data class ScreenSession(
     /** A rate limit the scan is sitting out, so the bar can say how long is left; null when nothing is being waited for. */
     val wait: ScanWait? = null,
     /**
+     * The per-minute budget is holding this page's next request back: the app's own limit, not the provider's. The bar
+     * says it is waiting on the limit; the page is not failed, not skipped, and Stop stays live.
+     */
+    val budgetWait: Boolean = false,
+    /**
      * The scroll a rate limit stopped the scan at, in page pixels. Resume starts the walk there instead of at the top,
      * so the stops already translated are not walked and captured again.
      */
@@ -2766,6 +2771,9 @@ class ReaderViewModel @Inject constructor(
     private var siteAdBlockOverride: Boolean? = null
 
     init {
+        // The bar says it is waiting on his own request limit while the budget holds a request back. Told once here:
+        // every translation this screen starts goes through the same pipeline.
+        pipeline.onBudgetWait = { waiting -> _screen.update { it.copy(budgetWait = waiting) } }
         viewModelScope.launch { pageText.setTarget(settingsRepo.pageTranslateTarget()) }
         watchScreenGone()
         blockLists.ensureLoaded()
@@ -3180,6 +3188,7 @@ class ReaderViewModel @Inject constructor(
     fun dismissNavigationPrompt() = _ui.update { it.copy(navigationPrompt = null) }
 
     override fun onCleared() {
+        pipeline.onBudgetWait = null
         localModelUse.reader.value = false
         web?.let { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }
         web = null

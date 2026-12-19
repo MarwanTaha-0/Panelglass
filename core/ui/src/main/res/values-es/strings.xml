@@ -240,6 +240,7 @@
     <string name="reader_scan_cancel">Cancelar escaneo</string>
     <string name="reader_scan_gaps">Partes de la página sin traducir: %1$d</string>
     <string name="reader_rate_limited_waiting">Solicitudes limitadas, esperando %1$s s</string>
+    <string name="reader_budget_waiting">Esperando el límite de solicitudes</string>
     <string name="reader_rate_limited_stopped">%1$s limita las solicitudes, el escaneo se detuvo aquí. Reanudar sigue desde este punto.</string>
     <string name="reader_scan_no_scroll">Esta página no se desplaza como un todo, así que solo se tradujo la parte visible</string>
     <string name="reader_scan_paused">Escaneo detenido: mantén la app abierta mientras se ejecuta</string>

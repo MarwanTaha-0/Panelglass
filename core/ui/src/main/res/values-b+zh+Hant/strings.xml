@@ -235,6 +235,7 @@
     <string name="reader_scan_cancel">取消掃描</string>
     <string name="reader_scan_gaps">未能翻譯的部分：%1$d</string>
     <string name="reader_rate_limited_waiting">已限流，等待 %1$s 秒</string>
+    <string name="reader_budget_waiting">正在等待請求上限</string>
     <string name="reader_rate_limited_stopped">%1$s 已限流，掃描在此停止。繼續會從目前位置接著掃描。</string>
     <string name="reader_scan_no_scroll">此頁面無法整體捲動，因此只翻譯了可見部分</string>
     <string name="reader_scan_paused">掃描已停止：執行時請保持應用程式開啟</string>
