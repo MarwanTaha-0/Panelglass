@@ -338,9 +338,14 @@ class CustomOpenAiEngine @Inject constructor(
      * Measured on the live endpoint for the pair contract, a twelve-line page: 124 prompt tokens in, 112 completion
      * tokens out, twelve lines back in order. This budget gives that page 252 - a little over twice the answer - which
      * is the headroom a page needs when a translation runs longer than its source.
+     *
+     * The ceiling is the same one the JSON contract asks a provider for, not the 1024 it used to be: a page of about
+     * 3600 characters already needed more than 1024 tokens of answer, so a longer page was cut off mid-reply, the count
+     * of lines came back short, and the whole page was refused as [REASON_LINE_COUNT] and asked again in the next shape -
+     * paying twice for a page that was translating fine. A ceiling is room a reply may use, not a cost.
      */
     private fun numberedBudget(req: TranslateRequest): Int =
-        ((req.items.sumOf { it.text.length } + CHARS_PER_TOKEN - 1) / CHARS_PER_TOKEN + 128).coerceIn(128, 1024)
+        ((req.items.sumOf { it.text.length } + CHARS_PER_TOKEN - 1) / CHARS_PER_TOKEN + 128).coerceIn(128, MAX_PAGE_TOKENS)
 
     /** One plain request: a system line and one user turn, the reply read as text. */
     private suspend fun plainCall(system: String, text: String, maxTokens: Int): String {
@@ -646,6 +651,9 @@ class CustomOpenAiEngine @Inject constructor(
 
         /** Two characters a token, the same rough measure the JSON contract uses for its own budget. */
         private const val CHARS_PER_TOKEN = 2
+
+        /** The reply ceiling for one page: what the JSON contract asks a provider for, [LlmContract.MAX_OUTPUT_TOKENS]. */
+        private const val MAX_PAGE_TOKENS = 8192
 
         /** How many model ids one entry's dropdown may hold: a server with hundreds still gives a list you can use. */
         const val MAX_LISTED = 500

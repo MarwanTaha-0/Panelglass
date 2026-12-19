@@ -496,6 +496,27 @@ class CustomOpenAiEngineTest {
         assertEquals(2, server.requestCount)
     }
 
+    /**
+     * A long page gets room for its own answer. The ceiling used to be 1024 tokens for the whole page, so a page past
+     * about 3600 characters was cut off, came back with fewer lines than it had, and was refused as a line-count
+     * mismatch and asked again in another shape.
+     */
+    @Test
+    fun aLongPageGetsRoomForItsOwnAnswer() = runBlocking {
+        entry(contract = "NUMBERED_LINES", manual = true)
+        // Sixty lines of forty characters: about 1200 tokens of source, past the old 1024 ceiling.
+        val page = (1..60).map { RegionItem(it, "img", RegionKind.ENCLOSED, "あ".repeat(40)) }
+        server.enqueue(reply(page.joinToString("\n") { "line ${it.i}" }))
+        val engine = engine()
+
+        engine.translate(TranslateRequest(page, Lang.JA, Lang.EN))
+
+        val body = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        val cap = body["max_tokens"]!!.jsonPrimitive.content.toInt()
+        assertTrue(cap > 1024, "the page is still cut at the old ceiling: $cap")
+        assertTrue(cap >= 1200, "the reply ceiling does not cover the page's own answer: $cap")
+    }
+
     /** The probe asks the app's own few words, names itself, and asks for less room than the page does. */
     @Test
     fun theProbeNamesItselfAndAsksForLessThanThePage() = runBlocking {
