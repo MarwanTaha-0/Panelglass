@@ -441,7 +441,9 @@ class CustomOpenAiEngine @Inject constructor(
         val prefix = RoutePrefix.learned(rows.map { it.first })
         return rows.mapNotNull { (id, row) ->
             val shown = RoutePrefix.shown(id, prefix)
-            ModelChoice(shown, shown, if (anthropic) true else chatVerdict(row))
+            // The id is the one the provider gave us, so picking a row stores exactly what the route knows; the name is
+            // that id without the segment the list repeats, which is all the hiding is for.
+            ModelChoice(id, shown, if (anthropic) true else chatVerdict(row))
         }.distinctBy { it.id }.sortedBy { it.id }.take(MAX_LISTED)
     }
 
