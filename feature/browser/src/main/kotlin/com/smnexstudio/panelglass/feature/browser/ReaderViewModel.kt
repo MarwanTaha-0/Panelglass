@@ -1317,9 +1317,17 @@ class ReaderViewModel @Inject constructor(
                             val ny = (strip.top(index) * 100f + patch.yPct * tile.height) / strip.height
                             val nh = patch.hPct * tile.height / strip.height
                             val pixels = patch.image
-                            tilePatches += if (pixels == null) {
+                            val made = if (pixels == null) {
                                 Patch(patch.xPct, ny, patch.wPct, nh, patch.webp)
                             } else Patch(patch.xPct, ny, patch.wPct, nh, pixels) { patch.webp }
+                            tilePatches += made
+                            // Drawn the moment its own text lands, not when this window's last region comes back: the
+                            // engine already answers region by region, and holding them until the window finished meant
+                            // a tall page showed its first bubbles only after the whole window had been translated.
+                            // This draws what was already paid for; it asks the engine for nothing new.
+                            kept += made
+                            preparedPatches.put(identity, kept.toList())
+                            viewModelScope.launch { insertPrepared(identity) }
                         }
                     }.getOrNull()
                     if (result == null) {
@@ -1344,11 +1352,9 @@ class ReaderViewModel @Inject constructor(
                     timing += result.timingMs
                     result.contextPairs.forEach { lines += it.translation; sources += it.source }
                     windowsDone += index
-                    if (!proofOnly && tilePatches.isNotEmpty()) {
-                        kept += tilePatches
-                        preparedPatches.put(identity, kept.toList())
-                        insertPrepared(identity)
-                    }
+                    // The window's patches were placed one by one as they arrived; there is nothing left to publish here
+                    // beyond the window being done, so the page is not re-placed with the same patches a second time.
+                    if (!proofOnly && tilePatches.isNotEmpty()) insertPrepared(identity)
                 } finally {
                     tile.recycle()
                 }
