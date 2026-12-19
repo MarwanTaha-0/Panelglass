@@ -111,11 +111,13 @@ class CustomKeyTestCallTest {
 
     /** A prefixed id from the server is shown bare, and a bare id is never made double-prefixed by the rule. */
     @Test
-    fun aPrefixedModelIdIsShownBare() {
-        assertEquals("gemini-3.6-flash", com.smnexstudio.panelglass.core.ui.modelLabel("models/gemini-3.6-flash"))
-        assertEquals("gemini-3.6-flash", com.smnexstudio.panelglass.core.ui.modelLabel("  models/gemini-3.6-flash "))
-        assertEquals("gemini-3.6-flash", com.smnexstudio.panelglass.core.ui.modelLabel("gemini-3.6-flash"))
-        assertEquals("models/models/x", "models/models/x".removePrefix("models/").let { "models/" + it })
+    fun aPrefixedModelIdIsShownBareOnlyOnceTheRouteHasTaughtItsShape() {
+        // The label no longer strips a segment by name: a segment is hidden only when the route's own list taught it,
+        // because the id itself is never edited without evidence (see RoutePrefix).
+        assertEquals("models/gemini-3.6-flash", com.smnexstudio.panelglass.core.ui.modelLabel("models/gemini-3.6-flash"))
+        assertEquals("gemini-3.6-flash", com.smnexstudio.panelglass.core.ui.modelLabel("models/gemini-3.6-flash", "models/"))
+        assertEquals("gemini-3.6-flash", com.smnexstudio.panelglass.core.ui.modelLabel("  models/gemini-3.6-flash ", "models/"))
+        assertEquals("gemini-3.6-flash", com.smnexstudio.panelglass.core.ui.modelLabel("gemini-3.6-flash", "models/"))
     }
 
     private suspend fun awaitResult(vm: SettingsViewModel, entryId: String) = withTimeout(5_000) {
