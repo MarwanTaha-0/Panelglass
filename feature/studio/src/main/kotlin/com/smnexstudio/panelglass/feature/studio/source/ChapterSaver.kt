@@ -129,6 +129,9 @@ class ChapterSaver @Inject constructor(
         val chapter = repo.getChapter(chapterId) ?: return ChapterSave.Failed("chapter $chapterId is gone")
         val manga = repo.getManga(chapter.mangaId) ?: return ChapterSave.Failed("the chapter's series is gone")
         val pages = repo.pageList(chapterId)
+        // The pages he accepted as they are. They are written as they are, and the written image carries the mark that
+        // says so: the mark goes on the output only, never on the source, the clean layer or the page he reviews.
+        val acceptedIds = settings.studioIgnoredPages().of(chapterId)
         // The folder the gate chose, or the series' own name: a " trans" batch writes beside the series it copies and
         // never into the folder that was already there.
         val seriesName = folder?.takeIf { it.isNotBlank() } ?: manga.title
@@ -174,7 +177,10 @@ class ChapterSaver @Inject constructor(
             ?.let { ComicInfoXml.withMarker(ComicInfoXml.withLanguage(it, lang.code)).toByteArray(Charsets.UTF_8) }
         // The page is drawn into the destination as it is written: a batch holds one page in memory, never a chapter.
         val body: suspend (Int, OutputStream) -> Unit = { index, out ->
-            val drawn = composer.write(pages[index], lang, out, PageQuality.JPEG, ExportContent.TRANSLATED)
+            val drawn = composer.write(
+                pages[index], lang, out, PageQuality.JPEG, ExportContent.TRANSLATED,
+                accepted = pages[index].id in acceptedIds,
+            )
             if (!drawn) throw LocalSave.SaveFailed(LocalSave.SaveFailed.Reason.PAGE_FAILED, names[index])
         }
         return try {

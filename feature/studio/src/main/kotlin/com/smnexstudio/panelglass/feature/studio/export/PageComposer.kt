@@ -25,6 +25,8 @@ interface PageComposer {
     suspend fun write(
         page: StudioPage, tgt: Lang, out: OutputStream, quality: PageQuality = PageQuality.PNG,
         content: ExportContent = ExportContent.TRANSLATED,
+        /** Draw the accepted-page mark: a page he chose to keep as it is carries it on the written image. */
+        accepted: Boolean = false,
     ): Boolean
 
     /** About how many bytes [write] will produce for [page], for the free space check and the size shown. */
@@ -44,7 +46,9 @@ class RenderedPageComposer @Inject constructor(
     private val loader: PageLoader,
     private val renderer: StudioRenderer,
 ) : PageComposer {
-    override suspend fun write(page: StudioPage, tgt: Lang, out: OutputStream, quality: PageQuality, content: ExportContent): Boolean {
+    override suspend fun write(
+        page: StudioPage, tgt: Lang, out: OutputStream, quality: PageQuality, content: ExportContent, accepted: Boolean,
+    ): Boolean {
         if (StudioStage.DETECTED in page.stages && translator.needsCurrentClean(page)) translator.cleanPage(page.id)
         val fresh = repo.getPage(page.id) ?: return false
         val original = repo.files.file(fresh.file)
@@ -60,7 +64,11 @@ class RenderedPageComposer @Inject constructor(
         try {
             // The clean layer is at the analysis resolution: full size, or 1/2ⁿ for a page over the pixel budget.
             val scale = base.width.toFloat() / pageW
-            if (content == ExportContent.TRANSLATED) renderer.draw(Canvas(base), repo.bubbleList(page.id), tgt, scale, art = base)
+            val canvas = Canvas(base)
+            if (content == ExportContent.TRANSLATED) renderer.draw(canvas, repo.bubbleList(page.id), tgt, scale, art = base)
+            // The mark goes on the written image and nowhere else: never on the source, never on the clean layer on
+            // disk, and never before the lettering, so it cannot sit under a bubble it was meant to sit beside.
+            if (accepted) drawAcceptedMark(canvas, base.width)
             return when (quality) {
                 PageQuality.PNG -> base.compress(Bitmap.CompressFormat.PNG, 100, out)
                 PageQuality.JPEG -> base.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
@@ -93,6 +101,10 @@ class RenderedPageComposer @Inject constructor(
             jpeg = quality == PageQuality.JPEG,
         )
     }
+
+    /** The accepted-page mark, drawn on the written image only. Its own object so a render can be produced without a
+     * page, a repository or an engine: the mark is geometry, and what it looks like is worth checking on its own. */
+    private fun drawAcceptedMark(canvas: Canvas, pageWidth: Int) = AcceptedMark.draw(canvas, pageWidth)
 
     private companion object {
         const val JPEG_QUALITY = 90

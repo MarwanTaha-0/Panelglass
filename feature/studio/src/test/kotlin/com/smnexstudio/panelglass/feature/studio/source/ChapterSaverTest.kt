@@ -177,6 +177,7 @@ class ChapterSaverTest {
         val composer = object : PageComposer {
             override suspend fun write(
                 page: StudioPage, tgt: Lang, out: java.io.OutputStream, quality: PageQuality, content: ExportContent,
+                accepted: Boolean,
             ): Boolean {
                 writing.complete(Unit)
                 hold.await()
