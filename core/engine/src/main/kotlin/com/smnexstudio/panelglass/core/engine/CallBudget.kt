@@ -74,10 +74,14 @@ object CallBudget {
      * per bubble for an engine that reads the crops itself ([EngineId.readsCrops]). The bubble count is an assumption:
      * the real one is only known after detection.
      *
-     * One call a page, because that is what the pipeline makes: the translate stage builds every page's job with
-     * `immediate = true`, so a page's bubbles go in one request and two pages' bubbles never share one. Dividing the
-     * whole selection by [MAX_ITEMS] instead made a chapter of twenty pages read as four calls where the run makes
-     * twenty, which is the number a paid engine bills.
+     * Pages never share a call: the translate stage builds every page's job with `immediate = true`, so a page's
+     * bubbles go in their own request. Dividing the whole selection by [MAX_ITEMS] instead made a chapter of twenty
+     * pages read as four calls where the run makes twenty, which is the number a paid engine bills.
+     *
+     * A page is not always one call either. A call carries at most [MAX_ITEMS] items and, for an engine that reads the
+     * crops, at most [MAX_IMAGES] pictures - and every bubble of such a page carries one. A ten-bubble page is therefore
+     * two calls, and the reply ceiling is the sum of the calls' own: the estimate used to count one call a page and one
+     * page's ceiling, which read a chapter of ten-bubble pages as half the calls and half the output it would bill.
      */
     fun estimatePages(pages: Int, readsCrops: Boolean, regionsPerPage: Int = REGIONS_PER_PAGE): Cost {
         val n = pages.coerceAtLeast(0)
@@ -85,10 +89,16 @@ object CallBudget {
         val perPage = regionsPerPage.coerceAtLeast(1)
         val items = n * perPage
         val pics = if (readsCrops) items else 0
-        val input = items * TOKENS_PER_ITEM + pics * TOKENS_PER_IMAGE + n * TOKENS_PER_CALL
-        // Mirrors LlmContract.outputBudget for one page's items: 300 base + 120 per item, never more than 8192 a call.
-        val output = n.toLong() * minOf(OUTPUT_CAP_PER_CALL.toLong(), 300L + perPage.toLong() * 120L)
-        return Cost(n, pics, input, output.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+        val byItems = (perPage + MAX_ITEMS - 1) / MAX_ITEMS
+        val byPictures = if (readsCrops) (perPage + MAX_IMAGES - 1) / MAX_IMAGES else 1
+        val callsPerPage = maxOf(1, byItems, byPictures)
+        val calls = n * callsPerPage
+        // The items one call of this page carries: what its own reply budget is sized for.
+        val perCallItems = (perPage + callsPerPage - 1) / callsPerPage
+        val input = items * TOKENS_PER_ITEM + pics * TOKENS_PER_IMAGE + calls * TOKENS_PER_CALL
+        // Mirrors LlmContract.outputBudget for one call: 300 base + 120 per item, never more than 8192 a call.
+        val output = calls.toLong() * minOf(OUTPUT_CAP_PER_CALL.toLong(), 300L + perCallItems.toLong() * 120L)
+        return Cost(calls, pics, input, output.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
     }
 
     /** The per-call item counts [items] is split into, in order. Every item lands in exactly one call. */
