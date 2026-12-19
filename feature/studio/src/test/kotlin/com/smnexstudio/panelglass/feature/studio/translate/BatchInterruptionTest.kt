@@ -150,7 +150,7 @@ class BatchInterruptionTest {
         var calls = 0
 
         override suspend fun save(
-            chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean, replace: Boolean,
+            chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean, replace: Boolean, sourceChapter: String?,
         ): ChapterSave {
             calls++
             if (calls == 1) {
@@ -165,7 +165,7 @@ class BatchInterruptionTest {
     private class CountingSaver : ChapterWriter {
         var calls = 0
         override suspend fun save(
-            chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean, replace: Boolean,
+            chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean, replace: Boolean, sourceChapter: String?,
         ): ChapterSave {
             calls++
             return ChapterSave.Saved("local/M/Ch $chapterId", 1, wrote = "local/M/Ch $chapterId")
@@ -490,7 +490,7 @@ class BatchInterruptionTest {
         val second = chapter(1)
         val saver = object : ChapterWriter {
             override suspend fun save(
-                chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean, replace: Boolean,
+                chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean, replace: Boolean, sourceChapter: String?,
             ): ChapterSave {
                 // The moment the first chapter is written is the moment he opens Settings and picks another engine.
                 settings.setBatchEngine(EngineId.GEMINI)

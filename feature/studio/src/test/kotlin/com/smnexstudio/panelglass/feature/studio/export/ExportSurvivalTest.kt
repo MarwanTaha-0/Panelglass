@@ -87,6 +87,7 @@ class ExportSurvivalTest {
         val outOfMemory = object : PageComposer {
             override suspend fun write(
                 page: StudioPage, tgt: Lang, out: OutputStream, quality: PageQuality, content: ExportContent,
+                accepted: Boolean,
             ): Boolean {
                 if (++drawn == 2) throw OutOfMemoryError("Failed to allocate a 96000012 byte allocation")
                 out.write("page".toByteArray())
