@@ -315,7 +315,9 @@ class TranslationPipeline @Inject constructor(
         // the fallback for one it has not. A normal window never reads the private store.
         else if (privatePage) privatePatches.get(cacheKey) ?: patchCache.get(cacheKey)
         else patchCache.get(cacheKey)
-        cached?.let { hit ->
+        // An entry with no patches is not a page that can be drawn: a Studio batch keeps the page's readings under this
+        // same key and draws nothing itself, so the reader translates the page rather than serving an empty one.
+        cached?.takeIf { it.patches.isNotEmpty() }?.let { hit ->
             hit.patches.forEach(onPatch)
             onStage(Stage.DONE)
             return PageResult(imageId, hit.width, hit.height, hit.regionCount, hit.patches.size, fromCache = true, timingMs = elapsed(started))
@@ -526,10 +528,20 @@ class TranslationPipeline @Inject constructor(
      * the reader writes. A page is answered here only when every region on it has a reading in the entry, matched
      * by the region's box on the page; a partly matching entry is a miss, so no page is ever half-served.
      */
-    suspend fun cachedPageTranslation(bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig): List<String?>? {
+    suspend fun cachedPageTranslation(bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig): List<String?>? =
+        readingsAt(studioPageKey(bitmap, cfg), regions)
+
+    /**
+     * The one key a Studio page is kept under, and the one it is looked up by: the reader's own page key for this
+     * page's pixels and this request, so a batch can only ever reuse a translation made for the same page, engine,
+     * language pair, glossary and notes, fonts and render flags.
+     */
+    private suspend fun studioPageKey(bitmap: Bitmap, cfg: TranslateConfig): String =
+        pageCacheKey(nativeHash(bitmap, emptyList()), series.resolve(cfg), null)
+
+    private suspend fun readingsAt(key: String, regions: List<TextRegion>): List<String?>? {
         if (regions.isEmpty()) return null
-        val resolved = series.resolve(cfg)
-        val page = patchCache.get(pageCacheKey(nativeHash(bitmap, emptyList()), resolved, null)) ?: return null
+        val page = patchCache.get(key) ?: return null
         if (page.readings.isEmpty()) return null
         val byBox = page.readings.associateBy { it.box }
         return regions.map { byBox[it.bbox]?.translation ?: return null }
@@ -577,10 +589,12 @@ class TranslationPipeline @Inject constructor(
         if (regions.isEmpty()) return@withContext StudioTranslation(emptyList(), emptyList(), priorContext)
         val src = PageSource.of(bitmap)
         val work = regions.toMutableList()
+        // One key for the lookup and for the write below, so a page this run keeps is a page the next run finds.
+        val cacheKey = studioPageKey(bitmap, cfg)
         // A page this exact request already translated costs nothing. The lookup is the same key the reader's own
         // cache uses, so a hit can only be a translation made for this page's pixels, this engine, this language
         // pair, this glossary and notes state, these fonts and these render flags; anything else pays as before.
-        cachedPageTranslation(bitmap, work, cfg)?.let { texts ->
+        readingsAt(cacheKey, work)?.let { texts ->
             val pairs = work.mapIndexedNotNull { i, r -> texts[i]?.let { ContextPair(r.text, it) } }
             return@withContext StudioTranslation(work, texts, pairs.ifEmpty { priorContext }, fromCache = true)
         }
@@ -599,7 +613,26 @@ class TranslationPipeline @Inject constructor(
             )
             // Durations only (no text).
             android.util.Log.i(TAG, "studio ${cfg.engineId.name}: translate=${out.translateMs}ms regions=${work.size} groups=${out.groups}")
-            StudioTranslation(work, out.translated.toList(), out.context)
+            val texts = out.translated.toList()
+            // The page this run paid for is kept where the next run looks for it, under the key it was looked up by.
+            // Readings only and no patches: a batch draws nothing, and the reader treats an entry it cannot draw as a
+            // miss, so this can never hand the reader an empty page.
+            val readings = work.mapIndexedNotNull { i, r ->
+                val text = texts[i]?.takeIf { it.isNotBlank() } ?: return@mapIndexedNotNull null
+                CachedReading(r.bbox, r.text, text)
+            }
+            if (readings.isNotEmpty()) {
+                val preparedAt = patchCache.generation()
+                val page = CachedPage(bitmap.width, bitmap.height, work.size, emptyList(), readings)
+                val job = cacheWrites.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+                    try { runCatching { patchCache.put(cacheKey, page, preparedAt) } } finally {
+                        writesInFlight.remove(coroutineContext[Job])
+                    }
+                }
+                writesInFlight += job
+                job.start()
+            }
+            StudioTranslation(work, texts, out.context)
         } finally {
             crops.values.forEach { it.recycle() }
         }

@@ -43,6 +43,8 @@ import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.model.SkipReason
 import com.smnexstudio.panelglass.core.model.TextNorm
 import com.smnexstudio.panelglass.core.model.TextLine
+import com.smnexstudio.panelglass.core.model.TextRegion
+import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.TranslateConfig
 import com.smnexstudio.panelglass.core.ocr.BoxKind
 import com.smnexstudio.panelglass.core.ocr.PageDetection
@@ -449,6 +451,41 @@ class TranslationPipelineTest {
         val (r, patches) = run()
         assertTrue("a wait the provider asked for failed the page: ${r.exceptionOrNull()}", r.isSuccess)
         assertTrue("the page translated nothing while waiting", patches.isNotEmpty())
+    }
+
+    /**
+     * The batch keeps the page it paid for, under the key it looks it up by: the second run of the same page costs
+     * nothing, which is the reuse the cache was for.
+     */
+    @Test fun aPageAStudioRunTranslatedIsNotPaidForTwice() = runBlocking<Unit> {
+        val runner = EchoRunner().also { useRunner(it) }
+        val bmp = page()
+        val regions = listOf(TextRegion(bbox = textBox, kind = RegionKind.ENCLOSED, text = "kou otsu hei"))
+
+        val first = pipeline.translateRegions(bmp, regions, cfg)
+        assertFalse("the first run came from a cache it had not written", first.fromCache)
+        pipeline.awaitCacheWrites()
+        val paid = runner.calls
+
+        val second = pipeline.translateRegions(bmp, regions, cfg)
+        assertTrue("the page a batch translated was paid for again", second.fromCache)
+        assertEquals("the second run called the engine again", paid, runner.calls)
+        assertEquals(first.translations, second.translations)
+    }
+
+    /**
+     * And what the batch keeps is readings, not a drawn page: the reader must translate the page rather than serve an
+     * entry whose patches it does not have.
+     */
+    @Test fun aReadingsOnlyEntryIsNotServedToTheReaderAsADrawnPage() = runBlocking<Unit> {
+        useRunner(EchoRunner())
+        val bmp = page()
+        pipeline.translateRegions(bmp, listOf(TextRegion(bbox = textBox, kind = RegionKind.ENCLOSED, text = "kou otsu hei")), cfg)
+        pipeline.awaitCacheWrites()
+
+        val (r, patches) = run(bmp)
+        assertFalse("the reader served a page it had no patches for", r.getOrThrow().fromCache)
+        assertTrue("the reader drew nothing", patches.isNotEmpty())
     }
 
     /** And the cap still bites: the same slow call, with nothing waiting, fails as it always did. */
